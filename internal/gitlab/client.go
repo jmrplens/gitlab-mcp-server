@@ -728,6 +728,27 @@ func (c *Client) AtLeast(ctx context.Context, major, minor int) bool {
 	return versionAtLeast(version, major, minor)
 }
 
+// RunsRelease reports whether the instance is known to run release
+// major.minor itself or a later one, and what it reports, worded for the
+// error of a handler that sends nothing otherwise. It is [Client.AtLeast]
+// for a parameter an older instance ignores where ignoring it makes the write
+// reach further than asked, or leaves a credential that outlives what was
+// asked, so it is stricter with a prerelease of the release itself
+// (19.7.0-pre, 19.7.0-rc42): the version does not say whether that build
+// already reads the parameter, while a prerelease of a later minor does. The
+// one suffix a release carries is its edition, -ee, so any other marks a
+// prerelease.
+func (c *Client) RunsRelease(ctx context.Context, major, minor int) (runs bool, reports string) {
+	known := c.AtLeast(ctx, major, minor)
+	version := c.Version()
+	if version == "" {
+		return false, "this instance's version could not be read"
+	}
+	_, suffix, _ := strings.Cut(version, "-")
+	released := suffix == "" || suffix == "ee"
+	return known && (released || versionAtLeast(version, major, minor+1)), "this instance reports " + version
+}
+
 // versionAtLeast reports whether version, as [validVersion] keeps one, names
 // release major.minor or a later one. It compares the major.minor bucket a
 // fine-grained table is chosen by ([finegrained.Bucket]), so a prerelease or

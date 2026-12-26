@@ -269,6 +269,34 @@ func TestActionSpecs_SSHKeyExpiry_ServesATimestampFormat(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_RunnerTokenTimes_ServeATimestampFormat verifies that the
+// runner creation publishes the expiry and the rotation deadline of its token
+// as a date and time, for a model to send the instant and not a date.
+func TestActionSpecs_RunnerTokenTimes_ServeATimestampFormat(t *testing.T) {
+	spec := userSpecsByTool(t, ActionSpecs(newUserActionSpecClient(t)))["gitlab_create_user_runner"]
+	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+	for _, name := range []string{"token_expires_at", "token_rotation_deadline"} {
+		t.Run(name, func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			if property["format"] != "date-time" {
+				t.Errorf("%s format = %v, want date-time", name, property["format"])
+			}
+		})
+	}
+}
+
+// TestActionSpecs_ColorSchemeOutsideTheSet_IsRefusedBeforeAnyRequest verifies
+// that the user edit holds color_scheme_id to the seven schemes GitLab has,
+// which it validates the user against, and refuses another one naming them.
+func TestActionSpecs_ColorSchemeOutsideTheSet_IsRefusedBeforeAnyRequest(t *testing.T) {
+	spec := userSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))["gitlab_modify_user"]
+	_, err := spec.Route.Handler(t.Context(), map[string]any{"user_id": 42, "color_scheme_id": 8})
+	const want = "color_scheme_id is 8, which is not one of the values it takes. Send one of 1, 2, 3, 4, 5, 6, 7"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("Handler() error = %v, want it to say %q", err, want)
+	}
+}
+
 // TestActionSpecs_ContributionEvents_ServesTheEventFilterValues verifies that
 // user.contribution_events serves the same action and target_type overrides
 // as the two listings of the events package. Its route declares the same

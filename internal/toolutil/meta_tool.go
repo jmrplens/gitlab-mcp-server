@@ -88,8 +88,15 @@ type ActionRoute struct {
 	// [ValidateRouteBinding] can tell whether Handler is still that one. It
 	// is set only by the constructors and the two rebinding helpers, which
 	// is the point: a direct assignment to Handler cannot update it.
-	boundHandler      ActionFunc
-	Destructive       bool
+	boundHandler ActionFunc
+	Destructive  bool
+	// DestructiveEffect says what one call of a destructive action destroys
+	// beyond what the action's name says, for the refusal of a call nobody
+	// has confirmed. Nil for an action that declares none: its refusal then
+	// names the action alone, even where an argument widens what is lost, as
+	// hard_delete does on enterprise_user.delete. See
+	// [ActionRoute.WithDestructiveEffect].
+	DestructiveEffect DestructiveEffect
 	InputType         reflect.Type
 	OutputType        reflect.Type
 	InputSchema       map[string]any
@@ -2571,7 +2578,7 @@ func MakeMetaHandler(toolName string, routes ActionMap, formatResult FormatResul
 		// Confirm destructive actions before execution using route metadata.
 		if route.Destructive {
 			prompt := i18n.New(i18n.ConfirmDestructiveMeta, i18n.S("tool", toolName), i18n.S("action", input.Action))
-			guard, guardErr := ConfirmDestructiveAction(ctx, req, input.Params, prompt)
+			guard, guardErr := ConfirmDestructiveAction(ctx, req, route, input.Params, prompt)
 			if guardErr != nil {
 				// A protocol fault, not a tool outcome: it goes out as a
 				// JSON-RPC error rather than as tool output the model is

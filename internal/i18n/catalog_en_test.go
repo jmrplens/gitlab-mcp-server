@@ -329,6 +329,11 @@ func guardedCallQuestionRows() []frozenEnglish {
 			want: "replaces the external identity the account signs in with",
 		},
 		{
+			key: ConfirmUserHardDelete, dotted: "confirm.user.hard_delete", args: []Arg{S("id", "1234")},
+			want: "Delete user 1234 together with everything they contributed? GitLab deletes their personal projects, issues, merge requests," +
+				" comments and other contributions, and every group they alone own with the projects in it. No call brings any of it back.",
+		},
+		{
 			key: ConfirmHookDelivery, dotted: "confirm.hook.delivery",
 			args: []Arg{
 				S("hook", "7"), M("target", project),

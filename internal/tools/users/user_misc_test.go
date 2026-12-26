@@ -428,6 +428,116 @@ func TestCreateUserRunner_Success(t *testing.T) {
 	}
 }
 
+// TestCreateUserRunner_TokenTimesGitLabRefuses_AreRefusedBeforeAnyRequest
+// verifies that a rotation deadline with no expiry or past it, and a time
+// that does not parse, are refused naming the input and what to send
+// instead, before a runner is asked for.
+func TestCreateUserRunner_TokenTimesGitLabRefuses_AreRefusedBeforeAnyRequest(t *testing.T) {
+	tests := []struct {
+		name  string
+		input CreateUserRunnerInput
+		want  string
+	}{
+		{
+			name:  "a deadline without an expiry",
+			input: CreateUserRunnerInput{TokenRotationDeadline: "2026-12-30T08:00:00Z"},
+			want:  "token_rotation_deadline needs token_expires_at",
+		},
+		{
+			name:  "a deadline after the expiry",
+			input: CreateUserRunnerInput{TokenExpiresAt: "2026-12-30T08:00:00Z", TokenRotationDeadline: "2026-12-30T08:00:01Z"},
+			want:  "token_rotation_deadline is later than token_expires_at",
+		},
+		{
+			name:  "an expiry that is not a time",
+			input: CreateUserRunnerInput{TokenExpiresAt: "next week"},
+			want:  "token_expires_at",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.input.RunnerType = "instance_type"
+			_, err := CreateUserRunner(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), tt.input)
+			if err == nil || !strings.HasPrefix(err.Error(), "create_user_runner: ") || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("CreateUserRunner() error = %v, want create_user_runner refusing with %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestCreateUserRunner_TokenTimes_AreSentOnlyToAnInstanceKnownToReadThem holds
+// a runner created with an expiry for its token to the instance that reads it:
+// lib/api/user_runners.rb names token_expires_at and token_rotation_deadline
+// from 18.10.0, and an older instance creates a token that lives as long as
+// its settings say, forever by default, and answers with success. An instance
+// not known to run that release is sent nothing, and the refusal says that no
+// runner was created and why.
+func TestCreateUserRunner_TokenTimes_AreSentOnlyToAnInstanceKnownToReadThem(t *testing.T) {
+	inputs := map[string]CreateUserRunnerInput{
+		"the expiry":              {TokenExpiresAt: "2026-12-31T08:00:00Z"},
+		"the expiry and deadline": {TokenExpiresAt: "2026-12-31T08:00:00Z", TokenRotationDeadline: "2026-12-30T08:00:00Z"},
+	}
+	for _, tt := range testutil.ReleaseCases(18, 10) {
+		for name, input := range inputs {
+			t.Run(name+" on "+tt.Name, func(t *testing.T) {
+				var got capturedRequest
+				gitlab := &testutil.VersionedGitLab{
+					VersionStatus: tt.Status, VersionBody: tt.Body,
+					Next: recordRequest(t, "/api/v4/user/runners", &got, http.StatusCreated, `{"id":102,"token":"runner-token-xyz"}`),
+				}
+				input.RunnerType = "instance_type"
+				_, err := CreateUserRunner(t.Context(), testutil.NewTestClient(t, gitlab), input)
+				tt.AssertHeld(t, gitlab, err,
+					"create_user_runner: no runner was created", "token_expires_at and token_rotation_deadline from 18.10", "can never expire")
+			})
+		}
+	}
+}
+
+// TestCreateUserRunner_WithoutTokenTimes_AsksForNoVersion verifies that a
+// runner whose token takes the expiry of the settings spends no request on the
+// version and is not refused for it.
+func TestCreateUserRunner_WithoutTokenTimes_AsksForNoVersion(t *testing.T) {
+	var got capturedRequest
+	gitlab := &testutil.VersionedGitLab{
+		VersionStatus: http.StatusOK, VersionBody: `{"version":"18.9.0-ee"}`,
+		Next: recordRequest(t, "/api/v4/user/runners", &got, http.StatusCreated, `{"id":102,"token":"runner-token-xyz"}`),
+	}
+	_, err := CreateUserRunner(t.Context(), testutil.NewTestClient(t, gitlab), CreateUserRunnerInput{RunnerType: "instance_type"})
+	if err != nil || gitlab.Sent() != 1 || gitlab.Asked() != 0 {
+		t.Errorf("CreateUserRunner() error = %v after %d creation(s) and %d version read(s), want one and none", err, gitlab.Sent(), gitlab.Asked())
+	}
+}
+
+// TestCreateUserRunner_Refused400_HintsOnlyWhereGitLabNamesNoTokenTime
+// verifies that a refusal of a token time carries GitLab's sentence alone,
+// and that any other 400 keeps the hint about the runner's other inputs.
+func TestCreateUserRunner_Refused400_HintsOnlyWhereGitLabNamesNoTokenTime(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+		hinted  bool
+	}{
+		{name: "the expiry", message: "token_expires_at is too far in the future (maximum is 21 days)"},
+		{name: "the deadline", message: "token_rotation_deadline cannot be in the past"},
+		{name: "another input", message: "Validation failed: Tags list can not be empty", hinted: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"400 Bad request - `+tt.message+`"}`)
+			}))
+			_, err := CreateUserRunner(t.Context(), client, CreateUserRunnerInput{RunnerType: "instance_type"})
+			if err == nil || !strings.Contains(err.Error(), tt.message) {
+				t.Fatalf("CreateUserRunner() error = %v, want GitLab's %q", err, tt.message)
+			}
+			if hinted := strings.Contains(err.Error(), "runner_type must be one of"); hinted != tt.hinted {
+				t.Errorf("CreateUserRunner() error = %q, hint shown = %t, want %t", err, hinted, tt.hinted)
+			}
+		})
+	}
+}
+
 // TestCreateUserRunner_EachOptionReachesTheRequest drives one runner option at
 // a time and compares the whole body against the required runner_type plus
 // that one. Three of the options are flags, so a case that sets them all at
@@ -459,14 +569,28 @@ func TestCreateUserRunner_EachOptionReachesTheRequest(t *testing.T) {
 		{"access_level", CreateUserRunnerInput{AccessLevel: "ref_protected"}, map[string]any{"access_level": "ref_protected"}},
 		{"maximum_timeout", CreateUserRunnerInput{MaximumTimeout: &timeout}, map[string]any{"maximum_timeout": float64(3600)}},
 		{"maintenance_note", CreateUserRunnerInput{MaintenanceNote: "quarterly"}, map[string]any{"maintenance_note": "quarterly"}},
+		{"token_expires_at", CreateUserRunnerInput{TokenExpiresAt: "2026-12-31T08:00:00Z"}, map[string]any{"token_expires_at": "2026-12-31T08:00:00Z"}},
+		{
+			"token_rotation_deadline",
+			CreateUserRunnerInput{TokenExpiresAt: "2026-12-31T08:00:00Z", TokenRotationDeadline: "2026-12-30T08:00:00Z"},
+			map[string]any{"token_expires_at": "2026-12-31T08:00:00Z", "token_rotation_deadline": "2026-12-30T08:00:00Z"},
+		},
+		{
+			"token_rotation_deadline at the expiry",
+			CreateUserRunnerInput{TokenExpiresAt: "2026-12-31T08:00:00Z", TokenRotationDeadline: "2026-12-31T08:00:00Z"},
+			map[string]any{"token_expires_at": "2026-12-31T08:00:00Z", "token_rotation_deadline": "2026-12-31T08:00:00Z"},
+		},
 		{"nothing", CreateUserRunnerInput{}, map[string]any{}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got capturedRequest
-			client := testutil.NewTestClient(t, recordRequest(t, "/api/v4/user/runners", &got, http.StatusCreated,
-				`{"id":102,"token":"runner-token-xyz"}`))
+			// 18.10 is the first release that reads the token's times.
+			client := testutil.NewTestClient(t, &testutil.VersionedGitLab{
+				VersionStatus: http.StatusOK, VersionBody: `{"version":"18.10.0-ee"}`,
+				Next: recordRequest(t, "/api/v4/user/runners", &got, http.StatusCreated, `{"id":102,"token":"runner-token-xyz"}`),
+			})
 
 			input := tt.input
 			input.RunnerType = "group_type"

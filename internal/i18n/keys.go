@@ -279,6 +279,9 @@ const (
 	ConfirmUserAccessEmail Key = "confirm.user_access.email"
 	// ConfirmUserAccessIdentity names the external identity an edit replaces.
 	ConfirmUserAccessIdentity Key = "confirm.user_access.identity"
+	// ConfirmUserHardDelete asks before user {id} is deleted together with
+	// their contributions and the groups they alone own.
+	ConfirmUserHardDelete Key = "confirm.user.hard_delete"
 	// ConfirmHookDelivery asks before a call changes where webhook {hook} in
 	// {target} delivers or replaces a secret it sends, {changes} each a
 	// sentence fragment that continues "This call".

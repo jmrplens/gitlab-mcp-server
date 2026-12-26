@@ -705,26 +705,16 @@ const (
 // checkIDsAreRead refuses ids on an instance not known to read it, before
 // anything is sent. Publishing a draft cannot be undone, and an instance that
 // ignores ids publishes the drafts the caller left out, so an instance whose
-// version was refused, was not answered or is older is never asked. A
-// prerelease of 19.7 itself (19.7.0-pre, 19.7.0-rc42) is refused too, since
-// the version does not say whether that build already declares the parameter;
-// one of a later minor does. The one suffix a release carries is its edition,
-// -ee, so any other marks a prerelease. A call naming no ids asks for no
-// version.
+// version was refused, was not answered or is older is never asked, and
+// neither is a prerelease of 19.7 itself ([gitlabclient.Client.RunsRelease]).
+// A call naming no ids asks for no version.
 func checkIDsAreRead(ctx context.Context, client *gitlabclient.Client, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	known := client.AtLeast(ctx, publishesNamedDraftsSinceMajor, publishesNamedDraftsSinceMinor)
-	version := client.Version()
-	_, suffix, _ := strings.Cut(version, "-")
-	released := suffix == "" || suffix == "ee"
-	if known && (released || client.AtLeast(ctx, publishesNamedDraftsSinceMajor, publishesNamedDraftsSinceMinor+1)) {
+	reads, instance := client.RunsRelease(ctx, publishesNamedDraftsSinceMajor, publishesNamedDraftsSinceMinor)
+	if reads {
 		return nil
-	}
-	instance := "this instance's version could not be read"
-	if version != "" {
-		instance = "this instance reports " + version
 	}
 	return fmt.Errorf("draftNotePublishAll: nothing was published: GitLab reads ids from %d.%d, an older one ignores it and publishes every pending draft, which cannot be undone, and %s. Publish the drafts one at a time with mr_review.draft_note_publish, or omit ids to publish all of them",
 		publishesNamedDraftsSinceMajor, publishesNamedDraftsSinceMinor, instance)

@@ -900,6 +900,7 @@ func TestIsCredentialName_ReadsTheNameAsWords(t *testing.T) {
 		{name: "google_iap_audience_client_id", want: false},
 		{name: "webhook_events", want: false},
 		{name: "token_expires_at", want: false},
+		{name: "token_rotation_deadline", want: false},
 		{name: "secret_name", want: false},
 		{name: "username", want: false},
 		{name: "key", want: false},

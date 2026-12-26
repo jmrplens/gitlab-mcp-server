@@ -367,9 +367,10 @@ func TestArgumentGuards_EachAsksUnderItsOwnKey(t *testing.T) {
 		})
 	}
 	others := map[string]string{
-		UserAccessConfirmID:   "user_access_replace",
-		HookDeliveryConfirmID: "hook_delivery_change",
-		StatusCheckConfirmID:  "status_check_delivery_change",
+		UserAccessConfirmID:     "user_access_replace",
+		UserHardDeleteConfirmID: "user_hard_delete",
+		HookDeliveryConfirmID:   "hook_delivery_change",
+		StatusCheckConfirmID:    "status_check_delivery_change",
 	}
 	for id, key := range others {
 		t.Run(key, func(t *testing.T) {

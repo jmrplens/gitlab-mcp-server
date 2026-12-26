@@ -1356,18 +1356,21 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: groupsPkg, Entity: todoEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonTransferFailureTodos},
 	{Package: toolsDir + "/projects", Entity: todoEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonTransferFailureTodos},
 
-	// The instance version five packages read to choose what to send: the
-	// route a release added, whether to ask GraphQL for a transfer's reason,
-	// or whether to send a draft note's position back with its new body. The
-	// client asks GET /version for them (gitlabclient.AtLeast),
-	// and a splat is the right answer for the reason the other reads for a
-	// package's own use are one: nothing of the answer is published, so a key
-	// GitLab adds to the entity is not one the package leaves out.
+	// The instance version each of these packages reads to choose what to
+	// send: the route a release added, whether to ask GraphQL for a transfer's
+	// reason, whether to send a draft note's position back with its new body,
+	// or whether to send at all a write whose parameter an older instance
+	// ignores. The client asks GET /version for them (gitlabclient.AtLeast and
+	// RunsRelease), and a splat is the right answer for the reason the other
+	// reads for a package's own use are one: nothing of the answer is
+	// published, so a key GitLab adds to the entity is not one the package
+	// leaves out.
 	{Package: groupsPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonTransferReasonVersion},
 	{Package: projectsPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonTransferReasonVersion},
 	{Package: toolsDir + "/jobs", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonBridgesRouteVersion},
 	{Package: mergeRequestsPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonCancelAutoMergeVersion},
 	{Package: mrDraftNotesPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonDraftNotePositionVersion},
+	{Package: usersPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonRunnerTokenTimesVersion},
 
 	// The release link the dynamic surface's own test creates through
 	// gitlab_execute_action, which answers with the release link package's
@@ -1526,6 +1529,14 @@ const reasonDraftNotePositionVersion = "mr_review.draft_note_update sends a body
 	"the request leaves out, so the client reads GET /version first (gitlabclient.AtLeast, once per client) and keeps " +
 	"only whether the release is 19.5 or later. Nothing of the answer is published; admin.metadata_get is the action " +
 	"that answers with the instance metadata."
+
+// reasonRunnerTokenTimesVersion answers the instance version a runner creation
+// reads before it sends the times of the token an older instance ignores.
+const reasonRunnerTokenTimesVersion = "user.create_runner sends token_expires_at and token_rotation_deadline only to an " +
+	"instance known to run 18.10 or later, since an older one ignores both and creates a token that can never expire, so " +
+	"the client reads GET /version first (gitlabclient.RunsRelease, once per client) and keeps only whether the release " +
+	"is that one or later. Nothing of the answer is published; admin.metadata_get is the action that answers with the " +
+	"instance metadata."
 
 // reasonTerraformStateProjectPath answers the project the Terraform state
 // package reads to name it to GraphQL.

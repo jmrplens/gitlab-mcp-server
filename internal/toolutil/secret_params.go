@@ -333,10 +333,10 @@ var credentialNameLastWords = map[string]bool{
 }
 
 // credentialMetadataLastWords are the last words of a name that is about a
-// credential rather than the credential itself: its ID, its expiry, its name,
-// its type, its scopes or a switch.
+// credential rather than the credential itself: its ID, its expiry or the
+// deadline to rotate it, its name, its type, its scopes or a switch.
 var credentialMetadataLastWords = map[string]bool{
-	"id": true, "ids": true, "at": true, "name": true, "names": true, "type": true, "types": true,
+	"id": true, "ids": true, "at": true, "deadline": true, "name": true, "names": true, "type": true, "types": true,
 	"scope": true, "scopes": true, "enabled": true, "description": true, "days": true, "count": true,
 }
 

@@ -338,11 +338,12 @@ func TestDeleteUser_APIError(t *testing.T) {
 	}
 }
 
-// TestDeleteUser_RefusalHints_NameOnlyWhatTheActionCanDo verifies the hint
-// each refusal of DELETE /users/:id carries. GitLab answers a sole group owner
-// with 409, and only hard_delete overrides that, a param this action cannot
-// send; so the 409 hint says so instead of offering it, and no hint names it.
-func TestDeleteUser_RefusalHints_NameOnlyWhatTheActionCanDo(t *testing.T) {
+// TestDeleteUser_RefusalHints_NameTheWayOut verifies the hint each refusal of
+// DELETE /users/:id carries. GitLab answers a sole group owner with 409, and
+// only hard_delete overrides that by deleting the groups: the hint puts
+// keeping them first and says what hard_delete costs, so a model does not
+// reach for it as the plain fix.
+func TestDeleteUser_RefusalHints_NameTheWayOut(t *testing.T) {
 	cases := []struct {
 		name     string
 		status   int
@@ -350,10 +351,11 @@ func TestDeleteUser_RefusalHints_NameOnlyWhatTheActionCanDo(t *testing.T) {
 		wantHint string
 	}{
 		{
-			name:     "sole group owner",
-			status:   http.StatusConflict,
-			body:     `{"message":"409 Conflict: User cannot be removed while is the sole-owner of a group"}`,
-			wantHint: deleteUserSoleOwnerHint,
+			name:   "sole group owner",
+			status: http.StatusConflict,
+			body:   `{"message":"409 Conflict: User cannot be removed while is the sole-owner of a group"}`,
+			wantHint: "the user is the sole owner of at least one group; give each such group another owner, then retry." +
+				" hard_delete=true deletes those groups with their projects, and everything the user contributed, for good",
 		},
 		{
 			name:     "not an administrator",
@@ -374,9 +376,6 @@ func TestDeleteUser_RefusalHints_NameOnlyWhatTheActionCanDo(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tc.wantHint) {
 				t.Errorf("Delete() error = %q, want it to carry %q", err, tc.wantHint)
-			}
-			if strings.Contains(err.Error(), "hard_delete=") {
-				t.Errorf("Delete() error = %q offers hard_delete, which this action cannot send", err)
 			}
 		})
 	}
@@ -579,6 +578,21 @@ func TestModify_EachOptionReachesTheRequest(t *testing.T) {
 		{"extern_uid", ModifyInput{ExternUID: "extern-uid"}, map[string]any{"extern_uid": "extern-uid"}},
 		{"projects_limit", ModifyInput{ProjectsLimit: &four}, map[string]any{"projects_limit": float64(4)}},
 		{"theme_id", ModifyInput{ThemeID: &four}, map[string]any{"theme_id": float64(4)}},
+		{"pronouns", ModifyInput{Pronouns: new("they/them")}, map[string]any{"pronouns": "they/them"}},
+		{"pronouns emptied", ModifyInput{Pronouns: new("")}, map[string]any{"pronouns": ""}},
+		{"discord", ModifyInput{Discord: new("123456789012345678")}, map[string]any{"discord": "123456789012345678"}},
+		{"discord emptied", ModifyInput{Discord: new("")}, map[string]any{"discord": ""}},
+		{"github", ModifyInput{Github: new("octocat")}, map[string]any{"github": "octocat"}},
+		{"github emptied", ModifyInput{Github: new("")}, map[string]any{"github": ""}},
+		{"color_scheme_id", ModifyInput{ColorSchemeID: &four}, map[string]any{"color_scheme_id": float64(4)}},
+		{"policy_advanced_editor off", ModifyInput{PolicyAdvancedEditor: new(false)}, map[string]any{"policy_advanced_editor": false}},
+		{"shared_runners_minutes_limit unlimited", ModifyInput{SharedRunnersMinutesLimit: new(int64(0))}, map[string]any{"shared_runners_minutes_limit": float64(0)}},
+		{"extra_shared_runners_minutes_limit", ModifyInput{ExtraSharedRunnersMinutesLimit: &four}, map[string]any{"extra_shared_runners_minutes_limit": float64(4)}},
+		{
+			"group_id_for_saml",
+			ModifyInput{Provider: "group_saml", ExternUID: "nameid-7", GroupIDForSAML: new(int64(33))},
+			map[string]any{"provider": "group_saml", "extern_uid": "nameid-7", "group_id_for_saml": float64(33)},
+		},
 		{"nothing", ModifyInput{}, map[string]any{}},
 	}
 
@@ -593,6 +607,54 @@ func TestModify_EachOptionReachesTheRequest(t *testing.T) {
 				t.Fatalf("Modify() unexpected error: %v", err)
 			}
 			assertSent(t, "modify body", got.body, tt.want)
+		})
+	}
+}
+
+// TestModify_GroupForSAMLWithoutTheIdentity_IsRefusedBeforeAnyRequest
+// verifies that a group ID for SAML given without the provider and the
+// external UID it qualifies is refused naming both, since GitLab answers the
+// edit as made and drops the group without a word.
+func TestModify_GroupForSAMLWithoutTheIdentity_IsRefusedBeforeAnyRequest(t *testing.T) {
+	tests := []struct {
+		name  string
+		input ModifyInput
+	}{
+		{name: "neither", input: ModifyInput{}},
+		{name: "no provider", input: ModifyInput{ExternUID: "nameid-7"}},
+		{name: "no external UID", input: ModifyInput{Provider: "group_saml"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.input.UserID, tt.input.GroupIDForSAML = 42, new(int64(33))
+			_, err := Modify(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), tt.input)
+			const want = "modify_user: group_id_for_saml needs provider and extern_uid"
+			if err == nil || !strings.HasPrefix(err.Error(), want) {
+				t.Errorf("Modify() error = %v, want one opening %q", err, want)
+			}
+		})
+	}
+}
+
+// TestModify_GroupForSAMLThatNamesNoGroup_IsRefusedBeforeAnyRequest verifies
+// that a group ID of 0 or below is refused although the identity it qualifies
+// is there, since GitLab would answer the edit as made and save no identity.
+func TestModify_GroupForSAMLThatNamesNoGroup_IsRefusedBeforeAnyRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		id   int64
+		want string
+	}{
+		{name: "zero", id: 0, want: "modify_user: no group has the ID 0"},
+		{name: "negative", id: -1, want: "modify_user: no group has the ID -1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Modify(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)),
+				ModifyInput{UserID: 42, Provider: "group_saml", ExternUID: "nameid-7", GroupIDForSAML: &tt.id})
+			if err == nil || !strings.HasPrefix(err.Error(), tt.want) {
+				t.Errorf("Modify() error = %v, want one opening %q", err, tt.want)
+			}
 		})
 	}
 }
@@ -720,6 +782,10 @@ func TestCreateAndModify_WithAvatar_UploadIt(t *testing.T) {
 		}},
 		{name: "modify", status: http.StatusOK, wantMethod: http.MethodPut, wantField: "name", call: func(client *gitlabclient.Client) error {
 			_, err := Modify(t.Context(), client, ModifyInput{UserID: 42, Name: "N", Avatar: avatar})
+			return err
+		}},
+		{name: "modify with a field client-go does not model", status: http.StatusOK, wantMethod: http.MethodPut, wantField: "pronouns", call: func(client *gitlabclient.Client) error {
+			_, err := Modify(t.Context(), client, ModifyInput{UserID: 42, Pronouns: new("they/them"), Avatar: avatar})
 			return err
 		}},
 	}

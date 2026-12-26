@@ -1591,6 +1591,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"user.modify.avatar":                                       clearNotStored(reasonAvatarUpload),
 	"user.modify.email":                                        clearRequired("a user has a primary email"),
 	"user.modify.extern_uid":                                   clearNotStored("links an external identity, an operation rather than a stored value"),
+	"user.modify.group_id_for_saml":                            clearNotStored("names the group whose SAML provider the identity in provider and extern_uid belongs to, an operation rather than a stored value, and is refused without both"),
 	"user.modify.name":                                         clearRequired("a user has a name"),
 	"user.modify.password":                                     clearNotStored("a secret GitLab only ever replaces"),
 	"user.modify.provider":                                     clearNotStored("links an external identity, an operation rather than a stored value"),
@@ -2108,6 +2109,11 @@ var singletonReads = map[string]bool{"push_rule": true}
 // item an update looks up by its number before it writes, and nothing else.
 const probedLookup = `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1"}}}}`
 
+// probedVersion is the release the stand-in reports: one past every release a
+// handler holds a parameter to, so the write that carries it is sent and the
+// probe judges that request rather than the read of the version alone.
+const probedVersion = `{"version":"99.0.0-ee"}`
+
 // probedObject is what the stand-in answers for one object: a finished one,
 // in the namespace the probe's fill names and under the parent the request
 // gave, if it gave one. A handler waiting for a job or a pipeline to end, or
@@ -2153,6 +2159,8 @@ func (p *clearingProbe) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case request.graphQL:
 		_, _ = io.WriteString(w, probedLookup)
+	case r.URL.Path == "/api/v4/version":
+		_, _ = io.WriteString(w, probedVersion)
 	case r.Method == http.MethodGet && strings.Trim(last, "0123456789") != "" && !singletonReads[last]:
 		_, _ = io.WriteString(w, `[{"id":1,"iid":1,"name":"x","key":"K"}]`)
 	default:
@@ -2380,6 +2388,14 @@ var presenceBeside = map[string]map[string]any{
 	"user.application_create.granular_scopes": {
 		"granular_scopes": []any{map[string]any{"access": "selected_memberships", "permissions": []any{"read_project"}, "project_ids": []any{7}, "group_ids": []any{7}}},
 	},
+	// The deadline to rotate a runner's token is refused without the expiry it
+	// may not outlast.
+	"user.create_runner.token_rotation_deadline": {
+		"token_expires_at": "2026-12-05T10:00:00Z", "token_rotation_deadline": "2026-12-04T10:00:00Z",
+	},
+	// The group says whose SAML provider an identity belongs to, so it is
+	// refused without the identity.
+	"user.modify.group_id_for_saml":         {"provider": "group_saml", "extern_uid": "x"},
 	"vulnerability.sast_scan.sast_endpoint": {"sast_endpoint": "https://example.com/scan"},
 }
 

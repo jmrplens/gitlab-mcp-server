@@ -431,6 +431,15 @@ catalog, the second clears its destructive flag and answers with a preview.
 The call then enters the meta handler, whose own `ConfirmDestructiveAction`
 lets it through on the same switch or the same `confirm`.
 
+Both refusals name the action, and that is not enough when a destructive
+action's handler asks a question of its own: the `confirm=true` the refusal asks
+for answers that question before anybody has read it. `user.delete` is such an
+action, since with `hard_delete` it asks a second question through
+`toolutil.ConfirmGuardedCall`. Its route therefore carries the question's text
+too, through `ActionRoute.WithDestructiveEffect`, and both refusals include it
+for the calls it applies to. A new guard on an action already classified
+destructive declares its text the same way.
+
 What the surface tells a model about that step reads the same switch. The
 `x_confirmation` marker of a destructive action's schema, in the results of
 `gitlab_find_action` (`dynamicInputSchema`) and in `gitlab://tools/{id}`

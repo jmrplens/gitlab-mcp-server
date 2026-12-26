@@ -81,7 +81,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_modify_user — update an existing user's profile fields.
 		userUpdateSpec("modify", toolutil.RouteAction(client, Modify), "gitlab_modify_user"),
 		// gitlab_delete_user — delete a user account (destructive, admin-only).
-		userDeleteSpec("delete", toolutil.DestructiveAction(client, Delete), "gitlab_delete_user"),
+		// The refusal of an unconfirmed hard delete names what it destroys.
+		userDeleteSpec("delete", toolutil.DestructiveAction(client, Delete).
+			WithDestructiveEffect(toolutil.DestructiveEffectOf(hardDeleteEffect)), "gitlab_delete_user"),
 		// gitlab_list_ssh_keys_for_user: list SSH keys for a specific user, by ID or username.
 		userReadSpec("ssh_keys_for_user", toolutil.RouteAction(client, ListSSHKeysForUser), "gitlab_list_ssh_keys_for_user"),
 		// gitlab_get_ssh_key — fetch the current user's SSH key by ID.
@@ -274,7 +276,7 @@ var userToolMetadata = map[string]userToolMeta{
 		description:    "List a user's memberships. Returns: source ID, name, type, and access level per membership. See also: gitlab_get_user, gitlab_get_user_associations_count, gitlab_get_user_activities.",
 	},
 	"gitlab_create_user_runner": {
-		usage:          "Register a CI runner scoped to the current user as instance, group, or project type. Use when the prompt asks to create a runner and provide an authentication token.",
+		usage:          "Register a CI runner scoped to the current user as instance, group, or project type. Use when the prompt asks to create a runner and provide an authentication token. On Premium and Ultimate from GitLab 18.10 on, token_expires_at and token_rotation_deadline bound how long that token works and can be rotated.",
 		aliases:        []string{"create user runner", "register user runner", "new user ci runner"},
 		relatedActions: []string{actionUserCurrent, "user.create_current_user_pat"},
 		description:    "Create a runner linked to the current user. Returns: runner ID, authentication token, and token expiry. See also: gitlab_user_current, gitlab_create_current_user_pat.",
@@ -298,16 +300,16 @@ var userToolMetadata = map[string]userToolMeta{
 		description:    "Delete a user's external identity. Returns: confirmation with user ID and provider. Requires admin token. See also: gitlab_get_user, gitlab_modify_user.",
 	},
 	"gitlab_modify_user": {
-		usage:          "Update an existing user's profile fields (email, name, flags, social links) by user_id (admin only). Use when the prompt asks to change a user's account details. Sending password, email, provider or extern_uid replaces what the account signs in or is recovered with, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An edit that sends none of them asks nothing.",
+		usage:          "Update an existing user's profile fields (email, name, pronouns, flags, social links), color scheme and compute minutes limits by user_id (admin only). Use when the prompt asks to change a user's account details. Sending password, email, provider or extern_uid replaces what the account signs in or is recovered with, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An edit that sends none of them asks nothing.",
 		aliases:        []string{"modify user", "update user", "edit user account"},
 		relatedActions: []string{actionUserGet, "user.create", actionUserDelete},
 		description:    "Modify an existing user. Replacing the password, the email address or the external identity requires confirmation. Returns: the updated user profile metadata. See also: gitlab_get_user, gitlab_create_user, gitlab_delete_user.",
 	},
 	"gitlab_delete_user": {
-		usage:          "Delete a user account by user_id (admin only). Supports hard delete to remove all contributions. Use only when the prompt explicitly asks to remove a user.",
+		usage:          "Delete a user account by user_id (admin only), with the user's personal projects. By default GitLab moves the user's issues, merge requests, comments and other contributions to its ghost user, and refuses the sole owner of a group. hard_delete=true deletes those contributions as well, and every group the user alone owns with its projects, and nothing brings them back. It needs an approval of its own, beyond the one to delete the account, and confirm=true answers for both: name what it deletes to the user before sending it. GitLab deletes in the background after it answers. Use only when the prompt explicitly asks to remove a user, and use user.block to stop somebody signing in.",
 		aliases:        []string{"delete user", "remove user account", "destroy user"},
 		relatedActions: []string{actionUserGet, actionUserBlock, actionUserAssociations},
-		description:    "Delete a user account. Returns: confirmation with the deleted user ID. Requires admin token. See also: gitlab_get_user, gitlab_block_user, gitlab_get_user_associations_count.",
+		description:    "Delete a user account, and with hard_delete also what the user contributed and the groups they alone own. Returns: confirmation with the deleted user ID. Requires admin token. See also: gitlab_get_user, gitlab_block_user, gitlab_get_user_associations_count.",
 	},
 	"gitlab_block_user": {
 		usage:          "Block a user from signing in by user_id (admin only). Reversible via unblock. Use when the prompt asks to suspend a user's access.",
@@ -519,6 +521,17 @@ func userInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOverr
 				"description": "Runner scope: instance_type (shared), group_type (requires group_id), or project_type (requires project_id).",
 			}),
 			toolutil.SchemaEnumOverride("access_level", "not_protected", "ref_protected"),
+			toolutil.SchemaFormatOverride("token_expires_at", "date-time"),
+			toolutil.SchemaFormatOverride("token_rotation_deadline", "date-time"),
+		}
+	case "gitlab_modify_user":
+		// The ids of Gitlab::ColorSchemes.available_schemes
+		// (lib/gitlab/color_schemes.rb), which User validates color_scheme_id
+		// against. An enum of integers is not served to every client, so the
+		// served copy states the values in the description and the handler's
+		// enum guard refuses the others.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaPropertyOverride("color_scheme_id", map[string]any{"enum": []any{1, 2, 3, 4, 5, 6, 7}}),
 		}
 	case "gitlab_list_user_contribution_events":
 		// Docs: https://docs.gitlab.com/api/events/#list-a-users-contribution-events

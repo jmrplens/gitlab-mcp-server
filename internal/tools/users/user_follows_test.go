@@ -95,14 +95,18 @@ func TestFollowLists_SendThePageAndReadItBack(t *testing.T) {
 }
 
 // TestFollowLists_Empty_AnswersAnEmptyList verifies an empty page reads as an
-// empty list, never null.
+// empty list, never null, whichever GitLab sends.
 func TestFollowLists_Empty_AnswersAnEmptyList(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, `[]`)
-	}))
-	out, err := Followers(t.Context(), client, FollowListInput{UserID: 7})
-	if err != nil || out.Users == nil || len(out.Users) != 0 {
-		t.Errorf("Followers() = %+v, %v; want an empty list", out, err)
+	for _, body := range []string{`[]`, `null`} {
+		t.Run(body, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, body)
+			}))
+			out, err := Followers(t.Context(), client, FollowListInput{UserID: 7})
+			if err != nil || out.Users == nil || len(out.Users) != 0 {
+				t.Errorf("Followers() = %+v, %v; want an empty list", out, err)
+			}
+		})
 	}
 }
 

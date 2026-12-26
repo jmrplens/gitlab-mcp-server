@@ -5,9 +5,10 @@
 
 // useradmin_test.go covers what an administrator does to another account:
 // creates it, changes it, walks it through blocked, deactivated and banned
-// and back, and deletes it; approves and rejects the sign-ups the
-// orchestrator left pending; removes a provider identity; mints a runner; and is
-// refused a two-factor reset on an account that never enrolled. Every state
+// and back, and deletes it; hard deletes the sole owner of a group; approves
+// and rejects the sign-ups the orchestrator left pending; removes a provider
+// identity; mints a runner; and is refused a two-factor reset on an account
+// that never enrolled. Every state
 // the server reports is read back through client-go, so the assertion is on
 // GitLab's record and not only on the tool's echo of the request.
 
@@ -17,6 +18,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -104,11 +106,17 @@ func TestUserAdmin_Lifecycle_CreatesChangesStateAndDeletes(t *testing.T) {
 
 		bio := "modified by the e2e suite on the " + string(surface) + " surface"
 		modified := harness.Do[users.Output](s, actionUserModify, withParams(id, map[string]any{
-			"bio":    bio,
-			"avatar": map[string]any{"filename": userModifyAvatar, "content_base64": fixture.PNGBase64(e)},
+			"bio":             bio,
+			"pronouns":        "they/them",
+			"github":          "e2e-account",
+			"color_scheme_id": 2,
+			"avatar":          map[string]any{"filename": userModifyAvatar, "content_base64": fixture.PNGBase64(e)},
 		}))
 		if modified.ID != created.ID || modified.Bio != bio {
 			e.T.Errorf("user modify answered id %d bio %q, want %d %q", modified.ID, modified.Bio, created.ID, bio)
+		}
+		if modified.Pronouns != "they/them" || modified.GitHub != "e2e-account" || modified.ColorSchemeID != 2 {
+			e.T.Errorf("user modify answered pronouns %q github %q color scheme %d, want they/them, e2e-account and 2", modified.Pronouns, modified.GitHub, modified.ColorSchemeID)
 		}
 		if !strings.Contains(modified.AvatarURL, userModifyAvatar) {
 			e.T.Errorf("user modify answered the avatar URL %q, want the uploaded %s", modified.AvatarURL, userModifyAvatar)
@@ -131,6 +139,51 @@ func TestUserAdmin_Lifecycle_CreatesChangesStateAndDeletes(t *testing.T) {
 		deleted = append(deleted, created.ID)
 	})
 	awaitUserRemovals(e, deleted)
+}
+
+// TestUserAdmin_HardDelete_RemovesTheGroupTheUserAloneOwns leaves a fixture
+// user the sole owner of a group on every surface, checks that the default
+// delete is refused with the way out named, and that a hard delete is
+// accepted and takes the group with the account.
+func TestUserAdmin_HardDelete_RemovesTheGroupTheUserAloneOwns(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+	rt := e.Runtime()
+
+	owned := map[int64]int64{}
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		user := fixture.NewUser(e, "soleowner")
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("soleowned"))
+		fixture.AddGroupMember(e, group, user, gl.OwnerPermissions)
+		if _, err := e.Client().GL().GroupMembers.RemoveGroupMember(group.ID, rt.UserID, nil, gl.WithContext(e.Ctx)); err != nil {
+			e.T.Fatalf("leaving group %d to user %d alone: %v", group.ID, user.ID, err)
+		}
+		id := map[string]any{"user_id": user.ID}
+
+		refused := harness.ExpectToolError(s, actionUserDelete, id, "sole owner of at least one group")
+		e.T.Logf("the delete of a sole owner is refused: %s", firstLine(refused))
+
+		removed := harness.Do[users.DeleteOutput](s, actionUserDelete, withParams(id, map[string]any{"hard_delete": true}))
+		if !removed.Deleted || removed.UserID != user.ID {
+			e.T.Errorf("user delete answered %+v, want deleted=true for user %d", removed, user.ID)
+		}
+		owned[user.ID] = group.ID
+	})
+	awaitUserRemovals(e, slices.Collect(maps.Keys(owned)))
+
+	// GitLab destroys the groups before the account, so an account that is
+	// gone took its group with it.
+	for userID, groupID := range owned {
+		if !userIsGone(e, userID) {
+			continue
+		}
+		e.T.Run(fmt.Sprintf("group of user %d", userID), func(t *testing.T) {
+			_, _, err := e.Client().GL().Groups.GetGroup(groupID, nil, gl.WithContext(e.Ctx))
+			if !fixture.IsStatus(err, http.StatusNotFound) {
+				t.Errorf("group %d answered %v after its sole owner was hard deleted, want 404", groupID, err)
+			}
+		})
+	}
 }
 
 // assertAdminTransition runs one state-changing action on a user, checks the

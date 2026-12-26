@@ -109,6 +109,8 @@ const (
 	// reasonDuoCodeReviewWhereAvailable answers the automatic Duo code review
 	// of a project update.
 	reasonDuoCodeReviewWhereAvailable = "GitLab keeps the setting only where Duo code review is available to the project, which the row's Ultimate does not describe: the update deletes it unless the instance's license carries review_merge_request, a Premium feature (EE::API::Helpers::ProjectsHelpers#filter_attributes_using_license!, ee/lib/ee/api/helpers/projects_helpers.rb:144-149 at v19.5.0-ee, and ee/app/models/gitlab_subscriptions/features.rb:221), and the project has Duo code review, through the Duo Agent Platform's code review flow or a Duo Enterprise add-on (EE::Project#auto_duo_code_review_settings_available? and #duo_code_review_available?, ee/app/models/ee/project.rb:741-743 and 761-777). The platform is open to a Free group with a GitLab Credits add-on (Gitlab::Llm::StageCheck.available?, ee/lib/gitlab/llm/stage_check.rb:19-32), which on GitLab.com, whose license carries every feature, keeps the setting below Premium. A tag would take it from that group, so the description says where it applies (issue 1240)."
+	// reasonSkipLDAPOnEveryTier answers the LDAP filter of the user list.
+	reasonSkipLDAPOnEveryTier = "Enterprise Edition declares skip_ldap (ee/lib/ee/api/helpers/users_helpers.rb:18 at v19.7.0-ee) and EE::UsersFinder#execute applies it with no license check, where the line below asks the license for the auditors filter (ee/app/finders/ee/users_finder.rb:9-10), so an Enterprise Edition instance without a license leaves the LDAP users out. Community Edition ignores the parameter, and the description says so."
 	// reasonOneAssigneeBelowPremium answers the assignees of an issue create.
 	reasonOneAssigneeBelowPremium = "Every tier takes the parameter, and what needs Premium is a second assignee: IssuableBaseService#filter_assignees_using_checks keeps only the first ID unless the issue allows multiple assignees (app/services/issuable_base_service.rb:117-122 at v19.5.0-ee), which Community Edition never does (Issuable#allows_multiple_assignees?, app/models/concerns/issuable.rb:189-191) and Enterprise Edition does where multiple_issue_assignees is licensed (EE::Issue#allows_multiple_assignees?, ee/app/models/ee/issue.rb:195-197), a feature of the starter list every Premium license carries (ee/app/models/gitlab_subscriptions/features.rb:67 and 363). On GitLab.com, whose license carries every feature, the namespace's plan decides (EE::Project#load_licensed_feature_available, ee/app/models/ee/project.rb:1876-1886), so a Free namespace keeps the first as an unlicensed instance does, and the description says both (issue 1240)."
 )
@@ -126,9 +128,10 @@ const (
 // after the 19.5 release ("On Premium and Ultimate, 5 (Minimal access) is also
 // valid when id is a top-level group"), which the access level work of issue
 // 1280 settled in the schemas: a group's description states the condition
-// beside the 5 it offers, and a project's enum leaves the 5 out. The rest are
+// beside the 5 it offers, and a project's enum leaves the 5 out. The others are
 // the rows of issue 1240 that GitLab's source at v19.5.0-ee answers with
-// something other than a tier tag, one block per page.
+// something other than a tier tag, one block per page, and the last is the
+// filter user.list took with the params client-go does not model.
 var declaredParamAnswers = map[string]paramDeclaration{
 	"access.approve_group access_level":    {Documented: tierPremium, Category: categoryValueLevelGate, Values: []int{5}, Reason: reasonMinimalAccessOnAGroup},
 	"access.invite_group access_level":     {Documented: tierPremium, Category: categoryValueLevelGate, Values: []int{5}, Reason: reasonMinimalAccessOnAGroup},
@@ -164,6 +167,8 @@ var declaredParamAnswers = map[string]paramDeclaration{
 
 	"project.list include_hidden":                 {Documented: tierPremium, Category: categoryNotGated, Reason: reasonHiddenProjectsOnEveryTier},
 	"project.update auto_duo_code_review_enabled": {Documented: tierUltimate, Category: categoryValueLevelGate, Reason: reasonDuoCodeReviewWhereAvailable},
+
+	"user.list skip_ldap": {Documented: tierPremium, Category: categoryNotGated, Reason: reasonSkipLDAPOnEveryTier},
 }
 
 // answeredParamFinding is a finding a declaration answers, with the answer.

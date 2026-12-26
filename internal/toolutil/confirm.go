@@ -62,8 +62,60 @@ func DynamicConfirmationDescription(confirmationSkipped bool) string {
 	return "Set top-level confirm=true on gitlab_execute_action after explicit user approval; do not put confirm inside params."
 }
 
+// DestructiveEffect says what the call carrying params destroys beyond what
+// the action's name says, and false when the name says all of it. It reads the
+// arguments alone and sends nothing.
+type DestructiveEffect func(params map[string]any) (i18n.Message, bool)
+
+// WithDestructiveEffect returns a copy of route whose refusal of an
+// unconfirmed call names what effect answers for it.
+//
+// It belongs on a destructive action whose handler asks a question of its own
+// for some arguments, through [ConfirmGuardedCall]. The handler runs only
+// after the general confirmation, and the confirm=true that answers that one
+// answers the handler's question too, so where nobody can be asked, which is
+// every call of the dynamic surface and every client that cannot elicit, the
+// general refusal is the only thing a person is shown before they approve.
+// effect is the handler's own question, so the two cannot say different
+// things.
+func (route ActionRoute) WithDestructiveEffect(effect DestructiveEffect) ActionRoute {
+	route.DestructiveEffect = effect
+	return route
+}
+
+// DestructiveEffectOf builds the [DestructiveEffect] of an action whose input
+// is T. effect is handed the arguments as the handler would decode them, with
+// aliases resolved and strings coerced, so a call is judged by what it would
+// do and not by how it is spelled. Arguments the handler would refuse have no
+// effect to name.
+func DestructiveEffectOf[T any](effect func(input T) (i18n.Message, bool)) DestructiveEffect {
+	return func(params map[string]any) (named i18n.Message, ok bool) {
+		input, err := UnmarshalParams[T](params)
+		if err != nil {
+			return named, false
+		}
+		return effect(input)
+	}
+}
+
+// DestructiveEffectSentence renders what route's [DestructiveEffect] answers
+// for params as the sentence a refusal carries, in English because the model
+// reads it, with the space that parts it from the sentence before. It is empty
+// for a route that declares no effect and for a call that has none.
+func (route ActionRoute) DestructiveEffectSentence(params map[string]any) string {
+	if route.DestructiveEffect == nil {
+		return ""
+	}
+	effect, ok := route.DestructiveEffect(params)
+	if !ok {
+		return ""
+	}
+	return " " + effect.English()
+}
+
 // ConfirmDestructiveAction checks whether a destructive action should proceed.
-// The confirmation flow is:
+// route is the action's, read for what this call destroys beyond the action's
+// name ([ActionRoute.WithDestructiveEffect]). The confirmation flow is:
 //
 //  1. GITLAB_MCP_YOLO_MODE / AUTOPILOT env var → skip confirmation entirely
 //  2. Explicit "confirm": true in params → skip confirmation
@@ -88,8 +140,10 @@ func DynamicConfirmationDescription(confirmationSkipped bool) string {
 // The prompt has two readers, so it arrives unrendered: a person is asked it
 // in the request's language, and when the client cannot ask, the model reads
 // it in English as the refusal's opening sentence, as it reads every other
-// refusal.
-func ConfirmDestructiveAction(ctx context.Context, req *mcp.CallToolRequest, params map[string]any, prompt i18n.Message) (*mcp.CallToolResult, error) {
+// refusal. That refusal then names the call's destructive effect, when the
+// route declares one: a person who is asked meets it in the handler's own
+// question, and one who is not would otherwise never be told.
+func ConfirmDestructiveAction(ctx context.Context, req *mcp.CallToolRequest, route ActionRoute, params map[string]any, prompt i18n.Message) (*mcp.CallToolResult, error) {
 	tool := ""
 	if req != nil {
 		tool = req.Params.Name
@@ -117,6 +171,7 @@ func ConfirmDestructiveAction(ctx context.Context, req *mcp.CallToolRequest, par
 	if !flow.IsSupported() {
 		slog.WarnContext(ctx, "blocked destructive action without explicit confirmation", "tool", tool)
 		return ErrorResult(prompt.English() +
+			route.DestructiveEffectSentence(params) +
 			" The connected client cannot prompt for confirmation." +
 			" Re-send with confirm=true only after the user explicitly approves this operation."), nil
 	}

@@ -30,6 +30,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/i18n"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/mcpotel"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools"
@@ -3777,6 +3778,44 @@ func TestExecute_DestructiveActionRequiresConfirm(t *testing.T) {
 	}
 	if !strings.Contains(textContent(result), "confirm=true") {
 		t.Fatalf("Execute() error text = %q, want confirm=true hint", textContent(result))
+	}
+}
+
+// TestExecute_UnconfirmedCall_RefusalNamesTheDestructiveEffect verifies the
+// gate names what the route says this call destroys beyond the action's name,
+// between the action and the way to confirm, and only for a call that has such
+// an effect. This surface asks nobody and the confirm=true the refusal asks
+// for answers the handler's own question as well, so the refusal is where a
+// person can learn of it.
+func TestExecute_UnconfirmedCall_RefusalNamesTheDestructiveEffect(t *testing.T) {
+	withoutYOLOMode(t)
+	routes := testRoutes(t)
+	routes["gitlab_project"]["delete"] = routes["gitlab_project"]["delete"].WithDestructiveEffect(func(params map[string]any) (i18n.Message, bool) {
+		return i18n.New(i18n.ConfirmUserHardDelete, i18n.S("id", "7")), params["project_id"] == 7
+	})
+	registry := NewRegistry(routes)
+	const (
+		opens  = `gitlab_execute_action: action "project.delete" is destructive.`
+		resend = " Re-send with confirm=true only after the user explicitly approves this operation."
+	)
+	tests := []struct {
+		name      string
+		projectID int
+		want      string
+	}{
+		{name: "a call with an effect", projectID: 7, want: opens + " " + i18n.New(i18n.ConfirmUserHardDelete, i18n.S("id", "7")).English() + resend},
+		{name: "a call without one", projectID: 8, want: opens + resend},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, _, err := registry.Execute(t.Context(), nil, ExecuteInput{Action: "project.delete", Params: map[string]any{"project_id": tt.projectID}})
+			if err != nil || result == nil || !result.IsError {
+				t.Fatalf("Execute() = %+v, %v, want a refusal", result, err)
+			}
+			if got := textContent(result); !strings.Contains(got, tt.want) {
+				t.Errorf("refusal =\n%q\nwant it to carry\n%q", got, tt.want)
+			}
+		})
 	}
 }
 
