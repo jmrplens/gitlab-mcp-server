@@ -109,6 +109,25 @@ var gidResolvers = []struct {
 	{name: "work_item", resolve: ResolveWorkItemGID, notFoundMsg: "work item not found in"},
 }
 
+// TestResolvers_NoItemBesideAnError_GiveGitLabsReason verifies that both
+// resolvers give the reason GitLab answered beside a namespace or a work item
+// it left null, rather than saying that the item does not exist.
+func TestResolvers_NoItemBesideAnError_GiveGitLabsReason(t *testing.T) {
+	for _, resolver := range gidResolvers {
+		for name, data := range map[string]string{"namespace": `{"namespace":null}`, "work item": `{"namespace":{"workItem":null}}`} {
+			t.Run(resolver.name+", no "+name, func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusOK, `{"data":`+data+`,"errors":[{"message":"Timeout on Namespace.workItem"}]}`)
+				}))
+				_, err := resolver.resolve(t.Context(), client, "group", 1)
+				if want := "resolve work item GraphQL errors: Timeout on Namespace.workItem"; err == nil || err.Error() != want {
+					t.Errorf("error = %v, want %q", err, want)
+				}
+			})
+		}
+	}
+}
+
 // capturedRequest holds the GraphQL variables one request carried. The httptest
 // handler runs on the server's own goroutine, so the values are taken under a
 // mutex and asserted back on the test goroutine, where a failure is attributed

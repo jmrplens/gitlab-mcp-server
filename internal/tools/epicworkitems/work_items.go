@@ -48,11 +48,17 @@ type gqlNamespaceWorkItemID struct {
 	WorkItem *gqlWorkItemID `json:"workItem"`
 }
 
+// resolveGID reads the global ID of the work item iid of the namespace
+// fullPath. An answer with no work item is GitLab's own errors when it gave
+// any, which come with HTTP 200 and which client-go does not turn into an
+// error, and notFound otherwise: a query GitLab refused or could not finish
+// says nothing of whether the item exists.
 func resolveGID(ctx context.Context, client *gitlabclient.Client, fullPath string, iid int64, notFound func() error) (string, error) {
 	var resp struct {
 		Data struct {
 			Namespace *gqlNamespaceWorkItemID `json:"namespace"`
 		} `json:"data"`
+		Errors []toolutil.GraphQLError `json:"errors"`
 	}
 
 	//gitlab:request mandatory: an epic action resolves the epic's work item ID here and then sends its own request with it, so both run on every call
@@ -68,6 +74,9 @@ func resolveGID(ctx context.Context, client *gitlabclient.Client, fullPath strin
 	}
 
 	if resp.Data.Namespace == nil || resp.Data.Namespace.WorkItem == nil {
+		if said := toolutil.GraphQLTopLevelError("resolve work item", resp.Errors); said != nil {
+			return "", said
+		}
 		return "", notFound()
 	}
 
