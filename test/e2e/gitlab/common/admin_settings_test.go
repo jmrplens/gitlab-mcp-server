@@ -155,6 +155,7 @@ func TestAdmin_SettingsBeyondClientGo(t *testing.T) {
 		"show_migrate_from_jenkins_banner":   false,
 		"deactivation_email_additional_text": "Ask the end-to-end suite.",
 	}
+	// sequential: each step registers what puts one setting back
 	for key := range want {
 		restoreSetting(e, s, before.Settings, key)
 	}
@@ -170,9 +171,11 @@ func TestAdmin_SettingsBeyondClientGo(t *testing.T) {
 		e.T.Errorf("settings_get of three names answered %d settings and described %d, want the three", len(read.Settings), len(read.About))
 	}
 	for key, value := range want {
-		if updated.Settings[key] != value || read.Settings[key] != value {
-			e.T.Errorf("%s is %v in the update's answer and %v when read, want %v", key, updated.Settings[key], read.Settings[key], value)
-		}
+		e.Run(key, func(e *harness.Env) {
+			if updated.Settings[key] != value || read.Settings[key] != value {
+				e.T.Errorf("%s is %v in the update's answer and %v when read, want %v", key, updated.Settings[key], read.Settings[key], value)
+			}
+		})
 	}
 
 	refused := harness.ExpectToolError(s, actionAdminSettingsUpdate, map[string]any{"settings": map[string]any{

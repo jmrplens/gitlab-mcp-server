@@ -217,11 +217,13 @@ func TestProjectState_StarAndArchive_RoundTrip(t *testing.T) {
 
 		// Once by ID, which client-go takes, and once by path, which the
 		// handler reads into the ID first.
-		for _, projectID := range []string{project.IDParam(), project.Path} {
-			cleared := harness.Do[toolutil.VoidOutput](s, actionProjectClearRunnerCache, map[string]any{"project_id": projectID})
-			if cleared.Status != voidStatusSuccess {
-				e.T.Errorf("clear_runner_cache by %q answered %+v, want a %s status", projectID, cleared, voidStatusSuccess)
-			}
+		for name, projectID := range map[string]string{"cache cleared by ID": project.IDParam(), "cache cleared by path": project.Path} {
+			e.Run(name, func(e *harness.Env) {
+				cleared := harness.Do[toolutil.VoidOutput](s.In(e), actionProjectClearRunnerCache, map[string]any{"project_id": projectID})
+				if cleared.Status != voidStatusSuccess {
+					e.T.Errorf("clear_runner_cache by %q answered %+v, want a %s status", projectID, cleared, voidStatusSuccess)
+				}
+			})
 		}
 	})
 }

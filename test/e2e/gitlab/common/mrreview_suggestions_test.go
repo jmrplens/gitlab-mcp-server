@@ -151,10 +151,12 @@ func TestMRReviewSuggestions_ApplyOneThenBatch_CommitsEachToTheSourceBranch(t *t
 		if len(answered) != 2 || !containsID(answered, ids[0]) || !containsID(answered, ids[1]) {
 			e.T.Errorf("suggestion_batch_apply answered %v, want suggestions %v", answered, ids)
 		}
-		for _, thread := range []mrdiscussions.Output{second, third} {
-			if !suggestionApplied(s, params, thread) {
-				e.T.Errorf("the suggestion of thread %s does not read as applied after the batch", thread.ID)
-			}
+		for name, thread := range map[string]mrdiscussions.Output{"second thread": second, "third thread": third} {
+			e.Run(name, func(e *harness.Env) {
+				if !suggestionApplied(s.In(e), params, thread) {
+					e.T.Errorf("the suggestion of thread %s does not read as applied after the batch", thread.ID)
+				}
+			})
 		}
 
 		next := diffRefsOtherThan(s, params, refs.HeadSHA)

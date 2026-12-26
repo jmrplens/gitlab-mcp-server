@@ -98,10 +98,12 @@ func TestWorkItemRelations_GroupEpicAndFeatureFlags_ListOnEveryScope(t *testing.
 			{id: actionWorkItemFeatureFlagList, params: map[string]any{"project_id": f.project.IDParam(), "work_item_iid": f.issue.IID}},
 			{id: actionNamespaceWorkItemFeatureFlagList, params: map[string]any{"namespace_id": f.project.Path, "work_item_iid": f.issue.IID}},
 		} {
-			flags := harness.Do[workitemrelations.FeatureFlagListOutput](s, call.id, call.params)
-			if len(flags.FeatureFlags) != 0 {
-				e.T.Errorf("%s answered %+v, want no flag on an issue nothing linked one to", call.id, flags.FeatureFlags)
-			}
+			e.Run(string(call.id), func(e *harness.Env) {
+				flags := harness.Do[workitemrelations.FeatureFlagListOutput](s.In(e), call.id, call.params)
+				if len(flags.FeatureFlags) != 0 {
+					e.T.Errorf("%s answered %+v, want no flag on an issue nothing linked one to", call.id, flags.FeatureFlags)
+				}
+			})
 		}
 	})
 }

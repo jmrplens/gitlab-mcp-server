@@ -371,12 +371,14 @@ type comparisonFixture struct {
 func TestRepository_FlaggedReads_CompareTwoRefsAndReadFilesInABatch(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
 
+	// sequential: a flag this GitLab lacks ends the scenario
 	for _, flag := range []string{flagChangedPaths, flagDiffStats, flagDivergingCommits, flagBlobsBatch} {
 		if !fixture.FeatureDefined(e, flag) {
 			e.T.Logf("this GitLab does not define %s, so the routes behind it are not in this release", flag)
 			return
 		}
 	}
+	// sequential: each flag stays pinned until the whole scenario ends
 	for _, flag := range []string{flagChangedPaths, flagDiffStats, flagDivergingCommits, flagBlobsBatch} {
 		fixture.PinFeature(e, flag, true)
 	}

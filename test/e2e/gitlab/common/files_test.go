@@ -164,13 +164,15 @@ func TestRepositoryFile_EncodedNestedPath_NamesTheFileGitLabStores(t *testing.T)
 		if created.FilePath != plain {
 			e.T.Fatalf("file create with the encoded path answered %q, want the file stored at %q", created.FilePath, plain)
 		}
-		for _, spelling := range []string{plain, encoded} {
-			got := harness.Do[files.Output](s, actionRepositoryFileGet, map[string]any{
-				"project_id": project.IDParam(), "file_path": spelling, "ref": project.DefaultBranch,
+		for name, spelling := range map[string]string{"plain": plain, "encoded": encoded} {
+			e.Run(name, func(e *harness.Env) {
+				got := harness.Do[files.Output](s.In(e), actionRepositoryFileGet, map[string]any{
+					"project_id": project.IDParam(), "file_path": spelling, "ref": project.DefaultBranch,
+				})
+				if got.FilePath != plain || got.Content != "encoded path" {
+					e.T.Errorf("file get of %q answered %q with %q, want %q with its content", spelling, got.FilePath, got.Content, plain)
+				}
 			})
-			if got.FilePath != plain || got.Content != "encoded path" {
-				e.T.Errorf("file get of %q answered %q with %q, want %q with its content", spelling, got.FilePath, got.Content, plain)
-			}
 		}
 	})
 }

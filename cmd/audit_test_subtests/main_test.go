@@ -1373,6 +1373,65 @@ func TestSortFindings_UnsortedInput_OrdersByFileThenLine(t *testing.T) {
 	}
 }
 
+// fixtureEnv holds the loops of an e2e scenario, which fail through an Env of
+// the harness rather than through t: the Env harness.New answers and the one a
+// literal is handed, under names of their own, and three that are no site.
+const fixtureEnv = `package fixture
+
+func TestScenario(t *testing.T) {
+	e, other := harness.New(t), 1
+	holder.env = harness.New(t); seen := other.New(t)
+	seen = pkg.harness.New(t); spare := harness.Named(t)
+	for _, want := range []string{"a", "b"} { // through the Env's T
+		e.T.Errorf("missing %q", want)
+	}
+	harness.SurfacesWith(e, func(inner *harness.Env, on *harness.Session, n *int, name string) {
+		for _, want := range []string{"a", "b"} { // the literal's Env handed on
+			require(inner, want)
+		}
+		for _, want := range []string{"a", "b"} { // its T handed on
+			require(want, inner.T)
+		}
+		for _, want := range []string{"a", "b"} { // compliant
+			inner.Run(want, func(e *harness.Env) { require(e, want) })
+		}
+	})
+	for _, want := range []string{"a", "b"} { // records nothing
+		e.T.Logf("%s of %d", want, other)
+		record(want, e.Ctx, other, seen.T, spare, holder.env.T)
+	}
+	// sequential: each step builds on the last
+	for _, step := range []string{"a", "b"} {
+		require(e, step)
+	}
+}
+`
+
+// TestScan_LoopsFailingThroughAnEnv_AreFindings verifies that a case loop of
+// an e2e scenario is a site when it fails through a harness Env, by whatever
+// name the function gives it, and that -fix leaves such a site to a hand
+// rewrite, since its subtest is the Env's own Run.
+func TestScan_LoopsFailingThroughAnEnv_AreFindings(t *testing.T) {
+	path := writeFixture(t, fixtureEnv)
+	if rewritten, err := fixFile(path); err != nil || rewritten != 0 {
+		t.Errorf("fixFile() = %d, %v, want nothing rewritten", rewritten, err)
+	}
+	report, err := scan([]string{filepath.Dir(path)})
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	var got []string
+	for _, f := range report.Findings {
+		got = append(got, fmt.Sprintf("%d %s", f.Line, f.Fix))
+	}
+	if want := "7 env, 11 env, 14 env"; strings.Join(got, ", ") != want {
+		t.Errorf("findings = %q, want %q", got, want)
+	}
+	if report.Summary.Compliant != 1 || report.Summary.Sequential != 1 || report.Summary.Fixable != 0 {
+		t.Errorf("summary = %+v, want one compliant loop, one declared and none fixable", report.Summary)
+	}
+}
+
 // assertingBody parses stmt as the body of a case loop and returns what
 // asserts makes of it.
 func assertingBody(t *testing.T, stmt string) bool {

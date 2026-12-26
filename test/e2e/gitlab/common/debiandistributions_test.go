@@ -64,6 +64,7 @@ type debianFixture struct {
 func TestDebianDistributions_ProjectAndGroup_Lifecycle(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
 
+	// sequential: a flag this GitLab lacks ends the scenario
 	for _, flag := range []string{flagDebianPackages, flagDebianGroupPackages} {
 		if !fixture.FeatureDefined(e, flag) {
 			e.T.Logf("this GitLab does not define %s, so the Debian distributions API is not in this release", flag)

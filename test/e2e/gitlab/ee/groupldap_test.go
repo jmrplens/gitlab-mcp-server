@@ -147,13 +147,15 @@ func TestGroupLDAPLinks_BothOrNeitherSelector_AreRefusedBeforeGitLab(t *testing.
 		for _, call := range calls {
 			dispatcherRefuses := surface == harness.SurfaceDynamic ||
 				surface == harness.SurfaceIndividual && call.id == actionGroupLDAPLinkDelete
-			switch {
-			case dispatcherRefuses && call.handler != "not both":
-				harness.ExpectToolError(s, call.id, call.params, "missing exactly one of cn or filter")
-			default:
-				refused := harness.ExpectToolError(s, call.id, call.params, call.handler)
-				assertMentions(e, call.name+" refused", refused, "exactly one of cn or filter")
-			}
+			e.Run(call.name, func(e *harness.Env) {
+				switch {
+				case dispatcherRefuses && call.handler != "not both":
+					harness.ExpectToolError(s.In(e), call.id, call.params, "missing exactly one of cn or filter")
+				default:
+					refused := harness.ExpectToolError(s.In(e), call.id, call.params, call.handler)
+					assertMentions(e, call.name+" refused", refused, "exactly one of cn or filter")
+				}
+			})
 		}
 
 		listed := harness.Do[groupldap.ListOutput](s, actionGroupLDAPLinkList, map[string]any{"group_id": group.IDParam()})

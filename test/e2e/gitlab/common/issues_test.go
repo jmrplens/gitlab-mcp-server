@@ -177,11 +177,13 @@ func TestIssueList_AssigneeNoneAndAny_SplitTheIssuesByAssignment(t *testing.T) {
 			{value: "any", want: somebody.IID, not: nobody.IID},
 		}
 		for _, c := range cases {
-			listed := harness.Do[issues.ListOutput](s, actionIssueList, withParams(params, map[string]any{"assignee_id": c.value, "state": "opened"}))
-			iids := issueIIDs(listed.Issues)
-			if !slices.Contains(iids, c.want) || slices.Contains(iids, c.not) {
-				e.T.Errorf("issue list with assignee_id %s answered %v, want #%d and not #%d", c.value, iids, c.want, c.not)
-			}
+			e.Run(c.value, func(e *harness.Env) {
+				listed := harness.Do[issues.ListOutput](s.In(e), actionIssueList, withParams(params, map[string]any{"assignee_id": c.value, "state": "opened"}))
+				iids := issueIIDs(listed.Issues)
+				if !slices.Contains(iids, c.want) || slices.Contains(iids, c.not) {
+					e.T.Errorf("issue list with assignee_id %s answered %v, want #%d and not #%d", c.value, iids, c.want, c.not)
+				}
+			})
 		}
 	})
 }

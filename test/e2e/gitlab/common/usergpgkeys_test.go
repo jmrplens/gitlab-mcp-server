@@ -128,6 +128,7 @@ func TestUserGPGKeys_ForUser_PagesOneKeyAtATime(t *testing.T) {
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.User {
 		user := fixture.NewUser(e, "gpgpage")
+		// sequential: the fixture the scenario pages, one key after the other
 		for _, owner := range []string{user.Username + "-a", user.Username + "-b"} {
 			if _, _, err := e.Client().GL().Users.AddGPGKeyForUser(user.ID, &gl.AddGPGKeyOptions{
 				Key: new(newGPGPublicKey(e, owner)),

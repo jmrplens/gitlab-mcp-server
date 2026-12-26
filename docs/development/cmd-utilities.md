@@ -1671,6 +1671,8 @@ The report judges no name, so a non-compliant one leaves the exit code at `0`. A
 
 Finds range loops over case tables (slice or map literals, inline or bound to a local) inside `Test*` functions whose body asserts (`t.Error*`, `t.Fatal*`, or a helper that receives `t`) without opening a `t.Run` subtest, which is the shape the table-driven rule in `go.instructions.md` forbids. A `// sequential: <reason>` comment on the line above a loop declares a sequence of dependent steps and is reported separately instead of failing, and so is a loop inside a `synctest.Test` bubble, where the testing package panics on `t.Run`.
 
+A scenario under `test/e2e` fails through its `harness.Env` rather than through `t`, so the same calls on `e.T`, and an Env or its `T` handed to a helper, make a loop a site too. The subtest there is `e.Run`, with the session handed over by `Session.In`. The auditor does not see a loop that fails only through a `harness.Session`, as a `harness.Do` GitLab refuses does.
+
 ```bash
 go run ./cmd/audit_test_subtests/
 go run ./cmd/audit_test_subtests/ -json plan/test-subtests-backlog.json
@@ -1686,7 +1688,7 @@ go run ./cmd/audit_test_subtests/ -check ./internal/toolutil
 | `-check` | bool   | `false` | Exit non-zero when any case loop still asserts without a subtest |
 | `-fix`   | bool   | `false` | Rewrite the unambiguous sites in place, then report what remains |
 
-`-fix` wraps the loop body in `t.Run(name, func(t *testing.T) { ... })` when the name is unambiguous: a `[]string` table names each case after its element, a struct table after a string field called `name`, `desc`, `description`, `label`, `title` or `id`, and a `map[string]...` table after its key. A bare `continue` becomes `return`. Loops that `break` or `goto`, and tables with no such field, stay in the report for a hand rewrite (add a `name` field). The mechanical pass of 2026-09-01 rewrote 827 of 911 sites this way.
+`-fix` wraps the loop body in `t.Run(name, func(t *testing.T) { ... })` when the name is unambiguous: a `[]string` table names each case after its element, a struct table after a string field called `name`, `desc`, `description`, `label`, `title` or `id`, and a `map[string]...` table after its key. A bare `continue` becomes `return`. Loops that `break` or `goto`, loops that fail through an Env, and tables with no such field, stay in the report for a hand rewrite (add a `name` field). The mechanical pass of 2026-09-01 rewrote 827 of 911 sites this way.
 
 #### Output
 
