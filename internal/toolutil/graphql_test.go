@@ -343,6 +343,19 @@ func TestPartialPageHint(t *testing.T) {
 	}
 }
 
+// TestPartialObjectHint_Account_IsEscapedAndNamed holds the next step the card
+// of an object answered beside errors adds: none for one answered whole, and
+// one naming the object and the account, escaped as the list value it becomes.
+func TestPartialObjectHint_Account_IsEscapedAndNamed(t *testing.T) {
+	if got := PartialObjectHint("this state", ""); got != "" {
+		t.Errorf("PartialObjectHint(\"\") = %q, want no hint", got)
+	}
+	want := "GitLab answered this state in part (opX GraphQL errors: a &#124; b), so a field missing from it is unknown rather than empty"
+	if got := PartialObjectHint("this state", "opX GraphQL errors: a | b"); got != want {
+		t.Errorf("PartialObjectHint() = %q, want %q", got, want)
+	}
+}
+
 // TestNullEntriesHint_Account_IsEscapedAndNamed holds the next step the card
 // of an object with nested entries GitLab answered null adds: none for an
 // object answered whole, and one naming the account, escaped as the list value

@@ -128,7 +128,8 @@ func FormatStateMarkdown(s StateItem) string {
 	c.Time("Permanent Deletion", s.PermanentDeletionAt)
 	c.BoolPtr("Protection Rule", s.ProtectionRuleExists)
 	writeVersions(c, s)
-	if s.LatestSerial == 0 && strings.TrimSpace(s.DownloadPath) == "" && s.LatestVersionCreatedAt == "" && s.versionsNulled == 0 {
+	unwritten := s.LatestSerial == 0 && strings.TrimSpace(s.DownloadPath) == "" && s.LatestVersionCreatedAt == ""
+	if unwritten && s.versionsNulled == 0 && s.partial == "" {
 		c.Note("GitLab has recorded no versions of this state.")
 	}
 	// GitLab deletes a state in the background: the delete marks it, and a
@@ -137,12 +138,22 @@ func FormatStateMarkdown(s StateItem) string {
 		c.Note("GitLab has deleted this state and removes it in the background; until then it can still be read.")
 	}
 	c.End(
-		toolutil.NullEntriesHint(toolutil.GraphQLNullEntries(getOperation, "the state's versions", s.versionsNulled)),
+		incompleteStateHint(s),
 		hintLockState,
 		hintUnlockStaleLock,
 		"Use `admin.terraform_state_delete` to remove it",
 	)
 	return b.String()
+}
+
+// incompleteStateHint is what the card says of a state GitLab answered in
+// part, by its own reason when it gave one and otherwise by the versions it
+// answered null, and empty for a state answered whole.
+func incompleteStateHint(s StateItem) string {
+	if s.partial != "" {
+		return toolutil.PartialObjectHint("this state", s.partial)
+	}
+	return toolutil.NullEntriesHint(toolutil.GraphQLNullEntries(getOperation, "the state's versions", s.versionsNulled))
 }
 
 // userRow writes a user a state names, linked, or nothing for none.

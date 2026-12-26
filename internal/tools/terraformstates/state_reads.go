@@ -374,6 +374,8 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Stat
 }
 
 // getState sends document and decodes the state as N, the shape it selects.
+// Errors beside a state GitLab did answer are about a field it could not
+// resolve, which costs the state that field alone, and the card says so.
 func getState[N stateConverter](ctx context.Context, client *gitlabclient.Client, document string, input GetInput, pageVars map[string]any) (StateItem, error) {
 	var resp getStateResponse[N]
 	_, err := client.GL().GraphQL.Do(gl.GraphQLQuery{
@@ -383,11 +385,16 @@ func getState[N stateConverter](ctx context.Context, client *gitlabclient.Client
 	if err != nil {
 		return StateItem{}, toolutil.WrapErrWithMessage(getOperation, err)
 	}
-	if refusal := toolutil.GraphQLTopLevelError(getOperation, resp.Errors); refusal != nil {
-		return StateItem{}, refusal
-	}
+	refusal := toolutil.GraphQLTopLevelError(getOperation, resp.Errors)
 	if resp.Data.Project == nil || resp.Data.Project.TerraformState == nil {
+		if refusal != nil {
+			return StateItem{}, refusal
+		}
 		return StateItem{}, toolutil.WrapErrWithStatusHint(getOperation, gl.ErrNotFound, http.StatusNotFound, getNotFoundHint)
 	}
-	return (*resp.Data.Project.TerraformState).item(), nil
+	state := (*resp.Data.Project.TerraformState).item()
+	if refusal != nil {
+		state.partial = refusal.Error()
+	}
+	return state, nil
 }

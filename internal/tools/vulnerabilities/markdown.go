@@ -132,22 +132,15 @@ func FormatGetMarkdown(out GetOutput) string {
 	writeVulnerabilityCollections(c, v.BaseItem)
 	writeOptionalCollections(c, v)
 	c.End(append(
-		append([]string{partialVulnerabilityHint(out.partial)}, stateTransitionHints(v.State)...),
+		append([]string{toolutil.PartialObjectHint(thisVulnerability, out.partial)}, stateTransitionHints(v.State)...),
 		toolutil.HintAction(actionVulnList, "see the project's other vulnerabilities"),
 	)...)
 	return b.String()
 }
 
-// partialVulnerabilityHint is what the card says of a vulnerability GitLab
-// answered with a field it could not resolve, and empty for one answered
-// whole. The account carries GitLab's own messages.
-func partialVulnerabilityHint(account string) string {
-	if account == "" {
-		return ""
-	}
-	return "GitLab answered this vulnerability in part (" + toolutil.EscapeMdTableCell(account) +
-		"), so a field missing from it is unknown rather than empty"
-}
+// thisVulnerability is how a card names the vulnerability GitLab answered in
+// part ([toolutil.PartialObjectHint]).
+const thisVulnerability = "this vulnerability"
 
 // writeVulnerabilityRows writes the rows one vulnerability renders with, so
 // the detail view and the mutation confirmation cannot drift apart.
@@ -406,7 +399,7 @@ func FormatMutationMarkdown(out MutationOutput, action string) string {
 	c := toolutil.NewCard(&b, "Vulnerability "+action)
 	writeVulnerabilityRows(c, v)
 	c.End(append(
-		append([]string{partialVulnerabilityHint(out.partial)}, stateTransitionHints(v.State)...),
+		append([]string{toolutil.PartialObjectHint(thisVulnerability, out.partial)}, stateTransitionHints(v.State)...),
 		toolutil.HintAction(actionVulnList, "see the project's other vulnerabilities"),
 	)...)
 	return b.String()

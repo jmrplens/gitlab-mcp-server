@@ -811,6 +811,18 @@ func PartialPageHint(account string) string {
 		"), so an item or a field it could not resolve may be missing from it; list again before reading the page as complete"
 }
 
+// PartialObjectHint is the next step the card of one object, "this state" for
+// a Terraform state, adds when GitLab answered the object beside errors about
+// fields it could not resolve, and empty for an object answered whole. The
+// account carries GitLab's own messages.
+func PartialObjectHint(object, account string) string {
+	if account == "" {
+		return ""
+	}
+	return "GitLab answered " + object + " in part (" + EscapeMdTableCell(account) +
+		"), so a field missing from it is unknown rather than empty"
+}
+
 // NullEntriesHint is the next step the card of one object adds when GitLab
 // answered entries nested in it null, naming the account [GraphQLNullEntries]
 // gave, and empty for an object answered whole. It is [PartialPageHint] for a

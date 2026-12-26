@@ -143,6 +143,10 @@ type GetOutput struct {
 	toolutil.HintableOutput
 	NamespacePath string `json:"namespace_path"`
 	SavedView     Item   `json:"saved_view"`
+
+	// partial is GitLab's account of a view it answered in part, which the
+	// card names, and empty for one answered whole.
+	partial string
 }
 
 // ListInput selects a page of the saved views under a namespace.
@@ -229,11 +233,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 		return GetOutput{}, toolutil.ErrRequiredInt64(operationGet, "saved_view_id")
 	}
 
-	view, err := getView(ctx, client, namespacePath, input.SavedViewID)
-	if err != nil {
-		return GetOutput{}, err
-	}
-	return GetOutput{NamespacePath: namespacePath, SavedView: view}, nil
+	return getView(ctx, client, namespacePath, input.SavedViewID)
 }
 
 // List returns a page of the saved views under a namespace.
