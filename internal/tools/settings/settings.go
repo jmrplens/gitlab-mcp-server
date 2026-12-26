@@ -194,7 +194,8 @@ type unsendable struct {
 	// renamed are the names another one replaced ([renamedSettings]).
 	renamed []string
 	// misfits are the settings given a value they do not take, a null of one
-	// [clearableSettings] does not list included.
+	// [clearableSettings] does not list and a null inside one ([nullsInside])
+	// included.
 	misfits []string
 	// lost are the object settings holding a member that would be dropped
 	// ([settingSpec.lostMembers]).
@@ -206,8 +207,9 @@ type unsendable struct {
 
 // unsendableSettings reads a patch for what cannot be sent as written. The
 // value of a setting client-go models is left to its options struct and to
-// GitLab, but for a null, which that struct would leave out in silence, and
-// for the members of an object, which it and GitLab drop the same way; one it
+// GitLab, but for a null, which that struct would leave out in silence or,
+// inside a list or a map, turn into a value, and for the members of an object,
+// which it and GitLab drop the same way; one it
 // does not model has no struct to refuse it.
 func unsendableSettings(patch map[string]any) unsendable {
 	var found unsendable
@@ -227,7 +229,11 @@ func unsendableSettings(patch map[string]any) unsendable {
 			case patch[key] == nil && !clears:
 				found.misfits = append(found.misfits, fmt.Sprintf(takesNoNull, key))
 			default:
-				found.lost = withLost(found.lost, modeledObjects[name].lostMembers(key, patch[key], true))
+				object, held := modeledObjects[name]
+				found.lost = withLost(found.lost, object.lostMembers(key, patch[key], true))
+				if nulls := nullsInside(key, patch[key]); !held && len(nulls) > 0 {
+					found.misfits = append(found.misfits, fmt.Sprintf("%s takes no null inside it (%s): send the value each has to hold or leave it out", key, strings.Join(nulls, ", ")))
+				}
 			}
 			continue
 		}
@@ -246,6 +252,32 @@ func unsendableSettings(patch map[string]any) unsendable {
 		}
 	}
 	return found
+}
+
+// nullsInside names, by its path from path, every null inside a list or an
+// object. client-go's options struct holds those settings as lists and maps of
+// plain values, so it would send false, 0 or "" in a null's place: a Kroki
+// format turned off, or a storage no new project goes to.
+func nullsInside(path string, value any) []string {
+	var nulls []string
+	inside := func(at string, item any) {
+		if item == nil {
+			nulls = append(nulls, at)
+			return
+		}
+		nulls = append(nulls, nullsInside(at, item)...)
+	}
+	switch typed := value.(type) {
+	case []any:
+		for i, item := range typed {
+			inside(fmt.Sprintf("%s[%d]", path, i), item)
+		}
+	case map[string]any:
+		for _, member := range slices.Sorted(maps.Keys(typed)) {
+			inside(path+"."+member, typed[member])
+		}
+	}
+	return nulls
 }
 
 // withLost adds the members one setting would lose to the ones of the settings
