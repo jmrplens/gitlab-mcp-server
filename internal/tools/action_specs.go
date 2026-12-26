@@ -30,6 +30,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/ciyamltemplates"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/commitdiscussions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/commits"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/compliance"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/compliancepolicy"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/containerregistry"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/customemoji"
@@ -309,6 +310,16 @@ func buildCIVariableActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs = append(specs, groupvariables.ActionSpecs(client)...)
 	specs = append(specs, instancevariables.ActionSpecs(client)...)
 	return actionSpecGroup("gitlab_ci_variable", specs)
+}
+
+// buildComplianceActionSpecs contributes the gitlab_compliance Enterprise
+// catalog group. Its specs carry their own tiers: the frameworks are Premium
+// and what they are made of is Ultimate. The custom group description names
+// the parameters of each action for the schema resource.
+func buildComplianceActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
+	return actionSpecGroupWithDescription("gitlab_compliance",
+		"Manage GitLab compliance frameworks via GraphQL (Premium, templates are Ultimate). A framework belongs to a top-level group and labels the projects held to a standard.\nReturns: JSON with the frameworks, what they are made of and the projects that carry them. A write also returns warnings for what GitLab left undone without an error, so read them. Deleting a framework and taking one off a project require confirmation.\n\nParam conventions: framework_id and project_id are numeric. namespace_path is a group's full path and project_path is namespace/project. template_id is a short name such as soc2.\n\n- framework_list: namespace_path*, search, framework_ids, sort, first, after, last, before\n- framework_list_project: project_path*, sort, first, after, last, before\n- framework_get: namespace_path*, framework_id*, first, after, last, before\n- framework_create: namespace_path*, name*, description*, color*, default, project_ids\n- framework_update: framework_id*, name, description, color, default, add_project_ids, remove_project_ids\n- framework_delete: framework_id*\n- project_framework_set: project_id*, framework_ids, clear_frameworks\n- framework_template_list: template_id\n- framework_create_from_template: namespace_path*, template_id*, name, description, color, default\n\nSee also: gitlab_compliance_policy, gitlab_audit_event, gitlab_project, gitlab_group",
+		compliance.ActionSpecs(client))
 }
 
 // buildCompliancePolicyActionSpecs contributes the gitlab_compliance_policy

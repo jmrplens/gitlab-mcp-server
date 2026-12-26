@@ -358,6 +358,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
+		// 1645 = 1636 + the compliance actions
+		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1636 = 1625 + the eleven security finding actions
 		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1625 = 1621 + the four vulnerability actions
@@ -436,7 +438,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1636
+		const expectedTools = 1645
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -730,6 +732,7 @@ func TestMetaSurface_ToolNames(t *testing.T) {
 		"gitlab_branch":                true,
 		"gitlab_ci_catalog":            true,
 		"gitlab_ci_variable":           true,
+		"gitlab_compliance":            true,
 		"gitlab_compliance_policy":     true,
 		"gitlab_custom_emoji":          true,
 		"gitlab_dependency":            true,
@@ -2208,6 +2211,39 @@ func effectClasses() []effectClass {
 			guarded: listClearingActions(),
 			exempt:  hierarchyOnlyExempt(),
 		},
+		{
+			name:   "compliance status deleted with what it is about",
+			reason: "GitLab deletes the compliance status it holds of a project for a framework taken off it, and giving the framework back starts it from nothing",
+			byName: func(id, _ string) bool {
+				_, guarded := complianceStatusActions()[id]
+				return guarded
+			},
+			byRoute: regexp.MustCompile(`^MUTATION (updateComplianceFramework|projectUpdateComplianceFrameworks)$`),
+			// Both actions also only add, which deletes nothing, so the bit
+			// would ask before giving a project its first framework.
+			guarded: complianceStatusActions(),
+		},
+	}
+}
+
+// complianceStatusActions are the compliance actions that delete the status of
+// projects only for some calls, each with such a call. They write through
+// GraphQL, so the call without the effect is held in their own package.
+func complianceStatusActions() map[string]effectGuard {
+	const graphQL = "the action writes through GraphQL, whose answers this fake GitLab does not give; the tests of its own package send a call that only adds"
+	return map[string]effectGuard{
+		"compliance.framework_update": {
+			call:              map[string]any{"framework_id": 7, "remove_project_ids": []any{42}},
+			harmlessElsewhere: graphQL,
+		},
+		// The frameworks the project carries are read first, which this fake
+		// GitLab answers with no project, so the guard asks about a set it
+		// could not read.
+		"compliance.project_framework_set": {
+			current:           `{"data":{"projects":null}}`,
+			call:              map[string]any{"project_id": 42, "framework_ids": []any{7}},
+			harmlessElsewhere: graphQL,
+		},
 	}
 }
 
@@ -2452,7 +2488,8 @@ func inAnyEffectClass(id, action string) bool {
 // or a repository handed over, a stored value overwritten, existing content
 // overwritten on request, the jobs of a project handed to a runner the call
 // names, a text GitLab runs as quick actions, an item taken out of its epic
-// or parent, and the assignees or CRM contacts of an item removed. An action
+// or parent, the assignees or CRM contacts of an item removed, and the
+// compliance status of a project deleted. An action
 // that reaches a class by its
 // name or by a request it sends is destructive, or guarded by its handler, or
 // declared exempt with the reason, and a declaration that stopped describing

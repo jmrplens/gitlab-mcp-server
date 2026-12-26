@@ -365,9 +365,9 @@ func epicIssueDeclarations() []sentDeclaration {
 // share keep their answers in [securitySentDeclarations], which is most of the
 // table. The branch rules, CI catalog, custom emoji, saved view, Terraform
 // state, scan profile and security attribute and category domains keep theirs
-// in [domainSentDeclarations], and the GitLab
-// client's tier probe its own in [tierProbeSentDeclarations].
-var declaredSent = slices.Concat(epicSentDeclarations(), securitySentDeclarations(), domainSentDeclarations(), tierProbeSentDeclarations(), transferReasonSentDeclarations()) //nolint:gochecknoglobals // the adjudication table this repository answers with
+// in [domainSentDeclarations], compliance in [complianceSentDeclarations], and
+// the GitLab client's tier probe its own in [tierProbeSentDeclarations].
+var declaredSent = slices.Concat(epicSentDeclarations(), securitySentDeclarations(), domainSentDeclarations(), complianceSentDeclarations(), tierProbeSentDeclarations(), transferReasonSentDeclarations()) //nolint:gochecknoglobals // the adjudication table this repository answers with
 
 // transferReasonSentDeclarations answers what the transfer failure reason
 // document leaves out (internal/tools/waitpoll.TransferFailureReason, issue

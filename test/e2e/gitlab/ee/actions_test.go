@@ -105,6 +105,19 @@ const (
 	actionAttestationDownload harness.ActionID = "attestation.download"
 )
 
+// The compliance frameworks of a group and of a project, and their templates.
+const (
+	actionComplianceFrameworkList         harness.ActionID = "compliance.framework_list"
+	actionComplianceFrameworkListProject  harness.ActionID = "compliance.framework_list_project"
+	actionComplianceFrameworkGet          harness.ActionID = "compliance.framework_get"
+	actionComplianceFrameworkCreate       harness.ActionID = "compliance.framework_create"
+	actionComplianceFrameworkUpdate       harness.ActionID = "compliance.framework_update"
+	actionComplianceFrameworkDelete       harness.ActionID = "compliance.framework_delete"
+	actionComplianceProjectFrameworkSet   harness.ActionID = "compliance.project_framework_set"
+	actionComplianceTemplateList          harness.ActionID = "compliance.framework_template_list"
+	actionComplianceFrameworkFromTemplate harness.ActionID = "compliance.framework_create_from_template"
+)
+
 // The compliance policy settings.
 const (
 	actionCompliancePolicyGet    harness.ActionID = "compliance_policy.get"

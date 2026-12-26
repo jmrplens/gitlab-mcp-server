@@ -317,12 +317,12 @@ func TestSortedActionSpecGroups_SortsByToolNameAndKeepsDeclarationOrder(t *testi
 	}
 }
 
-// TestEnterpriseGroupBuilders_CarryTheirOwnDescription pins the three catalog
+// TestEnterpriseGroupBuilders_CarryTheirOwnDescription pins the four catalog
 // groups that document their own actions instead of taking the curated
 // snapshot text.
 //
 // The description is what a model reads to decide whether the group can do what
-// it was asked, and these three describe GraphQL-only domains whose parameters
+// it was asked, and these four describe GraphQL-only domains whose parameters
 // appear nowhere else. It is set where the group is built, so a domain that
 // contributed no specs yields no group rather than an assignment guarded
 // against a slice that cannot be empty.
@@ -332,6 +332,7 @@ func TestEnterpriseGroupBuilders_CarryTheirOwnDescription(t *testing.T) {
 		build      actionSpecGroupBuilder
 		wantPrefix string
 	}{
+		{name: "gitlab_compliance", build: buildComplianceActionSpecs, wantPrefix: "Manage GitLab compliance frameworks via GraphQL"},
 		{name: "gitlab_security_attribute", build: buildSecurityAttributeActionSpecs, wantPrefix: "Manage GitLab security attributes via GraphQL"},
 		{name: "gitlab_security_category", build: buildSecurityCategoryActionSpecs, wantPrefix: "Manage GitLab security categories via GraphQL"},
 		{name: "gitlab_security_scan_profile", build: buildSecurityScanProfileActionSpecs, wantPrefix: "Attach, detach, and inspect GitLab security scan profiles"},
@@ -1459,6 +1460,8 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"ci_variable.update.environment_scope":                     clearRequired("a variable has an environment scope, * for every environment"),
 	"ci_variable.update.filter":                                clearNotStored(reasonVariableFilter),
 	"ci_variable.update.new_environment_scope":                 clearRequired("a variable has an environment scope, * for every environment"),
+	"compliance.framework_update.add_project_ids":              clearNotStored("the projects to give the framework to, not the ones that carry it, so an empty list changes nothing"),
+	"compliance.framework_update.remove_project_ids":           clearNotStored("the projects to take the framework from, not the ones that carry it, so an empty list changes nothing"),
 	"duo.agent_session_complete.jsonl_sha256":                  clearRequired("GitLab refuses a blank transcript hash (allow_blank: false and a 64-hex regexp, ee/lib/api/ai/external_agents/sessions.rb), so the hash an ended session records is never cleared"),
 	"environment.freeze_update.cron_timezone":                  clearRequired("Ci::FreezePeriod validates the presence of its cron time zone (app/models/ci/freeze_period.rb)"),
 	"environment.freeze_update.freeze_end":                     clearRequired("a freeze period has a cron end"),

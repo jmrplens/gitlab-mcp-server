@@ -468,6 +468,7 @@ func TestBuildCoverageReport_AccessAndSecurityDomainsAreSpecBacked(t *testing.T)
 		"accessrequests",
 		"accesstokens",
 		"attestations",
+		"compliance",
 		"compliancepolicy",
 		"deploykeys",
 		"deploytokens",

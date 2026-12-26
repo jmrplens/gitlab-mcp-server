@@ -15,6 +15,7 @@ func actionSpecGroupBuilders() []actionSpecGroupBuilder {
 		buildBranchActionSpecs,
 		buildCICatalogActionSpecs,
 		buildCIVariableActionSpecs,
+		buildComplianceActionSpecs,
 		buildCompliancePolicyActionSpecs,
 		buildCustomEmojiActionSpecs,
 		buildDORAMetricsActionSpecs,

@@ -36,6 +36,7 @@ This document explains when and how the GraphQL integration is used, the pattern
 | Vulnerabilities            | `internal/tools/vulnerabilities/`    | GraphQL provides richer query/mutation capabilities than REST                                                                                          |
 | Security Attributes        | `internal/tools/securityattributes/` | GraphQL-only namespace classification feature; raw `GraphQL.Do()` queries and mutations                                                                |
 | Security Categories        | `internal/tools/securitycategories/` | GraphQL-only namespace classification feature; raw `GraphQL.Do()` queries and mutations                                                                |
+| Compliance                 | `internal/tools/compliance/`         | GraphQL-only: REST offers no compliance framework beyond the read-only names on a project; raw `GraphQL.Do()` queries and mutations                    |
 | Security Findings          | `internal/tools/securityfindings/`   | REST endpoint deprecated; GraphQL `Pipeline.securityReportFindings` is the replacement, and the changes to a finding by its UUID are mutations only    |
 | CI/CD Catalog              | `internal/tools/cicatalog/`          | GraphQL-only feature, no REST API exists                                                                                                               |
 | Branch Rules               | `internal/tools/branchrules/`        | GraphQL-only aggregated view of branch protections, approval rules, and status checks                                                                  |
@@ -74,7 +75,7 @@ graph TD
 
 ### Pattern 1: Raw `GraphQL.Do()` for tool handlers
 
-Used by domain sub-packages (`workitems` for its type change, `vulnerabilities`, `securityfindings`, `securityattributes`, `securitycategories`, `cicatalog`, `branchrules`, `customemoji`, the reads of `workitemsavedviews`, `terraformstates` and `securityscanprofiles`, which take arguments and select fields client-go's documents leave out, and the epic widgets in `epicnotes`, `epicdiscussions` and `epicissues`) that implement complete tool handlers with GraphQL queries. The `epicworkitems` helper package (`ResolveEpicGID`, `ResolveWorkItemGID`) turns a group path and IID into the global ID those widget mutations need.
+Used by domain sub-packages (`workitems` for its type change, `vulnerabilities`, `securityfindings`, `securityattributes`, `securitycategories`, `compliance`, `cicatalog`, `branchrules`, `customemoji`, the reads of `workitemsavedviews`, `terraformstates` and `securityscanprofiles`, which take arguments and select fields client-go's documents leave out, and the epic widgets in `epicnotes`, `epicdiscussions` and `epicissues`) that implement complete tool handlers with GraphQL queries. The `epicworkitems` helper package (`ResolveEpicGID`, `ResolveWorkItemGID`) turns a group path and IID into the global ID those widget mutations need.
 
 ```go
 // Define the query as a Go constant. Every cursor variable the tool's input can

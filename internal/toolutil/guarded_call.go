@@ -49,6 +49,10 @@ const (
 	// ExportUploadConfirmID is the question a project export asks before
 	// GitLab uploads the archive to a URL.
 	ExportUploadConfirmID = "project_export_upload"
+	// ComplianceFrameworksConfirmID is the question asked before compliance
+	// frameworks are taken from projects, which deletes the compliance status
+	// GitLab holds for them.
+	ComplianceFrameworksConfirmID = "compliance_frameworks_remove"
 )
 
 // Usage sentences of the guarded calls, written once so the actions that ask
