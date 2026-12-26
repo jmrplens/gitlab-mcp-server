@@ -37,6 +37,11 @@ var complianceWords = []string{
 	"standard", "soc", "soc2", "iso", "iso27001", "27001", "nist",
 }
 
+// violationWords are the own words of the actions on a compliance violation.
+// They hold no word of the other compliance actions, because the notes, the
+// issues and the statuses a violation has are asked of those as well.
+var violationWords = []string{"violation", "broke", "broken"}
+
 // ownWords names, by the start of their ID, the actions a query finds only
 // when it says one of their own words: the object they act on, or what only
 // they do. The aliases, the parameters and the descriptions of these actions
@@ -54,10 +59,12 @@ var complianceWords = []string{
 // also said of older objects: "resolve discussion state" says both words of
 // "state resolve", and asks for a discussion.
 var ownWords = map[string][]string{
+	"compliance.compliance_status_":              complianceWords,
 	"compliance.control_":                        complianceWords,
 	"compliance.framework_":                      complianceWords,
 	"compliance.project_framework_":              complianceWords,
 	"compliance.requirement_":                    complianceWords,
+	"compliance.violation_":                      violationWords,
 	"security_finding.detected_severity_replace": slices.Concat(findingWords, []string{"detected severity replace"}),
 	"security_finding.external_issue_create":     slices.Concat(findingWords, []string{"external issue create"}),
 	"security_finding.get":                       findingWords,

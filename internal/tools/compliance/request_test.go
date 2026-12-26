@@ -155,6 +155,12 @@ func domainReads() []domainCall {
 		{"framework_template_list", "complianceFrameworkTemplates", opTemplateList, with(ListTemplates, ListTemplatesInput{})},
 		{"framework_template_list of one", "complianceFrameworkTemplates", opTemplateList, with(ListTemplates, ListTemplatesInput{TemplateID: "soc2"})},
 		{"control_library_list", "complianceRequirementControls", opControlLibrary, with(ListControlLibrary, ControlLibraryInput{})},
+		{"violation_list", "projectComplianceViolations(", opViolationList, with(ListViolations, ListViolationsInput{GroupPath: "my-group"})},
+		{"violation_get", "projectComplianceViolation(", opViolationGet, with(GetViolation, GetViolationInput{ViolationID: 31})},
+		{"compliance_status_list", "projectComplianceRequirementsStatus(", opStatusList, with(ListStatuses, ListStatusesInput{GroupPath: "my-group"})},
+		{"compliance_status_list_project", "complianceRequirementStatuses(", opStatusListProject, with(ListProjectStatuses, ListProjectStatusesInput{ProjectPath: "my-group/app"})},
+		{"control_status_list_project", "complianceControlStatus(", opControlStatusList, with(ListControlStatuses, ListControlStatusesInput{ProjectPath: "my-group/app"})},
+		{"framework_coverage_get", "complianceFrameworkCoverageSummary", opCoverageGet, with(GetCoverage, GetCoverageInput{GroupPath: "my-group"})},
 	}
 }
 
@@ -169,6 +175,9 @@ func domainWrites() []domainCall {
 		{"requirement_update", "updateComplianceRequirement(", opRequirementUpdate, with(UpdateRequirement, UpdateRequirementInput{RequirementID: 11, Name: new("Scanning")})},
 		{"control_create", "createComplianceRequirementsControl(", opControlCreate, with(CreateControl, CreateControlInput{RequirementID: 11, Name: "has_forks"})},
 		{"control_update", "updateComplianceRequirementsControl(", opControlUpdate, with(UpdateControl, UpdateControlInput{ControlID: 22, Name: "has_forks"})},
+		{"violation_update", "updateProjectComplianceViolation(", opViolationUpdate, with(UpdateViolation, UpdateViolationInput{ViolationID: 31, Status: "RESOLVED"})},
+		{"violation_issue_link_create", "linkProjectComplianceViolationIssue(", opIssueLink, with(LinkViolationIssue, ViolationIssueInput{ViolationID: 31, ProjectPath: "my-group/app", IssueIID: 5})},
+		{"violation_issue_link_delete", "unlinkProjectComplianceViolationIssue(", opIssueUnlink, with(UnlinkViolationIssue, ViolationIssueInput{ViolationID: 31, ProjectPath: "my-group/app", IssueIID: 5})},
 	}
 }
 

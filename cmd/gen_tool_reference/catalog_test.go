@@ -608,11 +608,10 @@ func countTables(page string) [][]string {
 
 // catalogCountTables is what the page's three count tables have to state, in
 // the same form as countTables: the meta-tools Free serves with their counts
-// at Free, Premium and Ultimate, then the ones Premium adds, then the ones
-// Ultimate adds, each of those two with the count it is served with. Counts
-// are a self-managed instance's, so a group only GitLab.com serves is in none
-// of them. An added group whose count still changes at a higher tier is given
-// every count from its first tier on, which a table of one count cannot state.
+// at Free, Premium and Ultimate, then the ones Premium adds with theirs at
+// Premium and Ultimate, then the ones Ultimate adds with the one count they
+// have. Counts are a self-managed instance's, so a group only GitLab.com
+// serves is in none of them.
 func catalogCountTables(ref reference) [][]string {
 	tables := make([][]string, len(tiers))
 	for _, group := range ref.groups {
@@ -624,9 +623,6 @@ func catalogCountTables(ref reference) [][]string {
 		var counts []string
 		for _, n := range served[first:] {
 			counts = append(counts, strconv.Itoa(n))
-		}
-		if first > int(edition.Free) && len(slices.Compact(slices.Clone(counts))) == 1 {
-			counts = counts[:1]
 		}
 		tables[first] = append(tables[first], group.tool+" "+strings.Join(counts, "/"))
 	}

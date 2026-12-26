@@ -692,7 +692,7 @@ func buildRegistryShape(catalog *actioncatalog.Catalog, aliases []actionAlias) *
 				ExclusiveGroups:     actioncatalog.RequiredParamAlternativesExclusive(route.InputSchema),
 				Document:            document,
 				SearchText:          document.FlatText,
-				SearchTokens:        buildSearchTokens(document.FlatText),
+				SearchTokens:        fuzzySearchTokens(id, document, route.InputSchema),
 				OwnWords:            ownWordsOf(id),
 				Route:               route,
 			}
@@ -1179,6 +1179,37 @@ func copyAnnotations(base *mcp.ToolAnnotations) *mcp.ToolAnnotations {
 	return &annotation
 }
 
+// exactOnlyParams names, by action ID, the parameters whose description the
+// fuzzy pass does not read, while the exact pass does. The fuzzy pass scores a
+// word of a description as much as a word of the action's name, so "subgroup",
+// which says how far down a report of a group reads, answered "compliance
+// frameworks of a subgroup" with the statuses. The word cannot leave the
+// description, since "compliance status of a subgroup" finds its action by it.
+var exactOnlyParams = map[string][]string{
+	"compliance.compliance_status_list": {"group_path"},
+}
+
+// withoutParams returns the properties of schema but the ones names holds, and
+// leaves schema itself as it is.
+func withoutParams(schema map[string]any, names []string) map[string]any {
+	properties := maps.Clone(actionSchemaProperties(schema))
+	for _, name := range names {
+		delete(properties, name)
+	}
+	return map[string]any{"properties": properties}
+}
+
+// fuzzySearchTokens returns the words of an action the fuzzy pass reads: those
+// of document but the descriptions of the parameters [exactOnlyParams] names.
+func fuzzySearchTokens(id string, document searchDocument, schema map[string]any) []string {
+	names := exactOnlyParams[id]
+	if len(names) == 0 {
+		return buildSearchTokens(document.FlatText)
+	}
+	document.SchemaDescTerms = schemaPropertyDescriptions(withoutParams(schema, names))
+	return buildSearchTokens(flatSearchText(document))
+}
+
 func buildSearchDocument(id, tool, domain, action string, aliases, tags []string, schema map[string]any) searchDocument {
 	document := searchDocument{
 		Backend:          "gitlab",
@@ -1203,7 +1234,13 @@ func buildSearchDocument(id, tool, domain, action string, aliases, tags []string
 	}
 
 	wordizeSearchDocument(&document)
+	document.FlatText = flatSearchText(document)
+	return document
+}
 
+// flatSearchText joins every field of document into the lower-case text the
+// last lexical match and the fuzzy pass read.
+func flatSearchText(document searchDocument) string {
 	parts := []string{
 		document.Backend,
 		document.Capability,
@@ -1229,8 +1266,7 @@ func buildSearchDocument(id, tool, domain, action string, aliases, tags []string
 	}
 	parts = append(parts, document.SchemaEnums...)
 	parts = append(parts, document.SchemaDescTerms...)
-	document.FlatText = strings.ToLower(strings.Join(parts, " "))
-	return document
+	return strings.ToLower(strings.Join(parts, " "))
 }
 
 // wordizeSearchDocument precomputes the space-joined word form of every value

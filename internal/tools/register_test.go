@@ -358,6 +358,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
+		// 1661 = 1652 + the actions of the compliance reports
+		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1652 = 1645 + the actions of the compliance requirements
 		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1645 = 1636 + the compliance actions
@@ -440,7 +442,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1652
+		const expectedTools = 1661
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {

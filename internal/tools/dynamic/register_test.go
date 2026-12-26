@@ -7713,6 +7713,68 @@ func TestSchemaSearchTermHelpers_Branches(t *testing.T) {
 	}
 }
 
+// TestFuzzySearchTokens_ExactOnlyParam_LeavesItsDescriptionOut verifies that
+// the fuzzy pass does not read the description of a parameter
+// [exactOnlyParams] names, still reads its name and the other descriptions,
+// that the exact pass reads all of them, and that the schema is left whole. The
+// same parameter of another action is read by both.
+func TestFuzzySearchTokens_ExactOnlyParam_LeavesItsDescriptionOut(t *testing.T) {
+	schema := map[string]any{"properties": map[string]any{
+		"group_path": map[string]any{"description": "A group and its subgroups"},
+		"state":      map[string]any{"description": "State to keep"},
+	}}
+	for _, tt := range []struct {
+		name   string
+		id     string
+		action string
+		read   bool
+	}{
+		{name: "the action that names it", id: "compliance.compliance_status_list", action: "compliance_status_list", read: false},
+		{name: "another action", id: "compliance.framework_list", action: "framework_list", read: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			document := buildSearchDocument(tt.id, "gitlab_compliance", "compliance", tt.action, nil, nil, schema)
+			if !strings.Contains(document.FlatText, "subgroups") {
+				t.Errorf("FlatText = %q, want it to hold %q", document.FlatText, "subgroups")
+			}
+			tokens := fuzzySearchTokens(tt.id, document, schema)
+			if got := slices.Contains(tokens, "subgroups"); got != tt.read {
+				t.Errorf("the fuzzy pass reads %q: %t, want %t: %v", "subgroups", got, tt.read, tokens)
+			}
+			for _, word := range []string{"path", "keep", "status", "framework"} {
+				if want := strings.Contains(document.FlatText, word); slices.Contains(tokens, word) != want {
+					t.Errorf("the fuzzy pass reads %q: %t, want %t: %v", word, !want, want, tokens)
+				}
+			}
+			if properties := actionSchemaProperties(schema); len(properties) != 2 {
+				t.Errorf("the schema was left with %v, want both of its parameters", properties)
+			}
+		})
+	}
+}
+
+// TestExactOnlyParams_EveryEntry_NamesAParameterOfTheCatalog verifies that
+// every entry of [exactOnlyParams] names an action the full catalog holds and a
+// parameter it publishes, so that a rename cannot leave an entry that hides
+// nothing.
+func TestExactOnlyParams_EveryEntry_NamesAParameterOfTheCatalog(t *testing.T) {
+	registry := NewRegistryFromCatalog(mustCachedCatalog(t, true))
+	for id, names := range exactOnlyParams {
+		t.Run(id, func(t *testing.T) {
+			entry, ok := registry.byID[id]
+			if !ok {
+				t.Fatalf("the catalog holds no action %q", id)
+			}
+			properties := actionSchemaProperties(entry.Route.InputSchema)
+			for _, name := range names {
+				if _, published := properties[name]; !published {
+					t.Errorf("%s publishes no parameter %q", id, name)
+				}
+			}
+		})
+	}
+}
+
 // TestSuggestSearchTokens_Branches verifies token suggestion limit handling,
 // fuzzy ordering, tie-breaking, deduplication, and static fallbacks. It uses the
 // standard test registry plus a tiny custom index for deterministic ties.
