@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -52,6 +53,21 @@ func assertCasesRead(t *testing.T, major, minor int) {
 				t.Errorf("counted %d version read(s) and %d other request(s), want one of each", gitlab.Asked(), gitlab.Sent())
 			}
 		})
+	}
+}
+
+// TestVersionedGitLab_AWriteOnTheVersionPath_IsNoReadOfTheVersion verifies that
+// only a GET counts as asking for the version: any other request reaches the
+// next handler, wherever it goes.
+func TestVersionedGitLab_AWriteOnTheVersionPath_IsNoReadOfTheVersion(t *testing.T) {
+	gitlab := &VersionedGitLab{
+		VersionStatus: http.StatusOK, VersionBody: `{"version":"19.7.0"}`,
+		Next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) }),
+	}
+	answer := httptest.NewRecorder()
+	gitlab.ServeHTTP(answer, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v4/version", http.NoBody))
+	if answer.Code != http.StatusTeapot || gitlab.Asked() != 0 || gitlab.Sent() != 1 {
+		t.Errorf("answered %d after %d version read(s) and %d other request(s), want the next handler's answer counted as one other", answer.Code, gitlab.Asked(), gitlab.Sent())
 	}
 }
 

@@ -240,6 +240,15 @@ func openObjects(path string, property map[string]any) []string {
 	return found
 }
 
+// TestSettingSpecSchema_AnObjectOfUnknownMembers_ClaimsNoProperties verifies
+// that an object whose members this server does not know is described with no
+// properties at all, rather than with an empty set that would say it has none.
+func TestSettingSpecSchema_AnObjectOfUnknownMembers_ClaimsNoProperties(t *testing.T) {
+	if schema := (settingSpec{kind: kindObject}).schema(); !reflect.DeepEqual(schema, map[string]any{"type": "object"}) {
+		t.Errorf("schema() = %v, want an object and nothing more", schema)
+	}
+}
+
 // TestUpdateSettingsProperties_AnObject_NamesItsMembers verifies that no
 // setting is served as an object that says nothing of its members. The
 // individual surface closes every object to the members it names, so such a
