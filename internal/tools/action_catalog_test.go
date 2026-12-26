@@ -1162,6 +1162,14 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 1156
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
+	// 1640 = 1629 + security_finding.get, security_finding.state_confirm,
+	// security_finding.state_dismiss, security_finding.state_resolve,
+	// security_finding.state_revert,
+	// security_finding.detected_severity_replace,
+	// security_finding.issue_create, security_finding.merge_request_create,
+	// security_finding.external_issue_create,
+	// security_finding.secret_validity_check and
+	// security_finding.remediation_schedule (Ultimate). The
 	// 1629 = 1625 + vulnerability.group_list, vulnerability.instance_list,
 	// vulnerability.group_severity_count and
 	// vulnerability.instance_severity_count (Ultimate). The
@@ -1299,9 +1307,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1629
+	expectedEnterpriseDynamicCatalogActions = 1640
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1655 = 1651 + the four vulnerability actions the enterprise count names.
+	// 1666 = 1655 + the eleven security finding actions the enterprise count names.
+	// The 1655 = 1651 + the four vulnerability actions the enterprise count names.
 	// The 1651 = 1642 + the eight the enterprise count names and
 	// user.delete_phone_number (GitLabDotComOnly, GitLab 19.7). The
 	// 1642 = 1641 + issue.work_item_convert (Free). The
@@ -1364,7 +1373,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1655
+	expectedGitLabComEnterpriseCatalogActions = 1666
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
@@ -1456,6 +1465,7 @@ func TestCentralTierFilter_Invariants(t *testing.T) {
 		{name: "vulnerabilities_are_ultimate", id: "vulnerability.list", freeOK: false, premiumOK: false},
 		{name: "dependencies_are_ultimate", id: "dependency.list", freeOK: false, premiumOK: false},
 		{name: "security_findings_are_ultimate", id: "security_finding.list", freeOK: false, premiumOK: false},
+		{name: "a_security_finding_change_is_ultimate", id: "security_finding.state_dismiss", freeOK: false, premiumOK: false},
 	}
 	for _, lm := range landmarks {
 		t.Run(lm.name, func(t *testing.T) {

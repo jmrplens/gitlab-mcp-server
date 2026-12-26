@@ -164,47 +164,17 @@ const (
             `
 )
 
-// queryListFindings reads one page of a pipeline's security report findings.
+// findingSelection is what every document of this package reads a finding
+// with: the list, the get and the state changes all answer with a finding
+// decoded into [gqlFindingNode], so the selection is written once, and a
+// document adds to it only what it asks for besides.
 //
 // GitLab refuses a whole document that names a field it does not have, so
-// what it selects for every call decides the oldest GitLab the action works on
+// what this selects for every call decides the oldest GitLab the reads work on
 // at all. The newest fields selected are originalSeverity and the token
 // status's lastVerifiedAt, both added in GitLab 18.5, below the 18.10 the
-// vulnerability documents are held to; what is newer (unverified in 18.11,
-// validityDisplayState in 19.5) or costs a page what most callers do not need
-// is behind a flag, for a call that names it in include. At first=100 on
-// GitLab.com (19.5-pre) the document cost 201 of the 250 complexity GitLab
-// allows an authenticated caller, and scanner.id has added one to each node
-// since, which GitLab's own arithmetic makes 203. The tests hold testutil's
-// estimate of that arithmetic to the figure.
-const queryListFindings = `
-query(
-  $projectPath: ID!
-  $pipelineIID: ID!
-  $first: Int
-  $after: String
-  $last: Int
-  $before: String
-  $severity: [String!]
-  $scanner: [String!]
-  $reportType: [String!]
-  $state: [VulnerabilityState!]
-  $sort: PipelineSecurityReportFindingSort` + optionalFlags + `
-) {
-  project(fullPath: $projectPath) {
-    pipeline(iid: $pipelineIID) {
-      securityReportFindings(
-        first: $first
-        after: $after
-        last: $last
-        before: $before
-        severity: $severity
-        scanner: $scanner
-        reportType: $reportType
-        state: $state
-        sort: $sort
-      ) {
-        nodes {
+// vulnerability documents are held to.
+const findingSelection = `
           uuid
           title
           severity
@@ -260,7 +230,45 @@ query(
           vulnerability {
             id
             state
-          }` + optionalSelection + `
+          }`
+
+// queryListFindings reads one page of a pipeline's security report findings.
+//
+// What is newer than [findingSelection] allows (unverified in 18.11,
+// validityDisplayState in 19.5) or costs a page what most callers do not need
+// is behind a flag, for a call that names it in include. At first=100 on
+// GitLab.com (19.5-pre) the document cost 201 of the 250 complexity GitLab
+// allows an authenticated caller, and scanner.id has added one to each node
+// since, which GitLab's own arithmetic makes 203. The tests hold testutil's
+// estimate of that arithmetic to the figure.
+const queryListFindings = `
+query(
+  $projectPath: ID!
+  $pipelineIID: ID!
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
+  $severity: [String!]
+  $scanner: [String!]
+  $reportType: [String!]
+  $state: [VulnerabilityState!]
+  $sort: PipelineSecurityReportFindingSort` + optionalFlags + `
+) {
+  project(fullPath: $projectPath) {
+    pipeline(iid: $pipelineIID) {
+      securityReportFindings(
+        first: $first
+        after: $after
+        last: $last
+        before: $before
+        severity: $severity
+        scanner: $scanner
+        reportType: $reportType
+        state: $state
+        sort: $sort
+      ) {
+        nodes {` + findingSelection + optionalSelection + `
         }
         pageInfo {
           hasNextPage

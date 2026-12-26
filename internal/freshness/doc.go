@@ -23,6 +23,7 @@
 //
 //   - internal/tools
 //   - internal/tools/actiongrants
+//   - internal/tools/dynamic
 //   - cmd/audit_1to1
 //   - cmd/audit_1to1/internal/grants
 //   - cmd/audit_1to1/internal/params
