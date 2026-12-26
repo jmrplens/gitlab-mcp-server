@@ -78,15 +78,18 @@ func TestTrace_ByteRange_ReadsForward(t *testing.T) {
 		{"text over 100 KB is cut at a line", long, TraceInput{ByteOffset: new(int64(16))}, "byte_offset=16", long[:maxTraceBytes], 16 + maxTraceBytes, true},
 		{"text over 100 KB with no line end is cut at a character", "x" + unbroken, TraceInput{ByteOffset: new(int64(0))}, "byte_offset=0", "x" + unbroken[:maxTraceBytes-2], maxTraceBytes - 1, true},
 		{"a character cut by the limit is left for the next read", "aé", TraceInput{ByteLimit: 2}, "byte_limit=2", "a", 1, true},
-		{"a character cut by the offset is passed over", "éa", TraceInput{ByteOffset: new(int64(1))}, "byte_offset=1", "a", 3, true},
+		{"bytes at the start that begin no character are kept", "\x93quoted\x94\n", TraceInput{ByteLimit: 100}, "byte_limit=100", "\x93quoted\x94\n", 9, false},
+		{"and so are the ones an offset in a line begins with", "a\n\xbf\xbf\xbf\xbf?\n", TraceInput{ByteOffset: new(int64(2))}, "byte_offset=2", "\xbf\xbf\xbf\xbf?\n", 8, true},
 		{"a color code cut by the limit is left for the next read", "ab\x1b[31mred\n", TraceInput{ByteLimit: 4}, "byte_limit=4", "ab", 2, true},
 		{"a section marker cut by the limit is left for the next read", "ab section_start:17:step\rtext\n", TraceInput{ByteLimit: 20}, "byte_limit=20", "ab ", 3, true},
 		{"the first letters of a section marker are left for the next read", "ab section_start:17:step\rtext\n", TraceInput{ByteLimit: 7}, "byte_limit=7", "ab ", 3, true},
 		{"a whole marker with no line end is counted and not returned", "section_end:1:a\rtext and more", TraceInput{ByteLimit: 20}, "byte_limit=20", "text", 20, true},
-		{"a live log ending in a color code stops before it", "ab\x1b[3", TraceInput{ByteOffset: new(int64(0))}, "byte_offset=0", "ab", 2, true},
-		{"a live log that wrote only the start of a code answers nothing yet", "ab\x1b[3", TraceInput{ByteOffset: new(int64(2))}, "byte_offset=2", "", 2, true},
-		{"a live log ending in a timestamp stops before the line break it may take away", "ab\n2026-10-13T18:57:48.608003Z 0", TraceInput{ByteLimit: 100}, "byte_limit=100", "ab", 2, true},
-		{"a live log ending in a flushed piece of a color code stops before it", lineHeader + "ab\x1b[31\n", TraceInput{ByteLimit: 100}, "byte_limit=100", "ab", 34, true},
+		{"a log that is over inside a color code is read to its end", "ab\x1b[3", TraceInput{ByteOffset: new(int64(0))}, "byte_offset=0", "ab\x1b[3", 5, false},
+		{"what a log is over inside of is read when it is all there is", "ab\x1b[3", TraceInput{ByteOffset: new(int64(2))}, "byte_offset=2", "\x1b[3", 5, true},
+		{"a log that is over inside a timestamp is read to its end", "ab\n2026-10-13T18:57:48.608003Z 0", TraceInput{ByteLimit: 100}, "byte_limit=100", "ab\n2026-10-13T18:57:48.608003Z 0", 32, false},
+		{"a log that is over inside a section marker is read to its end", "ab\nsection_end:17:st", TraceInput{ByteLimit: 100}, "byte_limit=100", "ab\n", 20, false},
+		{"a log that is over inside a character is read to its end", "caf\xc3", TraceInput{ByteLimit: 100}, "byte_limit=100", "caf\xc3", 4, false},
+		{"the last line break of a log that is over is read after a cut color code", lineHeader + "ab\x1b[31\n", TraceInput{ByteLimit: 100}, "byte_limit=100", "ab\x1b[31\n", 39, false},
 		{"the color code is read whole once the log goes on", lineHeader + "ab\x1b[31\n" + pieceHeader + ";1mrest\n", TraceInput{ByteOffset: new(int64(34))}, "byte_offset=34", "rest\n", 79, true},
 		{"an escape byte the next line shows to end its line is text", lineHeader + "ab\x1b\n" + lineHeader + "next\n", TraceInput{ByteOffset: new(int64(34))}, "byte_offset=34", "\x1b\nnext\n", 73, true},
 		{"bytes that are no character are passed", "\xff\xff\xff\xff", TraceInput{ByteLimit: 2}, "byte_limit=2", "\xff\xff", 2, true},
@@ -258,8 +261,10 @@ const (
 // break for the next read. The runner continues only a line of a log it
 // timestamps, and only while the job runs, so the job is read for such a log
 // alone, and only when the break is what the range ends at: any other range is
-// answered from the log. A job that finished after the log was read may have
-// written more, and one that cannot be read is taken as running.
+// answered from the log. The job is read as well for a log that breaks off
+// inside a color code or a timestamp, which only a running job will finish. A
+// job that finished after the log was read may have written more, and one that
+// cannot be read is taken as running.
 func TestTrace_ByteRange_EndOfALogStillWritten_LeavesWhatTheRunnerMayContinue(t *testing.T) {
 	const log = lineHeader + "abc\n"
 	size := int64(len(log))
@@ -288,6 +293,11 @@ func TestTrace_ByteRange_EndOfALogStillWritten_LeavesWhatTheRunnerMayContinue(t 
 		{"a range the limit cuts", log, TraceInput{ByteLimit: size}, 200, runningJob, logReadAt, "abc", size - 1, 0},
 		{"a line with no break yet", lineHeader + "abc", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "abc", size - 1, 0},
 		{"the first letters of a section marker", lineHeader + "sect", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "", 32, 1},
+		{"a color code still being written", "one\nab\x1b[3", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "one\nab", 6, 1},
+		{"the start of a code and nothing else", "ab\x1b[3", TraceInput{ByteOffset: new(int64(2))}, 200, runningJob, logReadAt, "", 2, 1},
+		{"a color code after a whole line", "one\n\x1b[3", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "one\n", 4, 1},
+		{"a timestamp that may take the line break before it", "ab\n2026-10-13T18:57:48.608003Z 0", TraceInput{ByteLimit: 100}, 200, runningJob, logReadAt, "ab", 2, 1},
+		{"a flushed piece of a color code", lineHeader + "ab\x1b[31\n", TraceInput{ByteLimit: 100}, 200, runningJob, logReadAt, "ab", 34, 1},
 		{"a log with no timestamps", "one\ntwo\n", TraceInput{ByteOffset: new(int64(2))}, 200, runningJob, logReadAt, "e\ntwo\n", 8, 0},
 		{"one line with no timestamp", "one\n", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "one\n", 4, 0},
 		{"text over 100 KB, which ends before the log does", big, TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, strings.Repeat("0123456789abcde\n", maxTraceBytes/16), maxTraceBytes / 16 * 48, 0},
