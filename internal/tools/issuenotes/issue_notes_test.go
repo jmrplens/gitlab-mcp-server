@@ -1369,14 +1369,7 @@ func TestWrites_A202CutShort_SayTheWriteRan(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		conn, buffered, err := http.NewResponseController(w).Hijack()
-		if err != nil {
-			t.Errorf("hijack the connection: %v", err)
-			return
-		}
-		defer func() { _ = conn.Close() }()
-		_, _ = buffered.WriteString("HTTP/1.1 202 Accepted\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n{\"commands_changes\":")
-		_ = buffered.Flush()
+		testutil.RespondCutShort(w, http.StatusAccepted)
 	})
 	client := testutil.NewTestClient(t, cutShort)
 	_, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})

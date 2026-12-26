@@ -356,7 +356,8 @@ func CreateExport(ctx context.Context, client *gitlabclient.Client, input Create
 // GitLab 17.9 answers an export that has not finished with 202 and no export,
 // a body client-go cannot decode, so that answer is read as what it means: the
 // export named, not finished, with no status. 17.10 and later present the
-// export with its status whatever its state, and decode as any other answer.
+// export with its status whatever its state, and decode as any other answer;
+// one whose body broke off on the way is judged by its 202 just the same.
 func GetExport(ctx context.Context, client *gitlabclient.Client, input GetExportInput) (ExportOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ExportOutput{}, err
@@ -366,7 +367,7 @@ func GetExport(ctx context.Context, client *gitlabclient.Client, input GetExport
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	e, resp, err := client.GL().DependencyListExport.GetDependencyListExport(input.ExportID, gl.WithContext(ctx))
-	if err != nil && resp != nil && resp.StatusCode == http.StatusAccepted {
+	if err != nil && toolutil.AnsweredStatus(resp, err) == http.StatusAccepted {
 		return ExportOutput{ID: input.ExportID}, nil
 	}
 	if err != nil {

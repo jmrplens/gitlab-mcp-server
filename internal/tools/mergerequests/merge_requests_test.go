@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1602,25 +1601,6 @@ func TestMRCreatePipeline_Async_NoAnswer_IsAnErrorAndNotAQueuedCreation(t *testi
 	}
 }
 
-// cutShortHandler answers status and closes the connection before the body it
-// announced has arrived, so the read of the answer fails and the status is
-// all a client learns.
-func cutShortHandler(t *testing.T, status int) http.HandlerFunc {
-	t.Helper()
-	return func(w http.ResponseWriter, _ *http.Request) {
-		conn, buffered, err := http.NewResponseController(w).Hijack()
-		if err != nil {
-			t.Errorf("hijack the connection: %v", err)
-			http.Error(w, "hijack the connection", http.StatusInternalServerError)
-			return
-		}
-		defer func() { _ = conn.Close() }()
-		_, _ = buffered.WriteString("HTTP/1.1 " + strconv.Itoa(status) + " " + http.StatusText(status) +
-			"\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n{\"id\":")
-		_ = buffered.Flush()
-	}
-}
-
 // TestMRCreatePipeline_AnswerCutShort_IsJudgedByItsStatus holds an answer
 // whose body broke off to the status that did arrive: a 202 queued the
 // creation, and reported as a failure it would have a caller ask for a second
@@ -1636,9 +1616,11 @@ func TestMRCreatePipeline_AnswerCutShort_IsJudgedByItsStatus(t *testing.T) {
 		{"created", http.StatusCreated, CreatePipelineOutput{}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, cutShortHandler(t, tt.status))
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondCutShort(w, tt.status)
+			}))
 			out, err := CreatePipeline(t.Context(), client, CreatePipelineInput{ProjectID: testProjectID, MRIID: 1, Async: new(true)})
-			if failed := err != nil; failed == tt.want.CreationQueued {
+			if (err == nil) != tt.want.CreationQueued {
 				t.Errorf("CreatePipeline() error = %v, want an error only for an answer that queued nothing", err)
 			}
 			if !reflect.DeepEqual(out, tt.want) {
