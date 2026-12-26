@@ -149,7 +149,7 @@ func requestDecisions() []Decision {
 			// a larger file is answered with its metadata and no content.
 			enforce("internal/resources", "fileBlobMaxBytes"),
 			enforce("internal/tools/modelregistry", "maxModelFileBytes"),
-			enforce("internal/tools/settings", "maxNamedUnmodeledKeys"),
+			enforce("internal/tools/settings", "maxNamedSettings"),
 			// The one ceiling every download action reads its body under:
 			// the project and group export archives and the dependency list
 			// export, each refused whole above it rather than cut short.

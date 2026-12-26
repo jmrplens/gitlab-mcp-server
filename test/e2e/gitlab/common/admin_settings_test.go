@@ -141,6 +141,43 @@ func TestAdmin_SettingsAndAppearance(t *testing.T) {
 	}
 }
 
+// TestAdmin_SettingsBeyondClientGo sets a number, a flag and a text that
+// client-go's options do not model, reads them back, and has an unknown name
+// and a value off a closed list refused without the rest of the patch being
+// applied. The three settings are ones no other test reads.
+func TestAdmin_SettingsBeyondClientGo(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
+	s := e.On(harness.SurfaceMeta)
+
+	before := harness.Do[settings.GetOutput](s, actionAdminSettingsGet, nil)
+	want := map[string]any{
+		"gitea_import_limit":                 float64(7),
+		"show_migrate_from_jenkins_banner":   false,
+		"deactivation_email_additional_text": "Ask the end-to-end suite.",
+	}
+	for key := range want {
+		restoreSetting(e, s, before.Settings, key)
+	}
+
+	updated := harness.Do[settings.UpdateOutput](s, actionAdminSettingsUpdate, map[string]any{"settings": want})
+	read := harness.Do[settings.GetOutput](s, actionAdminSettingsGet, nil)
+	for key, value := range want {
+		if updated.Settings[key] != value || read.Settings[key] != value {
+			e.T.Errorf("%s is %v in the update's answer and %v when read, want %v", key, updated.Settings[key], read.Settings[key], value)
+		}
+	}
+
+	refused := harness.ExpectToolError(s, actionAdminSettingsUpdate, map[string]any{"settings": map[string]any{
+		"gitea_import_limit": 9, "not_a_setting": true, "duo_availability": "sometimes",
+	}}, "not_a_setting")
+	assertMentions(e, "the refusal of a value off a closed list", refused,
+		"duo_availability takes one of always_on, default_on, default_off, never_on")
+	read = harness.Do[settings.GetOutput](s, actionAdminSettingsGet, nil)
+	if got := read.Settings["gitea_import_limit"]; got != want["gitea_import_limit"] {
+		e.T.Errorf("a refused patch left gitea_import_limit at %v, want %v", got, want["gitea_import_limit"])
+	}
+}
+
 // restoreSetting registers a cleanup that puts one instance setting back to
 // the value the run found it at, or leaves it alone when the instance had none.
 func restoreSetting(e *harness.Env, s *harness.Session, before map[string]any, key string) {

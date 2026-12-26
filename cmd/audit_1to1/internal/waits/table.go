@@ -325,6 +325,30 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"settings.clearSettings"},
+		Predicates: notNullables("UpdateSettingsOptions",
+			"AbuseNotificationEmail", "AdminNotificationEmail", "AfterSignOutPath", "AfterSignUpText", "AkismetAPIKey",
+			"ArchiveBuildsInHumanReadable", "AssetProxySecretKey", "AssetProxyURL", "AutoDevOpsDomain", "CustomHTTPCloneURLRoot",
+			"DefaultBranchName", "DefaultCiConfigPath", "EKSAccessKeyID", "EKSAccountID", "EKSSecretAccessKey",
+			"ElasticsearchAWSAccessKey", "ElasticsearchAWSSecretAccessKey", "ElasticsearchPassword", "ElasticsearchUsername",
+			"EmailAdditionalText", "EmailRestrictions", "ExternalAuthClientCert", "ExternalAuthClientKey", "ExternalAuthClientKeyPass",
+			"ExternalAuthorizationServiceURL", "ExternalPipelineValidationServiceTimeout", "ExternalPipelineValidationServiceToken",
+			"ExternalPipelineValidationServiceURL", "FailedLoginAttemptsUnlockPeriodInMinutes", "FileTemplateProjectID",
+			"GroupRunnerTokenExpirationInterval", "HelpPageSupportURL", "HelpPageText", "HomePageURL", "JiraConnectApplicationKey",
+			"JiraConnectProxyURL", "KrokiURL", "MailgunSigningKey", "MaintenanceModeMessage", "MaxLoginAttempts",
+			"MaxPersonalAccessTokenLifetime", "MaxSSHKeyLifetime", "O11yProvisionerAPIKey", "PerformanceBarAllowedGroupID",
+			"PerformanceBarAllowedGroupPath", "PlantumlURL", "ProjectRunnerTokenExpirationInterval", "RateLimitingResponseText",
+			"RecaptchaPrivateKey", "RecaptchaSiteKey", "ReceiveMaxInputSize", "RunnerTokenExpirationInterval",
+			"SecretDetectionRevocationTokenTypesURL", "SecretDetectionTokenRevocationToken", "SecretDetectionTokenRevocationURL",
+			"SecurityTXTContent", "SentryClientsideDSN", "SentryDSN", "SentryEnvironment", "SharedRunnersText", "SlackAppID",
+			"SlackAppSecret", "SlackAppSigningSecret", "SlackAppVerificationToken", "SnowplowAppID", "SnowplowCollectorHostname",
+			"SnowplowCookieDomain", "SnowplowDatabaseCollectorHostname", "SourcegraphURL", "SpamCheckAPIKey", "SpamCheckEndpointURL",
+			"StaticObjectsExternalStorageAuthToken", "StaticObjectsExternalStorageURL", "UserDefaultInternalRegex",
+		),
+		Reason: "UpdateSettingsOptions tags every setting omitempty on a pointer, so the settings update writes the null that clears a limit, an address or a credential into the body",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"toolutil.Int64UserIDFilter"},
 		Predicates: []Predicate{
 			FieldKind{Type: "GetIssuesStatisticsOptions", Field: "AssigneeID", Kind: kindInt64Pointer},
@@ -1781,6 +1805,16 @@ func fieldKinds(typeName, kind string, fields ...string) []Predicate {
 	out := make([]Predicate, 0, len(fields))
 	for _, field := range fields {
 		out = append(out, FieldKind{Type: typeName, Field: field, Kind: kind})
+	}
+	return out
+}
+
+// notNullables holds each named field of typeName to being unable to send
+// null.
+func notNullables(typeName string, fields ...string) []Predicate {
+	out := make([]Predicate, 0, len(fields))
+	for _, field := range fields {
+		out = append(out, NotNullable{Type: typeName, Field: field})
 	}
 	return out
 }

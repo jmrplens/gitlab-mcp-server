@@ -403,22 +403,27 @@ func TestUpdate_APIError(t *testing.T) {
 	}
 }
 
-// TestUpdate_BadRequest verifies Update includes the settings-key guidance for
-// GitLab validation errors.
-//
-// The patch names a setting the client models, so the refusal below is not in
-// the way and GitLab is the one saying no: a key the client does not model
-// never reaches the instance at all.
+// TestUpdate_BadRequest verifies that a validation error of GitLab's is
+// answered with its message and a hint that blames a value. The names were
+// checked before the request, so a hint about their spelling would send a
+// model to rewrite what is right.
 func TestUpdate_BadRequest(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"unknown setting"}`)
+		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":{"default_branch_name":["is not a valid branch name"]}}`)
 	}))
 	_, err := Update(context.Background(), client, UpdateInput{Settings: map[string]any{"default_branch_name": "trunk"}})
 	if err == nil {
 		t.Fatal("expected error for 400")
 	}
-	if !strings.Contains(err.Error(), "snake_case") {
-		t.Fatalf("error missing settings guidance: %v", err)
+	for _, want := range []string{"is not a valid branch name", "it refused a value", "admin.settings_get"} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("Update() error = %q, want %q in it", err, want)
+			}
+		})
+	}
+	if strings.Contains(err.Error(), "snake_case") {
+		t.Errorf("Update() error = %q, want nothing about the spelling of a name", err)
 	}
 }
 
@@ -733,10 +738,10 @@ func TestGet_NotFound_CarriesNoHint(t *testing.T) {
 	}
 }
 
-// TestUpdate_Forbidden_CarriesNoSnakeCaseHint verifies that the key-spelling
-// guidance belongs to GitLab's 400: a 403 names the action and says nothing
-// about snake_case, which would send a model to rewrite a patch already right.
-func TestUpdate_Forbidden_CarriesNoSnakeCaseHint(t *testing.T) {
+// TestUpdate_Forbidden_BlamesNoValue verifies that the hint about a refused
+// value belongs to GitLab's 400: a 403 names the action and says nothing about
+// the patch, which would send a model to rewrite one already right.
+func TestUpdate_Forbidden_BlamesNoValue(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
 	}))
@@ -748,8 +753,8 @@ func TestUpdate_Forbidden_CarriesNoSnakeCaseHint(t *testing.T) {
 	if !strings.HasPrefix(err.Error(), "settings_update: ") {
 		t.Errorf("Update() error = %q, want it to name the settings_update action", err)
 	}
-	if strings.Contains(err.Error(), "snake_case") {
-		t.Errorf("Update() error = %q, want the key-spelling guidance only on a 400", err)
+	if strings.Contains(err.Error(), "refused a value") {
+		t.Errorf("Update() error = %q, want the hint about a value only on a 400", err)
 	}
 }
 
@@ -870,19 +875,17 @@ func TestFormatGetMarkdown_EveryCuratedKey_RendersUnderTheCategoryThatOwnsIt(t *
 	}
 }
 
-// TestUpdate_KeyTheClientDoesNotModel_RefusedBeforeAnythingIsSent verifies that
-// a patch naming a setting client-go's options do not carry is refused by name,
-// and that GitLab is not asked at all.
+// TestUpdate_UnknownKey_RefusedBeforeAnythingIsSent verifies that a patch
+// naming a setting neither client-go's options nor this server's own table
+// carries is refused by name, and that GitLab is not asked at all.
 //
-// This is the write-side half of the read-side gap, and the more dangerous one.
 // encoding/json drops a member the target struct does not declare without a
 // word, so the patch used to be sent with that key missing, GitLab answered 200
 // for the keys that survived, and the tool rendered a settings card: nothing in
 // the exchange said the change had not been made, and the model reported the
-// instance reconfigured. Measured against the pinned live record (19.7.0), the
-// PUT route declares 827 top-level params and the options struct of client-go
-// v3.72.0 models 523 of them.
-func TestUpdate_KeyTheClientDoesNotModel_RefusedBeforeAnythingIsSent(t *testing.T) {
+// instance reconfigured. The misspelled key here is a real setting in upper
+// case, which only client-go's own fields are matched in.
+func TestUpdate_UnknownKey_RefusedBeforeAnythingIsSent(t *testing.T) {
 	var asked atomic.Bool
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		asked.Store(true)
@@ -891,10 +894,10 @@ func TestUpdate_KeyTheClientDoesNotModel_RefusedBeforeAnythingIsSent(t *testing.
 
 	_, err := Update(t.Context(), client, UpdateInput{Settings: map[string]any{
 		"signup_enabled":      false,
-		"allow_possible_spam": true,
+		"Allow_Possible_Spam": true,
 	}})
 	if err == nil {
-		t.Fatal("Update() = nil error, want a refusal naming the key the client does not model")
+		t.Fatal("Update() = nil error, want a refusal naming the unknown key")
 	}
 	if asked.Load() {
 		t.Error("Update() reached GitLab; a patch that cannot be sent whole is refused before the request")
@@ -902,7 +905,8 @@ func TestUpdate_KeyTheClientDoesNotModel_RefusedBeforeAnythingIsSent(t *testing.
 
 	for _, want := range []string{
 		"settings_update: ",
-		"allow_possible_spam",
+		"Allow_Possible_Spam",
+		"check the spelling",
 		"nothing was sent",
 		"1 of the 2 keys",
 	} {
@@ -917,25 +921,23 @@ func TestUpdate_KeyTheClientDoesNotModel_RefusedBeforeAnythingIsSent(t *testing.
 	}
 }
 
-// TestUpdate_ManyKeysTheClientDoesNotModel_NamesTwentyAndCountsTheRest verifies
-// that the refusal stays readable when a patch names far more keys the client
-// cannot send than a reader needs to see, that the count still covers all of
-// them, and that a patch sitting exactly on the bound is spelled out whole.
+// TestUpdate_ManyUnknownKeys_NamesTwentyAndCountsTheRest verifies that the
+// refusal stays readable when a patch names far more unknown keys than a
+// reader needs to see, that the count still covers all of them, and that a
+// patch sitting exactly on the bound is spelled out whole.
 //
-// 242 of GitLab's settable params are outside the client's options today, so
-// "all of them" is a wall of names a model pays tokens to read before learning
-// the one thing it has to do, which is drop them. The bound case is here
-// because a cap written with the wrong comparison passes every test that only
-// ever exceeds it, and answers "and 0 more" to a patch it named in full.
-func TestUpdate_ManyKeysTheClientDoesNotModel_NamesTwentyAndCountsTheRest(t *testing.T) {
+// The bound case is here because a cap written with the wrong comparison
+// passes every test that only ever exceeds it, and answers "and 0 more" to a
+// patch it named in full.
+func TestUpdate_ManyUnknownKeys_NamesTwentyAndCountsTheRest(t *testing.T) {
 	tests := []struct {
 		name  string
 		keys  int
 		named int
 		tail  string
 	}{
-		{name: "exactly the bound", keys: maxNamedUnmodeledKeys, named: maxNamedUnmodeledKeys},
-		{name: "over the bound", keys: maxNamedUnmodeledKeys + 5, named: maxNamedUnmodeledKeys, tail: "and 5 more"},
+		{name: "exactly the bound", keys: maxNamedSettings, named: maxNamedSettings},
+		{name: "over the bound", keys: maxNamedSettings + 5, named: maxNamedSettings, tail: "and 5 more"},
 	}
 
 	for _, tt := range tests {
@@ -962,7 +964,7 @@ func TestUpdate_ManyKeysTheClientDoesNotModel_NamesTwentyAndCountsTheRest(t *tes
 				t.Errorf("Update() error = %q, want it to count the keys it did not name as %q", err, tt.tail)
 			}
 			if !strings.Contains(err.Error(), fmt.Sprintf("%d of the %d keys", tt.keys, tt.keys)) {
-				t.Errorf("Update() error = %q, want it to say the whole patch was outside what the client models", err)
+				t.Errorf("Update() error = %q, want it to say the whole patch was unknown", err)
 			}
 		})
 	}
@@ -972,8 +974,7 @@ func TestUpdate_ManyKeysTheClientDoesNotModel_NamesTwentyAndCountsTheRest(t *tes
 // that a patch naming a setting client-go models and GitLab's PUT route does
 // not declare is refused by name, and that GitLab is not asked at all.
 //
-// The client sends such a key, so the refusal of the keys it does not model
-// let it through, and GitLab dropped it instead: the route hands the handler
+// The client sends such a key and GitLab drops it: the route hands the handler
 // its declared params alone, the rest of the patch was applied, the answer was
 // a 200, and the model reported the whole patch applied. The half-applied
 // patch is the same whoever drops the key, so the refusal is the same too.
@@ -1013,30 +1014,36 @@ func TestUpdate_KeyTheRouteDoesNotDeclare_RefusedBeforeAnythingIsSent(t *testing
 	}
 }
 
-// TestUpdate_KeysOfBothKinds_AreNamedInOneRefusal verifies that a patch
-// carrying a key the client does not model and one the route does not declare
-// is answered with one refusal naming each under the reason it would be
-// dropped for, so a model fixes the patch in one round rather than two.
-func TestUpdate_KeysOfBothKinds_AreNamedInOneRefusal(t *testing.T) {
+// TestUpdate_KeysOfEveryKind_AreNamedInOneRefusal verifies that a patch
+// carrying an unknown key, one the route does not declare, an old name and a
+// value its setting does not take is answered with one refusal naming each
+// under its reason, so a model fixes the patch in one round rather than four.
+func TestUpdate_KeysOfEveryKind_AreNamedInOneRefusal(t *testing.T) {
 	client := testutil.NewTestClient(t, http.NotFoundHandler())
 
 	_, err := Update(t.Context(), client, UpdateInput{Settings: map[string]any{
 		"signup_enabled":      false,
-		"allow_possible_spam": true,
+		"not_a_setting":       true,
 		"help_text":           "Ask the admins",
+		"signin_enabled":      false,
+		"allow_possible_spam": "yes",
 	}})
 	if err == nil {
 		t.Fatal("Update() = nil error, want a refusal")
 	}
 
-	msg := err.Error()
-	unmodeled := strings.Contains(msg, "does not model: allow_possible_spam.")
-	undeclared := strings.Contains(msg, "update route does not take, which it drops although the client models them: help_text.")
-	if !unmodeled || !undeclared {
-		t.Fatalf("Update() error = %q, want allow_possible_spam named as unmodeled and help_text as undeclared", msg)
-	}
-	if !strings.Contains(msg, "2 of the 3 keys") {
-		t.Errorf("Update() error = %q, want it to count both kinds together", msg)
+	for _, want := range []string{
+		"4 of the 5 keys",
+		"which is lower case: not_a_setting.",
+		"update route does not take, which it drops although the client models them: help_text.",
+		"no longer work: for signin_enabled, send password_authentication_enabled_for_web.",
+		"cannot be sent: allow_possible_spam takes true or false (",
+	} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("Update() error = %q, want it to contain %q", err, want)
+			}
+		})
 	}
 }
 
@@ -1052,6 +1059,59 @@ func TestUpdate_KeysOfBothKinds_AreNamedInOneRefusal(t *testing.T) {
 // declares or retires them. Either fails this test until the list says what
 // the pair says.
 func TestUndeclaredSettingKeys_AreTheModeledKeysTheUpdateRouteDoesNotDeclare(t *testing.T) {
+	declared := declaredUpdateParams(t)
+
+	var want []string
+	for key := range modeledSettingKeys() {
+		if _, ok := declared[key]; !ok {
+			want = append(want, key)
+		}
+	}
+	slices.Sort(want)
+	got := slices.Sorted(maps.Keys(undeclaredSettingKeys))
+
+	if !slices.Equal(got, want) {
+		t.Errorf("undeclaredSettingKeys = %v\nwant the keys client-go models and the route does not declare: %v", got, want)
+	}
+}
+
+// TestUpdateRoute_EveryParamItDeclares_IsSentOrNamed verifies that every
+// setting the pinned live record says PUT /application/settings takes is one
+// client-go models, one of [unmodeledSettings] or a name [renamedSettings]
+// answers for, and that this server's own settings are all params of the
+// route. A GitLab release that declares another setting fails it until
+// client-go or this server carries it.
+func TestUpdateRoute_EveryParamItDeclares_IsSentOrNamed(t *testing.T) {
+	declared := declaredUpdateParams(t)
+	modeled := modeledSettingKeys()
+
+	var unanswered []string
+	for key := range declared {
+		if strings.Contains(key, "[") {
+			continue // a member of an object setting, which is sent whole
+		}
+		_, sent := modeled[key]
+		_, own := unmodeledSettings[key]
+		_, renamed := renamedSettings[key]
+		if !sent && !own && !renamed {
+			unanswered = append(unanswered, key)
+		}
+	}
+	slices.Sort(unanswered)
+	if len(unanswered) > 0 {
+		t.Errorf("the route declares settings an update refuses as unknown: %v", unanswered)
+	}
+	for _, key := range slices.Concat(slices.Sorted(maps.Keys(unmodeledSettings)), slices.Sorted(maps.Keys(renamedSettings))) {
+		if _, ok := declared[key]; !ok {
+			t.Errorf("%s is no param of the route", key)
+		}
+	}
+}
+
+// declaredUpdateParams is what the pinned live record says PUT
+// /application/settings declares.
+func declaredUpdateParams(t *testing.T) map[string]json.RawMessage {
+	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "development", "gitlab-api-live.json"))
 	if err != nil {
 		t.Fatalf("read the live record: %v", err)
@@ -1076,19 +1136,7 @@ func TestUndeclaredSettingKeys_AreTheModeledKeysTheUpdateRouteDoesNotDeclare(t *
 	if len(declared) < 400 {
 		t.Fatalf("the live record declares %d params on PUT /application/settings, want the several hundred GitLab takes", len(declared))
 	}
-
-	var want []string
-	for key := range modeledSettingKeys() {
-		if _, ok := declared[key]; !ok {
-			want = append(want, key)
-		}
-	}
-	slices.Sort(want)
-	got := slices.Sorted(maps.Keys(undeclaredSettingKeys))
-
-	if !slices.Equal(got, want) {
-		t.Errorf("undeclaredSettingKeys = %v\nwant the keys client-go models and the route does not declare: %v", got, want)
-	}
+	return declared
 }
 
 // TestUpdate_SettingsMap_IsWhatGitLabSent verifies that the object an update

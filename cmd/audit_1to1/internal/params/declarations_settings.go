@@ -11,23 +11,25 @@ import "strings"
 func settingsDeclarations() []paramDeclaration {
 	const (
 		reasonUnmodeledSettings = "UpdateSettingsOptions lacks this application setting (issue 1598), and admin.settings_update's " +
-			"map refuses a key that struct does not model, so no input can send it"
-		reasonUnmodeledSettingsAlias = "UpdateSettingsOptions lacks this legacy alias, which lib/api/settings.rb declares mutually " +
-			"exclusive with password_authentication_enabled_for_web and renames to it before the update; the struct models that " +
-			"setting and admin.settings_update's map sends it, so the alias adds nothing an input could not already set"
-		reasonSettingsNoAttribute = "lib/api/settings.rb:278 at v19.6.1-ee declares bulk_import_max_download_file, and nothing " +
+			"map takes it from the table of internal/tools/settings/unmodeled_settings.go"
+		reasonUnmodeledSettingsAlias = "lib/api/settings.rb declares this legacy alias mutually exclusive with " +
+			"password_authentication_enabled_for_web and renames it to that before the update; admin.settings_update's map offers " +
+			"password_authentication_enabled_for_web, and refuses the alias with the name to send"
+		reasonSettingsNoAttribute = "lib/api/settings.rb:298 at v19.7.0-ee declares bulk_import_max_download_file, and nothing " +
 			"can take it: ApplicationSetting has no such column, attribute or writer (the setting is bulk_import_max_download_file_size, " +
 			"which UpdateSettingsOptions models), so ApplicationSettings::UpdateService#update_settings hands it to assign_attributes, " +
 			"which raises ActiveModel::UnknownAttributeError, and GitLab's settings_spec.rb lists it among the declared params " +
 			"optional_attributes lacks"
+		reasonSettingsRuleGroupByID = "ee/app/models/ai/feature_access_rule.rb:98 at v19.7.0-ee builds each rule from the id of its " +
+			"through_namespace and reads neither the name nor the full_path beside it, which are what the answer shows of the group"
 		route = "PUT /application/settings"
 	)
-	var declared []paramDeclaration
-	for _, param := range settingsUnmodeledParams() {
-		declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryUpstream, Reason: reasonUnmodeledSettings})
-	}
+	declared := awaiting(route, reasonUnmodeledSettings, settingsUnmodeledParams()...)
 	for _, param := range []string{"password_authentication_enabled", "signin_enabled"} {
-		declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryUpstream, Reason: reasonUnmodeledSettingsAlias})
+		declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryDeprecatedAlias, Reason: reasonUnmodeledSettingsAlias})
+	}
+	for _, param := range []string{"duo_namespace_access_rules[through_namespace][full_path]", "duo_namespace_access_rules[through_namespace][name]"} {
+		declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryDeclaredNotApplied, Reason: reasonSettingsRuleGroupByID})
 	}
 	return append(declared, paramDeclaration{
 		Route: route, Param: "bulk_import_max_download_file",
@@ -37,13 +39,11 @@ func settingsDeclarations() []paramDeclaration {
 
 // settingsUnmodeledParams names, sorted, every param PUT /application/settings
 // declares in the live record that client-go's UpdateSettingsOptions does not
-// model (issue 1598 tracks them on the client-go side). admin.settings_update
-// takes the settings as one map, refuses a key that struct lacks and decodes
-// the rest into it, so none of these can be sent, and the map-input
-// declaration of the route, which answers only what the struct models, does
-// not answer them. Each is named rather than covered by a wildcard so that
-// its declaration goes stale the day client-go models it, and a re-pin of the
-// live record that adds a setting is a finding until it is declared here.
+// model and admin.settings_update sends beside it with
+// toolutil.SendUnmodeledParams (issue 1598 tracks them on the client-go side).
+// Each is named rather than covered by a wildcard so that its wait fails the
+// day client-go models it, and a re-pin of the live record that adds a setting
+// is a finding until the tool sends it and it is declared here.
 // It leaves out what settingsDeclarations declares apart: the two legacy
 // aliases of password_authentication_enabled_for_web, and
 // bulk_import_max_download_file, which no setting takes.
