@@ -612,18 +612,21 @@ func TestUpdate_Rename_SendsNameOnlyWhenTheCallerGaveOne(t *testing.T) {
 	}
 }
 
-// TestUpdate_EveryFlag_ReachesTheBody holds the two flags
-// group.protected_branch_update offers to the PATCH body GitLab reads them
-// from, each under its own key.
+// TestUpdate_EveryFlag_ReachesTheBody holds the two flags and the unprotect
+// role group.protected_branch_update offers to the PATCH body GitLab reads
+// them from, each under its own key.
 func TestUpdate_EveryFlag_ReachesTheBody(t *testing.T) {
 	client, recorder := testutil.RecordWrites(t, branchJSON, branchJSON)
 	allow, codeOwner := true, false
 	if _, err := Update(t.Context(), client, UpdateInput{
 		GroupID: "mygroup", Branch: "main", AllowForcePush: &allow, CodeOwnerApprovalRequired: &codeOwner,
+		UnprotectAccessLevel: new(40),
 	}); err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
-	recorder.AssertMembers(t, map[string]string{"allow_force_push": "true", "code_owner_approval_required": "false"})
+	recorder.AssertMembers(t, map[string]string{
+		"allow_force_push": "true", "code_owner_approval_required": "false", "unprotect_access_level": "40",
+	})
 }
 
 // customRoleBranchJSON is a group protected branch whose merge rule grants a

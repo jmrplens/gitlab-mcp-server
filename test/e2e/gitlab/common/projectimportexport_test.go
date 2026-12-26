@@ -76,7 +76,10 @@ func TestProjectExport_ScheduleAndStatus_AnswerTheProject(t *testing.T) {
 		project := fixture.NewProject(e, fixture.WithNamePrefix("exportstatus"))
 		params := map[string]any{"project_id": project.IDParam()}
 
-		scheduled := harness.Do[projectimportexport.ScheduleExportOutput](s, actionProjectExportSchedule, params)
+		// The export leaves a relation out in the one call GitLab's limit of
+		// six exports a minute leaves room for, so the refusal of a relation
+		// it cannot leave out is not asked for.
+		scheduled := harness.Do[projectimportexport.ScheduleExportOutput](s, actionProjectExportSchedule, withParams(params, map[string]any{"excluded_relations": []string{"ci_pipelines"}}))
 		if !strings.Contains(strings.ToLower(scheduled.Message), "scheduled") {
 			e.T.Errorf("export_schedule answered %+v, want a message saying the export was scheduled", scheduled)
 		}
@@ -311,6 +314,9 @@ const projectImportRateWaits = 2
 func importArchive(e *harness.Env, s *harness.Session, contentBase64, name string) projectimportexport.ImportStatusOutput {
 	e.T.Helper()
 	params := map[string]any{"content_base64": contentBase64, "name": name, "path": name}
+	if e.GitLabAtLeast(18, 7) {
+		params["namespace_path"] = e.Runtime().Username
+	}
 
 	rateRefusals := 0
 	imported, err := harness.RetryPaced(e.Ctx, e.T, "import_from_file", 6, 10*time.Second, func(int) (projectimportexport.ImportStatusOutput, harness.Pace, error) {

@@ -239,6 +239,7 @@ type ContributorsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Order by: name, email, or commits (number of commits). Contributors are ordered by commit date when omitted"`
 	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc (default: asc)"`
+	Ref       string               `json:"ref,omitempty"      jsonschema:"Branch, tag or commit whose history to count the contributors of (default: the default branch)"`
 	toolutil.PaginationInput
 }
 
@@ -274,7 +275,8 @@ func Contributors(ctx context.Context, client *gitlabclient.Client, input Contri
 		opts.Sort = new(input.Sort)
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	contribs, resp, err := client.GL().Repositories.Contributors(string(input.ProjectID), opts, gl.WithContext(ctx))
+	contribs, resp, err := client.GL().Repositories.Contributors(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"ref": input.Ref}))
 	if err != nil {
 		return ContributorsOutput{}, toolutil.WrapErrWithStatusHint("repositoryContributors", err, http.StatusNotFound,
 			"verify project_id with project.get; the repository may be empty")
@@ -541,6 +543,8 @@ type AddChangelogInput struct {
 	To         string               `json:"to,omitempty"         jsonschema:"End of the range (commit SHA or tag, default: HEAD)"`
 	Message    string               `json:"message,omitempty"    jsonschema:"Commit message for the changelog update"`
 	Trailer    string               `json:"trailer,omitempty"    jsonschema:"Git trailer to use for changelog generation (default: Changelog)"`
+
+	ConfigFileRef string `json:"config_file_ref,omitempty" jsonschema:"Branch, tag or commit to read the changelog config file from (default: the default branch). GitLab reads it from 18.2, and an older instance ignores it"`
 }
 
 // AddChangelogOutput confirms the changelog was added.
@@ -593,7 +597,8 @@ func AddChangelog(ctx context.Context, client *gitlabclient.Client, input AddCha
 	if input.Trailer != "" {
 		opts.Trailer = new(input.Trailer)
 	}
-	_, err = client.GL().Repositories.AddChangelog(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.TimestampParam("date", date))
+	_, err = client.GL().Repositories.AddChangelog(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.TimestampParam("date", date),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"config_file_ref": input.ConfigFileRef}))
 	if err != nil {
 		return AddChangelogOutput{}, toolutil.WrapErrWithStatusHint("addChangelog", err, http.StatusUnprocessableEntity,
 			"verify version follows semver (e.g. 1.0.0) and 'from'/'to' refs exist; the branch must be writable and the changelog file path must be valid; requires Developer role or higher")
@@ -614,6 +619,8 @@ type GenerateChangelogInput struct {
 	From       string               `json:"from,omitempty"        jsonschema:"Start of the range (commit SHA or tag)"`
 	To         string               `json:"to,omitempty"          jsonschema:"End of the range (commit SHA or tag, default: HEAD)"`
 	Trailer    string               `json:"trailer,omitempty"     jsonschema:"Git trailer to use (default: Changelog)"`
+
+	ConfigFileRef string `json:"config_file_ref,omitempty" jsonschema:"Branch, tag or commit to read the changelog config file from (default: the default branch). GitLab reads it from 18.2, and an older instance ignores it"`
 }
 
 // ChangelogDataOutput holds the generated changelog notes.
@@ -654,7 +661,8 @@ func GenerateChangelogData(ctx context.Context, client *gitlabclient.Client, inp
 	if input.Trailer != "" {
 		opts.Trailer = new(input.Trailer)
 	}
-	data, _, err := client.GL().Repositories.GenerateChangelogData(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.TimestampParam("date", date))
+	data, _, err := client.GL().Repositories.GenerateChangelogData(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.TimestampParam("date", date),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"config_file_ref": input.ConfigFileRef}))
 	if err != nil {
 		return ChangelogDataOutput{}, toolutil.WrapErrWithStatusHint("generateChangelogData", err, http.StatusUnprocessableEntity,
 			"verify version follows semver (e.g. 1.0.0) and 'from'/'to' refs exist; this is a read-only preview. Use repository.changelog_add to commit")

@@ -324,15 +324,35 @@ func authorUsername(a *SnippetAuthorOutput) string {
 // neither are order_by and sort, which no snippet list route declares
 // (issue 1670).
 type ListInput struct {
+	CreatedAfter  string `json:"created_after,omitempty"  jsonschema:"Only snippets created at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC"`
+	CreatedBefore string `json:"created_before,omitempty" jsonschema:"Only snippets created at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC"`
 	toolutil.PaginationInput
+}
+
+// createdRange returns the params that bound a snippet list by its creation
+// time, which client-go models on the administrator's list alone, or the
+// refusal of a bound that is no date.
+func createdRange(after, before string) (toolutil.UnmodeledParams, error) {
+	var createdAfter, createdBefore *time.Time
+	if err := toolutil.ParseTimeInputs(
+		toolutil.TimeInput{Field: "created_after", Value: after, Dest: &createdAfter},
+		toolutil.TimeInput{Field: "created_before", Value: before, Dest: &createdBefore},
+	); err != nil {
+		return nil, err
+	}
+	return toolutil.UnmodeledParams{"created_after": createdAfter, "created_before": createdBefore}, nil
 }
 
 // List lists all snippets for the current user.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
+	created, err := createdRange(input.CreatedAfter, input.CreatedBefore)
+	if err != nil {
+		return ListOutput{}, fmt.Errorf("snippet_list: %w", err)
+	}
 	opts := &gl.ListSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	snippets, resp, err := client.GL().Snippets.ListSnippets(opts, gl.WithContext(ctx))
+	snippets, resp, err := client.GL().Snippets.ListSnippets(opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(created))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("snippet_list", err, http.StatusUnauthorized,
 			"this endpoint lists snippets owned by the authenticated user; ensure the access token has the 'api' scope")
@@ -588,18 +608,24 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	return nil
 }
 
-// ExploreInput carries pagination for public snippet discovery. The offset
-// pagination maps onto the embedded gl.ListOptions.
+// ExploreInput carries the filters and pagination of public snippet
+// discovery. The offset pagination maps onto the embedded gl.ListOptions.
 type ExploreInput struct {
+	CreatedAfter  string `json:"created_after,omitempty"  jsonschema:"Only snippets created at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC"`
+	CreatedBefore string `json:"created_before,omitempty" jsonschema:"Only snippets created at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC"`
 	toolutil.PaginationInput
 }
 
 // Explore lists all public snippets.
 func Explore(ctx context.Context, client *gitlabclient.Client, input ExploreInput) (ListOutput, error) {
+	created, err := createdRange(input.CreatedAfter, input.CreatedBefore)
+	if err != nil {
+		return ListOutput{}, fmt.Errorf("snippet_explore: %w", err)
+	}
 	opts := &gl.ExploreSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	snippets, resp, err := client.GL().Snippets.ExploreSnippets(opts, gl.WithContext(ctx))
+	snippets, resp, err := client.GL().Snippets.ExploreSnippets(opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(created))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("snippet_explore", err, http.StatusForbidden,
 			"exploring all public snippets may be restricted by instance configuration")

@@ -33,9 +33,8 @@ func importsDeclarations() []paramDeclaration {
 			"does not fill, and the project has no jobs_enabled writer (lib/api/projects.rb renames it to builds_enabled for " +
 			"the create and the edit alone), so either one raises, the restore fails and the import with it"
 		reasonFileImportNamespace = "lib/api/project_import.rb declares namespace_id and namespace_path beside the deprecated " +
-			"namespace among the namespace_params of POST /projects/import, and ImportFileOptions models namespace alone, " +
-			"so project.import_from_file places the project through namespace, which GitLab still reads " +
-			"(import_target_namespace); the two remote imports send both beside ImportFileOptions"
+			"namespace among the namespace_params of POST /projects/import, and ImportFileOptions models namespace alone; " +
+			"the two remote imports send both in requests of their own"
 	)
 	// The three imports of an export archive, from a file, from a URL and from
 	// an S3 bucket, hand override_params to the same tree restorer, and the
@@ -72,16 +71,11 @@ func importsDeclarations() []paramDeclaration {
 		"repository_storage", "resource_group_default_process_mode", "show_default_award_emojis", "tag_list",
 	)
 	declare(modeledKeyRoutes, reasonImportNotAssignable, "jobs_enabled", "topics")
-	for _, param := range []string{"namespace_id", "namespace_path"} {
-		declared = append(declared, paramDeclaration{Route: routeProjectFileImport, Param: param, Category: categoryUpstream, Reason: reasonFileImportNamespace})
-	}
+	declared = append(declared, awaiting(routeProjectFileImport, reasonFileImportNamespace, "namespace_id", "namespace_path")...)
+	declared = append(declared, awaiting("POST /projects/:id/export",
+		"lib/api/project_export.rb takes excluded_relations, the relations an export leaves out (refusing one "+
+			"it does not know with 400), and ScheduleExportOptions models only description and upload", "excluded_relations")...)
 	return append(declared,
-		paramDeclaration{
-			Route: "POST /projects/:id/export", Param: "excluded_relations", Category: categoryUpstream,
-			Reason: "lib/api/project_export.rb takes excluded_relations, the relations an export leaves out (refusing one " +
-				"it does not know with 400), and ScheduleExportOptions models only description and upload, " +
-				"so project.export_schedule exports every relation",
-		},
 		paramDeclaration{
 			Route: "POST /bulk_imports", Param: "entities[destination_name]", Category: categoryUpstream,
 			Reason: "lib/api/bulk_imports.rb declares destination_name as the deprecated spelling of destination_slug, " +

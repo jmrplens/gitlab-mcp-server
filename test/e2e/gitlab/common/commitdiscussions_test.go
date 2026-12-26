@@ -30,6 +30,35 @@ func commitNoteIDs(notes []*toolutil.DiscussionThreadNoteOutput) []int64 {
 	return ids
 }
 
+// TestCommitDiscussion_ImagePosition_AnchorsAPoint comments on a point of an
+// image a commit adds, on every surface. GitLab refuses an image position
+// without the image's size and the point, so a thread with its one note proves
+// all four reached it.
+func TestCommitDiscussion_ImagePosition_AnchorsAPoint(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("cdiscimage"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		branch := fixture.NewBranch(e, project, e.Name("image"))
+		image := "pixel-" + string(surface) + ".svg"
+		commit := fixture.CommitFile(e, project, branch.Name, image,
+			`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"/>`, "chore: an image to discuss")
+
+		created := harness.Do[commitdiscussions.Output](s, actionRepositoryCommitDiscussionCreate, map[string]any{
+			"project_id": project.IDParam(), "commit_sha": commit.SHA, "body": "e2e point on an image",
+			"position": map[string]any{
+				"position_type": "image", "base_sha": branch.SHA, "start_sha": branch.SHA, "head_sha": commit.SHA,
+				"old_path": image, "new_path": image, "width": 100, "height": 50, "x": 10, "y": 5,
+			},
+		})
+		if len(created.Notes) != 1 || created.Notes[0] == nil || created.Notes[0].Position == nil || created.Notes[0].Position.PositionType != "image" {
+			e.T.Errorf("discussion create answered %+v, want one note on a point of the image", created)
+		}
+	})
+}
+
 // TestCommitDiscussion_Lifecycle_CreateListGetAddUpdateDeleteNote opens a
 // discussion on a commit of a shared project on every surface, finds it in
 // the listing and reads it back, replies to it, lists the thread's notes and

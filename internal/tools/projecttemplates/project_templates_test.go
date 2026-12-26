@@ -738,6 +738,33 @@ func TestGet_TemplateTypeAndKey_AreEachEscapedAsOneSegment(t *testing.T) {
 	}
 }
 
+// TestGet_Placeholders_ReachTheQueryOnlyWhenGiven verifies what fills in a
+// license, and the project a custom template comes from, are sent under
+// GitLab's names, and that a plain read sends none of them.
+func TestGet_Placeholders_ReachTheQueryOnlyWhenGiven(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		input GetInput
+		want  string
+	}{
+		{"each", GetInput{Project: "Widget", Fullname: "Ada L.", SourceTemplateProjectID: new(int64(9))}, "fullname=Ada+L.&project=Widget&source_template_project_id=9"},
+		{"none", GetInput{}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.RawQuery != tc.want {
+					t.Errorf("query = %q, want %q", r.URL.RawQuery, tc.want)
+				}
+				testutil.RespondJSON(w, http.StatusOK, `{"key":"mit","name":"MIT License"}`)
+			}))
+			tc.input.ProjectID, tc.input.TemplateType, tc.input.Key = "1", "licenses", "mit"
+			if _, err := Get(t.Context(), client, tc.input); err != nil {
+				t.Fatalf("Get() error: %v", err)
+			}
+		})
+	}
+}
+
 // projectTemplateSpecsByTool supports project template specs by tool assertions in projecttemplates tests.
 func projectTemplateSpecsByTool(specs []toolutil.ActionSpec) map[string]toolutil.ActionSpec {
 	specByTool := make(map[string]toolutil.ActionSpec, len(specs))

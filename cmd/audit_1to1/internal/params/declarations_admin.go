@@ -66,10 +66,10 @@ func adminDeclarations() []paramDeclaration {
 		"lib/api/namespaces.rb declares full_path_search and ee/lib/ee/api/namespaces.rb requested_hosted_plan on the list, "+
 			"and ListNamespacesOptions models neither",
 		"full_path_search", "requested_hosted_plan")
-	upstream("GET /projects/:id/templates/:type/:name",
+	declared = append(declared, awaiting("GET /projects/:id/templates/:type/:name",
 		"lib/api/project_templates.rb declares source_template_project_id, and project and fullname for a license's "+
 			"placeholders, on a template's read, and ProjectTemplatesService.GetProjectTemplate takes no options",
-		"fullname", "project", "source_template_project_id")
+		"fullname", "project", "source_template_project_id")...)
 	upstream("POST /applications",
 		"lib/api/applications.rb takes the granular_scopes of lib/api/helpers/authz/granular_scopes_helpers.rb on an "+
 			"instance application's create, and CreateApplicationOptions does not model it",

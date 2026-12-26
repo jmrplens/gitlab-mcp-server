@@ -168,7 +168,7 @@ func releaseOptionsForAction(actionName, individualTool string) toolutil.ActionS
 
 	switch actionName {
 	case "list":
-		options.Usage = "List releases for one project. Use this when the task asks for recent releases, release history, or release notes discovery."
+		options.Usage = "List releases for one project. Use this when the task asks for recent releases, release history, or release notes discovery. updated_after and updated_before narrow it to the releases touched in a period."
 		options.Aliases = []string{"list releases", "show project releases", "find releases"}
 		options.RelatedActions = []string{actionReleaseGet, actionTagList, actionReleaseLinkList}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{

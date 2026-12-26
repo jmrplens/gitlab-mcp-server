@@ -73,9 +73,14 @@ func TestGroupProtectedBranches_Lifecycle_ProtectListGetUpdateUnprotect(t *testi
 			e.T.Errorf("protected_branch_get answered %q, want %q", got.Name, wildcard)
 		}
 
-		updated := harness.Do[groupprotectedbranches.Output](s, actionGroupProtectedBranchUpdate, withParams(rule, map[string]any{"allow_force_push": true}))
+		updated := harness.Do[groupprotectedbranches.Output](s, actionGroupProtectedBranchUpdate, withParams(rule, map[string]any{
+			"allow_force_push": true, "unprotect_access_level": developerAccessLevel,
+		}))
 		if updated.Name != wildcard || !updated.AllowForcePush {
 			e.T.Errorf("protected_branch_update answered %+v, want %q with force pushes on", updated, wildcard)
+		}
+		if len(updated.UnprotectAccessLevels) != 2 {
+			e.T.Errorf("the rule's unprotect roles are %+v, want the maintainer it had and the developer added", updated.UnprotectAccessLevels)
 		}
 
 		harness.DoVoid(s, actionGroupProtectedBranchUnprotect, rule)

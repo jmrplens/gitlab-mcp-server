@@ -893,6 +893,7 @@ func SetStatus(ctx context.Context, client *gitlabclient.Client, input SetStatus
 type MRsByCommitInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	SHA       string               `json:"sha"        jsonschema:"Commit SHA,required"`
+	State     string               `json:"state,omitempty" jsonschema:"Only the merge requests in this state: opened, closed, locked, or merged. Left out, GitLab lists those of every state. GitLab reads it from 18.2, and an older instance ignores it"`
 	toolutil.PaginationInput
 }
 
@@ -939,7 +940,8 @@ func ListMRsByCommit(ctx context.Context, client *gitlabclient.Client, input MRs
 		return MRsByCommitOutput{}, errors.New("listMergeRequestsByCommit: project_id is required")
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	mrs, resp, err := client.GL().Commits.ListMergeRequestsByCommit(string(input.ProjectID), input.SHA, gl.WithContext(ctx), toolutil.PaginationRequestOption(input.PaginationInput))
+	mrs, resp, err := client.GL().Commits.ListMergeRequestsByCommit(string(input.ProjectID), input.SHA, gl.WithContext(ctx), toolutil.PaginationRequestOption(input.PaginationInput),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"state": input.State}))
 	if err != nil {
 		return MRsByCommitOutput{}, toolutil.WrapErrWithStatusHint("listMergeRequestsByCommit", err, http.StatusNotFound,
 			"verify SHA with repository.commit_get. Returns MRs that include this commit")

@@ -171,10 +171,18 @@ const (
 // actions, parameter guidance, and a "Returns: … See also: …" description).
 var projectImportExportMeta = map[string]projectImportExportMetaEntry{
 	"gitlab_schedule_project_export": {
-		usage:       "Schedule an asynchronous export archive for a project. Optionally upload the archive to a URL when it is ready. Then poll project.export_status until 'finished' and download with project.export_download. Naming an upload URL has GitLab send the whole project to that host, so that call needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An export without an upload URL asks nothing.",
-		aliases:     []string{"export project", "schedule project export", "create project export archive", "back up project"},
-		related:     []string{actionExportStatus, actionExportDownload, actionProjectGet},
-		guidance:    projectIDGuidance(),
+		usage:   "Schedule an asynchronous export archive for a project. Optionally upload the archive to a URL when it is ready. Then poll project.export_status until 'finished' and download with project.export_download. Naming an upload URL has GitLab send the whole project to that host, so that call needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An export without an upload URL asks nothing.",
+		aliases: []string{"export project", "schedule project export", "create project export archive", "back up project"},
+		related: []string{actionExportStatus, actionExportDownload, actionProjectGet},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"project_id": projectIDGuidance()["project_id"],
+			"excluded_relations": {
+				SemanticRole:     "excluded_export_relations",
+				ValueSource:      "GitLab's names for the parts to leave out, such as merge_requests, issues, ci_pipelines, uploads, lfs_objects, avatar and wiki_repository. Omit to export the whole project.",
+				ExampleBinding:   `params.excluded_relations:["ci_pipelines","uploads","lfs_objects"]`,
+				CommonConfusions: []string{"An archive without a relation cannot give it back on import, so leave nothing out of one meant as the only copy."},
+			},
+		},
 		description: "Schedule an asynchronous project export. Uploading it to a URL requires confirmation. Returns: a confirmation message. See also: gitlab_get_project_export_status, gitlab_download_project_export.",
 		// GitLab accepts only PUT and POST for upload[http_method]
 		// (https://docs.gitlab.com/api/project_import_export/#schedule-an-export).

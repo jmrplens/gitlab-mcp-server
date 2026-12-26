@@ -86,6 +86,10 @@ type GetInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	TemplateType string               `json:"template_type" jsonschema:"Template family in the request path: dockerfiles, gitignores, gitlab_ci_ymls, licenses, issues, merge_requests,required"`
 	Key          string               `json:"key" jsonschema:"Template key/name,required"`
+	Project      string               `json:"project,omitempty" jsonschema:"Project name to write where a license template names the project. Only a license has such a place"`
+	Fullname     string               `json:"fullname,omitempty" jsonschema:"Name of the copyright holder to write where a license template names one. Left out, GitLab writes the name of the token's user. Only a license has such a place"`
+
+	SourceTemplateProjectID *int64 `json:"source_template_project_id,omitempty" tier:"premium" jsonschema:"ID of the project that holds the custom template, for a key that templates of several ancestor groups share. Left out, GitLab returns the one of the closest ancestor. An ID that holds no custom template of that key returns the built-in one instead"`
 }
 
 // GetOutput contains a single project template.
@@ -110,6 +114,9 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 	// named with a space, such as an issue template, is the ordinary case.
 	tpl, _, err := client.GL().ProjectTemplates.GetProjectTemplate(
 		string(input.ProjectID), toolutil.EscapePathSegment(input.TemplateType), toolutil.EscapePathSegment(input.Key), gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"project": input.Project, "fullname": input.Fullname, "source_template_project_id": input.SourceTemplateProjectID,
+		}),
 	)
 	if err != nil {
 		return GetOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_project_template", err, http.StatusNotFound, "verify template_type and template_name with template.project_template_list")

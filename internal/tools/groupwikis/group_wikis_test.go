@@ -717,7 +717,7 @@ func (b *writeBody) assertSent(t *testing.T, want map[string]any) {
 	if b.err != nil {
 		t.Fatalf("decode request body: %v", b.err)
 	}
-	if !maps.Equal(b.fields, want) {
+	if !reflect.DeepEqual(b.fields, want) {
 		t.Errorf("request body = %#v, want %#v", b.fields, want)
 	}
 }
@@ -738,6 +738,11 @@ func TestCreate_OptionalFormat_IsSentOnlyWhenNamed(t *testing.T) {
 			name:  "the named format is sent",
 			input: CreateInput{GroupID: "mygroup", Title: "Setup", Content: "= Setup", Format: "asciidoc"},
 			want:  map[string]any{"title": "Setup", "content": "= Setup", "format": "asciidoc"},
+		},
+		{
+			name:  "front matter is sent as the object given",
+			input: CreateInput{GroupID: "mygroup", Title: "Home", Content: "# Welcome", FrontMatter: map[string]any{"title": "Shown", "tags": []any{"ops"}}},
+			want:  map[string]any{"title": "Home", "content": "# Welcome", "front_matter": map[string]any{"title": "Shown", "tags": []any{"ops"}}},
 		},
 		{
 			name:  "no format named sends no format key",
@@ -796,6 +801,16 @@ func TestEdit_OnlyTheNamedFieldsAreSent(t *testing.T) {
 			name:  "an emptied content",
 			input: EditInput{GroupID: "mygroup", Slug: "home", Content: new("")},
 			want:  map[string]any{"content": ""},
+		},
+		{
+			name:  "front matter alone",
+			input: EditInput{GroupID: "mygroup", Slug: "home", FrontMatter: map[string]any{"title": "Shown"}},
+			want:  map[string]any{"front_matter": map[string]any{"title": "Shown"}},
+		},
+		{
+			name:  "front matter removed",
+			input: EditInput{GroupID: "mygroup", Slug: "home", FrontMatter: map[string]any{}},
+			want:  map[string]any{"front_matter": map[string]any{}},
 		},
 		{
 			name:  "all three named are all three sent",

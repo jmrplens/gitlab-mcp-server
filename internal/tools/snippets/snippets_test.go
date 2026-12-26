@@ -890,7 +890,49 @@ func TestExplore_SendsNoOrdering(t *testing.T) {
 	assertNoOrdering(t, got)
 }
 
-// TestListAll_RepositoryStorage_SendsNoOrdering verifies ListAll forwards the
+// TestSnippetLists_CreatedRange_ReachesTheQuery verifies the two bounds of the
+// caller's list and of the public one are sent as the instants given, that a
+// list naming neither sends neither, and that a bound that is no date refuses
+// the call before anything is sent.
+func TestSnippetLists_CreatedRange_ReachesTheQuery(t *testing.T) {
+	lists := map[string]func(context.Context, *gitlabclient.Client, string, string) error{
+		"list": func(ctx context.Context, client *gitlabclient.Client, after, before string) error {
+			_, err := List(ctx, client, ListInput{CreatedAfter: after, CreatedBefore: before})
+			return err
+		},
+		"explore": func(ctx context.Context, client *gitlabclient.Client, after, before string) error {
+			_, err := Explore(ctx, client, ExploreInput{CreatedAfter: after, CreatedBefore: before})
+			return err
+		},
+	}
+	for name, list := range lists {
+		t.Run(name, func(t *testing.T) {
+			client, recorder := testutil.RecordQueries(t, `[]`)
+			if err := list(t.Context(), client, "2026-01-01", "2026-02-01T18:00:00+02:00"); err != nil {
+				t.Fatalf("list error: %v", err)
+			}
+			after, _ := recorder.Param("created_after")
+			before, _ := recorder.Param("created_before")
+			if after != "2026-01-01T00:00:00Z" || before != "2026-02-01T18:00:00+02:00" {
+				t.Errorf("created_after = %q, created_before = %q, want both instants as given", after, before)
+			}
+			if err := list(t.Context(), client, "", ""); err != nil {
+				t.Fatalf("list error: %v", err)
+			}
+			_, hasAfter := recorder.Param("created_after")
+			_, hasBefore := recorder.Param("created_before")
+			if hasAfter || hasBefore {
+				t.Error("a list naming no bound sent one")
+			}
+			sent := recorder.Requests()
+			if err := list(t.Context(), client, "last week", ""); err == nil || !strings.Contains(err.Error(), "created_after") || recorder.Requests() != sent {
+				t.Errorf("error = %v after %d request(s), want created_after refused before any", err, recorder.Requests()-sent)
+			}
+		})
+	}
+}
+
+// TestListAll_RepositoryStorage_SendsNoOrderingverifies ListAll forwards the
 // repository_storage filter and sends no order_by or sort.
 func TestListAll_RepositoryStorage_SendsNoOrdering(t *testing.T) {
 	var got url.Values

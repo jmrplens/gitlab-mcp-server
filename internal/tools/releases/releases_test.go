@@ -26,6 +26,104 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestReleaseWrites_ParamsClientGoLacks_AreSentOnlyWhenGiven verifies the
+// milestones named by ID and the catalog switch reach the body, that [] on an
+// update is sent, which is what detaches every milestone, and that a call
+// naming none of them sends none.
+func TestReleaseWrites_ParamsClientGoLacks_AreSentOnlyWhenGiven(t *testing.T) {
+	const answer = `{"tag_name":"v1"}`
+	for _, tc := range []struct {
+		name         string
+		write        func(context.Context, *gitlabclient.Client) error
+		ids, catalog string
+	}{
+		{"create with each", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Create(ctx, client, CreateInput{ProjectID: "42", TagName: "v1", MilestoneIDs: []int64{7, 8}, LegacyCatalogPublish: true})
+			return err
+		}, `[7,8]`, "true"},
+		{"create with none", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Create(ctx, client, CreateInput{ProjectID: "42", TagName: "v1"})
+			return err
+		}, "", ""},
+		{"update", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Update(ctx, client, UpdateInput{ProjectID: "42", TagName: "v1", MilestoneIDs: []int64{7}})
+			return err
+		}, `[7]`, ""},
+		{"update detaching all", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Update(ctx, client, UpdateInput{ProjectID: "42", TagName: "v1", MilestoneIDs: []int64{}})
+			return err
+		}, `[]`, ""},
+		{"update with none", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Update(ctx, client, UpdateInput{ProjectID: "42", TagName: "v1"})
+			return err
+		}, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, recorder := testutil.RecordWrites(t, answer, answer)
+			if err := tc.write(t.Context(), client); err != nil {
+				t.Fatalf("write error: %v", err)
+			}
+			for name, want := range map[string]string{"milestone_ids": tc.ids, "legacy_catalog_publish": tc.catalog} {
+				if got, sent := recorder.Member(name); got != want || sent != (want != "") {
+					t.Errorf("%s = %s (sent %v), want %q", name, got, sent, want)
+				}
+			}
+		})
+	}
+}
+
+// TestReleaseWrites_MilestonesNamedTwice_AreRefusedBeforeAnyRequest verifies
+// titles beside IDs send nothing, since GitLab takes one or the other.
+func TestReleaseWrites_MilestonesNamedTwice_AreRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, createErr := Create(t.Context(), client, CreateInput{ProjectID: "42", TagName: "v1", Milestones: []string{"m"}, MilestoneIDs: []int64{7}})
+	_, updateErr := Update(t.Context(), client, UpdateInput{ProjectID: "42", TagName: "v1", Milestones: []string{}, MilestoneIDs: []int64{7}})
+	for name, err := range map[string]error{"releaseCreate": createErr, "releaseUpdate": updateErr} {
+		t.Run(name, func(t *testing.T) {
+			if err == nil || !strings.Contains(err.Error(), name+": milestones and milestone_ids both name") {
+				t.Errorf("error = %v, want both parameters named", err)
+			}
+		})
+	}
+}
+
+// TestReleaseReads_ParamsClientGoLacks_AreSentOnlyWhenGiven verifies the
+// update range of the list and the rendered notes of the get reach the query,
+// that a plain read sends neither, and that a bound that is no date is refused.
+func TestReleaseReads_ParamsClientGoLacks_AreSentOnlyWhenGiven(t *testing.T) {
+	client, recorder := testutil.RecordQueries(t, `[]`)
+	assertParam := func(name, want string) {
+		t.Helper()
+		if got, sent := recorder.Param(name); got != want || sent != (want != "") {
+			t.Errorf("%s = %q (sent %v), want %q", name, got, sent, want)
+		}
+	}
+	if _, err := List(t.Context(), client, ListInput{ProjectID: "42", UpdatedAfter: "2026-01-01", UpdatedBefore: "2026-02-01T18:00:00+02:00"}); err != nil {
+		t.Fatalf("List() error: %v", err)
+	}
+	assertParam("updated_after", "2026-01-01T00:00:00Z")
+	assertParam("updated_before", "2026-02-01T18:00:00+02:00")
+	if _, err := List(t.Context(), client, ListInput{ProjectID: "42"}); err != nil {
+		t.Fatalf("List() error: %v", err)
+	}
+	assertParam("updated_after", "")
+	assertParam("updated_before", "")
+	if _, err := List(t.Context(), client, ListInput{ProjectID: "42", UpdatedAfter: "soon"}); err == nil || !strings.Contains(err.Error(), "updated_after") || recorder.Requests() != 2 {
+		t.Errorf("List() error = %v after %d requests, want updated_after refused before one", err, recorder.Requests())
+	}
+
+	client, recorder = testutil.RecordQueries(t, `{"tag_name":"v1","description_html":"<p>n</p>"}`)
+	out, err := Get(t.Context(), client, GetInput{ProjectID: "42", TagName: "v1", IncludeHTMLDescription: true})
+	if err != nil || out.DescriptionHTML != "<p>n</p>" {
+		t.Fatalf("Get() = %+v, %v, want the rendered notes", out, err)
+	}
+	assertParam("include_html_description", "true")
+	if _, err = Get(t.Context(), client, GetInput{ProjectID: "42", TagName: "v1"}); err != nil {
+		t.Fatalf("Get() error: %v", err)
+	}
+	assertParam("include_html_description", "")
+}
+
 // TestUpdate_EmptyMilestones_ReachTheBody holds a release's milestones to []
 // detaching every one. The handler used to drop an empty list and answer with
 // the milestones still attached (issue 1306).

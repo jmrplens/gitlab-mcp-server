@@ -21,6 +21,8 @@ type ListInput struct {
 	SnippetID int64                `json:"snippet_id" jsonschema:"Snippet ID,required"`
 	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Order by field (created_at, updated_at)"`
 	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
+
+	ActivityFilter string `json:"activity_filter,omitempty" jsonschema:"Which notes to list: all_notes (default), only_comments for what people wrote, or only_activity for the system notes GitLab writes"`
 	toolutil.PaginationInput
 }
 
@@ -98,7 +100,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	notes, resp, err := client.GL().Notes.ListSnippetNotes(string(input.ProjectID), input.SnippetID, opts, gl.WithContext(ctx))
+	notes, resp, err := client.GL().Notes.ListSnippetNotes(string(input.ProjectID), input.SnippetID, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"activity_filter": input.ActivityFilter}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("snippetNoteList", err, http.StatusNotFound,
 			"verify project_id and snippet_id with snippet.project_list; private snippets require Reporter role on the project")

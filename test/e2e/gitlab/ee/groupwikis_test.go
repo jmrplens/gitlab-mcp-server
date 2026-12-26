@@ -64,7 +64,13 @@ func TestGroupWikis_Lifecycle_CreateListGetEditDelete(t *testing.T) {
 			e.T.Errorf("wiki_get answered %q with %q, want %q with the initial content", got.Slug, got.Content, created.Slug)
 		}
 
-		edited := harness.Do[groupwikis.Output](s, actionGroupWikiEdit, withParams(page, map[string]any{"content": wikiUpdatedContent}))
+		edited := harness.Do[groupwikis.Output](s, actionGroupWikiEdit, withParams(page, map[string]any{"front_matter": map[string]any{"title": "Shown title"}}))
+		if edited.FrontMatter["title"] != "Shown title" {
+			e.T.Errorf("wiki_edit answered the front matter %v, want the title just written", edited.FrontMatter)
+		}
+		// New content without front matter takes the page's front matter off,
+		// since GitLab keeps it at the top of the content.
+		edited = harness.Do[groupwikis.Output](s, actionGroupWikiEdit, withParams(page, map[string]any{"content": wikiUpdatedContent}))
 		if edited.Slug != created.Slug || edited.Content != wikiUpdatedContent {
 			e.T.Errorf("wiki_edit answered %q with %q, want %q with the updated content", edited.Slug, edited.Content, created.Slug)
 		}

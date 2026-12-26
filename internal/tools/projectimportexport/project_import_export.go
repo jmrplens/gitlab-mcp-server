@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -36,6 +38,8 @@ type ScheduleExportInput struct {
 	ProjectID   toolutil.StringOrInt       `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Description string                     `json:"description,omitempty" jsonschema:"Override the project description in the export"`
 	Upload      *ScheduleExportUploadInput `json:"upload,omitempty" jsonschema:"Optional upload destination for the generated export archive (mirrors the GitLab upload[] options)"`
+
+	ExcludedRelations []string `json:"excluded_relations,omitempty" jsonschema:"Parts of the project to leave out of the archive, to make a large one smaller or an export that times out finish: merge_requests, issues, ci_pipelines, uploads, lfs_objects, avatar, wiki_repository, or another relation name of GitLab's project export. What is left out cannot be imported from the archive. GitLab refuses the export and names a relation it cannot leave out, such as repository. GitLab reads it from 18.11, and an older instance ignores it and exports everything"`
 
 	// Deprecated: use Upload.URL. Retained as a flat alias for backward
 	// compatibility; ignored when Upload is set.
@@ -86,7 +90,8 @@ func ScheduleExport(ctx context.Context, client *gitlabclient.Client, input Sche
 		}
 	}
 
-	_, err := client.GL().ProjectImportExport.ScheduleExport(string(input.ProjectID), opts, gl.WithContext(ctx))
+	_, err := client.GL().ProjectImportExport.ScheduleExport(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"excluded_relations": input.ExcludedRelations}))
 	if err != nil {
 		return ScheduleExportOutput{}, toolutil.WrapErrWithStatusHint("schedule_export", err, http.StatusForbidden,
 			"requires Owner role on the project; only one export at a time per project. Wait for the previous to finish or use project.export_status to check")
@@ -289,7 +294,9 @@ type ImportOverrideParamsInput struct {
 type ImportFromFileInput struct {
 	FilePath       string                     `json:"file_path,omitempty" jsonschema:"Canonical path to a local export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Symlinks are resolved and escapes are rejected. Only one of file_path or content_base64 should be provided."`
 	ContentBase64  string                     `json:"content_base64,omitempty" jsonschema:"Base64-encoded export archive content. Only one of file_path or content_base64 should be provided."`
-	Namespace      string                     `json:"namespace,omitempty" jsonschema:"Namespace to import the project into (user or group path)"`
+	Namespace      string                     `json:"namespace,omitempty" jsonschema:"Namespace to import the project into, a user or group by its ID or path. GitLab deprecates it for namespace_id and namespace_path, which it reads from 18.7. Send only one of the three, and this one to an older instance. With none, the project goes into the caller's own namespace"`
+	NamespaceID    *int64                     `json:"namespace_id,omitempty" jsonschema:"ID of the user or group namespace to import the project into. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead"`
+	NamespacePath  string                     `json:"namespace_path,omitempty" jsonschema:"Full path of the user or group namespace to import the project into, such as my-group/subgroup. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead"`
 	Name           string                     `json:"name,omitempty" jsonschema:"Name for the imported project"`
 	Path           string                     `json:"path,omitempty" jsonschema:"URL path for the imported project,required"`
 	Overwrite      *bool                      `json:"overwrite,omitempty" jsonschema:"If true, overwrite an existing project with the same path, which replaces it whole. Needs the user's approval: confirm=true once they approve, or an elicitation prompt"`
@@ -386,18 +393,55 @@ func importStatusToOutput(s *gl.ImportStatus) ImportStatusOutput {
 var openArchive = toolutil.OpenImportArchive
 
 // importTarget names where an import is aimed, for the confirmation: the
-// path under the namespace the call names, or the path alone when it names
-// none and GitLab uses the caller's own namespace.
-func importTarget(input ImportFromFileInput) string {
-	if input.Namespace == "" {
-		return input.Path
+// path under the namespace the call names, by whichever of the three
+// parameters names it, or the path alone when none does and GitLab uses the
+// caller's own namespace. A call that names it more than once is refused, as
+// GitLab refuses it.
+func importTarget(input ImportFromFileInput) (string, error) {
+	named := make([]string, 0, 1)
+	if input.Namespace != "" {
+		named = append(named, input.Namespace)
 	}
-	return input.Namespace + "/" + input.Path
+	if input.NamespaceID != nil {
+		named = append(named, strconv.FormatInt(*input.NamespaceID, 10))
+	}
+	if input.NamespacePath != "" {
+		named = append(named, input.NamespacePath)
+	}
+	if len(named) > 1 {
+		return "", errors.New("import_from_file: namespace, namespace_id and namespace_path name the same thing, the namespace to import into; send only one of them")
+	}
+	return strings.Join(append(named, input.Path), "/"), nil
 }
 
-// ImportFromFile imports a project from an export archive. An import that
-// overwrites the project already at its path is confirmed first, before the
-// archive is opened, as [toolutil.ConfirmImportOverwrite] describes.
+// readsNamespaceIDSinceMajor and readsNamespaceIDSinceMinor are the first
+// release whose POST /projects/import reads namespace_id and namespace_path.
+const (
+	readsNamespaceIDSinceMajor = 18
+	readsNamespaceIDSinceMinor = 7
+)
+
+// checkNamespaceIsRead refuses namespace_id and namespace_path on an instance
+// not known to read them, before anything is confirmed or sent: an older one
+// ignores both and imports into the caller's own namespace, where an
+// overwrite replaces a project nobody approved. An import that names its
+// namespace in namespace, or names none, reads no version.
+func checkNamespaceIsRead(ctx context.Context, client *gitlabclient.Client, input ImportFromFileInput) error {
+	if input.NamespaceID == nil && input.NamespacePath == "" {
+		return nil
+	}
+	reads, instance := client.RunsRelease(ctx, readsNamespaceIDSinceMajor, readsNamespaceIDSinceMinor)
+	if reads {
+		return nil
+	}
+	return fmt.Errorf("import_from_file: nothing was imported: GitLab reads namespace_id and namespace_path from %d.%d, an older one ignores them and imports into the caller's own namespace, and %s. Name the namespace in namespace, which takes its ID or its path on every GitLab",
+		readsNamespaceIDSinceMajor, readsNamespaceIDSinceMinor, instance)
+}
+
+// ImportFromFile imports a project from an export archive. A namespace the
+// instance is not known to read is refused first ([checkNamespaceIsRead]). An
+// import that overwrites the project already at its path is then confirmed,
+// before the archive is opened, as [toolutil.ConfirmImportOverwrite] describes.
 func ImportFromFile(ctx context.Context, client *gitlabclient.Client, input ImportFromFileInput) (ImportStatusOutput, error) {
 	hasFilePath := input.FilePath != ""
 	hasBase64 := input.ContentBase64 != ""
@@ -409,7 +453,14 @@ func ImportFromFile(ctx context.Context, client *gitlabclient.Client, input Impo
 		return ImportStatusOutput{}, toolutil.WrapErrWithMessage("import_from_file", errors.New("one of file_path or content_base64 is required"))
 	}
 	overwrite := input.Overwrite != nil && *input.Overwrite
-	if err := toolutil.ConfirmImportOverwrite(ctx, "import_from_file", overwrite, importTarget(input)); err != nil {
+	target, targetErr := importTarget(input)
+	if targetErr != nil {
+		return ImportStatusOutput{}, targetErr
+	}
+	if err := checkNamespaceIsRead(ctx, client, input); err != nil {
+		return ImportStatusOutput{}, err
+	}
+	if err := toolutil.ConfirmImportOverwrite(ctx, "import_from_file", overwrite, target); err != nil {
 		return ImportStatusOutput{}, err
 	}
 
@@ -440,7 +491,8 @@ func ImportFromFile(ctx context.Context, client *gitlabclient.Client, input Impo
 		opts.OverrideParams = op
 	}
 
-	status, _, err := client.GL().ProjectImportExport.ImportFromFile(archiveReader, opts, gl.WithContext(ctx))
+	status, _, err := client.GL().ProjectImportExport.ImportFromFile(archiveReader, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"namespace_id": input.NamespaceID, "namespace_path": input.NamespacePath}))
 	// client-go copies the archive into the body it builds before sending
 	// anything, so a file that grew past the ceiling after it was checked
 	// fails that copy and nothing reaches GitLab.

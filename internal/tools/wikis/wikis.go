@@ -34,6 +34,8 @@ type CreateInput struct {
 	Title     string               `json:"title"             jsonschema:"Title of the wiki page,required"`
 	Content   string               `json:"content"           jsonschema:"Content of the wiki page (Markdown, RDoc, AsciiDoc, or Org),required"`
 	Format    string               `json:"format,omitempty"  jsonschema:"Content format: markdown (default), rdoc, asciidoc, or org"`
+
+	FrontMatter map[string]any `json:"front_matter,omitempty" jsonschema:"YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. GitLab shows its title as the page's title in place of the one the slug gives" secret:"names"`
 }
 
 // UpdateInput defines parameters for updating an existing wiki page.
@@ -43,6 +45,8 @@ type UpdateInput struct {
 	Title     string               `json:"title,omitempty"   jsonschema:"New title for the wiki page"`
 	Content   *string              `json:"content,omitempty" jsonschema:"New content for the wiki page. Pass an empty string to empty the page. Omit the field to leave it untouched"`
 	Format    string               `json:"format,omitempty"  jsonschema:"Content format: markdown, rdoc, asciidoc, or org"`
+
+	FrontMatter map[string]any `json:"front_matter,omitempty" jsonschema:"YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. It replaces the whole front matter the page has, so name every key to keep, and {} removes it. Omit the field and content to leave it untouched" secret:"names"`
 }
 
 // DeleteInput defines parameters for deleting a wiki page.
@@ -176,7 +180,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	w, _, err := client.GL().Wikis.CreateWikiPage(string(input.ProjectID), opts, gl.WithContext(ctx))
+	w, _, err := client.GL().Wikis.CreateWikiPage(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"front_matter": input.FrontMatter}))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return Output{}, toolutil.WrapErrWithHint("wikiCreate", err, "a wiki page with this slug may already exist, or the content format is invalid")
@@ -218,7 +223,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	w, _, err := client.GL().Wikis.EditWikiPage(string(input.ProjectID), input.Slug, opts, gl.WithContext(ctx))
+	w, _, err := client.GL().Wikis.EditWikiPage(string(input.ProjectID), input.Slug, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"front_matter": input.FrontMatter}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("wikiUpdate", err, http.StatusNotFound,
 			"verify slug with wiki.list; slugs are case-sensitive")

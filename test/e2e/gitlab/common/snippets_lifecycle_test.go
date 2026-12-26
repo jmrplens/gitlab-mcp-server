@@ -40,6 +40,16 @@ func snippetIDs(listed []snippets.Output) []int64 {
 	return ids
 }
 
+// assertNoSnippetBefore2001 lists snippets created before GitLab existed,
+// which answers none only when the list reads the bound.
+func assertNoSnippetBefore2001(e *harness.Env, s *harness.Session, list harness.ActionID) {
+	e.T.Helper()
+	older := harness.Do[snippets.ListOutput](s, list, map[string]any{"created_before": "2001-01-01"})
+	if len(older.Snippets) != 0 {
+		e.T.Errorf("%s answered the snippets %v of before 2001, want none", list, snippetIDs(older.Snippets))
+	}
+}
+
 // TestSnippet_Lifecycle_GetContentListUpdateDelete creates a private
 // personal snippet with one file on every surface, reads it back, reads
 // its content whole and as the one file at its ref, finds it among the
@@ -92,6 +102,8 @@ func TestSnippet_Lifecycle_GetContentListUpdateDelete(t *testing.T) {
 		if !containsID(snippetIDs(mine.Snippets), created.ID) {
 			e.T.Errorf("the caller's snippets do not hold %d: %v", created.ID, snippetIDs(mine.Snippets))
 		}
+		assertNoSnippetBefore2001(e, s, actionSnippetList)
+		assertNoSnippetBefore2001(e, s, actionSnippetExplore)
 		public := harness.Do[snippets.ListOutput](s, actionSnippetExplore, nil)
 		if containsID(snippetIDs(public.Snippets), created.ID) {
 			e.T.Errorf("the public snippets hold the private snippet %d: %v", created.ID, snippetIDs(public.Snippets))

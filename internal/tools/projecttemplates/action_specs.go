@@ -64,7 +64,7 @@ func projectTemplateOptions(actionName, individualTool string) toolutil.ActionSp
 		},
 	}
 	if actionName == actionNameGet {
-		opts.Usage = "Get one project-scoped template (license, gitignore, Dockerfile, .gitlab-ci.yml) by template_type and key, returning its full rendered content."
+		opts.Usage = "Get one project-scoped template (license, gitignore, Dockerfile, .gitlab-ci.yml) by template_type and key, returning its full rendered content. For a license, project and fullname fill in the project name and the copyright holder."
 		opts.Aliases = []string{
 			individualTool,
 			"show project template",

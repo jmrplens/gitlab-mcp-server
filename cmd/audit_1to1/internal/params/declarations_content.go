@@ -58,12 +58,12 @@ func contentDeclarations() []paramDeclaration {
 		add(categoryDeprecatedAlias, reasonWikiNoteConfidential, "POST "+notes, "confidential")
 		add(categoryDeclaredNotApplied, reasonWikiNoteDiffHeadSHA, "POST "+notes, "merge_request_diff_head_sha")
 		add(categoryDeclaredNotApplied, reasonWikiNoteConfidentialUpdate, "PUT "+notes+"/:note_id", "confidential")
-		add(categoryUpstream, reasonWikiFrontMatter, "POST /"+scope+"/:id/wikis", "front_matter")
-		add(categoryUpstream, reasonWikiFrontMatter, "PUT /"+scope+"/:id/wikis/:slug", "front_matter")
+		declared = append(declared, awaiting("POST /"+scope+"/:id/wikis", reasonWikiFrontMatter, "front_matter")...)
+		declared = append(declared, awaiting("PUT /"+scope+"/:id/wikis/:slug", reasonWikiFrontMatter, "front_matter")...)
 		declared = append(declared, awaiting("GET /"+scope+"/:id/iterations", reasonIterationListFilters, "in", "include_descendants", "updated_after", "updated_before")...)
 	}
 	for _, route := range []string{"GET /snippets", "GET /snippets/public"} {
-		add(categoryUpstream, reasonSnippetListDates, route, "created_after", "created_before")
+		declared = append(declared, awaiting(route, reasonSnippetListDates, "created_after", "created_before")...)
 	}
 	add(categoryUpstream, reasonPagesDomainFilter, "GET /pages/domains", "domain")
 	add(categoryDeclaredNotApplied, reasonPagesDomainRename, "POST /projects/:id/pages/domains", "user_provided_certificate", "user_provided_key")

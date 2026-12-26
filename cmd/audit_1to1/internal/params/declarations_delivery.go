@@ -101,8 +101,8 @@ func deliveryDeclarations() []paramDeclaration {
 	await("POST /projects/:id/merge_requests/:merge_request_iid/draft_notes/bulk_publish",
 		"PublishAllDraftNotesOptions lacks ids, which GitLab 19.7 added", "ids")
 	declare("PUT /groups/:id/merge_request_approval_setting", categoryDeclaredNotApplied, reasonGroupOwnerRemovals, "selective_code_owner_removals")
-	declare("PATCH /projects/:id/protected_branches/:name", categoryUpstream, reasonBranches, "unprotect_access_level")
-	declare("PATCH /groups/:id/protected_branches/:name", categoryUpstream, reasonBranches, "unprotect_access_level")
+	await("PATCH /projects/:id/protected_branches/:name", reasonBranches, "unprotect_access_level")
+	await("PATCH /groups/:id/protected_branches/:name", reasonBranches, "unprotect_access_level")
 
 	// The CI/CD params client-go does not model. The ref of the project's job
 	// list is on none of these rows: that list is a request of the jobs
@@ -125,18 +125,17 @@ func deliveryDeclarations() []paramDeclaration {
 	await("GET /runners/:id/jobs", "ListRunnerJobsOptions lacks system_id", "system_id")
 	await("POST /runners/verify", "VerifyRegisteredRunnerOptions lacks system_id", "system_id")
 
-	declare("GET /projects/:id/repository/commits/:sha/merge_requests", categoryUpstream,
+	await("GET /projects/:id/repository/commits/:sha/merge_requests",
 		"ListMergeRequestsByCommit takes no options, so it cannot send state", "state")
-	declare("GET /projects/:id/repository/contributors", categoryUpstream, "ListContributorsOptions lacks ref", "ref")
-	declare("GET /projects/:id/repository/changelog", categoryUpstream, reasonChangelog, "config_file_ref")
-	declare("POST /projects/:id/repository/changelog", categoryUpstream, reasonChangelog, "config_file_ref")
+	await("GET /projects/:id/repository/contributors", "ListContributorsOptions lacks ref", "ref")
+	await("GET /projects/:id/repository/changelog", reasonChangelog, "config_file_ref")
+	await("POST /projects/:id/repository/changelog", reasonChangelog, "config_file_ref")
 
-	declare("GET /projects/:id/releases", categoryUpstream, reasonReleaseList, "updated_after", "updated_before")
-	declare("GET /projects/:id/releases/:tag_name", categoryUpstream,
-		"GetRelease takes no options, so it cannot send include_html_description, and the redirect release.get_latest "+
-			"follows to the route carries none either", "include_html_description")
-	declare("POST /projects/:id/releases", categoryUpstream, "CreateReleaseOptions lacks legacy_catalog_publish", "legacy_catalog_publish")
-	declare("POST /projects/:id/releases", categoryUpstream, reasonMilestones, "milestone_ids")
-	declare("PUT /projects/:id/releases/:tag_name", categoryUpstream, reasonMilestones, "milestone_ids")
+	await("GET /projects/:id/releases", reasonReleaseList, "updated_after", "updated_before")
+	await("GET /projects/:id/releases/:tag_name",
+		"GetRelease takes no options, so it cannot send include_html_description", "include_html_description")
+	await("POST /projects/:id/releases", "CreateReleaseOptions lacks legacy_catalog_publish", "legacy_catalog_publish")
+	await("POST /projects/:id/releases", reasonMilestones, "milestone_ids")
+	await("PUT /projects/:id/releases/:tag_name", reasonMilestones, "milestone_ids")
 	return declared
 }

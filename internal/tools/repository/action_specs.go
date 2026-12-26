@@ -135,7 +135,7 @@ func repositoryOptionsForAction(individualTool string) toolutil.ActionSpecOption
 		options.ParameterGuidance = blobSHAGuidance()
 		options.IndividualTool.Description = "Get the raw content of a git blob by SHA. Returns: blob SHA, byte size, decoded text content (or image data), and a content category (text/image/binary). See also: gitlab_repository_blob, gitlab_repository_tree."
 	case "gitlab_repository_contributors":
-		options.Usage = "List who has committed to the repository and how much, with per-author commit counts and line stats. Use to surface top authors or attribute ownership of a codebase."
+		options.Usage = "List who has committed to the repository and how much, with per-author commit counts and line stats. Use to surface top authors or attribute ownership of a codebase. It counts the default branch unless ref names another branch, tag or commit."
 		options.Aliases = []string{"list repository authors", "show commit counts per author", "who contributed to this repo", "top committers"}
 		options.RelatedActions = []string{actionTree, actionCommitList}
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{

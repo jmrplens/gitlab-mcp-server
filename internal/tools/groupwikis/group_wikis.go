@@ -67,6 +67,8 @@ type CreateInput struct {
 	Title   string               `json:"title"            jsonschema:"Title of the wiki page,required"`
 	Content string               `json:"content"          jsonschema:"Content of the wiki page,required"`
 	Format  string               `json:"format,omitempty" jsonschema:"Content format: markdown (default), rdoc, asciidoc, or org"`
+
+	FrontMatter map[string]any `json:"front_matter,omitempty" jsonschema:"YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. GitLab shows its title as the page's title in place of the one the slug gives" secret:"names"`
 }
 
 // EditInput defines parameters for the Edit action which updates an existing group wiki page.
@@ -76,6 +78,8 @@ type EditInput struct {
 	Title   string               `json:"title,omitempty"   jsonschema:"New title"`
 	Content *string              `json:"content,omitempty" jsonschema:"New content. Pass an empty string to empty the page. Omit the field to leave it untouched"`
 	Format  string               `json:"format,omitempty"  jsonschema:"Content format: markdown, rdoc, asciidoc, or org"`
+
+	FrontMatter map[string]any `json:"front_matter,omitempty" jsonschema:"YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. It replaces the whole front matter the page has, so name every key to keep, and {} removes it. Omit the field and content to leave it untouched" secret:"names"`
 }
 
 // DeleteInput defines parameters for the Delete action which removes a group wiki page by slug.
@@ -168,7 +172,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		opts.Format = &f
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	w, _, err := client.GL().GroupWikis.CreateGroupWikiPage(string(input.GroupID), opts, gl.WithContext(ctx))
+	w, _, err := client.GL().GroupWikis.CreateGroupWikiPage(string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"front_matter": input.FrontMatter}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("createGroupWikiPage", err, http.StatusBadRequest,
 			"title and content are required; format must be 'markdown', 'rdoc', 'asciidoc', or 'org'; group wikis require GitLab Premium or higher")
@@ -203,7 +208,8 @@ func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (Ou
 		opts.Format = &f
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	w, _, err := client.GL().GroupWikis.EditGroupWikiPage(string(input.GroupID), input.Slug, opts, gl.WithContext(ctx))
+	w, _, err := client.GL().GroupWikis.EditGroupWikiPage(string(input.GroupID), input.Slug, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"front_matter": input.FrontMatter}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("editGroupWikiPage", err, http.StatusNotFound,
 			"verify slug with group.wiki_list; slugs are case-sensitive")

@@ -146,9 +146,9 @@ func TestDecorateCommitDiscussionMeta_Default(t *testing.T) {
 // entry in repository.commit_diff, so the guidance and the two path fields
 // say that such a file takes the path repository.tree lists at the commit as
 // both, where they used to send the caller to that entry for every file. And
-// the action's Usage names the two things a position this action sends
-// anchors a comment to, a line of the commit's diff or a whole file, where it
-// used to offer only a file and a line.
+// the action's Usage names the three things a position this action sends
+// anchors a comment to, a line of the commit's diff, a point on an image or a
+// whole file, where it used to offer only a file and a line.
 func TestActionSpecs_PositionGuidance_NamesWhereEachPartComesFrom(t *testing.T) {
 	detail := reflect.TypeFor[commits.DetailOutput]()
 	id, hasID := detail.FieldByName("ID")
@@ -160,7 +160,7 @@ func TestActionSpecs_PositionGuidance_NamesWhereEachPartComesFrom(t *testing.T) 
 		t.Error("building the specs should reach no GitLab")
 	}))
 	spec := commitDiscussionSpecsByTool(t, ActionSpecs(client))["gitlab_create_commit_discussion"]
-	if want := "Provide a position to attach an inline comment to a line of the commit's diff or a whole file, or omit it for a general commit discussion."; !strings.Contains(spec.Usage, want) {
+	if want := "Provide a position to attach an inline comment to a line of the commit's diff, a point on an image or a whole file, or omit it for a general commit discussion."; !strings.Contains(spec.Usage, want) {
 		t.Errorf("Usage = %q, want it to say %q", spec.Usage, want)
 	}
 	guidance := spec.ParameterGuidance["position"]

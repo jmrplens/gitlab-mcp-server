@@ -138,7 +138,7 @@ const (
 // snippetActionMeta maps each individual snippet tool to its discovery metadata.
 var snippetActionMeta = map[string]snippetActionMetaEntry{
 	"gitlab_snippet_list": {
-		usage:       "List snippets owned by the authenticated user. Page through it with page and per_page, since GitLab pages this list by offset only, when the prompt asks for the caller's own snippets.",
+		usage:       "List snippets owned by the authenticated user. Page through it with page and per_page, since GitLab pages this list by offset only, when the prompt asks for the caller's own snippets. created_after and created_before narrow it to a period.",
 		aliases:     []string{"list my snippets", "show my snippets", "list user snippets"},
 		related:     []string{actionSnippetGet, "snippet.create", "snippet.explore"},
 		description: "List snippets owned by the authenticated user. Returns: snippets with title, visibility, author, files, and pagination metadata. See also: gitlab_snippet_get, gitlab_snippet_create, gitlab_snippet_explore.",
@@ -186,7 +186,7 @@ var snippetActionMeta = map[string]snippetActionMetaEntry{
 		description: "Delete a personal snippet permanently. Returns: a success confirmation. See also: gitlab_snippet_get, gitlab_snippet_list.",
 	},
 	"gitlab_snippet_explore": {
-		usage:       "List public snippets visible across the instance. Use offset pagination to browse public snippets the user does not own.",
+		usage:       "List public snippets visible across the instance. Use offset pagination to browse public snippets the user does not own, and created_after and created_before to narrow them to a period.",
 		aliases:     []string{"explore public snippets", "browse public snippets", "list public snippets"},
 		related:     []string{actionSnippetList, actionSnippetGet},
 		description: "List public snippets across the instance. Returns: public snippets with author, visibility, and pagination metadata. See also: gitlab_snippet_list, gitlab_snippet_get.",

@@ -179,6 +179,20 @@ func releaseLinkLifecycle(e *harness.Env, s *harness.Session, release map[string
 	}
 }
 
+// releaseMilestonesByID puts a milestone on a release by its ID and takes it
+// off again with an empty list.
+func releaseMilestonesByID(e *harness.Env, s *harness.Session, release map[string]any, milestone fixture.Milestone) {
+	e.T.Helper()
+	attached := harness.Do[releases.Output](s, actionReleaseUpdate, withParams(release, map[string]any{"milestone_ids": []int64{milestone.ID}}))
+	if len(attached.Milestones) != 1 || attached.Milestones[0].ID != milestone.ID {
+		e.T.Errorf("release update answered the milestones %+v, want %d alone", attached.Milestones, milestone.ID)
+	}
+	detached := harness.Do[releases.Output](s, actionReleaseUpdate, withParams(release, map[string]any{"milestone_ids": []int64{}}))
+	if len(detached.Milestones) != 0 {
+		e.T.Errorf("release update answered the milestones %+v after an empty list, want none", detached.Milestones)
+	}
+}
+
 // TestRelease_Lifecycle_CreateGetUpdateListLinksDelete tags a shared
 // project per surface, creates a release on the tag, reads and lists it,
 // changes its description, adds an asset link and reads, lists, renames and
@@ -226,6 +240,16 @@ func TestRelease_Lifecycle_CreateGetUpdateListLinksDelete(t *testing.T) {
 		if !slices.Contains(releaseTagNames(listed.Releases), tag.Name) {
 			e.T.Errorf("the release listing does not hold %s: %v", tag.Name, releaseTagNames(listed.Releases))
 		}
+
+		older := harness.Do[releases.ListOutput](s, actionReleaseList, map[string]any{"project_id": project.IDParam(), "updated_before": "2001-01-01"})
+		if len(older.Releases) != 0 {
+			e.T.Errorf("the releases last updated before 2001 are %v, want none", releaseTagNames(older.Releases))
+		}
+		rendered := harness.Do[releases.Output](s, actionReleaseGet, withParams(params, map[string]any{"include_html_description": true}))
+		if !strings.Contains(rendered.DescriptionHTML, "updated e2e release") {
+			e.T.Errorf("release get answered the rendered notes %q, want the description in them", rendered.DescriptionHTML)
+		}
+		releaseMilestonesByID(e, s, params, fixture.NewMilestone(e, project, "release"))
 
 		releaseLinkLifecycle(e, s, params, tag.Name)
 

@@ -672,7 +672,42 @@ func TestRepositoryAddChangelog_Success(t *testing.T) {
 	}
 }
 
-// TestRepositoryAddChangelog_EmptyProjectID verifies RepositoryAddChangelog when empty project ID.
+// TestRepository_RefsClientGoLacks_AreSentOnlyWhenGiven verifies the ref the
+// contributors are counted at and the ref the changelog config is read from
+// reach GitLab where each verb carries them, and that a call naming none sends
+// neither.
+func TestRepository_RefsClientGoLacks_AreSentOnlyWhenGiven(t *testing.T) {
+	for _, ref := range []string{"release/2", ""} {
+		t.Run("ref="+ref, func(t *testing.T) {
+			assertRef := func(got string, sent bool) {
+				t.Helper()
+				if got != ref || sent != (ref != "") {
+					t.Errorf("ref = %q (sent %v), want %q", got, sent, ref)
+				}
+			}
+			client, queries := testutil.RecordQueries(t, `[]`)
+			if _, err := Contributors(t.Context(), client, ContributorsInput{ProjectID: "42", Ref: ref}); err != nil {
+				t.Fatalf("Contributors() error: %v", err)
+			}
+			assertRef(queries.Param("ref"))
+
+			client, queries = testutil.RecordQueries(t, `{"notes":"n"}`)
+			if _, err := GenerateChangelogData(t.Context(), client, GenerateChangelogInput{ProjectID: "42", Version: "1.0.0", ConfigFileRef: ref}); err != nil {
+				t.Fatalf("GenerateChangelogData() error: %v", err)
+			}
+			assertRef(queries.Param("config_file_ref"))
+
+			client, writes := testutil.RecordWrites(t, `{}`, `{}`)
+			if _, err := AddChangelog(t.Context(), client, AddChangelogInput{ProjectID: "42", Version: "1.0.0", ConfigFileRef: ref}); err != nil {
+				t.Fatalf("AddChangelog() error: %v", err)
+			}
+			got, sent := writes.Member("config_file_ref")
+			assertRef(strings.Trim(got, `"`), sent)
+		})
+	}
+}
+
+// TestRepositoryAddChangelog_EmptyProjectIDverifies RepositoryAddChangelog when empty project ID.
 func TestRepositoryAddChangelog_EmptyProjectID(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `{}`)

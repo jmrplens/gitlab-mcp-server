@@ -46,7 +46,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			[]string{actionGet, actionUpdate, actionUnprotect}),
 		groupProtectedBranchUpdateSpec("protected_branch_update", toolutil.RouteAction(client, Update), "gitlab_group_protected_branch_update",
 			"Update a group-level protected branch, adding or removing (_destroy) allowed-to-push, merge, and unprotect entries. Returns: the updated protected branch with its push, merge, and unprotect access levels and force-push and code-owner-approval flags. See also: gitlab_group_protected_branch_get, gitlab_group_protected_branch_list, gitlab_group_protected_branch_unprotect.",
-			"Modify an existing group-level protected-branch rule via params.group_id plus params.branch. Partial updates merge with the current config. Add or remove allowed-to-push, merge, and unprotect entries (pass _destroy=true to drop an entry). Unset fields keep their current values.",
+			"Modify an existing group-level protected-branch rule via params.group_id plus params.branch. Partial updates merge with the current config. Add or remove allowed-to-push, merge, and unprotect entries (pass _destroy=true to drop an entry), or let one more role unprotect it with unprotect_access_level. Unset fields keep their current values.",
 			[]string{"update group protected branch", "edit group branch protection rule", "change inherited push or merge access"},
 			[]string{actionGet, actionList, actionUnprotect}),
 		groupProtectedBranchDeleteSpec("protected_branch_unprotect", toolutil.DestructiveVoidAction(client, Unprotect), "gitlab_group_protected_branch_unprotect",
@@ -73,7 +73,11 @@ func groupProtectedBranchCreateSpec(name string, route toolutil.ActionRoute, ind
 
 func groupProtectedBranchUpdateSpec(name string, route toolutil.ActionRoute, individualTool, description, usage string, aliases, related []string) toolutil.ActionSpec {
 	options := groupProtectedBranchOptions(individualTool, description, usage, aliases, related)
-	options.InputSchemaOverrides = toolutil.BranchPermissionLevelOverrides()
+	// The field's own description says what the update does with the role and
+	// lists the set, so the override publishes the levels alone.
+	options.InputSchemaOverrides = append(toolutil.BranchPermissionLevelOverrides(),
+		toolutil.UnprotectAccessLevels.SchemaOverride("unprotect_access_level"),
+	)
 	return toolutil.NewUpdateActionSpec(name, route, options)
 }
 

@@ -53,6 +53,15 @@ func blobSHAOf(e *harness.Env, tree repository.TreeOutput, name string) string {
 	return ""
 }
 
+// countCommits adds up the commits of every contributor listed.
+func countCommits(out repository.ContributorsOutput) int64 {
+	var total int64
+	for _, contributor := range out.Contributors {
+		total += contributor.Commits
+	}
+	return total
+}
+
 // TestRepository_Explore_TreeBlobsCompareMergeBaseContributorsArchive lists
 // the tree of a shared project on every surface, reads the probe file's
 // blob by SHA in both shapes, creates a branch with a commit of its own and
@@ -109,6 +118,10 @@ func TestRepository_Explore_TreeBlobsCompareMergeBaseContributorsArchive(t *test
 		if len(contributors.Contributors) == 0 || contributors.Contributors[0].Commits == 0 {
 			e.T.Errorf("contributors answered %+v, want at least one contributor with a commit count", contributors.Contributors)
 		}
+		onBranch := harness.Do[repository.ContributorsOutput](s, actionRepositoryContributors, withParams(params, map[string]any{"ref": branch.Name}))
+		if got, want := countCommits(onBranch), countCommits(contributors)+1; got != want {
+			e.T.Errorf("the contributors of %s made %d commits, want %d, one more than the default branch", branch.Name, got, want)
+		}
 
 		archive := harness.Do[repository.ArchiveOutput](s, actionRepositoryArchive, params)
 		if archive.URL == "" || archive.Format == "" {
@@ -146,9 +159,16 @@ func TestRepository_Changelog_GeneratesNotesAndCommitsThem(t *testing.T) {
 		trailer := fixture.CommitFile(e, project, project.DefaultBranch, "feature-"+string(surface)+".txt", "feature content", title+"\n\nChangelog: added")
 
 		params := map[string]any{"project_id": project.IDParam(), "version": version, "from": anchor.SHA, "to": trailer.SHA}
-		generated := harness.Do[repository.ChangelogDataOutput](s, actionRepositoryChangelogGenerate, params)
+		// The config lives on a branch of its own, so its section name in the
+		// notes shows GitLab read it from config_file_ref.
+		configured := fixture.NewBranch(e, project, e.Name("changelog-config"))
+		fixture.CommitFile(e, project, configured.Name, ".gitlab/changelog_config.yml", "---\ncategories:\n  added: Fresh additions\n", "chore: configure the changelog")
+		generated := harness.Do[repository.ChangelogDataOutput](s, actionRepositoryChangelogGenerate, withParams(params, map[string]any{"config_file_ref": configured.Name}))
 		if !strings.Contains(generated.Notes, version) || !strings.Contains(generated.Notes, title) {
 			e.T.Errorf("the generated notes do not carry version %q and the trailer commit's title %q: %q", version, title, generated.Notes)
+		}
+		if e.GitLabAtLeast(18, 2) && !strings.Contains(generated.Notes, "Fresh additions") {
+			e.T.Errorf("the generated notes do not use the section the config on %s names: %q", configured.Name, generated.Notes)
 		}
 
 		added := harness.Do[repository.AddChangelogOutput](s, actionRepositoryChangelogAdd, params)
