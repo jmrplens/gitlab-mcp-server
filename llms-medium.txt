@@ -651,7 +651,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_commit_list: List repository commits for a project, optionally filtered by ref_name, since/until, path, or author.
 - gitlab_commit_merge_requests: List merge requests associated with a commit.
 - gitlab_commit_refs: List branches and tags that reference (contain) a commit, optionally filtered by ref type.
-- gitlab_commit_revert: Revert a commit on a target branch, creating a new commit that undoes it.
+- gitlab_commit_revert: Revert a commit on a target branch, creating a new commit that undoes it, optionally as a dry run.
 - gitlab_commit_sequence: Get the sequence number of a commit, the count of the commits in its history.
 - gitlab_commit_signature: Get the signature (GPG/X.509/SSH) of a commit for authenticity verification.
 - gitlab_commit_status_set: Set or update the pipeline status of a commit (used by external CI/reporting integrations).
@@ -750,7 +750,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_delete_terraform_state: Delete a Terraform state.
 - gitlab_delete_terraform_state_version: Delete a Terraform state version.
 - gitlab_delete_topic: Delete a project topic.
-- gitlab_delete_user: Delete a user account.
+- gitlab_delete_user: Delete a user account, and with hard_delete also what the user contributed and the groups they alone own.
 - gitlab_delete_user_identity: Delete a user's external identity.
 - gitlab_delete_work_item: Delete a work item permanently by namespace path and IID.
 - gitlab_dependency_group_export_create: Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate).
@@ -1293,10 +1293,10 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_job_keep_artifacts: Keep a CI job's artifacts by clearing their expiration.
 - gitlab_job_list: List CI jobs for one pipeline, newest first, with status filters, retried jobs on request, and pagination.
 - gitlab_job_list_bridges: List CI bridge (trigger) jobs for one pipeline with status filters and page-number pagination.
-- gitlab_job_list_project: List CI jobs in one project, newest first and retried jobs included, with status filters and keyset pagination.
+- gitlab_job_list_project: List CI jobs in one project, newest first and retried jobs included, with status and ref filters and keyset pagination.
 - gitlab_job_play: Run a manual CI job with optional variable overrides.
-- gitlab_job_retry: Retry a failed or canceled CI job.
-- gitlab_job_trace: Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern.
+- gitlab_job_retry: Retry a failed or canceled CI job, optionally with other values for the inputs the job declares.
+- gitlab_job_trace: Get CI job trace output, the end of it when it is over 100 KB, a part of it read forward from byte_offset, or with around_failures the lines around each line ma...
 - gitlab_job_wait: Wait for a CI job to finish, polling until terminal state or timeout.
 - gitlab_label_create: Create a project label with required name and hex color, plus optional description, priority, and archived state.
 - gitlab_label_delete: Delete a project label by ID or name.
@@ -1978,7 +1978,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_update_repository_submodule: Update a submodule pointer to a new commit SHA on a branch.
 - gitlab_update_security_attribute: Update a GitLab security attribute name, description, or color via GraphQL.
 - gitlab_update_security_category: Update a GitLab security category name or description via GraphQL.
-- gitlab_update_settings: Update GitLab application settings.
+- gitlab_update_settings: Update GitLab application settings, any of those GitLab 19.7 takes.
 - gitlab_update_snippet_discussion_note: Update the body of a note in a snippet discussion thread.
 - gitlab_update_topic: Update a project topic.
 - gitlab_update_work_item: Update an existing work item by namespace path and IID.

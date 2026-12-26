@@ -3561,6 +3561,128 @@ func answeredText(result *mcp.CallToolResult, err error) string {
 	return text.String()
 }
 
+// TestCreateServer_ServedInputSchemas_DescribeTheElementsOfEveryArray
+// verifies that no tool the server lists, over the surfaces, tiers and modes
+// of [forEachServedListing], carries at any depth of its input schema an
+// array with no items: the function calling of OpenAI and of Gemini refuses
+// the whole request for one. The members of the application settings, which
+// are written by hand rather than reflected from a type, are where one was
+// served. The meta compact mode is not read: its definitions keep the type of
+// each property and say what a list holds only where its elements have an
+// enum.
+func TestCreateServer_ServedInputSchemas_DescribeTheElementsOfEveryArray(t *testing.T) {
+	forEachServedListing(t, func(t *testing.T, cfg *config.ServerConfig, _ bool, listed []*mcp.Tool) {
+		t.Helper()
+		if cfg.ToolSurface == config.ToolSurfaceMeta && cfg.MetaParamSchema == config.MetaParamSchemaCompact {
+			return
+		}
+		for _, tool := range listed {
+			if found := toolutil.ItemlessArrays(tool.InputSchema); len(found) > 0 {
+				t.Errorf("%s serves an array with no items at %v", tool.Name, found)
+			}
+		}
+	})
+}
+
+// TestCreateServer_SettingsUpdateWithNull_AnswersTheSameOnEverySurface drives
+// the settings update through a session of every surface and meta
+// parameter-schema mode with settings the served schema names set to null, and
+// holds what GitLab is sent to be the same on each. A schema that named one
+// strict type refused, on the individual surface alone, a null the handler
+// takes, and one that took null everywhere let through the ones GitLab was
+// never sent: a null that clears a setting is in the body whether client-go
+// models the setting or not, and any other is refused with the whole patch.
+func TestCreateServer_SettingsUpdateWithNull_AnswersTheSameOnEverySurface(t *testing.T) {
+	calls := []struct {
+		name  string
+		patch map[string]any
+		// sent is the body GitLab is sent, and nil when the call is refused.
+		sent map[string]any
+	}{
+		{
+			name:  "null that clears",
+			patch: map[string]any{"granular_tokens_enforced_after": nil, "enforce_granular_tokens": false},
+			sent:  map[string]any{"granular_tokens_enforced_after": nil, "enforce_granular_tokens": false},
+		},
+		{
+			name:  "null that puts the default back",
+			patch: map[string]any{"security_scan_stale_after_days": nil},
+			sent:  map[string]any{"security_scan_stale_after_days": nil},
+		},
+		{
+			name:  "null that lifts a limit client-go models",
+			patch: map[string]any{"max_personal_access_token_lifetime": nil},
+			sent:  map[string]any{"max_personal_access_token_lifetime": nil},
+		},
+		{
+			name:  "nulls beside another setting",
+			patch: map[string]any{"signup_enabled": false, "max_personal_access_token_lifetime": nil, "max_ssh_key_lifetime": nil},
+			sent:  map[string]any{"signup_enabled": false, "max_personal_access_token_lifetime": nil, "max_ssh_key_lifetime": nil},
+		},
+		{name: "null a setting does not take", patch: map[string]any{"enforce_granular_tokens": nil}},
+		{name: "null a flag client-go models does not take", patch: map[string]any{"signup_enabled": false, "admin_mode": nil}},
+		{name: "null a number client-go models does not take", patch: map[string]any{"signup_enabled": false, "two_factor_grace_period": nil}},
+		{name: "null a list client-go models does not take", patch: map[string]any{"signup_enabled": false, "disabled_oauth_sign_in_sources": nil}},
+	}
+	for _, cfg := range []config.ServerConfig{
+		{ToolSurface: config.ToolSurfaceIndividual},
+		{ToolSurface: config.ToolSurfaceDynamic},
+		{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaOpaque},
+		{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaCompact},
+		{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaFull},
+	} {
+		t.Run(strings.TrimSpace(cfg.ToolSurface+" "+cfg.MetaParamSchema), func(t *testing.T) {
+			client, bodies := newSettingsRecorder(t, len(calls))
+			cfg.CapabilitySurface, cfg.Tier, cfg.TierExplicit = config.CapabilitySurfaceMinimal, edition.Ultimate, true
+			session := newInMemorySession(t, createServerWithin(t, client, &cfg))
+			for _, call := range calls {
+				t.Run(call.name, func(t *testing.T) {
+					tool, args := confirmedCall{
+						action: "admin.settings_update", metaTool: "gitlab_admin", metaAction: "settings_update",
+						individual: "gitlab_update_settings", params: map[string]any{"settings": call.patch},
+					}.arguments(cfg.ToolSurface, false)
+					result, callErr := session.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args})
+					if callErr != nil {
+						t.Fatalf("CallTool() error = %v", callErr)
+					}
+					var sent map[string]any
+					select {
+					case sent = <-bodies:
+					default:
+					}
+					if result.IsError != (call.sent == nil) || !reflect.DeepEqual(sent, call.sent) {
+						t.Errorf("GitLab was sent %v with isError %t (%v), want %v", sent, result.IsError, result.Content, call.sent)
+					}
+				})
+			}
+		})
+	}
+}
+
+// newSettingsRecorder returns a client of a stand-in GitLab that answers every
+// request with settings holding nothing but an ID, and the channel, with room
+// for updates of them, that receives the body of each update.
+func newSettingsRecorder(t *testing.T, updates int) (*gitlabclient.Client, <-chan map[string]any) {
+	t.Helper()
+	bodies := make(chan map[string]any, updates)
+	gitlab := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("decode the settings GitLab was sent: %v", err)
+			}
+			bodies <- body
+		}
+		testutil.RespondJSON(w, http.StatusOK, `{"id":1}`)
+	}))
+	t.Cleanup(gitlab.Close)
+	client, err := gitlabclient.NewClient(&config.Config{GitLabURL: gitlab.URL, GitLabToken: testToken, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("create the GitLab client: %v", err)
+	}
+	return client, bodies
+}
+
 // forEachServedListing lists the tools of a server built for every surface,
 // tier and meta parameter-schema mode, on a self-managed instance and on
 // GitLab.com, and with safe mode wrapping the individual tools, and hands each

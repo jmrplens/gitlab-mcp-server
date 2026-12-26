@@ -56,8 +56,8 @@ func gatingReason() string {
 		"with nothing left to decide fail as well. An argument GitLab takes and no document of its " +
 		"package passes, listed under arguments, fails the run in every package, those sent_undecided.go names " +
 		"included, unless argument_declarations.go answers it, and a declaration there that answers nothing fails " +
-		"as well. The four paging arguments of a connection and the fields of an input object passed as a variable " +
-		"are not asked about. " +
+		"as well. The arguments first, after, last and before are not asked about on any field, nor is " +
+		"clientMutationId in an input object, nor any field of an input object passed as a variable. " +
 		"One sub-class fails in every package, in the sibling shape check: a mutation payload whose errors no " +
 		"field of the decoder reads, which drops GitLab's account of a refused mutation and reports success. The " +
 		"condition is the decoder and not the document, since a payload that selects its errors and decodes none " +

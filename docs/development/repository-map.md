@@ -176,7 +176,7 @@ gitlab-mcp-server/
 │   └── gitlab/                  # The suite that drives the real binary against a real GitLab, one package per runtime
 │       ├── common/              # What any instance serves (208 test files)
 │       ├── ce/                  # What only an unlicensed instance does (8)
-│       └── ee/                  # Premium and Ultimate (80)
+│       └── ee/                  # Premium and Ultimate (81)
 ├── plan/                        # Untracked working area for plans and audit reports: ignored by git and never committed. `make check-plan-untracked` (a CI step beside the em dash check) fails on a file force-added there
 ├── vex/                         # gitlab-mcp-server.openvex.json, the OpenVEX document stating which advisories against a module in the dependency set do not affect the server and why; GoReleaser lists it in the signed checksums.txt and attaches it to every GitHub release under that name, and cmd/audit_vex holds it to the dependency set (make check-vex)
 ├── mcpb/                        # Claude Desktop extension (.mcpb) manifest, icon and linux/launch.sh, the Linux entry point that picks the amd64 or arm64 binary by uname -m (derived per OS, packed, measured and checked by cmd/release_packages, one bundle per operating system plus the universal one; tests in scripts/mcpb_launch_sh_test.go for the launcher, and cmd/release_packages for the manifest, the derivation, the checks, the size limits and the files it packs from both dist/ layouts)

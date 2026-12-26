@@ -1082,6 +1082,7 @@ Además necesita al menos uno de estos: `name`; `path`.
 | `name`       | `string`                                                                                                  | sí        | Package name, maximum 255 characters. For maven use the groupId:artifactId form (com.example:trivial-lib). For pypi, names are normalized per PEP 503 before evaluation |
 | `project_id` | `string/integer`                                                                                          | sí        | Project ID or URL-encoded path                                                                                                                                          |
 | `version`    | `string`                                                                                                  | sí        | Package version, maximum 255 characters                                                                                                                                 |
+| `operation`  | `string` (`download`, `upload`)                                                                           | no        | What would be done with the package: download (GitLab's default) judges depending on it, and upload judges publishing it to the project                                 |
 
 ### `project.dependency_firewall_evaluate_cache`
 
@@ -1140,14 +1141,15 @@ Además necesita al menos uno de estos: `name`; `path`.
 - **Token de grano fino**: Export: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro            | Tipo                     | Requerido | Descripción                                                                                                                                                                                                                                                                                                           |
-| -------------------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project_id`         | `string/integer`         | sí        | Project ID or URL-encoded path                                                                                                                                                                                                                                                                                        |
-| `confirm`            | `boolean`                | no        | Confirms having GitLab upload the export archive, the whole project, to the URL the call names. Pass true only after the user approves that. Only required when the call names an upload URL. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
-| `description`        | `string`                 | no        | Override the project description in the export                                                                                                                                                                                                                                                                        |
-| `upload`             | `object`                 | no        | Optional upload destination for the generated export archive (mirrors the GitLab upload\[\] options)                                                                                                                                                                                                                  |
-| `upload_http_method` | `string` (`PUT`, `POST`) | no        | Deprecated: use upload.http_method. HTTP method to use for the upload (PUT or POST)                                                                                                                                                                                                                                   |
-| `upload_url`         | `string`                 | no        | Deprecated: use upload.url. URL to upload the exported project to after export completes                                                                                                                                                                                                                              |
+| Parámetro            | Tipo                     | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`         | `string/integer`         | sí        | Project ID or URL-encoded path                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `confirm`            | `boolean`                | no        | Confirms having GitLab upload the export archive, the whole project, to the URL the call names. Pass true only after the user approves that. Only required when the call names an upload URL. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked                                                                                                                                                                         |
+| `description`        | `string`                 | no        | Override the project description in the export                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `excluded_relations` | `string[]`               | no        | Parts of the project to leave out of the archive, to make a large one smaller or an export that times out finish: merge_requests, issues, ci_pipelines, uploads, lfs_objects, avatar, wiki_repository, or another relation name of GitLab's project export. What is left out cannot be imported from the archive. GitLab refuses the export and names a relation it cannot leave out, such as repository. GitLab reads it from 18.11, and an older instance ignores it and exports everything |
+| `upload`             | `object`                 | no        | Optional upload destination for the generated export archive (mirrors the GitLab upload\[\] options)                                                                                                                                                                                                                                                                                                                                                                                          |
+| `upload_http_method` | `string` (`PUT`, `POST`) | no        | Deprecated: use upload.http_method. HTTP method to use for the upload (PUT or POST)                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `upload_url`         | `string`                 | no        | Deprecated: use upload.url. URL to upload the exported project to after export completes                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ### `project.export_status`
 
@@ -1525,7 +1527,7 @@ Además necesita al menos uno de estos: `name`; `path`.
 - **Herramienta individual**: `gitlab_import_project_from_file`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Import: Create en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
+- **Token de grano fino**: Import: Create en grupo o usuario. Algunas llamadas también necesitan: Metadata: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro         | Tipo      | Requerido | Descripción                                                                                                                                                                                                                                                                                         |
@@ -1535,7 +1537,9 @@ Además necesita al menos uno de estos: `name`; `path`.
 | `content_base64`  | `string`  | no        | Base64-encoded export archive content. Only one of file_path or content_base64 should be provided.                                                                                                                                                                                                  |
 | `file_path`       | `string`  | no        | Canonical path to a local export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Symlinks are resolved and escapes are rejected. Only one of file_path or content_base64 should be provided.                                           |
 | `name`            | `string`  | no        | Name for the imported project                                                                                                                                                                                                                                                                       |
-| `namespace`       | `string`  | no        | Namespace to import the project into (user or group path)                                                                                                                                                                                                                                           |
+| `namespace`       | `string`  | no        | Namespace to import the project into, a user or group by its ID or path. GitLab deprecates it for namespace_id and namespace_path, which it reads from 18.7. Send only one of the three, and this one to an older instance. With none, the project goes into the caller's own namespace             |
+| `namespace_id`    | `integer` | no        | ID of the user or group namespace to import the project into. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead                                           |
+| `namespace_path`  | `string`  | no        | Full path of the user or group namespace to import the project into, such as my-group/subgroup. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead         |
 | `override_params` | `object`  | no        | Optional project attributes to override on the imported project (mirrors the create-project attributes accepted by override_params\[\])                                                                                                                                                             |
 | `overwrite`       | `boolean` | no        | If true, overwrite an existing project with the same path, which replaces it whole. Needs the user's approval: confirm=true once they approve, or an elicitation prompt                                                                                                                             |
 
@@ -2391,14 +2395,15 @@ Además necesita al menos uno de estos: `label_id`; `name`.
 - **Token de grano fino**: Member: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro                   | Tipo                                                 | Requerido | Descripción                                                                                                                                   |
-| --------------------------- | ---------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `access_level`              | `integer` (`10`, `15`, `20`, `25`, `30`, `40`, `50`) | sí        | Access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A project grants no other level |
-| `project_id`                | `string/integer`                                     | sí        | Project ID or URL-encoded path                                                                                                                |
-| `expires_at`                | `string`                                             | no        | Membership expiration date (YYYY-MM-DD)                                                                                                       |
-| `member_role_id` (Ultimate) | `integer`                                            | no        | Custom member role ID (Ultimate)                                                                                                              |
-| `user_id`                   | `integer`                                            | no        | User ID to add (provide user_id or username)                                                                                                  |
-| `username`                  | `string`                                             | no        | Username to add (provide user_id or username)                                                                                                 |
+| Parámetro                   | Tipo                                                 | Requerido | Descripción                                                                                                                                           |
+| --------------------------- | ---------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `access_level`              | `integer` (`10`, `15`, `20`, `25`, `30`, `40`, `50`) | sí        | Access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A project grants no other level         |
+| `project_id`                | `string/integer`                                     | sí        | Project ID or URL-encoded path                                                                                                                        |
+| `expires_at`                | `string`                                             | no        | Membership expiration date (YYYY-MM-DD)                                                                                                               |
+| `invite_source`             | `string`                                             | no        | Label GitLab records in its own usage tracking as where the member was added from (members-api when omitted). It changes nothing about the membership |
+| `member_role_id` (Ultimate) | `integer`                                            | no        | Custom member role ID (Ultimate)                                                                                                                      |
+| `user_id`                   | `integer`                                            | no        | User ID to add (provide user_id or username)                                                                                                          |
+| `username`                  | `string`                                             | no        | Username to add (provide user_id or username)                                                                                                         |
 
 Además necesita al menos uno de estos: `user_id`; `username`.
 
@@ -2413,10 +2418,12 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Member: Delete en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
-| Parámetro    | Tipo             | Requerido | Descripción                     |
-| ------------ | ---------------- | --------- | ------------------------------- |
-| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path  |
-| `user_id`    | `integer`        | sí        | User ID of the member to remove |
+| Parámetro            | Tipo             | Requerido | Descripción                                                                                                                                                                             |
+| -------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`         | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                                          |
+| `user_id`            | `integer`        | sí        | User ID of the member to remove                                                                                                                                                         |
+| `skip_subresources`  | `boolean`        | no        | Set true to keep the invitations to this project the member sent and nobody accepted yet, which GitLab deletes with the membership otherwise. A project has no subgroups for it to skip |
+| `unassign_issuables` | `boolean`        | no        | Set true to also unassign the member from every issue and merge request of the project, which GitLab does in the background                                                             |
 
 ### `project.member_direct_list`
 
@@ -2436,6 +2443,7 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 | `per_page`       | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `query`          | `string`         | no        | Filter members by name, email or username                                                                             |
 | `show_seat_info` | `boolean`        | no        | Include seat usage information (is_using_seat) for each member                                                        |
+| `skip_users`     | `integer[]`      | no        | Leave these user IDs out of the results. GitLab Community Edition ignores it                                          |
 | `user_ids`       | `integer[]`      | no        | Filter the results to only the listed user IDs                                                                        |
 
 ### `project.member_edit`
@@ -2516,14 +2524,15 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Member: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro        | Tipo             | Requerido | Descripción                                                                                                           |
-| ---------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id`     | `string/integer` | sí        | Project ID or URL-encoded path                                                                                        |
-| `page`           | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`       | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `query`          | `string`         | no        | Filter members by name or username                                                                                    |
-| `show_seat_info` | `boolean`        | no        | Include seat usage information (is_using_seat) for each member                                                        |
-| `user_ids`       | `integer[]`      | no        | Filter the results to only the listed user IDs                                                                        |
+| Parámetro         | Tipo                            | Requerido | Descripción                                                                                                                              |
+| ----------------- | ------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`      | `string/integer`                | sí        | Project ID or URL-encoded path                                                                                                           |
+| `page`            | `integer`                       | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                    |
+| `per_page`        | `integer`                       | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                    |
+| `query`           | `string`                        | no        | Filter members by name or username                                                                                                       |
+| `show_seat_info`  | `boolean`                       | no        | Include seat usage information (is_using_seat) for each member                                                                           |
+| `state` (Premium) | `string` (`awaiting`, `active`) | no        | Return only the members whose membership is active, or only those awaiting approval to take a seat (Premium). Omitted, GitLab lists both |
+| `user_ids`        | `integer[]`                     | no        | Filter the results to only the listed user IDs                                                                                           |
 
 ### `project.milestone_burndown`
 
@@ -2914,10 +2923,11 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Pages Domain: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
-| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                                                                                                                             |
+| ---------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain`   | `string`  | no        | Return only this Pages domain, matched whole and in any case, such as docs.example.com. GitLab answers 404 when no project holds it. GitLab reads it from 18.6, and an older instance ignores it and lists every domain |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                                                                                   |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                                                   |
 
 ### `project.pages_domain_update`
 
@@ -3631,7 +3641,7 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Herramienta individual**: `gitlab_project_transfer`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Project: Transfer en proyecto. Algunas llamadas también necesitan: Project: Read en proyecto; Todo: Read en usuario; Metadata: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
+- **Token de grano fino**: Project: Transfer en proyecto. Algunas llamadas también necesitan: Project: Read en proyecto; Metadata: Read en instancia; Todo: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro    | Tipo             | Requerido | Descripción                    |

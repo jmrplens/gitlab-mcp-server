@@ -388,10 +388,10 @@ func adminSystemHookDeleteURLVariableSpec(client *gitlabclient.Client) toolutil.
 
 func adminSettingsGetSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := adminOptions(ownerSettings, "gitlab_get_settings")
-	options.Usage = "Read current GitLab application settings. Use this for instance or application settings, not for server metadata or version information."
+	options.Usage = "Read current GitLab application settings. Send names for a few of the eight hundred, with what the ones this server describes take and do. Credentials are shown as REDACTED. Use this for instance or application settings, not for server metadata or version information."
 	options.Aliases = []string{"application settings", "instance settings", "current settings", "admin settings", "gitlab settings"}
 	options.RelatedActions = []string{"admin.settings_update", "admin.appearance_get", actionAdminMetadataGet}
-	options.IndividualTool.Description = "Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration. See also: gitlab_update_settings, gitlab_get_appearance, gitlab_get_metadata."
+	options.IndividualTool.Description = "Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration, or with names only the settings they match, what the ones this server describes take and do, and the others in undescribed_settings. A credential is shown as REDACTED. See also: gitlab_update_settings, gitlab_get_appearance, gitlab_get_metadata."
 	return toolutil.NewReadActionSpec("settings_get", toolutil.RouteAction(client, settings.Get), options)
 }
 
@@ -538,6 +538,13 @@ func adminInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOver
 		return []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("entities.source_type", "group_entity", "project_entity"),
 			toolutil.SchemaFormatOverride("configuration.url", "uri"),
+		}
+	case "gitlab_update_settings":
+		// API: lib/api/settings.rb declares some eight hundred settings. The
+		// package names the few a wrong value is expensive for and the closed
+		// lists, and leaves the object open to the rest.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaPropertyOverride("settings", map[string]any{"properties": settings.UpdateSettingsProperties()}),
 		}
 	case toolCreditCardValidation:
 		// API: lib/api/users.rb requires credit_card_validated_at as a
@@ -786,10 +793,10 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		guidance:    map[string]toolutil.ParameterGuidance{"topic_id": guidanceTopicID},
 	},
 	"gitlab_update_settings": {
-		usage:       "Update GitLab application (instance) settings such as sign-up restrictions, default visibility, CI/CD defaults, rate limits, and feature toggles. Send only the keys to change. Requires administrator access.",
+		usage:       "Update GitLab application (instance) settings such as sign-up restrictions, default visibility, CI/CD defaults, rate limits, and feature toggles. Send only the keys to change. Read unconfirmed_settings in the answer: GitLab drops a setting its license lacks without an error. Requires administrator access.",
 		aliases:     []string{"update application settings", "change instance settings", "configure gitlab settings", "edit admin settings"},
 		related:     []string{actionSettingsGet, "admin.appearance_update", actionMetadataGet},
-		description: "Update GitLab application settings, any of those GitLab 19.7 takes. Returns: the application settings object GitLab answered with. An unknown name, or a value a setting does not take, is refused with what it takes and nothing is sent, so the patch is all or nothing. See also: gitlab_get_settings, gitlab_update_appearance.",
+		description: "Update GitLab application settings, any of those GitLab 19.7 takes. Returns: the application settings object GitLab answered with, its credentials shown as REDACTED, and in unconfirmed_settings the ones of the patch it does not show as sent. An unknown name, or a value a setting does not take, is refused with what it takes and nothing is sent, so the patch is all or nothing. See also: gitlab_get_settings, gitlab_update_appearance.",
 		guidance: map[string]toolutil.ParameterGuidance{
 			"settings": {
 				SemanticRole:   "settings_patch",

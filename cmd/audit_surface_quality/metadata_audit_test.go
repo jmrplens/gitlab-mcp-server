@@ -928,6 +928,7 @@ func TestRunMetadataAudit_EveryRule_ReportsItsOwnSurfaceUnderItsOwnLabel(t *test
 	licensed := spoiled("gitlab_widget_licensed", func(tool *mcp.Tool) {
 		tool.Description = "Toggles a licensed widget (Ultimate). Returns: the widget."
 	})
+	itemless := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"names": map[string]any{"type": "array"}}}
 	individual := []*mcp.Tool{
 		cleanTool("gitlab_widget_create"),
 		// One word is the meta pattern's shape, and not the individual one's.
@@ -940,6 +941,7 @@ func TestRunMetadataAudit_EveryRule_ReportsItsOwnSurfaceUnderItsOwnLabel(t *test
 		spoiled("gitlab_widget_choice", func(tool *mcp.Tool) {
 			tool.InputSchema = map[string]any{"type": "object", "additionalProperties": false, "anyOf": []any{map[string]any{"required": []any{"name"}}}}
 		}),
+		spoiled("gitlab_widget_itemless", func(tool *mcp.Tool) { tool.InputSchema = itemless }),
 		cleanTool("gitlab_widget_twice"),
 		cleanTool("gitlab_widget_twice"),
 		licensed,
@@ -957,7 +959,10 @@ func TestRunMetadataAudit_EveryRule_ReportsItsOwnSurfaceUnderItsOwnLabel(t *test
 		// The two rules that read the individual surface alone would report
 		// these two if they were handed this one.
 		cleanTool("gitlab_gadget_list"),
-		spoiled("gitlab_gadget_typed", func(tool *mcp.Tool) { tool.InputSchema = map[string]any{"type": "array"} }),
+		spoiled("gitlab_gadget_typed", func(tool *mcp.Tool) {
+			tool.InputSchema = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+		}),
+		spoiled("gitlab_gadget_itemless", func(tool *mcp.Tool) { tool.InputSchema = itemless }),
 		spoiled("gitlab_gadget_open", func(tool *mcp.Tool) {
 			tool.InputSchema = map[string]any{"type": "object", "additionalProperties": true}
 		}),
@@ -971,6 +976,7 @@ func TestRunMetadataAudit_EveryRule_ReportsItsOwnSurfaceUnderItsOwnLabel(t *test
 		spoiled("gitlab_gizmo", func(tool *mcp.Tool) {
 			tool.InputSchema = map[string]any{"type": "object", "additionalProperties": false, "oneOf": []any{map[string]any{"required": []any{"cn"}}}}
 		}),
+		spoiled("gitlab_gizmo_itemless", func(tool *mcp.Tool) { tool.InputSchema = itemless }),
 	}}})
 	withSurface(t, func(tier edition.Tier, isMeta bool) []*mcp.Tool {
 		switch {
@@ -1016,6 +1022,9 @@ func TestRunMetadataAudit_EveryRule_ReportsItsOwnSurfaceUnderItsOwnLabel(t *test
 		{"gitlab_widget_choice", rootCombinatorCategory, "individual tool inputSchema carries anyOf at its root, which the Anthropic Messages API refuses for the whole tool list"},
 		{"gitlab_gadget_choice", rootCombinatorCategory, "meta tool inputSchema carries allOf at its root, which the Anthropic Messages API refuses for the whole tool list"},
 		{"gitlab_gizmo", rootCombinatorCategory, "meta full tool inputSchema carries oneOf at its root, which the Anthropic Messages API refuses for the whole tool list"},
+		{"gitlab_widget_itemless", servedArrayCategory, "individual tool inputSchema carries an array with no items at properties/names, which OpenAI and Gemini refuse for the whole request"},
+		{"gitlab_gadget_itemless", servedArrayCategory, "meta tool inputSchema carries an array with no items at properties/names, which OpenAI and Gemini refuse for the whole request"},
+		{"gitlab_gizmo_itemless", servedArrayCategory, "meta full tool inputSchema carries an array with no items at properties/names, which OpenAI and Gemini refuse for the whole request"},
 		{"gitlab_widget_twice", "duplicate", "duplicate individual tool name"},
 		{"gitlab_gadget_twice", "duplicate", "duplicate meta tool name"},
 		{"gitlab_widget_licensed", editionTierCategory, `the description states "Ultimate" and the surface serves the tool from premium`},

@@ -704,9 +704,11 @@ The description of each action, and of each of its parameters, is the text the s
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `group_id`         | `string/integer`                                                                                                                    | yes       | Group ID or URL-encoded path                                                                                                    |
 | `created_after`    | `string`                                                                                                                            | no        | Return tokens created on or after this date (YYYY-MM-DD)                                                                        |
-| `created_before`   | `string`                                                                                                                            | no        | Return tokens created on or before this date (YYYY-MM-DD)                                                                       |
+| `created_before`   | `string`                                                                                                                            | no        | Return tokens created before this date (YYYY-MM-DD)                                                                             |
+| `expires_after`    | `string`                                                                                                                            | no        | Return tokens that expire on or after this date (YYYY-MM-DD)                                                                    |
+| `expires_before`   | `string`                                                                                                                            | no        | Return tokens that expire before this date (YYYY-MM-DD)                                                                         |
 | `last_used_after`  | `string`                                                                                                                            | no        | Return tokens last used on or after this date (YYYY-MM-DD)                                                                      |
-| `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used on or before this date (YYYY-MM-DD)                                                                     |
+| `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used before this date (YYYY-MM-DD)                                                                           |
 | `page`             | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.           |
 | `per_page`         | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.           |
 | `revoked`          | `boolean`                                                                                                                           | no        | Filter by revoked status                                                                                                        |
@@ -756,7 +758,7 @@ The description of each action, and of each of its parameters, is the text the s
 | ---------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
 | `group_id`       | `string/integer` | yes       | Group ID or URL-encoded path                                                                                          |
 | `created_after`  | `string`         | no        | Return keys created on or after this date (YYYY-MM-DD)                                                                |
-| `created_before` | `string`         | no        | Return keys created on or before this date (YYYY-MM-DD)                                                               |
+| `created_before` | `string`         | no        | Return keys created before this date (YYYY-MM-DD)                                                                     |
 | `expires_after`  | `string`         | no        | Return keys expiring on or after this date (YYYY-MM-DD)                                                               |
 | `expires_before` | `string`         | no        | Return keys expiring on or before this date (YYYY-MM-DD)                                                              |
 | `page`           | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
@@ -2215,6 +2217,7 @@ Also needs exactly one of: `label_id`; `name`.
 | `access_level`              | `integer` (`5`, `10`, `15`, `20`, `25`, `30`, `40`, `50`) | yes       | Access level (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A group grants no other level |
 | `group_id`                  | `string/integer`                                          | yes       | Group ID or URL-encoded path                                                                                                                                                                                                 |
 | `expires_at`                | `string`                                                  | no        | Membership expiration date (YYYY-MM-DD)                                                                                                                                                                                      |
+| `invite_source`             | `string`                                                  | no        | Label GitLab records in its own usage tracking as where the member was added from (members-api when omitted). It changes nothing about the membership                                                                        |
 | `member_role_id` (Ultimate) | `integer`                                                 | no        | Custom member role ID to assign. Ultimate only. The role's base access level must match access_level                                                                                                                         |
 | `user_id`                   | `integer`                                                 | no        | User ID to add (provide user_id or username)                                                                                                                                                                                 |
 | `username`                  | `string`                                                  | no        | Username to add (provide user_id or username)                                                                                                                                                                                |
@@ -3603,16 +3606,17 @@ Also needs exactly one of: `user_id`; `username`.
 - **Fine-grained token**: Protected Branch: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, idempotent
 
-| Parameter                      | Type             | Mandatory | Description                                        |
-| ------------------------------ | ---------------- | --------- | -------------------------------------------------- |
-| `branch`                       | `string`         | yes       | Branch name or wildcard                            |
-| `group_id`                     | `string/integer` | yes       | Group ID or URL-encoded path                       |
-| `allow_force_push`             | `boolean`        | no        | Allow force push                                   |
-| `allowed_to_merge`             | `object[]`       | no        | Users, groups or custom roles allowed to merge     |
-| `allowed_to_push`              | `object[]`       | no        | Users, groups or custom roles allowed to push      |
-| `allowed_to_unprotect`         | `object[]`       | no        | Users, groups or custom roles allowed to unprotect |
-| `code_owner_approval_required` | `boolean`        | no        | Require code owner approval                        |
-| `name`                         | `string`         | no        | New branch name or wildcard                        |
+| Parameter                      | Type                         | Mandatory | Description                                                                                                                                                                                                                                                                                      |
+| ------------------------------ | ---------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `branch`                       | `string`                     | yes       | Branch name or wildcard                                                                                                                                                                                                                                                                          |
+| `group_id`                     | `string/integer`             | yes       | Group ID or URL-encoded path                                                                                                                                                                                                                                                                     |
+| `allow_force_push`             | `boolean`                    | no        | Allow force push                                                                                                                                                                                                                                                                                 |
+| `allowed_to_merge`             | `object[]`                   | no        | Users, groups or custom roles allowed to merge                                                                                                                                                                                                                                                   |
+| `allowed_to_push`              | `object[]`                   | no        | Users, groups or custom roles allowed to push                                                                                                                                                                                                                                                    |
+| `allowed_to_unprotect`         | `object[]`                   | no        | Users, groups or custom roles allowed to unprotect                                                                                                                                                                                                                                               |
+| `code_owner_approval_required` | `boolean`                    | no        | Require code owner approval                                                                                                                                                                                                                                                                      |
+| `name`                         | `string`                     | no        | New branch name or wildcard                                                                                                                                                                                                                                                                      |
+| `unprotect_access_level`       | `integer` (`30`, `40`, `60`) | no        | Role allowed to unprotect the branch as well (30=Developer, 40=Maintainer, 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect |
 
 ### `group.protected_env_get`
 
@@ -3917,10 +3921,11 @@ Also needs exactly one of: `user_id`; `username`.
 - **Fine-grained token**: SAML Group Link: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
-| Parameter         | Type     | Mandatory | Description                      |
-| ----------------- | -------- | --------- | -------------------------------- |
-| `group_id`        | `string` | yes       | Group ID or URL-encoded path     |
-| `saml_group_name` | `string` | yes       | Name of the SAML group to delete |
+| Parameter         | Type     | Mandatory | Description                                                                                                                                                                                                                             |
+| ----------------- | -------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`        | `string` | yes       | Group ID or URL-encoded path                                                                                                                                                                                                            |
+| `saml_group_name` | `string` | yes       | Name of the SAML group to delete                                                                                                                                                                                                        |
+| `provider`        | `string` | no        | Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique |
 
 ### `group.saml_link_get`
 
@@ -3933,10 +3938,11 @@ Also needs exactly one of: `user_id`; `username`.
 - **Fine-grained token**: SAML Group Link: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: read-only, idempotent
 
-| Parameter         | Type     | Mandatory | Description                  |
-| ----------------- | -------- | --------- | ---------------------------- |
-| `group_id`        | `string` | yes       | Group ID or URL-encoded path |
-| `saml_group_name` | `string` | yes       | Name of the SAML group       |
+| Parameter         | Type     | Mandatory | Description                                                                                                                                                                                                                             |
+| ----------------- | -------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`        | `string` | yes       | Group ID or URL-encoded path                                                                                                                                                                                                            |
+| `saml_group_name` | `string` | yes       | Name of the SAML group                                                                                                                                                                                                                  |
+| `provider`        | `string` | no        | Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique |
 
 ### `group.saml_link_list`
 
@@ -4414,7 +4420,7 @@ Also needs exactly one of: `user_id`; `username`.
 - **Individual tool**: `gitlab_group_transfer`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Group: Transfer at group. Some calls also need: Group: Read at group; Todo: Read at user; Metadata: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Fine-grained token**: Group: Transfer at group. Some calls also need: Group: Read at group; Metadata: Read at instance; Todo: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter   | Type             | Mandatory | Description                                                                  |
@@ -4636,12 +4642,13 @@ Also needs exactly one of: `user_id`; `username`.
 - **Fine-grained token**: Wiki: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, not idempotent
 
-| Parameter  | Type                                             | Mandatory | Description                                                |
-| ---------- | ------------------------------------------------ | --------- | ---------------------------------------------------------- |
-| `content`  | `string`                                         | yes       | Content of the wiki page                                   |
-| `group_id` | `string/integer`                                 | yes       | Group ID or URL-encoded path                               |
-| `title`    | `string`                                         | yes       | Title of the wiki page                                     |
-| `format`   | `string` (`markdown`, `rdoc`, `asciidoc`, `org`) | no        | Content format: markdown (default), rdoc, asciidoc, or org |
+| Parameter      | Type                                             | Mandatory | Description                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`      | `string`                                         | yes       | Content of the wiki page                                                                                                                                                                             |
+| `group_id`     | `string/integer`                                 | yes       | Group ID or URL-encoded path                                                                                                                                                                         |
+| `title`        | `string`                                         | yes       | Title of the wiki page                                                                                                                                                                               |
+| `format`       | `string` (`markdown`, `rdoc`, `asciidoc`, `org`) | no        | Content format: markdown (default), rdoc, asciidoc, or org                                                                                                                                           |
+| `front_matter` | `object`                                         | no        | YAML front matter to write at the top of the page, as an object, such as \{'title':'Release notes','tags':\['ops'\]\}. GitLab shows its title as the page's title in place of the one the slug gives |
 
 ### `group.wiki_delete`
 
@@ -4670,13 +4677,14 @@ Also needs exactly one of: `user_id`; `username`.
 - **Fine-grained token**: Wiki: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, idempotent
 
-| Parameter  | Type                                             | Mandatory | Description                                                                               |
-| ---------- | ------------------------------------------------ | --------- | ----------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`                                 | yes       | Group ID or URL-encoded path                                                              |
-| `slug`     | `string`                                         | yes       | Slug of the wiki page to edit as group.wiki_list returns it (e.g. 'dir/page')             |
-| `content`  | `string`                                         | no        | New content. Pass an empty string to empty the page. Omit the field to leave it untouched |
-| `format`   | `string` (`markdown`, `rdoc`, `asciidoc`, `org`) | no        | Content format: markdown, rdoc, asciidoc, or org                                          |
-| `title`    | `string`                                         | no        | New title                                                                                 |
+| Parameter      | Type                                             | Mandatory | Description                                                                                                                                                                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`     | `string/integer`                                 | yes       | Group ID or URL-encoded path                                                                                                                                                                                                                                                                                                                                   |
+| `slug`         | `string`                                         | yes       | Slug of the wiki page to edit as group.wiki_list returns it (e.g. 'dir/page')                                                                                                                                                                                                                                                                                  |
+| `content`      | `string`                                         | no        | New content. Pass an empty string to empty the page. Sent with front_matter, an empty string keeps the body the page has. Omit the field to leave it untouched                                                                                                                                                                                                 |
+| `format`       | `string` (`markdown`, `rdoc`, `asciidoc`, `org`) | no        | Content format: markdown, rdoc, asciidoc, or org. GitLab takes markdown when it is left out, so an update of an rdoc, asciidoc or org page that does not send its format converts the page to Markdown                                                                                                                                                         |
+| `front_matter` | `object`                                         | no        | YAML front matter to write at the top of the page, as an object, such as \{'title':'Release notes','tags':\['ops'\]\}. It replaces the whole front matter the page has, so name every key to keep, and \{\} removes it. Send the page's own format with it when it is not markdown, or the page is converted. Omit the field and content to leave it untouched |
+| `title`        | `string`                                         | no        | New title                                                                                                                                                                                                                                                                                                                                                      |
 
 ### `group.wiki_get`
 

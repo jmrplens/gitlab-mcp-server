@@ -23700,7 +23700,7 @@
       "additionalProperties": false,
       "properties": {
         "actions": {
-          "description": "List of file actions (create, update, delete, move, chmod)",
+          "description": "List of file actions (create, update, delete, move, chmod). Required unless allow_empty is true",
           "items": {
             "additionalProperties": false,
             "properties": {
@@ -23761,6 +23761,10 @@
             "array"
           ]
         },
+        "allow_empty": {
+          "description": "When true, create a commit that changes no file, with actions left out. GitLab ignores it on a commit with actions. Needs GitLab 18.8",
+          "type": "boolean"
+        },
         "author_email": {
           "description": "Custom author email",
           "type": "string"
@@ -23813,7 +23817,6 @@
         }
       },
       "required": [
-        "actions",
         "branch",
         "commit_message",
         "project_id"
@@ -25130,6 +25133,21 @@
           "description": "Follow only the first parent commit upon seeing a merge commit",
           "type": "boolean"
         },
+        "follow": {
+          "description": "When path names a single file, whether to follow its renames (default true). Pass false to list only the commits made while the file had its current path. GitLab can refuse true together with pagination=keyset. Needs GitLab 18.10",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "order": {
+          "description": "Order of the commits: default (newest first) or topo (every commit before its parents, as git log --topo-order lists them)",
+          "enum": [
+            "default",
+            "topo"
+          ],
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -25451,6 +25469,16 @@
         },
         "sha": {
           "description": "Commit SHA",
+          "type": "string"
+        },
+        "state": {
+          "description": "Only the merge requests in this state: opened, closed, locked, or merged. Left out, GitLab lists those of every state. GitLab reads it from 18.1, and an older instance ignores it",
+          "enum": [
+            "opened",
+            "closed",
+            "locked",
+            "merged"
+          ],
           "type": "string"
         }
       },
@@ -25775,13 +25803,17 @@
   },
   {
     "name": "gitlab_commit_revert",
-    "description": "Revert a commit on a target branch, creating a new commit that undoes it. Returns: the newly created revert commit (SHA, title, author, dates, web URL) or a conflict error. See also: gitlab_commit_get, gitlab_branch_list, gitlab_commit_cherry_pick.",
+    "description": "Revert a commit on a target branch, creating a new commit that undoes it, optionally as a dry run. Returns: the newly created revert commit (SHA, title, author, dates, web URL) or a conflict error. See also: gitlab_commit_get, gitlab_branch_list, gitlab_commit_cherry_pick.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "branch": {
           "description": "Target branch name",
           "type": "string"
+        },
+        "dry_run": {
+          "description": "If true, does not create the commit but checks for conflicts",
+          "type": "boolean"
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
@@ -29804,6 +29836,63 @@
             "boolean"
           ]
         },
+        "granular_scopes": {
+          "description": "Fine-grained permissions to declare on the application, at most 20 projects and groups in all. An empty array declares an empty set, and leaving it out declares none. Needs the granular_oauth_tokens feature flag. GitLab reads it from 19.6, and an older instance ignores it",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "access": {
+                "description": "Resources the scope reaches: all_memberships (every project and group the authorizing user is a member of), selected_memberships (the projects and groups named in project_ids and group_ids), user (the user's own profile, tokens and namespaces) or instance.",
+                "enum": [
+                  "all_memberships",
+                  "selected_memberships",
+                  "user",
+                  "instance"
+                ],
+                "type": "string"
+              },
+              "group_ids": {
+                "description": "IDs of the groups the scope reaches, and everything below each, with access selected_memberships only",
+                "items": {
+                  "type": "integer"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "permissions": {
+                "description": "Assignable permissions the scope grants, by GitLab's assignable name for each (read_project, create_merge_request, read_user), not the raw permissions an assignable one bundles",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "project_ids": {
+                "description": "IDs of the projects the scope reaches, with access selected_memberships only",
+                "items": {
+                  "type": "integer"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "access",
+              "permissions"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "name": {
           "description": "Application name",
           "type": "string"
@@ -30199,6 +30288,13 @@
               "description": "Head commit SHA",
               "type": "string"
             },
+            "height": {
+              "description": "Image height in whole pixels. Required for position_type image, and only for it",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
             "line_range": {
               "additionalProperties": false,
               "description": "Start/end line range for a multi-line text diff comment.",
@@ -30286,7 +30382,7 @@
               "type": "string"
             },
             "position_type": {
-              "description": "Position type: text for a line comment, which needs a line (new_line for an added line, old_line for a removed one, both for an unchanged one), or file for a whole-file comment, which needs both old_path and new_path and no line. GitLab also declares image, which needs width, height, x and y, and this action cannot send them",
+              "description": "Position type: text for a line comment, which needs a line (new_line for an added line, old_line for a removed one, both for an unchanged one), image for a point on an image, which needs width, height, x and y in whole pixels and no line, or file for a whole-file comment, which needs both old_path and new_path and no line",
               "enum": [
                 "text",
                 "image",
@@ -30297,6 +30393,27 @@
             "start_sha": {
               "description": "Start commit SHA",
               "type": "string"
+            },
+            "width": {
+              "description": "Image width in whole pixels. Required for position_type image, and only for it",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "x": {
+              "description": "X coordinate of the comment on the image, in whole pixels. Required for position_type image, and only for it",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "y": {
+              "description": "Y coordinate of the comment on the image, in whole pixels. Required for position_type image, and only for it",
+              "type": [
+                "null",
+                "integer"
+              ]
             }
           },
           "required": [
@@ -31048,6 +31165,14 @@
         "pipeline_id": {
           "description": "Pipeline ID to export dependencies from",
           "type": "integer"
+        },
+        "send_email": {
+          "description": "Email the requesting user when the export completes (GitLab's default: false)",
+          "type": "boolean"
+        },
+        "separate_component_group_and_name": {
+          "description": "If true, the SBOM writes the group and the name of each component as separate fields instead of one name (GitLab's default: false). GitLab reads it from 19.7, and an older instance ignores it",
+          "type": "boolean"
         }
       },
       "required": [
@@ -31509,6 +31634,31 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "blob_download_timeout": {
+          "description": "Longest a blob download may take during a Geo sync, in seconds, 1 to 86400 (GitLab's default: 28800). GitLab reads it from 18.10, and an older instance ignores it",
+          "maximum": 86400,
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "checksum_mismatch_report_threshold": {
+          "description": "Consecutive checksum mismatches after which a secondary site reports a resource to the primary to be verified again, 1 or more. No effect on the primary. GitLab reads it from 19.3, and an older instance ignores it",
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "checksum_mismatch_self_heal_cooldown_minutes": {
+          "description": "Minutes, 1 or more, before the same resource is reported (on a secondary site) or verified again (on the primary) after a checksum mismatch. Each site uses its own value. GitLab reads it from 19.3, and an older instance ignores it",
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "container_repositories_max_capacity": {
           "description": "Max number of concurrent container repository syncs",
           "type": [
@@ -31575,6 +31725,16 @@
             "array"
           ]
         },
+        "selective_sync_organization_ids": {
+          "description": "Organization IDs to sync (when selective_sync_type=organizations). GitLab reads it from 18.4, and an older instance ignores it",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "selective_sync_shards": {
           "description": "Storage shards to sync (when selective_sync_type=shards)",
           "items": {
@@ -31586,7 +31746,7 @@
           ]
         },
         "selective_sync_type": {
-          "description": "Selective sync type: namespaces or shards",
+          "description": "Selective sync type: namespaces, shards or, while the geo_selective_sync_by_organizations feature flag is on, organizations",
           "type": [
             "null",
             "string"
@@ -31837,6 +31997,13 @@
           "description": "Description of the custom role",
           "type": "string"
         },
+        "dismiss_vulnerability": {
+          "description": "Allow dismissing vulnerabilities, with an optional comment and reason. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path",
           "type": [
@@ -31890,8 +32057,22 @@
             "boolean"
           ]
         },
+        "read_container_registry_protection_rule": {
+          "description": "Allow read-only access to a project's container registry protection rules, for repositories and for tags, immutable tag rules included. GitLab 19.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_dependency": {
           "description": "Allow read dependency",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_package_protection_rule": {
+          "description": "Allow read-only access to a project's package protection rules. GitLab 19.7 or later",
           "type": [
             "null",
             "boolean"
@@ -31920,6 +32101,20 @@
         },
         "remove_project": {
           "description": "Allow remove project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_severity": {
+          "description": "Allow changing the severity of vulnerabilities. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_status": {
+          "description": "Allow confirming, resolving and reverting vulnerabilities to Needs triage, but not dismissing them, which is dismiss_vulnerability. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later",
           "type": [
             "null",
             "boolean"
@@ -32707,6 +32902,13 @@
           "description": "Description of the custom role",
           "type": "string"
         },
+        "dismiss_vulnerability": {
+          "description": "Allow dismissing vulnerabilities, with an optional comment and reason. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "manage_deploy_tokens": {
           "description": "Allow manage deploy tokens",
           "type": [
@@ -32753,8 +32955,22 @@
             "boolean"
           ]
         },
+        "read_container_registry_protection_rule": {
+          "description": "Allow read-only access to a project's container registry protection rules, for repositories and for tags, immutable tag rules included. GitLab 19.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_dependency": {
           "description": "Allow read dependency",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_package_protection_rule": {
+          "description": "Allow read-only access to a project's package protection rules. GitLab 19.7 or later",
           "type": [
             "null",
             "boolean"
@@ -32783,6 +32999,20 @@
         },
         "remove_project": {
           "description": "Allow remove project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_severity": {
+          "description": "Allow changing the severity of vulnerabilities. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_status": {
+          "description": "Allow confirming, resolving and reverting vulnerabilities to Needs triage, but not dismissing them, which is dismiss_vulnerability. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later",
           "type": [
             "null",
             "boolean"
@@ -36533,6 +36763,16 @@
             "null",
             "array"
           ]
+        },
+        "token_expires_at": {
+          "description": "When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings. Needs GitLab 18.10 or later: an older one ignores it and the token can never expire, so the call is refused there, and where the version cannot be read (Premium/Ultimate)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "token_rotation_deadline": {
+          "description": "Time after which GitLab refuses to rotate the token (ISO 8601 date and time), in the future and no later than token_expires_at, which it requires. The same time as token_expires_at turns rotation off, and a rotation clears it. Needs GitLab 18.10 or later, as token_expires_at does (Premium/Ultimate)",
+          "format": "date-time",
+          "type": "string"
         }
       },
       "required": [
@@ -40061,13 +40301,20 @@
   },
   {
     "name": "gitlab_delete_user",
-    "description": "Delete a user account. Returns: confirmation with the deleted user ID. Requires admin token. See also: gitlab_get_user, gitlab_block_user, gitlab_get_user_associations_count.",
+    "description": "Delete a user account, and with hard_delete also what the user contributed and the groups they alone own. Returns: confirmation with the deleted user ID. Requires admin token. See also: gitlab_get_user, gitlab_block_user, gitlab_get_user_associations_count.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "confirm": {
           "description": "Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.",
           "type": "boolean"
+        },
+        "hard_delete": {
+          "description": "Also delete what the user contributed (issues, merge requests, comments and the rest) and every group they alone own with its projects. None of it can be restored. Set it only when the user asked for that and approved it. When omitted or false, GitLab moves the contributions to its ghost user and refuses to delete the sole owner of a group",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "user_id": {
           "description": "The ID of the user to delete",
@@ -42472,7 +42719,23 @@
     "description": "List ALL deploy tokens across the GitLab instance in one call (admin only). Use this instead of access.deploy_token_list_project or access.deploy_token_list_group when you need every instance-wide token. Returns: deploy tokens with id, name, username, scopes, revoked/expired state, and pagination metadata. See also: gitlab_deploy_token_list_project, gitlab_deploy_token_list_group, gitlab_deploy_token_create_project.",
     "inputSchema": {
       "additionalProperties": false,
-      "properties": {},
+      "properties": {
+        "active": {
+          "description": "Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token",
+          "type": "boolean"
+        },
+        "page": {
+          "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "per_page": {
+          "description": "Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
       "type": "object"
     },
     "outputSchema": {
@@ -42605,6 +42868,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "active": {
+          "description": "Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token",
+          "type": "boolean"
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path",
           "type": [
@@ -42759,6 +43026,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "active": {
+          "description": "Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token",
+          "type": "boolean"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -48792,6 +49063,31 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "blob_download_timeout": {
+          "description": "Longest a blob download may take during a Geo sync, in seconds, 1 to 86400. GitLab reads it from 18.10, and an older instance ignores it",
+          "maximum": 86400,
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "checksum_mismatch_report_threshold": {
+          "description": "Consecutive checksum mismatches after which a secondary site reports a resource to the primary to be verified again, 1 or more. No effect on the primary. GitLab reads it from 19.3, and an older instance ignores it",
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "checksum_mismatch_self_heal_cooldown_minutes": {
+          "description": "Minutes, 1 or more, before the same resource is reported (on a secondary site) or verified again (on the primary) after a checksum mismatch. Each site uses its own value. GitLab reads it from 19.3, and an older instance ignores it",
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "container_repositories_max_capacity": {
           "description": "Max number of concurrent container repository syncs",
           "type": [
@@ -48855,6 +49151,16 @@
             "array"
           ]
         },
+        "selective_sync_organization_ids": {
+          "description": "Organization IDs to sync (when selective_sync_type=organizations), replacing the ones it had. GitLab reads it from 18.4, and an older instance ignores it",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "selective_sync_shards": {
           "description": "Storage shards to sync",
           "items": {
@@ -48866,10 +49172,17 @@
           ]
         },
         "selective_sync_type": {
-          "description": "Selective sync type: namespaces or shards",
+          "description": "Selective sync type: namespaces, shards or, while the geo_selective_sync_by_organizations feature flag is on, organizations",
           "type": [
             "null",
             "string"
+          ]
+        },
+        "sync_object_storage": {
+          "description": "Whether the secondary site replicates object-stored data",
+          "type": [
+            "null",
+            "boolean"
           ]
         },
         "url": {
@@ -74294,7 +74607,12 @@
     "description": "Get usage metric definitions. Returns: the metric dictionary with key, description, and category for each Service Ping metric. See also: gitlab_get_service_ping, gitlab_get_usage_queries.",
     "inputSchema": {
       "additionalProperties": false,
-      "properties": {},
+      "properties": {
+        "include_paths": {
+          "description": "If true, each definition also carries file_path, the file of GitLab's source tree it is written in (GitLab's default: false)",
+          "type": "boolean"
+        }
+      },
       "type": "object"
     },
     "outputSchema": {
@@ -76473,14 +76791,29 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "fullname": {
+          "description": "Name of the copyright holder to write where a license template names one. Left out, GitLab writes the name of the token's user. Only a license has such a place",
+          "type": "string"
+        },
         "key": {
           "description": "Template key/name",
+          "type": "string"
+        },
+        "project": {
+          "description": "Project name to write where a license template names the project. Only a license has such a place",
           "type": "string"
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
           "type": [
             "string",
+            "integer"
+          ]
+        },
+        "source_template_project_id": {
+          "description": "ID of the project that holds the custom template, for a key that templates of several ancestor groups share. Left out, GitLab returns the one of the closest ancestor. An ID that holds no custom template of that key returns the built-in one instead",
+          "type": [
+            "null",
             "integer"
           ]
         },
@@ -76860,15 +77193,32 @@
   },
   {
     "name": "gitlab_get_settings",
-    "description": "Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration. See also: gitlab_update_settings, gitlab_get_appearance, gitlab_get_metadata.",
+    "description": "Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration, or with names only the settings they match, what the ones this server describes take and do, and the others in undescribed_settings. A credential is shown as REDACTED. See also: gitlab_update_settings, gitlab_get_appearance, gitlab_get_metadata.",
     "inputSchema": {
       "additionalProperties": false,
-      "properties": {},
+      "properties": {
+        "names": {
+          "description": "Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. Omit for every setting with its value alone.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
       "type": "object"
     },
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
         "next_steps": {
           "items": {
             "type": "string"
@@ -76881,6 +77231,15 @@
         "settings": {
           "additionalProperties": true,
           "type": "object"
+        },
+        "undescribed_settings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "type": "object"
@@ -84386,7 +84745,7 @@
           "type": "string"
         },
         "created_before": {
-          "description": "Return tokens created on or before this date (YYYY-MM-DD)",
+          "description": "Return tokens created before this date (YYYY-MM-DD)",
           "format": "date-time",
           "type": "string"
         },
@@ -84396,7 +84755,7 @@
           "type": "string"
         },
         "expires_before": {
-          "description": "Return tokens that expire on or before this date (YYYY-MM-DD)",
+          "description": "Return tokens that expire before this date (YYYY-MM-DD)",
           "format": "date-time",
           "type": "string"
         },
@@ -84413,7 +84772,7 @@
           "type": "string"
         },
         "last_used_before": {
-          "description": "Return tokens last used on or before this date (YYYY-MM-DD)",
+          "description": "Return tokens last used before this date (YYYY-MM-DD)",
           "format": "date-time",
           "type": "string"
         },
@@ -100043,6 +100402,10 @@
             "integer"
           ]
         },
+        "invite_source": {
+          "description": "Label GitLab records in its own usage tracking as where the member was added from (members-api when omitted). It changes nothing about the membership",
+          "type": "string"
+        },
         "member_role_id": {
           "description": "Custom member role ID to assign. Ultimate only. The role's base access level must match access_level",
           "type": "integer"
@@ -108506,6 +108869,10 @@
         "name": {
           "description": "New branch name or wildcard",
           "type": "string"
+        },
+        "unprotect_access_level": {
+          "description": "Role allowed to unprotect the branch as well (30=Developer, 40=Maintainer, 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect",
+          "type": "integer"
         }
       },
       "required": [
@@ -111754,6 +112121,13 @@
           "description": "Group ID or URL-encoded path",
           "type": "string"
         },
+        "provider": {
+          "description": "Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
         "saml_group_name": {
           "description": "Name of the SAML group to delete",
           "type": "string"
@@ -111807,6 +112181,13 @@
         "group_id": {
           "description": "Group ID or URL-encoded path",
           "type": "string"
+        },
+        "provider": {
+          "description": "Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique",
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "saml_group_name": {
           "description": "Name of the SAML group",
@@ -122792,6 +123173,12 @@
           ],
           "type": "string"
         },
+        "front_matter": {
+          "additionalProperties": true,
+          "description": "YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. GitLab shows its title as the page's title in place of the one the slug gives",
+          "properties": {},
+          "type": "object"
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path",
           "type": [
@@ -122928,14 +123315,14 @@
       "additionalProperties": false,
       "properties": {
         "content": {
-          "description": "New content. Pass an empty string to empty the page. Omit the field to leave it untouched",
+          "description": "New content. Pass an empty string to empty the page. Sent with front_matter, an empty string keeps the body the page has. Omit the field to leave it untouched",
           "type": [
             "null",
             "string"
           ]
         },
         "format": {
-          "description": "Content format: markdown, rdoc, asciidoc, or org",
+          "description": "Content format: markdown, rdoc, asciidoc, or org. GitLab takes markdown when it is left out, so an update of an rdoc, asciidoc or org page that does not send its format converts the page to Markdown",
           "enum": [
             "markdown",
             "rdoc",
@@ -122943,6 +123330,12 @@
             "org"
           ],
           "type": "string"
+        },
+        "front_matter": {
+          "additionalProperties": true,
+          "description": "YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. It replaces the whole front matter the page has, so name every key to keep, and {} removes it. Send the page's own format with it when it is not markdown, or the page is converted. Omit the field and content to leave it untouched",
+          "properties": {},
+          "type": "object"
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
@@ -125124,6 +125517,15 @@
             "object"
           ]
         },
+        "pagination_limit": {
+          "description": "Items the import asks GitHub for in each request, 1 to 100 (GitLab's default: 100). A lower number avoids the 500 and 502 errors GitHub answers for a large repository, and makes the import slower",
+          "maximum": 100,
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "personal_access_token": {
           "description": "GitHub personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors",
           "type": "string",
@@ -125347,7 +125749,18 @@
           "type": "string"
         },
         "namespace": {
-          "description": "Namespace to import the project into (user or group path)",
+          "description": "Namespace to import the project into, a user or group by its ID or path. GitLab deprecates it for namespace_id and namespace_path, which it reads from 18.7. Send only one of the three, and this one to an older instance. With none, the project goes into the caller's own namespace",
+          "type": "string"
+        },
+        "namespace_id": {
+          "description": "ID of the user or group namespace to import the project into. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "namespace_path": {
+          "description": "Full path of the user or group namespace to import the project into, such as my-group/subgroup. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead",
           "type": "string"
         },
         "override_params": {
@@ -171974,6 +172387,14 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "download_mode": {
+          "description": "How an instance that keeps artifacts in object storage serves the file: proxy to send it through GitLab, which works when this server cannot reach the storage, or direct to redirect to the storage. Leave it out for the instance's own setting, which GitLab also uses when it does not allow the mode asked for. GitLab reads it from 19.4",
+          "enum": [
+            "proxy",
+            "direct"
+          ],
+          "type": "string"
+        },
         "file_type": {
           "description": "Which of the job's artifacts to download: archive (the default, the zip of the job's artifacts:paths) or a report type such as junit, cobertura, sast or dotenv. GitLab reads it from 19.4, and an older instance ignores it and answers with the archive",
           "enum": [
@@ -172916,6 +173337,14 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "download_mode": {
+          "description": "How an instance that keeps artifacts in object storage serves the archive: proxy to send it through GitLab, which works when this server cannot reach the storage, or direct to redirect to the storage. Leave it out for the instance's own setting, which GitLab also uses when it does not allow the mode asked for. GitLab reads it from 19.4",
+          "enum": [
+            "proxy",
+            "direct"
+          ],
+          "type": "string"
+        },
         "job": {
           "description": "Job name to download artifacts from, as the CI configuration names it and never its ID. To download one job's artifacts by its job_id use job.artifacts",
           "type": "string"
@@ -172930,6 +173359,10 @@
         "ref_name": {
           "description": "Branch or tag name",
           "type": "string"
+        },
+        "search_recent_successful_pipelines": {
+          "description": "Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. Needs GitLab 18.10 or later: 18.7 to 18.9 answer 404 when it is true unless their ci_search_recent_successful_pipelines feature flag is on, which it is not by default, and an older one ignores it",
+          "type": "boolean"
         }
       },
       "required": [
@@ -173077,6 +173510,10 @@
         "ref_name": {
           "description": "Branch or tag name",
           "type": "string"
+        },
+        "search_recent_successful_pipelines": {
+          "description": "Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. Needs GitLab 18.10 or later: 18.9 answers 404 when it is true unless its ci_search_recent_successful_pipelines feature flag is on, which it is not by default, and an older one ignores it",
+          "type": "boolean"
         }
       },
       "required": [
@@ -176086,7 +176523,7 @@
   },
   {
     "name": "gitlab_job_list_project",
-    "description": "List CI jobs in one project, newest first and retried jobs included, with status filters and keyset pagination. Returns: job summaries, status, stage, ref, and pipeline associations. See also: gitlab_job_get, gitlab_job_trace, gitlab_pipeline_get.",
+    "description": "List CI jobs in one project, newest first and retried jobs included, with status and ref filters and keyset pagination. Returns: job summaries, status, stage, ref, and pipeline associations. See also: gitlab_job_get, gitlab_job_trace, gitlab_pipeline_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -176115,6 +176552,10 @@
             "string",
             "integer"
           ]
+        },
+        "ref": {
+          "description": "Only the jobs that ran for this branch or tag, by its exact name (e.g. main), never a pattern or a commit SHA. GitLab reads it from 18.9, and an older instance ignores it and lists the jobs of every ref",
+          "type": "string"
         },
         "scope": {
           "description": "Job statuses to list. Every status when omitted",
@@ -177408,12 +177849,36 @@
   },
   {
     "name": "gitlab_job_retry",
-    "description": "Retry a failed or canceled CI job. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel.",
+    "description": "Retry a failed or canceled CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "inputs": {
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "description": "Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare. Needs GitLab 18.10 or later: 18.6 to 18.9 refuse it with 403, and an older one ignores it and retries the job as it was",
+          "properties": {},
+          "type": "object"
+        },
         "job_id": {
-          "description": "Job ID to act on",
+          "description": "Job ID to retry",
           "type": "integer"
         },
         "project_id": {
@@ -177425,8 +177890,8 @@
         }
       },
       "required": [
-        "job_id",
-        "project_id"
+        "project_id",
+        "job_id"
       ],
       "type": "object"
     },
@@ -177989,13 +178454,27 @@
   },
   {
     "name": "gitlab_job_trace",
-    "description": "Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, a truncated flag and the bytes of the log's beginning left out of the text returned or, with around_failures, of the part searched. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel.",
+    "description": "Get CI job trace output, the end of it when it is over 100 KB, a part of it read forward from byte_offset, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, the next_byte_offset a byte range reads on from, a truncated flag and the bytes of the log's beginning left out of the text returned or, with around_failures, of the part searched. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "around_failures": {
           "description": "Return the lines around each line that matches a failure pattern instead of the end of the log, in failure_search, with trace left empty: at most 10 windows of 20 lines either side of a match, the first five and the last five when there are more, searched over the last 1000 KB of the log and at most 100 KB of text in all. Cannot be combined with tail_lines",
           "type": "boolean"
+        },
+        "byte_limit": {
+          "description": "Ask GitLab for at most this many bytes of the log from byte_offset, 1 to 512000, counted before the runner's color codes and timestamps are removed. The text ends at the last whole line of them. GitLab reads it from 19.0. Cannot be combined with tail_lines or around_failures",
+          "maximum": 512000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "byte_offset": {
+          "description": "Read the log forward from this byte instead of its end, 0 being the start of the log: at most 100 KB of text, with next_byte_offset saying where the next call reads on, which also follows the log of a running job. GitLab reads it from 19.0, and an older instance answers from the start of the log. Cannot be combined with tail_lines or around_failures",
+          "minimum": 0,
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "failure_pattern": {
           "description": "With around_failures, a Go regular expression (RE2 syntax, at most 256 characters) matched against each line of the log in place of the default patterns: --- FAIL, panic:, npm ERR!, npm error, Traceback, FAILED and ERROR: Job failed",
@@ -178094,6 +178573,12 @@
         },
         "job_id": {
           "type": "integer"
+        },
+        "next_byte_offset": {
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "next_steps": {
           "items": {
@@ -188880,6 +189365,36 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "created_after": {
+          "description": "Return tokens created on or after this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_before": {
+          "description": "Return tokens created before this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "expires_after": {
+          "description": "Return tokens that expire on or after this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "expires_before": {
+          "description": "Return tokens that expire before this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_used_after": {
+          "description": "Return tokens last used on or after this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_used_before": {
+          "description": "Return tokens last used before this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -188890,6 +189405,17 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
+        },
+        "revoked": {
+          "description": "Filter by revoked status: true to return only revoked tokens, false for non-revoked",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "search": {
+          "description": "Filter tokens by name (partial match)",
+          "type": "string"
         },
         "sort": {
           "description": "Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc. GitLab 19.6 or later reads it, and an older instance ignores it",
@@ -198836,6 +199362,13 @@
             "boolean"
           ]
         },
+        "auditors": {
+          "description": "Filter for auditors only (default false). Takes effect only for a caller who may read every resource, an administrator or an auditor. For anybody else, or without the license, GitLab ignores it and lists every user it would have listed (Premium/Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "blocked": {
           "description": "Filter for blocked users only",
           "type": [
@@ -198948,6 +199481,13 @@
         "search": {
           "description": "Search users by name or username or email",
           "type": "string"
+        },
+        "skip_ldap": {
+          "description": "Exclude users who sign in through LDAP from the result (default false). An instance running GitLab Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "sort": {
           "description": "Sort order: asc or desc",
@@ -204972,6 +205512,13 @@
             "boolean"
           ]
         },
+        "color_scheme_id": {
+          "description": "Syntax highlighting color scheme of the file viewer: 1 (Light), 2 (Dark), 3 (Solarized Light), 4 (Solarized Dark), 5 (Monokai), 6 (None) or 7 (Dracula)",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "commit_email": {
           "description": "Email used for commits. Pass an empty string to remove it, so commits use the primary email, which GitLab then reports as the commit email. Omit the field to leave it untouched",
           "type": [
@@ -204982,6 +205529,13 @@
         "confirm": {
           "description": "Confirms replacing what the account signs in or is recovered with: its password, its email address or its external identity. Pass true only after the user approves that. Only required when the call sends password, email, provider or extern_uid. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
           "type": "boolean"
+        },
+        "discord": {
+          "description": "Discord user ID, 17 to 20 digits. GitLab refuses a Discord username. Pass an empty string to remove it. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "email": {
           "description": "New email address",
@@ -204997,6 +205551,27 @@
           "type": [
             "null",
             "boolean"
+          ]
+        },
+        "extra_shared_runners_minutes_limit": {
+          "description": "Extra compute minutes for the user's personal namespace, used once the monthly ones run out (Premium/Ultimate)",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "github": {
+          "description": "GitHub username. Pass an empty string to remove it. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "group_id_for_saml": {
+          "description": "ID of the group whose SAML provider the identity in provider and extern_uid belongs to. Send it with both, with provider group_saml. GitLab saves no identity and reports no error for a group without a SAML provider, so read the user's identities back afterwards (Premium/Ultimate)",
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "linkedin": {
@@ -205036,6 +205611,13 @@
           "type": "string",
           "writeOnly": true
         },
+        "policy_advanced_editor": {
+          "description": "Whether the user edits security policies in the advanced editor. GitLab Community Edition has no such setting",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "private_profile": {
           "description": "Set profile as private",
           "type": [
@@ -205050,6 +205632,13 @@
             "integer"
           ]
         },
+        "pronouns": {
+          "description": "User pronouns, at most 50 characters. Pass an empty string to remove them. Omit the field to leave them untouched",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
         "provider": {
           "description": "External provider name (use with extern_uid)",
           "type": "string"
@@ -205059,6 +205648,13 @@
           "type": [
             "null",
             "string"
+          ]
+        },
+        "shared_runners_minutes_limit": {
+          "description": "Compute minutes the user's personal namespace may use a month: 0 is unlimited and a greater value is the limit. It replaces the limit inherited from the instance, and this action cannot return the user to inheriting it (Premium/Ultimate)",
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "skip_reconfirmation": {
@@ -240658,6 +241254,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "full_path_search": {
+          "description": "If true, search is matched against the full path of each namespace, parent groups included, so parent-group/sub finds a subgroup. Send it with search. GitLab reads it from 18.2, and an older instance ignores it",
+          "type": "boolean"
+        },
         "owned_only": {
           "description": "If true return only namespaces owned by the authenticated user",
           "type": "boolean"
@@ -240672,6 +241272,10 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
+        },
+        "requested_hosted_plan": {
+          "description": "Plan to count billable_members_count for, as if the group were on it: ultimate, ultimate_trial or gold leave guests out of the count, and any other name changes nothing. Meant for a GitLab.com group deciding on a plan",
+          "type": "string"
         },
         "search": {
           "description": "Filter namespaces by search term",
@@ -240890,6 +241494,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "full_path_search": {
+          "description": "If true, query is matched against the full path of each namespace, parent groups included, so parent-group/sub finds a subgroup. GitLab reads it from 18.2, and an older instance ignores it",
+          "type": "boolean"
+        },
         "query": {
           "description": "Search query string for namespaces",
           "type": "string"
@@ -249680,6 +250288,11 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "domain": {
+          "description": "Return only this Pages domain, matched whole and in any case, such as docs.example.com. GitLab answers 404 when no project holds it. GitLab reads it from 18.6, and an older instance ignores it and lists every domain",
+          "format": "hostname",
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -250588,7 +251201,7 @@
           "type": "string"
         },
         "created_before": {
-          "description": "Return tokens created on or before this date (YYYY-MM-DD)",
+          "description": "Return tokens created before this date (YYYY-MM-DD)",
           "format": "date-time",
           "type": "string"
         },
@@ -250598,7 +251211,7 @@
           "type": "string"
         },
         "expires_before": {
-          "description": "Return tokens that expire on or before this date (YYYY-MM-DD)",
+          "description": "Return tokens that expire before this date (YYYY-MM-DD)",
           "format": "date-time",
           "type": "string"
         },
@@ -250608,7 +251221,7 @@
           "type": "string"
         },
         "last_used_before": {
-          "description": "Return tokens last used on or before this date (YYYY-MM-DD)",
+          "description": "Return tokens last used before this date (YYYY-MM-DD)",
           "format": "date-time",
           "type": "string"
         },
@@ -252652,6 +253265,26 @@
           "description": "Return pipelines created before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)",
           "format": "date-time",
           "type": "string"
+        },
+        "ids": {
+          "description": "Only the pipelines with these IDs, the global ones pipeline_id takes elsewhere. Child pipelines are answered too, which the list leaves out otherwise. GitLab reads it from 19.6, and an older instance ignores it and lists every pipeline",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "iids": {
+          "description": "Only the pipelines with these project-level numbers (iid). Child pipelines are answered too, which the list leaves out otherwise. GitLab reads it from 19.6, and an older instance ignores it and lists every pipeline",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         },
         "name": {
           "description": "Filter by pipeline name",
@@ -254995,6 +255628,16 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "created_after": {
+          "description": "Only the pipelines created after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run",
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_before": {
+          "description": "Only the pipelines created before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run",
+          "format": "date-time",
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -255017,12 +255660,52 @@
           "description": "Pipeline schedule ID",
           "type": "integer"
         },
+        "scope": {
+          "description": "Only the pipelines in this scope: running, pending or finished for their state, branches or tags for the latest one alone of each branch or tag that still exists, which is one run at most of a schedule that keeps its ref. GitLab reads it from 18.6, and an older instance ignores it and lists every run",
+          "enum": [
+            "running",
+            "pending",
+            "finished",
+            "branches",
+            "tags"
+          ],
+          "type": "string"
+        },
         "sort": {
           "description": "Sort direction for triggered pipelines: asc or desc (default asc)",
           "enum": [
             "asc",
             "desc"
           ],
+          "type": "string"
+        },
+        "status": {
+          "description": "Only the pipelines with this status: created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, or scheduled. GitLab reads it from 18.6, and an older instance ignores it and lists every run",
+          "enum": [
+            "created",
+            "waiting_for_resource",
+            "preparing",
+            "waiting_for_callback",
+            "pending",
+            "running",
+            "success",
+            "failed",
+            "canceling",
+            "canceled",
+            "skipped",
+            "manual",
+            "scheduled"
+          ],
+          "type": "string"
+        },
+        "updated_after": {
+          "description": "Only the pipelines updated after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run",
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_before": {
+          "description": "Only the pipelines updated before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run",
+          "format": "date-time",
           "type": "string"
         }
       },
@@ -256943,6 +257626,11 @@
       "properties": {
         "description": {
           "description": "Trigger token description",
+          "type": "string"
+        },
+        "expires_at": {
+          "description": "When the token stops working (ISO 8601, e.g. 2026-12-31T00:00:00Z). GitLab refuses one past the longest life it allows an access token, naming the date it has to be before. Left out, the token does not expire, and no later call can set it. Needs GitLab 18.6 or later: an older one can ignore it and create a token that never expires, so the call is refused there, and where the version cannot be read",
+          "format": "date-time",
           "type": "string"
         },
         "project_id": {
@@ -258914,6 +259602,36 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "created_after": {
+          "description": "Return tokens created on or after this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_before": {
+          "description": "Return tokens created before this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "expires_after": {
+          "description": "Return tokens that expire on or after this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "expires_before": {
+          "description": "Return tokens that expire before this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_used_after": {
+          "description": "Return tokens last used on or after this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_used_before": {
+          "description": "Return tokens last used before this date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -258931,6 +259649,17 @@
             "string",
             "integer"
           ]
+        },
+        "revoked": {
+          "description": "Filter by revoked status: true to return only revoked tokens, false for non-revoked",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "search": {
+          "description": "Filter tokens by name (partial match)",
+          "type": "string"
         },
         "sort": {
           "description": "Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc",
@@ -269872,6 +270601,14 @@
         },
         "name": {
           "description": "Package name, maximum 255 characters. For maven use the groupId:artifactId form (com.example:trivial-lib). For pypi, names are normalized per PEP 503 before evaluation",
+          "type": "string"
+        },
+        "operation": {
+          "description": "What would be done with the package: download (GitLab's default) judges depending on it, and upload judges publishing it to the project",
+          "enum": [
+            "download",
+            "upload"
+          ],
           "type": "string"
         },
         "project_id": {
@@ -285583,6 +286320,10 @@
           "format": "date",
           "type": "string"
         },
+        "invite_source": {
+          "description": "Label GitLab records in its own usage tracking as where the member was added from (members-api when omitted). It changes nothing about the membership",
+          "type": "string"
+        },
         "member_role_id": {
           "description": "Custom member role ID (Ultimate)",
           "type": "integer"
@@ -286163,6 +286904,14 @@
             "integer"
           ]
         },
+        "skip_subresources": {
+          "description": "Set true to keep the invitations to this project the member sent and nobody accepted yet, which GitLab deletes with the membership otherwise. A project has no subgroups for it to skip",
+          "type": "boolean"
+        },
+        "unassign_issuables": {
+          "description": "Set true to also unassign the member from every issue and merge request of the project, which GitLab does in the background",
+          "type": "boolean"
+        },
         "user_id": {
           "description": "User ID of the member to remove",
           "type": "integer"
@@ -286238,6 +286987,16 @@
         "show_seat_info": {
           "description": "Include seat usage information (is_using_seat) for each member",
           "type": "boolean"
+        },
+        "skip_users": {
+          "description": "Leave these user IDs out of the results. GitLab Community Edition ignores it",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         },
         "user_ids": {
           "description": "Filter the results to only the listed user IDs",
@@ -288653,6 +289412,14 @@
         "show_seat_info": {
           "description": "Include seat usage information (is_using_seat) for each member",
           "type": "boolean"
+        },
+        "state": {
+          "description": "Return only the members whose membership is active, or only those awaiting approval to take a seat (Premium). Omitted, GitLab lists both",
+          "enum": [
+            "awaiting",
+            "active"
+          ],
+          "type": "string"
         },
         "user_ids": {
           "description": "Filter the results to only the listed user IDs",
@@ -302337,6 +303104,10 @@
             "string",
             "integer"
           ]
+        },
+        "unprotect_access_level": {
+          "description": "Role allowed to unprotect the branch as well (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect",
+          "type": "integer"
         }
       },
       "required": [
@@ -306019,6 +306790,20 @@
           "description": "Release notes (Markdown supported)",
           "type": "string"
         },
+        "legacy_catalog_publish": {
+          "description": "For a project that is a CI/CD catalog resource, true publishes the release to the CI/CD catalog too on an instance that leaves that to the release job. GitLab marks it internal and plans to remove it, and by default it publishes such a release anyway, so leave it out unless the version is missing from the catalog",
+          "type": "boolean"
+        },
+        "milestone_ids": {
+          "description": "IDs of the milestones to associate with the release, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "milestones": {
           "description": "Milestone titles to associate with the release",
           "items": {
@@ -306939,6 +307724,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "include_html_description": {
+          "description": "Include the description_html field rendered from the Markdown description",
+          "type": "boolean"
+        },
         "project_id": {
           "description": "Project ID or URL-encoded path",
           "type": [
@@ -308441,6 +309230,16 @@
             "desc"
           ],
           "type": "string"
+        },
+        "updated_after": {
+          "description": "Only releases updated at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC",
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_before": {
+          "description": "Only releases updated at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC",
+          "format": "date-time",
+          "type": "string"
         }
       },
       "required": [
@@ -308914,6 +309713,16 @@
           "type": [
             "null",
             "string"
+          ]
+        },
+        "milestone_ids": {
+          "description": "IDs of the milestones the release should have, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. They replace the ones it has, and [] detaches every one. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
           ]
         },
         "milestones": {
@@ -310460,6 +311269,10 @@
           "description": "Path to the changelog config file in the project",
           "type": "string"
         },
+        "config_file_ref": {
+          "description": "Branch, tag or commit to read the changelog config file from (default: the default branch). GitLab reads it from 18.2, and an older instance ignores it",
+          "type": "string"
+        },
         "date": {
           "description": "Date and time of the release, an ISO 8601 timestamp such as 2026-03-01T10:00:00Z. A date such as 2026-03-01 is read as midnight UTC (default: the current time)",
           "format": "date-time",
@@ -310544,6 +311357,10 @@
       "properties": {
         "config_file": {
           "description": "Path to the changelog config file",
+          "type": "string"
+        },
+        "config_file_ref": {
+          "description": "Branch, tag or commit to read the changelog config file from (default: the default branch). GitLab reads it from 18.2, and an older instance ignores it",
           "type": "string"
         },
         "date": {
@@ -311110,6 +311927,10 @@
             "string",
             "integer"
           ]
+        },
+        "ref": {
+          "description": "Branch, tag or commit whose history to count the contributors of (default: the default branch)",
+          "type": "string"
         },
         "sort": {
           "description": "Sort direction: asc or desc (default: asc)",
@@ -316254,6 +317075,13 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "include_projects": {
+          "description": "false leaves the projects the runner is assigned to out of the answer, which is faster for a runner with many. GitLab includes them when it is left out, and reads it from 18.6",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "runner_id": {
           "description": "Runner ID",
           "type": "integer"
@@ -316541,6 +317369,10 @@
             "manual",
             "scheduled"
           ],
+          "type": "string"
+        },
+        "system_id": {
+          "description": "Only the jobs that ran on the manager with this system ID, the system_id runner.list_managers answers (e.g. s_89e5e9956577). A system ID the runner does not have answers no jobs. GitLab reads it from 16.8, and an older instance ignores it and lists the jobs of every manager",
           "type": "string"
         }
       },
@@ -317234,6 +318066,11 @@
             "project_type"
           ],
           "type": "string"
+        },
+        "version_prefix": {
+          "description": "Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner",
+          "pattern": "^[0-9.+]+",
+          "type": "string"
         }
       },
       "type": "object"
@@ -317488,6 +318325,11 @@
             "project_type"
           ],
           "type": "string"
+        },
+        "version_prefix": {
+          "description": "Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner",
+          "pattern": "^[0-9.+]+",
+          "type": "string"
         }
       },
       "type": "object"
@@ -317691,6 +318533,13 @@
           "minimum": 1,
           "type": "integer"
         },
+        "paused": {
+          "description": "true for the runners that take no new jobs, false for the ones that do. Left out, both are listed",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "per_page": {
           "description": "Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.",
           "maximum": 100,
@@ -317724,6 +318573,11 @@
             "group_type",
             "project_type"
           ],
+          "type": "string"
+        },
+        "version_prefix": {
+          "description": "Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner",
+          "pattern": "^[0-9.+]+",
           "type": "string"
         }
       },
@@ -318084,6 +318938,11 @@
             "group_type",
             "project_type"
           ],
+          "type": "string"
+        },
+        "version_prefix": {
+          "description": "Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner",
+          "pattern": "^[0-9.+]+",
           "type": "string"
         }
       },
@@ -319457,6 +320316,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "system_id": {
+          "description": "The system ID of the machine the runner runs on, the content of its .runner_system_id file (e.g. s_89e5e9956577). GitLab asks for it with a token that starts with glrt-, records the contact under that manager, and registers the manager when the runner has none with that ID",
+          "type": "string"
+        },
         "token": {
           "description": "Runner authentication token to verify",
           "type": "string",
@@ -319497,7 +320360,7 @@
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": true,
-      "readOnlyHint": true
+      "readOnlyHint": false
     }
   },
   {
@@ -319875,6 +320738,16 @@
         "description": {
           "description": "Override the project description in the export",
           "type": "string"
+        },
+        "excluded_relations": {
+          "description": "Parts of the project to leave out of the archive, to make a large one smaller or an export that times out finish: merge_requests, issues, ci_pipelines, uploads, lfs_objects, avatar, wiki_repository, or another relation name of GitLab's project export. What is left out cannot be imported from the archive. GitLab refuses the export and names a relation it cannot leave out, such as repository. GitLab reads it from 18.11, and an older instance ignores it and exports everything",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
@@ -324182,6 +325055,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "endpoint": {
+          "description": "Caller ID of the code path to set the flag for, such as GET /api/v4/projects/:id or ProjectsController#show. GitLab takes any text here, so a misspelled one is accepted and matches nothing. Separate several with commas. Not with key. Needs GitLab 19.0 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read",
+          "type": "string"
+        },
         "feature_group": {
           "description": "Feature group name",
           "type": "string"
@@ -324210,12 +325087,20 @@
           "description": "GitLab namespace path",
           "type": "string"
         },
+        "organization": {
+          "description": "Organization ID or path, such as 1 or default. Separate several with commas. Not with key. Needs GitLab 19.2 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read",
+          "type": "string"
+        },
         "project": {
           "description": "Project path such as gitlab-org/gitlab-foss. Separate several paths with commas.",
           "type": "string"
         },
         "repository": {
           "description": "GitLab repository path",
+          "type": "string"
+        },
+        "runner": {
+          "description": "Runner ID. Separate several with commas. Not with key. Needs GitLab 18.9 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read",
           "type": "string"
         },
         "user": {
@@ -327186,6 +328071,16 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "created_after": {
+          "description": "Only snippets created at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC",
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_before": {
+          "description": "Only snippets created at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC",
+          "format": "date-time",
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -327640,6 +328535,16 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "created_after": {
+          "description": "Only snippets created at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC",
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_before": {
+          "description": "Only snippets created at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC",
+          "format": "date-time",
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -329412,6 +330317,15 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "activity_filter": {
+          "description": "Which notes to list: all_notes (default), only_comments for what people wrote, or only_activity for the system notes GitLab writes",
+          "enum": [
+            "all_notes",
+            "only_comments",
+            "only_activity"
+          ],
+          "type": "string"
+        },
         "order_by": {
           "description": "Order by field (created_at, updated_at)",
           "enum": [
@@ -333608,6 +334522,10 @@
             "integer"
           ]
         },
+        "project_path": {
+          "description": "Full path of the project, such as my-group/my-project, in place of project_id: send one or the other. GitLab takes the namespace from it too when namespace_id is left out, and records the event with no project when it finds none at that path. GitLab reads it from 18.11, and an older instance ignores it",
+          "type": "string"
+        },
         "send_to_snowplow": {
           "description": "Whether to send event to Snowplow",
           "type": [
@@ -333685,6 +334603,10 @@
                   "null",
                   "integer"
                 ]
+              },
+              "project_path": {
+                "description": "Full path of the project, such as my-group/my-project, in place of project_id: send one or the other. GitLab takes the namespace from it too when namespace_id is left out, and records the event with no project when it finds none at that path. GitLab reads it from 18.11, and an older instance ignores it",
+                "type": "string"
               },
               "send_to_snowplow": {
                 "description": "Whether to send event to Snowplow",
@@ -337001,14 +337923,287 @@
   },
   {
     "name": "gitlab_update_settings",
-    "description": "Update GitLab application settings. Returns: the application settings object GitLab answered with. A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing. See also: gitlab_get_settings, gitlab_update_appearance.",
+    "description": "Update GitLab application settings, any of those GitLab 19.7 takes. Returns: the application settings object GitLab answered with, its credentials shown as REDACTED, and in unconfirmed_settings the ones of the patch it does not show as sent. An unknown name, or a value a setting does not take, is refused with what it takes and nothing is sent, so the patch is all or nothing. See also: gitlab_get_settings, gitlab_update_appearance.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "settings": {
           "additionalProperties": true,
-          "description": "Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing.",
-          "properties": {},
+          "description": "Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those.",
+          "properties": {
+            "admin_mode": {
+              "description": "Has administrators sign in again before administrative tasks. An access token then needs the admin_mode scope for them, so with a token that lacks it this route stops answering and cannot turn it off again.",
+              "type": "boolean"
+            },
+            "authn_data_retention_cleanup_enabled": {
+              "description": "Permanently deletes sign-in history older than one year, and OAuth tokens and grants revoked over a month ago, in the background. Deleted records do not come back.",
+              "type": "boolean"
+            },
+            "authorized_keys_enabled": {
+              "description": "Writes SSH keys to the authorized_keys file. Without it, unless OpenSSH reads keys with AuthorizedKeysCommand, a key added from then on does not work.",
+              "type": "boolean"
+            },
+            "auto_ban_user_on_excessive_projects_download": {
+              "description": "Bans every user who downloads more than max_number_of_repository_downloads projects that are not public in max_number_of_repository_downloads_within_time_period seconds, but administrators and the users in git_rate_limit_users_allowlist. Ultimate license.",
+              "type": "boolean"
+            },
+            "deactivate_dormant_users": {
+              "description": "Deactivates, every day, the users with no activity for deactivate_dormant_users_period days. The API and Git refuse them, their tokens included, until they sign in to the web interface. Ignored on GitLab.com.",
+              "type": "boolean"
+            },
+            "default_search_scope": {
+              "description": "Scope a search opens on when the user names none. issues is the old name of work_items, which GitLab keeps for the API.",
+              "enum": [
+                "system default",
+                "projects",
+                "groups",
+                "blobs",
+                "work_items",
+                "issues",
+                "merge_requests",
+                "wiki_blobs",
+                "commits",
+                "notes",
+                "milestones",
+                "users",
+                "snippet_titles"
+              ],
+              "type": "string"
+            },
+            "delete_inactive_projects": {
+              "description": "Deletes projects with no activity for inactive_projects_delete_after_months months, after a warning by email.",
+              "type": "boolean"
+            },
+            "delete_unconfirmed_users": {
+              "description": "Deletes users who have not confirmed their email unconfirmed_users_delete_after_days days after they signed up. GitLab refuses true while email_confirmation_setting is off. Premium license.",
+              "type": "boolean"
+            },
+            "deletion_adjourned_period": {
+              "description": "Days from marking a project or group for deletion to deleting it for good, from 1 to 90. A lower value also deletes the ones already marked for longer.",
+              "type": "integer"
+            },
+            "deny_all_requests_except_allowed": {
+              "description": "Blocks every outbound request of the instance except to the addresses in outbound_local_requests_whitelist. Webhooks, integrations and GitLab Duo stop working until their hosts are on it.",
+              "type": "boolean"
+            },
+            "disable_admin_oauth_scopes": {
+              "description": "Stops administrators from authorizing a non-trusted OAuth application that asks for API, repository, registry or administrator scopes, the one a client of this server signs in with included.",
+              "type": "boolean"
+            },
+            "disable_password_authentication_for_users_with_sso_identities": {
+              "description": "Refuses every user with an SSO identity their GitLab password and passkeys in the web interface, and the password for Git over HTTP(S) too, while access tokens keep working. They cannot sign in while the provider is down.",
+              "type": "boolean"
+            },
+            "disable_personal_access_tokens": {
+              "description": "Refuses every personal, project, group and impersonation access token of the instance, those of service accounts included, for the API and Git. The API cannot undo it with one: if this server uses any of them, it stops working at once. Premium license.",
+              "type": "boolean"
+            },
+            "disabled_oauth_sign_in_sources": {
+              "description": "OAuth providers nobody can sign in with. A user with no other way in is locked out.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "dsa_key_restriction": {
+              "description": "Smallest DSA SSH key accepted, in bits: 0 for any, -1 for none. Keys in use that fall short are refused too.",
+              "type": "integer"
+            },
+            "duo_auto_mode_availability": {
+              "description": "Whether an agent may run without asking for each tool: on or off by default, or off with no group able to turn it on. A change is written over the value of every group and project, except where a group locked its own. Premium license.",
+              "enum": [
+                "default_on",
+                "default_off",
+                "never_on"
+              ],
+              "type": "string"
+            },
+            "duo_availability": {
+              "description": "GitLab Duo for the whole instance: always_on and never_on lock it, default_on and default_off let groups choose. never_on also turns off its experiment and beta features. A change is written over the value of every group and project. Premium license.",
+              "enum": [
+                "always_on",
+                "default_on",
+                "default_off",
+                "never_on"
+              ],
+              "type": "string"
+            },
+            "duo_chat_expiration_column": {
+              "description": "What duo_chat_expiration_days counts from. Premium license.",
+              "enum": [
+                "last_updated_at",
+                "created_at"
+              ],
+              "type": "string"
+            },
+            "duo_code_review_default_level": {
+              "description": "Depth of a GitLab Duo code review when nobody chooses one. standard is saved as lite while duo_code_review_level_allowed is false. GitLab drops it unless GitLab Duo features, duo_foundational_flows_enabled and instance_level_ai_beta_features_enabled are on. A change is written over the value of every group and project. Premium license.",
+              "enum": [
+                "lite",
+                "standard"
+              ],
+              "type": "string"
+            },
+            "dynamic_client_registration_enabled": {
+              "description": "Lets OAuth clients such as MCP clients register themselves. False stops that and deletes, in the background, every OAuth application registered that way, which signs their users out.",
+              "type": "boolean"
+            },
+            "ecdsa_key_restriction": {
+              "description": "Smallest ECDSA SSH key accepted, in bits: 0 for any, -1 for none. Keys in use that fall short are refused too.",
+              "type": "integer"
+            },
+            "ecdsa_sk_key_restriction": {
+              "description": "Smallest ECDSA_SK SSH key accepted, in bits: 0 for any, -1 for none. Keys in use that fall short are refused too.",
+              "type": "integer"
+            },
+            "ed25519_key_restriction": {
+              "description": "Smallest ED25519 SSH key accepted, in bits: 0 for any, -1 for none. Keys in use that fall short are refused too.",
+              "type": "integer"
+            },
+            "ed25519_sk_key_restriction": {
+              "description": "Smallest ED25519_SK SSH key accepted, in bits: 0 for any, -1 for none. Keys in use that fall short are refused too.",
+              "type": "integer"
+            },
+            "elasticsearch_client_adapter": {
+              "description": "HTTP adapter of the Elasticsearch client. The default is typhoeus. Premium license.",
+              "enum": [
+                "typhoeus",
+                "net_http"
+              ],
+              "type": "string"
+            },
+            "elasticsearch_code_scope": {
+              "description": "Offers code in advanced search. False deletes all code from the index, which has to be built again after it is true once more. Premium license.",
+              "type": "boolean"
+            },
+            "email_confirmation_setting": {
+              "description": "When users confirm their email address: off, soft or hard. hard refuses the sign-in, the API and Git to every user who has not, their tokens included, and soft does from three days after they sign up.",
+              "type": "string"
+            },
+            "email_otp_enabled": {
+              "description": "Offers one-time passwords by email as a second factor. Git then refuses the password of a user the code is required of, while access tokens keep working. Needs require_email_verification_on_account_locked and working outbound email, since a user who depends on it cannot sign in while email does not arrive.",
+              "type": "boolean"
+            },
+            "enabled_git_access_protocol": {
+              "description": "Protocol Git works over: ssh, http, or all for both. ssh refuses every clone and push over HTTP(S) but those of CI/CD jobs, and http every one over SSH.",
+              "type": "string"
+            },
+            "enforce_ci_inbound_job_token_scope_enabled": {
+              "description": "Has every project refuse the CI/CD job tokens of the projects that are not on its allowlist, so jobs that reach another project can start to fail.",
+              "type": "boolean"
+            },
+            "enforce_email_subaddress_restrictions": {
+              "description": "Refuses a new or changed email that is the same address, subaddress aside, as a banned user's or as that of five accounts, and bans every active user who shares that address with a user being banned.",
+              "type": "boolean"
+            },
+            "enforce_granular_tokens": {
+              "description": "Lets users create only fine-grained personal access tokens from the date in granular_tokens_enforced_after, which has to be set, in this patch or before. The legacy tokens they have keep working, but cannot be rotated from then on.",
+              "type": "boolean"
+            },
+            "enforce_terms": {
+              "description": "Refuses the API and Git to every user, administrators included, until they accept the terms in a web browser. If the user of this server's token has not, it stops working at once and this route cannot undo it. True needs terms, in the patch or set before.",
+              "type": "boolean"
+            },
+            "external_authorization_service_enabled": {
+              "description": "Asks the service at external_authorization_service_url, when that is set, before it grants access to a project. While the service refuses or does not answer, only administrators, auditors and organization owners open one. Deploy tokens and deploy keys stop working, and allow_deploy_tokens_and_keys_with_external_authn keeps them only while that URL is empty. True needs external_authorization_service_default_label, in the patch or set before.",
+              "type": "boolean"
+            },
+            "granular_tokens_enforced_after": {
+              "description": "Date, as YYYY-MM-DD and today or later, from which enforce_granular_tokens applies. Today applies it at once.",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "inactive_resource_access_tokens_delete_after_days": {
+              "description": "Days after which a project or group access token that expired or was revoked is deleted with its bot user. A lower value also deletes the ones already past it.",
+              "type": "integer"
+            },
+            "maintenance_mode": {
+              "description": "Refuses every write to the instance, over the web, the API and Git, until it is false again. This route keeps answering. Premium license.",
+              "type": "boolean"
+            },
+            "max_personal_access_token_lifetime": {
+              "description": "Longest life of an access token, in days. Setting or lowering it revokes the tokens that expire later, the one this server uses included. Ultimate license.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "max_ssh_key_lifetime": {
+              "description": "Longest life of an SSH key, in days. Refuses every SSH key in use that has no expiry date, or a later one than this allows. Ultimate license.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "ml_experiment_tracking_run_retention_days": {
+              "description": "Days a model experiment run that no model version uses is kept, up to 36500, counted from its creation or its last update. It is then deleted for good, and GitLab documents the same for an experiment left with no runs. The first deletion comes no earlier than that many days after retention is turned on. 0, the default, keeps them all. It counts only while GitLab's ml_delete_expired_experiment_runs feature flag is on.",
+              "type": "integer"
+            },
+            "mldsa44_ed25519_key_restriction": {
+              "description": "Smallest MLDSA44_ED25519 SSH key accepted, in bits: 0 for any, -1 for none. Keys in use that fall short are refused too. GitLab refuses the setting in FIPS mode.",
+              "type": "integer"
+            },
+            "password_authentication_enabled_for_git": {
+              "description": "Accepts GitLab passwords for Git over HTTP(S). False breaks every clone and push that sends one, while access tokens keep working.",
+              "type": "boolean"
+            },
+            "password_authentication_enabled_for_web": {
+              "description": "Accepts GitLab passwords and passkeys in the web interface. False locks out everyone with no working SSO or LDAP sign-in, administrators included.",
+              "type": "boolean"
+            },
+            "require_admin_two_factor_authentication": {
+              "description": "Has every administrator set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over. Git then refuses their password too, while access tokens keep working.",
+              "type": "boolean"
+            },
+            "require_email_verification_on_account_locked": {
+              "description": "Locks a user who has no second factor and no single sign-on after a suspicious sign-in, until they enter a code sent by email. The API and Git refuse a locked user too, their tokens included. Needs working outbound email, since a user whose code does not arrive cannot sign in.",
+              "type": "boolean"
+            },
+            "require_two_factor_authentication": {
+              "description": "Has every user set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over. Git then refuses their password too, while access tokens keep working. True needs two_factor_grace_period in the patch.",
+              "type": "boolean"
+            },
+            "rsa_key_restriction": {
+              "description": "Smallest RSA SSH key accepted, in bits: 0 for any, -1 for none. Keys in use that fall short are refused too.",
+              "type": "integer"
+            },
+            "security_scan_stale_after_days": {
+              "description": "Days security scan data is kept, from 7 to 90, and then deleted for good. The default is 90, and 30 on GitLab.com. Premium license.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "sign_in_restrictions": {
+              "additionalProperties": false,
+              "description": "How users may sign in, with these members, each true or false: email_otp_enabled, disable_password_authentication_for_users_with_sso_identities, session_expire_from_init and root_moved_permanently_redirection, which do what the settings of those names do, and require_minimum_email_based_otp_for_users_with_passwords, which with email_otp_enabled requires that code of every user who signs in with a password, so Git refuses their password too. The object replaces the one there is, so a member left out goes back to its default.",
+              "properties": {},
+              "type": "object"
+            },
+            "signup_enabled": {
+              "description": "Lets anyone who reaches the instance create an account. False leaves that to administrators.",
+              "type": "boolean"
+            },
+            "tool_approval_for_session_availability": {
+              "description": "Whether a user may approve a tool for a whole agent session: on or off by default, or off with no group able to turn it on. Premium license.",
+              "enum": [
+                "default_on",
+                "default_off",
+                "never_on"
+              ],
+              "type": "string"
+            },
+            "two_factor_grace_period": {
+              "description": "Hours a user may put off the two-factor authentication the instance requires. 0 gives none.",
+              "type": "integer"
+            },
+            "unique_ips_limit_enabled": {
+              "description": "Once a user is seen on more than unique_ips_limit_per_user addresses in unique_ips_limit_time_window seconds, refuses them the web interface, the API and Git on every address, those already in use and this server's included, until enough of the addresses have sent nothing for that long.",
+              "type": "boolean"
+            }
+          },
           "type": "object"
         }
       },
@@ -337032,6 +338227,15 @@
         "settings": {
           "additionalProperties": true,
           "type": "object"
+        },
+        "unconfirmed_settings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "type": "object"
@@ -354999,6 +356203,12 @@
           ],
           "type": "string"
         },
+        "front_matter": {
+          "additionalProperties": true,
+          "description": "YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. GitLab shows its title as the page's title in place of the one the slug gives",
+          "properties": {},
+          "type": "object"
+        },
         "project_id": {
           "description": "Project ID or URL-encoded path",
           "type": [
@@ -356945,14 +358155,14 @@
       "additionalProperties": false,
       "properties": {
         "content": {
-          "description": "New content for the wiki page. Pass an empty string to empty the page. Omit the field to leave it untouched",
+          "description": "New content for the wiki page. Pass an empty string to empty the page. Sent with front_matter, an empty string keeps the body the page has. Omit the field to leave it untouched",
           "type": [
             "null",
             "string"
           ]
         },
         "format": {
-          "description": "Content format: markdown, rdoc, asciidoc, or org",
+          "description": "Content format: markdown, rdoc, asciidoc, or org. GitLab takes markdown when it is left out, so an update of an rdoc, asciidoc or org page that does not send its format converts the page to Markdown",
           "enum": [
             "markdown",
             "rdoc",
@@ -356960,6 +358170,12 @@
             "org"
           ],
           "type": "string"
+        },
+        "front_matter": {
+          "additionalProperties": true,
+          "description": "YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. It replaces the whole front matter the page has, so name every key to keep, and {} removes it. Send the page's own format with it when it is not markdown, or the page is converted. Omit the field and content to leave it untouched",
+          "properties": {},
+          "type": "object"
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",

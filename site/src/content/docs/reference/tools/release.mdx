@@ -82,17 +82,19 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Release: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#release))
 - **Behavior**: writes, not idempotent
 
-| Parameter     | Type             | Mandatory | Description                                                                                                          |
-| ------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| `project_id`  | `string/integer` | yes       | Project ID or URL-encoded path                                                                                       |
-| `tag_name`    | `string`         | yes       | Tag name associated with the release                                                                                 |
-| `assets`      | `object`         | no        | Asset links to attach to the release at creation time                                                                |
-| `description` | `string`         | no        | Release notes (Markdown supported)                                                                                   |
-| `milestones`  | `string[]`       | no        | Milestone titles to associate with the release                                                                       |
-| `name`        | `string`         | no        | Release title. Omit it to take the tag name. An empty string leaves the release with no title                        |
-| `ref`         | `string`         | no        | Branch or commit SHA to create tag from when tag_name does not exist. Include this when the prompt says ref/from ref |
-| `released_at` | `string`         | no        | Date of the release in ISO 8601 format                                                                               |
-| `tag_message` | `string`         | no        | Message to use for the annotated tag (creates annotated tag instead of lightweight)                                  |
+| Parameter                | Type             | Mandatory | Description                                                                                                                                                                                                                                                                                                                |
+| ------------------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`             | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                                                                                                                                                                                             |
+| `tag_name`               | `string`         | yes       | Tag name associated with the release                                                                                                                                                                                                                                                                                       |
+| `assets`                 | `object`         | no        | Asset links to attach to the release at creation time                                                                                                                                                                                                                                                                      |
+| `description`            | `string`         | no        | Release notes (Markdown supported)                                                                                                                                                                                                                                                                                         |
+| `legacy_catalog_publish` | `boolean`        | no        | For a project that is a CI/CD catalog resource, true publishes the release to the CI/CD catalog too on an instance that leaves that to the release job. GitLab marks it internal and plans to remove it, and by default it publishes such a release anyway, so leave it out unless the version is missing from the catalog |
+| `milestone_ids`          | `integer[]`      | no        | IDs of the milestones to associate with the release, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium                                   |
+| `milestones`             | `string[]`       | no        | Milestone titles to associate with the release                                                                                                                                                                                                                                                                             |
+| `name`                   | `string`         | no        | Release title. Omit it to take the tag name. An empty string leaves the release with no title                                                                                                                                                                                                                              |
+| `ref`                    | `string`         | no        | Branch or commit SHA to create tag from when tag_name does not exist. Include this when the prompt says ref/from ref                                                                                                                                                                                                       |
+| `released_at`            | `string`         | no        | Date of the release in ISO 8601 format                                                                                                                                                                                                                                                                                     |
+| `tag_message`            | `string`         | no        | Message to use for the annotated tag (creates annotated tag instead of lightweight)                                                                                                                                                                                                                                        |
 
 ### `release.delete`
 
@@ -137,10 +139,11 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Release: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#release))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type             | Mandatory | Description                    |
-| ------------ | ---------------- | --------- | ------------------------------ |
-| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path |
-| `tag_name`   | `string`         | yes       | Tag name of the release        |
+| Parameter                  | Type             | Mandatory | Description                                                               |
+| -------------------------- | ---------------- | --------- | ------------------------------------------------------------------------- |
+| `project_id`               | `string/integer` | yes       | Project ID or URL-encoded path                                            |
+| `tag_name`                 | `string`         | yes       | Tag name of the release                                                   |
+| `include_html_description` | `boolean`        | no        | Include the description_html field rendered from the Markdown description |
 
 ### `release.get_latest`
 
@@ -282,14 +285,16 @@ Also needs at least one of: `name`; `url`.
 - **Fine-grained token**: Release: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#release))
 - **Behavior**: read-only, idempotent
 
-| Parameter                  | Type                                   | Mandatory | Description                                                                                                           |
-| -------------------------- | -------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id`               | `string/integer`                       | yes       | Project ID or URL-encoded path                                                                                        |
-| `include_html_description` | `boolean`                              | no        | Include the description_html field rendered from the Markdown description                                             |
-| `order_by`                 | `string` (`released_at`, `created_at`) | no        | Order by field: released_at (default) or created_at                                                                   |
-| `page`                     | `integer`                              | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`                 | `integer`                              | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`                     | `string` (`asc`, `desc`)               | no        | Sort direction (asc, desc)                                                                                            |
+| Parameter                  | Type                                   | Mandatory | Description                                                                                                                                         |
+| -------------------------- | -------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`               | `string/integer`                       | yes       | Project ID or URL-encoded path                                                                                                                      |
+| `include_html_description` | `boolean`                              | no        | Include the description_html field rendered from the Markdown description                                                                           |
+| `order_by`                 | `string` (`released_at`, `created_at`) | no        | Order by field: released_at (default) or created_at                                                                                                 |
+| `page`                     | `integer`                              | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                               |
+| `per_page`                 | `integer`                              | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                               |
+| `sort`                     | `string` (`asc`, `desc`)               | no        | Sort direction (asc, desc)                                                                                                                          |
+| `updated_after`            | `string`                               | no        | Only releases updated at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC  |
+| `updated_before`           | `string`                               | no        | Only releases updated at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC |
 
 ### `release.update`
 
@@ -302,11 +307,12 @@ Also needs at least one of: `name`; `url`.
 - **Fine-grained token**: Release: Update at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#release))
 - **Behavior**: writes, idempotent
 
-| Parameter     | Type             | Mandatory | Description                                                                                                                 |
-| ------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `project_id`  | `string/integer` | yes       | Project ID or URL-encoded path                                                                                              |
-| `tag_name`    | `string`         | yes       | Tag name of the release                                                                                                     |
-| `description` | `string`         | no        | Updated release notes. Pass an empty string to remove them. Omit the field to leave them untouched                          |
-| `milestones`  | `string[]`       | no        | Milestone titles to associate with the release. Pass \[\] to detach every milestone. Omit the field to leave them untouched |
-| `name`        | `string`         | no        | New release title. Pass an empty string to remove it. Omit the field to leave it untouched                                  |
-| `released_at` | `string`         | no        | New release date in ISO 8601 format                                                                                         |
+| Parameter       | Type             | Mandatory | Description                                                                                                                                                                                                                                                                                                                                   |
+| --------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`    | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                                                                                                                                                                                                                |
+| `tag_name`      | `string`         | yes       | Tag name of the release                                                                                                                                                                                                                                                                                                                       |
+| `description`   | `string`         | no        | Updated release notes. Pass an empty string to remove them. Omit the field to leave them untouched                                                                                                                                                                                                                                            |
+| `milestone_ids` | `integer[]`      | no        | IDs of the milestones the release should have, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. They replace the ones it has, and \[\] detaches every one. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium |
+| `milestones`    | `string[]`       | no        | Milestone titles to associate with the release. Pass \[\] to detach every milestone. Omit the field to leave them untouched                                                                                                                                                                                                                   |
+| `name`          | `string`         | no        | New release title. Pass an empty string to remove it. Omit the field to leave it untouched                                                                                                                                                                                                                                                    |
+| `released_at`   | `string`         | no        | New release date in ISO 8601 format                                                                                                                                                                                                                                                                                                           |

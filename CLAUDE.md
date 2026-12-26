@@ -69,8 +69,8 @@
 | Completion argument names | 18                                                                                                           |
 | MCP Capabilities          | 4 (progress, elicitation, completions, resource subscriptions)                     |
 | MCP Icons                 | 52 icons (51 domain + brand mark), each a 3-entry `[]mcp.Icon`: one SVG (base64 data URI, `Sizes: ["any"]`, `currentColor`) plus light/dark 16×16 lossless WebP fallbacks (`Theme`-tagged, `cmd/gen_icon_webp`) for clients that reject SVG. The brand mark is the generated "fan-out" (`cmd/gen_brand` → `brandmark_gen.go`), original artwork replacing the former tanuki |
-| Source files (tools)      | 1061 non-test Go files under `internal/tools/`                                                               |
-| Test files (tools)        | 720 test files under `internal/tools/`                                                                       |
+| Source files (tools)      | 1068 non-test Go files under `internal/tools/`                                                               |
+| Test files (tools)        | 726 test files under `internal/tools/`                                                                       |
 | Go packages               | 365 in the module (`go list ./...`); 407 directories hold tracked `.go` files, the forty-two more being what `go list` leaves out: forty `testdata` fixture packages (the three stand-in programs, the model evaluation's stand-in server among them, the coverage audit's planted trees, the closed-server audit's planted module, the stand-in module the SDK route reader's tests read, the platform module the condition measurement's discovery lists and the four-package module its condition count reads, the escaping audit's two catalog fixtures and the person-facing text gate's two planted modules), and `test/e2e/modeleval/internal/provider` and `test/e2e/internal/dockerrun`, whose every file sits behind a build tag. 206 under `internal/tools/...` (the root package plus 205 sub-packages) |
 
 ### Orbit live tests
@@ -249,6 +249,8 @@ See the [output format reference](https://docs.jmrp.io/gitlab-mcp-server/referen
 **No tool any surface registers carries a combinator or a conditional at the root of its input schema** (`allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else`): the Anthropic Messages API refuses a request whose tool list holds one such tool, so a client that passes the schemas it lists to that API as they are has every request carrying it refused. A rule such as `toolutil.SchemaAnyOfRequired` or `SchemaOneOfRequired` stays catalog data, which find, `gitlab://tools` and the tool reference read, and the handler enforces it before it sends anything, in words that name the parameters, which `TestEveryRootAlternative_IsRefusedByTheHandlerBeforeAnyRequest` holds every such action to. The individual projection drops the root keywords and the meta `compact` and `full` modes serve each action's params under `$defs`; `TestCreateServer_ServedInputSchemas_CarryNoRootCombinator` and `make check-surface-quality` (`input-schema-root`) gate it. See [Served Input Schemas](docs/development/tool-surfaces-and-action-core.md#served-input-schemas).
 
 **Every `enum` a served input schema carries is a list of non-empty strings**, since Gemini refuses a whole request for an integer, `null` or `""` member: the catalog keeps any other enum, the served copy states its values in the description, and `guardUnservableEnums` (wired by `NewActionSpec`) refuses a value outside it before the handler runs, on every surface; a "remove" value moves to a flag such as `clear_health_status`. `TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest`, `TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums` and `make check-surface-quality` (`input-schema-enum`) gate it. See [Served enums](docs/development/tool-surfaces-and-action-core.md#served-enums).
+
+**Every array a served input schema carries has an `items` object**, the meta `compact` mode aside, which a schema written by hand has to state; `make check-surface-quality` (`input-schema-array`) gates it. See [Served arrays](docs/development/tool-surfaces-and-action-core.md#served-arrays).
 
 ### Tool naming convention
 
@@ -734,7 +736,7 @@ go test ./internal/prompts/ -count=1 -v                    # Prompts
 
 ### Running E2E tests
 
-The suite drives the **real `cmd/server` binary** over stdio against a real GitLab, so a tool call crosses a process boundary and then the network; read `test/e2e/README.md` before changing any of it. **The package decides the runtime, not a build tag**: `test/e2e/gitlab/common` for what any instance serves (208 test files), `ce` for what only an unlicensed one does (8), `ee` for Premium and Ultimate (80), all three compiled together under the one `e2e` tag. Every target stages the binary first, so none of them is a bare `go test`:
+The suite drives the **real `cmd/server` binary** over stdio against a real GitLab, so a tool call crosses a process boundary and then the network; read `test/e2e/README.md` before changing any of it. **The package decides the runtime, not a build tag**: `test/e2e/gitlab/common` for what any instance serves (208 test files), `ce` for what only an unlicensed one does (8), `ee` for Premium and Ultimate (81), all three compiled together under the one `e2e` tag. Every target stages the binary first, so none of them is a bare `go test`:
 
 ```bash
 make test-e2e        # self-hosted, from .env (GITLAB_URL, GITLAB_TOKEN); a package the instance cannot serve skips

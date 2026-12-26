@@ -6,6 +6,8 @@ package settings
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -77,17 +79,67 @@ type settingRow struct {
 	code  bool
 }
 
-// FormatGetMarkdown renders the application settings as a card.
+// FormatGetMarkdown renders the application settings as a card, or the ones a
+// read named, with what each does.
 func FormatGetMarkdown(out GetOutput) *mcp.CallToolResult {
-	return toolutil.ToolResultWithMarkdown(formatSettingsCard("Application Settings", out.Settings,
-		toolutil.HintAction(actionUpdate, "change one of these settings")))
+	hint := toolutil.HintAction(actionUpdate, "change one of these settings")
+	if out.About != nil {
+		return toolutil.ToolResultWithMarkdown(formatNamedSettingsCard(out, hint))
+	}
+	return toolutil.ToolResultWithMarkdown(formatSettingsCard("Application Settings", out.Settings, "", hint))
 }
 
 // FormatUpdateMarkdown renders the settings an update returned as the same
-// card: an update answers with the object, so it is a card like the read.
+// card: an update answers with the object, so it is a card like the read. The
+// settings GitLab's answer does not confirm open it, since the rest of the
+// card reads as a patch applied in full.
 func FormatUpdateMarkdown(out UpdateOutput) *mcp.CallToolResult {
 	return toolutil.ToolResultWithMarkdown(formatSettingsCard("Application Settings Updated", out.Settings,
-		toolutil.HintAction(actionGet, "read the settings back")))
+		unconfirmedNote(out.Unconfirmed), toolutil.HintAction(actionGet, "read the settings back")))
+}
+
+// unconfirmedNote says which settings of a patch GitLab's answer does not show
+// as sent, and why that can be, or nothing when it shows them all.
+func unconfirmedNote(unconfirmed []string) string {
+	if len(unconfirmed) == 0 {
+		return ""
+	}
+	return "GitLab's answer does not show these settings as sent: " + strings.Join(unconfirmed, ", ") +
+		". It drops without an error a setting its license or edition does not carry, and does not send every setting back."
+}
+
+// formatNamedSettingsCard renders the settings a read named, each with its
+// value, one with nothing in it included since it was asked for, then what the
+// server knows of them, and the ones it knows nothing of.
+func formatNamedSettingsCard(out GetOutput, hint string) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Application Settings")
+	if len(out.Settings) > 0 {
+		values := c.Section("Values")
+		for _, key := range slices.Sorted(maps.Keys(out.Settings)) {
+			row, set := renderSetting(key, out.Settings[key])
+			switch {
+			case !set:
+				values.Field(key, "not set")
+			case row.code:
+				values.Code(row.key, row.value)
+			default:
+				values.Field(row.key, row.value)
+			}
+		}
+	}
+	if len(out.About) > 0 {
+		does := c.Section("What they do")
+		for _, key := range slices.Sorted(maps.Keys(out.About)) {
+			does.Field(key, out.About[key])
+		}
+	}
+	if len(out.Undescribed) > 0 {
+		c.Note("This server has no description of these: " + namedSettings(out.Undescribed) +
+			". GitLab's documentation of the application settings API says what they do.")
+	}
+	c.End(hint)
+	return b.String()
 }
 
 // formatSettingsCard renders one settings object as a card: a section per
@@ -96,9 +148,14 @@ func FormatUpdateMarkdown(out UpdateOutput) *mcp.CallToolResult {
 //
 // A category whose keys GitLab did not send opens no section, since a heading
 // with nothing under it says the instance has no such settings.
-func formatSettingsCard(title string, values map[string]any, hints ...string) string {
+//
+// notice, when there is one, comes before the settings.
+func formatSettingsCard(title string, values map[string]any, notice string, hints ...string) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, title)
+	if notice != "" {
+		c.Note(notice)
+	}
 	shown := 0
 	for _, category := range settingCategories {
 		rows := settingRows(category.keys, values)

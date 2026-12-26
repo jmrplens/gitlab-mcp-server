@@ -58,8 +58,10 @@ type settingSpec struct {
 	// list.
 	values  []string
 	numbers []int
-	// nullable is set where GitLab reads null as "not set".
+	// nullable is set where GitLab reads null as "not set", and resets where
+	// what it then has is the default, which is what it answers with.
 	nullable bool
+	resets   bool
 	about    string
 }
 
@@ -92,6 +94,16 @@ func limit(counted string, byDefault int) settingSpec {
 	return whole(fmt.Sprintf("Maximum number of %s. 0 turns the limit off; the default is %d.", counted, byDefault))
 }
 
+// smallestKey describes the restriction on one type of SSH key, followed by
+// what is said of that type alone. GitLab validates the key again on every use
+// (Gitlab::GitAccess#check_valid_actor!), so the restriction reaches the ones
+// already added.
+func smallestKey(keyType string, more ...string) settingSpec {
+	return whole(strings.Join(append([]string{
+		"Smallest " + keyType + " SSH key accepted, in bits: 0 for any, -1 for none. Keys in use that fall short are refused too.",
+	}, more...), " "))
+}
+
 // premium marks a setting that needs a Premium license.
 func (s settingSpec) premium() settingSpec { s.tier = tierPremium; return s }
 
@@ -100,6 +112,14 @@ func (s settingSpec) ultimate() settingSpec { s.tier = tierUltimate; return s }
 
 // orNull marks a setting GitLab lets null clear.
 func (s settingSpec) orNull() settingSpec { s.nullable = true; return s }
+
+// orNullForDefault marks a setting null puts back to its default: its reader
+// in the ApplicationSetting model answers the default for a null, and
+// jsonb_accessor stores what the reader answers.
+func (s settingSpec) orNullForDefault() settingSpec {
+	s.nullable, s.resets = true, true
+	return s
+}
 
 // oneOf holds a setting that takes a whole number to numbers.
 func (s settingSpec) oneOf(numbers ...int) settingSpec { s.numbers = numbers; return s }
@@ -137,6 +157,14 @@ func (s settingSpec) overwritesUnlocked(holders string) settingSpec {
 	return s.overwrites(holders + ", except where a group locked its own")
 }
 
+// behindEither says which of two feature flags of GitLab's makes the setting
+// count, for a setting read in two places with a flag of its own in each.
+func (s settingSpec) behindEither(featureFlag, where, otherFlag, otherWhere string) settingSpec {
+	s.about += " It counts " + where + " only while GitLab's " + featureFlag + " feature flag is on, and " +
+		otherWhere + " only while " + otherFlag + " is."
+	return s
+}
+
 // onGitLabCom says the setting works on GitLab.com alone.
 func (s settingSpec) onGitLabCom() settingSpec {
 	s.about += " GitLab.com only."
@@ -152,19 +180,26 @@ func (s settingSpec) takes() string {
 	case len(s.numbers) > 0:
 		takes = "one of " + strings.Join(strings.Fields(strings.Trim(fmt.Sprint(s.numbers), "[]")), ", ")
 	}
-	if s.nullable {
+	switch {
+	case s.resets:
+		takes += ", or null for the default"
+	case s.nullable:
 		takes += ", or null to clear it"
 	}
 	return takes
 }
 
+// does is what the setting does, and the license it needs.
+func (s settingSpec) does() string {
+	if s.tier == "" {
+		return s.about
+	}
+	return s.about + " " + s.tier + " license."
+}
+
 // describe is everything the server knows about the setting in one line.
 func (s settingSpec) describe() string {
-	line := "Takes " + s.takes() + ". " + s.about
-	if s.tier != "" {
-		line += " " + s.tier + " license."
-	}
-	return line
+	return "Takes " + s.takes() + ". " + s.does()
 }
 
 // accepts reports whether value, as encoding/json decodes one into an any, is
@@ -236,6 +271,10 @@ var renamedSettings = map[string]string{
 // unmodeledSettings are the settings of [unmodeledSettingParams], each with
 // what it takes and does. TestUnmodeledSettings_AreTheSettingsTheRequestCarries
 // holds the two to the same names.
+//
+// GitLab also saves a null ci_job_telemetry_sampling_rate, and then fails on
+// it: Ci::Build compares the rate with 0.0 as a job changes state. That
+// setting is therefore not one null clears.
 var unmodeledSettings = map[string]settingSpec{
 	"active_context_pause_indexing":                              flag("Pauses the indexing that feeds GitLab Duo's semantic code search.").premium(),
 	"ai_audit_events_storage_enabled":                            flag("Stores AI audit events for every group and project, and changes the setting in all of them. Turning it on or off also sets the AI Governance settings that are not locked.").premium(),
@@ -296,8 +335,8 @@ var unmodeledSettings = map[string]settingSpec{
 	"deactivation_email_additional_text":                         text("Text added to the email a user gets when their account is deactivated, which is sent only while user_deactivation_emails_enabled is on.").orNull(),
 	"default_dark_syntax_highlighting_theme":                     whole("ID of the syntax highlighting theme new and signed-out users see in dark mode. The default is 2."),
 	"default_remove_source_branch_after_merge":                   flag("Selects Delete source branch by default in new projects."),
-	"default_search_scope": text("Scope a search opens on when the user names none.", "system default", "projects", "groups", "blobs", "work_items",
-		"merge_requests", "wiki_blobs", "commits", "notes", "milestones", "users", "snippet_titles"),
+	"default_search_scope": text("Scope a search opens on when the user names none. issues is the old name of work_items, which GitLab keeps for the API.",
+		"system default", "projects", "groups", "blobs", "work_items", "issues", "merge_requests", "wiki_blobs", "commits", "notes", "milestones", "users", "snippet_titles"),
 	"delay_user_account_self_deletion":                     flag("Waits seven days before deleting an account whose user asked to delete it, when that user has commented or has created an issue or a merge request. Any other account is deleted at once."),
 	"delete_merged_branches_limit":                         limit("requests a minute per user to delete every merged branch", 0).behind("delete_merged_branches_rate_limit"),
 	"deny_all_requests_except_allowed":                     flag("Blocks every outbound request of the instance except to the addresses in outbound_local_requests_whitelist. Webhooks, integrations and GitLab Duo stop working until their hosts are on it."),
@@ -353,12 +392,12 @@ var unmodeledSettings = map[string]settingSpec{
 	"elasticsearch_client_adapter":                 text("HTTP adapter of the Elasticsearch client. The default is typhoeus.", "typhoeus", "net_http").premium(),
 	"elasticsearch_code_scope":                     flag("Offers code in advanced search. False deletes all code from the index, which has to be built again after it is true once more.").premium(),
 	"elasticsearch_indexing_timeout_minutes":       whole("Minutes one advanced search indexing job may take. The default is 30.").premium(),
-	"email_otp_enabled":                            flag("Offers one-time passwords by email as a second factor. Needs require_email_verification_on_account_locked and working outbound email, since a user who depends on it cannot sign in while email does not arrive."),
+	"email_otp_enabled":                            flag("Offers one-time passwords by email as a second factor. Git then refuses the password of a user the code is required of, while access tokens keep working. Needs require_email_verification_on_account_locked and working outbound email, since a user who depends on it cannot sign in while email does not arrive."),
 	"enable_language_server_restrictions":          flag("Refuses GitLab Language Server clients older than minimum_language_server_version. It counts only on GitLab Dedicated, or while GitLab's enforce_language_server_version feature flag is on."),
 	"enabled_expanded_logging":                     flag("Logs in full what users send to GitLab Duo models and what the models answer, self-hosted or not, and the calls made to GitLab's own MCP server.").premium(),
 	"enforce_email_subaddress_restrictions":        flag("Refuses a new or changed email that is the same address, subaddress aside, as a banned user's or as that of five accounts, and bans every active user who shares that address with a user being banned."),
-	"enforce_granular_tokens": flag("Lets users create only fine-grained personal access tokens from the date in granular_tokens_enforced_after, which the patch needs. " +
-		"The legacy tokens they have keep working."),
+	"enforce_granular_tokens": flag("Lets users create only fine-grained personal access tokens from the date in granular_tokens_enforced_after, which has to be set, in this patch or before. " +
+		"The legacy tokens they have keep working, but cannot be rotated from then on."),
 	"enforce_pipl_compliance":                                           flag("Enforces China's data protection law, the PIPL: emails the users GitLab counts as subject to it that their access will end, and lets administrators block and then delete them.").onGitLabCom(),
 	"environment_delete_rows_limit_per_user":                            limit("deployment, job and merge request link rows a minute each user can delete with environments", 20000).behind("rate_limit_environment_delete_rows"),
 	"epic_move_list_limit":                                              limit("epic board moves a minute per user", 200).behind("epic_move_list_rate_limit").premium(),
@@ -381,10 +420,10 @@ var unmodeledSettings = map[string]settingSpec{
 	"global_search_users_enabled":                                       flag("Offers users in global search."),
 	"global_search_wiki_enabled":                                        flag("Offers wikis in global search.").premium(),
 	"global_search_work_items_enabled":                                  flag("Offers issues, epics and other work items in global search."),
-	"granular_tokens_enforced_after":                                    text("Date, as YYYY-MM-DD and later than today, from which enforce_granular_tokens applies.").orNull(),
+	"granular_tokens_enforced_after":                                    text("Date, as YYYY-MM-DD and today or later, from which enforce_granular_tokens applies. Today applies it at once.").orNull(),
 	"graphql_participant_fields_request_limit":                          limit("GraphQL requests a minute per user, or per address signed out, that resolve participants or subscribed over 20 times", 100).behind("graphql_participant_fields_rate_limit"),
 	"hand_raise_lead_create_limit":                                      limit("sales contact requests an hour per user", 10).onGitLabCom(),
-	"helm_max_packages_count":                                           whole("Helm packages a channel's index lists, at least 1. The default is 1000.").orNull(),
+	"helm_max_packages_count":                                           whole("Helm packages a channel's index lists, at least 1. The default is 1000."),
 	"iframe_rendering_allowlist":                                        texts("IDs of the embed providers whose content users can embed, such as youtube, figma or miro."),
 	"iframe_rendering_allowlist_raw":                                    text("The same list as iframe_rendering_allowlist in one text, an ID per line or separated by commas."),
 	"iframe_rendering_enabled":                                          flag("Renders embedded content of the providers in iframe_rendering_allowlist."),
@@ -440,7 +479,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"merge_train_removal_limit_per_user":                                limit("merge requests a minute each user can take off merge trains", 30).behind("rate_limit_merge_train_removal").premium(),
 	"minimum_language_server_version":                                   text("Oldest GitLab Language Server version accepted while enable_language_server_restrictions is on, as 1.2.3. It counts only on GitLab Dedicated, or while GitLab's enforce_language_server_version feature flag is on."),
 	"ml_experiment_tracking_run_retention_days":                         whole("Days a model experiment run that no model version uses is kept, up to 36500, counted from its creation or its last update. It is then deleted for good, and GitLab documents the same for an experiment left with no runs. The first deletion comes no earlier than that many days after retention is turned on. 0, the default, keeps them all.").behind("ml_delete_expired_experiment_runs"),
-	"mldsa44_ed25519_key_restriction":                                   whole("Smallest MLDSA44_ED25519 SSH key accepted, in bits: 0 for any, -1 for none. GitLab refuses the setting in FIPS mode.").oneOf(0, 512, -1),
+	"mldsa44_ed25519_key_restriction":                                   smallestKey("MLDSA44_ED25519", "GitLab refuses the setting in FIPS mode.").oneOf(0, 512, -1),
 	"model_prompt_cache_enabled":                                        flag("Lets GitLab Duo's model providers cache prompts.").premium(),
 	"namespace_aggregation_schedule_lease_duration_in_seconds":          whole("Seconds between two refreshes of a namespace's storage statistics. The default is 300."),
 	"oauth_access_token_expires_in":                                     whole("Seconds a new OAuth access token lives, from 300 to 7200. The default is 7200, and tokens already issued keep their own.").orNull(),
@@ -476,27 +515,27 @@ var unmodeledSettings = map[string]settingSpec{
 	"repository_read_request_limit":                                     limit("repository read requests a minute per user", 0).behind("enforce_repository_read_rate_limit"),
 	"repository_read_request_limit_unauthenticated":                     limit("repository read requests a minute per address signed out", 0).behind("enforce_repository_read_rate_limit"),
 	"repository_read_request_limit_unauthenticated_per_namespace":       limit("signed-out repository read requests a minute per top-level namespace", 0).behind("enforce_repository_read_rate_limit"),
-	"require_email_verification_on_account_locked":                      flag("Asks a user who has no second factor and no single sign-on for a code sent by email after a suspicious sign-in. Needs working outbound email, since a user asked for a code that does not arrive cannot sign in."),
+	"require_email_verification_on_account_locked":                      flag("Locks a user who has no second factor and no single sign-on after a suspicious sign-in, until they enter a code sent by email. The API and Git refuse a locked user too, their tokens included. Needs working outbound email, since a user whose code does not arrive cannot sign in."),
 	"require_sha_for_merge":                                             flag("Refuses an API merge that does not name the head commit in sha, unless its group says otherwise. GitLab turns it off in every group created from then on, unless lock_require_sha_for_merge is on."),
 	"resource_access_token_notify_inherited":                            flag("Sends the expiry warning of a group or project access token to inherited members as well as direct ones, unless its group says otherwise."),
 	"resource_usage_limits":                                             object("Limits Sidekiq workers are held to, as a rules list. The object replaces the one there is.").behind("enable_sidekiq_resource_usage_tracking", "sidekiq_throttling_middleware").onGitLabCom(),
 	"root_moved_permanently_redirection":                                flag("Answers the root address with 301 instead of 302 to a visitor who is not signed in, for crawlers to index the page it redirects to."),
 	"rubygems_package_requests_forwarding":                              flag("Meant to forward a request for a gem the package registry does not have to rubygems.org.").doesNothing().premium(),
 	"scan_execution_policies_per_configuration_limit":                   whole("Scan execution policies one security policy project may enable, from 0 to 20, unless its top-level group has a limit of its own. The default is 5.").ultimate(),
-	"scanned_resources_artifacts_count_limit":                           limit("DAST and API fuzzing artifacts read for a pipeline's scanned resources", 0).behind("scanned_resources_csv_limits").ultimate(),
-	"scanned_resources_artifacts_size_limit_megabytes":                  limit("megabytes of DAST and API fuzzing artifacts read for a pipeline's scanned resources", 0).behind("scanned_resources_csv_limits").ultimate(),
+	"scanned_resources_artifacts_count_limit":                           limit("DAST and API fuzzing artifacts read for a pipeline's scanned resources", 0).behindEither("scanned_resources_csv_limits", "for the CSV", "scanned_resources_graphql_limits", "for the GraphQL fields").ultimate(),
+	"scanned_resources_artifacts_size_limit_megabytes":                  limit("megabytes of DAST and API fuzzing artifacts read for a pipeline's scanned resources", 0).behindEither("scanned_resources_csv_limits", "for the CSV", "scanned_resources_graphql_limits", "for the GraphQL fields").ultimate(),
 	"scanned_resources_csv_download_limit":                              limit("scanned resources CSV downloads a minute per user", 0).behind("scanned_resources_csv_limits").ultimate(),
 	"scanned_resources_pipelines_query_limit":                           limit("pipelines a minute per user whose scanned resources are queried", 0).behind("scanned_resources_graphql_limits").ultimate(),
 	"seat_usage_export_limit":                                           limit("seat usage exports an hour per user and top-level group", 10).behind("enforce_billed_users_scan_rate_limits"),
 	"secret_detection_service_auth_token":                               text("Token the instance signs in to the secret detection service with. A credential.").behind("use_secret_detection_service").onGitLabCom().ultimate().orNull(),
 	"secret_detection_service_url":                                      text("Address of the secret detection service. An empty text leaves the detection to the instance itself.").behind("use_secret_detection_service").onGitLabCom().ultimate(),
-	"security_mr_report_cache_lifetime_minutes":                         whole("Minutes the security reports of a merge request are cached, from 10 to 60. The default is 10.").premium(),
-	"security_scan_stale_after_days":                                    whole("Days security scan data is kept, from 7 to 90, and then deleted for good.").premium(),
+	"security_mr_report_cache_lifetime_minutes":                         whole("Minutes the security reports of a merge request are cached, from 10 to 60. The default is 10.").premium().orNullForDefault(),
+	"security_scan_stale_after_days":                                    whole("Days security scan data is kept, from 7 to 90, and then deleted for good. The default is 90, and 30 on GitLab.com.").premium().orNullForDefault(),
 	"sentry_clientside_traces_sample_rate":                              number("Share of browser traces sent to Sentry, from 0 to 1, while sentry_enabled is on. The default is 0."),
 	"show_migrate_from_jenkins_banner":                                  flag("Meant to show a banner on merge requests of projects with Jenkins pipelines that suggests moving to GitLab CI/CD.").doesNothing(),
 	"sidekiq_timezone_override":                                         text("IANA time zone, such as America/Chicago, of every scheduled Sidekiq job. An empty text uses the one of the instance.").orNull(),
-	"sign_in_restrictions": object("How users may sign in, with these members, each true or false: disable_password_authentication_for_users_with_sso_identities, which leaves a user with an SSO identity no way in while the provider is down; " +
-		"require_minimum_email_based_otp_for_users_with_passwords; email_otp_enabled; session_expire_from_init; root_moved_permanently_redirection. The object replaces the one there is, so a member left out goes back to its default."),
+	"sign_in_restrictions": object("How users may sign in, with these members, each true or false: email_otp_enabled, disable_password_authentication_for_users_with_sso_identities, session_expire_from_init and root_moved_permanently_redirection, " +
+		"which do what the settings of those names do, and require_minimum_email_based_otp_for_users_with_passwords, which with email_otp_enabled requires that code of every user who signs in with a password, so Git refuses their password too. The object replaces the one there is, so a member left out goes back to its default."),
 	"subscription_usage_per_day_limit":                     limit("subscription and trial usage queries a day per user", 40000).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
 	"subscription_usage_per_hour_limit":                    limit("subscription and trial usage queries an hour per user", 10000).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
 	"subscription_usage_per_minute_limit":                  limit("subscription and trial usage queries a minute per user", 300).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
