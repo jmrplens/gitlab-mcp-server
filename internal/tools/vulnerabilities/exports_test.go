@@ -444,6 +444,7 @@ func TestFormatExportMarkdown(t *testing.T) {
 	}{
 		{"finished", FormatExportMarkdown(ExportOutput{ID: 5, Status: "finished", GroupID: &group, Download: "d"}), actionVulnExportDownload},
 		{"group", FormatExportMarkdown(ExportOutput{ID: 5, Status: "finished", GroupID: &group}), "Group ID"},
+		{"project", FormatExportMarkdown(ExportOutput{ID: 5, Status: "finished", ProjectID: new(int64(42))}), "**Project ID**: 42"},
 		{"running", FormatExportMarkdown(ExportOutput{ID: 5, Status: "running"}), actionVulnExportGet},
 		{"failed", FormatExportMarkdown(ExportOutput{ID: 5, Status: "failed"}), "create another one"},
 		{"archive", FormatArchiveExportMarkdown(ArchiveExportOutput{ID: 6, Status: "created", ProjectID: 42}), actionVulnArchiveExportGet},

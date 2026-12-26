@@ -22,6 +22,99 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestRESTRequests_NotBuilt_AreReported verifies that each action over REST
+// whose request the package builds itself reports one that could not be built,
+// and asks GitLab for nothing after it.
+func TestRESTRequests_NotBuilt_AreReported(t *testing.T) {
+	for _, tt := range []struct {
+		name, method, path string
+		call               func(context.Context, *gitlabclient.Client) error
+	}{
+		{"export", http.MethodGet, "/api/v4/security/vulnerability_exports/5", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetExport(ctx, c, ExportGetInput{ExportID: 5})
+			return err
+		}},
+		{"archive export", http.MethodGet, "/api/v4/security/vulnerability_archive_exports/5", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetArchiveExport(ctx, c, ExportGetInput{ExportID: 5})
+			return err
+		}},
+		{"export file", http.MethodGet, "/api/v4/security/vulnerability_exports/5/download", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DownloadExport(ctx, c, ExportGetInput{ExportID: 5})
+			return err
+		}},
+		{"detection result", http.MethodPost, "/api/v4/vulnerabilities/7/flags/ai_detection", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := UpdateAIDetection(ctx, c, AIDetectionUpdateInput{VulnerabilityID: "7", ConfidenceScore: new(int64(50)), Description: "d"})
+			return err
+		}},
+		{"issue links", http.MethodGet, "/api/v4/vulnerabilities/7/issue_links", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListIssueLinks(ctx, c, IssueLinkListInput{VulnerabilityID: "7"})
+			return err
+		}},
+		{"new issue link", http.MethodPost, "/api/v4/vulnerabilities/7/issue_links", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateIssueLink(ctx, c, IssueLinkCreateInput{VulnerabilityID: "7", TargetIssueIID: 3})
+			return err
+		}},
+		{"deleted issue link", http.MethodDelete, "/api/v4/vulnerabilities/7/issue_links/9", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DeleteIssueLink(ctx, c, IssueLinkDeleteInput{VulnerabilityID: "7", IssueLinkID: 9})
+			return err
+		}},
+		{"notes", http.MethodGet, "/api/v4/projects/42/vulnerabilities/7/notes", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListNotes(ctx, c, NoteListInput{ProjectID: "42", VulnerabilityID: "7"})
+			return err
+		}},
+		{"note", http.MethodGet, "/api/v4/projects/42/vulnerabilities/7/notes/1", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetNote(ctx, c, NoteGetInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1})
+			return err
+		}},
+		{"deleted note", http.MethodDelete, "/api/v4/projects/42/vulnerabilities/7/notes/1", func(ctx context.Context, c *gitlabclient.Client) error {
+			return DeleteNote(ctx, c, NoteDeleteInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1})
+		}},
+		{"occurrences", http.MethodGet, "/api/v4/occurrences/vulnerabilities", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListOccurrenceVulnerabilities(ctx, c, OccurrenceVulnerabilityListInput{OccurrenceID: 5})
+			return err
+		}},
+		{"scan", http.MethodPost, "/api/v4/projects/42/security_scans/sast/scan", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ScanSAST(ctx, c, SASTScanInput{ProjectID: "42", FilePath: "a.go", Content: "package a"})
+			return err
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.method, tt.path)
+		})
+	}
+}
+
+// TestRESTReads_AnAnswerTheCaptureCannotHold_IsAnError verifies that an answer
+// client-go decodes and the package's own reading of it does not is refused,
+// naming the key, rather than published without what that key says.
+func TestRESTReads_AnAnswerTheCaptureCannotHold_IsAnError(t *testing.T) {
+	for _, tt := range []struct {
+		name, answer, want string
+		call               func(context.Context, *gitlabclient.Client) error
+	}{
+		{"created vulnerability", `{"id":42,"confirmed_by_id":"alice"}`, "confirmed_by_id", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateFromFinding(ctx, c, CreateFromFindingInput{ProjectID: "42", FindingID: 3})
+			return err
+		}},
+		{"notes", `[{"id":1,"imported":"yes"}]`, "imported", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListNotes(ctx, c, NoteListInput{ProjectID: "42", VulnerabilityID: "7"})
+			return err
+		}},
+		{"note", `{"id":1,"imported":"yes"}`, "imported", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetNote(ctx, c, NoteGetInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1})
+			return err
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client, _ := countingClient(t, http.StatusOK, tt.answer)
+			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one naming %s", err, tt.want)
+			}
+		})
+	}
+}
+
 // Sample GraphQL response payloads.
 
 const sampleVulnNode = `{

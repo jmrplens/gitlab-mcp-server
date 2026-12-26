@@ -9246,6 +9246,79 @@ func TestMergeRequest_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
 	})
 }
 
+// TestRequestsOfItsOwn_NotBuilt_AreReported verifies that each action whose
+// request the package builds itself reports one that could not be built, and
+// asks GitLab for nothing after it.
+func TestRequestsOfItsOwn_NotBuilt_AreReported(t *testing.T) {
+	for _, tt := range []struct {
+		name, method, path string
+		call               func(context.Context, *gitlabclient.Client) error
+	}{
+		{"blockees", http.MethodGet, blockeesPath, func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListBlockees(ctx, c, BlockeesInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+		{"dependency", http.MethodGet, dependencyPath, func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetDependency(ctx, c, GetDependencyInput{ProjectID: "42", MRIID: 7, BlockID: 5})
+			return err
+		}},
+		{"CI configuration", http.MethodPost, "/api/v4/projects/42/create_ci_config", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateCIConfig(ctx, c, CreateCIConfigInput{ProjectID: "42"})
+			return err
+		}},
+		{"code review analytics", http.MethodGet, "/api/v4/analytics/code_review", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CodeReviewAnalytics(ctx, c, CodeReviewAnalyticsInput{ProjectID: 42})
+			return err
+		}},
+		{"merge ref", http.MethodGet, "/api/v4/projects/42/merge_requests/7/merge_ref", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := MergeRef(ctx, c, MergeRefInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.method, tt.path)
+		})
+	}
+}
+
+// TestReads_AnAnswerTheCaptureCannotHold_IsAnError verifies that a read whose
+// answer client-go decodes and the package's own reading of it does not is
+// refused, naming the key, rather than published without what that key says.
+func TestReads_AnAnswerTheCaptureCannotHold_IsAnError(t *testing.T) {
+	const blocked = `{"id":5,"blocking_merge_request":{"iid":7},"blocked_merge_request":"not a merge request"}`
+	for _, tt := range []struct {
+		name, answer, want string
+		call               func(context.Context, *gitlabclient.Client) error
+	}{
+		{"blockees", `[` + blocked + `]`, "blocked_merge_request", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListBlockees(ctx, c, BlockeesInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+		{"dependency", blocked, "blocked_merge_request", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetDependency(ctx, c, GetDependencyInput{ProjectID: "42", MRIID: 7, BlockID: 5})
+			return err
+		}},
+		{"legacy changes, the merge request", `{"iid":7,"title_html":5}`, "title_html", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := LegacyChanges(ctx, c, LegacyChangesInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+		{"legacy changes, the changes", `{"iid":7,"overflow":"some"}`, "overflow", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := LegacyChanges(ctx, c, LegacyChangesInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.answer)
+			}))
+			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one naming %s", err, tt.want)
+			}
+		})
+	}
+}
+
 // TestMergeRequestIssues_EmbeddedUsers_ArePublishedWhole pins that the author
 // and assignees of an issue a merge request closes or relates to, which
 // GitLab renders with UserBasic, carry the public_email and locked
