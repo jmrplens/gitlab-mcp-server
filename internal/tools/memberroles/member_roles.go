@@ -374,6 +374,9 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, in ListGroupInp
 	return capturedRoleList(opListGroupMemberRoles, roles, captured)
 }
 
+// opCreateInstanceRole is the operation [CreateInstance] wraps its errors with.
+const opCreateInstanceRole = "create instance member role"
+
 // CreateInstance creates a new instance-level custom member role via
 // the GitLab Member Roles API (POST /member_roles). Requires
 // administrator access and self-managed Ultimate.
@@ -390,12 +393,12 @@ func CreateInstance(ctx context.Context, client *gitlabclient.Client, in CreateI
 		toolutil.SendUnmodeledParams(in.params()))
 	if err != nil {
 		if toolutil.ContainsAny(err, missingRequirement) {
-			return Output{}, toolutil.WrapErrWithHint("create instance member role", err, missingRequirementHint)
+			return Output{}, toolutil.WrapErrWithHint(opCreateInstanceRole, err, missingRequirementHint)
 		}
-		return Output{}, toolutil.WrapErrWithStatusHint("create instance member role", err, http.StatusBadRequest,
+		return Output{}, toolutil.WrapErrWithStatusHint(opCreateInstanceRole, err, http.StatusBadRequest,
 			"requires admin + self-managed Ultimate; base_access_level must be one of "+toolutil.CustomRoleBaseAccessLevels.Choices()+"; name must be unique; permissions are a list of valid permission strings")
 	}
-	return capturedRoleOne("create instance member role", role, captured)
+	return capturedRoleOne(opCreateInstanceRole, role, captured)
 }
 
 // CreateGroup creates a new group-level custom member role via the

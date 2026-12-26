@@ -37,7 +37,7 @@ func TestTokenScopes_ReturnTheSetOfTheirTokenKind(t *testing.T) {
 		t.Errorf("scopes of a personal access token alone = %v, want %v", personalOnly, want)
 	}
 	resource[0] = "edited"
-	if got := ResourceAccessTokenScopes()[0]; got == "edited" {
+	if ResourceAccessTokenScopes()[0] == "edited" {
 		t.Error("ResourceAccessTokenScopes() returned the shared slice, want a copy")
 	}
 }

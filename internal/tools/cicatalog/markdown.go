@@ -20,6 +20,10 @@ const descriptionCellRunes = 60
 // or a component shows it, so the list column and the card rows read alike.
 const usage30dLabel = "Usage (30d)"
 
+// latestVersionLabel names a resource's latest version in the list, on its
+// card and in the headings of what was read of that version.
+const latestVersionLabel = "Latest Version"
+
 // FormatListMarkdown renders a page of catalog resources as a Markdown table.
 //
 // The name is not linked. GitLab's catalog query answers with webPath, a path
@@ -69,7 +73,7 @@ func writeListHeading(b *strings.Builder, shown, hidden int) {
 // writeResourceTable writes one row per resource shown.
 func writeResourceTable(b *strings.Builder, resources []ResourceItem) {
 	b.WriteString(toolutil.MarkdownTableHeader(
-		"Name", "Path", "Description", "Stars", usage30dLabel, "Verification", "Latest Version", "Released",
+		"Name", "Path", "Description", "Stars", usage30dLabel, "Verification", latestVersionLabel, "Released",
 	))
 	for _, r := range resources {
 		b.WriteString(toolutil.MarkdownTableRow(
@@ -146,7 +150,7 @@ func versionShown(r ResourceDetail) string {
 	if r.LatestVersionName == "" && len(r.Versions) > 0 {
 		return "Version " + r.Versions[0].Name
 	}
-	return "Latest Version"
+	return latestVersionLabel
 }
 
 // catalogHeading names the resource and marks an archived one.
@@ -173,7 +177,7 @@ func writeCatalogResourceSummary(c *toolutil.Card, r ResourceDetail) {
 	c.Field("Topics", strings.Join(r.Topics, ", "))
 	c.Flag(toolutil.EmojiArchived, "Archived", r.Archived)
 	c.Time("Latest Release", r.LatestReleasedAt)
-	c.Field("Latest Version", r.LatestVersionName)
+	c.Field(latestVersionLabel, r.LatestVersionName)
 	// The description is whatever the resource's maintainer typed, so it is
 	// quoted rather than written into the response as Markdown of its own.
 	c.Text("Description", r.Description)

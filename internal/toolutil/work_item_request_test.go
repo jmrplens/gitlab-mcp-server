@@ -79,7 +79,7 @@ func TestSendWorkItemFilters_Given_AreDeclaredPassedAndSent(t *testing.T) {
 // TestSendWorkItemFilters_NothingGiven_IsNoOption verifies a call without a
 // filter leaves client-go's request alone.
 func TestSendWorkItemFilters_NothingGiven_IsNoOption(t *testing.T) {
-	if option := SendWorkItemFilters(UnmodeledParams{"parentWildcardId": "", "workItemTypeIds": []string{}}); option != nil {
+	if SendWorkItemFilters(UnmodeledParams{"parentWildcardId": "", "workItemTypeIds": []string{}}) != nil {
 		t.Error("got a request option for no filter at all")
 	}
 }
