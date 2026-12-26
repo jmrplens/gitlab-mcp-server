@@ -3148,3 +3148,26 @@ func TestListJobs_KeysetPage_FollowsTheNextPageToken(t *testing.T) {
 		return testutil.KeysetPage{Token: out.Pagination.NextPageToken, HasMore: out.Pagination.HasMore, Rows: len(out.Jobs)}, err
 	})
 }
+
+// TestListJobs_KeysetPageWithAnotherSystem_SendsTheLinkAlone verifies that a
+// page read through a next_page_token is asked for exactly as GitLab's link
+// writes it: a system_id the caller changed on the way is not sent, since the
+// cursor belongs to the jobs of the one the listing began with.
+func TestListJobs_KeysetPageWithAnotherSystem_SendsTheLinkAlone(t *testing.T) {
+	client, sent := testutil.RecordQueries(t, `[]`)
+	_, err := ListJobs(t.Context(), client, ListJobsInput{
+		RunnerID:   9,
+		SystemID:   "s_other",
+		Pagination: "keyset",
+		PageToken:  "https://gitlab.example.com/api/v4/runners/9/jobs?cursor=eyJpZCI6IjIifQ&pagination=keyset&system_id=s_first",
+	})
+	if err != nil {
+		t.Fatalf("ListJobs() unexpected error: %v", err)
+	}
+	if got, _ := sent.Param("system_id"); got != "s_first" {
+		t.Errorf("system_id = %q, want the s_first of the link", got)
+	}
+	if got, _ := sent.Param("cursor"); got != "eyJpZCI6IjIifQ" {
+		t.Errorf("cursor = %q, want the one of the link", got)
+	}
+}

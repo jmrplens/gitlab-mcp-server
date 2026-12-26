@@ -589,8 +589,11 @@ func ListJobs(ctx context.Context, client *gitlabclient.Client, input ListJobsIn
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, input.KeysetPaginationInput)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	jobList, resp, err := client.GL().Runners.ListRunnerJobs(int(input.RunnerID), opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput),
-		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"system_id": input.SystemID}))
+	// The continuation goes last: it replaces the whole query with that of
+	// GitLab's own link, which holds the system_id the listing began with.
+	jobList, resp, err := client.GL().Runners.ListRunnerJobs(int(input.RunnerID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"system_id": input.SystemID}),
+		toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
 		return JobListOutput{}, toolutil.WrapErrWithStatusHint("list runner jobs", err, http.StatusNotFound,
 			"runner not found. Verify runner_id with runner.get or runner.list")

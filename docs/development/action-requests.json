@@ -25488,6 +25488,19 @@
       "requests": [
         {
           "kind": "rest",
+          "route": "GET /version",
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.ReadVersion"
+          ],
+          "directives": [
+            "optional: the version is asked only while no read of it has answered, and is kept from the first answer on"
+          ],
+          "declaration": "outside-client-go"
+        },
+        {
+          "kind": "rest",
           "route": "GET /projects/:id/jobs/:job_id/trace",
           "placeholders": {
             "id": "project_id",
@@ -25501,11 +25514,30 @@
           "sdk_methods": [
             "Jobs.GetTraceFile"
           ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/jobs/:job_id",
+          "placeholders": {
+            "id": "project_id",
+            "job_id": "job_id"
+          },
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "jobs.jobMayStillWrite"
+          ],
+          "sdk_methods": [
+            "Jobs.GetJob"
+          ],
+          "directives": [
+            "optional: the job is read only when a byte range reached the end of a log at a line break the runner may continue the line after"
+          ]
         }
       ],
       "paths": [
         [
-          0
+          1
         ]
       ]
     },

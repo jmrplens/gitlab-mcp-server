@@ -199,11 +199,21 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	commit, _, err := client.GL().Commits.CreateCommit(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
-			return Output{}, toolutil.WrapErrWithHint("commitCreate", err, "check that the branch exists, file paths are valid, and required content is provided for create/update actions")
+			return Output{}, toolutil.WrapErrWithHint("commitCreate", err, refusedCommitHint(input))
 		}
 		return Output{}, toolutil.WrapErrWithMessage("commitCreate", err)
 	}
 	return ToOutput(commit), nil
+}
+
+// refusedCommitHint is what to check when GitLab answers 400 to a commit. One
+// with no actions is refused by every release that does not read allow_empty,
+// whose answer says only that actions is required.
+func refusedCommitHint(input CreateInput) string {
+	if len(input.Actions) == 0 {
+		return "check that the branch exists. GitLab reads allow_empty from 18.8, and an older one refuses every commit with no actions, so give at least one file action there"
+	}
+	return "check that the branch exists, file paths are valid, and required content is provided for create/update actions"
 }
 
 // commitFields holds the gl.Commit values shared by Output and DetailOutput.

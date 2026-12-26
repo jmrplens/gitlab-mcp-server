@@ -196,6 +196,9 @@ type unsendable struct {
 	// misfits are the settings given a value they do not take, a null of one
 	// [clearableSettings] does not list included.
 	misfits []string
+	// lost are the object settings holding a member that would be dropped
+	// ([settingSpec.lostMembers]).
+	lost []string
 	// hidden are the settings given the value an answer hid a credential
 	// behind ([holdsHiddenValue]).
 	hidden []string
@@ -203,7 +206,8 @@ type unsendable struct {
 
 // unsendableSettings reads a patch for what cannot be sent as written. The
 // value of a setting client-go models is left to its options struct and to
-// GitLab, but for a null, which that struct would leave out in silence; one it
+// GitLab, but for a null, which that struct would leave out in silence, and
+// for the members of an object, which it and GitLab drop the same way; one it
 // does not model has no struct to refuse it.
 func unsendableSettings(patch map[string]any) unsendable {
 	var found unsendable
@@ -222,6 +226,8 @@ func unsendableSettings(patch map[string]any) unsendable {
 				found.undeclared = append(found.undeclared, key)
 			case patch[key] == nil && !clears:
 				found.misfits = append(found.misfits, fmt.Sprintf(takesNoNull, key))
+			default:
+				found.lost = withLost(found.lost, modeledObjects[name].lostMembers(key, patch[key], true))
 			}
 			continue
 		}
@@ -235,14 +241,26 @@ func unsendableSettings(patch map[string]any) unsendable {
 			found.unknown = append(found.unknown, key)
 		case !spec.accepts(patch[key]):
 			found.misfits = append(found.misfits, fmt.Sprintf("%s takes %s (%s)", key, spec.takes(), strings.TrimSuffix(spec.about, ".")))
+		default:
+			found.lost = withLost(found.lost, spec.lostMembers(key, patch[key], false))
 		}
 	}
 	return found
 }
 
+// withLost adds the members one setting would lose to the ones of the settings
+// before it, as one entry, so that [unsendable.count] goes on counting keys of
+// the patch.
+func withLost(lost, members []string) []string {
+	if len(members) == 0 {
+		return lost
+	}
+	return append(lost, strings.Join(members, ", and "))
+}
+
 // count is how many keys of the patch cannot be sent.
 func (u unsendable) count() int {
-	return len(u.unknown) + len(u.undeclared) + len(u.renamed) + len(u.misfits) + len(u.hidden)
+	return len(u.unknown) + len(u.undeclared) + len(u.renamed) + len(u.misfits) + len(u.lost) + len(u.hidden)
 }
 
 // refusal names what cannot be sent under its reason, and says what to do
@@ -257,6 +275,7 @@ func (u unsendable) refusal(patched int) error {
 		{says: "Keys GitLab's update route does not take, which it drops although the client models them: ", entries: u.undeclared},
 		{says: "Names that no longer work: ", entries: u.renamed},
 		{says: "Values that cannot be sent: ", entries: u.misfits},
+		{says: "Members that would be dropped without an error, the rest of the object applied without them: ", entries: u.lost},
 		{says: toolutil.RedactedSecretValue + " is what this server shows in place of a credential, or of the user, password and query values of a URL, and GitLab would store it as written, so send the value it stands for: ", entries: u.hidden},
 	} {
 		if len(reason.entries) > 0 {

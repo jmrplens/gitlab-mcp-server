@@ -26,11 +26,11 @@ type ListInput struct {
 	Title                   string               `json:"title,omitempty"                    jsonschema:"Filter by exact milestone title"`
 	Search                  string               `json:"search,omitempty"                   jsonschema:"Search milestones by title or description"`
 	SearchTitle             string               `json:"search_title,omitempty"             jsonschema:"Search milestones by title only"`
-	UpdatedBefore           string               `json:"updated_before,omitempty"           jsonschema:"Return milestones updated before date (YYYY-MM-DD)"`
-	UpdatedAfter            string               `json:"updated_after,omitempty"            jsonschema:"Return milestones updated after date (YYYY-MM-DD)"`
+	UpdatedBefore           string               `json:"updated_before,omitempty"           jsonschema:"Return milestones updated at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
+	UpdatedAfter            string               `json:"updated_after,omitempty"            jsonschema:"Return milestones updated at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
 	ContainingDate          string               `json:"containing_date,omitempty"          jsonschema:"Return milestones containing this date (YYYY-MM-DD)"`
-	StartDate               string               `json:"start_date,omitempty"               jsonschema:"Return milestones with a start date on or after this date (YYYY-MM-DD)"`
-	EndDate                 string               `json:"end_date,omitempty"                 jsonschema:"Return milestones with a due date on or before this date (YYYY-MM-DD)"`
+	StartDate               string               `json:"start_date,omitempty"               jsonschema:"Return milestones due on or after this date (YYYY-MM-DD) or with no due date. GitLab reads it only together with end_date"`
+	EndDate                 string               `json:"end_date,omitempty"                 jsonschema:"Return milestones that start on or before this date (YYYY-MM-DD) or have no start date. GitLab reads it only together with start_date"`
 	IncludeAncestors        bool                 `json:"include_ancestors,omitempty"        jsonschema:"Include milestones from parent groups"`
 	IncludeParentMilestones bool                 `json:"include_parent_milestones,omitempty" jsonschema:"Deprecated (GitLab 16.7+): use include_ancestors instead. Include milestones from parent groups"`
 	IIDs                    []int64              `json:"iids,omitempty"                     jsonschema:"Filter by milestone IIDs"`
@@ -124,13 +124,26 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 // listFiltersUnmodeled writes the six filters lib/api/milestone_responses.rb
 // declares in list_params on the list of a project's milestones that
 // client-go's ListMilestonesOptions does not model, as a request option that
-// adds them to the query the struct encodes. It refuses a date that does not
-// parse before any request, and returns nil when the caller named none.
+// adds them to the query the struct encodes. The two update bounds go as the
+// instants given and the other three as days, which is what GitLab compares.
+// It refuses a time or a date that does not parse before any request, and
+// returns nil when the caller named none.
 func listFiltersUnmodeled(input ListInput) (gl.RequestOptionFunc, error) {
 	query := url.Values{}
-	dates := []struct{ field, value string }{
+	bounds := []struct{ field, value string }{
 		{"updated_before", input.UpdatedBefore},
 		{"updated_after", input.UpdatedAfter},
+	}
+	for _, bound := range bounds {
+		at, err := toolutil.ParseTimeField(bound.field, bound.value)
+		if err != nil {
+			return nil, fmt.Errorf("milestoneList: %w", err)
+		}
+		if at != nil {
+			query.Set(bound.field, at.Format(time.RFC3339Nano))
+		}
+	}
+	dates := []struct{ field, value string }{
 		{"containing_date", input.ContainingDate},
 		{"start_date", input.StartDate},
 		{"end_date", input.EndDate},

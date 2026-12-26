@@ -31,11 +31,11 @@ type ListInput struct {
 	IncludeAncestors        bool                 `json:"include_ancestors,omitempty"    jsonschema:"Include milestones from ancestor groups"`
 	IncludeDescendants      bool                 `json:"include_descendants,omitempty"  jsonschema:"Include milestones from descendant groups and their projects. A project's milestone carries its project_id and no group_id"`
 	IIDs                    []int64              `json:"iids,omitempty"                 jsonschema:"Filter by milestone IIDs"`
-	UpdatedBefore           string               `json:"updated_before,omitempty"       jsonschema:"Return milestones updated before date (YYYY-MM-DD)"`
-	UpdatedAfter            string               `json:"updated_after,omitempty"        jsonschema:"Return milestones updated after date (YYYY-MM-DD)"`
+	UpdatedBefore           string               `json:"updated_before,omitempty"       jsonschema:"Return milestones updated at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
+	UpdatedAfter            string               `json:"updated_after,omitempty"        jsonschema:"Return milestones updated at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
 	ContainingDate          string               `json:"containing_date,omitempty"      jsonschema:"Return milestones containing this date (YYYY-MM-DD)"`
-	StartDate               string               `json:"start_date,omitempty"           jsonschema:"Return milestones with a start date on or after this date (YYYY-MM-DD)"`
-	EndDate                 string               `json:"end_date,omitempty"             jsonschema:"Return milestones with a due date on or before this date (YYYY-MM-DD)"`
+	StartDate               string               `json:"start_date,omitempty"           jsonschema:"Return milestones due on or after this date (YYYY-MM-DD) or with no due date. GitLab reads it only together with end_date"`
+	EndDate                 string               `json:"end_date,omitempty"             jsonschema:"Return milestones that start on or before this date (YYYY-MM-DD) or have no start date. GitLab reads it only together with start_date"`
 	Sort                    string               `json:"sort,omitempty"                 jsonschema:"Order of the milestones, a field and a direction in one value: due_date_asc (GitLab's default), due_date_desc, start_date_asc, start_date_desc, name_asc, name_desc, created_asc, created_desc, updated_asc or updated_desc"`
 	IncludeParentMilestones bool                 `json:"include_parent_milestones,omitempty" jsonschema:"Deprecated (GitLab 16.7): use include_ancestors instead. Include milestones from parent groups"`
 	toolutil.PaginationInput
@@ -243,8 +243,19 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if err != nil {
 		return ListOutput{}, err
 	}
+	// GitLab declares the two update bounds DateTime and client-go carries them
+	// as dates, which GitLab reads as midnight UTC, so they go beside the
+	// options and never through them.
+	var updatedBefore, updatedAfter *time.Time
+	if err = toolutil.ParseTimeInputs(
+		toolutil.TimeInput{Field: "updated_before", Value: input.UpdatedBefore, Dest: &updatedBefore},
+		toolutil.TimeInput{Field: "updated_after", Value: input.UpdatedAfter, Dest: &updatedAfter},
+	); err != nil {
+		return ListOutput{}, fmt.Errorf("groupMilestoneList: %w", err)
+	}
 
-	milestones, resp, err := client.GL().GroupMilestones.ListGroupMilestones(string(input.GroupID), opts, gl.WithContext(ctx))
+	milestones, resp, err := client.GL().GroupMilestones.ListGroupMilestones(string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.TimestampParam("updated_before", updatedBefore), toolutil.TimestampParam("updated_after", updatedAfter))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("groupMilestoneList", err, http.StatusNotFound,
 			"verify group_id with group.get; group milestones differ from project milestones")
@@ -297,12 +308,11 @@ func applyListFilters(opts *gl.ListGroupMilestonesOptions, input ListInput) {
 	opts.IIDs = new(input.IIDs)
 }
 
-// applyListDates reads the five date filters of a group milestone list into
-// their option fields, refusing the first that does not parse.
+// applyListDates reads the three filters of a group milestone list that GitLab
+// compares as days into their option fields, refusing the first that does not
+// parse.
 func applyListDates(opts *gl.ListGroupMilestonesOptions, input ListInput) error {
 	if err := toolutil.ParseDateInputs(
-		toolutil.DateInput{Field: "updated_before", Value: input.UpdatedBefore, Dest: &opts.UpdatedBefore},
-		toolutil.DateInput{Field: "updated_after", Value: input.UpdatedAfter, Dest: &opts.UpdatedAfter},
 		toolutil.DateInput{Field: "containing_date", Value: input.ContainingDate, Dest: &opts.ContainingDate},
 		toolutil.DateInput{Field: "start_date", Value: input.StartDate, Dest: &opts.StartDate},
 		toolutil.DateInput{Field: "end_date", Value: input.EndDate, Dest: &opts.EndDate},

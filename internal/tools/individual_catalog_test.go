@@ -2400,6 +2400,36 @@ func TestIndividualCatalogHandler_FineGrained_NotesOnlyThePartsAskedFor(t *testi
 	}
 }
 
+// TestIndividualSettingsUpdate_ObjectSetting_ReachesGitLab verifies that a
+// setting that takes an object is sent through the individual surface, whose
+// schema closes every object to the members it names, so that one described
+// without its members took nothing but an empty object and the call was refused
+// before the handler ran.
+func TestIndividualSettingsUpdate_ObjectSetting_ReachesGitLab(t *testing.T) {
+	var sent atomic.Pointer[map[string]any]
+	session := newMCPSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || r.URL.Path != "/api/v4/application/settings" {
+			http.NotFound(w, r)
+			return
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode the body: %v", err)
+		}
+		sent.Store(&body)
+		testutil.RespondJSON(w, http.StatusOK, `{"id":1,"sign_in_restrictions":{"email_otp_enabled":true}}`)
+	}))
+	settings := map[string]any{"sign_in_restrictions": map[string]any{"email_otp_enabled": true, "session_expire_from_init": false}}
+
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "gitlab_update_settings", Arguments: map[string]any{"settings": settings}})
+	if err != nil || result.IsError {
+		t.Fatalf("CallTool() = %+v, %v, want the settings updated", result, err)
+	}
+	if body := sent.Load(); body == nil || !reflect.DeepEqual(*body, settings) {
+		t.Errorf("GitLab was sent %v, want %v", body, settings)
+	}
+}
+
 // TestIndividualCatalogTools_RequireWhatTheRouteSchemaRequires holds the three
 // surfaces to one answer about which parameters an action needs. The meta and
 // dynamic surfaces serve the catalog route's schema ([toolutil.MetaActionSchema]

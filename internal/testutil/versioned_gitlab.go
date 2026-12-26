@@ -87,9 +87,14 @@ func (c ReleaseCase) AssertHeld(t *testing.T, gitlab *VersionedGitLab, err error
 // tell apart: the release, its Enterprise Edition and a prerelease of the next
 // minor run it, and the release before, a prerelease of the release itself and
 // a version that was refused, was not answered or is not one are not known to.
-// minor has to be 1 or more.
+// The release before the first of a major is the last of the major before it,
+// GitLab's twelfth.
 func ReleaseCases(major, minor int) []ReleaseCase {
 	const unread = "this instance's version could not be read"
+	before := fmt.Sprintf("%d.%d.4-ee", major, minor-1)
+	if minor == 0 {
+		before = fmt.Sprintf("%d.11.4-ee", major-1)
+	}
 	versions := []struct {
 		name, version string
 		reads         bool
@@ -97,7 +102,7 @@ func ReleaseCases(major, minor int) []ReleaseCase {
 		{"the release", fmt.Sprintf("%d.%d.0", major, minor), true},
 		{"its Enterprise Edition", fmt.Sprintf("%d.%d.1-ee", major, minor), true},
 		{"a prerelease of the next minor", fmt.Sprintf("%d.%d.0-pre", major, minor+1), true},
-		{"the release before", fmt.Sprintf("%d.%d.4-ee", major, minor-1), false},
+		{"the release before", before, false},
 		{"a prerelease of the release", fmt.Sprintf("%d.%d.0-pre", major, minor), false},
 		{"a release candidate of the release", fmt.Sprintf("%d.%d.0-rc42", major, minor), false},
 	}

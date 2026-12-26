@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -45,16 +46,14 @@ func publishedSettings(values map[string]any) map[string]any {
 }
 
 // holdsHiddenValue reports whether a value of a patch carries what
-// [publishedSettings] puts in a credential's place, alone or inside a URL, so
-// that sending it would store the marker as the credential. Prose that only
-// mentions the word is a text like any other.
+// [publishedSettings] puts in a credential's place, alone, inside a URL or as
+// one address of a list, so that sending it would store the marker as the
+// credential. Prose that only mentions the word is a text like any other, and
+// so is a link with the word in its path or its host, where no answer puts it.
 func holdsHiddenValue(value any) bool {
 	switch typed := value.(type) {
 	case string:
-		return strings.TrimSpace(typed) == toolutil.RedactedSecretValue ||
-			slices.ContainsFunc(strings.Fields(typed), func(word string) bool {
-				return strings.Contains(word, "://") && strings.Contains(word, toolutil.RedactedSecretValue)
-			})
+		return listsTheMarker(typed) || markerInAddress.MatchString(typed) || markerInRelativeAddress.MatchString(typed)
 	case []any:
 		return slices.ContainsFunc(typed, holdsHiddenValue)
 	case map[string]any:
@@ -66,6 +65,47 @@ func holdsHiddenValue(value any) bool {
 	}
 	return false
 }
+
+// listsTheMarker reports whether text is the marker, or a comma-separated list
+// of URLs with the marker as one whole entry, which is what
+// [toolutil.RedactSecretParams] leaves of an address it cannot read. An entry
+// is one word, so a sentence with commas is no such list.
+func listsTheMarker(text string) bool {
+	marked, others := false, false
+	for entry := range strings.SplitSeq(text, ",") {
+		words := strings.Fields(entry)
+		switch {
+		case len(words) > 1:
+			return false
+		case slices.Contains(words, toolutil.RedactedSecretValue):
+			marked = true
+		case len(words) == 1:
+			others = true
+		}
+	}
+	return marked && (!others || strings.Contains(text, "://"))
+}
+
+// markedQueryValue matches the query of an address up to a value that is the
+// marker, whatever follows it.
+const markedQueryValue = `\?(?:[^\s#]*&)?[^\s=&#]*=` + toolutil.RedactedSecretValue
+
+// markerInAddress matches an address with a scheme, anywhere in a text, that
+// holds the marker where [toolutil.RedactSecretParams] writes it inside a URL:
+// as the user, as a whole query value or as the whole fragment. A marker in
+// the password is matched as well. It reads the text rather than parsing each
+// address, since a comma can separate two or belong to one, and Markdown and
+// HTML write one between brackets or quotes, which end the value here.
+var markerInAddress = regexp.MustCompile(`://(?:` +
+	`(?:` + toolutil.RedactedSecretValue + `(?::[^\s/?#]*)?|[^\s/?#]*:` + toolutil.RedactedSecretValue + `)@|` +
+	`[^\s#]*` + markedQueryValue + `(?:[&#,)\]>"'\s]|$)|` +
+	`[^\s#]*#` + toolutil.RedactedSecretValue + `(?:[,)\]>"'\s]|$))`)
+
+// markerInRelativeAddress matches a text that is one address with no scheme,
+// which GitLab takes for grafana_url, with the marker as a query value or as
+// the fragment.
+var markerInRelativeAddress = regexp.MustCompile(`^\s*[^\s#]*(?:` +
+	markedQueryValue + `(?:[&#]\S*)?|#` + toolutil.RedactedSecretValue + `)\s*$`)
 
 // unconfirmedSettings are the settings of a patch the answer does not hold as
 // they were sent, in order. GitLab saves what it accepts and answers 200

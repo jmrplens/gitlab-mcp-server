@@ -631,17 +631,19 @@ func TestList_Sort_SendsNoOrderBy(t *testing.T) {
 
 // TestList_Filters_SendEachUnderItsOwnName verifies that List sends every
 // filter of its route client-go's options do not carry, revoked false
-// included, and that a list asking for none of them sends none.
+// included, and that a list asking for none of them sends none. A creation or
+// last use bound goes as the instant given, offset and all, and a plain date
+// as midnight UTC, while an expiry bound goes as its day.
 func TestList_Filters_SendEachUnderItsOwnName(t *testing.T) {
 	filters := map[string]string{
 		"search":           "deploy",
 		"revoked":          "false",
-		"created_after":    "2026-01-01",
-		"created_before":   "2026-12-31",
+		"created_after":    "2026-01-01T00:00:00Z",
+		"created_before":   "2026-12-31T15:00:00+02:00",
 		"expires_after":    "2027-01-01",
 		"expires_before":   "2027-12-31",
-		"last_used_after":  "2026-06-01",
-		"last_used_before": "2026-06-30",
+		"last_used_after":  "2026-06-01T08:30:00-05:00",
+		"last_used_before": "2026-06-30T00:00:00Z",
 	}
 	client, sent := testutil.RecordQueries(t, `[]`)
 	_, err := List(t.Context(), client, ListInput{
@@ -650,10 +652,10 @@ func TestList_Filters_SendEachUnderItsOwnName(t *testing.T) {
 		Search:         "deploy",
 		Revoked:        new(false),
 		CreatedAfter:   "2026-01-01",
-		CreatedBefore:  "2026-12-31",
+		CreatedBefore:  "2026-12-31T15:00:00+02:00",
 		ExpiresAfter:   "2027-01-01",
-		ExpiresBefore:  "2027-12-31",
-		LastUsedAfter:  "2026-06-01",
+		ExpiresBefore:  "2027-12-31T23:00:00Z",
+		LastUsedAfter:  "2026-06-01T08:30:00-05:00",
 		LastUsedBefore: "2026-06-30",
 	})
 	if err != nil {
@@ -686,13 +688,25 @@ func TestList_Filters_SendEachUnderItsOwnName(t *testing.T) {
 	}
 }
 
-// TestList_InvalidDate_IsRefusedByItsOwnName verifies that a date that does
-// not parse refuses the list, naming the filter, before any request.
+// TestList_InvalidDate_IsRefusedByItsOwnName verifies that a time or a date
+// that does not parse refuses the list, naming the filter and the form it
+// takes, before any request.
 func TestList_InvalidDate_IsRefusedByItsOwnName(t *testing.T) {
-	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
-	_, err := List(t.Context(), client, ListInput{UserID: 42, ExpiresBefore: "soon"})
-	if err == nil || !strings.Contains(err.Error(), "expires_before must be a date") {
-		t.Fatalf("List() error = %v, want the refusal of expires_before", err)
+	for _, tc := range []struct {
+		name  string
+		input ListInput
+		want  string
+	}{
+		{"an expiry bound", ListInput{UserID: 42, ExpiresBefore: "soon"}, "expires_before must be a date"},
+		{"a creation bound", ListInput{UserID: 42, CreatedAfter: "soon"}, "created_after must be an ISO 8601 timestamp"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			_, err := List(t.Context(), client, tc.input)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("List() error = %v, want it to say %q", err, tc.want)
+			}
+		})
 	}
 }
 

@@ -264,40 +264,40 @@ type ProjectListInput struct {
 	State          string               `json:"state,omitempty" jsonschema:"Token state filter: all, active or inactive. Omitted, GitLab lists every state"`
 	Search         string               `json:"search,omitempty" jsonschema:"Filter tokens by name (partial match)"`
 	Revoked        *bool                `json:"revoked,omitempty" jsonschema:"Filter by revoked status: true to return only revoked tokens, false for non-revoked"`
-	CreatedAfter   string               `json:"created_after,omitempty" jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore  string               `json:"created_before,omitempty" jsonschema:"Return tokens created before this date (YYYY-MM-DD)"`
+	CreatedAfter   string               `json:"created_after,omitempty" jsonschema:"Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	CreatedBefore  string               `json:"created_before,omitempty" jsonschema:"Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	ExpiresAfter   string               `json:"expires_after,omitempty" jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
 	ExpiresBefore  string               `json:"expires_before,omitempty" jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
-	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
-	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used before this date (YYYY-MM-DD)"`
+	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	Sort           string               `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
 }
 
 // projectTokenFilters returns the filters of the project token list client-go
 // carries on the group and personal lists and not on this one, or the refusal
-// of a date that does not parse.
+// of a time or date that does not parse.
 func projectTokenFilters(input ProjectListInput) (toolutil.UnmodeledParams, error) {
-	var createdAfter, createdBefore, expiresAfter, expiresBefore, lastUsedAfter, lastUsedBefore *gl.ISOTime
-	if err := toolutil.ParseDateInputs(accessTokenDateInputs(accessTokenDateFilters{
+	bounds, err := accessTokenDateFilters{
 		createdAfter:   input.CreatedAfter,
 		createdBefore:  input.CreatedBefore,
 		expiresAfter:   input.ExpiresAfter,
 		expiresBefore:  input.ExpiresBefore,
 		lastUsedAfter:  input.LastUsedAfter,
 		lastUsedBefore: input.LastUsedBefore,
-	}, &createdAfter, &createdBefore, &expiresAfter, &expiresBefore, &lastUsedAfter, &lastUsedBefore)...); err != nil {
+	}.parse()
+	if err != nil {
 		return nil, err
 	}
 	return toolutil.UnmodeledParams{
 		"search":           input.Search,
 		"revoked":          input.Revoked,
-		"created_after":    createdAfter,
-		"created_before":   createdBefore,
-		"expires_after":    expiresAfter,
-		"expires_before":   expiresBefore,
-		"last_used_after":  lastUsedAfter,
-		"last_used_before": lastUsedBefore,
+		"created_after":    bounds.createdAfter,
+		"created_before":   bounds.createdBefore,
+		"expires_after":    bounds.expiresAfter,
+		"expires_before":   bounds.expiresBefore,
+		"last_used_after":  bounds.lastUsedAfter,
+		"last_used_before": bounds.lastUsedBefore,
 	}, nil
 }
 
@@ -647,12 +647,12 @@ type GroupListInput struct {
 	State          string               `json:"state,omitempty" jsonschema:"Token state filter: all, active or inactive. Omitted, GitLab lists every state"`
 	Search         string               `json:"search,omitempty" jsonschema:"Filter tokens by name (partial match)"`
 	Revoked        *bool                `json:"revoked,omitempty" jsonschema:"Filter by revoked status: true to return only revoked tokens, false for non-revoked"`
-	CreatedAfter   string               `json:"created_after,omitempty" jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore  string               `json:"created_before,omitempty" jsonschema:"Return tokens created before this date (YYYY-MM-DD)"`
+	CreatedAfter   string               `json:"created_after,omitempty" jsonschema:"Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	CreatedBefore  string               `json:"created_before,omitempty" jsonschema:"Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	ExpiresAfter   string               `json:"expires_after,omitempty" jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
 	ExpiresBefore  string               `json:"expires_before,omitempty" jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
-	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
-	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used before this date (YYYY-MM-DD)"`
+	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	Sort           string               `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
 }
@@ -677,16 +677,18 @@ func GroupList(ctx context.Context, client *gitlabclient.Client, input GroupList
 	if input.Revoked != nil {
 		opts.Revoked = input.Revoked
 	}
-	if err := toolutil.ParseDateInputs(accessTokenDateInputs(accessTokenDateFilters{
+	bounds, err := accessTokenDateFilters{
 		createdAfter:   input.CreatedAfter,
 		createdBefore:  input.CreatedBefore,
 		expiresAfter:   input.ExpiresAfter,
 		expiresBefore:  input.ExpiresBefore,
 		lastUsedAfter:  input.LastUsedAfter,
 		lastUsedBefore: input.LastUsedBefore,
-	}, &opts.CreatedAfter, &opts.CreatedBefore, &opts.ExpiresAfter, &opts.ExpiresBefore, &opts.LastUsedAfter, &opts.LastUsedBefore)...); err != nil {
+	}.parse()
+	if err != nil {
 		return ListOutput{}, err
 	}
+	opts.ExpiresAfter, opts.ExpiresBefore = bounds.expiresAfter, bounds.expiresBefore
 	if input.Sort != "" {
 		sort := gl.AccessTokenSort(input.Sort)
 		opts.Sort = &sort
@@ -694,7 +696,9 @@ func GroupList(ctx context.Context, client *gitlabclient.Client, input GroupList
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	tokens, resp, err := client.GL().GroupAccessTokens.ListGroupAccessTokens(string(input.GroupID), opts, gl.WithContext(ctx))
+	tokens, resp, err := client.GL().GroupAccessTokens.ListGroupAccessTokens(string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.TimestampParam("created_after", bounds.createdAfter), toolutil.TimestampParam("created_before", bounds.createdBefore),
+		toolutil.TimestampParam("last_used_after", bounds.lastUsedAfter), toolutil.TimestampParam("last_used_before", bounds.lastUsedBefore))
 	if err != nil {
 		if toolutil.IsPermissionRefusal(err) {
 			return ListOutput{}, toolutil.WrapErrWithHint(opListGroupTokens, err, hintGroupTokenRole)
@@ -911,19 +915,35 @@ type accessTokenDateFilters struct {
 	lastUsedBefore string
 }
 
-// accessTokenDateInputs names the six date filters the three token lists
-// share, each with the date it fills. Each refusal names
-// its own filter: the parser these replaced reported every one of the six as
-// expires_at.
-func accessTokenDateInputs(filters accessTokenDateFilters, createdAfter, createdBefore, expiresAfter, expiresBefore, lastUsedAfter, lastUsedBefore **gl.ISOTime) []toolutil.DateInput {
-	return []toolutil.DateInput{
-		{Field: "created_after", Value: filters.createdAfter, Dest: createdAfter},
-		{Field: "created_before", Value: filters.createdBefore, Dest: createdBefore},
-		{Field: "expires_after", Value: filters.expiresAfter, Dest: expiresAfter},
-		{Field: "expires_before", Value: filters.expiresBefore, Dest: expiresBefore},
-		{Field: "last_used_after", Value: filters.lastUsedAfter, Dest: lastUsedAfter},
-		{Field: "last_used_before", Value: filters.lastUsedBefore, Dest: lastUsedBefore},
+// accessTokenBounds holds the six filters read. GitLab declares the creation
+// and last use ones DateTime and the expiry ones Date, on all three lists
+// (access_token_params in lib/api/helpers/personal_access_tokens_helpers.rb).
+// client-go carries every one as a date, which GitLab reads as midnight UTC,
+// so a list sends the four instants beside its options and never through them.
+type accessTokenBounds struct {
+	createdAfter, createdBefore, lastUsedAfter, lastUsedBefore *time.Time
+	expiresAfter, expiresBefore                                *gl.ISOTime
+}
+
+// parse reads the six filters the three token lists share, or refuses the
+// first that does not parse under its own name.
+func (filters accessTokenDateFilters) parse() (accessTokenBounds, error) {
+	var bounds accessTokenBounds
+	if err := toolutil.ParseTimeInputs(
+		toolutil.TimeInput{Field: "created_after", Value: filters.createdAfter, Dest: &bounds.createdAfter},
+		toolutil.TimeInput{Field: "created_before", Value: filters.createdBefore, Dest: &bounds.createdBefore},
+		toolutil.TimeInput{Field: "last_used_after", Value: filters.lastUsedAfter, Dest: &bounds.lastUsedAfter},
+		toolutil.TimeInput{Field: "last_used_before", Value: filters.lastUsedBefore, Dest: &bounds.lastUsedBefore},
+	); err != nil {
+		return accessTokenBounds{}, err
 	}
+	if err := toolutil.ParseDateInputs(
+		toolutil.DateInput{Field: "expires_after", Value: filters.expiresAfter, Dest: &bounds.expiresAfter},
+		toolutil.DateInput{Field: "expires_before", Value: filters.expiresBefore, Dest: &bounds.expiresBefore},
+	); err != nil {
+		return accessTokenBounds{}, err
+	}
+	return bounds, nil
 }
 
 // scopesAnInstanceMayRefuse is what the refusal of a create asks the caller to
@@ -967,12 +987,12 @@ type PersonalListInput struct {
 	Search         string `json:"search,omitempty" jsonschema:"Search by token name"`
 	UserID         int64  `json:"user_id,omitempty" jsonschema:"Filter by user ID (admin only)"`
 	Revoked        *bool  `json:"revoked,omitempty" jsonschema:"Filter by revoked status: true to return only revoked tokens, false for non-revoked"`
-	CreatedAfter   string `json:"created_after,omitempty" jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore  string `json:"created_before,omitempty" jsonschema:"Return tokens created before this date (YYYY-MM-DD)"`
+	CreatedAfter   string `json:"created_after,omitempty" jsonschema:"Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	CreatedBefore  string `json:"created_before,omitempty" jsonschema:"Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	ExpiresAfter   string `json:"expires_after,omitempty" jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
 	ExpiresBefore  string `json:"expires_before,omitempty" jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
-	LastUsedAfter  string `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
-	LastUsedBefore string `json:"last_used_before,omitempty" jsonschema:"Return tokens last used before this date (YYYY-MM-DD)"`
+	LastUsedAfter  string `json:"last_used_after,omitempty" jsonschema:"Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	LastUsedBefore string `json:"last_used_before,omitempty" jsonschema:"Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	Sort           string `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
 }
@@ -996,23 +1016,27 @@ func PersonalList(ctx context.Context, client *gitlabclient.Client, input Person
 	if input.Revoked != nil {
 		opts.Revoked = input.Revoked
 	}
-	if err := toolutil.ParseDateInputs(accessTokenDateInputs(accessTokenDateFilters{
+	bounds, err := accessTokenDateFilters{
 		createdAfter:   input.CreatedAfter,
 		createdBefore:  input.CreatedBefore,
 		expiresAfter:   input.ExpiresAfter,
 		expiresBefore:  input.ExpiresBefore,
 		lastUsedAfter:  input.LastUsedAfter,
 		lastUsedBefore: input.LastUsedBefore,
-	}, &opts.CreatedAfter, &opts.CreatedBefore, &opts.ExpiresAfter, &opts.ExpiresBefore, &opts.LastUsedAfter, &opts.LastUsedBefore)...); err != nil {
+	}.parse()
+	if err != nil {
 		return ListOutput{}, err
 	}
+	opts.ExpiresAfter, opts.ExpiresBefore = bounds.expiresAfter, bounds.expiresBefore
 	if input.Sort != "" {
 		opts.Sort = new(input.Sort)
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	tokens, resp, err := client.GL().PersonalAccessTokens.ListPersonalAccessTokens(opts, gl.WithContext(ctx))
+	tokens, resp, err := client.GL().PersonalAccessTokens.ListPersonalAccessTokens(opts, gl.WithContext(ctx),
+		toolutil.TimestampParam("created_after", bounds.createdAfter), toolutil.TimestampParam("created_before", bounds.createdBefore),
+		toolutil.TimestampParam("last_used_after", bounds.lastUsedAfter), toolutil.TimestampParam("last_used_before", bounds.lastUsedBefore))
 	if err != nil {
 		// GitLab refuses a user_id naming someone else with 401, from a check
 		// the personal access tokens API's before-block runs

@@ -149,7 +149,10 @@ var elementTypes = map[valueKind]string{kindTexts: "string", kindObjects: "objec
 // A member takes null where the handler does and nowhere else, since the
 // individual surface and the meta surface's full mode hold a call to this
 // schema before the handler runs: a setting GitLab reads null as unset for,
-// which for one client-go models is a row of [clearableSettings].
+// which for one client-go models is a row of [clearableSettings]. For the same
+// reason an object names its members: the individual surface closes every
+// object of the schema to the members it names, so one that named none took
+// nothing but {}.
 func UpdateSettingsProperties() map[string]any {
 	named := maps.Clone(guardedSettings)
 	for _, name := range guardedUnmodeledSettings {
@@ -162,21 +165,7 @@ func UpdateSettingsProperties() map[string]any {
 	}
 	properties := make(map[string]any, len(named))
 	for name, spec := range named {
-		property := map[string]any{"type": schemaTypes[spec.kind], "description": spec.does()}
-		if spec.nullable {
-			property["type"] = []any{"null", schemaTypes[spec.kind]}
-		}
-		if element, isList := elementTypes[spec.kind]; isList {
-			property["items"] = map[string]any{"type": element}
-		}
-		if len(spec.values) > 0 {
-			enum := make([]any, 0, len(spec.values))
-			for _, value := range spec.values {
-				enum = append(enum, value)
-			}
-			property["enum"] = enum
-		}
-		properties[name] = property
+		properties[name] = spec.schema()
 	}
 	return properties
 }

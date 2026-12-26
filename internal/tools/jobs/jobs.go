@@ -229,7 +229,7 @@ type TraceInput struct {
 	TailLines      int                  `json:"tail_lines,omitempty" jsonschema:"Return only the last N lines of the log, 1 to 10000. Either way at most the last 100 KB of the log is returned"`
 	AroundFailures bool                 `json:"around_failures,omitempty" jsonschema:"Return the lines around each line that matches a failure pattern instead of the end of the log, in failure_search, with trace left empty: at most 10 windows of 20 lines either side of a match, the first five and the last five when there are more, searched over the last 1000 KB of the log and at most 100 KB of text in all. Cannot be combined with tail_lines"`
 	FailurePattern string               `json:"failure_pattern,omitempty" jsonschema:"With around_failures, a Go regular expression (RE2 syntax, at most 256 characters) matched against each line of the log in place of the default patterns: --- FAIL, panic:, npm ERR!, npm error, Traceback, FAILED and ERROR: Job failed"`
-	ByteOffset     *int64               `json:"byte_offset,omitempty" jsonschema:"Read the log forward from this byte instead of its end, 0 being the start of the log: at most 100 KB of text, with next_byte_offset saying where the next call reads on, which also follows the log of a running job. GitLab reads it from 19.0, and an older instance answers from the start of the log. Cannot be combined with tail_lines or around_failures"`
+	ByteOffset     *int64               `json:"byte_offset,omitempty" jsonschema:"Read the log forward from this byte instead of its end, 0 being the start of the log: at most 100 KB of text, with next_byte_offset saying where the next call reads on, which also follows the log of a running job. GitLab reads it from 19.0, and a value above 0 is refused for an instance not known to run it, which would answer from the start of the log. Cannot be combined with tail_lines or around_failures"`
 	ByteLimit      int64                `json:"byte_limit,omitempty" jsonschema:"Ask GitLab for at most this many bytes of the log from byte_offset, 1 to 512000, counted before the runner's color codes and timestamps are removed. The text ends at the last whole line of them. GitLab reads it from 19.0. Cannot be combined with tail_lines or around_failures"`
 }
 
@@ -241,7 +241,8 @@ type TraceInput struct {
 // with around_failures answers the lines around the failures it found in
 // FailureSearch and leaves Trace empty. A read of a byte range sets
 // NextByteOffset, the byte the text returned ends at, which is where a next
-// read goes on.
+// read goes on. While the job runs it stops before a line break that ends a
+// timestamped log, since the runner may still continue that line.
 type TraceOutput struct {
 	toolutil.HintableOutput
 	JobID          int64               `json:"job_id"`
@@ -265,7 +266,11 @@ type TraceOutput struct {
 // With around_failures it answers instead the lines around each line of the
 // same text that matches a failure pattern ([searchFailures]), searched over
 // the part of the log the tail is cut from ([tracePart]). With byte_offset or
-// byte_limit it reads the log forward instead ([traceRange]).
+// byte_limit it reads the log forward instead ([traceRange]), and a
+// byte_offset the instance is not known to read is refused before the request
+// ([checkOffsetIsRead]). Such a range that ends a timestamped log also reads
+// the job, to know whether its last line can still go on
+// ([jobMayStillWrite]).
 func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (TraceOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TraceOutput{}, err
@@ -290,8 +295,11 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 			return TraceOutput{}, err
 		}
 	}
+	if err := checkOffsetIsRead(ctx, client, input); err != nil {
+		return TraceOutput{}, err
+	}
 
-	reader, _, err := client.GL().Jobs.GetTraceFile(string(input.ProjectID), input.JobID, gl.WithContext(ctx),
+	reader, resp, err := client.GL().Jobs.GetTraceFile(string(input.ProjectID), input.JobID, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"byte_offset": input.ByteOffset, "byte_limit": input.ByteLimit}))
 	if err != nil {
 		if toolutil.IsDownloadTooLarge(err) {
@@ -303,7 +311,9 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 	}
 
 	if input.readsRange() {
-		return traceRange(reader, input)
+		return traceRange(reader, input, func() bool {
+			return jobMayStillWrite(ctx, client, input, resp.Header.Get("Date"))
+		})
 	}
 	if failure != nil {
 		return traceFailures(ctx, reader, input.JobID, failure, traceWindowBytes)

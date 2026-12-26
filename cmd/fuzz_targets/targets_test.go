@@ -231,6 +231,7 @@ func TestFindTargets_Repository_FindsItsTargetsWithTheRealToolchain(t *testing.T
 		{pkg: "./internal/tenancy", name: "FuzzMeterFor"},
 		{pkg: "./internal/tools/search", name: "FuzzFormatCodeMarkdown"},
 		{pkg: "./internal/toolutil", name: "FuzzScanLogMarkup_RawOffset"},
+		{pkg: "./internal/toolutil", name: "FuzzLogPartEnd_PartsJoinToTheLog"},
 	} {
 		t.Run(known.pkg+" "+known.name, func(t *testing.T) {
 			t.Parallel()

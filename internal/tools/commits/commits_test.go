@@ -468,6 +468,35 @@ func TestCommitCreateServer_Error(t *testing.T) {
 	}
 }
 
+// TestCommitCreate_Refused400_HintsAtWhatWasSent verifies that the refusal of
+// a commit that changes no file says which releases read allow_empty, since an
+// older one answers only that actions is required, and that the refusal of a
+// commit with actions keeps the hint about them.
+func TestCommitCreate_Refused400_HintsAtWhatWasSent(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   CreateInput
+		message string
+		want    string
+		not     string
+	}{
+		{name: "no actions", input: CreateInput{AllowEmpty: true}, message: "actions is required", want: "GitLab reads allow_empty from 18.8", not: "file paths are valid"},
+		{name: "actions", input: CreateInput{Actions: []Action{{Action: actionCreate, FilePath: "a.go", Content: new("a\n")}}}, message: "A file with this name already exists", want: "file paths are valid", not: "allow_empty"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"`+tt.message+`"}`)
+			}))
+			tt.input.ProjectID, tt.input.Branch, tt.input.CommitMessage = "42", "main", "m"
+			_, err := Create(t.Context(), client, tt.input)
+			if err == nil || !strings.Contains(err.Error(), tt.message) || !strings.Contains(err.Error(), tt.want) || strings.Contains(err.Error(), tt.not) {
+				t.Errorf("Create() error = %v, want GitLab's %q with %q and without %q", err, tt.message, tt.want, tt.not)
+			}
+		})
+	}
+}
+
 // TestCommitCreate_NonBadRequestAPIError verifies that CommitCreate_NonBadRequestAPIError returns a wrapped error when the GitLab API responds with an error status.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that the returned error is wrapped and contains a useful hint.

@@ -211,8 +211,10 @@ func ListInstance(ctx context.Context, client *gitlabclient.Client, input ListIn
 	if input.EntityID != 0 && input.EntityType == "" {
 		return ListOutput{}, errors.New("auditListInstance: entity_id requires entity_type, since an ID alone names no entity; pass the entity's type (Project, User, Group or Gitlab::Audit::InstanceScope) beside it")
 	}
+	// The continuation goes last: it replaces the whole query with that of
+	// GitLab's own link, which holds the entity the listing began with.
 	events, resp, err := client.GL().AuditEvents.ListInstanceAuditEvents(opts, gl.WithContext(ctx),
-		toolutil.KeysetContinuation(input.KeysetPaginationInput), entityFilter(input.EntityType, input.EntityID))
+		entityFilter(input.EntityType, input.EntityID), toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("auditListInstance", err, http.StatusForbidden,
 			"requires administrator access; self-managed Premium/Ultimate only")

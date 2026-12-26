@@ -109,7 +109,7 @@ Para leer un log desde el principio, o para seguir el de un job que todavía se 
 job.trace → project_id: "my-group/backend", job_id: 98765, byte_offset: 0
 ```
 
-Devuelve: hasta 100 KB del log a partir de ese byte, terminados en un final de línea, con el `next_byte_offset` que hay que enviar como `byte_offset` en la siguiente llamada. El log termina, por ahora, donde ese número coincide con el `byte_offset` enviado, no donde el texto está vacío, porque una parte puede contener solo las marcas del runner. `byte_limit` fija cuántos bytes envía GitLab, hasta 512000. GitLab lee ambos desde la 19.0.
+Devuelve: hasta 100 KB del log a partir de ese byte, terminados en un final de línea, con el `next_byte_offset` que hay que enviar como `byte_offset` en la siguiente llamada. El log termina, por ahora, donde ese número coincide con el `byte_offset` enviado, no donde el texto está vacío, porque una parte puede contener solo las marcas del runner. Mientras el job se ejecuta, el salto de línea que cierra un log con marcas de tiempo se deja para la siguiente llamada, porque el runner aún puede continuar esa línea. `byte_limit` fija cuántos bytes envía GitLab, hasta 512000. GitLab lee ambos desde la 19.0, y una instancia anterior responde con el log entero, así que un `byte_offset` mayor que 0 se rechaza salvo que se sepa que la instancia ejecuta la 19.0 o posterior.
 
 ### Empezar desde un recurso o un prompt
 

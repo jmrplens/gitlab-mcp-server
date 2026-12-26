@@ -5,6 +5,7 @@ package testutil
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -14,18 +15,32 @@ import (
 // TestReleaseCases_EachAnswer_IsReadAsTheCaseSays holds every case of the
 // table to what the client itself makes of the answer, so a test driven by the
 // table cannot expect of a handler what RunsRelease does not decide, and holds
-// the stand-in to counting the version apart from every other request.
+// the stand-in to counting the version apart from every other request. The
+// first release of a major is a case of its own, since the release before it
+// belongs to another major.
 func TestReleaseCases_EachAnswer_IsReadAsTheCaseSays(t *testing.T) {
-	for _, tt := range ReleaseCases(18, 10) {
+	for _, minor := range []int{10, 0} {
+		t.Run(fmt.Sprintf("19.%d", minor), func(t *testing.T) { assertCasesRead(t, 19, minor) })
+	}
+}
+
+// assertCasesRead holds every case of release major.minor to what the client
+// makes of its answer.
+func assertCasesRead(t *testing.T, major, minor int) {
+	t.Helper()
+	for _, tt := range ReleaseCases(major, minor) {
 		t.Run(tt.Name, func(t *testing.T) {
 			gitlab := &VersionedGitLab{
 				VersionStatus: tt.Status, VersionBody: tt.Body,
 				Next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { RespondJSON(w, http.StatusOK, `{"id":1}`) }),
 			}
 			client := NewTestClient(t, gitlab)
-			reads, reports := client.RunsRelease(t.Context(), 18, 10)
+			reads, reports := client.RunsRelease(t.Context(), major, minor)
 			if reads != tt.Reads || !tt.Reads && reports != tt.Reports {
-				t.Errorf("RunsRelease(18, 10) = %v, %q, want %v, %q", reads, reports, tt.Reads, tt.Reports)
+				t.Errorf("RunsRelease(%d, %d) = %v, %q, want %v, %q", major, minor, reads, reports, tt.Reads, tt.Reports)
+			}
+			if tt.Name == "the release before" && tt.Reports == fmt.Sprintf("this instance reports %d.-1.4-ee", major) {
+				t.Errorf("the release before %d.%d is no version: %q", major, minor, tt.Reports)
 			}
 			if gitlab.Asked() != 1 || gitlab.Sent() != 0 {
 				t.Errorf("counted %d version read(s) and %d other request(s), want one and none", gitlab.Asked(), gitlab.Sent())

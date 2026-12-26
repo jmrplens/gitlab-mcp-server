@@ -125,6 +125,20 @@ func TestUpdate_ValueAnAnswerHid_IsRefused(t *testing.T) {
 		{name: "inside URLs in one text", key: "elasticsearch_url", value: "https://es.example.com, https://REDACTED@es2.example.com"},
 		{name: "inside a list", key: "elasticsearch_url", value: []any{"https://REDACTED@es.example.com"}},
 		{name: "inside an object", key: "vscode_extension_marketplace", value: map[string]any{"custom_values": map[string]any{"service_url": "https://REDACTED@ext.example.com"}}},
+		{name: "as the password of a URL", key: "kroki_url", value: "https://user:REDACTED@kroki.example.com"},
+		{name: "as a query value", key: "home_page_url", value: "https://example.com/?a=1&token=REDACTED"},
+		{name: "as the fragment", key: "home_page_url", value: "https://example.com/#REDACTED"},
+		{name: "inside a list with no spaces", key: "elasticsearch_url", value: "https://es.example.com,https://REDACTED@es2.example.com"},
+		{name: "in a URL that does not parse", key: "home_page_url", value: "https://example.com:port/?token=REDACTED"},
+		{name: "as the first address of a list", key: "elasticsearch_url", value: "REDACTED,https://es2.example.com:9200"},
+		{name: "as the last address of a list", key: "elasticsearch_url", value: "https://es2.example.com:9200,REDACTED"},
+		{name: "as an address of a list with spaces", key: "elasticsearch_url", value: publishedText("http://user:pa%ss@es1:9200, http://es2:9200")},
+		{name: "as every address of a list", key: "elasticsearch_url", value: publishedText("http://user:pa%ss@es1:9200,http://user:pa%ss@es2:9200")},
+		{name: "as a query value after one with a comma", key: "home_page_url", value: "https://h.example/?ids=1,2&token=REDACTED"},
+		{name: "in an address with no scheme", key: "grafana_url", value: publishedSettings(map[string]any{"grafana_url": "/-/grafana?orgId=1"})["grafana_url"]},
+		{name: "as the fragment of an address with no scheme", key: "grafana_url", value: publishedSettings(map[string]any{"grafana_url": "/-/grafana#a"})["grafana_url"]},
+		{name: "as a query value of a Markdown link", key: "help_page_text", value: "See [the guide](https://docs.example/guide?token=REDACTED)"},
+		{name: "as the user of a bracketed link", key: "help_page_text", value: "See <https://REDACTED@docs.example/guide>"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,12 +158,35 @@ func TestUpdate_ValueAnAnswerHid_IsRefused(t *testing.T) {
 	}
 }
 
+// publishedText is what an answer shows of a setting holding text.
+func publishedText(text string) any {
+	const key = "elasticsearch_url"
+	return publishedSettings(map[string]any{key: text})[key]
+}
+
 // TestUpdate_TextThatMentionsTheMarker_IsSent verifies that prose holding the
-// marker's word is a text like any other.
+// marker's word is a text like any other, and so is a link that holds it where
+// no answer of this server puts it.
 func TestUpdate_TextThatMentionsTheMarker_IsSent(t *testing.T) {
-	const text = "Names in this report are REDACTED."
-	if body := updateBody(t, map[string]any{"help_page_text": text}); body["help_page_text"] != text {
-		t.Errorf("GitLab was sent %v, want the text as written", body)
+	for _, text := range []string{
+		"Names in this report are REDACTED.",
+		"See https://docs.example/REDACTED/guide",
+		"See [the guide](https://docs.example/REDACTED/guide)",
+		"See <https://docs.example/REDACTED/guide>",
+		"See [https://REDACTED.example](https://docs.example/@REDACTED)",
+		"See https://docs.example/a?b=1#c=REDACTED",
+		"What is ?topic=REDACTED for",
+		"See https://docs.example/guide#REDACTED-values",
+		"See https://docs.example/guide?topic=REDACTED-values",
+		"See https://REDACTED.example/guide,or ask",
+		"See https://docs.example/guide, REDACTED, or ask",
+		"INTERNAL,REDACTED,SECRET",
+	} {
+		t.Run(text, func(t *testing.T) {
+			if body := updateBody(t, map[string]any{"help_page_text": text}); body["help_page_text"] != text {
+				t.Errorf("GitLab was sent %v, want the text as written", body)
+			}
+		})
 	}
 }
 
