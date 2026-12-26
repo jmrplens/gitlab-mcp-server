@@ -27,6 +27,8 @@
     // Directories and files to ignore
     "ignores": [
         "plan/**",
+        // GitLab's own API pages, cached by cmd/internal/apidocs
+        ".cache/**",
         "**/node_modules/**",
         "**/dist/**",
         "vendor/**"
