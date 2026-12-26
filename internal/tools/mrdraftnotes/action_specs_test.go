@@ -124,7 +124,7 @@ func TestActionSpecs_PublishOutputsIncludeStatus(t *testing.T) {
 		want string
 	}{
 		{"gitlab_mr_draft_note_publish", map[string]any{"project_id": "42", "merge_request_iid": 1, "note_id": 10}, "Draft note 10 published on MR !1 in project 42"},
-		{"gitlab_mr_draft_note_publish_all", map[string]any{"project_id": "42", "merge_request_iid": 1}, "All draft notes published on MR !1 in project 42"},
+		{"gitlab_mr_draft_note_publish_all", map[string]any{"project_id": "42", "merge_request_iid": 1}, "Asked GitLab to publish all your draft notes on MR !1 in project 42. GitLab does not report a draft it could not publish, so check what is left with mr_review.draft_note_list"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.tool, func(t *testing.T) {

@@ -86,11 +86,12 @@ func publishAllOutput(ctx context.Context, client *gitlabclient.Client, input Pu
 // draft of the caller, or the ones ids named. GitLab answers both with 204 and
 // no body, also when it left out an ID that is not one of the caller's drafts
 // or kept a draft whose note it could not save (DraftNotes::PublishService),
-// so with ids the text says what was asked and where the outcome shows.
+// so the text says what was asked and where the outcome shows.
 func publishAllMessage(input PublishAllInput) string {
 	where := fmt.Sprintf("on MR !%d in project %s", input.MRIID, input.ProjectID)
 	if len(input.IDs) == 0 {
-		return "All draft notes published " + where
+		return fmt.Sprintf("Asked GitLab to publish all your draft notes %s. "+
+			"GitLab does not report a draft it could not publish, so check what is left with %s", where, actionDraftNoteList)
 	}
 	named := make([]string, len(input.IDs))
 	for i, id := range input.IDs {
