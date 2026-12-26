@@ -68,6 +68,44 @@ func TestFormatFrameworkMarkdown_RendersItsParts(t *testing.T) {
 	wantMarkdown(t, FormatFrameworkMarkdown(whole), want, "clickable links", "one hidden", "first 20 security policies", actionFrameworkUpdate, actionFrameworkDelete)
 }
 
+// TestFormatRequirementWriteMarkdown_ListsTheControls verifies the card of a
+// requirement with an internal and an external control, whose table says what
+// each checks, and of one with none.
+func TestFormatRequirementWriteMarkdown_ListsTheControls(t *testing.T) {
+	const card = "## Compliance Requirement: Scanning\n\n- **ID**: 11\n- **Description**: Scan it\n"
+	out := RequirementWriteOutput{FrameworkRequirement: wantRequirement(), Warnings: []string{"first"}}
+	wantMarkdown(t, FormatRequirementWriteMarkdown(out), card+"- **Warning**: first\n"+
+		"\n### Controls\n\n| ID | Control | Type | Checks | Pinged |\n| --- | --- | --- | --- | --- |\n"+
+		"| 21 | scanner_sast_running | internal | `{\"field\":\"scanner_sast_running\"}` |  |\n"+
+		"| 22 | Vault | external | `https://audit.example.com/hook` | ✅ |\n", actionControlCreate, actionRequirementUpdate)
+	out.Controls, out.Warnings = nil, nil
+	wantMarkdown(t, FormatRequirementWriteMarkdown(out), card, actionControlCreate, actionRequirementUpdate)
+}
+
+// TestFormatControlWriteMarkdown_ShowsWhatItsTypeHas verifies that an internal
+// control shows its expression and an external one its address and its ping.
+func TestFormatControlWriteMarkdown_ShowsWhatItsTypeHas(t *testing.T) {
+	controls := wantRequirement().Controls
+	wantMarkdown(t, FormatControlWriteMarkdown(ControlWriteOutput{Control: controls[0]}),
+		"## Compliance Control: scanner_sast_running\n\n- **ID**: 21\n- **Name**: `scanner_sast_running`\n- **Type**: internal\n- **Expression**: `{\"field\":\"scanner_sast_running\"}`\n",
+		actionControlUpdate, actionControlDelete)
+	wantMarkdown(t, FormatControlWriteMarkdown(ControlWriteOutput{Control: controls[1], Warnings: []string{"first"}}),
+		"## Compliance Control: Vault\n\n- **ID**: 22\n- **Name**: `external_control`\n- **Type**: external\n- **Address**: `https://audit.example.com/hook`\n- **Pinged**: ✅\n- **Warning**: first\n",
+		actionControlUpdate, actionControlDelete)
+}
+
+// TestFormatControlLibraryMarkdown_ListsTheChecks verifies the table of the
+// checks and what an empty library says.
+func TestFormatControlLibraryMarkdown_ListsTheChecks(t *testing.T) {
+	out := ControlLibraryOutput{Controls: []LibraryControl{{ID: "has_forks", Name: "Forks exist", Expression: `{"field":"has_forks"}`}}}
+	wantMarkdown(t, FormatControlLibraryMarkdown(out),
+		"## Compliance Control Library (1)\n\n| ID | Checks | Expression |\n| --- | --- | --- |\n| `has_forks` | Forks exist | `{\"field\":\"has_forks\"}` |\n",
+		actionControlCreate, actionRequirementCreate)
+	if got := FormatControlLibraryMarkdown(ControlLibraryOutput{}); !strings.Contains(got, "No compliance controls found") {
+		t.Errorf("an empty library = %q", got)
+	}
+}
+
 // TestFormatFrameworkWrites_ShowTheWarnings verifies that what GitLab left
 // undone is on the card of every framework write.
 func TestFormatFrameworkWrites_ShowTheWarnings(t *testing.T) {

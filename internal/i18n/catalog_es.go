@@ -162,6 +162,13 @@ var spanish = map[Key]string{
 	ConfirmMergeRequestAssigneesClear:  "¿Quitar {losses} del merge request {iid} en {target}? Esto sustituye la lista y no se puede deshacer desde la respuesta.",
 	ConfirmEpicAssigneesClear:          "¿Quitar {losses} de la épica {path}&{iid}? Esto sustituye la lista y no se puede deshacer desde la respuesta.",
 
+	ConfirmComplianceExternalControl:          "¿Enviar a {hosts} todos los proyectos que llevan el framework de cumplimiento? GitLab manda allí los detalles de cada uno cada vez que lo evalúa, y borrar el control no deshace lo ya enviado.",
+	ConfirmComplianceControlsReplaced:         "¿Sustituir los controles del requisito de cumplimiento {requirement} por estos: {controls}? GitLab borra cualquier otro control que tenga, con el estado y las infracciones registradas para él.",
+	ConfirmComplianceControlsReplacedExternal: "¿Sustituir los controles del requisito de cumplimiento {requirement} por estos: {controls}? GitLab borra cualquier otro control que tenga, con el estado y las infracciones registradas para él, y envía a {hosts} todos los proyectos que llevan el framework.",
+	ConfirmComplianceControlsRemoved:          "¿Quitar todos los controles del requisito de cumplimiento {requirement}? GitLab los borra con el estado y las infracciones registradas para ellos.",
+	ConfirmComplianceControl:                  "¿Cambiar adónde envía el control de cumplimiento {control} los proyectos que llevan su framework, o el secreto que los firma? Esta llamada {changes}.",
+	ConfirmComplianceControlSends:             "hace que GitLab los envíe a la dirección que ya tiene el control",
+
 	CommonListAnd: " y ",
 
 	ProgressUploadReading:       "Leídos {read} de {total} bytes, preparando la subida",

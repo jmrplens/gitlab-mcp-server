@@ -31,6 +31,13 @@ func wantSpecs() map[string]specKind {
 		"project_framework_set":          {edition: editionPremium, idempotent: true},
 		"framework_template_list":        {edition: editionUltimate, readOnly: true, idempotent: true},
 		"framework_create_from_template": {edition: editionUltimate},
+		"requirement_create":             {edition: editionUltimate},
+		"requirement_update":             {edition: editionUltimate, idempotent: true},
+		"requirement_delete":             {edition: editionUltimate, destructive: true, idempotent: true},
+		"control_library_list":           {edition: editionUltimate, readOnly: true, idempotent: true},
+		"control_create":                 {edition: editionUltimate},
+		"control_update":                 {edition: editionUltimate, idempotent: true},
+		"control_delete":                 {edition: editionUltimate, destructive: true, idempotent: true},
 	}
 }
 
@@ -131,6 +138,28 @@ func TestActionSpecs_Sort_OffersGitLabsOrders(t *testing.T) {
 			got := schemaEnum(t, spec, "sort")
 			if want := []any{"NAME_ASC", "NAME_DESC", "UPDATED_AT_ASC", "UPDATED_AT_DESC"}; !slices.Equal(got, want) {
 				t.Errorf("sort = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// TestActionSpecs_ControlType_OffersGitLabsTypes verifies that every write that
+// takes a control publishes its two types, inside the list as beside it.
+func TestActionSpecs_ControlType_OffersGitLabsTypes(t *testing.T) {
+	inList := map[string]bool{"requirement_create": true, "requirement_update": true, "control_create": false, "control_update": false}
+	for _, spec := range ActionSpecs(nil) {
+		nested, takes := inList[spec.Name]
+		if !takes {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			if nested {
+				properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+				controls, _ := properties["controls"].(map[string]any)
+				spec.Route.InputSchema, _ = controls["items"].(map[string]any)
+			}
+			if got, want := schemaEnum(t, spec, "control_type"), []any{"internal", "external"}; !slices.Equal(got, want) {
+				t.Errorf("control_type = %v, want %v", got, want)
 			}
 		})
 	}

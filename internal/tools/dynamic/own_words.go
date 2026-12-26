@@ -32,7 +32,10 @@ var validityWords = []string{
 
 // complianceWords are the own words of the compliance actions. The names of
 // the standards GitLab ships a template for are among them.
-var complianceWords = []string{"compliance", "framework", "standard", "soc", "soc2", "iso", "iso27001", "27001", "nist"}
+var complianceWords = []string{
+	"compliance", "framework", "requirement", "control",
+	"standard", "soc", "soc2", "iso", "iso27001", "27001", "nist",
+}
 
 // ownWords names, by the start of their ID, the actions a query finds only
 // when it says one of their own words: the object they act on, or what only
@@ -51,8 +54,10 @@ var complianceWords = []string{"compliance", "framework", "standard", "soc", "so
 // also said of older objects: "resolve discussion state" says both words of
 // "state resolve", and asks for a discussion.
 var ownWords = map[string][]string{
+	"compliance.control_":                        complianceWords,
 	"compliance.framework_":                      complianceWords,
 	"compliance.project_framework_":              complianceWords,
+	"compliance.requirement_":                    complianceWords,
 	"security_finding.detected_severity_replace": slices.Concat(findingWords, []string{"detected severity replace"}),
 	"security_finding.external_issue_create":     slices.Concat(findingWords, []string{"external issue create"}),
 	"security_finding.get":                       findingWords,

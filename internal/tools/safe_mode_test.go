@@ -403,7 +403,8 @@ func TestSafeModeAndReadOnlyFilters_WithoutAServer_ChangeNothing(t *testing.T) {
 // tools run), on the individual surface as the server wraps it after
 // registration, and on the individual handler's own safe-mode branch. The
 // offline export's secret sits one object down, inside the configuration the
-// call names, and the CI/CD variable's at the top.
+// call names, the compliance control's inside an element of a list, and the
+// CI/CD variable's at the top.
 func TestSafeMode_SecretParams_RedactedOnEverySurface(t *testing.T) {
 	catalog, err := BuildActionCatalog(UnboundClient(false), ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
 	if err != nil {
@@ -431,6 +432,14 @@ func TestSafeMode_SecretParams_RedactedOnEverySurface(t *testing.T) {
 			params:  `{"bucket":"exports","aws_s3_configuration":{"aws_access_key_id":"AKIAEXAMPLE","aws_secret_access_key":"wJalrXUtnFEMIexample","region":"eu-west-1"},"entities":[{"full_path":"my-group"}]}`,
 			secrets: []string{"wJalrXUtnFEMIexample"},
 			kept:    []string{"AKIAEXAMPLE", "my-group"},
+		},
+		{
+			action: "compliance.requirement_create",
+			tool:   "gitlab_compliance_requirement_create",
+			params: `{"framework_id":7,"name":"Reviews","description":"Every change is reviewed","controls":[` +
+				`{"name":"external_control","control_type":"external","external_url":"https://audit.example/gitlab","secret_token":"hm4c-s3cr3t"}]}`,
+			secrets: []string{"hm4c-s3cr3t"},
+			kept:    []string{"Every change is reviewed", "audit.example"},
 		},
 	}
 	for _, tc := range cases {

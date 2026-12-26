@@ -324,9 +324,10 @@ const (
 	// "This call".
 	ConfirmStatusCheck Key = "confirm.status_check.delivery"
 	// ConfirmStatusCheckURL names the origin {url} an edit points an external
-	// status check at.
+	// status check or an external compliance control at.
 	ConfirmStatusCheckURL Key = "confirm.status_check.url"
-	// ConfirmStatusCheckSecret names the shared secret an edit replaces.
+	// ConfirmStatusCheckSecret names the shared secret an edit of either
+	// replaces.
 	ConfirmStatusCheckSecret Key = "confirm.status_check.secret"
 	// ConfirmStatusCheckSecretRemoved says that an edit removes the shared
 	// secret of an external status check.
@@ -340,6 +341,27 @@ const (
 	// ConfirmComplianceFrameworksUnknown asks before the frameworks of
 	// {target} are replaced when the ones it carries could not be read.
 	ConfirmComplianceFrameworksUnknown Key = "confirm.compliance.frameworks_unknown"
+	// ConfirmComplianceExternalControl asks before a call creates external
+	// compliance controls that send projects to {hosts}, origins joined with
+	// commas.
+	ConfirmComplianceExternalControl Key = "confirm.compliance.external_control"
+	// ConfirmComplianceControlsReplaced asks before the controls of
+	// compliance requirement {requirement} are replaced with {controls}, names
+	// joined with commas.
+	ConfirmComplianceControlsReplaced Key = "confirm.compliance.controls_replaced"
+	// ConfirmComplianceControlsReplacedExternal asks the same of a list with
+	// external controls, which send projects to {hosts}.
+	ConfirmComplianceControlsReplacedExternal Key = "confirm.compliance.controls_replaced_external"
+	// ConfirmComplianceControlsRemoved asks before every control of compliance
+	// requirement {requirement} is removed.
+	ConfirmComplianceControlsRemoved Key = "confirm.compliance.controls_removed"
+	// ConfirmComplianceControl asks before an edit changes where compliance
+	// control {control} sends projects, or replaces the secret that signs
+	// them, {changes} each a sentence fragment that continues "This call".
+	ConfirmComplianceControl Key = "confirm.compliance.control_delivery"
+	// ConfirmComplianceControlSends says that an edit turns on the requests
+	// of a control that keeps the address it has.
+	ConfirmComplianceControlSends Key = "confirm.compliance.control_sends"
 	// ConfirmQuickActions asks before a note body or a description is sent
 	// that carries quick actions GitLab runs when it saves the text,
 	// {effects} each a sentence fragment that continues "this call" and

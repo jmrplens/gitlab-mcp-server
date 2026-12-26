@@ -358,6 +358,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
+		// 1652 = 1645 + the actions of the compliance requirements
+		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1645 = 1636 + the compliance actions
 		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1636 = 1625 + the eleven security finding actions
@@ -438,7 +440,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1645
+		const expectedTools = 1652
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -1909,6 +1911,19 @@ type effectGuard struct {
 	harmlessElsewhere string
 }
 
+// namesADelivery reports whether an action is named as one that has GitLab
+// deliver to a host.
+func namesADelivery(id, action string) bool {
+	if strings.HasPrefix(id, "external_status_check.") {
+		return strings.HasPrefix(action, "create") || strings.HasPrefix(action, "update")
+	}
+	if _, compliance := complianceDeliveryActions()[id]; compliance || id == "project.export_schedule" {
+		return true
+	}
+	words := []string{"hook_add", "hook_edit", "hook_set_", "integration_set", "mirror_add"}
+	return slices.ContainsFunc(words, func(word string) bool { return strings.Contains(action, word) })
+}
+
 // effectClasses are the effects the catalog classifies by what they do.
 //
 //nolint:maintidx // one table of data: its length is the number of classes it declares.
@@ -1996,24 +2011,21 @@ func effectClasses() []effectClass {
 		{
 			name:   "delivery to a host the call names",
 			reason: "GitLab sends the events or the content of the project, the group or the instance to the host the call names from then on, and removing the destination recalls nothing that was sent",
-			byName: func(id, action string) bool {
-				if strings.HasPrefix(id, "external_status_check.") {
-					return strings.HasPrefix(action, "create") || strings.HasPrefix(action, "update")
-				}
-				return id == "project.export_schedule" ||
-					containsAny(action, "hook_add", "hook_edit", "hook_set_", "integration_set", "mirror_add")
-			},
+			byName: namesADelivery,
 			byRoute: regexp.MustCompile(`^POST (/projects/:id|/groups/:id)?/hooks$` +
 				`|^PUT (/projects/:id|/groups/:id)?/hooks/:hook_id(/(url_variables|custom_headers)/:key)?$` +
 				`|^PUT /(projects|groups)/:id/integrations/` +
 				`|^(POST|PUT) /projects/:id/external_status_checks(/:check_id)?$` +
-				`|^POST /projects/:id/remote_mirrors$|^POST /projects/:id/export$`),
-			// Adding a destination is destructive. Changing one is guarded:
+				`|^POST /projects/:id/remote_mirrors$|^POST /projects/:id/export$` +
+				`|^MUTATION (create|update)ComplianceRequirement(sControl)?$`),
+			// Adding a destination is destructive, except in the compliance
+			// writes, where only an external control names one. Changing one
+			// is guarded:
 			// an edit hands something over only when it sends another address
 			// or replaces a secret GitLab does not return, and an export only
 			// when it names an upload URL, so the bit would ask before turning
 			// an event off and before every export that stays on the instance.
-			guarded: map[string]effectGuard{
+			guarded: withGuards(complianceDeliveryActions(), map[string]effectGuard{
 				"project.hook_edit": {
 					current:  hook,
 					call:     map[string]any{"project_id": "42", "hook_id": 7, "url": "https://new.example/hook"},
@@ -2067,7 +2079,7 @@ func effectClasses() []effectClass {
 					call:     map[string]any{"project_id": "42", "upload": map[string]any{"url": "https://files.example/put?signature=secret"}},
 					harmless: map[string]any{"project_id": "42"},
 				},
-			},
+			}),
 		},
 		{
 			name:   "access to an account or a repository handed over",
@@ -2213,14 +2225,15 @@ func effectClasses() []effectClass {
 		},
 		{
 			name:   "compliance status deleted with what it is about",
-			reason: "GitLab deletes the compliance status it holds of a project for a framework taken off it, and giving the framework back starts it from nothing",
+			reason: "GitLab deletes the compliance status it holds of a project for a framework taken off it or a control taken out of a requirement, and giving either back starts it from nothing",
 			byName: func(id, _ string) bool {
 				_, guarded := complianceStatusActions()[id]
 				return guarded
 			},
-			byRoute: regexp.MustCompile(`^MUTATION (updateComplianceFramework|projectUpdateComplianceFrameworks)$`),
-			// Both actions also only add, which deletes nothing, so the bit
-			// would ask before giving a project its first framework.
+			byRoute: regexp.MustCompile(`^MUTATION (updateComplianceFramework|projectUpdateComplianceFrameworks|updateComplianceRequirement)$`),
+			// Each also makes changes that delete nothing, so the bit would
+			// ask before giving a project its first framework and before a
+			// requirement is renamed.
 			guarded: complianceStatusActions(),
 		},
 	}
@@ -2242,6 +2255,49 @@ func complianceStatusActions() map[string]effectGuard {
 		"compliance.project_framework_set": {
 			current:           `{"data":{"projects":null}}`,
 			call:              map[string]any{"project_id": 42, "framework_ids": []any{7}},
+			harmlessElsewhere: graphQL,
+		},
+		"compliance.requirement_update": {
+			call:              map[string]any{"requirement_id": 4, "controls": []any{}},
+			harmlessElsewhere: graphQL,
+		},
+	}
+}
+
+// withGuards adds the guards of one domain to those of a class.
+func withGuards(domain, class map[string]effectGuard) map[string]effectGuard {
+	maps.Copy(class, domain)
+	return class
+}
+
+// complianceDeliveryActions are the compliance actions that have GitLab send
+// projects to a host the call names, which each does only for an external
+// control: an internal one is a check GitLab runs itself.
+func complianceDeliveryActions() map[string]effectGuard {
+	const graphQL = "the action writes through GraphQL, whose answers this fake GitLab does not give; the tests of its own package send a call with an internal control"
+	external := func(call map[string]any) map[string]any {
+		maps.Copy(call, map[string]any{
+			"name": "external_control", "control_type": "external",
+			"external_url": "https://audit.example/gitlab", "secret_token": "secret",
+		})
+		return call
+	}
+	list := []any{external(map[string]any{})}
+	return map[string]effectGuard{
+		"compliance.requirement_create": {
+			call:              map[string]any{"framework_id": 7, "name": "Reviews", "description": "Every change is reviewed", "controls": list},
+			harmlessElsewhere: graphQL,
+		},
+		"compliance.requirement_update": {
+			call:              map[string]any{"requirement_id": 4, "controls": list},
+			harmlessElsewhere: graphQL,
+		},
+		"compliance.control_create": {
+			call:              external(map[string]any{"requirement_id": 4}),
+			harmlessElsewhere: graphQL,
+		},
+		"compliance.control_update": {
+			call:              external(map[string]any{"control_id": 9}),
 			harmlessElsewhere: graphQL,
 		},
 	}

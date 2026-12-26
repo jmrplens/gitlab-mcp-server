@@ -48,7 +48,7 @@ var frameworkSorts = []string{"NAME_ASC", "NAME_DESC", "UPDATED_AT_ASC", "UPDATE
 
 // ActionSpecs returns the canonical specs of the compliance actions.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
-	return []toolutil.ActionSpec{
+	return append([]toolutil.ActionSpec{
 		frameworkListSpec(toolutil.RouteAction(client, ListFrameworks)),
 		frameworkListProjectSpec(toolutil.RouteAction(client, ListProjectFrameworks)),
 		frameworkGetSpec(toolutil.RouteAction(client, GetFramework)),
@@ -58,7 +58,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		projectFrameworkSetSpec(toolutil.RouteAction(client, SetProjectFrameworks)),
 		templateListSpec(toolutil.RouteAction(client, ListTemplates)),
 		frameworkFromTemplateSpec(toolutil.RouteAction(client, CreateFrameworkFromTemplate)),
-	}
+	}, requirementSpecs(client)...)
 }
 
 // options returns the metadata every action of the domain shares: its tool
@@ -132,7 +132,7 @@ func frameworkGetSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_get", editionPremium,
 		"show a compliance framework", "requirements of a compliance framework", "projects with a compliance framework", "security policies of a compliance framework")
 	opts.Usage = "Read one compliance framework with its requirements and their controls, the security policies scoped to it and a page of the projects that carry it. first, after, last and before page the projects. Give the path of the top-level group to get every project: with a subgroup's, GitLab may answer only the projects of that subgroup. Requirements and controls exist on Ultimate and are absent for a framework that has none."
-	opts.RelatedActions = []string{actionFrameworkUpdate, actionFrameworkDelete, actionFrameworkList, actionProjectFrameworkSet}
+	opts.RelatedActions = []string{actionFrameworkUpdate, actionRequirementCreate, actionRequirementUpdate, actionControlCreate, actionProjectFrameworkSet, actionFrameworkList}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"namespace_path": namespacePathGuidance(), "framework_id": frameworkIDGuidance()}
 	opts.ContentKind = toolutil.ActionSpecContentDetail
 	opts.IndividualTool.Description = "Get one compliance framework. Returns: the framework's fields, every requirement with its controls, the first 20 security policies scoped to it, and a page of the projects that carry it with their count. See also: gitlab_compliance_framework_list, gitlab_compliance_framework_update."
@@ -143,7 +143,7 @@ func frameworkCreateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_create", editionPremium,
 		"create a compliance framework", "add a compliance framework to a group", "define a compliance label")
 	opts.Usage = "Create a compliance framework in a top-level group. name, description and color are all required. default=true gives it to every project created in the group from now on, and project_ids to existing ones. Read warnings in the answer: GitLab reports no error for a project it could not add. " + groupRoleUsage + " For a known standard, compliance.framework_create_from_template also creates its requirements."
-	opts.RelatedActions = []string{actionFrameworkFromTemplate, actionFrameworkList, actionFrameworkUpdate, actionProjectFrameworkSet}
+	opts.RelatedActions = []string{actionFrameworkFromTemplate, actionRequirementCreate, actionFrameworkUpdate, actionProjectFrameworkSet, actionFrameworkList}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"namespace_path": namespacePathGuidance()}
 	opts.IndividualTool.Description = "Create a compliance framework in a top-level group. Returns: the framework's fields and warnings for what GitLab left undone. See also: gitlab_compliance_framework_create_from_template, gitlab_compliance_framework_update."
 	return toolutil.NewCreateActionSpec("framework_create", route, opts)

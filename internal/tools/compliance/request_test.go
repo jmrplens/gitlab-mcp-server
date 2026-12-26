@@ -154,6 +154,7 @@ func domainReads() []domainCall {
 		{"framework_get", "complianceFrameworks(", opFrameworkGet, with(GetFramework, GetFrameworkInput{NamespacePath: "my-group", FrameworkID: 7})},
 		{"framework_template_list", "complianceFrameworkTemplates", opTemplateList, with(ListTemplates, ListTemplatesInput{})},
 		{"framework_template_list of one", "complianceFrameworkTemplates", opTemplateList, with(ListTemplates, ListTemplatesInput{TemplateID: "soc2"})},
+		{"control_library_list", "complianceRequirementControls", opControlLibrary, with(ListControlLibrary, ControlLibraryInput{})},
 	}
 }
 
@@ -164,6 +165,10 @@ func domainWrites() []domainCall {
 		{"framework_update", "updateComplianceFramework(", opFrameworkUpdate, with(UpdateFramework, UpdateFrameworkInput{FrameworkID: 7, Name: new("SOC")})},
 		{"project_framework_set", "projectUpdateComplianceFrameworks(", opProjectFrameworkSet, with(SetProjectFrameworks, SetProjectFrameworksInput{ProjectID: 42, FrameworkIDs: []int64{7}})},
 		{"framework_create_from_template", "createComplianceFrameworkFromTemplate(", opCreateFromTemplate, with(CreateFrameworkFromTemplate, CreateFromTemplateInput{NamespacePath: "my-group", TemplateID: "soc2"})},
+		{"requirement_create", "createComplianceRequirement(", opRequirementCreate, with(CreateRequirement, CreateRequirementInput{FrameworkID: 7, Name: "Scanning", Description: "d"})},
+		{"requirement_update", "updateComplianceRequirement(", opRequirementUpdate, with(UpdateRequirement, UpdateRequirementInput{RequirementID: 11, Name: new("Scanning")})},
+		{"control_create", "createComplianceRequirementsControl(", opControlCreate, with(CreateControl, CreateControlInput{RequirementID: 11, Name: "has_forks"})},
+		{"control_update", "updateComplianceRequirementsControl(", opControlUpdate, with(UpdateControl, UpdateControlInput{ControlID: 22, Name: "has_forks"})},
 	}
 }
 
@@ -171,6 +176,8 @@ func domainWrites() []domainCall {
 func domainDeletes() []domainCall {
 	return []domainCall{
 		{"framework_delete", "destroyComplianceFramework(", opFrameworkDelete, with(DeleteFramework, DeleteFrameworkInput{FrameworkID: 7})},
+		{"requirement_delete", "destroyComplianceRequirement(", opRequirementDelete, with(DeleteRequirement, DeleteRequirementInput{RequirementID: 11})},
+		{"control_delete", "destroyComplianceRequirementsControl(", opControlDelete, with(DeleteControl, DeleteControlInput{ControlID: 22})},
 	}
 }
 

@@ -640,6 +640,13 @@
         "notes": "Observed Enterprise Dynamic eval wording should prefer group protected environment protection over project protected environments or CI variables."
     },
     {
+        "category": "compliance_control_library",
+        "query": "library of compliance controls",
+        "want_top": "compliance.control_library_list",
+        "enterprise": true,
+        "notes": "The checks GitLab ships are listed before the actions that create, change or delete a control."
+    },
+    {
         "category": "group_protected_environment_list_phrase",
         "query": "group protected environment list",
         "want_top": "group.protected_env_list",

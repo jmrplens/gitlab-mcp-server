@@ -432,6 +432,36 @@ func guardedCallQuestionRows() []frozenEnglish {
 			want: "Replace the compliance frameworks of project 42? The ones it carries could not be read, so the call may remove some, and GitLab deletes the compliance status it holds for each it removes.",
 		},
 		{
+			key: ConfirmComplianceExternalControl, dotted: "confirm.compliance.external_control",
+			args: []Arg{S("hosts", origin)},
+			want: "Send every project that carries the compliance framework to " + origin + "? GitLab posts the details of each one there every time it evaluates it, and deleting the control does not recall what was sent.",
+		},
+		{
+			key: ConfirmComplianceControlsReplaced, dotted: "confirm.compliance.controls_replaced",
+			args: []Arg{S("requirement", "4"), S("controls", "scanner_sast_running")},
+			want: "Replace the controls of compliance requirement 4 with these: scanner_sast_running? GitLab deletes every other control it has, with the status and the violations recorded for it.",
+		},
+		{
+			key: ConfirmComplianceControlsReplacedExternal, dotted: "confirm.compliance.controls_replaced_external",
+			args: []Arg{S("requirement", "4"), S("controls", "Audit desk"), S("hosts", origin)},
+			want: "Replace the controls of compliance requirement 4 with these: Audit desk? GitLab deletes every other control it has, with the status and the violations recorded for it, and sends every project that carries the framework to " + origin + ".",
+		},
+		{
+			key: ConfirmComplianceControlsRemoved, dotted: "confirm.compliance.controls_removed",
+			args: []Arg{S("requirement", "4")},
+			want: "Remove every control of compliance requirement 4? GitLab deletes them with the status and the violations recorded for them.",
+		},
+		{
+			key: ConfirmComplianceControl, dotted: "confirm.compliance.control_delivery",
+			args: []Arg{S("control", "9"), L("changes", New(ConfirmComplianceControlSends), New(ConfirmStatusCheckSecret))},
+			want: "Change where compliance control 9 sends the projects that carry its framework, or the secret that signs them?" +
+				" This call has GitLab send them to the address the control holds and replaces its shared secret, which cannot be read back.",
+		},
+		{
+			key: ConfirmComplianceControlSends, dotted: "confirm.compliance.control_sends",
+			want: "has GitLab send them to the address the control holds",
+		},
+		{
 			key: ConfirmQuickActions, dotted: "confirm.quick_action.run",
 			args: []Arg{L("effects", New(ConfirmQuickActionMove, S("line", quoted)), New(ConfirmQuickActionMore, N("count", 3)))},
 			want: "Send this text with the quick actions it carries? GitLab runs them when it saves the text, so this call" +

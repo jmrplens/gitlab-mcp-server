@@ -4,7 +4,8 @@
 //go:build e2e
 
 // compliance_test.go covers the compliance frameworks of a group: their whole
-// life, the projects that carry them, and the templates GitLab ships. Every
+// life, the projects that carry them, the requirements and controls they are
+// made of, and the templates GitLab ships. Every
 // write is proved by a read of GitLab's own, since the mutations report no
 // error for a project they could not change.
 
@@ -132,6 +133,131 @@ func assertProjectSetReplaces(e *harness.Env, s *harness.Session, project fixtur
 	harness.DoVoid(s, actionComplianceProjectFrameworkSet, withParams(target, map[string]any{"framework_ids": []int64{first}}))
 	if got := carried(s, project); !slices.Equal(got, []int64{first}) {
 		e.T.Errorf("the project carries %v after one was set, want %d", got, first)
+	}
+}
+
+// The checks the requirement scenarios use, which every supported GitLab has.
+const (
+	checkSAST    = "scanner_sast_running"
+	checkSecrets = "scanner_secret_detection_running" //#nosec G101 -- the name of a check, not a credential
+)
+
+// requirementOf reads a framework and returns the one requirement it is to
+// have, with its controls by ID.
+func requirementOf(e *harness.Env, s *harness.Session, framework compliance.FrameworkWriteOutput, group fixture.Group) (compliance.FrameworkRequirement, map[int64]compliance.Control) {
+	e.T.Helper()
+	got := harness.Do[compliance.GetFrameworkOutput](s, actionComplianceFrameworkGet,
+		map[string]any{"namespace_path": group.Path, "framework_id": framework.ID})
+	if len(got.Requirements) != 1 {
+		e.T.Fatalf("framework %d has the requirements %+v, want one", framework.ID, got.Requirements)
+	}
+	controls := make(map[int64]compliance.Control, len(got.Requirements[0].Controls))
+	for _, control := range got.Requirements[0].Controls {
+		controls[control.ID] = control
+	}
+	return got.Requirements[0], controls
+}
+
+// assertControl holds the framework's one requirement to having a control
+// under a name, and to how many it has beside it.
+func assertControl(e *harness.Env, controls map[int64]compliance.Control, id int64, name string, count int) {
+	e.T.Helper()
+	if controls[id].Name != name || len(controls) != count {
+		e.T.Errorf("the requirement has %+v, want %d controls with %s as %d", controls, count, name, id)
+	}
+}
+
+// TestCompliance_Requirements_LiveInAFramework walks a requirement and its
+// controls on every surface, each write proved by reading the framework: the
+// requirement is created with a check of the library, a second control is
+// added to it, changed and deleted, an external control that GitLab does not
+// ping is added without a question and its secret replaced only once that is
+// confirmed, and an update that replaces the controls is refused until it is.
+func TestCompliance_Requirements_LiveInAFramework(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate)))
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("compliance"))
+		framework := newFramework(e, s, group, "requirements", nil)
+
+		library := harness.Do[compliance.ControlLibraryOutput](s, actionComplianceControlLibraryList, nil)
+		checks := make(map[string]compliance.LibraryControl, len(library.Controls))
+		for _, check := range library.Controls {
+			checks[check.ID] = check
+		}
+		if checks[checkSAST].Expression == "" || checks[checkSecrets].Expression == "" {
+			e.T.Fatalf("the library has %d checks and lacks %s or %s with an expression", len(checks), checkSAST, checkSecrets)
+		}
+
+		created := harness.Do[compliance.RequirementWriteOutput](s, actionComplianceRequirementCreate, map[string]any{
+			"framework_id": framework.ID, "name": "Scanning", "description": "Made by the end-to-end suite",
+			"controls": []map[string]any{{"name": checkSAST, "control_type": "internal", "expression": checks[checkSAST].Expression}},
+		})
+		if created.ID <= 0 || len(created.Controls) != 1 || len(created.Warnings) != 0 {
+			e.T.Fatalf("created = %+v, want one requirement with one control and no warning", created)
+		}
+		target := map[string]any{"requirement_id": created.ID}
+
+		added := harness.Do[compliance.ControlWriteOutput](s, actionComplianceControlCreate, withParams(target, map[string]any{"name": "has_forks"}))
+		_, controls := requirementOf(e, s, framework, group)
+		assertControl(e, controls, created.Controls[0].ID, checkSAST, 2)
+		assertControl(e, controls, added.ID, "has_forks", 2)
+
+		control := map[string]any{"control_id": added.ID}
+		harness.DoVoid(s, actionComplianceControlUpdate, withParams(control, map[string]any{"name": checkSecrets, "expression": checks[checkSecrets].Expression}))
+		_, controls = requirementOf(e, s, framework, group)
+		assertControl(e, controls, added.ID, checkSecrets, 2)
+		harness.DoVoid(s, actionComplianceControlDelete, control)
+		_, controls = requirementOf(e, s, framework, group)
+		assertControl(e, controls, created.Controls[0].ID, checkSAST, 1)
+
+		assertExternalControl(e, s, framework, group, target)
+
+		replacing := withParams(target, map[string]any{"name": "Secrets", "controls": []map[string]any{{"name": checkSecrets}}})
+		harness.ExpectToolError(s, actionComplianceRequirementUpdate, replacing, "confirm=true")
+		if after, _ := requirementOf(e, s, framework, group); after.Name != "Scanning" || len(after.Controls) != 2 {
+			e.T.Errorf("the refused update left %+v, want the requirement as it was", after)
+		}
+		harness.DoVoid(s, actionComplianceRequirementUpdate, withParams(replacing, map[string]any{"confirm": true}))
+		if after, _ := requirementOf(e, s, framework, group); after.Name != "Secrets" || len(after.Controls) != 1 || after.Controls[0].Name != checkSecrets {
+			e.T.Errorf("the requirement is %+v after the update, want Secrets with %s alone", after, checkSecrets)
+		}
+
+		harness.DoVoid(s, actionComplianceRequirementDelete, target)
+		got := harness.Do[compliance.GetFrameworkOutput](s, actionComplianceFrameworkGet,
+			map[string]any{"namespace_path": group.Path, "framework_id": framework.ID})
+		if len(got.Requirements) != 0 {
+			e.T.Errorf("the framework has %+v after the delete, want no requirement", got.Requirements)
+		}
+		harness.DoVoid(s, actionComplianceFrameworkDelete, map[string]any{"framework_id": framework.ID})
+	})
+}
+
+// assertExternalControl adds an external control to a requirement. GitLab
+// sends it nothing, since ping_enabled is off, so no host has to answer.
+func assertExternalControl(e *harness.Env, s *harness.Session, framework compliance.FrameworkWriteOutput, group fixture.Group, target map[string]any) {
+	e.T.Helper()
+	const address = "https://example.com/e2e/control"
+	external := map[string]any{
+		"name": "external_control", "control_type": "external", "external_control_name": "Vault",
+		"external_url": address, "secret_token": "e2e-control-secret",
+	}
+	harness.ExpectToolError(s, actionComplianceControlCreate, withParams(target, external), "confirm=true")
+	made := harness.Do[compliance.ControlWriteOutput](s, actionComplianceControlCreate,
+		withParams(target, withParams(external, map[string]any{"ping_enabled": false})))
+	_, controls := requirementOf(e, s, framework, group)
+	assertControl(e, controls, made.ID, "external_control", 2)
+	if got := controls[made.ID]; got.ExternalControlName != "Vault" || got.ExternalURL != address || got.PingEnabled {
+		e.T.Errorf("the external control is %+v, want Vault at %s and not pinged", got, address)
+	}
+
+	secret := map[string]any{"control_id": made.ID, "name": "external_control", "secret_token": "e2e-control-secret-2"}
+	harness.ExpectToolError(s, actionComplianceControlUpdate, secret, "confirm=true")
+	harness.DoVoid(s, actionComplianceControlUpdate, withParams(secret, map[string]any{"confirm": true, "external_control_name": "Vault 2"}))
+	_, controls = requirementOf(e, s, framework, group)
+	if got := controls[made.ID].ExternalControlName; got != "Vault 2" {
+		e.T.Errorf("the external control is named %q after the update, want Vault 2", got)
 	}
 }
 
