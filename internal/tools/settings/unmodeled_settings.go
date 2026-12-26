@@ -150,6 +150,9 @@ func (s settingSpec) doesNothing() settingSpec {
 	return s
 }
 
+// groupsAndProjects are the holders of a setting GitLab keeps at both levels.
+const groupsAndProjects = "group and project"
+
 // overwrites says GitLab writes a changed value into the settings of every one
 // of holders, so whatever they had chosen is gone and a change back does not
 // restore it.
@@ -298,7 +301,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"allow_s3_compatible_storage_for_offline_transfer":           flag("Allows S3-compatible object storage for offline transfer. It counts only where offline_transfer_exports_enabled or offline_transfer_imports_enabled does, each of which needs a feature flag."),
 	"allow_top_level_group_owners_to_create_service_accounts":    flag("Lets Owners of a top-level group create service accounts, which only administrators can otherwise. Enterprise Edition only."),
 	"authn_data_retention_cleanup_enabled":                       flag("Permanently deletes sign-in history older than one year, and OAuth tokens and grants revoked over a month ago, in the background. Deleted records do not come back."),
-	"auto_duo_code_review_enabled":                               flag("Has GitLab Duo review every merge request. GitLab drops it unless GitLab Duo features are on and the instance has the GitLab Duo Enterprise add-on.").overwrites("group and project").premium(),
+	"auto_duo_code_review_enabled":                               flag("Has GitLab Duo review every merge request. GitLab drops it unless GitLab Duo features are on and the instance has the GitLab Duo Enterprise add-on.").overwrites(groupsAndProjects).premium(),
 	"auto_duo_code_review_on_push_enabled":                       flag("Has GitLab Duo review a merge request again on every push. GitLab drops it unless GitLab Duo features are on and the instance has the GitLab Duo Enterprise add-on, and does not send this one back.").premium(),
 	"background_operations_max_jobs":                             whole("Background operations that run at a time in each database, at least 1. The default is 10."),
 	"billed_users_scan_per_day_limit":                            limit("requests a day that count billable users, per user and top-level group", 20000).behind("enforce_billed_users_scan_rate_limits"),
@@ -362,31 +365,31 @@ var unmodeledSettings = map[string]settingSpec{
 	"domain_denylist_raw":                              text("The same list as domain_denylist in one text, a domain per line. Nobody can sign up with an email of these domains while domain_denylist_enabled is on."),
 	"duo_agent_platform_concurrent_sessions_limit":     whole("Meant as the maximum number of GitLab Duo Agent Platform sessions active at a time on the instance. The default is 0.").doesNothing().premium(),
 	"duo_agent_platform_enabled":                       flag("Turns GitLab Duo Agent Platform on or off for the instance. False also turns off remote flows, foundational flows, scheduled automations, custom agents, custom flows and external agents, and locks them off, which is written over the values of groups and projects. On GitLab.com each top-level group decides instead.").premium(),
-	"duo_auto_mode_availability":                       text("Whether an agent may run without asking for each tool: on or off by default, or off with no group able to turn it on.", availabilityLevels...).overwritesUnlocked("group and project").premium(),
-	"duo_auto_mode_enabled":                            flag("Whether an agent may run without asking for each tool. duo_auto_mode_availability sets this and its lock together.").overwritesUnlocked("group and project").premium(),
+	"duo_auto_mode_availability":                       text("Whether an agent may run without asking for each tool: on or off by default, or off with no group able to turn it on.", availabilityLevels...).overwritesUnlocked(groupsAndProjects).premium(),
+	"duo_auto_mode_enabled":                            flag("Whether an agent may run without asking for each tool. duo_auto_mode_availability sets this and its lock together.").overwritesUnlocked(groupsAndProjects).premium(),
 	"duo_availability": text("GitLab Duo for the whole instance: always_on and never_on lock it, default_on and default_off let groups choose. "+
-		"never_on also turns off its experiment and beta features.", "always_on", "default_on", "default_off", "never_on").overwrites("group and project").premium(),
+		"never_on also turns off its experiment and beta features.", "always_on", "default_on", "default_off", "never_on").overwrites(groupsAndProjects).premium(),
 	"duo_chat_expiration_column":                   text("What duo_chat_expiration_days counts from.", "last_updated_at", "created_at").premium(),
 	"duo_chat_expiration_days":                     whole("Days before GitLab Duo Chat conversations are deleted, from 1 to 30.").premium(),
 	"duo_cli_enabled":                              flag("Lets users of the instance use the GitLab Duo CLI.").premium(),
 	"duo_code_review_decisions_enabled":            flag("Lets GitLab Duo approve merge requests and request changes on them. GitLab drops it unless GitLab Duo features, duo_foundational_flows_enabled and instance_level_ai_beta_features_enabled are on and the instance has the GitLab Duo Enterprise add-on.").premium(),
-	"duo_code_review_default_level":                text("Depth of a GitLab Duo code review when nobody chooses one. standard is saved as lite while duo_code_review_level_allowed is false. GitLab drops it unless GitLab Duo features, duo_foundational_flows_enabled and instance_level_ai_beta_features_enabled are on.", "lite", "standard").overwrites("group and project").premium(),
-	"duo_code_review_level_allowed":                flag("Allows GitLab Duo code reviews of the standard level. GitLab drops it unless GitLab Duo features, duo_foundational_flows_enabled and instance_level_ai_beta_features_enabled are on.").overwrites("group and project").premium(),
-	"duo_code_suggestions_availability":            flag("Turns Code Suggestions on for groups to choose, or off with no group able to turn it on.").overwritesUnlocked("group and project").premium(),
-	"duo_code_suggestions_enabled":                 flag("Turns Code Suggestions on or off. False also locks it off for every group, and true removes that lock unless the patch sets lock_duo_code_suggestions_enabled. Ignored on GitLab.com.").overwritesUnlocked("group and project").premium(),
+	"duo_code_review_default_level":                text("Depth of a GitLab Duo code review when nobody chooses one. standard is saved as lite while duo_code_review_level_allowed is false. GitLab drops it unless GitLab Duo features, duo_foundational_flows_enabled and instance_level_ai_beta_features_enabled are on.", "lite", "standard").overwrites(groupsAndProjects).premium(),
+	"duo_code_review_level_allowed":                flag("Allows GitLab Duo code reviews of the standard level. GitLab drops it unless GitLab Duo features, duo_foundational_flows_enabled and instance_level_ai_beta_features_enabled are on.").overwrites(groupsAndProjects).premium(),
+	"duo_code_suggestions_availability":            flag("Turns Code Suggestions on for groups to choose, or off with no group able to turn it on.").overwritesUnlocked(groupsAndProjects).premium(),
+	"duo_code_suggestions_enabled":                 flag("Turns Code Suggestions on or off. False also locks it off for every group, and true removes that lock unless the patch sets lock_duo_code_suggestions_enabled. Ignored on GitLab.com.").overwritesUnlocked(groupsAndProjects).premium(),
 	"duo_custom_agents_availability":               flag("Turns custom agents on for groups to choose, or off with no group able to turn them on.").overwritesUnlocked("group").premium(),
 	"duo_custom_agents_enabled":                    flag("Allows custom agents.").overwritesUnlocked("group").premium(),
 	"duo_custom_flows_availability":                flag("Turns custom flows on for groups to choose, or off with no group able to turn them on.").overwritesUnlocked("group").premium(),
 	"duo_custom_flows_enabled":                     flag("Allows custom flows.").overwritesUnlocked("group").premium(),
 	"duo_external_agents_availability":             flag("Turns external agents on for groups to choose, or off with no group able to turn them on.").overwritesUnlocked("group").premium(),
 	"duo_external_agents_enabled":                  flag("Allows external agents.").overwritesUnlocked("group").premium(),
-	"duo_foundational_flows_availability":          flag("Turns foundational flows on for groups to choose, or off with no group able to turn them on.").overwritesUnlocked("group and project").premium(),
-	"duo_foundational_flows_enabled":               flag("Allows foundational flows.").overwritesUnlocked("group and project").premium(),
+	"duo_foundational_flows_availability":          flag("Turns foundational flows on for groups to choose, or off with no group able to turn them on.").overwritesUnlocked(groupsAndProjects).premium(),
+	"duo_foundational_flows_enabled":               flag("Allows foundational flows.").overwritesUnlocked(groupsAndProjects).premium(),
 	"duo_namespace_access_rules":                   objects("Whose members may use which GitLab Duo features: each entry has a features list and a through_namespace object with the id of a group, or no through_namespace for everybody. The list replaces every rule there is, and an empty one removes them all.").holding(duoAccessRuleMembers).premium(),
-	"duo_remote_flows_availability":                flag("Turns remote flows on for groups to choose, or off with no group able to turn them on.").overwritesUnlocked("group and project").premium(),
-	"duo_remote_flows_enabled":                     flag("Allows GitLab Duo flows to run on CI/CD runners. Ignored on GitLab.com.").overwritesUnlocked("group and project").premium(),
-	"duo_scheduled_automations_availability":       flag("Turns scheduled flows on for groups to choose, or off with no group able to turn them on. A flow runs on its schedule only while duo_remote_flows_enabled and instance_level_ai_beta_features_enabled are on too.").overwritesUnlocked("group and project").premium(),
-	"duo_scheduled_automations_enabled":            flag("Allows GitLab Duo flows to run on a schedule, which they do only while duo_remote_flows_enabled and instance_level_ai_beta_features_enabled are on too.").overwritesUnlocked("group and project").premium(),
+	"duo_remote_flows_availability":                flag("Turns remote flows on for groups to choose, or off with no group able to turn them on.").overwritesUnlocked(groupsAndProjects).premium(),
+	"duo_remote_flows_enabled":                     flag("Allows GitLab Duo flows to run on CI/CD runners. Ignored on GitLab.com.").overwritesUnlocked(groupsAndProjects).premium(),
+	"duo_scheduled_automations_availability":       flag("Turns scheduled flows on for groups to choose, or off with no group able to turn them on. A flow runs on its schedule only while duo_remote_flows_enabled and instance_level_ai_beta_features_enabled are on too.").overwritesUnlocked(groupsAndProjects).premium(),
+	"duo_scheduled_automations_enabled":            flag("Allows GitLab Duo flows to run on a schedule, which they do only while duo_remote_flows_enabled and instance_level_ai_beta_features_enabled are on too.").overwritesUnlocked(groupsAndProjects).premium(),
 	"duo_template_project_id":                      whole("ID of the project whose custom instructions every GitLab Duo code review of the instance follows. Ignored on GitLab.com.").premium().orNull(),
 	"duo_token_usage_tracking_enabled":             flag("Records the tokens each GitLab Duo Chat request uses, by user and model.").premium(),
 	"duo_workflow_file_attachments_enabled":        flag("Lets users attach files to GitLab Duo Chat messages. On GitLab.com each top-level group decides instead.").premium(),
