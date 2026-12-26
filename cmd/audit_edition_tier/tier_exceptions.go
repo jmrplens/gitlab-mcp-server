@@ -46,6 +46,9 @@ const (
 
 	docDuoEERoute        = "a GitLab Duo route mounted only by GitLab's EE codebase (ee/lib/api/chat.rb, ee/lib/api/code_suggestions.rb, ee/lib/api/ai/llm/git_command.rb): 404 on CE, and GitLab Duo needs Premium or Ultimate"
 	docDuoExternalAgents = "the external agent routes are mounted only by ee/lib/api/ai/external_agents/ and declare route_setting :tier, :premium, behind the ai_catalog licensed feature: 404 on CE"
+
+	docAuditStreamGroup    = "doc/api/graphql/audit_event_streaming_groups.md = Ultimate"
+	docAuditStreamInstance = "doc/api/graphql/audit_event_streaming_instances.md = Ultimate"
 )
 
 var acceptedTierExceptions = map[string]tierException{
@@ -223,4 +226,16 @@ var acceptedTierExceptions = map[string]tierException{
 	// epics, which need Premium, so only a Premium instance has a thread for
 	// it to resolve, as group.epic_discussion_get is graded.
 	"issue.group_work_item_discussion_resolve": {tierPremium, "PUT /groups/:id/-/work_items/:work_item_iid/discussions/:discussion_id is documented on no doc/api page (lib/api/work_items/discussions.rb); a group's work items are epics, which need Premium"},
+
+	// Audit event streaming is owned by auditevents, whose page
+	// (audit_events.md = Premium) grades the audit trail alone. Streaming has
+	// two GraphQL pages of its own, one per scope, a tier above it.
+	"audit_event.stream_list_group":      {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_create_group":    {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_update_group":    {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_delete_group":    {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_list_instance":   {tierUltimate, docAuditStreamInstance},
+	"audit_event.stream_create_instance": {tierUltimate, docAuditStreamInstance},
+	"audit_event.stream_update_instance": {tierUltimate, docAuditStreamInstance},
+	"audit_event.stream_delete_instance": {tierUltimate, docAuditStreamInstance},
 }

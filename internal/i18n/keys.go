@@ -362,6 +362,37 @@ const (
 	// ConfirmComplianceControlSends says that an edit turns on the requests
 	// of a control that keeps the address it has.
 	ConfirmComplianceControlSends Key = "confirm.compliance.control_sends"
+	// ConfirmAuditStream asks before an update changes where audit event
+	// streaming destination {destination} of {target} sends the audit trail,
+	// or a secret it sends, {changes} each a sentence fragment that continues
+	// "This call".
+	ConfirmAuditStream Key = "confirm.audit_stream.delivery"
+	// ConfirmAuditStreamCategory names the category an update moves a
+	// destination to, {category}, and the one it leaves, {current}.
+	ConfirmAuditStreamCategory Key = "confirm.audit_stream.category"
+	// ConfirmAuditStreamURL names the origin {url} an update points a
+	// destination at, and the origin {current} it leaves.
+	ConfirmAuditStreamURL Key = "confirm.audit_stream.url"
+	// ConfirmAuditStreamURLSameHost says that an update keeps the host {url}
+	// and changes the path or the query under it.
+	ConfirmAuditStreamURLSameHost Key = "confirm.audit_stream.url_same_host"
+	// ConfirmAuditStreamURLNew names the origin {url} of a destination that
+	// had no address, since it was of another category.
+	ConfirmAuditStreamURLNew Key = "confirm.audit_stream.url_new"
+	// ConfirmAuditStreamSetting names a setting {field} an update changes from
+	// {current} to {value}.
+	ConfirmAuditStreamSetting Key = "confirm.audit_stream.setting"
+	// ConfirmAuditStreamSettingNew names a setting {field} an update sets to
+	// {value} on a destination that had none.
+	ConfirmAuditStreamSettingNew Key = "confirm.audit_stream.setting_new"
+	// ConfirmAuditStreamSecret names the secret of a destination an update
+	// replaces.
+	ConfirmAuditStreamSecret Key = "confirm.audit_stream.secret" //nolint:gosec // G101: a message key, not a credential.
+	// ConfirmAuditStreamHeader names the header {key} whose value an update
+	// replaces.
+	ConfirmAuditStreamHeader Key = "confirm.audit_stream.header"
+	// ConfirmAuditStreamHeaderRemoved names the header {key} an update removes.
+	ConfirmAuditStreamHeaderRemoved Key = "confirm.audit_stream.header_removed"
 	// ConfirmQuickActions asks before a note body or a description is sent
 	// that carries quick actions GitLab runs when it saves the text,
 	// {effects} each a sentence fragment that continues "this call" and

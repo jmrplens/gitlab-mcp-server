@@ -222,6 +222,43 @@ func TestSpanishCatalog_RendersEachCompositionInSpanish(t *testing.T) {
 				" This call points it at https://new.example and replaces its shared secret, which cannot be read back.",
 		},
 		{
+			name: "the audit streaming question for an address, a secret and headers",
+			msg: New(ConfirmAuditStream, S("destination", "5"), M("target", New(ConfirmTargetGroup, S("id", "acme"))),
+				L("changes",
+					New(ConfirmAuditStreamURL, S("url", "https://new.example"), S("current", "https://old.example")),
+					New(ConfirmAuditStreamSecret),
+					New(ConfirmAuditStreamHeader, S("key", "Authorization")),
+					New(ConfirmAuditStreamHeaderRemoved, S("key", "X-Tenant")))),
+			spanish: "¿Cambiar adónde envía el registro de auditoría el destino de eventos de auditoría 5 en el grupo acme, o un secreto que envía?" +
+				" Esta llamada lo apunta a https://new.example en lugar de https://old.example, así que el token y las cabeceras que conserva van a la nueva dirección" +
+				" y sustituye su secreto, que este servidor no muestra" +
+				" y sustituye el valor de su cabecera Authorization, y GitLab guarda el anterior y el nuevo en sus eventos de auditoría" +
+				" y elimina su cabecera X-Tenant, cuyo valor GitLab guarda en sus eventos de auditoría.",
+			english: "Change where audit event destination 5 in group acme sends the audit trail, or a secret it sends?" +
+				" This call points it at https://new.example instead of https://old.example, so the token and the headers it keeps go to the new address" +
+				" and replaces its secret, which this server does not show" +
+				" and replaces the value of its header Authorization, and GitLab keeps the old and the new one in its audit events" +
+				" and removes its header X-Tenant, whose value GitLab keeps in its audit events.",
+		},
+		{
+			name: "the audit streaming question for another category and its settings",
+			msg: New(ConfirmAuditStream, S("destination", "5"), M("target", New(ConfirmTargetInstance)),
+				L("changes",
+					New(ConfirmAuditStreamCategory, S("current", "aws"), S("category", "http")),
+					New(ConfirmAuditStreamURLNew, S("url", "https://new.example")),
+					New(ConfirmAuditStreamURLSameHost, S("url", "https://old.example")),
+					New(ConfirmAuditStreamSetting, S("field", "bucket_name"), S("current", "old"), S("value", "new")),
+					New(ConfirmAuditStreamSettingNew, S("field", "log_id"), S("value", "audit")))),
+			spanish: "¿Cambiar adónde envía el registro de auditoría el destino de eventos de auditoría 5 en esta instancia de GitLab, o un secreto que envía?" +
+				" Esta llamada cambia su categoría de aws a http y lo apunta a https://new.example" +
+				" y lo mantiene en https://old.example y cambia la ruta o la query a la que entrega ahí" +
+				" y cambia su bucket_name de old a new y pone su log_id en audit.",
+			english: "Change where audit event destination 5 in this GitLab instance sends the audit trail, or a secret it sends?" +
+				" This call changes its category from aws to http and points it at https://new.example" +
+				" and keeps it on https://old.example and changes the path or the query it delivers to there" +
+				" and changes its bucket_name from old to new and sets its log_id to audit.",
+		},
+		{
 			name: "the quick action question, each command a fragment that quotes its line",
 			msg: New(ConfirmQuickActions, L("effects",
 				New(ConfirmQuickActionMove, S("line", "`/move group/app`")),

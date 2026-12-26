@@ -26,12 +26,12 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
-	specs := ActionSpecs(client)
+	specs := auditTrailSpecs(client)
 	if len(specs) != 6 {
-		t.Fatalf("len(ActionSpecs) = %d, want 6", len(specs))
+		t.Fatalf("len(auditTrailSpecs) = %d, want 6", len(specs))
 	}
 	for _, spec := range specs {
-		if !spec.ReadOnly || !spec.Idempotent || spec.OwnerPackage != "auditevents" {
+		if !spec.ReadOnly || !spec.Idempotent || spec.OwnerPackage != "auditevents" || spec.Edition != "premium" {
 			t.Fatalf("unexpected ActionSpec semantics: %+v", spec)
 		}
 	}

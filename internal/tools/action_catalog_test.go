@@ -1162,6 +1162,9 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 1156
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
+	// 1673 = 1665 + the eight audit_event.stream_* actions that list, create,
+	// update and delete the audit event streaming destinations of a group and
+	// of the instance (Ultimate). The
 	// 1665 = 1656 + the nine actions of the compliance violations, statuses
 	// and coverage (Ultimate). The
 	// 1656 = 1649 + the seven actions of the compliance requirements, their
@@ -1314,8 +1317,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1665
+	expectedEnterpriseDynamicCatalogActions = 1673
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
+	// 1699 = 1691 + the eight audit event streaming actions the enterprise
+	// count names. The
 	// 1691 = 1682 + the nine actions of the compliance reports the enterprise
 	// count names. The
 	// 1682 = 1675 + the seven actions of the compliance requirements the
@@ -1385,7 +1390,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1691
+	expectedGitLabComEnterpriseCatalogActions = 1699
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

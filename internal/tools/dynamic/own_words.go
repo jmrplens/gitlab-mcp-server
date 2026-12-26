@@ -42,6 +42,11 @@ var complianceWords = []string{
 // issues and the statuses a violation has are asked of those as well.
 var violationWords = []string{"violation", "broke", "broken"}
 
+// streamWords are the own words of the actions on a streaming destination of
+// the audit events. The words audit and event are not among them, because they
+// ask for the events themselves.
+var streamWords = []string{"stream", "streaming", "destination", "allowlist", "denylist", "s3", "send"}
+
 // ownWords names, by the start of their ID, the actions a query finds only
 // when it says one of their own words: the object they act on, or what only
 // they do. The aliases, the parameters and the descriptions of these actions
@@ -59,6 +64,7 @@ var violationWords = []string{"violation", "broke", "broken"}
 // also said of older objects: "resolve discussion state" says both words of
 // "state resolve", and asks for a discussion.
 var ownWords = map[string][]string{
+	"audit_event.stream_":                        streamWords,
 	"compliance.compliance_status_":              complianceWords,
 	"compliance.control_":                        complianceWords,
 	"compliance.framework_":                      complianceWords,

@@ -279,7 +279,71 @@ func frozenEnglishRows() []frozenEnglish {
 	rows = append(rows, pullMirrorQuestionRows()...)
 	rows = append(rows, pushRuleQuestionRows()...)
 	rows = append(rows, detachQuestionRows()...)
+	rows = append(rows, auditStreamQuestionRows()...)
 	return append(rows, guardedCallQuestionRows()...)
+}
+
+// auditStreamQuestionRows holds the question of the guard over an audit event
+// streaming destination and every change it can name, as
+// [guardedCallQuestionRows] holds those of the other guards.
+func auditStreamQuestionRows() []frozenEnglish {
+	const (
+		origin  = "https://siem.example.com/..."
+		current = "https://old-siem.example.com"
+	)
+	return []frozenEnglish{
+		{
+			key: ConfirmAuditStream, dotted: "confirm.audit_stream.delivery",
+			args: []Arg{
+				S("destination", "5"), M("target", New(ConfirmTargetGroup, S("id", samplePath))),
+				L("changes", New(ConfirmAuditStreamURL, S("url", origin), S("current", current)), New(ConfirmAuditStreamSecret)),
+			},
+			want: "Change where audit event destination 5 in group " + samplePath + " sends the audit trail, or a secret it sends?" +
+				" This call points it at " + origin + " instead of " + current + ", so the token and the headers it keeps go to the new address" +
+				" and replaces its secret, which this server does not show.",
+		},
+		{
+			key: ConfirmAuditStreamCategory, dotted: "confirm.audit_stream.category",
+			args: []Arg{S("current", "http"), S("category", "aws")}, want: "changes its category from http to aws",
+		},
+		{
+			key: ConfirmAuditStreamURL, dotted: "confirm.audit_stream.url",
+			args: []Arg{S("url", origin), S("current", current)},
+			want: "points it at " + origin + " instead of " + current + ", so the token and the headers it keeps go to the new address",
+		},
+		{
+			key: ConfirmAuditStreamURLSameHost, dotted: "confirm.audit_stream.url_same_host",
+			args: []Arg{S("url", origin)},
+			want: "keeps it on " + origin + " and changes the path or the query it delivers to there",
+		},
+		{
+			key: ConfirmAuditStreamURLNew, dotted: "confirm.audit_stream.url_new",
+			args: []Arg{S("url", origin)}, want: "points it at " + origin,
+		},
+		{
+			key: ConfirmAuditStreamSetting, dotted: "confirm.audit_stream.setting",
+			args: []Arg{S("field", "bucket_name"), S("current", "old"), S("value", "new")},
+			want: "changes its bucket_name from old to new",
+		},
+		{
+			key: ConfirmAuditStreamSettingNew, dotted: "confirm.audit_stream.setting_new",
+			args: []Arg{S("field", "log_id"), S("value", "audit")}, want: "sets its log_id to audit",
+		},
+		{
+			key: ConfirmAuditStreamSecret, dotted: "confirm.audit_stream.secret",
+			want: "replaces its secret, which this server does not show",
+		},
+		{
+			key: ConfirmAuditStreamHeader, dotted: "confirm.audit_stream.header",
+			args: []Arg{S("key", "Authorization")},
+			want: "replaces the value of its header Authorization, and GitLab keeps the old and the new one in its audit events",
+		},
+		{
+			key: ConfirmAuditStreamHeaderRemoved, dotted: "confirm.audit_stream.header_removed",
+			args: []Arg{S("key", "Authorization")},
+			want: "removes its header Authorization, whose value GitLab keeps in its audit events",
+		},
+	}
 }
 
 // guardedCallQuestionRows holds the questions of the guards that ask about one

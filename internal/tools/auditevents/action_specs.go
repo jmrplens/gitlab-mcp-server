@@ -27,14 +27,19 @@ const (
 // up as anything other than a working route.
 const sharedAuditUsage = "Use to execute auditevents domain action."
 
-// ActionSpecs returns canonical specs for audit event actions. The
-// instance/group/project list and get routes are projected into the
-// dynamic, meta, individual, and audit surfaces by the action catalog
-// (ADR-0004). Each spec carries action-specific usage guidance,
+// ActionSpecs returns canonical specs for audit event actions: the reads of
+// the audit trail, which are Premium, and its streaming, which is Ultimate.
+// Each spec states its own edition, since the catalog group holds both.
+func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
+	return append(auditTrailSpecs(client), streamSpecs(client)...)
+}
+
+// auditTrailSpecs are the instance/group/project list and get routes of the
+// audit trail. Each spec carries action-specific usage guidance,
 // natural-language aliases, canonical related actions, and a
 // "Returns: … See also: …" individual-tool description so the 1:1
 // discovery metadata mirrors the GitLab audit_events API surface.
-func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
+func auditTrailSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		auditEventReadSpec("list_instance", toolutil.RouteAction(client, ListInstance), "gitlab_list_instance_audit_events"),
 		auditEventReadSpec("get_instance", toolutil.RouteAction(client, GetInstance), "gitlab_get_instance_audit_event"),

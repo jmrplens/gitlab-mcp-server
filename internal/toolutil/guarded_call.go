@@ -40,6 +40,9 @@ const (
 	// StatusCheckConfirmID is the question the edit of an external status
 	// check asks.
 	StatusCheckConfirmID = "status_check_delivery_change"
+	// AuditStreamConfirmID is the question the updates of an audit event
+	// streaming destination ask.
+	AuditStreamConfirmID = "audit_stream_delivery_change"
 	// ImportOverwriteConfirmID is the question a project import asks before
 	// it overwrites the project at its path.
 	ImportOverwriteConfirmID = "project_import_overwrite"

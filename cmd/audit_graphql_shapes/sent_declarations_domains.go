@@ -5,10 +5,10 @@ package main
 
 import "slices"
 
-// The answers for eight domains that send documents of their own: branch rules,
-// the CI/CD catalog, custom emoji, the reads of Terraform states, saved views
-// and scan profile statuses, Orbit, and the prompt that lists a user's assigned
-// issues. The security attribute and category mutations all go through
+// The answers for nine domains that send documents of their own: audit event
+// streaming, branch rules, the CI/CD catalog, custom emoji, the reads of
+// Terraform states, saved views and scan profile statuses, Orbit, and the
+// prompt that lists a user's assigned issues. The security attribute and category mutations all go through
 // client-go's documents (issue 1784), answered in sdk_declarations_sent.go.
 //
 // Each field the pinned schema offered at an object these packages decode, and
@@ -22,6 +22,7 @@ import "slices"
 
 // Where the findings answered here are filed.
 const (
+	auditEventsPackage     = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/auditevents"
 	branchRulesPackage     = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/branchrules"
 	ciCatalogPackage       = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/cicatalog"
 	customEmojiPackage     = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/customemoji"
@@ -70,10 +71,31 @@ func userReferenceReason(role, selection string) string {
 		"maintains against it."
 }
 
-// domainSentDeclarations answers the sent findings of the eight domains this
+// auditStreamDeclarations answers what the audit event streaming documents
+// leave out of the group a destination is of and of the namespaces it is
+// limited to.
+func auditStreamDeclarations() []sentDeclaration {
+	row := func(schemaType, field, category, reason string) sentDeclaration {
+		return sentDeclaration{Package: auditEventsPackage, SchemaType: schemaType, Field: field, Category: category, Reason: reason}
+	}
+	const parent = "The destination the filter belongs to, which is the object the same answer carries the filter in, " +
+		"or the one the call named by destination_id."
+	return []sentDeclaration{
+		row("Group", declaredSegment, categoryNotThisResponse,
+			referenceStub("top-level group streams its audit events to a destination", "group.get")+
+				" The answer carries the group's ID and full path, which identify it."),
+		row("Namespace", declaredSegment, categoryNotThisResponse,
+			referenceStub("group or project a filter limits a destination to", "group.get and project.get")+
+				" The filter carries the namespace's ID and full path, which identify it."),
+		row("GroupAuditEventNamespaceFilter", "externalStreamingDestination", categoryRestated, parent),
+		row("InstanceAuditEventNamespaceFilter", "externalStreamingDestination", categoryRestated, parent),
+	}
+}
+
+// domainSentDeclarations answers the sent findings of the nine domains this
 // file covers.
 func domainSentDeclarations() []sentDeclaration {
-	return slices.Concat(branchRuleDeclarations(), ciCatalogDeclarations(), terraformStateDeclarations(),
+	return slices.Concat(auditStreamDeclarations(), branchRuleDeclarations(), ciCatalogDeclarations(), terraformStateDeclarations(),
 		savedViewDeclarations(), scanProfileDeclarations(), emojiDeclarations(), orbitDeclarations(),
 		assignedIssueDeclarations())
 }
