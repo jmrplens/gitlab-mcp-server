@@ -43,6 +43,15 @@ type BranchRuleItem struct {
 	// null, which the lists above leave out and the card names.
 	approvalRulesNulled int
 	statusChecksNulled  int
+
+	// Whether GitLab answered the whole list null where the document asked for
+	// it, which is how it answers a credential that may not read the list
+	// (update_merge_request_setting for the approval rules,
+	// read_external_status_check for the checks; neither asks for a license)
+	// and a list it could not resolve. The list above is empty for it and the
+	// card says so, since a rule that asks for no approval is another answer.
+	approvalRulesHidden bool
+	statusChecksHidden  bool
 }
 
 // BranchProtection holds protection settings for a branch rule: who may push,
@@ -935,6 +944,7 @@ func (n gqlBranchRuleNodeEELatest) item() BranchRuleItem {
 	}
 	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlCoverageApprovalRule.approvalRule)
 	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
+	item.approvalRulesHidden, item.statusChecksHidden = n.ApprovalRules == nil, n.ExternalStatusChecks == nil
 	return item
 }
 
@@ -947,6 +957,7 @@ func (n gqlBranchRuleNodeEEBase) item() BranchRuleItem {
 	}
 	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
 	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheckBase.statusCheck)
+	item.approvalRulesHidden, item.statusChecksHidden = n.ApprovalRules == nil, n.ExternalStatusChecks == nil
 	return item
 }
 
@@ -959,6 +970,7 @@ func (n gqlBranchRuleNode) item() BranchRuleItem {
 	}
 	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
 	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
+	item.approvalRulesHidden, item.statusChecksHidden = n.ApprovalRules == nil, n.ExternalStatusChecks == nil
 	return item
 }
 
