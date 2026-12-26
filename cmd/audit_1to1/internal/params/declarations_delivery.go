@@ -42,7 +42,6 @@ func deliveryDeclarations() []paramDeclaration {
 			"the group's update offers no such input"
 		reasonBranches    = "UpdateProtectedBranchOptions and UpdateGroupProtectedBranchOptions lack unprotect_access_level"
 		reasonArtifacts   = "DownloadArtifactsFileOptions and GetJobArtifactsOptions lack download_mode and search_recent_successful_pipelines"
-		reasonCommits     = "ListCommitsOptions lacks follow and order"
 		reasonChangelog   = "GenerateChangelogDataOptions and AddChangelogOptions lack config_file_ref"
 		reasonPipelines   = "ListProjectPipelinesOptions lacks ids and iids"
 		reasonSchedules   = "ListPipelinesTriggeredByScheduleOptions models the pagination alone"
@@ -124,11 +123,8 @@ func deliveryDeclarations() []paramDeclaration {
 	declare("GET /runners/:id/jobs", categoryUpstream, "ListRunnerJobsOptions lacks system_id", "system_id")
 	declare("POST /runners/verify", categoryUpstream, "VerifyRegisteredRunnerOptions lacks system_id", "system_id")
 
-	declare("GET /projects/:id/repository/commits", categoryUpstream, reasonCommits, "follow", "order")
 	declare("GET /projects/:id/repository/commits/:sha/merge_requests", categoryUpstream,
 		"ListMergeRequestsByCommit takes no options, so it cannot send state", "state")
-	declare("POST /projects/:id/repository/commits", categoryUpstream, "CreateCommitOptions lacks allow_empty", "allow_empty")
-	declare("POST /projects/:id/repository/commits/:sha/revert", categoryUpstream, "RevertCommitOptions lacks dry_run", "dry_run")
 	declare("GET /projects/:id/repository/contributors", categoryUpstream, "ListContributorsOptions lacks ref", "ref")
 	declare("GET /projects/:id/repository/changelog", categoryUpstream, reasonChangelog, "config_file_ref")
 	declare("POST /projects/:id/repository/changelog", categoryUpstream, reasonChangelog, "config_file_ref")

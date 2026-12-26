@@ -18,13 +18,13 @@ import (
 
 // The documents of the two reads.
 //
-// Both are this package's rather than client-go's. Its list asks for the
+// Both are this package's rather than client-go's. Its List asks for the
 // connection with no first, no after, no count and no pageInfo: GitLab caps a
 // connection at 100 nodes, so a project holding more states read as holding
-// 100 and no more, with nothing to ask for the rest by. And neither its list
-// nor its get selects who holds the lock, who wrote the latest version, the
-// job that did, whether the state is protected, or the versions before the
-// latest.
+// 100 and no more, with nothing to ask for the rest by. ListWithOptions pages
+// since v3.72.0 and selects no count. And neither of them nor its Get selects
+// who holds the lock, who wrote the latest version, the job that did, whether
+// the state is protected, or the versions before the latest.
 //
 // GitLab refuses a whole document for one field it does not have, so each read
 // has two. Everything the base selection asks for is served from GitLab 17.0,

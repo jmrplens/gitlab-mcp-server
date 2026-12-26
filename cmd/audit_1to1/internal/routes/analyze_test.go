@@ -1085,7 +1085,7 @@ var protocolDownloads = map[string]string{
 
 // TestRun_Repository_AdjudicatesEveryRouteNoActionReaches fixes the triage of
 // the routes no action reaches on the pinned record (19.7.0) and client-go
-// v3.71.0, where the two placeholder reassignment routes have left the tracked
+// v3.72.0, where the two placeholder reassignment routes have left the tracked
 // count, inherited from the decision on the service v3.37.0 added for them,
 // and so have a group's Markdown upload and the removal of a project shared
 // with a group, which v3.42.0 models and group.group_upload and

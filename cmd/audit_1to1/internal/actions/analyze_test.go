@@ -342,7 +342,9 @@ func TestBuildReport_CommittedAdjudication_ReportsNoStaleEntry(t *testing.T) {
 // terraformstates.listPage reads the states over GraphQL in its place, the
 // wrapper being unable to page, and which the sdk scope's KEEP decision for
 // that operation already explains. The stream did not read the decision, so it
-// listed the method as an action to write.
+// listed the method as an action to write. ListWithOptions, which v3.72.0 added
+// and which pages but selects less of a state than the handler does, is
+// answered by the same decision.
 func TestBuildReport_KeptGraphQLOperation_AnswersTheMethodItReadsInPlaceOf(t *testing.T) {
 	root, err := cmdutil.RepositoryRoot(".")
 	if err != nil {
@@ -353,8 +355,15 @@ func TestBuildReport_KeptGraphQLOperation_AnswersTheMethodItReadsInPlaceOf(t *te
 		t.Fatalf("buildReport: %v", err)
 	}
 	for _, svc := range rep.Services {
-		if svc.Service == "TerraformStatesServiceInterface" && slices.Contains(svc.MissingMethods, "List") {
-			t.Errorf("TerraformStates.List is reported missing (%v), though graphqlDecisions keeps terraformstates.listPage in its place", svc.MissingMethods)
+		if svc.Service != "TerraformStatesServiceInterface" {
+			continue
+		}
+		for _, method := range []string{"List", "ListWithOptions"} {
+			t.Run(method, func(t *testing.T) {
+				if slices.Contains(svc.MissingMethods, method) {
+					t.Errorf("TerraformStates.%s is reported missing (%v), though graphqlDecisions keeps terraformstates.listPage in its place", method, svc.MissingMethods)
+				}
+			})
 		}
 	}
 }

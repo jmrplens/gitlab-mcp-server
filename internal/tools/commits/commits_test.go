@@ -198,6 +198,132 @@ func TestCommitCreate_Stats_TellsFalseFromLeftOut(t *testing.T) {
 	}, createdCommit)
 }
 
+// TestCommitCreate_AllowEmpty_SentOnlyWhenAskedFor verifies that allow_empty
+// reaches GitLab when a caller sets it, beside an actions that names no file,
+// and that a commit with actions does not carry it.
+func TestCommitCreate_AllowEmpty_SentOnlyWhenAskedFor(t *testing.T) {
+	const deletion = `[{"action":"delete","file_path":"a.txt"}]`
+	actions := []any{map[string]any{"action": "delete", "file_path": "a.txt"}}
+	testutil.AssertPresence(t, map[string]any{
+		"project_id": "42", "branch": "main", "commit_message": "chore: start a pipeline",
+	}, []testutil.PresenceCase{
+		{
+			Name:   "left out of a commit with actions",
+			Params: map[string]any{"actions": actions},
+			Want:   map[string]string{"actions": deletion, "allow_empty": ""},
+		},
+		{
+			Name:   "false on a commit with actions",
+			Params: map[string]any{"actions": actions, "allow_empty": false},
+			Want:   map[string]string{"actions": deletion, "allow_empty": ""},
+		},
+		{
+			Name:   "true with no actions",
+			Params: map[string]any{"allow_empty": true},
+			Want:   map[string]string{"actions": "[]", "allow_empty": "true"},
+		},
+	}, createdCommit)
+}
+
+// TestCommitCreate_NeitherActionsNorAllowEmpty_RefusedBeforeAnyRequest
+// verifies that a commit GitLab would refuse for having nothing in it is
+// refused here, in words that name both ways out, before the confirmation a
+// forced commit asks for and before any request.
+func TestCommitCreate_NeitherActionsNorAllowEmpty_RefusedBeforeAnyRequest(t *testing.T) {
+	cases := map[string]CreateInput{
+		"both left out":   {},
+		"an empty list":   {Actions: []Action{}},
+		"a forced commit": {Force: true},
+	}
+	for name, input := range cases {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+				w.WriteHeader(http.StatusInternalServerError)
+			}))
+			input.ProjectID, input.Branch, input.CommitMessage = "42", "main", "chore: nothing"
+			_, err := Create(t.Context(), client, input)
+			if err == nil {
+				t.Fatal("Create() error = nil, want a refusal")
+			}
+			for _, param := range []string{"actions", "allow_empty"} {
+				if !strings.Contains(err.Error(), param) {
+					t.Errorf("Create() error = %q, want it to name %s", err, param)
+				}
+			}
+		})
+	}
+}
+
+// TestCommitList_FollowAndOrder_SentOnlyWhenGiven holds both new filters of
+// the commit list to what a caller can say. GitLab follows the renames of a
+// file unless it is told false, so a false the handler dropped would list the
+// commits made under the earlier names as well.
+func TestCommitList_FollowAndOrder_SentOnlyWhenGiven(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42", "path": "README.md"}, []testutil.PresenceCase{
+		{Name: "both left out", Want: map[string]string{"follow": "", "order": ""}},
+		{Name: "without following", Params: map[string]any{"follow": false}, Want: map[string]string{"follow": "false"}},
+		{Name: "following", Params: map[string]any{"follow": true}, Want: map[string]string{"follow": "true"}},
+		{Name: "newest first", Params: map[string]any{"order": "default"}, Want: map[string]string{"order": "default"}},
+		{Name: "topological", Params: map[string]any{"order": "topo"}, Want: map[string]string{"order": "topo"}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ListInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordQueries(t, `[]`)
+		if _, err = List(t.Context(), client, input); err != nil {
+			t.Fatalf(fmtCommitListErr, err)
+		}
+		return recorder.Param
+	})
+}
+
+// TestRevert_DryRun_SentOnlyWhenAskedForAndNamedOnTheCard verifies that a
+// revert carries dry_run only when a caller asks for the rehearsal, that
+// GitLab's answer to one, which holds no commit, is not read as a commit, and
+// that its card names the revert as the action to run for real rather than the
+// cherry-pick, which would apply the commit the caller means to undo.
+func TestRevert_DryRun_SentOnlyWhenAskedForAndNamedOnTheCard(t *testing.T) {
+	const revertPath = "/api/v4/projects/42/repository/commits/abc/revert"
+
+	t.Run("rehearsal", func(t *testing.T) {
+		var sent capturedRequest
+		client := testutil.NewTestClient(t, captureSent(t, http.MethodPost, revertPath, http.StatusOK, `{"dry_run":"success"}`, &sent))
+		out, err := Revert(t.Context(), client, RevertInput{ProjectID: "42", SHA: "abc", Branch: "main", DryRun: true})
+		if err != nil {
+			t.Fatalf("Revert() unexpected error: %v", err)
+		}
+		assertSent(t, jsonObject(t, sent.body), "dry_run", true)
+		if out.ID != "" {
+			t.Errorf("Revert() ID = %q, want none for a dry run", out.ID)
+		}
+		card := FormatOutputMarkdown(out)
+		if !strings.Contains(card, "Use action 'repository.commit_revert' to revert the commit for real") {
+			t.Errorf("card does not name the revert:\n%s", card)
+		}
+		if strings.Contains(card, "commit_cherry_pick") {
+			t.Errorf("card names the cherry-pick:\n%s", card)
+		}
+	})
+
+	t.Run("for real", func(t *testing.T) {
+		var sent capturedRequest
+		client := testutil.NewTestClient(t, captureSent(t, http.MethodPost, revertPath, http.StatusCreated, `{"id":"r1","short_id":"r1"}`, &sent))
+		out, err := Revert(t.Context(), client, RevertInput{ProjectID: "42", SHA: "abc", Branch: "main"})
+		if err != nil {
+			t.Fatalf("Revert() unexpected error: %v", err)
+		}
+		body := jsonObject(t, sent.body)
+		assertSent(t, body, "branch", "main")
+		assertNotSent(t, body, "dry_run")
+		if out.ID != "r1" {
+			t.Errorf("Revert() ID = %q, want r1", out.ID)
+		}
+	})
+}
+
 // createdCommit calls Create with params and returns the lookup of the body
 // GitLab received.
 func createdCommit(t *testing.T, params map[string]any) testutil.Carried {
@@ -3139,9 +3265,9 @@ func TestCherryPick_GenericAPIError(t *testing.T) {
 	}
 }
 
-// TestRevert_400Error verifies that Revert_400Error returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
+// TestRevert_400Error verifies that a revert GitLab refuses with 400 names what
+// that status stands for, a change already undone or one that conflicts, and
+// not the branch's name, which GitLab answers with 404.
 func TestRevert_400Error(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"400 Bad Request"}`)
@@ -3149,6 +3275,9 @@ func TestRevert_400Error(t *testing.T) {
 	_, err := Revert(context.Background(), client, RevertInput{ProjectID: "42", SHA: "abc", Branch: "main"})
 	if err == nil {
 		t.Fatal("expected error for 400")
+	}
+	if !strings.Contains(err.Error(), "already have the change undone") {
+		t.Errorf("error = %q, want the hint on a change already undone", err)
 	}
 }
 

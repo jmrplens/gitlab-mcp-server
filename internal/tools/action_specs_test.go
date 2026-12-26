@@ -2245,6 +2245,7 @@ var sentWhenLeftOut = map[string]string{
 	"project.delete.permanently_remove":                                             "client-go writes the nil flag as an empty text, which GitLab reads as not given",
 	"project.export_schedule.upload":                                                reasonExportUpload,
 	"project.export_schedule.upload_url":                                            reasonExportUpload,
+	"repository.commit_create.actions":                                              "client-go writes the list on every call, and GitLab refuses a null one before it reads the allow_empty that a commit without actions needs",
 	"repository.list_submodules.ref":                                                reasonFileRef,
 	"repository.read_submodule_file.ref":                                            reasonFileRef,
 	"security_attribute.bulk_update.group_ids":                                      reasonBulkItems,

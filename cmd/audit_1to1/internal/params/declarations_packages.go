@@ -10,7 +10,7 @@ package params
 // after its own rows, in the order lotDeclarations names the lots.
 //
 // Every GitLab path and line is read at v19.6.1-ee unless its reason names
-// 19.7, and every client-go struct at v3.71.0.
+// 19.7, and every client-go struct at v3.72.0.
 func packagesDeclarations() []paramDeclaration {
 	return []paramDeclaration{
 		{
