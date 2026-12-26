@@ -82,10 +82,25 @@ var sectionMarkerWords = []string{"section_start:", "section_end:"}
 // when the rest of the sample completes it.
 const runnerLogHeaderSample = "2026-01-01T00:00:00.000000Z 00O "
 
+// LogRest is what a part of a job log is followed by, which decides how much
+// of the part [LogPartEnd] can tell the end of.
+type LogRest int
+
+// The rests a part of a log can have.
+const (
+	// LogOver is nothing: the part ends the log, and nobody writes to it.
+	LogOver LogRest = iota
+	// LogGrowing is what the job may still write: the part ends the log so
+	// far.
+	LogGrowing
+	// LogGoesOn is more of the log, which holds bytes after the part.
+	LogGoesOn
+)
+
 // LogPartEnd returns how much of s, a part of a CI job log read forward, a
 // caller can strip on its own and read the log on from there, so that the text
-// of the parts joins to the text of the log. goesOn says that the log holds
-// more bytes after s. It is 0 when s holds nothing that can be told yet.
+// of the parts joins to the text of the log. rest says what follows s. It is 0
+// when s holds nothing that can be told yet.
 //
 // A part of a log that goes on ends after its last whole line. The runner
 // breaks a line anywhere when it flushes it and flags the next piece as
@@ -97,16 +112,23 @@ const runnerLogHeaderSample = "2026-01-01T00:00:00.000000Z 00O "
 // included, which are only markup once the pieces are joined. An escape byte
 // that does end its line is text as soon as the next line is seen to begin.
 //
-// At the end of the log the part is all of s, its last line break included,
-// but for what reads as nothing but markup and is not finished, which a job
-// still running can go on to finish: a character or a sequence cut in two, a
-// line break after it as well, or a header with its time whole. The first
-// letters of a section marker and the first digits of a header also read as
-// text, so they are left out only of a log that goes on.
+// A part of a log that grows holds its last line too, since what comes after it
+// can be long in coming. Only what the job may still take back is left out: the
+// break at the end of s, which the runner may continue the line after, and what
+// stands unfinished in front of it, or at the end of s when no break does.
+//
+// At the end of a log that is over the part is all of s, its last line break
+// included, but for what reads as nothing but markup and is not finished: a
+// character or a sequence cut in two, a line break after it as well, or a
+// header with its time whole. The first letters of a section marker and the
+// first digits of a header also read as text, so they are left out only of a
+// log that more can follow. A caller that does not know whether the log grows
+// loses nothing it left out: the next part begins with it.
 //
 // s is read as beginning a line, as [ScanLogMarkup] reads it. A part can begin
 // inside one, and there text that reads as a whole header is removed as one.
-func LogPartEnd(s string, goesOn bool) int {
+func LogPartEnd(s string, rest LogRest) int {
+	goesOn := rest != LogOver
 	end, more := len(s), goesOn
 	at := strings.LastIndexByte(s, '\n') + 1
 	switch {
@@ -121,7 +143,7 @@ func LogPartEnd(s string, goesOn bool) int {
 	}
 	_, lines := runnerHeaderSpans(s)
 	last := lines[len(lines)-1]
-	if goesOn && last > len("\n") {
+	if rest == LogGoesOn && last > len("\n") {
 		return last
 	}
 	if whole := finishedInLine(s[last:], more); whole < len(s)-last {
@@ -222,6 +244,14 @@ type LogText struct {
 	// begins: a line the runner wrote in pieces begins where its first piece
 	// does, header included.
 	lines []int
+	// timestamped is what [LogText.Timestamped] answers.
+	timestamped bool
+}
+
+// Timestamped reports whether a line of the log carries the header the runner
+// writes when it timestamps a log. Only such a log has lines written in pieces.
+func (l LogText) Timestamped() bool {
+	return l.timestamped
 }
 
 // ScanLogMarkup reads the CI job log s the way GitLab's job log viewer reads
@@ -254,7 +284,7 @@ type LogText struct {
 func ScanLogMarkup(s string) LogText {
 	spans, lines := runnerHeaderSpans(s)
 	text := ansiControlSequence.ReplaceAllString(logSectionMarker.ReplaceAllString(withoutSpans(s, spans), ""), "")
-	return LogText{Text: text, raw: s, lines: lines}
+	return LogText{Text: text, raw: s, lines: lines, timestamped: len(spans) > 0}
 }
 
 // RawOffset returns where, in the log as written, the part of the text from

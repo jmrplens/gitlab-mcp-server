@@ -24,9 +24,17 @@ func serveTraceRange(t *testing.T, log string, query *string) *gitlabclient.Clie
 	})
 }
 
-// traceRangeRoute is the trace route of [serveTraceRange].
+// finishedJob is the job of a log nobody writes to any more.
+const finishedJob = `{"id":100,"status":"success","finished_at":"2020-01-01T00:00:00.000Z"}`
+
+// traceRangeRoute is the trace route of [serveTraceRange], beside the route of
+// its job, which finished long before.
 func traceRangeRoute(log string, query *string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == pathJobGet {
+			testutil.RespondJSON(w, http.StatusOK, finishedJob)
+			return
+		}
 		if r.Method != http.MethodGet || r.URL.Path != pathJobTrace {
 			http.NotFound(w, r)
 			return
@@ -208,6 +216,139 @@ func TestTrace_ByteRange_TimestampedLog_ReadsAsOneWhateverTheLimit(t *testing.T)
 	}
 }
 
+// liveLog answers the trace route of job 100 as [traceRangeRoute] does and its
+// job as the test sets it, counting the reads of the job. Every log is answered
+// as read at readAt.
+type liveLog struct {
+	log       string
+	readAt    string
+	jobStatus int
+	jobBody   string
+	jobReads  int
+}
+
+// ServeHTTP answers one request for the log or for the job.
+func (l *liveLog) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet && r.URL.Path == pathJobGet {
+		l.jobReads++
+		testutil.RespondJSON(w, l.jobStatus, l.jobBody)
+		return
+	}
+	w.Header().Set("Date", l.readAt)
+	var query string
+	traceRangeRoute(l.log, &query).ServeHTTP(w, r)
+}
+
+// client is a client of an instance of 19.0 that serves the log.
+func (l *liveLog) client(t *testing.T) *gitlabclient.Client {
+	t.Helper()
+	return testutil.NewTestClient(t, &testutil.VersionedGitLab{VersionStatus: http.StatusOK, VersionBody: `{"version":"19.0.0-ee"}`, Next: l})
+}
+
+// The answers for a job at the moment its log was read, and that moment.
+const (
+	logReadAt    = "Tue, 13 Oct 2026 19:00:00 GMT"
+	runningJob   = `{"id":100,"status":"running","finished_at":null}`
+	jobDoneEarly = `{"id":100,"status":"failed","finished_at":"2026-10-13T18:59:59.900Z"}`
+	jobDoneSince = `{"id":100,"status":"success","finished_at":"2026-10-13T19:00:00.100Z"}`
+)
+
+// TestTrace_ByteRange_EndOfALogStillWritten_LeavesWhatTheRunnerMayContinue
+// verifies when a range that reaches the end of the log leaves its last line
+// break for the next read. The runner continues only a line of a log it
+// timestamps, and only while the job runs, so the job is read for such a log
+// alone, and only when the break is what the range ends at: any other range is
+// answered from the log. A job that finished after the log was read may have
+// written more, and one that cannot be read is taken as running.
+func TestTrace_ByteRange_EndOfALogStillWritten_LeavesWhatTheRunnerMayContinue(t *testing.T) {
+	const log = lineHeader + "abc\n"
+	size := int64(len(log))
+	big := lineHeader + strings.Repeat("0123456789abcde\n"+lineHeader, 10000) + "end\n"
+	cases := []struct {
+		name      string
+		log       string
+		input     TraceInput
+		jobStatus int
+		jobBody   string
+		readAt    string
+		wantTrace string
+		wantNext  int64
+		wantReads int
+	}{
+		{"a running job", log, TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "abc", size - 1, 1},
+		{"a running job and a limit the log does not reach", log, TraceInput{ByteLimit: 1000}, 200, runningJob, logReadAt, "abc", size - 1, 1},
+		{"a job that finished before the read", log, TraceInput{ByteOffset: new(int64(0))}, 200, jobDoneEarly, logReadAt, "abc\n", size, 1},
+		{"a job that finished after the read", log, TraceInput{ByteOffset: new(int64(0))}, 200, jobDoneSince, logReadAt, "abc", size - 1, 1},
+		{"a job that cannot be read", log, TraceInput{ByteOffset: new(int64(0))}, 403, `{"message":"403 Forbidden"}`, logReadAt, "abc", size - 1, 1},
+		{"an answer that does not say when", log, TraceInput{ByteOffset: new(int64(0))}, 200, jobDoneEarly, "soon", "abc", size - 1, 1},
+		{"a range that begins inside the last line", log, TraceInput{ByteOffset: new(size - 3)}, 200, runningJob, logReadAt, "bc", size - 1, 1},
+		{"the break left out, read again while the job runs", log, TraceInput{ByteOffset: new(size - 1)}, 200, runningJob, logReadAt, "", size - 1, 1},
+		{"the break left out, read again once the job is over", log, TraceInput{ByteOffset: new(size - 1)}, 200, jobDoneEarly, logReadAt, "\n", size, 1},
+		{"nothing past the end", log, TraceInput{ByteOffset: new(size)}, 200, runningJob, logReadAt, "", size, 0},
+		{"a range the limit cuts", log, TraceInput{ByteLimit: size}, 200, runningJob, logReadAt, "abc", size - 1, 0},
+		{"a line with no break yet", lineHeader + "abc", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "abc", size - 1, 0},
+		{"the first letters of a section marker", lineHeader + "sect", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "", 32, 1},
+		{"a log with no timestamps", "one\ntwo\n", TraceInput{ByteOffset: new(int64(2))}, 200, runningJob, logReadAt, "e\ntwo\n", 8, 0},
+		{"one line with no timestamp", "one\n", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "one\n", 4, 0},
+		{"text over 100 KB, which ends before the log does", big, TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, strings.Repeat("0123456789abcde\n", maxTraceBytes/16), maxTraceBytes / 16 * 48, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			live := &liveLog{log: tc.log, readAt: tc.readAt, jobStatus: tc.jobStatus, jobBody: tc.jobBody}
+			tc.input.ProjectID, tc.input.JobID = "42", 100
+			out, err := Trace(t.Context(), live.client(t), tc.input)
+			if err != nil {
+				t.Fatalf("Trace() error: %v", err)
+			}
+			if out.Trace != tc.wantTrace || *out.NextByteOffset != tc.wantNext {
+				t.Errorf("Trace() = %.60q up to byte %d, want %.60q up to byte %d", out.Trace, *out.NextByteOffset, tc.wantTrace, tc.wantNext)
+			}
+			if live.jobReads != tc.wantReads {
+				t.Errorf("the job was read %d time(s), want %d", live.jobReads, tc.wantReads)
+			}
+		})
+	}
+}
+
+// TestTrace_ByteRange_FollowedWhileTheJobRuns_JoinsToTheLog verifies that a
+// caller following a running job with next_byte_offset joins the text the
+// finished log strips to, its last line break included. The log grows between
+// reads the way the runner flushes it: a progress display step by step, and a
+// color code across a flush.
+func TestTrace_ByteRange_FollowedWhileTheJobRuns_JoinsToTheLog(t *testing.T) {
+	flushes := []string{
+		lineHeader + "10%\r\n",
+		"",
+		pieceHeader + "20%\r\n",
+		pieceHeader + "done \x1b[31\n",
+		pieceHeader + ";1mred\x1b[0;m\n",
+		lineHeader + "Job succeeded\n",
+	}
+	live := &liveLog{readAt: logReadAt, jobStatus: http.StatusOK, jobBody: runningJob}
+	client := live.client(t)
+	var read strings.Builder
+	next := int64(0)
+	follow := func() {
+		t.Helper()
+		out, err := Trace(t.Context(), client, TraceInput{ProjectID: "42", JobID: 100, ByteOffset: &next})
+		if err != nil {
+			t.Fatalf("Trace() from byte %d error: %v", next, err)
+		}
+		read.WriteString(out.Trace)
+		next = *out.NextByteOffset
+	}
+	// sequential: each read goes on from where the one before it ended.
+	for _, flush := range flushes {
+		live.log += flush
+		follow()
+	}
+	live.jobBody = jobDoneEarly
+	follow()
+	if want := toolutil.StripLogMarkup(live.log); read.String() != want || next != int64(len(live.log)) {
+		t.Errorf("the reads join to %q up to byte %d, want %q up to byte %d", read.String(), next, want, len(live.log))
+	}
+}
+
 // TestTrace_TextCutInsideAPiecedLine_ReadsAsOne verifies that a range with no
 // limit, whose text is cut at [maxTraceBytes], reads on without losing or
 // breaking text when the cut falls in a line the runner wrote in pieces, with
@@ -263,7 +404,7 @@ func TestTrace_ByteOffset_IsSentOnlyToAnInstanceKnownToReadIt(t *testing.T) {
 	for _, tt := range testutil.ReleaseCases(19, 0) {
 		t.Run(tt.Name, func(t *testing.T) {
 			var query string
-			gitlab := &testutil.VersionedGitLab{VersionStatus: tt.Status, VersionBody: tt.Body, Next: traceRangeRoute("a whole log\n", &query)}
+			gitlab := &testutil.VersionedGitLab{VersionStatus: tt.Status, VersionBody: tt.Body, Next: traceRangeRoute("a whole\nlog\n", &query)}
 			_, err := Trace(t.Context(), testutil.NewTestClient(t, gitlab), TraceInput{ProjectID: "42", JobID: 100, ByteOffset: new(int64(2))})
 			tt.AssertHeld(t, gitlab, err, "the log was not read", "byte_offset from 19.0", "tail_lines or around_failures")
 		})

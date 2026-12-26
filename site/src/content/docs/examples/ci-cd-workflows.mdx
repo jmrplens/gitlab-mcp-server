@@ -109,7 +109,7 @@ To read a log from its start, or to follow the log of a job that is still runnin
 job.trace → project_id: "my-group/backend", job_id: 98765, byte_offset: 0
 ```
 
-Returns: up to 100 KB of the log from that byte on, ending at the end of a line, with the `next_byte_offset` to send as `byte_offset` in the next call. The log so far ends where that number is the `byte_offset` you sent, not where the text is empty, since a part can hold only the runner's own markup. `byte_limit` sets how many bytes GitLab sends, up to 512000. GitLab reads both from 19.0 on, and an older instance answers the whole log, so a `byte_offset` above 0 is refused unless the instance is known to run 19.0 or later.
+Returns: up to 100 KB of the log from that byte on, ending at the end of a line, with the `next_byte_offset` to send as `byte_offset` in the next call. The log so far ends where that number is the `byte_offset` you sent, not where the text is empty, since a part can hold only the runner's own markup. While the job runs, the line break that ends a timestamped log is left for the next call, because the runner may still continue that line. `byte_limit` sets how many bytes GitLab sends, up to 512000. GitLab reads both from 19.0 on, and an older instance answers the whole log, so a `byte_offset` above 0 is refused unless the instance is known to run 19.0 or later.
 
 ### Start from a resource or a prompt
 

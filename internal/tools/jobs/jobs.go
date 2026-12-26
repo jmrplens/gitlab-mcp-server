@@ -241,7 +241,8 @@ type TraceInput struct {
 // with around_failures answers the lines around the failures it found in
 // FailureSearch and leaves Trace empty. A read of a byte range sets
 // NextByteOffset, the byte the text returned ends at, which is where a next
-// read goes on.
+// read goes on. While the job runs it stops before a line break that ends a
+// timestamped log, since the runner may still continue that line.
 type TraceOutput struct {
 	toolutil.HintableOutput
 	JobID          int64               `json:"job_id"`
@@ -267,7 +268,9 @@ type TraceOutput struct {
 // the part of the log the tail is cut from ([tracePart]). With byte_offset or
 // byte_limit it reads the log forward instead ([traceRange]), and a
 // byte_offset the instance is not known to read is refused before the request
-// ([checkOffsetIsRead]).
+// ([checkOffsetIsRead]). Such a range that ends a timestamped log also reads
+// the job, to know whether its last line can still go on
+// ([jobMayStillWrite]).
 func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (TraceOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TraceOutput{}, err
@@ -296,7 +299,7 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 		return TraceOutput{}, err
 	}
 
-	reader, _, err := client.GL().Jobs.GetTraceFile(string(input.ProjectID), input.JobID, gl.WithContext(ctx),
+	reader, resp, err := client.GL().Jobs.GetTraceFile(string(input.ProjectID), input.JobID, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"byte_offset": input.ByteOffset, "byte_limit": input.ByteLimit}))
 	if err != nil {
 		if toolutil.IsDownloadTooLarge(err) {
@@ -308,7 +311,9 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 	}
 
 	if input.readsRange() {
-		return traceRange(reader, input)
+		return traceRange(reader, input, func() bool {
+			return jobMayStillWrite(ctx, client, input, resp.Header.Get("Date"))
+		})
 	}
 	if failure != nil {
 		return traceFailures(ctx, reader, input.JobID, failure, traceWindowBytes)
