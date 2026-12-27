@@ -1,0 +1,551 @@
+---
+title: "Cumplimiento"
+description: "Los frameworks de cumplimiento de un grupo: listarlos, leerlos, crearlos, actualizarlos y borrarlos con sus requisitos y controles, ponerlos en proyectos, crear uno a partir de una plantilla como SOC 2 y leer cómo los cumplen los proyectos y qué cambios incumplieron un control."
+sidebar:
+  order: 11
+tableOfContents:
+  maxHeadingLevel: 2
+---
+
+{/*Generado por cmd/gen_tool_reference a partir del catálogo de acciones y de cmd/gen_tool_reference/domains.json. Edita esos y ejecuta make gen-tool-reference.*/}
+
+Un framework de cumplimiento etiqueta los proyectos que tienen que cumplir un estándar. Pertenece a un grupo de nivel superior, y la ruta de un subgrupo llega a los mismos. Estas acciones gestionan los frameworks de un grupo y qué proyectos los llevan, a través de la API GraphQL de GitLab.
+
+Un framework contiene requisitos, y cada requisito hasta cinco controles que lo comprueban. Un control interno es una de las comprobaciones que ejecuta el propio GitLab, y `compliance.control_library_list` las lista. Un control externo hace que GitLab envíe cada proyecto que lleva el framework a un host que indicas tú, así que crear uno pide confirmación, salvo con `ping_enabled` a false, porque entonces GitLab no envía nada. También la pide una actualización que sustituye los controles de un requisito, porque GitLab borra los que quedan fuera junto con el estado y las infracciones que registró para ellos.
+
+GitLab comprueba cada proyecto que lleva un framework cada doce horas más o menos, y `compliance.compliance_status_list` y `compliance.control_status_list_project` dicen qué requisitos y controles cumple cada uno. Una infracción es otra cosa: el registro de un cambio concreto que incumplió un control, como un merge que nadie aprobó, y la revisas cambiando su estado y enlazándola con una issue. GitLab solo registra infracciones de unos pocos controles, así que una lista vacía no significa que se cumplan todos. Los informes de un grupo entero se cortan en 100 registros, y `compliance.framework_coverage_get` los cuenta todos.
+
+Los frameworks y los proyectos que los llevan necesitan Premium. Las plantillas, los requisitos, los controles y los informes necesitan Ultimate. Cambiar frameworks, requisitos y controles necesita el rol Owner o Security Manager en el grupo de nivel superior. A `compliance.project_framework_set` le basta con ese rol en el grupo en el que está el proyecto, y para cambiar una infracción basta con tenerlo en su proyecto o en el grupo del proyecto. Un Auditor también puede leer los informes. GitLab marca como experimentales crear un framework a partir de una plantilla, cambiar requisitos y controles, y leer los estados y la cobertura.
+
+Borrar un framework necesita confirmación, y también una llamada que lo quita de un proyecto, porque GitLab borra el estado de cumplimiento que guarda para él. GitLab no devuelve ningún error por un proyecto que no ha podido cambiar, así que las escrituras responden con `warnings`: léelos antes de dar una llamada por hecha.
+
+## Preguntas de ejemplo
+
+- "¿Qué frameworks de cumplimiento tiene el grupo platform?"
+- "Crea un framework SOC 2 a partir de la plantilla de GitLab en el grupo platform"
+- "Añade los proyectos 42 y 43 al framework PCI DSS"
+- "Añade al framework SOC 2 un requisito que compruebe que se ejecutan SAST y la detección de secretos"
+- "¿Qué frameworks se aplican a platform/payments?"
+- "¿Qué proyectos del grupo platform no cumplen un requisito de cumplimiento?"
+- "Descarta la infracción de cumplimiento 31 y enlázala con la issue 12 de platform/payments"
+
+## Cómo llamarlo
+
+- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `compliance.compliance_status_list`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_compliance` con `action` igual al nombre de la acción, como `compliance_status_list`, y sus parámetros en `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_compliance_compliance_status_list`, pasándole directamente sus parámetros.
+
+## Disponibilidad
+
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 25:
+
+- **Free**: 0
+- **Premium**: 7
+- **Ultimate**: 25
+
+Acciones de solo lectura: 11 de 25, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 11 de las 25.
+
+## Acciones
+
+La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
+
+| Acción                                                                                   | Nivel    | Individual                                         |
+| ---------------------------------------------------------------------------------------- | -------- | -------------------------------------------------- |
+| [`compliance.compliance_status_list`](#compliancecompliance_status_list)                 | Ultimate | `gitlab_compliance_compliance_status_list`         |
+| [`compliance.compliance_status_list_project`](#compliancecompliance_status_list_project) | Ultimate | `gitlab_compliance_compliance_status_list_project` |
+| [`compliance.control_create`](#compliancecontrol_create)                                 | Ultimate | `gitlab_compliance_control_create`                 |
+| [`compliance.control_delete`](#compliancecontrol_delete)                                 | Ultimate | `gitlab_compliance_control_delete`                 |
+| [`compliance.control_library_list`](#compliancecontrol_library_list)                     | Ultimate | `gitlab_compliance_control_library_list`           |
+| [`compliance.control_status_list_project`](#compliancecontrol_status_list_project)       | Ultimate | `gitlab_compliance_control_status_list_project`    |
+| [`compliance.control_update`](#compliancecontrol_update)                                 | Ultimate | `gitlab_compliance_control_update`                 |
+| [`compliance.framework_coverage_get`](#complianceframework_coverage_get)                 | Ultimate | `gitlab_compliance_framework_coverage_get`         |
+| [`compliance.framework_create`](#complianceframework_create)                             | Premium  | `gitlab_compliance_framework_create`               |
+| [`compliance.framework_create_from_template`](#complianceframework_create_from_template) | Ultimate | `gitlab_compliance_framework_create_from_template` |
+| [`compliance.framework_delete`](#complianceframework_delete)                             | Premium  | `gitlab_compliance_framework_delete`               |
+| [`compliance.framework_get`](#complianceframework_get)                                   | Premium  | `gitlab_compliance_framework_get`                  |
+| [`compliance.framework_list`](#complianceframework_list)                                 | Premium  | `gitlab_compliance_framework_list`                 |
+| [`compliance.framework_list_project`](#complianceframework_list_project)                 | Premium  | `gitlab_compliance_framework_list_project`         |
+| [`compliance.framework_template_list`](#complianceframework_template_list)               | Ultimate | `gitlab_compliance_framework_template_list`        |
+| [`compliance.framework_update`](#complianceframework_update)                             | Premium  | `gitlab_compliance_framework_update`               |
+| [`compliance.project_framework_set`](#complianceproject_framework_set)                   | Premium  | `gitlab_compliance_project_framework_set`          |
+| [`compliance.requirement_create`](#compliancerequirement_create)                         | Ultimate | `gitlab_compliance_requirement_create`             |
+| [`compliance.requirement_delete`](#compliancerequirement_delete)                         | Ultimate | `gitlab_compliance_requirement_delete`             |
+| [`compliance.requirement_update`](#compliancerequirement_update)                         | Ultimate | `gitlab_compliance_requirement_update`             |
+| [`compliance.violation_get`](#complianceviolation_get)                                   | Ultimate | `gitlab_compliance_violation_get`                  |
+| [`compliance.violation_issue_link_create`](#complianceviolation_issue_link_create)       | Ultimate | `gitlab_compliance_violation_issue_link_create`    |
+| [`compliance.violation_issue_link_delete`](#complianceviolation_issue_link_delete)       | Ultimate | `gitlab_compliance_violation_issue_link_delete`    |
+| [`compliance.violation_list`](#complianceviolation_list)                                 | Ultimate | `gitlab_compliance_violation_list`                 |
+| [`compliance.violation_update`](#complianceviolation_update)                             | Ultimate | `gitlab_compliance_violation_update`               |
+
+### `compliance.compliance_status_list`
+
+> List the compliance status of a group's projects. Returns: id, project, framework, requirement, counts of controls passed, failed, pending and not applicable, and update time per status, and pagination cursors. See also: [`compliance.compliance_status_list_project`](#compliancecompliance_status_list_project), [`compliance.framework_coverage_get`](#complianceframework_coverage_get).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `compliance_status_list`
+- **Herramienta individual**: `gitlab_compliance_compliance_status_list`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ProjectComplianceRequirementStatus`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo                                             | Requerido | Descripción                                                                                                                             |
+| ---------------- | ------------------------------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_path`     | `string`                                         | sí        | Full path of a group. The status of its projects and of its subgroups' projects is listed                                               |
+| `after`          | `string`                                         | no        | Cursor for forward pagination (from previous response end_cursor)                                                                       |
+| `before`         | `string`                                         | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted |
+| `first`          | `integer`                                        | no        | Number of items to return (default 20, max 100)                                                                                         |
+| `framework_id`   | `integer`                                        | no        | Only the requirements of the framework with this numeric ID (from compliance.framework_list)                                            |
+| `last`           | `integer`                                        | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                |
+| `order_by`       | `string` (`FRAMEWORK`, `PROJECT`, `REQUIREMENT`) | no        | Whose ID to order the statuses by: FRAMEWORK, PROJECT or REQUIREMENT. GitLab lists the last updated first when it is omitted            |
+| `project_id`     | `integer`                                        | no        | Only the project with this numeric ID                                                                                                   |
+| `requirement_id` | `integer`                                        | no        | Only the requirement with this numeric ID (from compliance.framework_get)                                                               |
+
+### `compliance.compliance_status_list_project`
+
+> List the compliance status of one project. Returns: id, project, framework, requirement, counts of controls passed, failed, pending and not applicable, and update time per status, and pagination cursors. See also: [`compliance.control_status_list_project`](#compliancecontrol_status_list_project), [`compliance.compliance_status_list`](#compliancecompliance_status_list).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `compliance_status_list_project`
+- **Herramienta individual**: `gitlab_compliance_compliance_status_list_project`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ProjectComplianceRequirementStatus`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo                                             | Requerido | Descripción                                                                                                                                                                    |
+| ---------------- | ------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `project_path`   | `string`                                         | sí        | Full path of the project (namespace/project)                                                                                                                                   |
+| `after`          | `string`                                         | no        | Cursor for forward pagination (from previous response end_cursor)                                                                                                              |
+| `before`         | `string`                                         | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted                                        |
+| `first`          | `integer`                                        | no        | Number of items to return (default 20, max 100)                                                                                                                                |
+| `framework_id`   | `integer`                                        | no        | Only the requirements of the framework with this numeric ID (from compliance.framework_list_project)                                                                           |
+| `last`           | `integer`                                        | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                                                       |
+| `order_by`       | `string` (`FRAMEWORK`, `PROJECT`, `REQUIREMENT`) | no        | Whose ID to order the statuses by: FRAMEWORK, REQUIREMENT or PROJECT, which is the same in every status of one project. GitLab lists the last updated first when it is omitted |
+| `requirement_id` | `integer`                                        | no        | Only the requirement with this numeric ID (from compliance.framework_get)                                                                                                      |
+
+### `compliance.control_create`
+
+> Add a control to a compliance requirement. Returns: the control's id, global id, name, type, expression, external name and address, and whether GitLab pings it. See also: [`compliance.control_library_list`](#compliancecontrol_library_list), [`compliance.control_update`](#compliancecontrol_update).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `control_create`
+- **Herramienta individual**: `gitlab_compliance_control_create`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceRequirementsControl` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro               | Tipo                              | Requerido | Descripción                                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | --------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                  | `string`                          | sí        | For an internal control, the id of a check from compliance.control_library_list. For an external one, external_control                                                                                                                                                                                                            |
+| `requirement_id`        | `integer`                         | sí        | Numeric ID of the requirement to add the control to (from the requirements of compliance.framework_get)                                                                                                                                                                                                                           |
+| `confirm`               | `boolean`                         | no        | Confirms sending the projects that carry the framework to the host in external_url. Pass true only after the user approves that. Only required for an external control, unless it has ping_enabled=false. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+| `control_type`          | `string` (`internal`, `external`) | no        | internal for a check GitLab runs, external for one a service of yours answers. GitLab creates an internal control when it is omitted                                                                                                                                                                                              |
+| `expression`            | `string`                          | no        | What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does                                                                                                 |
+| `external_control_name` | `string`                          | no        | Name to show for an external control, up to 255 characters and unique in the requirement                                                                                                                                                                                                                                          |
+| `external_url`          | `string`                          | no        | Address of the service of an external control. GitLab posts the details of every project that carries the framework there, unless ping_enabled is false                                                                                                                                                                           |
+| `ping_enabled`          | `boolean`                         | no        | Whether GitLab sends the projects to an external control each time it evaluates them, about every 12 hours. GitLab turns it on for a new control when it is omitted                                                                                                                                                               |
+| `secret_token`          | `string`                          | no        | Secret GitLab signs its requests to an external control with, up to 240 characters. GitLab never returns it. Treat as secret: do not log or store it, and redact it in telemetry/errors                                                                                                                                           |
+
+### `compliance.control_delete`
+
+> Delete a control of a compliance requirement permanently. Returns: a confirmation naming the control. See also: [`compliance.framework_get`](#complianceframework_get), [`compliance.control_update`](#compliancecontrol_update).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `control_delete`
+- **Herramienta individual**: `gitlab_compliance_control_delete`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Compliance Framework: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro    | Tipo      | Requerido | Descripción                                                                             |
+| ------------ | --------- | --------- | --------------------------------------------------------------------------------------- |
+| `control_id` | `integer` | sí        | Numeric ID of the control to delete (from the requirements of compliance.framework_get) |
+
+### `compliance.control_library_list`
+
+> List the checks GitLab can run for a compliance requirement. Returns: id, name and expression per check. See also: [`compliance.control_create`](#compliancecontrol_create), [`compliance.requirement_create`](#compliancerequirement_create).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `control_library_list`
+- **Herramienta individual**: `gitlab_compliance_control_library_list`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceRequirementControl`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+Sin parámetros.
+
+### `compliance.control_status_list_project`
+
+> List the status of the compliance controls of one project. Returns: id, status, update time, and control with its requirement and framework per entry, and pagination cursors. See also: [`compliance.compliance_status_list_project`](#compliancecompliance_status_list_project), [`compliance.framework_get`](#complianceframework_get).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `control_status_list_project`
+- **Herramienta individual**: `gitlab_compliance_control_status_list_project`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ProjectComplianceControlStatusType`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo      | Requerido | Descripción                                                                                                                             |
+| ---------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_path`   | `string`  | sí        | Full path of the project (namespace/project)                                                                                            |
+| `after`          | `string`  | no        | Cursor for forward pagination (from previous response end_cursor)                                                                       |
+| `before`         | `string`  | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted |
+| `first`          | `integer` | no        | Number of items to return (default 20, max 100)                                                                                         |
+| `last`           | `integer` | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                |
+| `requirement_id` | `integer` | no        | Only the controls of the requirement with this numeric ID (from compliance.framework_get)                                               |
+
+### `compliance.control_update`
+
+> Update a control of a compliance requirement. Returns: the control's id, global id, name, type, expression, external name and address, and whether GitLab pings it. See also: [`compliance.framework_get`](#complianceframework_get), [`compliance.control_library_list`](#compliancecontrol_library_list).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `control_update`
+- **Herramienta individual**: `gitlab_compliance_control_update`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceRequirementsControl` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro               | Tipo                              | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------- | --------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `control_id`            | `integer`                         | sí        | Numeric ID of the control to change (from the requirements of compliance.framework_get)                                                                                                                                                                                                                                                                                                 |
+| `name`                  | `string`                          | sí        | For an internal control, the id of a check from compliance.control_library_list. For an external one, external_control                                                                                                                                                                                                                                                                  |
+| `confirm`               | `boolean`                         | no        | Confirms changing where an external control sends the projects that carry the framework, or the secret that signs them. Pass true only after the user approves that. Only required with external_url, secret_token, control_type=external or ping_enabled=true. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+| `control_type`          | `string` (`internal`, `external`) | no        | internal for a check GitLab runs, external for one a service of yours answers. GitLab creates an internal control when it is omitted                                                                                                                                                                                                                                                    |
+| `expression`            | `string`                          | no        | What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does                                                                                                                                                       |
+| `external_control_name` | `string`                          | no        | Name to show for an external control, up to 255 characters and unique in the requirement                                                                                                                                                                                                                                                                                                |
+| `external_url`          | `string`                          | no        | Address of the service of an external control. GitLab posts the details of every project that carries the framework there, unless ping_enabled is false                                                                                                                                                                                                                                 |
+| `ping_enabled`          | `boolean`                         | no        | Whether GitLab sends the projects to an external control each time it evaluates them, about every 12 hours. GitLab turns it on for a new control when it is omitted                                                                                                                                                                                                                     |
+| `secret_token`          | `string`                          | no        | Secret GitLab signs its requests to an external control with, up to 240 characters. GitLab never returns it. Treat as secret: do not log or store it, and redact it in telemetry/errors                                                                                                                                                                                                 |
+
+### `compliance.framework_coverage_get`
+
+> Get the compliance overview of a group. Returns: active and covered project counts, requirement and control counts per state, covered projects per framework, and the frameworks that need attention. See also: [`compliance.compliance_status_list`](#compliancecompliance_status_list), [`compliance.violation_list`](#complianceviolation_list).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `framework_coverage_get`
+- **Herramienta individual**: `gitlab_compliance_framework_coverage_get`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Group: Read en grupo; se sirve vacío: `group { complianceFrameworkCoverageSummary }` (siempre), `group { complianceRequirementCoverage }` (siempre), `group { complianceRequirementControlCoverage }` (siempre), `group { complianceFrameworksCoverageDetails { nodes } }` (siempre), `group { complianceFrameworksCoverageDetails { nodes { framework } } }` (siempre), `group { complianceFrameworksNeedingAttention { nodes } }` (siempre), `group { complianceFrameworksNeedingAttention { nodes { framework } } }` (siempre), `group { complianceFrameworksNeedingAttention { nodes { requirementsWithoutControls } } }` (siempre) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo     | Requerido | Descripción                                                                     |
+| ------------ | -------- | --------- | ------------------------------------------------------------------------------- |
+| `group_path` | `string` | sí        | Full path of a group. Its projects and those of the groups below it are counted |
+
+### `compliance.framework_create`
+
+> Create a compliance framework in a top-level group. Returns: the framework's fields and warnings for what GitLab left undone. See also: [`compliance.framework_create_from_template`](#complianceframework_create_from_template), [`compliance.framework_update`](#complianceframework_update).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `framework_create`
+- **Herramienta individual**: `gitlab_compliance_framework_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceFramework` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro        | Tipo        | Requerido | Descripción                                                                                                                                              |
+| ---------------- | ----------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `color`          | `string`    | sí        | Color of the framework's label in hexadecimal, such as \#1aaa55                                                                                          |
+| `description`    | `string`    | sí        | Description of the framework, up to 255 characters                                                                                                       |
+| `name`           | `string`    | sí        | Name of the framework, up to 255 characters and unique in the group                                                                                      |
+| `namespace_path` | `string`    | sí        | Full path of the top-level group the framework belongs to. GitLab also takes the path of a group inside it and stores the framework in the top-level one |
+| `default`        | `boolean`   | no        | Give the framework to every project created in the group from now on                                                                                     |
+| `project_ids`    | `integer[]` | no        | Numeric IDs of projects of the group to give the framework to                                                                                            |
+
+### `compliance.framework_create_from_template`
+
+> Create a compliance framework from a template. Returns: the framework's fields, its requirements with their controls, and warnings for what GitLab left out. See also: [`compliance.framework_template_list`](#complianceframework_template_list), [`compliance.framework_get`](#complianceframework_get).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `framework_create_from_template`
+- **Herramienta individual**: `gitlab_compliance_framework_create_from_template`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceFramework` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro        | Tipo      | Requerido | Descripción                                                                 |
+| ---------------- | --------- | --------- | --------------------------------------------------------------------------- |
+| `namespace_path` | `string`  | sí        | Full path of the top-level group the framework belongs to                   |
+| `template_id`    | `string`  | sí        | ID of the template, such as soc2 (from compliance.framework_template_list)  |
+| `color`          | `string`  | no        | Color of the framework's label in place of the template's, such as \#1aaa55 |
+| `default`        | `boolean` | no        | Give the framework to every project created in the group from now on        |
+| `description`    | `string`  | no        | Description of the framework in place of the template's                     |
+| `name`           | `string`  | no        | Name of the framework in place of the template's, unique in the group       |
+
+### `compliance.framework_delete`
+
+> Delete a compliance framework permanently. Returns: a confirmation naming the framework. See also: [`compliance.framework_get`](#complianceframework_get), [`compliance.framework_list`](#complianceframework_list).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `framework_delete`
+- **Herramienta individual**: `gitlab_compliance_framework_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Compliance Framework: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro      | Tipo      | Requerido | Descripción                                                            |
+| -------------- | --------- | --------- | ---------------------------------------------------------------------- |
+| `framework_id` | `integer` | sí        | Numeric ID of the framework to delete (from compliance.framework_list) |
+
+### `compliance.framework_get`
+
+> Get one compliance framework. Returns: the framework's fields, every requirement with its controls, the first 20 security policies scoped to it, and a page of the projects that carry it with their count. See also: [`compliance.framework_list`](#complianceframework_list), [`compliance.framework_update`](#complianceframework_update).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `framework_get`
+- **Herramienta individual**: `gitlab_compliance_framework_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceFramework`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo      | Requerido | Descripción                                                                                                                                                     |
+| ---------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `framework_id`   | `integer` | sí        | Numeric ID of the framework (from compliance.framework_list)                                                                                                    |
+| `namespace_path` | `string`  | sí        | Full path of the top-level group that defines the framework. The path of a group below it works too, but GitLab may then answer only the projects of that group |
+| `after`          | `string`  | no        | Cursor for forward pagination (from previous response end_cursor)                                                                                               |
+| `before`         | `string`  | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted                         |
+| `first`          | `integer` | no        | Number of items to return (default 20, max 100)                                                                                                                 |
+| `last`           | `integer` | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                                        |
+
+### `compliance.framework_list`
+
+> List the compliance frameworks of a group. Returns: id, global id, name, description, color, default flag, namespace id, update time and page path per framework, the total count and pagination cursors. See also: [`compliance.framework_get`](#complianceframework_get), [`compliance.framework_create`](#complianceframework_create).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `framework_list`
+- **Herramienta individual**: `gitlab_compliance_framework_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceFramework`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo                                                                    | Requerido | Descripción                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `namespace_path` | `string`                                                                | sí        | Full path of a group. A group below another answers with the frameworks of its top-level group, since GitLab keeps them there           |
+| `after`          | `string`                                                                | no        | Cursor for forward pagination (from previous response end_cursor)                                                                       |
+| `before`         | `string`                                                                | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted |
+| `first`          | `integer`                                                               | no        | Number of items to return (default 20, max 100)                                                                                         |
+| `framework_ids`  | `integer[]`                                                             | no        | Only the frameworks with these numeric IDs                                                                                              |
+| `last`           | `integer`                                                               | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                |
+| `search`         | `string`                                                                | no        | Only frameworks whose name matches this text                                                                                            |
+| `sort`           | `string` (`NAME_ASC`, `NAME_DESC`, `UPDATED_AT_ASC`, `UPDATED_AT_DESC`) | no        | Order of the frameworks. GitLab lists the last updated first when it is omitted                                                         |
+
+### `compliance.framework_list_project`
+
+> List the compliance frameworks a project carries. Returns: id, global id, name, description, color, default flag, namespace id, update time and page path per framework, the total count and pagination cursors. See also: [`compliance.project_framework_set`](#complianceproject_framework_set), [`compliance.framework_get`](#complianceframework_get).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `framework_list_project`
+- **Herramienta individual**: `gitlab_compliance_framework_list_project`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceFramework`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro      | Tipo                                                                    | Requerido | Descripción                                                                                                                             |
+| -------------- | ----------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_path` | `string`                                                                | sí        | Full path of the project (namespace/project)                                                                                            |
+| `after`        | `string`                                                                | no        | Cursor for forward pagination (from previous response end_cursor)                                                                       |
+| `before`       | `string`                                                                | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted |
+| `first`        | `integer`                                                               | no        | Number of items to return (default 20, max 100)                                                                                         |
+| `last`         | `integer`                                                               | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                |
+| `sort`         | `string` (`NAME_ASC`, `NAME_DESC`, `UPDATED_AT_ASC`, `UPDATED_AT_DESC`) | no        | Order of the frameworks. GitLab lists the last updated first when it is omitted                                                         |
+
+### `compliance.framework_template_list`
+
+> List the compliance framework templates GitLab ships, or read one. Returns: id, version, name, description and color per template, and for one template its requirements with their controls. See also: [`compliance.framework_create_from_template`](#complianceframework_create_from_template).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `framework_template_list`
+- **Herramienta individual**: `gitlab_compliance_framework_template_list`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceFrameworkTemplate`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo     | Requerido | Descripción                                                                                                                          |
+| ------------- | -------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `template_id` | `string` | no        | ID of one template, such as soc2, to read with the requirements and controls it creates. Omit it to list every template without them |
+
+### `compliance.framework_update`
+
+> Update a compliance framework and the projects that carry it. Returns: the framework's fields and warnings for what GitLab left undone. See also: [`compliance.framework_get`](#complianceframework_get), [`compliance.project_framework_set`](#complianceproject_framework_set).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `framework_update`
+- **Herramienta individual**: `gitlab_compliance_framework_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceFramework` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro            | Tipo        | Requerido | Descripción                                                                                                                                                                                                                                                                                                                      |
+| -------------------- | ----------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `framework_id`       | `integer`   | sí        | Numeric ID of the framework to change (from compliance.framework_list)                                                                                                                                                                                                                                                           |
+| `add_project_ids`    | `integer[]` | no        | Numeric IDs of projects of the group to give the framework to. The projects that carry it keep it                                                                                                                                                                                                                                |
+| `color`              | `string`    | no        | New color of the framework's label in hexadecimal, such as \#1aaa55                                                                                                                                                                                                                                                              |
+| `confirm`            | `boolean`   | no        | Confirms taking the framework from the projects in remove_project_ids, which deletes their compliance status for it. Pass true only after the user approves that. Only required with remove_project_ids. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+| `default`            | `boolean`   | no        | true gives the framework to every project created in the group from now on, in place of the default framework it has. false stops it                                                                                                                                                                                             |
+| `description`        | `string`    | no        | New description of the framework, up to 255 characters. GitLab refuses an empty one                                                                                                                                                                                                                                              |
+| `name`               | `string`    | no        | New name of the framework, up to 255 characters and unique in the group                                                                                                                                                                                                                                                          |
+| `remove_project_ids` | `integer[]` | no        | Numeric IDs of projects to take the framework from. GitLab deletes their compliance status for it                                                                                                                                                                                                                                |
+
+### `compliance.project_framework_set`
+
+> Replace the compliance frameworks of a project. Returns: the project, the frameworks it carries after the write, and warnings for a framework GitLab skipped. See also: [`compliance.framework_list_project`](#complianceframework_list_project), [`compliance.framework_update`](#complianceframework_update).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `project_framework_set`
+- **Herramienta individual**: `gitlab_compliance_project_framework_set`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Compliance Framework: Update en proyecto; Project: Read en proyecto; se sirve vacío: `payload { object { complianceFrameworks { nodes } } }` (siempre) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro          | Tipo        | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                         |
+| ------------------ | ----------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`       | `integer`   | sí        | Numeric ID of the project                                                                                                                                                                                                                                                                                                                           |
+| `clear_frameworks` | `boolean`   | no        | Remove every framework from the project. Cannot be combined with framework_ids                                                                                                                                                                                                                                                                      |
+| `confirm`          | `boolean`   | no        | Confirms taking frameworks off the project, which deletes the compliance status GitLab holds for them. Pass true only after the user approves that. Only required when the project carries a framework the call leaves out. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+| `framework_ids`    | `integer[]` | no        | Numeric IDs of every framework the project is to carry, at most 10. The ones it carries and this list leaves out are removed, so include the ones to keep                                                                                                                                                                                           |
+
+### `compliance.requirement_create`
+
+> Add a requirement to a compliance framework. Returns: the requirement's id, global id, name, description and controls, and warnings for what GitLab does not show. See also: [`compliance.control_library_list`](#compliancecontrol_library_list), [`compliance.framework_get`](#complianceframework_get).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `requirement_create`
+- **Herramienta individual**: `gitlab_compliance_requirement_create`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceRequirement` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro      | Tipo       | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                  |
+| -------------- | ---------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description`  | `string`   | sí        | Description of the requirement, up to 500 characters                                                                                                                                                                                                                                                                                         |
+| `framework_id` | `integer`  | sí        | Numeric ID of the framework to add the requirement to (from compliance.framework_list)                                                                                                                                                                                                                                                       |
+| `name`         | `string`   | sí        | Name of the requirement, up to 255 characters and unique in the framework                                                                                                                                                                                                                                                                    |
+| `confirm`      | `boolean`  | no        | Confirms sending the projects that carry the framework to the hosts of the external controls. Pass true only after the user approves that. Only required with an external control, unless it has ping_enabled=false. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+| `controls`     | `object[]` | no        | What GitLab checks for the requirement, at most 5 controls. A requirement with none has no status                                                                                                                                                                                                                                            |
+
+### `compliance.requirement_delete`
+
+> Delete a compliance requirement permanently. Returns: a confirmation naming the requirement. See also: [`compliance.framework_get`](#complianceframework_get), [`compliance.requirement_update`](#compliancerequirement_update).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `requirement_delete`
+- **Herramienta individual**: `gitlab_compliance_requirement_delete`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Compliance Framework: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro        | Tipo      | Requerido | Descripción                                                                                 |
+| ---------------- | --------- | --------- | ------------------------------------------------------------------------------------------- |
+| `requirement_id` | `integer` | sí        | Numeric ID of the requirement to delete (from the requirements of compliance.framework_get) |
+
+### `compliance.requirement_update`
+
+> Update a compliance requirement and, if given, replace its controls. Returns: the requirement's id, global id, name, description and controls, and warnings for what GitLab does not show. See also: [`compliance.framework_get`](#complianceframework_get), [`compliance.control_create`](#compliancecontrol_create).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `requirement_update`
+- **Herramienta individual**: `gitlab_compliance_requirement_update`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ComplianceRequirement` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro        | Tipo       | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------- | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requirement_id` | `integer`  | sí        | Numeric ID of the requirement to change (from the requirements of compliance.framework_get)                                                                                                                                                                                                                                                                   |
+| `confirm`        | `boolean`  | no        | Confirms replacing the controls of the requirement, which deletes the ones the list leaves out with the status and the violations GitLab recorded for them. Pass true only after the user approves that. Only required with controls. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+| `controls`       | `object[]` | no        | Every control the requirement is to have, at most 5. GitLab deletes the ones it has and the list leaves out, and an empty list deletes them all. It takes an external control for one it has by its external_url and an internal one by its name, and then changes only the fields given                                                                      |
+| `description`    | `string`   | no        | New description of the requirement, up to 500 characters. GitLab refuses an empty one                                                                                                                                                                                                                                                                         |
+| `name`           | `string`   | no        | New name of the requirement, up to 255 characters and unique in the framework                                                                                                                                                                                                                                                                                 |
+
+### `compliance.violation_get`
+
+> Get one compliance violation. Returns: the violation's fields, the audit event with its details, up to 100 linked issues, and a page of its notes with their cursors. See also: [`compliance.violation_list`](#complianceviolation_list), [`compliance.violation_update`](#complianceviolation_update).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `violation_get`
+- **Herramienta individual**: `gitlab_compliance_violation_get`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ProjectComplianceViolation`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro      | Tipo                                                     | Requerido | Descripción                                                                                                                                       |
+| -------------- | -------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `violation_id` | `integer`                                                | sí        | Numeric ID of the violation (from compliance.violation_list)                                                                                      |
+| `after`        | `string`                                                 | no        | Cursor for forward pagination (from previous response end_cursor)                                                                                 |
+| `before`       | `string`                                                 | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted           |
+| `first`        | `integer`                                                | no        | Number of items to return (default 20, max 100)                                                                                                   |
+| `last`         | `integer`                                                | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                          |
+| `notes_filter` | `string` (`ALL_NOTES`, `ONLY_COMMENTS`, `ONLY_ACTIVITY`) | no        | Which notes to list: ALL_NOTES (GitLab's default), ONLY_COMMENTS for what people wrote, or ONLY_ACTIVITY for the system notes that record changes |
+
+### `compliance.violation_issue_link_create`
+
+> Link an issue to a compliance violation. Returns: the violation's fields, its linked issues, and warnings for what GitLab does not show. See also: [`compliance.violation_get`](#complianceviolation_get), [`compliance.violation_issue_link_delete`](#complianceviolation_issue_link_delete).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `violation_issue_link_create`
+- **Herramienta individual**: `gitlab_compliance_violation_issue_link_create`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ProjectComplianceViolation` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro      | Tipo      | Requerido | Descripción                                                                                                      |
+| -------------- | --------- | --------- | ---------------------------------------------------------------------------------------------------------------- |
+| `issue_iid`    | `integer` | sí        | Project-scoped number of the issue (the \# number)                                                               |
+| `project_path` | `string`  | sí        | Full path of the project the issue belongs to (namespace/project), which may be another one than the violation's |
+| `violation_id` | `integer` | sí        | Numeric ID of the violation (from compliance.violation_list)                                                     |
+
+### `compliance.violation_issue_link_delete`
+
+> Unlink an issue from a compliance violation. Requires confirmation. Returns: the violation's fields, the issues left, and warnings for what GitLab does not show. See also: [`compliance.violation_get`](#complianceviolation_get), [`compliance.violation_issue_link_create`](#complianceviolation_issue_link_create).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `violation_issue_link_delete`
+- **Herramienta individual**: `gitlab_compliance_violation_issue_link_delete`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ProjectComplianceViolation` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro      | Tipo      | Requerido | Descripción                                                                                                      |
+| -------------- | --------- | --------- | ---------------------------------------------------------------------------------------------------------------- |
+| `issue_iid`    | `integer` | sí        | Project-scoped number of the issue (the \# number)                                                               |
+| `project_path` | `string`  | sí        | Full path of the project the issue belongs to (namespace/project), which may be another one than the violation's |
+| `violation_id` | `integer` | sí        | Numeric ID of the violation (from compliance.violation_list)                                                     |
+
+### `compliance.violation_list`
+
+> List the compliance violations of a group's projects. Returns: id, global id, status, detection time, web URL, project, control with its requirement and framework, and audit event per violation, and pagination cursors. See also: [`compliance.violation_get`](#complianceviolation_get), [`compliance.compliance_status_list`](#compliancecompliance_status_list).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `violation_list`
+- **Herramienta individual**: `gitlab_compliance_violation_list`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ProjectComplianceViolation`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo                                                          | Requerido | Descripción                                                                                                                             |
+| ---------------- | ------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_path`     | `string`                                                      | sí        | Full path of a group. The violations of its projects and of its subgroups' projects are listed                                          |
+| `after`          | `string`                                                      | no        | Cursor for forward pagination (from previous response end_cursor)                                                                       |
+| `before`         | `string`                                                      | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted |
+| `control_id`     | `integer`                                                     | no        | Only the violations of the control with this numeric ID (from compliance.framework_get)                                                 |
+| `created_after`  | `string`                                                      | no        | Only violations detected on this date or later, as YYYY-MM-DD                                                                           |
+| `created_before` | `string`                                                      | no        | Only violations detected on this date or earlier, as YYYY-MM-DD                                                                         |
+| `first`          | `integer`                                                     | no        | Number of items to return (default 20, max 100)                                                                                         |
+| `last`           | `integer`                                                     | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                |
+| `project_id`     | `integer`                                                     | no        | Only the violations of the project with this numeric ID                                                                                 |
+| `status`         | `string[]` (`DETECTED`, `IN_REVIEW`, `RESOLVED`, `DISMISSED`) | no        | Only violations in one of these states: DETECTED (as GitLab records it), IN_REVIEW, RESOLVED or DISMISSED                               |
+
+### `compliance.violation_update`
+
+> Change the status of a compliance violation. Returns: the violation's fields, its linked issues, and warnings for what GitLab does not show. See also: [`compliance.violation_get`](#complianceviolation_get), [`compliance.violation_list`](#complianceviolation_list).
+
+- **Meta-herramienta**: `gitlab_compliance`, acción `violation_update`
+- **Herramienta individual**: `gitlab_compliance_violation_update`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `ProjectComplianceViolation` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#compliance))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo                                                        | Requerido | Descripción                                                                                    |
+| -------------- | ----------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `status`       | `string` (`DETECTED`, `IN_REVIEW`, `RESOLVED`, `DISMISSED`) | sí        | State to give the violation: DETECTED (as GitLab records it), IN_REVIEW, RESOLVED or DISMISSED |
+| `violation_id` | `integer`                                                   | sí        | Numeric ID of the violation (from compliance.violation_list)                                   |

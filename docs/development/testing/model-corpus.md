@@ -25,8 +25,8 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1624 |
-| Catalog domains named  |    42 of 49 |
+| Catalog actions named  | 313 of 1681 |
+| Catalog domains named  |    42 of 50 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
 
@@ -37,7 +37,7 @@ which is the ground the boundary test sanctions it on.
 | access                |            13 |                     54 |
 | admin                 |             5 |                    186 |
 | attestation           |             2 |                      3 |
-| audit_event           |             3 |                      6 |
+| audit_event           |             3 |                     27 |
 | branch                |             7 |                     14 |
 | ci_catalog            |             1 |                      6 |
 | ci_variable           |            10 |                     15 |
@@ -67,7 +67,7 @@ which is the ground the boundary test sanctions it on.
 | repository            |             6 |                     53 |
 | runner                |             4 |                     37 |
 | search                |             2 |                     13 |
-| security_finding      |             1 |                      1 |
+| security_finding      |             1 |                     12 |
 | server                |             1 |                      2 |
 | snippet               |             6 |                     39 |
 | storage_move          |             5 |                     18 |

@@ -100,7 +100,7 @@ gitlab-mcp-server/
 │   ├── telemetry/               # The one place that knows the OpenTelemetry SDK: exporters, identity policy, metric views
 │   ├── toolutil/                # Shared tool utilities (errors, pagination, markdown, logging)
 │   ├── testutil/                # Shared test helpers (NewTestClient, RespondJSON); `docblocks/` hands a test the code block a site page prints under an `e2e=<case>` fence key, after checking its Spanish twin carries the key too; `netfixture/` beside them holds `DeadEndpoint`, a loopback address that hangs up on every connection and keeps its port for the whole test, `NewStoppableServer`, which answers until `Stop` and then hangs up, keeping its port, and `SilentEndpoint`, which accepts every connection and never answers, for a test of a deadline. It sits apart because `internal/gitlab`'s tests use it and `testutil` imports `internal/gitlab`
-│   ├── tools/                   # Tool orchestration layer + 205 sub-packages
+│   ├── tools/                   # Tool orchestration layer + 206 sub-packages
 │   │   ├── action_catalog.go    # Builds the canonical action catalog from domain ActionSpecs (pruneSchemaFieldsByTier)
 │   │   ├── actiongrants/        # The generated fine-grained table (`table_gen.go`, written by `cmd/gen_action_grants`, never edited) and its two readers, `Table()` and `Requirement(id)`; the catalog sets each action's `FineGrained` from it by canonical ID, and a test holds that the table compiles to data with no init work
 │   │   ├── catalog_filter.go    # FilterActionCatalog: read-only, token-scope and --exclude-tools filters, with what each removed
@@ -176,7 +176,7 @@ gitlab-mcp-server/
 │   └── gitlab/                  # The suite that drives the real binary against a real GitLab, one package per runtime
 │       ├── common/              # What any instance serves (208 test files)
 │       ├── ce/                  # What only an unlicensed instance does (8)
-│       └── ee/                  # Premium and Ultimate (82)
+│       └── ee/                  # Premium and Ultimate (85)
 ├── plan/                        # Untracked working area for plans and audit reports: ignored by git and never committed. `make check-plan-untracked` (a CI step beside the em dash check) fails on a file force-added there
 ├── vex/                         # gitlab-mcp-server.openvex.json, the OpenVEX document stating which advisories against a module in the dependency set do not affect the server and why; GoReleaser lists it in the signed checksums.txt and attaches it to every GitHub release under that name, and cmd/audit_vex holds it to the dependency set (make check-vex)
 ├── mcpb/                        # Claude Desktop extension (.mcpb) manifest, icon and linux/launch.sh, the Linux entry point that picks the amd64 or arm64 binary by uname -m (derived per OS, packed, measured and checked by cmd/release_packages, one bundle per operating system plus the universal one; tests in scripts/mcpb_launch_sh_test.go for the launcher, and cmd/release_packages for the manifest, the derivation, the checks, the size limits and the files it packs from both dist/ layouts)

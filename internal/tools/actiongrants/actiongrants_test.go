@@ -190,6 +190,32 @@ var committedWithoutObject = map[string]string{
 	"vulnerability.dismiss":                  "vulnerabilities.runVulnerabilityMutation: the authority at the missing vulnerability",
 	"vulnerability.resolve":                  "vulnerabilities.runVulnerabilityMutation: the authority at the missing vulnerability",
 	"vulnerability.revert":                   "vulnerabilities.runVulnerabilityMutation: the authority at the missing vulnerability",
+
+	"audit_event.stream_create_group":                     "auditevents: the authority at the missing destination",
+	"audit_event.stream_create_instance":                  "auditevents: the authority at the missing destination",
+	"audit_event.stream_namespace_filter_create_group":    "auditevents: the authority at the missing namespace filter",
+	"audit_event.stream_namespace_filter_create_instance": "auditevents: the authority at the missing namespace filter",
+
+	"compliance.control_create":                 "compliance.write: the authority at the missing object",
+	"compliance.control_update":                 "compliance.write: the authority at the missing object",
+	"compliance.framework_create":               "compliance.write: the authority at the missing object",
+	"compliance.framework_create_from_template": "compliance.write: the authority at the missing object",
+	"compliance.framework_update":               "compliance.write: the authority at the missing object",
+	"compliance.project_framework_set":          "compliance.write: the authority at the missing object",
+	"compliance.requirement_create":             "compliance.write: the authority at the missing object",
+	"compliance.requirement_update":             "compliance.write: the authority at the missing object",
+	"compliance.violation_issue_link_create":    "compliance.write: the authority at the missing object",
+	"compliance.violation_issue_link_delete":    "compliance.write: the authority at the missing object",
+	"compliance.violation_update":               "compliance.write: the authority at the missing object",
+
+	"security_finding.detected_severity_replace": "securityfindings.runMutation: the authority at the missing finding",
+	"security_finding.external_issue_create":     "securityfindings.runMutation: the authority at the missing external issue link",
+	"security_finding.issue_create":              "securityfindings.runMutation: the authority at the missing issue",
+	"security_finding.merge_request_create":      "securityfindings.runMutation: the authority at the missing merge request",
+	"security_finding.state_confirm":             "securityfindings.runMutation: the authority at the missing finding",
+	"security_finding.state_dismiss":             "securityfindings.runMutation: the authority at the missing finding",
+	"security_finding.state_resolve":             "securityfindings.runMutation: the authority at the missing finding",
+	"security_finding.state_revert":              "securityfindings.runMutation: the authority at the missing finding",
 }
 
 // workItemReadFirst answers a work item update GitLab 19.6 lets a grant reach

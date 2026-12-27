@@ -1,6 +1,6 @@
 ---
 title: "Audit events"
-description: "List and read GitLab audit events at instance, group and project level."
+description: "List and read GitLab audit events at instance, group and project level, and manage where they are streamed."
 sidebar:
   order: 4
 tableOfContents:
@@ -11,11 +11,17 @@ tableOfContents:
 
 Audit events are GitLab's record of who changed what, kept for compliance. These actions list them and read one, at each of the three levels GitLab keeps them: the instance, a group and a project. The instance level needs an administrator.
 
+The `stream_*` actions manage audit event streaming, which needs GitLab Ultimate: the destinations GitLab sends every audit event of a top-level group or of the whole instance to as it happens. A destination is an HTTP receiver, an Amazon S3 bucket or a Google Cloud log. Adding one asks for confirmation, and so does an update that sends the events somewhere else or replaces a secret. These actions never show a secret or the value of a custom header: the one exception is the token GitLab generates for a new HTTP destination, which only the call that creates it answers. GitLab itself keeps the header values elsewhere: when an update changes the settings or the headers, it writes the old and the new ones to its audit events, so whoever can read those events can read those values.
+
+By default a destination is sent every event. Its event filters limit it to the types you allow or keep the types you deny from it, and its namespace filters limit it to the groups and projects you name. The names of the types come from `audit_event.kind_catalog_list`, which lists what this GitLab audits and works from Premium on. An event a filter holds back is never sent later, so every change of a filter asks for confirmation.
+
 ## Sample questions
 
 - "Show last week's audit events for group platform"
 - "Who changed the settings of project 42 yesterday?"
 - "List instance audit events since 2026-09-01"
+- "Where does group platform stream its audit events?"
+- "Which audit event types does GitLab record about members?"
 
 ## How to call it
 
@@ -25,26 +31,47 @@ Audit events are GitLab's record of who changed what, kept for compliance. These
 
 ## Availability
 
-How many of these actions an instance serves at each tier, out of a total of 6:
+How many of these actions an instance serves at each tier, out of a total of 27:
 
 - **Free**: 0
-- **Premium**: 6
-- **Ultimate**: 6
+- **Premium**: 7
+- **Ultimate**: 27
 
-Read-only actions: 6 of 6, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 6 of the 6.
+Read-only actions: 9 of 27, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 9 of the 27.
 
 ## Actions
 
-The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.7.0 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.
+The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.7.0 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).
 
-| Action                                                   | Individual                          |
-| -------------------------------------------------------- | ----------------------------------- |
-| [`audit_event.get_group`](#audit_eventget_group)         | `gitlab_get_group_audit_event`      |
-| [`audit_event.get_instance`](#audit_eventget_instance)   | `gitlab_get_instance_audit_event`   |
-| [`audit_event.get_project`](#audit_eventget_project)     | `gitlab_get_project_audit_event`    |
-| [`audit_event.list_group`](#audit_eventlist_group)       | `gitlab_list_group_audit_events`    |
-| [`audit_event.list_instance`](#audit_eventlist_instance) | `gitlab_list_instance_audit_events` |
-| [`audit_event.list_project`](#audit_eventlist_project)   | `gitlab_list_project_audit_events`  |
+| Action                                                                                                       | Tier     | Individual                                                   |
+| ------------------------------------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------ |
+| [`audit_event.get_group`](#audit_eventget_group)                                                             | Premium  | `gitlab_get_group_audit_event`                               |
+| [`audit_event.get_instance`](#audit_eventget_instance)                                                       | Premium  | `gitlab_get_instance_audit_event`                            |
+| [`audit_event.get_project`](#audit_eventget_project)                                                         | Premium  | `gitlab_get_project_audit_event`                             |
+| [`audit_event.kind_catalog_list`](#audit_eventkind_catalog_list)                                             | Premium  | `gitlab_audit_event_kind_catalog_list`                       |
+| [`audit_event.list_group`](#audit_eventlist_group)                                                           | Premium  | `gitlab_list_group_audit_events`                             |
+| [`audit_event.list_instance`](#audit_eventlist_instance)                                                     | Premium  | `gitlab_list_instance_audit_events`                          |
+| [`audit_event.list_project`](#audit_eventlist_project)                                                       | Premium  | `gitlab_list_project_audit_events`                           |
+| [`audit_event.stream_create_group`](#audit_eventstream_create_group)                                         | Ultimate | `gitlab_audit_event_stream_create_group`                     |
+| [`audit_event.stream_create_instance`](#audit_eventstream_create_instance)                                   | Ultimate | `gitlab_audit_event_stream_create_instance`                  |
+| [`audit_event.stream_delete_group`](#audit_eventstream_delete_group)                                         | Ultimate | `gitlab_audit_event_stream_delete_group`                     |
+| [`audit_event.stream_delete_instance`](#audit_eventstream_delete_instance)                                   | Ultimate | `gitlab_audit_event_stream_delete_instance`                  |
+| [`audit_event.stream_event_allow_add_group`](#audit_eventstream_event_allow_add_group)                       | Ultimate | `gitlab_audit_event_stream_event_allow_add_group`            |
+| [`audit_event.stream_event_allow_add_instance`](#audit_eventstream_event_allow_add_instance)                 | Ultimate | `gitlab_audit_event_stream_event_allow_add_instance`         |
+| [`audit_event.stream_event_allow_remove_group`](#audit_eventstream_event_allow_remove_group)                 | Ultimate | `gitlab_audit_event_stream_event_allow_remove_group`         |
+| [`audit_event.stream_event_allow_remove_instance`](#audit_eventstream_event_allow_remove_instance)           | Ultimate | `gitlab_audit_event_stream_event_allow_remove_instance`      |
+| [`audit_event.stream_event_deny_add_group`](#audit_eventstream_event_deny_add_group)                         | Ultimate | `gitlab_audit_event_stream_event_deny_add_group`             |
+| [`audit_event.stream_event_deny_add_instance`](#audit_eventstream_event_deny_add_instance)                   | Ultimate | `gitlab_audit_event_stream_event_deny_add_instance`          |
+| [`audit_event.stream_event_deny_remove_group`](#audit_eventstream_event_deny_remove_group)                   | Ultimate | `gitlab_audit_event_stream_event_deny_remove_group`          |
+| [`audit_event.stream_event_deny_remove_instance`](#audit_eventstream_event_deny_remove_instance)             | Ultimate | `gitlab_audit_event_stream_event_deny_remove_instance`       |
+| [`audit_event.stream_list_group`](#audit_eventstream_list_group)                                             | Ultimate | `gitlab_audit_event_stream_list_group`                       |
+| [`audit_event.stream_list_instance`](#audit_eventstream_list_instance)                                       | Ultimate | `gitlab_audit_event_stream_list_instance`                    |
+| [`audit_event.stream_namespace_filter_create_group`](#audit_eventstream_namespace_filter_create_group)       | Ultimate | `gitlab_audit_event_stream_namespace_filter_create_group`    |
+| [`audit_event.stream_namespace_filter_create_instance`](#audit_eventstream_namespace_filter_create_instance) | Ultimate | `gitlab_audit_event_stream_namespace_filter_create_instance` |
+| [`audit_event.stream_namespace_filter_delete_group`](#audit_eventstream_namespace_filter_delete_group)       | Ultimate | `gitlab_audit_event_stream_namespace_filter_delete_group`    |
+| [`audit_event.stream_namespace_filter_delete_instance`](#audit_eventstream_namespace_filter_delete_instance) | Ultimate | `gitlab_audit_event_stream_namespace_filter_delete_instance` |
+| [`audit_event.stream_update_group`](#audit_eventstream_update_group)                                         | Ultimate | `gitlab_audit_event_stream_update_group`                     |
+| [`audit_event.stream_update_instance`](#audit_eventstream_update_instance)                                   | Ultimate | `gitlab_audit_event_stream_update_instance`                  |
 
 ### `audit_event.get_group`
 
@@ -92,6 +119,24 @@ The description of each action, and of each of its parameters, is the text the s
 | ------------ | ---------------- | --------- | ------------------------------ |
 | `event_id`   | `integer`        | yes       | Audit event ID                 |
 | `project_id` | `string/integer` | yes       | Project ID or URL-encoded path |
+
+### `audit_event.kind_catalog_list`
+
+> List the audit event types GitLab defines. Returns: each type's name, description, feature category, release, and whether it is saved and streamed, with pagination cursors. See also: [`audit_event.list_group`](#audit_eventlist_group), [`audit_event.stream_event_allow_add_group`](#audit_eventstream_event_allow_add_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `kind_catalog_list`
+- **Individual tool**: `gitlab_audit_event_kind_catalog_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `AuditEventDefinition`, which the answer is made of ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: read-only, idempotent
+
+| Parameter | Type      | Mandatory | Description                                                                                                                             |
+| --------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `after`   | `string`  | no        | Cursor for forward pagination (from previous response end_cursor)                                                                       |
+| `before`  | `string`  | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted |
+| `first`   | `integer` | no        | Number of items to return (default 20, max 100)                                                                                         |
+| `last`    | `integer` | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                |
 
 ### `audit_event.list_group`
 
@@ -156,3 +201,374 @@ The description of each action, and of each of its parameters, is the text the s
 | `page_token`     | `string`         | no        | Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page. |
 | `pagination`     | `string`         | no        | Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.                                                                                         |
 | `per_page`       | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                                                                                                                                                   |
+
+### `audit_event.stream_create_group`
+
+> Add an audit event streaming destination to a top-level group. Requires confirmation. Returns: the new destination and, once, the token GitLab generated for an http one. See also: [`audit_event.stream_list_group`](#audit_eventstream_list_group), [`audit_event.stream_update_group`](#audit_eventstream_update_group), [`audit_event.stream_delete_group`](#audit_eventstream_delete_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_create_group`
+- **Individual tool**: `gitlab_audit_event_stream_create_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `GroupAuditEventStreamingDestination` in the answer, so the write commits and its answer is lost ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter           | Type                            | Mandatory | Description                                                                                                                                                                                                                                               |
+| ------------------- | ------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `category`          | `string` (`http`, `gcp`, `aws`) | yes       | Kind of destination: http (any receiver of JSON), aws (an S3 bucket) or gcp (Google Cloud Logging)                                                                                                                                                        |
+| `group_path`        | `string`                        | yes       | Full path of the top-level group, for example my-group. GitLab refuses a subgroup                                                                                                                                                                         |
+| `access_key_id`     | `string`                        | no        | aws: access key ID, 16 to 128 letters, digits or underscores. Required for an aws destination, with the secret access key in secret_token                                                                                                                 |
+| `aws_region`        | `string`                        | no        | aws: region code of the bucket, for example us-east-1. Required for an aws destination                                                                                                                                                                    |
+| `bucket_name`       | `string`                        | no        | aws: name of the S3 bucket, up to 63 characters. Required for an aws destination                                                                                                                                                                          |
+| `client_email`      | `string`                        | no        | gcp: email of the service account that writes the log, up to 254 characters. Required for a gcp destination, and so is secret_token                                                                                                                       |
+| `google_project_id` | `string`                        | no        | gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination                                                                                                                                                                   |
+| `headers`           | `object[]`                      | no        | http: custom headers sent with every event, up to 20. X-Gitlab-Event-Streaming-Token cannot be one                                                                                                                                                        |
+| `log_id`            | `string`                        | no        | gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted                                                                                                                                                 |
+| `name`              | `string`                        | no        | Name of the destination, up to 72 characters and unique in its category. GitLab makes one up when omitted                                                                                                                                                 |
+| `secret_token`      | `string`                        | no        | Secret of the destination. http: token of 16 to 24 characters GitLab sends in X-Gitlab-Event-Streaming-Token, generated and answered once when omitted. aws: the secret access key. gcp: the private key of the service account. Required for aws and gcp |
+| `url`               | `string`                        | no        | http: address the audit events are posted to, up to 255 characters. Required for an http destination                                                                                                                                                      |
+
+### `audit_event.stream_create_instance`
+
+> Add an audit event streaming destination to the instance. Requires confirmation. Returns: the new destination and, once, the token GitLab generated for an http one. See also: [`audit_event.stream_list_instance`](#audit_eventstream_list_instance), [`audit_event.stream_update_instance`](#audit_eventstream_update_instance), [`audit_event.stream_delete_instance`](#audit_eventstream_delete_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_create_instance`
+- **Individual tool**: `gitlab_audit_event_stream_create_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `InstanceAuditEventStreamingDestination` in the answer, so the write commits and its answer is lost ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter           | Type                            | Mandatory | Description                                                                                                                                                                                                                                               |
+| ------------------- | ------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `category`          | `string` (`http`, `gcp`, `aws`) | yes       | Kind of destination: http (any receiver of JSON), aws (an S3 bucket) or gcp (Google Cloud Logging)                                                                                                                                                        |
+| `access_key_id`     | `string`                        | no        | aws: access key ID, 16 to 128 letters, digits or underscores. Required for an aws destination, with the secret access key in secret_token                                                                                                                 |
+| `aws_region`        | `string`                        | no        | aws: region code of the bucket, for example us-east-1. Required for an aws destination                                                                                                                                                                    |
+| `bucket_name`       | `string`                        | no        | aws: name of the S3 bucket, up to 63 characters. Required for an aws destination                                                                                                                                                                          |
+| `client_email`      | `string`                        | no        | gcp: email of the service account that writes the log, up to 254 characters. Required for a gcp destination, and so is secret_token                                                                                                                       |
+| `google_project_id` | `string`                        | no        | gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination                                                                                                                                                                   |
+| `headers`           | `object[]`                      | no        | http: custom headers sent with every event, up to 20. X-Gitlab-Event-Streaming-Token cannot be one                                                                                                                                                        |
+| `log_id`            | `string`                        | no        | gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted                                                                                                                                                 |
+| `name`              | `string`                        | no        | Name of the destination, up to 72 characters and unique in its category. GitLab makes one up when omitted                                                                                                                                                 |
+| `secret_token`      | `string`                        | no        | Secret of the destination. http: token of 16 to 24 characters GitLab sends in X-Gitlab-Event-Streaming-Token, generated and answered once when omitted. aws: the secret access key. gcp: the private key of the service account. Required for aws and gcp |
+| `url`               | `string`                        | no        | http: address the audit events are posted to, up to 255 characters. Required for an http destination                                                                                                                                                      |
+
+### `audit_event.stream_delete_group`
+
+> Delete an audit event streaming destination of a top-level group. Returns: a confirmation. See also: [`audit_event.stream_list_group`](#audit_eventstream_list_group), [`audit_event.stream_update_group`](#audit_eventstream_update_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_delete_group`
+- **Individual tool**: `gitlab_audit_event_stream_delete_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                           |
+| ---------------- | ---------------- | --------- | ------------------------------------------------------------------------------------- |
+| `destination_id` | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers |
+
+### `audit_event.stream_delete_instance`
+
+> Delete an audit event streaming destination of the instance. Returns: a confirmation. See also: [`audit_event.stream_list_instance`](#audit_eventstream_list_instance), [`audit_event.stream_update_instance`](#audit_eventstream_update_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_delete_instance`
+- **Individual tool**: `gitlab_audit_event_stream_delete_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                           |
+| ---------------- | ---------------- | --------- | ------------------------------------------------------------------------------------- |
+| `destination_id` | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers |
+
+### `audit_event.stream_event_allow_add_group`
+
+> Add event types to the allowlist of a group's audit event streaming destination. Requires confirmation. Returns: the whole allowlist. See also: [`audit_event.kind_catalog_list`](#audit_eventkind_catalog_list), [`audit_event.stream_event_allow_remove_group`](#audit_eventstream_event_allow_remove_group), [`audit_event.stream_event_deny_add_group`](#audit_eventstream_event_deny_add_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_event_allow_add_group`
+- **Individual tool**: `gitlab_audit_event_stream_event_allow_add_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter            | Type             | Mandatory | Description                                                                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`     | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                       |
+| `event_type_filters` | `string[]`       | yes       | Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them |
+
+### `audit_event.stream_event_allow_add_instance`
+
+> Add event types to the allowlist of an audit event streaming destination of the instance. Requires confirmation. Returns: the whole allowlist. See also: [`audit_event.kind_catalog_list`](#audit_eventkind_catalog_list), [`audit_event.stream_event_allow_remove_instance`](#audit_eventstream_event_allow_remove_instance), [`audit_event.stream_event_deny_add_instance`](#audit_eventstream_event_deny_add_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_event_allow_add_instance`
+- **Individual tool**: `gitlab_audit_event_stream_event_allow_add_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter            | Type             | Mandatory | Description                                                                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`     | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                       |
+| `event_type_filters` | `string[]`       | yes       | Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them |
+
+### `audit_event.stream_event_allow_remove_group`
+
+> Remove event types from the allowlist of a group's audit event streaming destination. Returns: a confirmation. See also: [`audit_event.stream_list_group`](#audit_eventstream_list_group), [`audit_event.stream_event_allow_add_group`](#audit_eventstream_event_allow_add_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_event_allow_remove_group`
+- **Individual tool**: `gitlab_audit_event_stream_event_allow_remove_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter            | Type             | Mandatory | Description                                                                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`     | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                       |
+| `event_type_filters` | `string[]`       | yes       | Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them |
+
+### `audit_event.stream_event_allow_remove_instance`
+
+> Remove event types from the allowlist of an audit event streaming destination of the instance. Returns: a confirmation. See also: [`audit_event.stream_list_instance`](#audit_eventstream_list_instance), [`audit_event.stream_event_allow_add_instance`](#audit_eventstream_event_allow_add_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_event_allow_remove_instance`
+- **Individual tool**: `gitlab_audit_event_stream_event_allow_remove_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter            | Type             | Mandatory | Description                                                                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`     | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                       |
+| `event_type_filters` | `string[]`       | yes       | Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them |
+
+### `audit_event.stream_event_deny_add_group`
+
+> Add event types to the denylist of a group's audit event streaming destination. Requires confirmation. Returns: the whole denylist. See also: [`audit_event.kind_catalog_list`](#audit_eventkind_catalog_list), [`audit_event.stream_event_deny_remove_group`](#audit_eventstream_event_deny_remove_group), [`audit_event.stream_event_allow_add_group`](#audit_eventstream_event_allow_add_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_event_deny_add_group`
+- **Individual tool**: `gitlab_audit_event_stream_event_deny_add_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter            | Type             | Mandatory | Description                                                                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`     | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                       |
+| `event_type_filters` | `string[]`       | yes       | Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them |
+
+### `audit_event.stream_event_deny_add_instance`
+
+> Add event types to the denylist of an audit event streaming destination of the instance. Requires confirmation. Returns: the whole denylist. See also: [`audit_event.kind_catalog_list`](#audit_eventkind_catalog_list), [`audit_event.stream_event_deny_remove_instance`](#audit_eventstream_event_deny_remove_instance), [`audit_event.stream_event_allow_add_instance`](#audit_eventstream_event_allow_add_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_event_deny_add_instance`
+- **Individual tool**: `gitlab_audit_event_stream_event_deny_add_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter            | Type             | Mandatory | Description                                                                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`     | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                       |
+| `event_type_filters` | `string[]`       | yes       | Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them |
+
+### `audit_event.stream_event_deny_remove_group`
+
+> Remove event types from the denylist of a group's audit event streaming destination. Returns: a confirmation. See also: [`audit_event.stream_event_deny_add_group`](#audit_eventstream_event_deny_add_group), [`audit_event.stream_list_group`](#audit_eventstream_list_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_event_deny_remove_group`
+- **Individual tool**: `gitlab_audit_event_stream_event_deny_remove_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter            | Type             | Mandatory | Description                                                                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`     | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                       |
+| `event_type_filters` | `string[]`       | yes       | Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them |
+
+### `audit_event.stream_event_deny_remove_instance`
+
+> Remove event types from the denylist of an audit event streaming destination of the instance. Returns: a confirmation. See also: [`audit_event.stream_event_deny_add_instance`](#audit_eventstream_event_deny_add_instance), [`audit_event.stream_list_instance`](#audit_eventstream_list_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_event_deny_remove_instance`
+- **Individual tool**: `gitlab_audit_event_stream_event_deny_remove_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter            | Type             | Mandatory | Description                                                                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`     | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                       |
+| `event_type_filters` | `string[]`       | yes       | Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them |
+
+### `audit_event.stream_list_group`
+
+> List the audit event streaming destinations of a top-level group. Returns: each destination's ID, name, category, active state, settings, header names, event type filters and namespace filters, with pagination cursors. See also: [`audit_event.stream_create_group`](#audit_eventstream_create_group), [`audit_event.stream_update_group`](#audit_eventstream_update_group), [`audit_event.stream_delete_group`](#audit_eventstream_delete_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_list_group`
+- **Individual tool**: `gitlab_audit_event_stream_list_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `GroupAuditEventStreamingDestination`, which the answer is made of ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type      | Mandatory | Description                                                                                                                             |
+| ------------ | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_path` | `string`  | yes       | Full path of the top-level group, for example my-group                                                                                  |
+| `after`      | `string`  | no        | Cursor for forward pagination (from previous response end_cursor)                                                                       |
+| `before`     | `string`  | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted |
+| `first`      | `integer` | no        | Number of items to return (default 20, max 100)                                                                                         |
+| `last`       | `integer` | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                |
+
+### `audit_event.stream_list_instance`
+
+> List the audit event streaming destinations of the instance. Returns: each destination's ID, name, category, active state, settings, header names, event type filters and namespace filters, with pagination cursors. See also: [`audit_event.stream_create_instance`](#audit_eventstream_create_instance), [`audit_event.stream_update_instance`](#audit_eventstream_update_instance), [`audit_event.stream_delete_instance`](#audit_eventstream_delete_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_list_instance`
+- **Individual tool**: `gitlab_audit_event_stream_list_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `InstanceAuditEventStreamingDestination`, which the answer is made of ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: read-only, idempotent
+
+| Parameter | Type      | Mandatory | Description                                                                                                                             |
+| --------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `after`   | `string`  | no        | Cursor for forward pagination (from previous response end_cursor)                                                                       |
+| `before`  | `string`  | no        | Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted |
+| `first`   | `integer` | no        | Number of items to return (default 20, max 100)                                                                                         |
+| `last`    | `integer` | no        | Number of items to return from the end of the range (backward pagination). Cannot be combined with first                                |
+
+### `audit_event.stream_namespace_filter_create_group`
+
+> Add a namespace filter to a group's audit event streaming destination. Requires confirmation. Returns: the filter's ID and the group or project it names. See also: [`audit_event.stream_list_group`](#audit_eventstream_list_group), [`audit_event.stream_namespace_filter_delete_group`](#audit_eventstream_namespace_filter_delete_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_namespace_filter_create_group`
+- **Individual tool**: `gitlab_audit_event_stream_namespace_filter_create_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `GroupAuditEventNamespaceFilter` in the answer, so the write commits and its answer is lost ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                                                                        |
+| ---------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id` | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                              |
+| `namespace_path` | `string`         | yes       | Full path of the group or project whose events the destination is sent, for example my-group/my-project. A group brings its subgroups and projects |
+
+### `audit_event.stream_namespace_filter_create_instance`
+
+> Add a namespace filter to an audit event streaming destination of the instance. Requires confirmation. Returns: the filter's ID and the group or project it names. See also: [`audit_event.stream_list_instance`](#audit_eventstream_list_instance), [`audit_event.stream_namespace_filter_delete_instance`](#audit_eventstream_namespace_filter_delete_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_namespace_filter_create_instance`
+- **Individual tool**: `gitlab_audit_event_stream_namespace_filter_create_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `InstanceAuditEventNamespaceFilter` in the answer, so the write commits and its answer is lost ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                                                                        |
+| ---------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id` | `string/integer` | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                              |
+| `namespace_path` | `string`         | yes       | Full path of the group or project whose events the destination is sent, for example my-group/my-project. A group brings its subgroups and projects |
+
+### `audit_event.stream_namespace_filter_delete_group`
+
+> Delete a namespace filter of a group's audit event streaming destination. Returns: a confirmation. See also: [`audit_event.stream_list_group`](#audit_eventstream_list_group), [`audit_event.stream_namespace_filter_create_group`](#audit_eventstream_namespace_filter_create_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_namespace_filter_delete_group`
+- **Individual tool**: `gitlab_audit_event_stream_namespace_filter_delete_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter             | Type             | Mandatory | Description                                                                                                                                                             |
+| --------------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `namespace_filter_id` | `string/integer` | yes       | ID of the namespace filter, which is not the ID of its destination nor of the namespace: the number or the global ID in namespace_filters of the list of the same scope |
+
+### `audit_event.stream_namespace_filter_delete_instance`
+
+> Delete a namespace filter of an audit event streaming destination of the instance. Returns: a confirmation. See also: [`audit_event.stream_list_instance`](#audit_eventstream_list_instance), [`audit_event.stream_namespace_filter_create_instance`](#audit_eventstream_namespace_filter_create_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_namespace_filter_delete_instance`
+- **Individual tool**: `gitlab_audit_event_stream_namespace_filter_delete_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Audit Event Streaming Destination: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter             | Type             | Mandatory | Description                                                                                                                                                             |
+| --------------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `namespace_filter_id` | `string/integer` | yes       | ID of the namespace filter, which is not the ID of its destination nor of the namespace: the number or the global ID in namespace_filters of the list of the same scope |
+
+### `audit_event.stream_update_group`
+
+> Update an audit event streaming destination of a top-level group. Returns: the destination as it is now, without its secret or header values. See also: [`audit_event.stream_list_group`](#audit_eventstream_list_group), [`audit_event.stream_create_group`](#audit_eventstream_create_group), [`audit_event.stream_delete_group`](#audit_eventstream_delete_group).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_update_group`
+- **Individual tool**: `gitlab_audit_event_stream_update_group`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `GroupAuditEventStreamingDestination`, which the answer is made of ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, idempotent
+
+| Parameter           | Type                            | Mandatory | Description                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------- | ------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`    | `string/integer`                | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                                                                                                                                                                                                                                                                             |
+| `group_path`        | `string`                        | yes       | Full path of the top-level group the destination is of. GitLab has no read of one destination, so it is found in the group's list                                                                                                                                                                                                                                                                 |
+| `access_key_id`     | `string`                        | no        | aws: access key ID, 16 to 128 letters, digits or underscores. Required for an aws destination, with the secret access key in secret_token                                                                                                                                                                                                                                                         |
+| `active`            | `boolean`                       | no        | Whether GitLab streams to the destination. The events that occur while it is off are never sent to it                                                                                                                                                                                                                                                                                             |
+| `aws_region`        | `string`                        | no        | aws: region code of the bucket, for example us-east-1. Required for an aws destination                                                                                                                                                                                                                                                                                                            |
+| `bucket_name`       | `string`                        | no        | aws: name of the S3 bucket, up to 63 characters. Required for an aws destination                                                                                                                                                                                                                                                                                                                  |
+| `category`          | `string` (`http`, `gcp`, `aws`) | no        | New kind of destination: http, aws or gcp. A change needs every required setting of the new kind and secret_token in the same call                                                                                                                                                                                                                                                                |
+| `client_email`      | `string`                        | no        | gcp: email of the service account that writes the log, up to 254 characters. Required for a gcp destination, and so is secret_token                                                                                                                                                                                                                                                               |
+| `confirm`           | `boolean`                       | no        | Confirms an update that sends the events to another address, bucket, log or account, changes the category, replaces the secret or the value of a header, or removes a header. Pass true only after the user approves that. Only required when the call does one of those. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+| `google_project_id` | `string`                        | no        | gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination                                                                                                                                                                                                                                                                                                           |
+| `headers`           | `object[]`                      | no        | http: custom headers to add or change. Every header not named here keeps its value                                                                                                                                                                                                                                                                                                                |
+| `log_id`            | `string`                        | no        | gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted                                                                                                                                                                                                                                                                                         |
+| `name`              | `string`                        | no        | New name, up to 72 characters and unique in its category                                                                                                                                                                                                                                                                                                                                          |
+| `remove_headers`    | `string[]`                      | no        | http: names of the custom headers to remove                                                                                                                                                                                                                                                                                                                                                       |
+| `secret_token`      | `string`                        | no        | New secret: the token of an http destination (16 to 24 characters), the secret access key of an aws one or the private key of a gcp one. It cannot be removed                                                                                                                                                                                                                                     |
+| `url`               | `string`                        | no        | http: address the audit events are posted to, up to 255 characters. Required for an http destination                                                                                                                                                                                                                                                                                              |
+
+Also needs at least one of: `name`; `active`; `category`; `secret_token`; `headers`; `remove_headers`; `url`; `access_key_id`; `bucket_name`; `aws_region`; `google_project_id`; `client_email`; `log_id`.
+
+### `audit_event.stream_update_instance`
+
+> Update an audit event streaming destination of the instance. Returns: the destination as it is now, without its secret or header values. See also: [`audit_event.stream_list_instance`](#audit_eventstream_list_instance), [`audit_event.stream_create_instance`](#audit_eventstream_create_instance), [`audit_event.stream_delete_instance`](#audit_eventstream_delete_instance).
+
+- **Meta-tool**: `gitlab_audit_event`, action `stream_update_instance`
+- **Individual tool**: `gitlab_audit_event_stream_update_instance`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `InstanceAuditEventStreamingDestination`, which the answer is made of ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#audit_event))
+- **Behavior**: writes, idempotent
+
+| Parameter           | Type                            | Mandatory | Description                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------- | ------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `destination_id`    | `string/integer`                | yes       | ID of the destination: the number or the global ID the list of the same scope answers                                                                                                                                                                                                                                                                                                             |
+| `access_key_id`     | `string`                        | no        | aws: access key ID, 16 to 128 letters, digits or underscores. Required for an aws destination, with the secret access key in secret_token                                                                                                                                                                                                                                                         |
+| `active`            | `boolean`                       | no        | Whether GitLab streams to the destination. The events that occur while it is off are never sent to it                                                                                                                                                                                                                                                                                             |
+| `aws_region`        | `string`                        | no        | aws: region code of the bucket, for example us-east-1. Required for an aws destination                                                                                                                                                                                                                                                                                                            |
+| `bucket_name`       | `string`                        | no        | aws: name of the S3 bucket, up to 63 characters. Required for an aws destination                                                                                                                                                                                                                                                                                                                  |
+| `category`          | `string` (`http`, `gcp`, `aws`) | no        | New kind of destination: http, aws or gcp. A change needs every required setting of the new kind and secret_token in the same call                                                                                                                                                                                                                                                                |
+| `client_email`      | `string`                        | no        | gcp: email of the service account that writes the log, up to 254 characters. Required for a gcp destination, and so is secret_token                                                                                                                                                                                                                                                               |
+| `confirm`           | `boolean`                       | no        | Confirms an update that sends the events to another address, bucket, log or account, changes the category, replaces the secret or the value of a header, or removes a header. Pass true only after the user approves that. Only required when the call does one of those. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+| `google_project_id` | `string`                        | no        | gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination                                                                                                                                                                                                                                                                                                           |
+| `headers`           | `object[]`                      | no        | http: custom headers to add or change. Every header not named here keeps its value                                                                                                                                                                                                                                                                                                                |
+| `log_id`            | `string`                        | no        | gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted                                                                                                                                                                                                                                                                                         |
+| `name`              | `string`                        | no        | New name, up to 72 characters and unique in its category                                                                                                                                                                                                                                                                                                                                          |
+| `remove_headers`    | `string[]`                      | no        | http: names of the custom headers to remove                                                                                                                                                                                                                                                                                                                                                       |
+| `secret_token`      | `string`                        | no        | New secret: the token of an http destination (16 to 24 characters), the secret access key of an aws one or the private key of a gcp one. It cannot be removed                                                                                                                                                                                                                                     |
+| `url`               | `string`                        | no        | http: address the audit events are posted to, up to 255 characters. Required for an http destination                                                                                                                                                                                                                                                                                              |
+
+Also needs at least one of: `name`; `active`; `category`; `secret_token`; `headers`; `remove_headers`; `url`; `access_key_id`; `bucket_name`; `aws_region`; `google_project_id`; `client_email`; `log_id`.

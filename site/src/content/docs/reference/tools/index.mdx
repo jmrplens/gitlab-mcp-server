@@ -10,7 +10,7 @@ sidebar:
 
 One page per catalog group, each listing every action of the group with its canonical ID, the tools that reach it on each surface, the tier that serves it, the scope a classic or OAuth token needs for it and what a fine-grained token needs, its annotations and its parameters. The pages are generated from the catalog the server builds and from the requests each action sends, so what they say about an action is what the server serves; only the overview and the sample questions of a page are written by hand.
 
-On GitLab.com at Ultimate the catalog holds 1655 actions; a self-managed Ultimate instance serves 1629, a Premium one 1518 and a Free one 1156.
+On GitLab.com at Ultimate the catalog holds 1712 actions; a self-managed Ultimate instance serves 1686, a Premium one 1526 and a Free one 1156.
 
 ## Projects, groups and users
 
@@ -64,13 +64,14 @@ On GitLab.com at Ultimate the catalog holds 1655 actions; a self-managed Ultimat
 
 ## Security and compliance
 
-- [Audit events](/gitlab-mcp-server/reference/tools/audit-event/): List and read GitLab audit events at instance, group and project level.
+- [Audit events](/gitlab-mcp-server/reference/tools/audit-event/): List and read GitLab audit events at instance, group and project level, and manage where they are streamed.
 - [Build attestations](/gitlab-mcp-server/reference/tools/attestation/): List and download the build attestations (SLSA provenance) GitLab holds for a project's artifacts.
+- [Compliance](/gitlab-mcp-server/reference/tools/compliance/): Compliance frameworks of a group: list, read, create, update and delete them with their requirements and controls, put them on projects, make one from a template such as SOC 2, and read how the projects meet them and which changes broke a control.
 - [Compliance policy settings](/gitlab-mcp-server/reference/tools/compliance-policy/): Read and update the instance's compliance policy settings, the namespace that centrally manages security policies.
 - [Dependencies and SBOM](/gitlab-mcp-server/reference/tools/dependency/): List a project's dependencies and create and download CycloneDX SBOM exports of a pipeline.
 - [Security attributes](/gitlab-mcp-server/reference/tools/security-attribute/): Security attributes that classify GitLab groups and projects under a security category, through GitLab's GraphQL API.
 - [Security categories](/gitlab-mcp-server/reference/tools/security-category/): Security categories, which group the security attributes of a namespace, through GitLab's GraphQL API.
-- [Security findings](/gitlab-mcp-server/reference/tools/security-finding/): The security findings one pipeline's scanners reported, through GitLab's GraphQL API.
+- [Security findings](/gitlab-mcp-server/reference/tools/security-finding/): The security findings one pipeline's scanners reported and what you do about each, through GitLab's GraphQL API.
 - [Security scan profiles](/gitlab-mcp-server/reference/tools/security-scan-profile/): Attach and detach security scan profiles on projects and groups, and read which profiles a project runs, through GitLab's GraphQL API.
 - [Vulnerabilities](/gitlab-mcp-server/reference/tools/vulnerability/): List, count and read the vulnerabilities of a project, a group or your Security Dashboard, triage them and summarize a pipeline's security reports, through GitLab's GraphQL API.
 

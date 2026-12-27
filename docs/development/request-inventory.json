@@ -2665,6 +2665,253 @@
     },
     {
       "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsGroupDestinationDenylistEventsAdd",
+      "variables": [
+        "destinationId",
+        "eventTypeFilters"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsGroupDestinationDenylistEventsDelete",
+      "variables": [
+        "destinationId",
+        "eventTypeFilters"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsGroupDestinationEventsAdd",
+      "variables": [
+        "destinationId",
+        "eventTypeFilters"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsGroupDestinationEventsDelete",
+      "variables": [
+        "destinationId",
+        "eventTypeFilters"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsGroupDestinationNamespaceFilterCreate",
+      "variables": [
+        "destinationId",
+        "namespacePath"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsGroupDestinationNamespaceFilterDelete",
+      "variables": [
+        "namespaceFilterId"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsInstanceDestinationDenylistEventsAdd",
+      "variables": [
+        "destinationId",
+        "eventTypeFilters"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsInstanceDestinationDenylistEventsDelete",
+      "variables": [
+        "destinationId",
+        "eventTypeFilters"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsInstanceDestinationEventsAdd",
+      "variables": [
+        "destinationId",
+        "eventTypeFilters"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsInstanceDestinationEventsDelete",
+      "variables": [
+        "destinationId",
+        "eventTypeFilters"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsInstanceDestinationNamespaceFilterCreate",
+      "variables": [
+        "destinationId",
+        "namespacePath"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation auditEventsInstanceDestinationNamespaceFilterDelete",
+      "variables": [
+        "namespaceFilterId"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation groupAuditEventStreamingDestinationsCreate",
+      "variables": [
+        "category",
+        "config",
+        "groupPath",
+        "name",
+        "secretToken"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation groupAuditEventStreamingDestinationsDelete",
+      "variables": [
+        "id"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation groupAuditEventStreamingDestinationsUpdate",
+      "variables": [
+        "active",
+        "category",
+        "config",
+        "id",
+        "name",
+        "secretToken"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation instanceAuditEventStreamingDestinationsCreate",
+      "variables": [
+        "category",
+        "config",
+        "name",
+        "secretToken"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation instanceAuditEventStreamingDestinationsDelete",
+      "variables": [
+        "id"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation instanceAuditEventStreamingDestinationsUpdate",
+      "variables": [
+        "active",
+        "category",
+        "config",
+        "id",
+        "name",
+        "secretToken"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query auditEventDefinitions",
+      "variables": [
+        "after",
+        "before",
+        "first",
+        "last"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query auditEventsInstanceStreamingDestinations",
+      "variables": [
+        "after",
+        "before",
+        "first",
+        "last"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query group",
+      "variables": [
+        "after",
+        "before",
+        "first",
+        "fullPath",
+        "last"
+      ]
+    },
+    {
+      "package": "internal/tools/auditevents",
       "kind": "rest",
       "method": "GET",
       "path": "/groups/:group_id/audit_events",
@@ -5682,6 +5929,235 @@
       "kind": "rest",
       "method": "GET",
       "path": "/web_commits/public_key"
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation createComplianceFramework",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation createComplianceFrameworkFromTemplate",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation createComplianceRequirement",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation createComplianceRequirementsControl",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation destroyComplianceFramework",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation destroyComplianceRequirement",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation destroyComplianceRequirementsControl",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation linkProjectComplianceViolationIssue",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation projectUpdateComplianceFrameworks",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation unlinkProjectComplianceViolationIssue",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation updateComplianceFramework",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation updateComplianceRequirement",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation updateComplianceRequirementsControl",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation updateProjectComplianceViolation",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query complianceFrameworkTemplates",
+      "variables": [
+        "id"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query complianceRequirementControls"
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query group",
+      "variables": [
+        "after",
+        "before",
+        "filters",
+        "first",
+        "fullPath",
+        "last",
+        "orderBy"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query namespace",
+      "variables": [
+        "after",
+        "before",
+        "first",
+        "fullPath",
+        "id",
+        "ids",
+        "last",
+        "search",
+        "sort"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query project",
+      "variables": [
+        "filters",
+        "first",
+        "fullPath",
+        "orderBy",
+        "sort"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query projectComplianceViolation",
+      "variables": [
+        "after",
+        "filter",
+        "first",
+        "id"
+      ]
+    },
+    {
+      "package": "internal/tools/compliance",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query projects",
+      "variables": [
+        "first",
+        "ids"
+      ]
     },
     {
       "package": "internal/tools/compliancepolicy",
@@ -25679,6 +26155,122 @@
       "kind": "graphql",
       "method": "POST",
       "path": "/graphql",
+      "operation": "mutation bulkSetVulnerabilityFindingsDueDates",
+      "variables": [
+        "projectPath",
+        "updates"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation refreshSecurityFindingTokenStatus",
+      "variables": [
+        "projectPath",
+        "uuid"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation securityFindingConfirm",
+      "variables": [
+        "comment",
+        "projectPath",
+        "uuid"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation securityFindingCreateIssue",
+      "variables": [
+        "project",
+        "uuid"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation securityFindingCreateMergeRequest",
+      "variables": [
+        "projectPath",
+        "uuid"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation securityFindingDismiss",
+      "variables": [
+        "comment",
+        "dismissalReason",
+        "projectPath",
+        "uuid"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation securityFindingExternalIssueLinkCreate",
+      "variables": [
+        "project",
+        "uuid"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation securityFindingResolve",
+      "variables": [
+        "comment",
+        "projectPath",
+        "uuid"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation securityFindingRevertToDetected",
+      "variables": [
+        "comment",
+        "projectPath",
+        "uuid"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation securityFindingSeverityOverride",
+      "variables": [
+        "projectPath",
+        "severity",
+        "uuid"
+      ]
+    },
+    {
+      "package": "internal/tools/securityfindings",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
       "operation": "query project",
       "variables": [
         "before",
@@ -25690,7 +26282,8 @@
         "scanner",
         "severity",
         "sort",
-        "state"
+        "state",
+        "uuid"
       ]
     },
     {
@@ -25873,6 +26466,7 @@
         "ci_telemetry_otel_endpoint",
         "code_dropdown_custom_clients",
         "code_suggestions_api_rate_limit",
+        "commit_email_hostname",
         "credits_usage_per_day_limit",
         "credits_usage_per_hour_limit",
         "credits_usage_per_minute_limit",
@@ -26014,6 +26608,7 @@
         "jira_forge_app_id",
         "job_cancel_limit_per_user_project",
         "kroki_diagram_proxy_enabled",
+        "kroki_formats",
         "kroki_url",
         "lock_ai_audit_events_storage_enabled",
         "lock_ai_governance_dap_dashboard_enabled",
@@ -26221,6 +26816,8 @@
         "foundational_agents_statuses[][enabled]",
         "foundational_agents_statuses[][name]",
         "foundational_agents_statuses[][reference]",
+        "kroki_formats[bpmn]",
+        "kroki_formats[mermaid]",
         "resource_usage_limits[rules]",
         "sign_in_restrictions[another]",
         "sign_in_restrictions[email_otp_enabled]",

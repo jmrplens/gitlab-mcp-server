@@ -8225,6 +8225,37 @@
       ]
     },
     {
+      "id": "audit_event.kind_catalog_list",
+      "handlers": [
+        "auditevents.DefinitionList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query auditEventDefinitions (queryDefinitionList)",
+          "root_fields": [
+            "auditEventDefinitions"
+          ],
+          "positions": [
+            "auditEventDefinitions",
+            "auditEventDefinitions.nodes",
+            "auditEventDefinitions.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "auditevents.DefinitionList"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "audit_event.list_group",
       "handlers": [
         "auditevents.ListGroup"
@@ -8305,6 +8336,676 @@
       "paths": [
         [
           0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_create_group",
+      "handlers": [
+        "auditevents.StreamCreateGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation groupAuditEventStreamingDestinationsCreate (mutationStreamCreateGroup)",
+          "root_fields": [
+            "groupAuditEventStreamingDestinationsCreate"
+          ],
+          "positions": [
+            "groupAuditEventStreamingDestinationsCreate",
+            "groupAuditEventStreamingDestinationsCreate.externalAuditEventDestination",
+            "groupAuditEventStreamingDestinationsCreate.externalAuditEventDestination.group",
+            "groupAuditEventStreamingDestinationsCreate.externalAuditEventDestination.namespaceFilters",
+            "groupAuditEventStreamingDestinationsCreate.externalAuditEventDestination.namespaceFilters.namespace"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamCreateGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_create_instance",
+      "handlers": [
+        "auditevents.StreamCreateInstance"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation instanceAuditEventStreamingDestinationsCreate (mutationStreamCreateInstance)",
+          "root_fields": [
+            "instanceAuditEventStreamingDestinationsCreate"
+          ],
+          "positions": [
+            "instanceAuditEventStreamingDestinationsCreate",
+            "instanceAuditEventStreamingDestinationsCreate.externalAuditEventDestination",
+            "instanceAuditEventStreamingDestinationsCreate.externalAuditEventDestination.namespaceFilters",
+            "instanceAuditEventStreamingDestinationsCreate.externalAuditEventDestination.namespaceFilters.namespace"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamCreateInstance"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_delete_group",
+      "handlers": [
+        "auditevents.StreamDeleteGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation groupAuditEventStreamingDestinationsDelete (mutationStreamDeleteGroup)",
+          "root_fields": [
+            "groupAuditEventStreamingDestinationsDelete"
+          ],
+          "positions": [
+            "groupAuditEventStreamingDestinationsDelete"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamDeleteGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_delete_instance",
+      "handlers": [
+        "auditevents.StreamDeleteInstance"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation instanceAuditEventStreamingDestinationsDelete (mutationStreamDeleteInstance)",
+          "root_fields": [
+            "instanceAuditEventStreamingDestinationsDelete"
+          ],
+          "positions": [
+            "instanceAuditEventStreamingDestinationsDelete"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamDeleteInstance"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_event_allow_add_group",
+      "handlers": [
+        "auditevents.StreamEventAllowAddGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsGroupDestinationEventsAdd (mutationStreamEventAllowAddGroup)",
+          "root_fields": [
+            "auditEventsGroupDestinationEventsAdd"
+          ],
+          "positions": [
+            "auditEventsGroupDestinationEventsAdd"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamEventAllowAddGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_event_allow_add_instance",
+      "handlers": [
+        "auditevents.StreamEventAllowAddInstance"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsInstanceDestinationEventsAdd (mutationStreamEventAllowAddInstance)",
+          "root_fields": [
+            "auditEventsInstanceDestinationEventsAdd"
+          ],
+          "positions": [
+            "auditEventsInstanceDestinationEventsAdd"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamEventAllowAddInstance"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_event_allow_remove_group",
+      "handlers": [
+        "auditevents.StreamEventAllowRemoveGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsGroupDestinationEventsDelete (mutationStreamEventAllowRemoveGroup)",
+          "root_fields": [
+            "auditEventsGroupDestinationEventsDelete"
+          ],
+          "positions": [
+            "auditEventsGroupDestinationEventsDelete"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamEventAllowRemoveGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_event_allow_remove_instance",
+      "handlers": [
+        "auditevents.StreamEventAllowRemoveInstance"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsInstanceDestinationEventsDelete (mutationStreamEventAllowRemoveInstance)",
+          "root_fields": [
+            "auditEventsInstanceDestinationEventsDelete"
+          ],
+          "positions": [
+            "auditEventsInstanceDestinationEventsDelete"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamEventAllowRemoveInstance"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_event_deny_add_group",
+      "handlers": [
+        "auditevents.StreamEventDenyAddGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsGroupDestinationDenylistEventsAdd (mutationStreamEventDenyAddGroup)",
+          "root_fields": [
+            "auditEventsGroupDestinationDenylistEventsAdd"
+          ],
+          "positions": [
+            "auditEventsGroupDestinationDenylistEventsAdd"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamEventDenyAddGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_event_deny_add_instance",
+      "handlers": [
+        "auditevents.StreamEventDenyAddInstance"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsInstanceDestinationDenylistEventsAdd (mutationStreamEventDenyAddInstance)",
+          "root_fields": [
+            "auditEventsInstanceDestinationDenylistEventsAdd"
+          ],
+          "positions": [
+            "auditEventsInstanceDestinationDenylistEventsAdd"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamEventDenyAddInstance"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_event_deny_remove_group",
+      "handlers": [
+        "auditevents.StreamEventDenyRemoveGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsGroupDestinationDenylistEventsDelete (mutationStreamEventDenyRemoveGroup)",
+          "root_fields": [
+            "auditEventsGroupDestinationDenylistEventsDelete"
+          ],
+          "positions": [
+            "auditEventsGroupDestinationDenylistEventsDelete"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamEventDenyRemoveGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_event_deny_remove_instance",
+      "handlers": [
+        "auditevents.StreamEventDenyRemoveInstance"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsInstanceDestinationDenylistEventsDelete (mutationStreamEventDenyRemoveInstance)",
+          "root_fields": [
+            "auditEventsInstanceDestinationDenylistEventsDelete"
+          ],
+          "positions": [
+            "auditEventsInstanceDestinationDenylistEventsDelete"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamEventDenyRemoveInstance"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_list_group",
+      "handlers": [
+        "auditevents.StreamListGroup"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query group (queryStreamListGroup)",
+          "root_fields": [
+            "group"
+          ],
+          "positions": [
+            "group",
+            "group.externalAuditEventStreamingDestinations",
+            "group.externalAuditEventStreamingDestinations.nodes",
+            "group.externalAuditEventStreamingDestinations.nodes.group",
+            "group.externalAuditEventStreamingDestinations.nodes.namespaceFilters",
+            "group.externalAuditEventStreamingDestinations.nodes.namespaceFilters.namespace",
+            "group.externalAuditEventStreamingDestinations.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "auditevents.StreamListGroup",
+            "auditevents.groupStreamPage"
+          ],
+          "directives": [
+            "mandatory: an update reads the group's destinations on every call before it writes, since GitLab replaces the headers whole and has no read of one destination"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_list_instance",
+      "handlers": [
+        "auditevents.StreamListInstance"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query auditEventsInstanceStreamingDestinations (queryStreamListInstance)",
+          "root_fields": [
+            "auditEventsInstanceStreamingDestinations"
+          ],
+          "positions": [
+            "auditEventsInstanceStreamingDestinations",
+            "auditEventsInstanceStreamingDestinations.nodes",
+            "auditEventsInstanceStreamingDestinations.nodes.namespaceFilters",
+            "auditEventsInstanceStreamingDestinations.nodes.namespaceFilters.namespace",
+            "auditEventsInstanceStreamingDestinations.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "auditevents.StreamListInstance",
+            "auditevents.instanceStreamPage"
+          ],
+          "directives": [
+            "mandatory: an update reads the instance's destinations on every call before it writes, since GitLab replaces the headers whole and has no read of one destination"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_namespace_filter_create_group",
+      "handlers": [
+        "auditevents.StreamNamespaceFilterCreateGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsGroupDestinationNamespaceFilterCreate (mutationStreamNamespaceFilterCreateGroup)",
+          "root_fields": [
+            "auditEventsGroupDestinationNamespaceFilterCreate"
+          ],
+          "positions": [
+            "auditEventsGroupDestinationNamespaceFilterCreate",
+            "auditEventsGroupDestinationNamespaceFilterCreate.namespaceFilter",
+            "auditEventsGroupDestinationNamespaceFilterCreate.namespaceFilter.namespace"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamNamespaceFilterCreateGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_namespace_filter_create_instance",
+      "handlers": [
+        "auditevents.StreamNamespaceFilterCreateInstance"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsInstanceDestinationNamespaceFilterCreate (mutationStreamNamespaceFilterCreateInstance)",
+          "root_fields": [
+            "auditEventsInstanceDestinationNamespaceFilterCreate"
+          ],
+          "positions": [
+            "auditEventsInstanceDestinationNamespaceFilterCreate",
+            "auditEventsInstanceDestinationNamespaceFilterCreate.namespaceFilter",
+            "auditEventsInstanceDestinationNamespaceFilterCreate.namespaceFilter.namespace"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamNamespaceFilterCreateInstance"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_namespace_filter_delete_group",
+      "handlers": [
+        "auditevents.StreamNamespaceFilterDeleteGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsGroupDestinationNamespaceFilterDelete (mutationStreamNamespaceFilterDeleteGroup)",
+          "root_fields": [
+            "auditEventsGroupDestinationNamespaceFilterDelete"
+          ],
+          "positions": [
+            "auditEventsGroupDestinationNamespaceFilterDelete"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamNamespaceFilterDeleteGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_namespace_filter_delete_instance",
+      "handlers": [
+        "auditevents.StreamNamespaceFilterDeleteInstance"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation auditEventsInstanceDestinationNamespaceFilterDelete (mutationStreamNamespaceFilterDeleteInstance)",
+          "root_fields": [
+            "auditEventsInstanceDestinationNamespaceFilterDelete"
+          ],
+          "positions": [
+            "auditEventsInstanceDestinationNamespaceFilterDelete"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamNamespaceFilterDeleteInstance"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_update_group",
+      "handlers": [
+        "auditevents.StreamUpdateGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query group (queryStreamListGroup)",
+          "root_fields": [
+            "group"
+          ],
+          "positions": [
+            "group",
+            "group.externalAuditEventStreamingDestinations",
+            "group.externalAuditEventStreamingDestinations.nodes",
+            "group.externalAuditEventStreamingDestinations.nodes.group",
+            "group.externalAuditEventStreamingDestinations.nodes.namespaceFilters",
+            "group.externalAuditEventStreamingDestinations.nodes.namespaceFilters.namespace",
+            "group.externalAuditEventStreamingDestinations.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "auditevents.groupStreamPage"
+          ],
+          "directives": [
+            "mandatory: an update reads the group's destinations on every call before it writes, since GitLab replaces the headers whole and has no read of one destination"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "mutation groupAuditEventStreamingDestinationsUpdate (mutationStreamUpdateGroup)",
+          "root_fields": [
+            "groupAuditEventStreamingDestinationsUpdate"
+          ],
+          "positions": [
+            "groupAuditEventStreamingDestinationsUpdate",
+            "groupAuditEventStreamingDestinationsUpdate.externalAuditEventDestination",
+            "groupAuditEventStreamingDestinationsUpdate.externalAuditEventDestination.group",
+            "groupAuditEventStreamingDestinationsUpdate.externalAuditEventDestination.namespaceFilters",
+            "groupAuditEventStreamingDestinationsUpdate.externalAuditEventDestination.namespaceFilters.namespace"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamUpdateGroup"
+          ],
+          "directives": [
+            "mandatory: the update itself, sent once the read found the destination"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "audit_event.stream_update_instance",
+      "handlers": [
+        "auditevents.StreamUpdateInstance"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query auditEventsInstanceStreamingDestinations (queryStreamListInstance)",
+          "root_fields": [
+            "auditEventsInstanceStreamingDestinations"
+          ],
+          "positions": [
+            "auditEventsInstanceStreamingDestinations",
+            "auditEventsInstanceStreamingDestinations.nodes",
+            "auditEventsInstanceStreamingDestinations.nodes.namespaceFilters",
+            "auditEventsInstanceStreamingDestinations.nodes.namespaceFilters.namespace",
+            "auditEventsInstanceStreamingDestinations.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "auditevents.instanceStreamPage"
+          ],
+          "directives": [
+            "mandatory: an update reads the instance's destinations on every call before it writes, since GitLab replaces the headers whole and has no read of one destination"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "mutation instanceAuditEventStreamingDestinationsUpdate (mutationStreamUpdateInstance)",
+          "root_fields": [
+            "instanceAuditEventStreamingDestinationsUpdate"
+          ],
+          "positions": [
+            "instanceAuditEventStreamingDestinationsUpdate",
+            "instanceAuditEventStreamingDestinationsUpdate.externalAuditEventDestination",
+            "instanceAuditEventStreamingDestinationsUpdate.externalAuditEventDestination.namespaceFilters",
+            "instanceAuditEventStreamingDestinationsUpdate.externalAuditEventDestination.namespaceFilters.namespace"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "auditevents.StreamUpdateInstance"
+          ],
+          "directives": [
+            "mandatory: the update itself, sent once the read found the destination"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
         ]
       ]
     },
@@ -9621,6 +10322,948 @@
           ],
           "sdk_methods": [
             "ProjectVariables.UpdateVariable"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.compliance_status_list",
+      "handlers": [
+        "compliance.ListStatuses"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query group (queryListStatuses)",
+          "root_fields": [
+            "group"
+          ],
+          "positions": [
+            "owner",
+            "owner.list",
+            "owner.list.nodes",
+            "owner.list.nodes.complianceFramework",
+            "owner.list.nodes.complianceRequirement",
+            "owner.list.nodes.project",
+            "owner.list.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.ListStatuses"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.compliance_status_list_project",
+      "handlers": [
+        "compliance.ListProjectStatuses"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query project (queryListProjectStatuses)",
+          "root_fields": [
+            "project"
+          ],
+          "positions": [
+            "owner",
+            "owner.list",
+            "owner.list.nodes",
+            "owner.list.nodes.complianceFramework",
+            "owner.list.nodes.complianceRequirement",
+            "owner.list.nodes.project",
+            "owner.list.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.ListProjectStatuses"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.control_create",
+      "handlers": [
+        "compliance.CreateControl"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation createComplianceRequirementsControl (mutationCreateControl)",
+          "root_fields": [
+            "createComplianceRequirementsControl"
+          ],
+          "positions": [
+            "payload",
+            "payload.object"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.CreateControl"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.control_delete",
+      "handlers": [
+        "compliance.DeleteControl"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation destroyComplianceRequirementsControl (mutationDeleteControl)",
+          "root_fields": [
+            "destroyComplianceRequirementsControl"
+          ],
+          "positions": [
+            "payload"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.DeleteControl"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.control_library_list",
+      "handlers": [
+        "compliance.ListControlLibrary"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query complianceRequirementControls (queryControlLibrary)",
+          "root_fields": [
+            "complianceRequirementControls"
+          ],
+          "positions": [
+            "complianceRequirementControls",
+            "complianceRequirementControls.controlExpressions",
+            "complianceRequirementControls.controlExpressions.expression"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.ListControlLibrary"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.control_status_list_project",
+      "handlers": [
+        "compliance.ListControlStatuses"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query project (queryListControlStatuses)",
+          "root_fields": [
+            "project"
+          ],
+          "positions": [
+            "owner",
+            "owner.list",
+            "owner.list.nodes",
+            "owner.list.nodes.complianceRequirementsControl",
+            "owner.list.nodes.complianceRequirementsControl.complianceRequirement",
+            "owner.list.nodes.complianceRequirementsControl.complianceRequirement.framework",
+            "owner.list.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.ListControlStatuses"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.control_update",
+      "handlers": [
+        "compliance.UpdateControl"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation updateComplianceRequirementsControl (mutationUpdateControl)",
+          "root_fields": [
+            "updateComplianceRequirementsControl"
+          ],
+          "positions": [
+            "payload",
+            "payload.object"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.UpdateControl"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.framework_coverage_get",
+      "handlers": [
+        "compliance.GetCoverage"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query group (queryCoverage)",
+          "root_fields": [
+            "group"
+          ],
+          "positions": [
+            "group",
+            "group.complianceFrameworkCoverageSummary",
+            "group.complianceFrameworksCoverageDetails",
+            "group.complianceFrameworksCoverageDetails.nodes",
+            "group.complianceFrameworksCoverageDetails.nodes.framework",
+            "group.complianceFrameworksCoverageDetails.pageInfo",
+            "group.complianceFrameworksNeedingAttention",
+            "group.complianceFrameworksNeedingAttention.nodes",
+            "group.complianceFrameworksNeedingAttention.nodes.framework",
+            "group.complianceFrameworksNeedingAttention.nodes.requirementsWithoutControls",
+            "group.complianceFrameworksNeedingAttention.pageInfo",
+            "group.complianceRequirementControlCoverage",
+            "group.complianceRequirementCoverage"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.GetCoverage"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.framework_create",
+      "handlers": [
+        "compliance.CreateFramework"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation createComplianceFramework (mutationCreateFramework)",
+          "root_fields": [
+            "createComplianceFramework"
+          ],
+          "positions": [
+            "payload",
+            "payload.object"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.CreateFramework"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query projects (queryCarriedFrameworks)",
+          "root_fields": [
+            "projects"
+          ],
+          "positions": [
+            "projects",
+            "projects.nodes",
+            "projects.nodes.complianceFrameworks",
+            "projects.nodes.complianceFrameworks.nodes"
+          ],
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "compliance.carriedFrameworks"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.framework_create_from_template",
+      "handlers": [
+        "compliance.CreateFrameworkFromTemplate"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation createComplianceFrameworkFromTemplate (mutationCreateFromTemplate)",
+          "root_fields": [
+            "createComplianceFrameworkFromTemplate"
+          ],
+          "positions": [
+            "payload",
+            "payload.object",
+            "payload.object.complianceRequirements",
+            "payload.object.complianceRequirements.nodes",
+            "payload.object.complianceRequirements.nodes.complianceRequirementsControls",
+            "payload.object.complianceRequirements.nodes.complianceRequirementsControls.nodes"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.CreateFrameworkFromTemplate"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query projects (queryCarriedFrameworks)",
+          "root_fields": [
+            "projects"
+          ],
+          "positions": [
+            "projects",
+            "projects.nodes",
+            "projects.nodes.complianceFrameworks",
+            "projects.nodes.complianceFrameworks.nodes"
+          ],
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "compliance.carriedFrameworks"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query complianceFrameworkTemplates (queryListTemplates)",
+          "root_fields": [
+            "complianceFrameworkTemplates"
+          ],
+          "positions": [
+            "complianceFrameworkTemplates"
+          ],
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "compliance.getTemplate"
+          ],
+          "directives": [
+            "optional: the template is read to compare it with what the create already answered, and a failed read becomes a warning beside that answer"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.framework_delete",
+      "handlers": [
+        "compliance.DeleteFramework"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation destroyComplianceFramework (mutationDeleteFramework)",
+          "root_fields": [
+            "destroyComplianceFramework"
+          ],
+          "positions": [
+            "payload"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.DeleteFramework"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.framework_get",
+      "handlers": [
+        "compliance.GetFramework"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query namespace (queryGetFramework)",
+          "root_fields": [
+            "namespace"
+          ],
+          "positions": [
+            "namespace",
+            "namespace.complianceFrameworks",
+            "namespace.complianceFrameworks.nodes",
+            "namespace.complianceFrameworks.nodes.complianceRequirements",
+            "namespace.complianceFrameworks.nodes.complianceRequirements.nodes",
+            "namespace.complianceFrameworks.nodes.complianceRequirements.nodes.complianceRequirementsControls",
+            "namespace.complianceFrameworks.nodes.complianceRequirements.nodes.complianceRequirementsControls.nodes",
+            "namespace.complianceFrameworks.nodes.projects",
+            "namespace.complianceFrameworks.nodes.projects.nodes",
+            "namespace.complianceFrameworks.nodes.projects.pageInfo",
+            "namespace.complianceFrameworks.nodes.securityPolicies",
+            "namespace.complianceFrameworks.nodes.securityPolicies.nodes",
+            "namespace.complianceFrameworks.nodes.securityPolicies.nodes.source",
+            "namespace.complianceFrameworks.nodes.securityPolicies.nodes.source.namespace",
+            "namespace.complianceFrameworks.nodes.securityPolicies.nodes.source.project",
+            "namespace.complianceFrameworks.nodes.securityPolicies.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.GetFramework"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.framework_list",
+      "handlers": [
+        "compliance.ListFrameworks"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query namespace (queryListFrameworks)",
+          "root_fields": [
+            "namespace"
+          ],
+          "positions": [
+            "namespace",
+            "namespace.complianceFrameworks",
+            "namespace.complianceFrameworks.nodes",
+            "namespace.complianceFrameworks.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.ListFrameworks"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.framework_list_project",
+      "handlers": [
+        "compliance.ListProjectFrameworks"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query project (queryListProjectFrameworks)",
+          "root_fields": [
+            "project"
+          ],
+          "positions": [
+            "project",
+            "project.complianceFrameworks",
+            "project.complianceFrameworks.nodes",
+            "project.complianceFrameworks.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.ListProjectFrameworks"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.framework_template_list",
+      "handlers": [
+        "compliance.ListTemplates"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query complianceFrameworkTemplates (queryListTemplates)",
+          "root_fields": [
+            "complianceFrameworkTemplates"
+          ],
+          "positions": [
+            "complianceFrameworkTemplates"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.ListTemplates",
+            "compliance.getTemplate"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.framework_update",
+      "handlers": [
+        "compliance.UpdateFramework"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation updateComplianceFramework (mutationUpdateFramework)",
+          "root_fields": [
+            "updateComplianceFramework"
+          ],
+          "positions": [
+            "payload",
+            "payload.object"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.UpdateFramework"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query projects (queryCarriedFrameworks)",
+          "root_fields": [
+            "projects"
+          ],
+          "positions": [
+            "projects",
+            "projects.nodes",
+            "projects.nodes.complianceFrameworks",
+            "projects.nodes.complianceFrameworks.nodes"
+          ],
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "compliance.carriedFrameworks"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.project_framework_set",
+      "handlers": [
+        "compliance.SetProjectFrameworks"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query projects (queryCarriedFrameworks)",
+          "root_fields": [
+            "projects"
+          ],
+          "positions": [
+            "projects",
+            "projects.nodes",
+            "projects.nodes.complianceFrameworks",
+            "projects.nodes.complianceFrameworks.nodes"
+          ],
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "compliance.carriedFrameworks"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "mutation projectUpdateComplianceFrameworks (mutationSetProjectFrameworks)",
+          "root_fields": [
+            "projectUpdateComplianceFrameworks"
+          ],
+          "positions": [
+            "payload",
+            "payload.object",
+            "payload.object.complianceFrameworks",
+            "payload.object.complianceFrameworks.nodes"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.SetProjectFrameworks"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "id": "compliance.requirement_create",
+      "handlers": [
+        "compliance.CreateRequirement"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation createComplianceRequirement (mutationCreateRequirement)",
+          "root_fields": [
+            "createComplianceRequirement"
+          ],
+          "positions": [
+            "payload",
+            "payload.object",
+            "payload.object.complianceRequirementsControls",
+            "payload.object.complianceRequirementsControls.nodes"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.CreateRequirement"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.requirement_delete",
+      "handlers": [
+        "compliance.DeleteRequirement"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation destroyComplianceRequirement (mutationDeleteRequirement)",
+          "root_fields": [
+            "destroyComplianceRequirement"
+          ],
+          "positions": [
+            "payload"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.DeleteRequirement"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.requirement_update",
+      "handlers": [
+        "compliance.UpdateRequirement"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation updateComplianceRequirement (mutationUpdateRequirement)",
+          "root_fields": [
+            "updateComplianceRequirement"
+          ],
+          "positions": [
+            "payload",
+            "payload.object",
+            "payload.object.complianceRequirementsControls",
+            "payload.object.complianceRequirementsControls.nodes"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.UpdateRequirement"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.violation_get",
+      "handlers": [
+        "compliance.GetViolation"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query projectComplianceViolation (queryGetViolation)",
+          "root_fields": [
+            "projectComplianceViolation"
+          ],
+          "positions": [
+            "projectComplianceViolation",
+            "projectComplianceViolation.auditEvent",
+            "projectComplianceViolation.auditEvent.author",
+            "projectComplianceViolation.complianceControl",
+            "projectComplianceViolation.complianceControl.complianceRequirement",
+            "projectComplianceViolation.complianceControl.complianceRequirement.framework",
+            "projectComplianceViolation.issues",
+            "projectComplianceViolation.issues.nodes",
+            "projectComplianceViolation.issues.pageInfo",
+            "projectComplianceViolation.notes",
+            "projectComplianceViolation.notes.nodes",
+            "projectComplianceViolation.notes.nodes.author",
+            "projectComplianceViolation.notes.nodes.discussion",
+            "projectComplianceViolation.notes.nodes.lastEditedBy",
+            "projectComplianceViolation.notes.nodes.resolvedBy",
+            "projectComplianceViolation.notes.pageInfo",
+            "projectComplianceViolation.project"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.GetViolation"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.violation_issue_link_create",
+      "handlers": [
+        "compliance.LinkViolationIssue"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation linkProjectComplianceViolationIssue (mutationLinkViolationIssue)",
+          "root_fields": [
+            "linkProjectComplianceViolationIssue"
+          ],
+          "positions": [
+            "payload",
+            "payload.object",
+            "payload.object.auditEvent",
+            "payload.object.auditEvent.author",
+            "payload.object.complianceControl",
+            "payload.object.complianceControl.complianceRequirement",
+            "payload.object.complianceControl.complianceRequirement.framework",
+            "payload.object.issues",
+            "payload.object.issues.nodes",
+            "payload.object.issues.pageInfo",
+            "payload.object.project"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.LinkViolationIssue"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.violation_issue_link_delete",
+      "handlers": [
+        "compliance.UnlinkViolationIssue"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation unlinkProjectComplianceViolationIssue (mutationUnlinkViolationIssue)",
+          "root_fields": [
+            "unlinkProjectComplianceViolationIssue"
+          ],
+          "positions": [
+            "payload",
+            "payload.object",
+            "payload.object.auditEvent",
+            "payload.object.auditEvent.author",
+            "payload.object.complianceControl",
+            "payload.object.complianceControl.complianceRequirement",
+            "payload.object.complianceControl.complianceRequirement.framework",
+            "payload.object.issues",
+            "payload.object.issues.nodes",
+            "payload.object.issues.pageInfo",
+            "payload.object.project"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.UnlinkViolationIssue"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.violation_list",
+      "handlers": [
+        "compliance.ListViolations"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query group (queryListViolations)",
+          "root_fields": [
+            "group"
+          ],
+          "positions": [
+            "owner",
+            "owner.list",
+            "owner.list.nodes",
+            "owner.list.nodes.auditEvent",
+            "owner.list.nodes.auditEvent.author",
+            "owner.list.nodes.complianceControl",
+            "owner.list.nodes.complianceControl.complianceRequirement",
+            "owner.list.nodes.complianceControl.complianceRequirement.framework",
+            "owner.list.nodes.project",
+            "owner.list.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliance.ListViolations"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance.violation_update",
+      "handlers": [
+        "compliance.UpdateViolation"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation updateProjectComplianceViolation (mutationUpdateViolation)",
+          "root_fields": [
+            "updateProjectComplianceViolation"
+          ],
+          "positions": [
+            "payload",
+            "payload.object",
+            "payload.object.auditEvent",
+            "payload.object.auditEvent.author",
+            "payload.object.complianceControl",
+            "payload.object.complianceControl.complianceRequirement",
+            "payload.object.complianceControl.complianceRequirement.framework",
+            "payload.object.issues",
+            "payload.object.issues.nodes",
+            "payload.object.issues.pageInfo",
+            "payload.object.project"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliance.UpdateViolation"
           ]
         }
       ],
@@ -25531,7 +27174,7 @@
             "Jobs.GetJob"
           ],
           "directives": [
-            "optional: the job is read only when a byte range reached the end of a log at a line break the runner may continue the line after"
+            "optional: the job is read only when a byte range reached the end of a log at a line break the runner may continue the line after, or inside a character or a piece of markup"
           ]
         }
       ],
@@ -43453,6 +45096,190 @@
       ]
     },
     {
+      "id": "security_finding.detected_severity_replace",
+      "handlers": [
+        "securityfindings.SeverityOverride"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation securityFindingSeverityOverride (mutationSeverityOverride)",
+          "root_fields": [
+            "securityFindingSeverityOverride"
+          ],
+          "positions": [
+            "securityFindingSeverityOverride",
+            "securityFindingSeverityOverride.securityFinding",
+            "securityFindingSeverityOverride.securityFinding.assets",
+            "securityFindingSeverityOverride.securityFinding.dismissedBy",
+            "securityFindingSeverityOverride.securityFinding.evidence",
+            "securityFindingSeverityOverride.securityFinding.evidence.request",
+            "securityFindingSeverityOverride.securityFinding.evidence.request.headers",
+            "securityFindingSeverityOverride.securityFinding.evidence.response",
+            "securityFindingSeverityOverride.securityFinding.evidence.response.headers",
+            "securityFindingSeverityOverride.securityFinding.evidence.source",
+            "securityFindingSeverityOverride.securityFinding.evidence.supportingMessages",
+            "securityFindingSeverityOverride.securityFinding.evidence.supportingMessages.request",
+            "securityFindingSeverityOverride.securityFinding.evidence.supportingMessages.request.headers",
+            "securityFindingSeverityOverride.securityFinding.evidence.supportingMessages.response",
+            "securityFindingSeverityOverride.securityFinding.evidence.supportingMessages.response.headers",
+            "securityFindingSeverityOverride.securityFinding.findingTokenStatus",
+            "securityFindingSeverityOverride.securityFinding.identifiers",
+            "securityFindingSeverityOverride.securityFinding.issueLinks",
+            "securityFindingSeverityOverride.securityFinding.issueLinks.nodes",
+            "securityFindingSeverityOverride.securityFinding.issueLinks.nodes.issue",
+            "securityFindingSeverityOverride.securityFinding.links",
+            "securityFindingSeverityOverride.securityFinding.location",
+            "securityFindingSeverityOverride.securityFinding.location.dependency",
+            "securityFindingSeverityOverride.securityFinding.location.dependency.package",
+            "securityFindingSeverityOverride.securityFinding.location.kubernetesResource",
+            "securityFindingSeverityOverride.securityFinding.location.kubernetesResource.agent",
+            "securityFindingSeverityOverride.securityFinding.mergeRequest",
+            "securityFindingSeverityOverride.securityFinding.remediations",
+            "securityFindingSeverityOverride.securityFinding.scanner",
+            "securityFindingSeverityOverride.securityFinding.severityOverrides",
+            "securityFindingSeverityOverride.securityFinding.severityOverrides.nodes",
+            "securityFindingSeverityOverride.securityFinding.severityOverrides.nodes.author",
+            "securityFindingSeverityOverride.securityFinding.vulnerability"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.SeverityOverride"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.external_issue_create",
+      "handlers": [
+        "securityfindings.CreateExternalIssue"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation securityFindingExternalIssueLinkCreate (mutationCreateExternalIssue)",
+          "root_fields": [
+            "securityFindingExternalIssueLinkCreate"
+          ],
+          "positions": [
+            "securityFindingExternalIssueLinkCreate",
+            "securityFindingExternalIssueLinkCreate.externalIssueLink",
+            "securityFindingExternalIssueLinkCreate.externalIssueLink.externalIssue"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.CreateExternalIssue"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.get",
+      "handlers": [
+        "securityfindings.Get"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query project (queryGetFinding)",
+          "root_fields": [
+            "project"
+          ],
+          "positions": [
+            "project",
+            "project.pipeline",
+            "project.pipeline.securityReportFinding",
+            "project.pipeline.securityReportFinding.assets",
+            "project.pipeline.securityReportFinding.dismissedBy",
+            "project.pipeline.securityReportFinding.evidence",
+            "project.pipeline.securityReportFinding.evidence.request",
+            "project.pipeline.securityReportFinding.evidence.request.headers",
+            "project.pipeline.securityReportFinding.evidence.response",
+            "project.pipeline.securityReportFinding.evidence.response.headers",
+            "project.pipeline.securityReportFinding.evidence.source",
+            "project.pipeline.securityReportFinding.evidence.supportingMessages",
+            "project.pipeline.securityReportFinding.evidence.supportingMessages.request",
+            "project.pipeline.securityReportFinding.evidence.supportingMessages.request.headers",
+            "project.pipeline.securityReportFinding.evidence.supportingMessages.response",
+            "project.pipeline.securityReportFinding.evidence.supportingMessages.response.headers",
+            "project.pipeline.securityReportFinding.findingTokenStatus",
+            "project.pipeline.securityReportFinding.identifiers",
+            "project.pipeline.securityReportFinding.issueLinks",
+            "project.pipeline.securityReportFinding.issueLinks.nodes",
+            "project.pipeline.securityReportFinding.issueLinks.nodes.issue",
+            "project.pipeline.securityReportFinding.links",
+            "project.pipeline.securityReportFinding.location",
+            "project.pipeline.securityReportFinding.location.dependency",
+            "project.pipeline.securityReportFinding.location.dependency.package",
+            "project.pipeline.securityReportFinding.location.kubernetesResource",
+            "project.pipeline.securityReportFinding.location.kubernetesResource.agent",
+            "project.pipeline.securityReportFinding.mergeRequest",
+            "project.pipeline.securityReportFinding.remediations",
+            "project.pipeline.securityReportFinding.scanner",
+            "project.pipeline.securityReportFinding.severityOverrides",
+            "project.pipeline.securityReportFinding.severityOverrides.nodes",
+            "project.pipeline.securityReportFinding.severityOverrides.nodes.author",
+            "project.pipeline.securityReportFinding.vulnerability"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "securityfindings.Get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.issue_create",
+      "handlers": [
+        "securityfindings.CreateIssue"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation securityFindingCreateIssue (mutationCreateIssue)",
+          "root_fields": [
+            "securityFindingCreateIssue"
+          ],
+          "positions": [
+            "securityFindingCreateIssue",
+            "securityFindingCreateIssue.issue"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.CreateIssue"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "security_finding.list",
       "handlers": [
         "securityfindings.List"
@@ -43523,6 +45350,340 @@
           ],
           "sdk_methods": [
             "Projects.GetProject"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.merge_request_create",
+      "handlers": [
+        "securityfindings.CreateMergeRequest"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation securityFindingCreateMergeRequest (mutationCreateMergeRequest)",
+          "root_fields": [
+            "securityFindingCreateMergeRequest"
+          ],
+          "positions": [
+            "securityFindingCreateMergeRequest",
+            "securityFindingCreateMergeRequest.mergeRequest"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.CreateMergeRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.remediation_schedule",
+      "handlers": [
+        "securityfindings.SetDueDates"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation bulkSetVulnerabilityFindingsDueDates (mutationSetDueDates)",
+          "root_fields": [
+            "bulkSetVulnerabilityFindingsDueDates"
+          ],
+          "positions": [
+            "bulkSetVulnerabilityFindingsDueDates",
+            "bulkSetVulnerabilityFindingsDueDates.errors"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.SetDueDates"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.secret_validity_check",
+      "handlers": [
+        "securityfindings.RefreshTokenStatus"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation refreshSecurityFindingTokenStatus (mutationRefreshTokenStatus)",
+          "root_fields": [
+            "refreshSecurityFindingTokenStatus"
+          ],
+          "positions": [
+            "refreshSecurityFindingTokenStatus",
+            "refreshSecurityFindingTokenStatus.findingTokenStatus"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.RefreshTokenStatus"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.state_confirm",
+      "handlers": [
+        "securityfindings.Confirm"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation securityFindingConfirm (mutationConfirm)",
+          "root_fields": [
+            "securityFindingConfirm"
+          ],
+          "positions": [
+            "securityFindingConfirm",
+            "securityFindingConfirm.securityFinding",
+            "securityFindingConfirm.securityFinding.assets",
+            "securityFindingConfirm.securityFinding.dismissedBy",
+            "securityFindingConfirm.securityFinding.evidence",
+            "securityFindingConfirm.securityFinding.evidence.request",
+            "securityFindingConfirm.securityFinding.evidence.request.headers",
+            "securityFindingConfirm.securityFinding.evidence.response",
+            "securityFindingConfirm.securityFinding.evidence.response.headers",
+            "securityFindingConfirm.securityFinding.evidence.source",
+            "securityFindingConfirm.securityFinding.evidence.supportingMessages",
+            "securityFindingConfirm.securityFinding.evidence.supportingMessages.request",
+            "securityFindingConfirm.securityFinding.evidence.supportingMessages.request.headers",
+            "securityFindingConfirm.securityFinding.evidence.supportingMessages.response",
+            "securityFindingConfirm.securityFinding.evidence.supportingMessages.response.headers",
+            "securityFindingConfirm.securityFinding.findingTokenStatus",
+            "securityFindingConfirm.securityFinding.identifiers",
+            "securityFindingConfirm.securityFinding.issueLinks",
+            "securityFindingConfirm.securityFinding.issueLinks.nodes",
+            "securityFindingConfirm.securityFinding.issueLinks.nodes.issue",
+            "securityFindingConfirm.securityFinding.links",
+            "securityFindingConfirm.securityFinding.location",
+            "securityFindingConfirm.securityFinding.location.dependency",
+            "securityFindingConfirm.securityFinding.location.dependency.package",
+            "securityFindingConfirm.securityFinding.location.kubernetesResource",
+            "securityFindingConfirm.securityFinding.location.kubernetesResource.agent",
+            "securityFindingConfirm.securityFinding.mergeRequest",
+            "securityFindingConfirm.securityFinding.remediations",
+            "securityFindingConfirm.securityFinding.scanner",
+            "securityFindingConfirm.securityFinding.severityOverrides",
+            "securityFindingConfirm.securityFinding.severityOverrides.nodes",
+            "securityFindingConfirm.securityFinding.severityOverrides.nodes.author",
+            "securityFindingConfirm.securityFinding.vulnerability"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.Confirm"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.state_dismiss",
+      "handlers": [
+        "securityfindings.Dismiss"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation securityFindingDismiss (mutationDismiss)",
+          "root_fields": [
+            "securityFindingDismiss"
+          ],
+          "positions": [
+            "securityFindingDismiss",
+            "securityFindingDismiss.securityFinding",
+            "securityFindingDismiss.securityFinding.assets",
+            "securityFindingDismiss.securityFinding.dismissedBy",
+            "securityFindingDismiss.securityFinding.evidence",
+            "securityFindingDismiss.securityFinding.evidence.request",
+            "securityFindingDismiss.securityFinding.evidence.request.headers",
+            "securityFindingDismiss.securityFinding.evidence.response",
+            "securityFindingDismiss.securityFinding.evidence.response.headers",
+            "securityFindingDismiss.securityFinding.evidence.source",
+            "securityFindingDismiss.securityFinding.evidence.supportingMessages",
+            "securityFindingDismiss.securityFinding.evidence.supportingMessages.request",
+            "securityFindingDismiss.securityFinding.evidence.supportingMessages.request.headers",
+            "securityFindingDismiss.securityFinding.evidence.supportingMessages.response",
+            "securityFindingDismiss.securityFinding.evidence.supportingMessages.response.headers",
+            "securityFindingDismiss.securityFinding.findingTokenStatus",
+            "securityFindingDismiss.securityFinding.identifiers",
+            "securityFindingDismiss.securityFinding.issueLinks",
+            "securityFindingDismiss.securityFinding.issueLinks.nodes",
+            "securityFindingDismiss.securityFinding.issueLinks.nodes.issue",
+            "securityFindingDismiss.securityFinding.links",
+            "securityFindingDismiss.securityFinding.location",
+            "securityFindingDismiss.securityFinding.location.dependency",
+            "securityFindingDismiss.securityFinding.location.dependency.package",
+            "securityFindingDismiss.securityFinding.location.kubernetesResource",
+            "securityFindingDismiss.securityFinding.location.kubernetesResource.agent",
+            "securityFindingDismiss.securityFinding.mergeRequest",
+            "securityFindingDismiss.securityFinding.remediations",
+            "securityFindingDismiss.securityFinding.scanner",
+            "securityFindingDismiss.securityFinding.severityOverrides",
+            "securityFindingDismiss.securityFinding.severityOverrides.nodes",
+            "securityFindingDismiss.securityFinding.severityOverrides.nodes.author",
+            "securityFindingDismiss.securityFinding.vulnerability"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.Dismiss"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.state_resolve",
+      "handlers": [
+        "securityfindings.Resolve"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation securityFindingResolve (mutationResolve)",
+          "root_fields": [
+            "securityFindingResolve"
+          ],
+          "positions": [
+            "securityFindingResolve",
+            "securityFindingResolve.securityFinding",
+            "securityFindingResolve.securityFinding.assets",
+            "securityFindingResolve.securityFinding.dismissedBy",
+            "securityFindingResolve.securityFinding.evidence",
+            "securityFindingResolve.securityFinding.evidence.request",
+            "securityFindingResolve.securityFinding.evidence.request.headers",
+            "securityFindingResolve.securityFinding.evidence.response",
+            "securityFindingResolve.securityFinding.evidence.response.headers",
+            "securityFindingResolve.securityFinding.evidence.source",
+            "securityFindingResolve.securityFinding.evidence.supportingMessages",
+            "securityFindingResolve.securityFinding.evidence.supportingMessages.request",
+            "securityFindingResolve.securityFinding.evidence.supportingMessages.request.headers",
+            "securityFindingResolve.securityFinding.evidence.supportingMessages.response",
+            "securityFindingResolve.securityFinding.evidence.supportingMessages.response.headers",
+            "securityFindingResolve.securityFinding.findingTokenStatus",
+            "securityFindingResolve.securityFinding.identifiers",
+            "securityFindingResolve.securityFinding.issueLinks",
+            "securityFindingResolve.securityFinding.issueLinks.nodes",
+            "securityFindingResolve.securityFinding.issueLinks.nodes.issue",
+            "securityFindingResolve.securityFinding.links",
+            "securityFindingResolve.securityFinding.location",
+            "securityFindingResolve.securityFinding.location.dependency",
+            "securityFindingResolve.securityFinding.location.dependency.package",
+            "securityFindingResolve.securityFinding.location.kubernetesResource",
+            "securityFindingResolve.securityFinding.location.kubernetesResource.agent",
+            "securityFindingResolve.securityFinding.mergeRequest",
+            "securityFindingResolve.securityFinding.remediations",
+            "securityFindingResolve.securityFinding.scanner",
+            "securityFindingResolve.securityFinding.severityOverrides",
+            "securityFindingResolve.securityFinding.severityOverrides.nodes",
+            "securityFindingResolve.securityFinding.severityOverrides.nodes.author",
+            "securityFindingResolve.securityFinding.vulnerability"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.Resolve"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "security_finding.state_revert",
+      "handlers": [
+        "securityfindings.Revert"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation securityFindingRevertToDetected (mutationRevert)",
+          "root_fields": [
+            "securityFindingRevertToDetected"
+          ],
+          "positions": [
+            "securityFindingRevertToDetected",
+            "securityFindingRevertToDetected.securityFinding",
+            "securityFindingRevertToDetected.securityFinding.assets",
+            "securityFindingRevertToDetected.securityFinding.dismissedBy",
+            "securityFindingRevertToDetected.securityFinding.evidence",
+            "securityFindingRevertToDetected.securityFinding.evidence.request",
+            "securityFindingRevertToDetected.securityFinding.evidence.request.headers",
+            "securityFindingRevertToDetected.securityFinding.evidence.response",
+            "securityFindingRevertToDetected.securityFinding.evidence.response.headers",
+            "securityFindingRevertToDetected.securityFinding.evidence.source",
+            "securityFindingRevertToDetected.securityFinding.evidence.supportingMessages",
+            "securityFindingRevertToDetected.securityFinding.evidence.supportingMessages.request",
+            "securityFindingRevertToDetected.securityFinding.evidence.supportingMessages.request.headers",
+            "securityFindingRevertToDetected.securityFinding.evidence.supportingMessages.response",
+            "securityFindingRevertToDetected.securityFinding.evidence.supportingMessages.response.headers",
+            "securityFindingRevertToDetected.securityFinding.findingTokenStatus",
+            "securityFindingRevertToDetected.securityFinding.identifiers",
+            "securityFindingRevertToDetected.securityFinding.issueLinks",
+            "securityFindingRevertToDetected.securityFinding.issueLinks.nodes",
+            "securityFindingRevertToDetected.securityFinding.issueLinks.nodes.issue",
+            "securityFindingRevertToDetected.securityFinding.links",
+            "securityFindingRevertToDetected.securityFinding.location",
+            "securityFindingRevertToDetected.securityFinding.location.dependency",
+            "securityFindingRevertToDetected.securityFinding.location.dependency.package",
+            "securityFindingRevertToDetected.securityFinding.location.kubernetesResource",
+            "securityFindingRevertToDetected.securityFinding.location.kubernetesResource.agent",
+            "securityFindingRevertToDetected.securityFinding.mergeRequest",
+            "securityFindingRevertToDetected.securityFinding.remediations",
+            "securityFindingRevertToDetected.securityFinding.scanner",
+            "securityFindingRevertToDetected.securityFinding.severityOverrides",
+            "securityFindingRevertToDetected.securityFinding.severityOverrides.nodes",
+            "securityFindingRevertToDetected.securityFinding.severityOverrides.nodes.author",
+            "securityFindingRevertToDetected.securityFinding.vulnerability"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "securityfindings.Revert"
           ]
         }
       ],

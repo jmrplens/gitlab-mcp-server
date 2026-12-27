@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.10.1 | up to 1651 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.10.1 | up to 1708 tools | 34 base meta-tools; 55 self-managed enterprise meta-tools; 55 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -313,9 +313,17 @@ Actions (3): download, list, signing_certificate_list
 
 **Audit Event**
 
-List and get GitLab audit events at instance, group, and project levels for compliance tracking.
+List and get GitLab audit events at instance, group, and project levels for compliance tracking, and manage where the events of a top-level group or of the instance are streamed.
 
-Actions (6): get_group, get_instance, get_project, list_group, list_instance, list_project
+Actions (27): get_group, get_instance, get_project, kind_catalog_list, list_group, list_instance, list_project, stream_create_group, stream_create_instance, stream_delete_group, stream_delete_instance, stream_event_allow_add_group, stream_event_allow_add_instance, stream_event_allow_remove_group, stream_event_allow_remove_instance, stream_event_deny_add_group, stream_event_deny_add_instance, stream_event_deny_remove_group, stream_event_deny_remove_instance, stream_list_group, stream_list_instance, stream_namespace_filter_create_group, stream_namespace_filter_create_instance, stream_namespace_filter_delete_group, stream_namespace_filter_delete_instance, stream_update_group, stream_update_instance
+
+### gitlab_compliance
+
+**Compliance**
+
+Manage GitLab compliance frameworks via GraphQL (frameworks are Premium, the rest is Ultimate).
+
+Actions (25): compliance_status_list, compliance_status_list_project, control_create, control_delete, control_library_list, control_status_list_project, control_update, framework_coverage_get, framework_create, framework_create_from_template, framework_delete, framework_get, framework_list, framework_list_project, framework_template_list, framework_update, project_framework_set, requirement_create, requirement_delete, requirement_update, violation_get, violation_issue_link_create, violation_issue_link_delete, violation_list, violation_update
 
 ### gitlab_compliance_policy
 
@@ -435,9 +443,9 @@ Actions (3): create, delete, update
 
 **Security Finding**
 
-List pipeline security report findings via GraphQL (Premium/Ultimate).
+Read and triage the security findings of a pipeline via GraphQL (Ultimate), those of a branch or a merge request included, which have no vulnerability yet.
 
-Actions (1): list
+Actions (12): detected_severity_replace, external_issue_create, get, issue_create, list, merge_request_create, remediation_schedule, secret_validity_check, state_confirm, state_dismiss, state_resolve, state_revert
 
 ### gitlab_security_scan_profile
 
@@ -465,7 +473,7 @@ Actions (32): ai_detection_update, archive_export_create, archive_export_downloa
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -603,6 +611,27 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_approve_user: Approve a pending user sign-up.
 - gitlab_attach_security_scan_profile: Attach a GitLab security scan profile to one or more projects and/or groups via GraphQL.
 - gitlab_attestation_signing_certificate_list: List the certificates a project's attestations are signed with (Ultimate).
+- gitlab_audit_event_kind_catalog_list: List the audit event types GitLab defines.
+- gitlab_audit_event_stream_create_group: Add an audit event streaming destination to a top-level group.
+- gitlab_audit_event_stream_create_instance: Add an audit event streaming destination to the instance.
+- gitlab_audit_event_stream_delete_group: Delete an audit event streaming destination of a top-level group.
+- gitlab_audit_event_stream_delete_instance: Delete an audit event streaming destination of the instance.
+- gitlab_audit_event_stream_event_allow_add_group: Add event types to the allowlist of a group's audit event streaming destination.
+- gitlab_audit_event_stream_event_allow_add_instance: Add event types to the allowlist of an audit event streaming destination of the instance.
+- gitlab_audit_event_stream_event_allow_remove_group: Remove event types from the allowlist of a group's audit event streaming destination.
+- gitlab_audit_event_stream_event_allow_remove_instance: Remove event types from the allowlist of an audit event streaming destination of the instance.
+- gitlab_audit_event_stream_event_deny_add_group: Add event types to the denylist of a group's audit event streaming destination.
+- gitlab_audit_event_stream_event_deny_add_instance: Add event types to the denylist of an audit event streaming destination of the instance.
+- gitlab_audit_event_stream_event_deny_remove_group: Remove event types from the denylist of a group's audit event streaming destination.
+- gitlab_audit_event_stream_event_deny_remove_instance: Remove event types from the denylist of an audit event streaming destination of the instance.
+- gitlab_audit_event_stream_list_group: List the audit event streaming destinations of a top-level group.
+- gitlab_audit_event_stream_list_instance: List the audit event streaming destinations of the instance.
+- gitlab_audit_event_stream_namespace_filter_create_group: Add a namespace filter to a group's audit event streaming destination.
+- gitlab_audit_event_stream_namespace_filter_create_instance: Add a namespace filter to an audit event streaming destination of the instance.
+- gitlab_audit_event_stream_namespace_filter_delete_group: Delete a namespace filter of a group's audit event streaming destination.
+- gitlab_audit_event_stream_namespace_filter_delete_instance: Delete a namespace filter of an audit event streaming destination of the instance.
+- gitlab_audit_event_stream_update_group: Update an audit event streaming destination of a top-level group.
+- gitlab_audit_event_stream_update_instance: Update an audit event streaming destination of the instance.
 - gitlab_ban_user: Ban a user.
 - gitlab_block_user: Block a user from signing in.
 - gitlab_board_create: Create a new issue board in a project.
@@ -656,6 +685,22 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_commit_signature: Get the signature (GPG/X.509/SSH) of a commit for authenticity verification.
 - gitlab_commit_status_set: Set or update the pipeline status of a commit (used by external CI/reporting integrations).
 - gitlab_commit_statuses: List the statuses of a commit (CI jobs and external integrations), filtered by ref, stage, name, or pipeline.
+- gitlab_compliance_compliance_status_list: List the compliance status of a group's projects.
+- gitlab_compliance_compliance_status_list_project: List the compliance status of one project.
+- gitlab_compliance_control_create: Add a control to a compliance requirement.
+- gitlab_compliance_control_delete: Delete a control of a compliance requirement permanently.
+- gitlab_compliance_control_library_list: List the checks GitLab can run for a compliance requirement.
+- gitlab_compliance_control_status_list_project: List the status of the compliance controls of one project.
+- gitlab_compliance_control_update: Update a control of a compliance requirement.
+- gitlab_compliance_framework_coverage_get: Get the compliance overview of a group.
+- gitlab_compliance_framework_create: Create a compliance framework in a top-level group.
+- gitlab_compliance_framework_create_from_template: Create a compliance framework from a template.
+- gitlab_compliance_framework_delete: Delete a compliance framework permanently.
+- gitlab_compliance_framework_get: Get one compliance framework.
+- gitlab_compliance_framework_list: List the compliance frameworks of a group.
+- gitlab_compliance_framework_list_project: List the compliance frameworks a project carries.
+- gitlab_compliance_framework_template_list: List the compliance framework templates GitLab ships, or read one.
+- gitlab_compliance_framework_update: Update a compliance framework and the projects that carry it.
 - gitlab_compliance_policy_store_action_list: List the actions a policy store security policy can take.
 - gitlab_compliance_policy_store_group_create: Create a policy store security policy in a group.
 - gitlab_compliance_policy_store_group_delete: Delete a policy store security policy of a group.
@@ -670,6 +715,15 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_compliance_policy_store_rule_list: List the rule kinds a policy store security policy can be built from.
 - gitlab_compliance_policy_store_tool_call_snapshot: Read the AI agent tool call policies enforced on a project as patterns (Ultimate, experiment).
 - gitlab_compliance_policy_store_trigger_list: List the triggers a policy store security policy can respond to.
+- gitlab_compliance_project_framework_set: Replace the compliance frameworks of a project.
+- gitlab_compliance_requirement_create: Add a requirement to a compliance framework.
+- gitlab_compliance_requirement_delete: Delete a compliance requirement permanently.
+- gitlab_compliance_requirement_update: Update a compliance requirement and, if given, replace its controls.
+- gitlab_compliance_violation_get: Get one compliance violation.
+- gitlab_compliance_violation_issue_link_create: Link an issue to a compliance violation.
+- gitlab_compliance_violation_issue_link_delete: Unlink an issue from a compliance violation.
+- gitlab_compliance_violation_list: List the compliance violations of a group's projects.
+- gitlab_compliance_violation_update: Change the status of a compliance violation.
 - gitlab_confirm_vulnerability: Confirm a vulnerability as a real finding, with an optional comment on the state change.
 - gitlab_convert_work_item: Change the type of a work item by namespace path and IID.
 - gitlab_create_application: Create an instance OAuth application.
@@ -1901,6 +1955,17 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_search_snippets: Search snippet titles globally.
 - gitlab_search_users: Search users across global, group, or project scope.
 - gitlab_search_wiki: Search wiki blobs across global, group, or project scope.
+- gitlab_security_finding_detected_severity_replace: Change the severity of a security finding by UUID, creating its vulnerability when it has none.
+- gitlab_security_finding_external_issue_create: Open a Jira issue from a security finding by UUID, creating its vulnerability when it has none and linking the issue to it.
+- gitlab_security_finding_get: Get one security finding of a pipeline by UUID.
+- gitlab_security_finding_issue_create: Open a confidential GitLab issue from a security finding by UUID, creating its vulnerability when it has none and linking the issue to it.
+- gitlab_security_finding_merge_request_create: Open a merge request with the patch a scanner proposed for a security finding, by UUID, creating the finding's vulnerability when it has none.
+- gitlab_security_finding_remediation_schedule: Set or remove the due dates of up to 1000 security findings of a project.
+- gitlab_security_finding_secret_validity_check: Ask whether the token a secret detection finding exposed still works, by UUID.
+- gitlab_security_finding_state_confirm: Confirm a security finding by UUID, creating its vulnerability when it has none.
+- gitlab_security_finding_state_dismiss: Dismiss a security finding by UUID with a reason, creating its vulnerability when it has none.
+- gitlab_security_finding_state_resolve: Mark a security finding resolved by UUID, creating its vulnerability when it has none.
+- gitlab_security_finding_state_revert: Take a security finding back to detected by UUID, undoing a confirmation, a dismissal or a resolution.
 - gitlab_server_status: Check MCP server connectivity, GitLab reachability, and authenticated identity details.
 - gitlab_set_custom_attribute: Set a custom attribute.
 - gitlab_set_feature_flag: Set a feature flag gate.
