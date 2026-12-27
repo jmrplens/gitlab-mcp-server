@@ -22,3 +22,22 @@ const (
 	actionAuditStreamUpdateInstance harness.ActionID = "audit_event.stream_update_instance"
 	actionAuditStreamDeleteInstance harness.ActionID = "audit_event.stream_delete_instance"
 )
+
+// The event types there are, and the filters of a destination.
+const (
+	actionAuditDefinitionList harness.ActionID = "audit_event.kind_catalog_list"
+
+	actionAuditStreamAllowAddGroup        harness.ActionID = "audit_event.stream_event_allow_add_group"
+	actionAuditStreamAllowRemoveGroup     harness.ActionID = "audit_event.stream_event_allow_remove_group"
+	actionAuditStreamDenyAddGroup         harness.ActionID = "audit_event.stream_event_deny_add_group"
+	actionAuditStreamDenyRemoveGroup      harness.ActionID = "audit_event.stream_event_deny_remove_group"
+	actionAuditStreamNamespaceAddGroup    harness.ActionID = "audit_event.stream_namespace_filter_create_group"
+	actionAuditStreamNamespaceRemoveGroup harness.ActionID = "audit_event.stream_namespace_filter_delete_group"
+
+	actionAuditStreamAllowAddInstance        harness.ActionID = "audit_event.stream_event_allow_add_instance"
+	actionAuditStreamAllowRemoveInstance     harness.ActionID = "audit_event.stream_event_allow_remove_instance"
+	actionAuditStreamDenyAddInstance         harness.ActionID = "audit_event.stream_event_deny_add_instance"
+	actionAuditStreamDenyRemoveInstance      harness.ActionID = "audit_event.stream_event_deny_remove_instance"
+	actionAuditStreamNamespaceAddInstance    harness.ActionID = "audit_event.stream_namespace_filter_create_instance"
+	actionAuditStreamNamespaceRemoveInstance harness.ActionID = "audit_event.stream_namespace_filter_delete_instance"
+)

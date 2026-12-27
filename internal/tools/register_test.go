@@ -358,6 +358,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
+		// 1682 = 1669 + the thirteen audit event actions
+		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1669 = 1661 + the eight audit event streaming actions
 		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1661 = 1652 + the actions of the compliance reports
@@ -444,7 +446,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1669
+		const expectedTools = 1682
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -1708,6 +1710,12 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	// of a namespace to another. See effectConfirmedUpdateSpec and
 	// effectConfirmedCreateSpec in internal/tools/adminspecs/governance.go.
 	"topic_merge": {}, "offline_export_create": {}, "namespace_compute_minutes_move": {},
+	// A filter of an audit event streaming destination adds a record, and the
+	// first type allowed or the first namespace stops every other event, which
+	// GitLab never sends later. The denylist's names hold "deny". See
+	// streamFilterAddSpec in internal/tools/auditevents/streaming_filter_specs.go.
+	"stream_event_allow_add_group": {}, "stream_event_allow_add_instance": {},
+	"stream_namespace_filter_create_group": {}, "stream_namespace_filter_create_instance": {},
 }
 
 var knownRouteDestructiveExceptions = map[string]struct{}{

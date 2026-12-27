@@ -27,9 +27,16 @@ func TestStreamSpecs_Semantics(t *testing.T) {
 		want["stream_create_"+scope] = semantics{destructive: true}
 		want["stream_update_"+scope] = semantics{}
 		want["stream_delete_"+scope] = semantics{destructive: true}
+		want["stream_event_allow_add_"+scope] = semantics{destructive: true}
+		want["stream_event_allow_remove_"+scope] = semantics{destructive: true}
+		want["stream_event_deny_add_"+scope] = semantics{destructive: true}
+		want["stream_event_deny_remove_"+scope] = semantics{destructive: true}
+		want["stream_namespace_filter_create_"+scope] = semantics{destructive: true}
+		want["stream_namespace_filter_delete_"+scope] = semantics{destructive: true}
 	}
 	got := map[string]semantics{}
-	for _, spec := range streamSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, spec := range append(streamSpecs(client), streamFilterSpecs(client)...) {
 		got[spec.Name] = semantics{readOnly: spec.ReadOnly, destructive: spec.Destructive}
 		t.Run(spec.Name, func(t *testing.T) {
 			if spec.Edition != "ultimate" || spec.OwnerPackage != "auditevents" || spec.IndividualTool.Name != "gitlab_audit_event_"+spec.Name {
@@ -40,8 +47,36 @@ func TestStreamSpecs_Semantics(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("semantics = %v, want %v", got, want)
 	}
-	if len(streamMeta) != len(want) {
-		t.Errorf("streamMeta describes %d actions, want the %d there are", len(streamMeta), len(want))
+	if described := len(streamMeta) + len(streamFilterMeta); described != len(want) {
+		t.Errorf("the metadata describes %d actions, want the %d there are", described, len(want))
+	}
+}
+
+// TestStreamFilterSpecs_Usage_SaysWhatHappensToTheEvents holds each filter
+// action to the sentence a caller needs before using it: what an empty
+// allowlist lets through, and that events held back are not sent later.
+func TestStreamFilterSpecs_Usage_SaysWhatHappensToTheEvents(t *testing.T) {
+	want := map[string]string{
+		"stream_event_allow_add": "an empty allowlist lets every type through", "stream_event_allow_remove": "the destination is sent every type again",
+		"stream_event_deny_add": "never sent later", "stream_event_deny_remove": "sent the events of those types again",
+		"stream_namespace_filter_create": "never sent later", "stream_namespace_filter_delete": "unless it was the last filter",
+	}
+	for _, spec := range streamFilterSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		t.Run(spec.Name, func(t *testing.T) {
+			sentence, known := want[strings.TrimSuffix(strings.TrimSuffix(spec.Name, "_group"), "_instance")]
+			if !known || !strings.Contains(spec.Usage, sentence) {
+				t.Errorf("usage lacks %q: %s", sentence, spec.Usage)
+			}
+		})
+	}
+}
+
+// TestDefinitionSpecs_IsAPremiumRead holds the list of event types to the
+// tier GitLab documents it at, below that of the streaming it serves.
+func TestDefinitionSpecs_IsAPremiumRead(t *testing.T) {
+	specs := definitionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)))
+	if len(specs) != 1 || specs[0].Name != "kind_catalog_list" || specs[0].Edition != "premium" || !specs[0].ReadOnly || specs[0].Destructive {
+		t.Errorf("specs = %+v, want one Premium read", specs)
 	}
 }
 
@@ -62,6 +97,18 @@ func TestStreamSpecs_Usage_SaysWhatTheCallerCannotSee(t *testing.T) {
 			kept := "GitLab writes the old and the new ones to its own audit events"
 			if got, want := strings.Contains(meta.usage, kept), strings.HasPrefix(name, "stream_update_"); got != want {
 				t.Errorf("the usage says that GitLab keeps the changed values: %t, want %t", got, want)
+			}
+		})
+	}
+}
+
+// TestStreamFilterSpecs_Usage_SaysTheAPIIsAnExperiment holds the usage of
+// every filter action to the note the destinations carry.
+func TestStreamFilterSpecs_Usage_SaysTheAPIIsAnExperiment(t *testing.T) {
+	for name, meta := range streamFilterMeta {
+		t.Run(name, func(t *testing.T) {
+			if !strings.Contains(meta.usage, streamExperiment) {
+				t.Error("the usage does not say that the API is an experiment")
 			}
 		})
 	}

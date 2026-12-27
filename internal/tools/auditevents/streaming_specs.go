@@ -47,9 +47,15 @@ func streamCreateSpec(name string, route toolutil.ActionRoute) toolutil.ActionSp
 	return toolutil.NewCreateActionSpec(name, route, options)
 }
 
-// streamOptions fills the metadata of one streaming action from streamMeta.
+// streamOptions fills the metadata of one action over the destinations from
+// streamMeta.
 func streamOptions(name string) toolutil.ActionSpecOptions {
-	meta := streamMeta[name]
+	return streamSpecOptions(name, streamMeta[name])
+}
+
+// streamSpecOptions fills the metadata every streaming action shares, and
+// that of one.
+func streamSpecOptions(name string, meta streamActionMeta) toolutil.ActionSpecOptions {
 	tool := "gitlab_audit_event_" + name
 	return toolutil.ActionSpecOptions{
 		Aliases:              append([]string{tool}, meta.aliases...),
@@ -160,7 +166,7 @@ var streamMeta = map[string]streamActionMeta{
 	"stream_list_group": {
 		usage:       "List the destinations a top-level group streams its audit events to: http receivers, S3 buckets and Google Cloud logs. Use it to see where the audit trail goes and to find the destination_id the other streaming actions take." + streamListUsage + streamGroupNeeds,
 		aliases:     []string{"list group audit event streaming destinations", "where does the group stream audit events", "show audit log streaming of a group", "view or read audit event streaming of a group", "event type filter of a group audit stream"},
-		related:     []string{actionStreamCreateGroup, actionStreamUpdateGroup, actionStreamDeleteGroup, actionStreamListInstance, actionListGroup},
+		related:     []string{actionStreamCreateGroup, actionStreamUpdateGroup, actionStreamDeleteGroup, actionStreamEventAllowAddGroup, actionStreamNamespaceCreateGroup, actionStreamListInstance, actionListGroup},
 		guidance:    map[string]toolutil.ParameterGuidance{"group_path": streamGroupPathGuidance},
 		description: "List the audit event streaming destinations of a top-level group. Returns: each destination's ID, name, category, active state, settings, header names, event type filters and namespace filters, with pagination cursors. See also: gitlab_audit_event_stream_create_group, gitlab_audit_event_stream_update_group, gitlab_audit_event_stream_delete_group.",
 	},
@@ -195,7 +201,7 @@ var streamMeta = map[string]streamActionMeta{
 	"stream_list_instance": {
 		usage:       "List the destinations the whole GitLab instance streams its audit events to: http receivers, S3 buckets and Google Cloud logs. Use it to see where the instance's audit trail goes and to find the destination_id the other instance streaming actions take." + streamListUsage + streamInstanceEmptyUsage + streamInstanceNeeds,
 		aliases:     []string{"list instance audit event streaming destinations", "where does the instance stream audit events", "show audit log streaming of the instance", "view or read audit event streaming of the instance", "event type filter of an instance audit stream"},
-		related:     []string{actionStreamCreateInstance, actionStreamUpdateInstance, actionStreamDeleteInstance, actionStreamListGroup, actionListInstance},
+		related:     []string{actionStreamCreateInstance, actionStreamUpdateInstance, actionStreamDeleteInstance, actionStreamEventAllowAddInstance, actionStreamNamespaceCreateInstance, actionStreamListGroup, actionListInstance},
 		description: "List the audit event streaming destinations of the instance. Returns: each destination's ID, name, category, active state, settings, header names, event type filters and namespace filters, with pagination cursors. See also: gitlab_audit_event_stream_create_instance, gitlab_audit_event_stream_update_instance, gitlab_audit_event_stream_delete_instance.",
 	},
 	"stream_create_instance": {

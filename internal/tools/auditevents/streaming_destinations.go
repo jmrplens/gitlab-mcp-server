@@ -418,12 +418,11 @@ func gidNumber(gid string) int64 {
 	return id
 }
 
-// streamID reads a destination_id, the number or the global ID of a
-// destination of model, and refuses, under op, anything else, a global ID of
-// the other scope included: the two scopes number their destinations apart,
-// so the number of one names another record in the other.
-func streamID(op, model string, raw toolutil.StringOrInt) (string, error) {
-	const param = "destination_id"
+// streamID reads param, the number or the global ID of a record of model, and
+// refuses, under op, anything else, a global ID of the other scope included:
+// the two scopes number their records apart, so the number of one names
+// another record in the other.
+func streamID(op, param, model string, raw toolutil.StringOrInt) (string, error) {
 	value := strings.TrimSpace(string(raw))
 	if value == "" {
 		return "", toolutil.ErrRequiredString(op, param)
@@ -992,7 +991,7 @@ func StreamUpdateGroup(ctx context.Context, client *gitlabclient.Client, input S
 	if err != nil {
 		return StreamDestinationOutput{}, err
 	}
-	gid, err := streamID(opStreamUpdateGroup, streamGroupDestinationType, input.DestinationID)
+	gid, err := streamID(opStreamUpdateGroup, "destination_id", streamGroupDestinationType, input.DestinationID)
 	if err != nil {
 		return StreamDestinationOutput{}, err
 	}
@@ -1034,7 +1033,7 @@ func StreamUpdateGroup(ctx context.Context, client *gitlabclient.Client, input S
 // instance's destinations first, for the reason [StreamUpdateGroup] reads the
 // group's.
 func StreamUpdateInstance(ctx context.Context, client *gitlabclient.Client, input StreamUpdateInstanceInput) (StreamDestinationOutput, error) {
-	gid, err := streamID(opStreamUpdateInstance, streamInstanceDestinationType, input.DestinationID)
+	gid, err := streamID(opStreamUpdateInstance, "destination_id", streamInstanceDestinationType, input.DestinationID)
 	if err != nil {
 		return StreamDestinationOutput{}, err
 	}
@@ -1103,7 +1102,7 @@ func (a gqlStreamErrors) done(op, field, hint string, sendErr error) error {
 // Source: GitLab's GraphQL API,
 // Mutation.groupAuditEventStreamingDestinationsDelete.
 func StreamDeleteGroup(ctx context.Context, client *gitlabclient.Client, input StreamDeleteInput) (toolutil.DeleteOutput, error) {
-	gid, err := streamID(opStreamDeleteGroup, streamGroupDestinationType, input.DestinationID)
+	gid, err := streamID(opStreamDeleteGroup, "destination_id", streamGroupDestinationType, input.DestinationID)
 	if err != nil {
 		return toolutil.DeleteOutput{}, err
 	}
@@ -1122,7 +1121,7 @@ func StreamDeleteGroup(ctx context.Context, client *gitlabclient.Client, input S
 // Source: GitLab's GraphQL API,
 // Mutation.instanceAuditEventStreamingDestinationsDelete.
 func StreamDeleteInstance(ctx context.Context, client *gitlabclient.Client, input StreamDeleteInput) (toolutil.DeleteOutput, error) {
-	gid, err := streamID(opStreamDeleteInstance, streamInstanceDestinationType, input.DestinationID)
+	gid, err := streamID(opStreamDeleteInstance, "destination_id", streamInstanceDestinationType, input.DestinationID)
 	if err != nil {
 		return toolutil.DeleteOutput{}, err
 	}

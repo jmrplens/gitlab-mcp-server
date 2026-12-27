@@ -69,6 +69,120 @@ func listedStream(e *harness.Env, s *harness.Session, list harness.ActionID, par
 	return &listed.Destinations[at]
 }
 
+// streamFilterActions are the filter actions of one scope.
+type streamFilterActions struct {
+	list, allowAdd, allowRemove, denyAdd, denyRemove, namespaceAdd, namespaceRemove harness.ActionID
+}
+
+// The filter actions of each scope.
+var (
+	groupStreamFilters = streamFilterActions{
+		list: actionAuditStreamListGroup, allowAdd: actionAuditStreamAllowAddGroup, allowRemove: actionAuditStreamAllowRemoveGroup,
+		denyAdd: actionAuditStreamDenyAddGroup, denyRemove: actionAuditStreamDenyRemoveGroup,
+		namespaceAdd: actionAuditStreamNamespaceAddGroup, namespaceRemove: actionAuditStreamNamespaceRemoveGroup,
+	}
+	instanceStreamFilters = streamFilterActions{
+		list: actionAuditStreamListInstance, allowAdd: actionAuditStreamAllowAddInstance, allowRemove: actionAuditStreamAllowRemoveInstance,
+		denyAdd: actionAuditStreamDenyAddInstance, denyRemove: actionAuditStreamDenyRemoveInstance,
+		namespaceAdd: actionAuditStreamNamespaceAddInstance, namespaceRemove: actionAuditStreamNamespaceRemoveInstance,
+	}
+)
+
+// changeEventFilters puts types on both lists of a destination and takes them
+// off again. The list of the scope proves the allowlist. GitLab publishes no
+// read of the denylist, so the answer of a second add, which is the whole
+// list, proves the first one, and a type that can be allowed once it is off
+// the denylist proves the removal, since GitLab refuses one on either list.
+func changeEventFilters(e *harness.Env, s *harness.Session, actions streamFilterActions, scope map[string]any, id int64) {
+	e.T.Helper()
+	call := func(types ...string) map[string]any {
+		return map[string]any{"destination_id": id, "event_type_filters": types}
+	}
+	assertTypes := func(what string, got []string, want ...string) {
+		e.T.Helper()
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			e.T.Errorf("%s is %v, want %v", what, got, want)
+		}
+	}
+	allowed := func() []string {
+		e.T.Helper()
+		listed := listedStream(e, s, actions.list, scope, id)
+		if listed == nil {
+			e.T.Fatalf("%s no longer has destination %d", actions.list, id)
+		}
+		return listed.EventTypeFilters
+	}
+
+	added := harness.Do[auditevents.StreamEventFiltersOutput](s, actions.allowAdd, call("group_created", "project_created"))
+	assertTypes("the allowlist the add answers", added.EventTypeFilters, "group_created", "project_created")
+	assertTypes("the allowlist after the add", allowed(), "group_created", "project_created")
+
+	harness.DoVoid(s, actions.denyAdd, call("member_created"))
+	denied := harness.Do[auditevents.StreamEventFiltersOutput](s, actions.denyAdd, call("project_archived"))
+	assertTypes("the denylist the second add answers", denied.EventTypeFilters, "member_created", "project_archived")
+	assertTypes("the allowlist after the denylist changed", allowed(), "group_created", "project_created")
+
+	harness.DoVoid(s, actions.denyRemove, call("member_created", "project_archived"))
+	harness.DoVoid(s, actions.allowAdd, call("member_created", "project_archived"))
+	harness.DoVoid(s, actions.allowRemove, call("group_created", "member_created", "project_archived"))
+	assertTypes("the allowlist after the removal", allowed(), "project_created")
+	harness.DoVoid(s, actions.allowRemove, call("project_created"))
+	assertTypes("the allowlist after the last removal", allowed())
+}
+
+// changeNamespaceFilter limits a destination to one namespace and lifts the
+// limit, each proved by the list of the scope.
+func changeNamespaceFilter(e *harness.Env, s *harness.Session, actions streamFilterActions, scope map[string]any, id int64, path string) {
+	e.T.Helper()
+	filters := func() []auditevents.StreamNamespaceFilter {
+		e.T.Helper()
+		listed := listedStream(e, s, actions.list, scope, id)
+		if listed == nil {
+			e.T.Fatalf("%s no longer has destination %d", actions.list, id)
+		}
+		return listed.NamespaceFilters
+	}
+	created := harness.Do[auditevents.StreamNamespaceFilterOutput](s, actions.namespaceAdd, map[string]any{"destination_id": id, "namespace_path": path})
+	if got := filters(); len(got) != 1 || got[0].ID == 0 || got[0].ID != created.Filter.ID || got[0].Namespace.FullPath != path {
+		e.T.Errorf("the namespace filters are %+v, want the new one, %d, on %s", got, created.Filter.ID, path)
+	}
+	harness.DoVoid(s, actions.namespaceRemove, map[string]any{"namespace_filter_id": created.Filter.ID})
+	if got := filters(); len(got) != 0 {
+		e.T.Errorf("the namespace filters after the delete are %+v, want none", got)
+	}
+}
+
+// TestAuditEventDefinitions_List_NamesTheTypesTheFiltersTake pages through
+// the event types the instance defines, and expects the ones the filters are
+// given above among them.
+func TestAuditEventDefinitions_List_NamesTheTypesTheFiltersTake(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium)))
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		wanted := map[string]bool{"group_created": true, "project_created": true, "member_created": true, "project_archived": true}
+		params := map[string]any{"first": 100}
+		// sequential: each page is asked for with the cursor of the one before.
+		for range 50 {
+			page := harness.Do[auditevents.DefinitionListOutput](s, actionAuditDefinitionList, params)
+			for _, definition := range page.Definitions {
+				if definition.Name == "" || definition.Description == "" || definition.FeatureCategory == "" {
+					e.T.Errorf("%s answered a type with no name, description or category: %+v", actionAuditDefinitionList, definition)
+				}
+				delete(wanted, definition.Name)
+			}
+			if !page.Pagination.HasNextPage {
+				break
+			}
+			params["after"] = page.Pagination.EndCursor
+		}
+		if len(wanted) != 0 {
+			e.T.Errorf("%s lacks the types %v", actionAuditDefinitionList, wanted)
+		}
+	})
+}
+
 // TestAuditStreaming_GroupDestination_CreateUpdateDelete walks one HTTP
 // destination per surface through its life in a shared top-level group:
 // created without a token, which GitLab generates and only the create
@@ -105,6 +219,8 @@ func TestAuditStreaming_GroupDestination_CreateUpdateDelete(t *testing.T) {
 		if want := (auditevents.StreamHeader{Name: "Authorization", Active: true, ValueSet: true}); len(got.Headers) != 1 || got.Headers[0] != want {
 			e.T.Errorf("%s answered headers %+v, want %+v", actionAuditStreamListGroup, got.Headers, want)
 		}
+		changeEventFilters(e, s, groupStreamFilters, scope, id)
+		changeNamespaceFilter(e, s, groupStreamFilters, scope, id, fixture.NewSubgroup(e, group).Path)
 
 		redirect := withParams(target, map[string]any{"url": second})
 		unconfirmed := harness.ExpectToolError(s, actionAuditStreamUpdateGroup, redirect, "confirm=true")
@@ -163,6 +279,8 @@ func TestAuditStreaming_InstanceDestination_CreateUpdateDelete(t *testing.T) {
 		if got == nil || got.Name != renamed || got.URL != url || len(got.Headers) != 1 || got.Headers[0].Name != "X-E2E" {
 			e.T.Fatalf("%s answered %+v, want %s on %s with the header X-E2E", actionAuditStreamListInstance, got, renamed, url)
 		}
+		changeEventFilters(e, s, instanceStreamFilters, nil, id)
+		changeNamespaceFilter(e, s, instanceStreamFilters, nil, id, fixture.NewProject(e).Path)
 
 		// The region is one no AWS address resolves for.
 		bucket := strings.ReplaceAll(strings.ToLower(streamName(e, surface)), "_", "-")

@@ -47,24 +47,38 @@ var violationWords = []string{"violation", "broke", "broken"}
 // ask for the events themselves.
 var streamWords = []string{"stream", "streaming", "destination", "allowlist", "denylist", "s3", "send"}
 
+// kindWords are the own words of the list of the audit event types. The
+// singular "type" is not among them, because "audit log by event type" asks
+// for the events of one type, and "catalog" stands only beside "audit event",
+// because any other catalog is the CI/CD catalog.
+var kindWords = []string{"types", "kind", "names", "definition", "audit event catalog"}
+
 // ownWords names, by the start of their ID, the actions a query finds only
 // when it says one of their own words: the object they act on, or what only
 // they do. The aliases, the parameters and the descriptions of these actions
 // spell everyday words too, such as "dismiss", "schedule" or "severity", and a
-// query of those words alone is about something else. The words are singular,
-// and a query may write them in the plural ([spellsOwnWord]).
+// query of those words alone is about something else. A query may write a
+// singular word in the plural ([spellsOwnWord]), and a word given in the plural
+// is read in the plural alone.
 //
 // An entry of several words, such as "external issue create", is said by a
 // query that says all of them, in any order. It is for a name made of everyday
 // words: "external" alone would put an action that creates an issue before the
-// lists of issues.
+// lists of issues, and "namespace" alone a namespace filter before the actions
+// on a namespace.
 //
 // An entry that starts with [ownNameAlone] is said only by a query that says
 // its words and nothing else. It is for a name whose words, all of them, are
 // also said of older objects: "resolve discussion state" says both words of
 // "state resolve", and asks for a discussion.
 var ownWords = map[string][]string{
-	"audit_event.stream_":                        streamWords,
+	"audit_event.kind_catalog_":                  kindWords,
+	"audit_event.stream_create_":                 streamWords,
+	"audit_event.stream_delete_":                 streamWords,
+	"audit_event.stream_event_":                  streamWords,
+	"audit_event.stream_list_":                   streamWords,
+	"audit_event.stream_namespace_filter_":       slices.Concat(streamWords, []string{"namespace filter"}),
+	"audit_event.stream_update_":                 streamWords,
 	"compliance.compliance_status_":              complianceWords,
 	"compliance.control_":                        complianceWords,
 	"compliance.framework_":                      complianceWords,
