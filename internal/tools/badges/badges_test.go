@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -868,28 +869,6 @@ func TestEditGroup_AllOptionalFields(t *testing.T) {
 	}
 }
 
-// TestPreviewGroup_WithName verifies the PreviewGroup_WithName handler.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts the returned output matches the expected fields.
-func TestPreviewGroup_WithName(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/badges/render") {
-			testutil.RespondJSON(w, http.StatusOK, badgeJSON)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	out, err := PreviewGroup(t.Context(), client, PreviewGroupInput{
-		GroupID: "1", LinkURL: "https://example.com", ImageURL: "https://img.shields.io", Name: "preview",
-	})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	if out.Badge.ID != 1 {
-		t.Errorf("expected badge ID 1, got %d", out.Badge.ID)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Action specs — all tools
 // ---------------------------------------------------------------------------.
@@ -1238,8 +1217,8 @@ func badgeSentBody(t *testing.T, call func(client *gitlabclient.Client) error) m
 	return fields
 }
 
-// badgeSentQuery is badgeSentBody for a handler whose optional fields travel in
-// the query string rather than a body, which is how the render endpoints are
+// badgeSentQuery is badgeSentBody for a handler whose fields travel in the
+// query string rather than a body, which is how the render endpoints are
 // reached.
 func badgeSentQuery(t *testing.T, call func(client *gitlabclient.Client) error) url.Values {
 	t.Helper()
@@ -1399,36 +1378,19 @@ func TestEditGroup_SendsOnlyTheFieldsTheCallerSupplied(t *testing.T) {
 	}
 }
 
-// TestPreviewGroup_OptionalName_SentOnlyWhenTheCallerSuppliedIt asserts the
-// same property for the one preview handler that accepts a name, where the
-// value travels as a query parameter of a GET rather than in a body.
-//
-// A preview persists nothing, so the request is the entire observable effect
-// of the call and the only place the guard can be seen at all.
-func TestPreviewGroup_OptionalName_SentOnlyWhenTheCallerSuppliedIt(t *testing.T) {
-	t.Run("supplied", func(t *testing.T) {
-		query := badgeSentQuery(t, func(client *gitlabclient.Client) error {
-			_, err := PreviewGroup(t.Context(), client, PreviewGroupInput{
-				GroupID: "1", LinkURL: testLinkURL, ImageURL: testImageURL, Name: testBadgeName,
-			})
-			return err
+// TestPreviewGroup_SendsTheTwoURLsAlone asserts that a preview sends the link
+// and the image as query parameters of a GET and nothing else, since the render
+// route declares no other. A preview persists nothing, so the request is the
+// entire observable effect of the call.
+func TestPreviewGroup_SendsTheTwoURLsAlone(t *testing.T) {
+	query := badgeSentQuery(t, func(client *gitlabclient.Client) error {
+		_, err := PreviewGroup(t.Context(), client, PreviewGroupInput{
+			GroupID: "1", LinkURL: testLinkURL, ImageURL: testImageURL,
 		})
-		if got := query.Get("name"); got != testBadgeName {
-			t.Fatalf("preview sent name=%q, want %q", got, testBadgeName)
-		}
+		return err
 	})
-	t.Run("omitted", func(t *testing.T) {
-		query := badgeSentQuery(t, func(client *gitlabclient.Client) error {
-			_, err := PreviewGroup(t.Context(), client, PreviewGroupInput{
-				GroupID: "1", LinkURL: testLinkURL, ImageURL: testImageURL,
-			})
-			return err
-		})
-		if query.Has("name") {
-			t.Fatalf("preview sent name=%q, want it left out entirely", query.Get("name"))
-		}
-		if got := query.Get("link_url"); got != testLinkURL {
-			t.Fatalf("preview sent link_url=%q, want %q", got, testLinkURL)
-		}
-	})
+	want := url.Values{"link_url": {testLinkURL}, "image_url": {testImageURL}}
+	if !reflect.DeepEqual(query, want) {
+		t.Errorf("preview sent %v, want %v", query, want)
+	}
 }

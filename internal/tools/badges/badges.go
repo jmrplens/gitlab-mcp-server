@@ -421,11 +421,13 @@ func DeleteGroup(ctx context.Context, client *gitlabclient.Client, input DeleteG
 }
 
 // PreviewGroupInput is the input for previewing a group badge.
+//
+// The name of gl.GroupBadgePreviewOptions is left out: the render route
+// declares link_url and image_url alone (lib/api/badges.rb), so Grape drops it.
 type PreviewGroupInput struct {
 	GroupID  toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	LinkURL  string               `json:"link_url" jsonschema:"Badge link URL with placeholders,required"`
 	ImageURL string               `json:"image_url" jsonschema:"Badge image URL with placeholders,required"`
-	Name     string               `json:"name,omitempty" jsonschema:"Badge name"`
 }
 
 // PreviewGroupOutput is the output for group badge preview.
@@ -439,9 +441,6 @@ func PreviewGroup(ctx context.Context, client *gitlabclient.Client, input Previe
 	opts := &gl.GroupBadgePreviewOptions{
 		LinkURL:  new(input.LinkURL),
 		ImageURL: new(input.ImageURL),
-	}
-	if input.Name != "" {
-		opts.Name = new(input.Name)
 	}
 	badge, _, err := client.GL().GroupBadges.PreviewGroupBadge(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
