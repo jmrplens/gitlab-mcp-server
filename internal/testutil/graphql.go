@@ -30,7 +30,7 @@ type graphqlRequest struct {
 // produces the body {"data":{"project":{"name":"foo"}}}. Callers remain
 // responsible for escaping any quotes embedded in data.
 func RespondGraphQL(w http.ResponseWriter, status int, data string) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, jsonContentType)
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(`{"data":` + data + `}`))
 }
@@ -44,7 +44,7 @@ func RespondGraphQL(w http.ResponseWriter, status int, data string) {
 // produces {"data":null,"errors":[{"message":"not found"}]}. The message is
 // interpolated directly into JSON — callers must escape any embedded quotes.
 func RespondGraphQLError(w http.ResponseWriter, status int, message string) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, jsonContentType)
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(`{"data":null,"errors":[{"message":"` + message + `"}]}`))
 }

@@ -19,14 +19,29 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
+// awaitWaiter returns once a caller waits behind the one that holds key, and
+// fails the test when none does within ten seconds. A caller is counted before
+// it waits, so an update that has come this far has read the destination.
+func awaitWaiter(t *testing.T, locks *streamLocks, key string) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		locks.mu.Lock()
+		lock := locks.held[key]
+		waiting := lock != nil && lock.users > 1
+		locks.mu.Unlock()
+		if waiting {
+			return
+		}
+	}
+	t.Errorf("nobody waited for the turn of %s", key)
+}
+
 // heldStream is a GitLab that holds one destination and replaces its config
-// whole with the one an update sends, as GitLab does. Its first two reads
-// wait for each other, so both callers have read before either writes.
+// whole with the one an update sends, as GitLab does, once write is closed.
 type heldStream struct {
 	mu     sync.Mutex
 	config map[string]any
-	reads  int
-	both   chan struct{}
+	write  chan struct{}
 }
 
 // handler answers the list and the update of scope s.
@@ -38,23 +53,17 @@ func (h *heldStream) handler(t *testing.T, s streamScope) http.Handler {
 		return s.node(5, map[string]any{"config": maps.Clone(h.config)})
 	}
 	return testutil.GraphQLHandler(map[string]http.HandlerFunc{
-		s.listRoot: func(w http.ResponseWriter, r *http.Request) {
-			h.mu.Lock()
-			h.reads++
-			if h.reads == 2 {
-				close(h.both)
-			}
-			h.mu.Unlock()
-			select {
-			case <-h.both:
-			case <-r.Context().Done():
-			}
+		s.listRoot: func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, data(s.page(answer(), "")))
 		},
 		s.update: func(w http.ResponseWriter, r *http.Request) {
 			vars, err := testutil.ParseGraphQLVariables(r)
 			if err != nil {
 				t.Errorf("variables: %v", err)
+			}
+			select {
+			case <-h.write:
+			case <-r.Context().Done():
 			}
 			config, _ := vars["config"].(map[string]any)
 			h.mu.Lock()
@@ -66,12 +75,13 @@ func (h *heldStream) handler(t *testing.T, s streamScope) http.Handler {
 }
 
 // TestStreamUpdate_TwoAtOnce_KeepBothChanges sends two updates that each add a
-// header to one destination, both of which read it before either writes, and
-// expects both headers and the one it had.
+// header to one destination. GitLab makes no write until one update waits for
+// the turn of the other, so both have read the destination before either
+// writes, and both headers and the one it had are expected.
 func TestStreamUpdate_TwoAtOnce_KeepBothChanges(t *testing.T) {
 	for _, s := range streamScopes {
 		t.Run(s.name, func(t *testing.T) {
-			held := heldStream{both: make(chan struct{}), config: map[string]any{
+			held := heldStream{write: make(chan struct{}), config: map[string]any{
 				"url": streamTestURL, "headers": map[string]any{"Authorization": map[string]any{"value": streamTestHeader, "active": true}},
 			}}
 			client := testutil.NewTestClient(t, held.handler(t, s))
@@ -82,6 +92,8 @@ func TestStreamUpdate_TwoAtOnce_KeepBothChanges(t *testing.T) {
 					_, errs[i] = s.doUpdate(t.Context(), client, StreamUpdateFields{DestinationID: "5", Headers: []StreamHeaderUpdateInput{{Name: name, Value: new("v")}}})
 				})
 			}
+			awaitWaiter(t, &updatingStreams, streamLockKey(client, s.gid(5)))
+			close(held.write)
 			calls.Wait()
 			if err := errors.Join(errs[:]...); err != nil {
 				t.Errorf("update error = %v", err)
@@ -232,7 +244,7 @@ func TestStreamLocks_OneAtATime_AndForgottenAfter(t *testing.T) {
 	if _, waitErr := locks.acquire(ended, "a"); !errors.Is(waitErr, context.Canceled) {
 		t.Errorf("acquire() of a held destination error = %v, want the cancellation", waitErr)
 	}
-	next := make(chan error)
+	next := make(chan error, 1)
 	go func() {
 		again, waitErr := locks.acquire(t.Context(), "a")
 		if waitErr == nil {
@@ -240,6 +252,12 @@ func TestStreamLocks_OneAtATime_AndForgottenAfter(t *testing.T) {
 		}
 		next <- waitErr
 	}()
+	awaitWaiter(t, &locks, "a")
+	select {
+	case waitErr := <-next:
+		t.Fatalf("acquire() of a held destination returned with error %v, want it to wait", waitErr)
+	default:
+	}
 	release()
 	if waitErr := <-next; waitErr != nil {
 		t.Errorf("acquire() after the release error = %v", waitErr)
@@ -250,23 +268,34 @@ func TestStreamLocks_OneAtATime_AndForgottenAfter(t *testing.T) {
 }
 
 // TestStreamUpdate_WaitingBehindAnother_EndsWithItsCall holds an update that
-// waits for another one of the same destination to the life of its own call.
+// waits for another one of the same destination to the life of its own call,
+// which ends only once the update waits.
 func TestStreamUpdate_WaitingBehindAnother_EndsWithItsCall(t *testing.T) {
 	for _, s := range streamScopes {
 		t.Run(s.name, func(t *testing.T) {
 			ctx, end := context.WithCancel(t.Context())
 			defer end()
 			var fake streamFake
-			client := fake.client(t, s, func(int) string {
-				end()
-				return data(s.page(s.node(5, nil), ""))
-			}, payload(s.update, s.node(5, nil)))
-			release, err := updatingStreams.acquire(t.Context(), streamLockKey(client, s.gid(5)))
+			client := fake.client(t, s, func(int) string { return data(s.page(s.node(5, nil), "")) }, payload(s.update, s.node(5, nil)))
+			key := streamLockKey(client, s.gid(5))
+			release, err := updatingStreams.acquire(t.Context(), key)
 			if err != nil {
 				t.Fatalf("acquire() error = %v", err)
 			}
 			defer release()
-			_, err = s.doUpdate(ctx, client, StreamUpdateFields{DestinationID: "5", Headers: []StreamHeaderUpdateInput{{Name: "X-New", Value: new("v")}}})
+			ended := make(chan error, 1)
+			go func() {
+				_, updateErr := s.doUpdate(ctx, client, StreamUpdateFields{DestinationID: "5", Headers: []StreamHeaderUpdateInput{{Name: "X-New", Value: new("v")}}})
+				ended <- updateErr
+			}()
+			awaitWaiter(t, &updatingStreams, key)
+			end()
+			select {
+			case err = <-ended:
+			case <-time.After(10 * time.Second):
+				t.Fatal("the update still waits after its call ended")
+			}
+			assertMentions(t, err, "the call ended while another update of the destination was being made")
 			if !errors.Is(err, context.Canceled) || len(fake.write) != 0 {
 				t.Errorf("error = %v after %d writes, want the cancellation and none", err, len(fake.write))
 			}

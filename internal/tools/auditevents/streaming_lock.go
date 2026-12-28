@@ -111,7 +111,9 @@ func (u streamUpdate) prepare(ctx context.Context, client *gitlabclient.Client, 
 		return nil, nil, err
 	}
 	if !u.fields.settings() {
-		return vars, func() {}, nil
+		return vars, func() {
+			// No turn was taken, so there is none to give back.
+		}, nil
 	}
 	release, err = updatingStreams.acquire(ctx, streamLockKey(client, u.gid))
 	if err != nil {

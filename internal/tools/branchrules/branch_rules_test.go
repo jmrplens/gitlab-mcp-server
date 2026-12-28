@@ -129,7 +129,7 @@ const sampleLatestRuleNode = `{
 		{"id": "gid://gitlab/ApprovalProjectRule/2", "name": "Coverage-Check", "approvalsRequired": 1, "type": "REPORT_APPROVER",
 			"coverageMinimumThreshold": 82.5, "eligibleApprovers": {"nodes": [` + janeApproverJSON + `]}},
 		{"id": "gid://gitlab/ApprovalProjectRule/3", "name": "Anyone", "approvalsRequired": 0, "type": "ANY_APPROVER",
-			"coverageMinimumThreshold": null, "eligibleApprovers": null}
+			"coverageMinimumThreshold": null, "eligibleApprovers": {"nodes": []}}
 	]},
 	"externalStatusChecks": {"nodes": [
 		{"id": "gid://gitlab/MergeRequests::ExternalStatusCheck/3", "name": "SonarQube", "externalUrl": "https://sonar.example.com/check", "hmac": false}
@@ -162,7 +162,7 @@ func wantLatestRule() BranchRuleItem {
 			ID: "gid://gitlab/ApprovalProjectRule/2", Name: "Coverage-Check", ApprovalsRequired: 1, Type: "REPORT_APPROVER",
 			CoverageMinimumThreshold: new(82.5), EligibleApprovers: []UserRef{jane},
 		},
-		{ID: "gid://gitlab/ApprovalProjectRule/3", Name: "Anyone", Type: "ANY_APPROVER"},
+		{ID: "gid://gitlab/ApprovalProjectRule/3", Name: "Anyone", Type: "ANY_APPROVER", EligibleApprovers: []UserRef{}},
 	}
 	rule.ExternalStatusChecks[0].HMAC = new(false)
 	return rule
@@ -601,6 +601,18 @@ func TestList_NullEntriesInsideRules_AreCountedOnTheCard(t *testing.T) {
 			},
 		},
 		{
+			name: "every connection",
+			rules: `{"name":"main","isProtected":true,
+				"branchProtection":{"pushAccessLevels":null,"mergeAccessLevels":null,"unprotectAccessLevels":null},
+				"approvalRules":{"nodes":[{"name":"QA","approvalsRequired":1,"eligibleApprovers":null}]},
+				"externalStatusChecks":null}`,
+			want: []string{
+				"answered 4 of the grants",
+				"| main | ❌ | ✅ | 0 | 1 unresolved | 1 unresolved | ❌ | ❌ | 1 (QA) | Not shown |",
+				"- **Unresolved grants**: 1 push, 1 merge, 1 unprotect\n",
+			},
+		},
+		{
 			name:  "one inside a rule beside a null rule",
 			rules: `null,{"name":"main","externalStatusChecks":{"nodes":[null]}}`,
 			want: []string{
@@ -610,7 +622,8 @@ func TestList_NullEntriesInsideRules_AreCountedOnTheCard(t *testing.T) {
 		},
 		{
 			name: "none",
-			rules: `{"name":"main","isProtected":true,"branchProtection":{"pushAccessLevels":{"nodes":[` + maintainers + `]}},
+			rules: `{"name":"main","isProtected":true,
+				"branchProtection":{"pushAccessLevels":{"nodes":[` + maintainers + `]},"mergeAccessLevels":{"nodes":[]},"unprotectAccessLevels":{"nodes":[]}},
 				"approvalRules":{"nodes":[]},"externalStatusChecks":{"nodes":[]}}`,
 			want: []string{"| main | ❌ | ✅ | 0 | Maintainers | - | ❌ | ❌ | None | None |"},
 		},
@@ -833,7 +846,9 @@ func TestList_OlderRelease_AskedAgainWithTheNextDocument(t *testing.T) {
 		return `{"data": {"project": {"branchRules": {"nodes": [` + node + `, ` + sampleUnprotectedRuleNode + `],
 			"pageInfo": {"hasNextPage": false, "endCursor": null}}}}}`
 	}
-	communityRule := BranchRuleItem{Name: "main", IsProtected: true, BranchProtection: &BranchProtection{AllowForcePush: true}}
+	communityRule := BranchRuleItem{Name: "main", IsProtected: true, BranchProtection: &BranchProtection{
+		AllowForcePush: true, PushAccessLevels: []PushAccess{}, MergeAccessLevels: []Access{},
+	}}
 	communityUnprotected := wantUnprotectedRule()
 	communityUnprotected.ApprovalRules, communityUnprotected.ExternalStatusChecks = nil, nil
 	tests := []struct {
@@ -888,7 +903,8 @@ func TestList_OlderRelease_AskedAgainWithTheNextDocument(t *testing.T) {
 			community: true,
 			answers: map[string]string{
 				queryListBranchRulesCELatest: undefinedFieldRefusal,
-				queryListBranchRulesCE:       page(`{"name": "main", "isProtected": true, "branchProtection": {"allowForcePush": true}}`),
+				queryListBranchRulesCE: page(`{"name": "main", "isProtected": true,
+					"branchProtection": {"allowForcePush": true, "pushAccessLevels": {"nodes": []}, "mergeAccessLevels": {"nodes": []}}}`),
 			},
 			wantSent: []string{queryListBranchRulesCELatest, queryListBranchRulesCE},
 			want:     []BranchRuleItem{communityRule, communityUnprotected},
@@ -1285,9 +1301,10 @@ func TestList_Pagination(t *testing.T) {
 
 // TestList_NullOptionalFields verifies that an Enterprise rule whose nullable
 // fields GitLab sent as null publishes each as absent: the timestamps, the
-// three grant lists, the approval rules and the status checks. Its policy flags
-// hold the pattern opposite to sampleBranchRuleNode's, so between the two
-// fixtures every flag is seen true and false against each of the others.
+// three grant lists, the approval rules and the status checks. The lists are
+// remembered as ones GitLab did not answer. Its policy flags hold the pattern
+// opposite to sampleBranchRuleNode's, so between the two fixtures every flag is
+// seen true and false against each of the others.
 func TestList_NullOptionalFields(t *testing.T) {
 	handler := graphqlMux(map[string]http.HandlerFunc{
 		"branchRules": func(w http.ResponseWriter, _ *http.Request) {
@@ -1345,6 +1362,9 @@ func TestList_NullOptionalFields(t *testing.T) {
 			ProtectedFromPushBySecurityPolicy:     new(true),
 			WarnModificationBlockedByPolicy:       new(true),
 			WarnProtectedFromPushBySecurityPolicy: new(false),
+			pushNulled:                            1,
+			mergeNulled:                           1,
+			unprotectNulled:                       1,
 		},
 		approvalRulesHidden: true,
 		statusChecksHidden:  true,

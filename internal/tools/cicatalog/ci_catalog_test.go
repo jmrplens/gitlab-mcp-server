@@ -816,14 +816,19 @@ func TestGet_NullVersionsAndComponents_AreLeftOut(t *testing.T) {
 		wantReadme     string
 		wantNulled     int
 	}{
-		{name: "the newest nulled", versions: `[null, ` + version + `]`, readme: `{"nodes": [null]}`, wantVersions: []string{"1.0.0"}, wantNulled: 2},
+		{name: "the newest nulled", versions: `{"nodes": [null, ` + version + `]}`, readme: `{"nodes": [null]}`, wantVersions: []string{"1.0.0"}, wantNulled: 2},
 		{
-			name: "an older one nulled", versions: `[` + version + `, null]`, readme: `{"nodes": [{"readme": "x", "readmeHtml": null}]}`,
+			name: "an older one nulled", versions: `{"nodes": [` + version + `, null]}`, readme: `{"nodes": [{"readme": "x", "readmeHtml": null}]}`,
 			wantVersions: []string{"1.0.0"}, wantLatest: "1.0.0", wantComponents: []string{"build"}, wantReadme: "x", wantNulled: 2,
 		},
-		{name: "the list of versions null", versions: `null`, readme: `{"nodes": []}`, wantNulled: 1},
+		{name: "the list of versions null", versions: `{"nodes": null}`, readme: `{"nodes": []}`, wantNulled: 1},
+		{name: "the versions null", versions: `null`, readme: `null`, wantNulled: 1},
 		{
-			name: "the list of components null", versions: `[{"id": "gid://gitlab/Ci::Catalog::Resources::Version/2", "name": "1.0.0", "components": {"nodes": null}}]`,
+			name: "the list of components null", versions: `{"nodes": [{"id": "gid://gitlab/Ci::Catalog::Resources::Version/2", "name": "1.0.0", "components": {"nodes": null}}]}`,
+			readme: `{"nodes": []}`, wantVersions: []string{"1.0.0"}, wantLatest: "1.0.0", wantNulled: 1,
+		},
+		{
+			name: "the components null", versions: `{"nodes": [{"id": "gid://gitlab/Ci::Catalog::Resources::Version/2", "name": "1.0.0", "components": null}]}`,
 			readme: `{"nodes": []}`, wantVersions: []string{"1.0.0"}, wantLatest: "1.0.0", wantNulled: 1,
 		},
 	}
@@ -834,7 +839,7 @@ func TestGet_NullVersionsAndComponents_AreLeftOut(t *testing.T) {
 					testutil.RespondGraphQL(w, http.StatusOK, `{"ciCatalogResource": {
 						"id": "gid://gitlab/Ci::CatalogResource/9", "name": "r", "fullPath": "g/r", "webPath": "/r",
 						"starCount": 0, "last30DayUsageCount": 0, "archived": false,
-						"versions": {"nodes": `+tc.versions+`}, "latestVersion": `+tc.readme+`}}`)
+						"versions": `+tc.versions+`, "latestVersion": `+tc.readme+`}}`)
 				},
 			})
 			out, err := Get(context.Background(), testutil.NewTestClient(t, handler), GetInput{FullPath: "g/r"})

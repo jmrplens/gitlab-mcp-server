@@ -431,22 +431,34 @@ func asserts(body *ast.BlockStmt) bool {
 // where a name is declared needs neither.
 func resolveNames(fset *token.FileSet, file *ast.File) *types.Info {
 	info := &types.Info{Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
-	conf := types.Config{Error: func(error) {}}
+	conf := types.Config{Error: func(error) {
+		// Without a function here the check stops at the first type error,
+		// and the names after it would stay unresolved.
+	}}
 	_, _ = conf.Check(file.Name.Name, fset, []*ast.File{file}, info)
 	return info
 }
 
 // envVars are the variables of a function that hold an e2e harness Env, and
-// what tells one of them from another variable under the same name.
+// what tells one of them from another variable under the same name. A name the
+// file does not declare is a variable of the package that another file does,
+// and is the same one wherever the function uses it unresolved.
 type envVars struct {
-	names *types.Info
-	held  map[types.Object]bool
+	names     *types.Info
+	held      map[types.Object]bool
+	elsewhere map[string]bool
 }
 
 // holds reports whether e is the name of an Env.
 func (v envVars) holds(e ast.Expr) bool {
 	id, ok := e.(*ast.Ident)
-	return ok && v.held[v.names.ObjectOf(id)]
+	if !ok {
+		return false
+	}
+	if object := v.names.ObjectOf(id); object != nil {
+		return v.held[object]
+	}
+	return v.elsewhere[id.Name]
 }
 
 // holdsT reports whether e is the T of an Env.
@@ -459,10 +471,12 @@ func (v envVars) holdsT(e ast.Expr) bool {
 // what harness.New answers, and the parameter of a literal handed to an Env's
 // own Run or to harness.SurfacesWith.
 func envVarsOf(body *ast.BlockStmt, names *types.Info) envVars {
-	envs := envVars{names: names, held: map[types.Object]bool{}}
+	envs := envVars{names: names, held: map[types.Object]bool{}, elsewhere: map[string]bool{}}
 	hold := func(id *ast.Ident) {
 		if object := names.ObjectOf(id); object != nil {
 			envs.held[object] = true
+		} else if id.Name != "_" {
+			envs.elsewhere[id.Name] = true
 		}
 	}
 	ast.Inspect(body, func(n ast.Node) bool {

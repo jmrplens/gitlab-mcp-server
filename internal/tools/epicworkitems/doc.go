@@ -10,6 +10,8 @@
 // addresses a note by its global ID alone. RequireEpic, ResolveEpicForNote,
 // RequireNoteOnEpic and EpicNotAnswered are the checks and the refusals the
 // epicnotes and epicdiscussions handlers share, so each is written once.
+// Widgets reads the one connection a document asks of a work item's widgets,
+// and tells one GitLab answered null from a widget the work item lacks.
 //
 // See ADR-0004 (catalog-first registration) for the broader context.
 package epicworkitems

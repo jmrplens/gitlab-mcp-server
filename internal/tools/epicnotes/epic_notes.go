@@ -193,27 +193,18 @@ type gqlDiscussionsConnection struct {
 	Nodes    []*gqlDiscussionNoteNodes          `json:"nodes"`
 }
 
-// gqlDiscussionsWidget is a work item widget containing discussions.
-type gqlDiscussionsWidget struct {
-	Discussions *gqlDiscussionsConnection `json:"discussions"`
-}
-
 // gqlNotesWorkItem represents a work item with discussions widgets.
 type gqlNotesWorkItem struct {
-	ID      string                 `json:"id"`
-	Widgets []gqlDiscussionsWidget `json:"widgets"`
+	ID      string                                          `json:"id"`
+	Widgets epicworkitems.Widgets[gqlDiscussionsConnection] `json:"widgets"`
 }
 
 // discussions is the page of threads the notes widget answered with, and an
-// empty last page when the work item has no such widget. A page whose list is
-// null is one GitLab did not read, not an empty one.
+// empty last page when the work item has no such widget. A page that is null,
+// or whose list is, is one GitLab did not read, not an empty one: its nodes
+// are nil.
 func (w *gqlNotesWorkItem) discussions() gqlDiscussionsConnection {
-	for _, widget := range w.Widgets {
-		if widget.Discussions != nil {
-			return *widget.Discussions
-		}
-	}
-	return gqlDiscussionsConnection{Nodes: []*gqlDiscussionNoteNodes{}}
+	return w.Widgets.Connection("discussions", gqlDiscussionsConnection{Nodes: []*gqlDiscussionNoteNodes{}})
 }
 
 // gqlNamespaceNotesWorkItem wraps a work item inside a namespace for notes queries.

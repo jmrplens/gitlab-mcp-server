@@ -1446,6 +1446,34 @@ func TestScan_LoopsFailingThroughAnEnv_AreFindings(t *testing.T) {
 	}
 }
 
+// TestScan_EnvDeclaredInASiblingFile_IsAFinding verifies that a case loop
+// failing through an Env whose variable another file of the package declares is
+// a site, and that a local variable under that name is still told apart.
+func TestScan_EnvDeclaredInASiblingFile_IsAFinding(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "setup_test.go", "package fixture\n\nvar e *harness.Env\n")
+	writeFile(t, dir, "scenario_test.go", `package fixture
+
+func TestScenario(t *testing.T) {
+	e = harness.New(t)
+	for _, want := range []string{"a", "b"} { // the package's Env
+		require(e, want)
+	}
+	for _, want := range []string{"a", "b"} { // a local under its name
+		e := strings.ToUpper(want)
+		fmt.Println(e)
+	}
+}
+`)
+	report, err := scan([]string{dir})
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if len(report.Findings) != 1 || report.Findings[0].Line != 5 || report.Findings[0].Fix != fixEnv {
+		t.Errorf("findings = %+v, want only the loop at line 5, as %s", report.Findings, fixEnv)
+	}
+}
+
 // assertingBody parses stmt as the body of a case loop and returns what
 // asserts makes of it.
 func assertingBody(t *testing.T, stmt string) bool {

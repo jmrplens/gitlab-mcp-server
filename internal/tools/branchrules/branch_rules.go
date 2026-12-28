@@ -711,13 +711,13 @@ type branchRuleConverter interface {
 // convertNodes converts the nodes of a connection, leaving out a null one,
 // which would read as a grant or a rule of empty values, and returns how many
 // it left out: without them a rule reads as one that lets nobody push, or that
-// asks for no approval, and GitLab did not say so. A list that is null itself
-// counts as one left out. It answers nil for a connection GitLab sent as null.
-// An empty connection converts to an empty list, which every list field of the
-// output omits just as it omits nil.
+// asks for no approval, and GitLab did not say so. A list that is null itself,
+// or the connection that holds it, counts as one left out. An empty connection
+// converts to an empty list, which every list field of the output omits just
+// as it omits nil.
 func convertNodes[T, R any](connection *gqlNodes[T], convert func(T) R) (items []R, nulled int) {
 	if connection == nil {
-		return nil, 0
+		return nil, 1
 	}
 	items, _ = toolutil.NodesAnswered(connection.Nodes, convert)
 	return items, toolutil.HiddenNodes(connection.Nodes)

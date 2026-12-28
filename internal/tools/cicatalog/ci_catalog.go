@@ -356,15 +356,15 @@ type gqlVersionCommit struct {
 }
 
 type gqlVersion struct {
-	ID         string             `json:"id"`
-	Name       string             `json:"name"`
-	ReleasedAt *string            `json:"releasedAt"`
-	CreatedAt  *string            `json:"createdAt"`
-	Semver     *gqlSemver         `json:"semver"`
-	Path       *string            `json:"path"`
-	Author     *gqlVersionAuthor  `json:"author"`
-	Commit     *gqlVersionCommit  `json:"commit"`
-	Components *gqlComponentNodes `json:"components"`
+	ID         string            `json:"id"`
+	Name       string            `json:"name"`
+	ReleasedAt *string           `json:"releasedAt"`
+	CreatedAt  *string           `json:"createdAt"`
+	Semver     *gqlSemver        `json:"semver"`
+	Path       *string           `json:"path"`
+	Author     *gqlVersionAuthor `json:"author"`
+	Commit     *gqlVersionCommit `json:"commit"`
+	Components gqlComponentNodes `json:"components"`
 }
 
 // gqlVersionName decodes a version as the listing reads it: its name.
@@ -439,7 +439,7 @@ type gqlResourceListNode struct {
 // gqlResourceNode is a catalog resource as the get document selects it.
 type gqlResourceNode struct {
 	gqlResourceFields
-	Versions      *gqlVersionNodes       `json:"versions"`
+	Versions      gqlVersionNodes        `json:"versions"`
 	LatestVersion *gqlVersionReadmeNodes `json:"latestVersion"`
 }
 
@@ -522,24 +522,19 @@ func (r ResourceDetail) nullEntries() string {
 // a [ResourceDetail]: its versions, the latest version's components, and the
 // latest version's README from the alias that reads it. A version GitLab
 // answered as null is left out and counted, as is a component of one it read,
-// and a list of either that is null itself counts as one.
+// and a list of either that is null itself, or the connection that holds it,
+// counts as one.
 func nodeToResourceDetail(n gqlResourceNode) ResourceDetail {
 	var versions []VersionItem
-	var newest *gqlVersion
-	nulled := 0
-	if n.Versions != nil {
-		nulled = toolutil.HiddenNodes(n.Versions.Nodes)
-		for _, v := range n.Versions.Nodes {
-			if v == nil {
-				continue
-			}
-			versions = append(versions, versionToItem(*v))
-			if v.Components != nil {
-				nulled += toolutil.HiddenNodes(v.Components.Nodes)
-			}
+	nulled := toolutil.HiddenNodes(n.Versions.Nodes)
+	for _, v := range n.Versions.Nodes {
+		if v == nil {
+			continue
 		}
-		newest = firstNode(n.Versions.Nodes)
+		versions = append(versions, versionToItem(*v))
+		nulled += toolutil.HiddenNodes(v.Components.Nodes)
 	}
+	newest := firstNode(n.Versions.Nodes)
 	var latest string
 	detail := ResourceDetail{Versions: versions, entriesNulled: nulled}
 	// The newest version carries the component set shown at detail level,
@@ -573,14 +568,12 @@ func latestReadme(alias *gqlVersionReadmeNodes) *gqlVersionReadme {
 // flattening the semver object and the component connection.
 func versionToItem(v gqlVersion) VersionItem {
 	item := VersionItem{
-		ID:   v.ID,
-		Name: v.Name,
+		ID:         v.ID,
+		Name:       v.Name,
+		Components: convertComponents(v.Components.Nodes),
 	}
 	if v.ReleasedAt != nil {
 		item.ReleasedAt = *v.ReleasedAt
-	}
-	if v.Components != nil {
-		item.Components = convertComponents(v.Components.Nodes)
 	}
 	if v.CreatedAt != nil {
 		item.CreatedAt = *v.CreatedAt
