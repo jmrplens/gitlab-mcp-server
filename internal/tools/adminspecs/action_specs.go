@@ -1020,7 +1020,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		description: "Get usage metric definitions. Returns: the metric dictionary with key, description, and category for each Service Ping metric. See also: gitlab_get_service_ping, gitlab_get_usage_queries.",
 	},
 	"gitlab_track_event": {
-		usage:       "Track a single internal usage event (admin only). Provide the event name and optional context for usage analytics, the project by project_id or by project_path.",
+		usage:       "Track a single internal usage event. Any signed-in user can call it. Provide the event name and optional context for usage analytics, the project by project_id or by project_path.",
 		aliases:     []string{"track event", "record usage event", "send analytics event"},
 		related:     []string{"admin.usage_data_track_events", actionUsageDataPing},
 		description: "Track one usage event. Returns: a success status. See also: gitlab_track_events, gitlab_get_service_ping.",
@@ -1033,7 +1033,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		},
 	},
 	"gitlab_track_events": {
-		usage:       "Track multiple internal usage events in one call (admin only). Provide an array of events with names and context.",
+		usage:       "Track multiple internal usage events in one call. Any signed-in user can call it. Provide an array of events with names and context.",
 		aliases:     []string{"track events", "record usage events batch", "send analytics events"},
 		related:     []string{"admin.usage_data_track_event", actionUsageDataPing},
 		description: "Track multiple usage events. Returns: a success status. See also: gitlab_track_event, gitlab_get_service_ping.",
@@ -1130,7 +1130,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		guidance:    map[string]toolutil.ParameterGuidance{"resource_id": guidanceCustomAttrResourceID},
 	},
 	"gitlab_start_bulk_import": {
-		usage:       "Start a group/project migration by direct transfer from another GitLab instance (admin/maintainer). Provide the source instance URL, access token, and entities to import.",
+		usage:       "Start a group/project migration by direct transfer from another GitLab instance. Provide the source instance URL, access token, and entities to import. Any signed-in user may start one once an administrator has enabled direct transfer. The access token needs the Owner role on a source group or the Maintainer role on a source project, and the user a role in the destination that can create subgroups or import projects.",
 		aliases:     []string{"start bulk import", "migrate by direct transfer", "begin gitlab migration"},
 		related:     []string{actionBulkImportList, actionBulkImportGet, actionBulkImportEntList},
 		description: "Start a bulk import (direct transfer). Returns: the created bulk import with id and status. See also: gitlab_list_bulk_imports, gitlab_get_bulk_import.",

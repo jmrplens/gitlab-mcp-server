@@ -411,6 +411,28 @@ func TestActionSpecs_SelectedActionSemantics(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_ActionsOfAnySignedInUser_AskForNoAdministrator holds the
+// three writes of this package whose routes check no administrator to saying
+// so. They sit in the administrator group, which is no reason to tell a model
+// that everybody else is refused.
+func TestActionSpecs_ActionsOfAnySignedInUser_AskForNoAdministrator(t *testing.T) {
+	byTool := make(map[string]toolutil.ActionSpec)
+	for _, spec := range ActionSpecs(nil) {
+		byTool[spec.IndividualTool.Name] = spec
+	}
+	for _, tool := range []string{"gitlab_track_event", "gitlab_track_events", "gitlab_start_bulk_import"} {
+		t.Run(tool, func(t *testing.T) {
+			usage := byTool[tool].Usage
+			if !strings.Contains(usage, "Any signed-in user") {
+				t.Errorf("Usage = %q, want it to say any signed-in user may call it", usage)
+			}
+			if strings.Contains(usage, "admin only") || strings.Contains(usage, "admin/maintainer") {
+				t.Errorf("Usage = %q, want it not to ask for an administrator", usage)
+			}
+		})
+	}
+}
+
 // TestActionSpecs_SettingsAndMetadataUsageGuidance verifies settings and metadata
 // actions keep distinct selection hints for meta and dynamic surfaces.
 func TestActionSpecs_SettingsAndMetadataUsageGuidance(t *testing.T) {
