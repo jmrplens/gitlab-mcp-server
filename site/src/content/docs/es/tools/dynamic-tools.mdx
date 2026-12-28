@@ -239,6 +239,8 @@ Después comprueba `params` contra el schema de la acción. Un parámetro descon
 gitlab_execute_action/<action>: invalid params. Unknown params: ... Did you mean ...? Missing required params: ... Missing one of ... Valid params: ...
 ```
 
+Un miembro obligatorio que falta en un objeto, o en un elemento de una lista, se rechaza de la misma manera y se nombra por su ruta, como en `missing required params: relative_date_filters.closed_after.amount. Nothing was sent.`
+
 Un parámetro que el tier de la instancia deja fuera del schema de la acción no aparece entre los desconocidos. Se rechaza antes que ellos, con el tier que necesita y sin enviar nada, como `assignee_id` en `project.board_update` con el tier Free ([Errores de argumentos](/gitlab-mcp-server/es/operations/error-handling/#errores-de-argumentos)).
 
 Una llamada que supera esta comprobación y aun así lleva un valor que la acción no admite recibe la respuesta del handler base, con el mismo error de validación que devuelve en la superficie meta.

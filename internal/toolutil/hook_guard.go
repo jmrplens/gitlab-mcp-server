@@ -59,11 +59,11 @@ func (e HookEdit) WithToken(token *string) HookEdit {
 
 // RequireHookPair refuses, under operation, an entry of a webhook's
 // url_variables or custom_headers with no key or no value, naming the member
-// that is missing. The two input types require both, but the dynamic surface
-// and an opaque meta-tool hold a call to its top-level params only, so an
-// entry without one arrives here as "", which GitLab refuses for being empty
-// rather than for being absent (web_hooks_url_variables.json and
-// web_hooks_custom_headers.json ask for one character at least).
+// that is missing. Every surface refuses an entry that leaves either out
+// before the handler runs ([MissingNestedParamsRefusal]), so what arrives here
+// as "" was given empty or null, which GitLab refuses
+// (web_hooks_url_variables.json and web_hooks_custom_headers.json ask for one
+// character at least).
 func RequireHookPair(operation, field string, index int, key, value string) error {
 	entry := field + "[" + strconv.Itoa(index) + "]"
 	if key == "" {

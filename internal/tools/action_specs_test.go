@@ -2513,8 +2513,8 @@ var (
 //     generic answers stop a handler: it judges the requests a handler gets
 //     to, and a declared default is GitLab's word for what leaving out means;
 //   - an input beside which a request is sent that no value of the probe's
-//     changes, when no param of its name has a declared default. There are 145,
-//     61 of them confirm, which no request carries. The others are what the
+//     changes, when no param of its name has a declared default. Many of them
+//     are confirm, which no request carries. The others are what the
 //     server itself acts on (a wait, a range of lines, a response format), the
 //     files of an upload and what names them, since a form is compared by its
 //     values only, inputs that count after an answer the stand-in does not
@@ -2522,11 +2522,10 @@ var (
 //     inputs whose accepted values are what is sent without them, such as a
 //     comment's position type, and the three of a merge request read that six
 //     actions which are not that read take and send nothing for;
-//   - a required member left out of an object or of a list's entry. The
-//     individual surface and the compact and full meta schemas refuse it. The
-//     dynamic surface and the opaque meta schema check top-level names only,
-//     so there it reaches GitLab as its zero unless the handler refuses it,
-//     as the webhooks' do ([toolutil.RequireHookPair]).
+//   - a required member left out of an object or of a list's entry, which
+//     every surface refuses before the handler runs:
+//     TestEveryNestedRequiredParam_IsRefusedOrExempt holds that, and names the
+//     few a call may leave out.
 func TestEveryAction_AnInputLeftOutIsNotSentAndAZeroIsNotLost(t *testing.T) {
 	live := readLiveParams(t) // before the probe leaves the package directory
 	probe := newClearingProbe(t)

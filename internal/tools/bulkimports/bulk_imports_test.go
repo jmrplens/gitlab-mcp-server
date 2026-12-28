@@ -93,6 +93,21 @@ func TestStartMigration_Error(t *testing.T) {
 	}
 }
 
+// TestEntityInput_DestinationNamespace_SaysWhatAnEmptyTextDoes holds the
+// description of destination_namespace to what a caller has to know now that
+// every entity gives one: which namespace it names, and that an empty text
+// asks for a new top-level group.
+func TestEntityInput_DestinationNamespace_SaysWhatAnEmptyTextDoes(t *testing.T) {
+	field, found := reflect.TypeFor[EntityInput]().FieldByName("DestinationNamespace")
+	if !found {
+		t.Fatal("EntityInput has no DestinationNamespace")
+	}
+	const want = "Full path of the existing group to import into. For a group_entity, an empty text creates a top-level group"
+	if got := field.Tag.Get("jsonschema"); got != want {
+		t.Errorf("description = %q, want %q", got, want)
+	}
+}
+
 // assertEntityFlag fails the test when the migration entity GitLab received
 // does not carry flag with exactly the value the caller asked for.
 func assertEntityFlag(t *testing.T, entity map[string]any, flag string, want bool) {
