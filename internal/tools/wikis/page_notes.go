@@ -66,7 +66,7 @@ type NoteCreateInput struct {
 	ProjectID      toolutil.StringOrInt `json:"project_id"           jsonschema:"Project ID or URL-encoded path,required"`
 	WikiPageMetaID int64                `json:"wiki_page_meta_id"    jsonschema:"ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug,required"`
 	Body           string               `json:"body"                 jsonschema:"Note body (Markdown supported),required"`
-	Internal       *bool                `json:"internal,omitempty"   jsonschema:"Mark the note as internal, visible only to project members with at least the Reporter role"`
+	Internal       *bool                `json:"internal,omitempty"   jsonschema:"Mark the note as internal, visible only to project members with at least the Planner role"`
 	CreatedAt      string               `json:"created_at,omitempty" jsonschema:"Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z). Requires administrator or project/group owner permissions. Ignored otherwise."`
 }
 

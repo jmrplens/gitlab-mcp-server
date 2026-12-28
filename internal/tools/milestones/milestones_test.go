@@ -19,6 +19,28 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestDelete_RoleText_NamesThePlannerRole holds the usage of the delete and
+// the hint of a refused one to the lowest role GitLab lets delete a project
+// milestone, which is Planner and not Maintainer.
+func TestDelete_RoleText_NamesThePlannerRole(t *testing.T) {
+	const want = "the Planner role or higher"
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":7,"iid":1}]`)
+	}))
+	err := Delete(t.Context(), client, DeleteInput{ProjectID: "42", MilestoneIID: 1})
+	if err == nil || !strings.Contains(err.Error(), "deleting milestones requires "+want) {
+		t.Errorf("Delete() error = %v, want one saying %q", err, want)
+	}
+	usage := milestoneSpecsByTool(t, ActionSpecs(client))["gitlab_milestone_delete"].Usage
+	if !strings.Contains(usage, "Requires "+want) {
+		t.Errorf("Usage = %q, want it to say %q", usage, want)
+	}
+}
+
 // TestUpdate_EmptyValues_ReachTheBody holds a milestone's description and
 // dates to an empty value emptying them: the description goes as "" and each
 // date as null, which is how GitLab removes one. The handler used to drop all

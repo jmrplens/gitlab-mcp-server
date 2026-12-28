@@ -252,7 +252,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	_, err := client.GL().Wikis.DeleteWikiPage(string(input.ProjectID), input.Slug, gl.WithContext(ctx))
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("wikiDelete", err, http.StatusForbidden,
-			"deleting wiki pages requires Maintainer or Owner role")
+			"deleting wiki pages requires the Planner role, or the Developer role or higher")
 	}
 	return nil
 }
@@ -304,7 +304,7 @@ func UploadAttachment(ctx context.Context, client *gitlabclient.Client, input Up
 	)
 	if err != nil {
 		return AttachmentOutput{}, toolutil.WrapErrWithStatusHint("upload_wiki_attachment", err, http.StatusBadRequest,
-			"filename must be non-empty and content must be valid binary; uploading wiki attachments requires Developer role or higher")
+			"filename must be non-empty and content must be valid binary; uploading wiki attachments requires the Planner role, or the Developer role or higher")
 	}
 
 	return AttachmentOutput{

@@ -7,6 +7,7 @@ package groupwikis
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -30,6 +31,30 @@ const registerWikiJSON = `{
 	"content": "# Welcome",
 	"encoding": "UTF-8"
 }`
+
+// TestActionSpecs_RoleTexts_NameThePlannerRole holds the delete usage and the
+// internal note texts to GitLab's role files: a Planner deletes group wiki
+// pages, as a Developer does and a Reporter does not, and reads internal notes.
+func TestActionSpecs_RoleTexts_NameThePlannerRole(t *testing.T) {
+	byTool := groupWikiSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())))
+	noteCreate := byTool["gitlab_group_wiki_note_create"]
+	properties, _ := noteCreate.Route.InputSchema["properties"].(map[string]any)
+	internal, _ := properties["internal"].(map[string]any)
+	internalText, _ := internal["description"].(string)
+
+	tests := []struct{ name, text, want string }{
+		{"delete usage", byTool["gitlab_group_wiki_delete"].Usage, "Requires the Planner role, or the Developer role or higher"},
+		{"internal note usage", noteCreate.Usage, "at least the Planner role"},
+		{"internal note parameter", internalText, "at least the Planner role"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !strings.Contains(tt.text, tt.want) {
+				t.Errorf("text = %q, want it to say %q", tt.text, tt.want)
+			}
+		})
+	}
+}
 
 // TestActionSpecs_Metadata validates the classification the catalog publishes
 // for each group wiki action: the owner package, an individual tool name on

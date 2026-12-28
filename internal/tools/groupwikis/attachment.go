@@ -28,7 +28,7 @@ const opUploadAttachment = "group_wiki_upload_attachment"
 // license only where GitLab's answer leaves a missing permission open.
 const (
 	hintAttachmentInvalid   = "filename must be non-empty and the content valid"
-	hintAttachmentForbidden = "uploading a group wiki attachment requires the Developer role or higher and Premium or Ultimate"
+	hintAttachmentForbidden = "uploading a group wiki attachment requires the Planner role, or the Developer role or higher, and a Premium or Ultimate license"
 )
 
 // UploadAttachmentInput is a file to upload to a group wiki.

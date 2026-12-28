@@ -243,7 +243,7 @@ var wikiActionMeta = map[string]wikiActionMetaEntry{
 		overrides:   wikiFormatOverride(),
 	},
 	"gitlab_wiki_delete": {
-		usage:       "Permanently delete a wiki page by slug. Destructive. Requires Maintainer or Owner role and confirmation of the project and slug.",
+		usage:       "Permanently delete a wiki page by slug. Destructive. Requires the Planner role, or the Developer role or higher, and confirmation of the project and slug.",
 		aliases:     []string{"delete wiki page", "remove wiki page", "destroy wiki page", "drop wiki page"},
 		related:     []string{actionWikiGet, actionWikiList, actionWikiUpdate},
 		description: "Delete a wiki page permanently. Returns: a success confirmation for the removed page. See also: gitlab_wiki_get, gitlab_wiki_list.",
@@ -276,7 +276,7 @@ var wikiActionMeta = map[string]wikiActionMetaEntry{
 		guidance:    wikiNoteGuidance(true, nil),
 	},
 	"gitlab_wiki_note_create": {
-		usage:       "Add a comment (note) to a project wiki page. Pass the page's wiki_page_meta_id, which wiki.get and wiki.create answer, never its slug. Set internal to show the comment only to project members with at least the Reporter role.",
+		usage:       "Add a comment (note) to a project wiki page. Pass the page's wiki_page_meta_id, which wiki.get and wiki.create answer, never its slug. Set internal to show the comment only to project members with at least the Planner role.",
 		aliases:     []string{"comment on wiki page", "add wiki page comment", "post wiki page note"},
 		related:     []string{actionWikiGet, actionWikiNoteList, actionWikiNoteGet},
 		description: "Add a comment (note) to a project wiki page. Returns: the created note with id, author, body, and timestamps. See also: gitlab_wiki_note_list, gitlab_wiki_note_get, gitlab_wiki_get.",

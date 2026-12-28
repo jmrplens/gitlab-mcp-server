@@ -150,7 +150,7 @@ var groupWikiActionMeta = map[string]groupWikiActionMetaEntry{
 		description: "Update an existing group wiki page by slug. Returns: the updated page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_delete, gitlab_group_wiki_list.",
 	},
 	"gitlab_group_wiki_delete": {
-		usage:       "Permanently delete a group wiki page by slug. Destructive. Requires Maintainer or Owner role and confirmation of the group and slug.",
+		usage:       "Permanently delete a group wiki page by slug. Destructive. Requires the Planner role, or the Developer role or higher, and confirmation of the group and slug.",
 		aliases:     []string{"delete group wiki page", "remove group wiki page", "destroy group wiki page", "drop group wiki page"},
 		related:     []string{actionGroupWikiGet, actionGroupWikiList, actionGroupWikiEdit},
 		description: "Delete a group wiki page permanently. Returns: a success confirmation for the removed page. See also: gitlab_group_wiki_get, gitlab_group_wiki_list.",
@@ -168,7 +168,7 @@ var groupWikiActionMeta = map[string]groupWikiActionMetaEntry{
 		description: "Get a single note on a group wiki page by its ID. Returns: the note with author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_update, gitlab_group_wiki_note_delete.",
 	},
 	"gitlab_group_wiki_note_create": {
-		usage:       "Add a comment (note) to a group wiki page (GitLab Premium). Pass the page's wiki_page_meta_id, which group.wiki_get and group.wiki_create answer, never its slug. Set internal to show the comment only to group members with at least the Reporter role.",
+		usage:       "Add a comment (note) to a group wiki page (GitLab Premium). Pass the page's wiki_page_meta_id, which group.wiki_get and group.wiki_create answer, never its slug. Set internal to show the comment only to group members with at least the Planner role.",
 		aliases:     []string{"comment on group wiki page", "add group wiki page comment", "post group wiki page note"},
 		related:     []string{actionGroupWikiGet, actionGroupWikiNoteList, actionGroupWikiNoteGet},
 		description: "Add a comment (note) to a group wiki page. Returns: the created note with id, author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_get, gitlab_group_wiki_get.",
