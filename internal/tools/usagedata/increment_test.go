@@ -82,17 +82,39 @@ func TestIncrements_Refusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
-// TestIncrements_Refusals_SendNothing holds a missing event, and an ended
-// context, to a refusal before any request.
+// TestIncrements_RequestNotBuilt_EndsTheIncrement holds each increment to a
+// request that could not be built: it ends in that failure under its own
+// operation, having asked for that one request.
+func TestIncrements_RequestNotBuilt_EndsTheIncrement(t *testing.T) {
+	tests := []struct {
+		name, op, path string
+		call           incrementCall
+	}{
+		{name: "counter", op: opIncrementCounter, path: "/api/v4/usage_data/increment_counter", call: IncrementCounter},
+		{name: "unique users", op: opIncrementUniqueUsers, path: "/api/v4/usage_data/increment_unique_users", call: IncrementUniqueUsers},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			_, err := tt.call(t.Context(), client, IncrementInput{Event: "e"})
+			refused.AssertOnly(t, err, http.MethodPost, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestIncrements_Refusals_SendNothing holds a missing event to a refusal, and
+// an ended context to its own error with no operation around it, before any
+// request.
 func TestIncrements_Refusals_SendNothing(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	if _, err := IncrementUniqueUsers(t.Context(), client, IncrementInput{Event: " "}); err == nil || !strings.Contains(err.Error(), "event") {
 		t.Errorf("without event = %v", err)
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := IncrementCounter(ended, client, IncrementInput{Event: "e"}); !errors.Is(err, context.Canceled) {
-		t.Errorf("error on an ended context = %v, want context.Canceled", err)
+	if _, err := IncrementCounter(testutil.CancelledCtx(t), client, IncrementInput{Event: "e"}); err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("error on an ended context = %v, want %v and nothing around it", err, context.Canceled)
 	}
 }
 

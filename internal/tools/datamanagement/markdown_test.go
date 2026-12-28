@@ -46,11 +46,15 @@ func TestFormatRecordMarkdown_ChecksumSection(t *testing.T) {
 }
 
 // TestFormatRecordMarkdown_Links_AreClickable holds the links of a record to
-// a table of their own, each page linked under the text GitLab gives it.
+// a table of their own, each page linked under the text GitLab gives it, and a
+// record without links to no table.
 func TestFormatRecordMarkdown_Links_AreClickable(t *testing.T) {
 	md := FormatRecordMarkdown(Record{RecordIdentifier: "1", ModelClass: "Project", Links: []RecordLink{{Type: "view_model", Text: "View project", Link: "https://gitlab.example.com/g/p"}}})
 	if !strings.Contains(md, "| view_model | [View project](https://gitlab.example.com/g/p) |") {
 		t.Errorf("card lacks the link's row:\n%s", md)
+	}
+	if plain := FormatRecordMarkdown(Record{RecordIdentifier: "2", ModelClass: "Project"}); strings.Contains(plain, "Links") {
+		t.Errorf("a card without links shows their table:\n%s", plain)
 	}
 }
 

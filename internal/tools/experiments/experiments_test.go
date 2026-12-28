@@ -69,6 +69,26 @@ func TestList_PublishesTheExperiments(t *testing.T) {
 	}
 }
 
+// TestList_ANullAnswer_IsPublishedEmpty holds the list to publishing an empty
+// one, never null, when GitLab answers null.
+func TestList_ANullAnswer_IsPublishedEmpty(t *testing.T) {
+	var got atomic.Value
+	out, err := List(t.Context(), recordingClient(t, http.StatusOK, "null", &got), ListInput{})
+	if err != nil || out.Experiments == nil || len(out.Experiments) != 0 {
+		t.Errorf("experiments = %#v, %v, want an empty list", out.Experiments, err)
+	}
+}
+
+// TestFormatListMarkdown_WithoutStatusOrDefinition_LeavesTheCellsEmpty holds
+// the table to an experiment GitLab sent with neither a status nor a
+// definition: its row keeps the key and context and shows nothing else.
+func TestFormatListMarkdown_WithoutStatusOrDefinition_LeavesTheCellsEmpty(t *testing.T) {
+	md := FormatListMarkdown(ListOutput{Experiments: []Experiment{{Key: "bare", Context: []string{"user"}}}})
+	if !strings.Contains(md, "| bare | user |  |  |  |") {
+		t.Errorf("markdown = %s, want a row with three empty cells", md)
+	}
+}
+
 // TestAssignmentActions_SendTheirRequest holds the read, the forced
 // assignment, the clear and the cache drop to their method, route, query and
 // body, the context encoded as context[key].
@@ -143,8 +163,8 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
-// TestRefusals_SendNothing holds every missing or unsafe parameter, and an
-// ended context, to a refusal before any request.
+// TestRefusals_SendNothing holds every missing or unsafe parameter to a
+// refusal before any request.
 func TestRefusals_SendNothing(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	tests := []struct {
@@ -153,6 +173,10 @@ func TestRefusals_SendNothing(t *testing.T) {
 	}{
 		{name: "get without experiment", want: paramExperimentName, call: func(ctx context.Context) error {
 			_, err := AssignmentGet(ctx, client, AssignmentInput{})
+			return err
+		}},
+		{name: "create without experiment", want: paramExperimentName, call: func(ctx context.Context) error {
+			_, err := AssignmentCreate(ctx, client, AssignmentCreateInput{Variant: "v"})
 			return err
 		}},
 		{name: "create without variant", want: "variant", call: func(ctx context.Context) error {
@@ -173,40 +197,74 @@ func TestRefusals_SendNothing(t *testing.T) {
 			}
 		})
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := List(ended, client, ListInput{}); !errors.Is(err, context.Canceled) {
-		t.Errorf("error on an ended context = %v, want context.Canceled", err)
+}
+
+// experimentAction is one action called with everything it requires, the
+// operation its errors are under and the one request it sends.
+type experimentAction struct {
+	name, op, method, path string
+	call                   func(context.Context, *gitlabclient.Client) error
+}
+
+// experimentActions are the five actions.
+func experimentActions() []experimentAction {
+	const assignments = "/api/v4/experiments/e/assignments"
+	return []experimentAction{
+		{name: "list", op: opList, method: http.MethodGet, path: "/api/v4/experiments", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{})
+			return err
+		}},
+		{name: "get", op: opAssignmentGet, method: http.MethodGet, path: assignments, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := AssignmentGet(ctx, c, AssignmentInput{ExperimentName: "e"})
+			return err
+		}},
+		{name: "create", op: opAssignmentCreate, method: http.MethodPost, path: assignments, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := AssignmentCreate(ctx, c, AssignmentCreateInput{ExperimentName: "e", Variant: "v"})
+			return err
+		}},
+		{name: "delete", op: opAssignmentDelete, method: http.MethodDelete, path: assignments, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return AssignmentDelete(ctx, c, AssignmentInput{ExperimentName: "e"})
+		}},
+		{name: "cache delete", op: opCacheDelete, method: http.MethodDelete, path: "/api/v4/experiments/e/cache", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return CacheDelete(ctx, c, CacheDeleteInput{Name: "e"})
+		}},
+	}
+}
+
+// TestRequests_NotBuilt_EndTheAction holds each action to a request that
+// could not be built: it ends in that failure under its own operation, having
+// asked for that one request.
+func TestRequests_NotBuilt_EndTheAction(t *testing.T) {
+	for _, tt := range experimentActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestActions_OnAnEndedContext_AnswerItsErrorAlone holds each action to
+// stopping before it builds a request when its context has already ended:
+// the error is the context's own, with no operation around it.
+func TestActions_OnAnEndedContext_AnswerItsErrorAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, tt := range experimentActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+			}
+		})
 	}
 }
 
 // TestRequests_CarryTheCallersContext proves each action hands its context
 // to the request it sends.
 func TestRequests_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{name: "list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := List(ctx, c, ListInput{})
-			return err
-		}},
-		{name: "get", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := AssignmentGet(ctx, c, AssignmentInput{ExperimentName: "e"})
-			return err
-		}},
-		{name: "create", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := AssignmentCreate(ctx, c, AssignmentCreateInput{ExperimentName: "e", Variant: "v"})
-			return err
-		}},
-		{name: "delete", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			return AssignmentDelete(ctx, c, AssignmentInput{ExperimentName: "e"})
-		}},
-		{name: "cache delete", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			return CacheDelete(ctx, c, CacheDeleteInput{Name: "e"})
-		}},
-	}
-	for _, tt := range tests {
+	for _, tt := range experimentActions() {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)

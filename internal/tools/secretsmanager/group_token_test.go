@@ -52,8 +52,8 @@ func TestCreateGroupToken_MapsTheProvider(t *testing.T) {
 }
 
 // TestCreateGroupToken_Refusals covers the hint a 404 and a permission
-// refusal carry, an error that is neither, and the inputs refused before any
-// request.
+// refusal carry, an error that is neither, the inputs refused before any
+// request, and a request that could not be built.
 func TestCreateGroupToken_Refusals(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -89,6 +89,14 @@ func TestCreateGroupToken_Refusals(t *testing.T) {
 		}
 		if requests.Load() != 0 {
 			t.Errorf("sent %d requests, want none", requests.Load())
+		}
+	})
+	t.Run("request not built", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := CreateGroupToken(t.Context(), client, GroupTokenInput{GroupID: "7"})
+		refused.AssertOnly(t, err, http.MethodPost, "/api/v4/groups/7/secrets_manager/access_token")
+		if err == nil || !strings.HasPrefix(err.Error(), opGroupToken+":") {
+			t.Errorf("error = %v, want one under %s", err, opGroupToken)
 		}
 	})
 }

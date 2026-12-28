@@ -131,6 +131,10 @@ func TestUsageExport_PublishesTheCSV_WithTheLicenseKeyRedacted(t *testing.T) {
 	if !strings.Contains(long, "structured result") {
 		t.Errorf("a long export's card does not say it is cut:\n%s", long[:200])
 	}
+	whole := FormatUsageExportMarkdown(UsageExportOutput{Content: strings.Repeat("x", usageExportPreview), SizeBytes: usageExportPreview})
+	if strings.Contains(whole, "structured result") {
+		t.Errorf("an export as long as the preview is said to be cut:\n%s", whole[:200])
+	}
 }
 
 // TestRedactLicenseKey_HeaderShapes_RedactOnlyTheKeyRow holds the redaction
@@ -263,8 +267,33 @@ func TestLicenses_Refusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
-// TestLicenses_Refusals_SendNothing holds a missing ID, and an ended context,
-// to a refusal before any request.
+// TestList_ANullEntry_IsLeftOut holds the list to the licenses GitLab sent: a
+// null among them is left out, and the ones beside it are published.
+func TestList_ANullEntry_IsLeftOut(t *testing.T) {
+	var got atomic.Value
+	out, err := List(t.Context(), licensesClient(t, http.StatusOK, "[null,"+licenseEntryJSON+"]", &got), ListInput{})
+	if err != nil || len(out.Licenses) != 1 || out.Licenses[0].ID != 2 {
+		t.Errorf("licenses = %+v, %v, want license 2 alone", out.Licenses, err)
+	}
+}
+
+// TestUsageExport_OverTheCeiling_IsRefusedWhole holds an export one byte past
+// the download ceiling to an error that says so and publishes nothing of it.
+func TestUsageExport_OverTheCeiling_IsRefusedWhole(t *testing.T) {
+	const header = "License Key,abc\n\n"
+	var got atomic.Value
+	client := licensesClient(t, http.StatusOK, "csv:"+header+strings.Repeat("x", toolutil.MaxDownloadBytes+1-len(header)), &got)
+	out, err := UsageExport(t.Context(), client, UsageExportInput{})
+	if err == nil || !strings.Contains(err.Error(), hintUsageTooLarge) {
+		t.Errorf("error = %v, want one naming the ceiling", err)
+	}
+	if out.SizeBytes != 0 || out.Content != "" {
+		t.Errorf("output = %d bytes, %d of content, want none", out.SizeBytes, len(out.Content))
+	}
+}
+
+// TestLicenses_Refusals_SendNothing holds a missing ID to a refusal before
+// any request.
 func TestLicenses_Refusals_SendNothing(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	if _, err := GetByID(t.Context(), client, GetByIDInput{}); err == nil || !strings.Contains(err.Error(), "id") {
@@ -273,38 +302,71 @@ func TestLicenses_Refusals_SendNothing(t *testing.T) {
 	if _, err := RefreshBillableUsers(t.Context(), client, RefreshInput{}); err == nil || !strings.Contains(err.Error(), "id") {
 		t.Errorf("refresh without id = %v", err)
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := UsageExport(ended, client, UsageExportInput{}); !errors.Is(err, context.Canceled) {
-		t.Errorf("error on an ended context = %v, want context.Canceled", err)
+}
+
+// licensesAction is one action called with everything it requires, the
+// operation its errors are under and the one request it sends.
+type licensesAction struct {
+	name, op, method, path string
+	call                   func(context.Context, *gitlabclient.Client) error
+}
+
+// licensesActions are the four actions.
+func licensesActions() []licensesAction {
+	return []licensesAction{
+		{name: "list", op: opList, method: http.MethodGet, path: "/api/v4/licenses", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{})
+			return err
+		}},
+		{name: "get", op: opGetByID, method: http.MethodGet, path: "/api/v4/license/1", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetByID(ctx, c, GetByIDInput{ID: 1})
+			return err
+		}},
+		{name: "usage export", op: opUsageExport, method: http.MethodGet, path: "/api/v4/license/usage_export", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := UsageExport(ctx, c, UsageExportInput{})
+			return err
+		}},
+		{name: "refresh", op: opRefresh, method: http.MethodPut, path: "/api/v4/license/1/refresh_billable_users", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := RefreshBillableUsers(ctx, c, RefreshInput{ID: 1})
+			return err
+		}},
+	}
+}
+
+// TestLicenses_Requests_NotBuilt_EndTheAction holds each action to a request
+// that could not be built: it ends in that failure under its own operation,
+// having asked for that one request.
+func TestLicenses_Requests_NotBuilt_EndTheAction(t *testing.T) {
+	for _, tt := range licensesActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestLicenses_OnAnEndedContext_AnswerItsErrorAlone holds each action to
+// stopping before it builds a request when its context has already ended:
+// the error is the context's own, with no operation around it.
+func TestLicenses_OnAnEndedContext_AnswerItsErrorAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, tt := range licensesActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+			}
+		})
 	}
 }
 
 // TestLicenses_Requests_CarryTheCallersContext proves each action hands its
 // context to the request it sends.
 func TestLicenses_Requests_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{name: "list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := List(ctx, c, ListInput{})
-			return err
-		}},
-		{name: "get", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := GetByID(ctx, c, GetByIDInput{ID: 1})
-			return err
-		}},
-		{name: "usage export", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := UsageExport(ctx, c, UsageExportInput{})
-			return err
-		}},
-		{name: "refresh", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := RefreshBillableUsers(ctx, c, RefreshInput{ID: 1})
-			return err
-		}},
-	}
-	for _, tt := range tests {
+	for _, tt := range licensesActions() {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)

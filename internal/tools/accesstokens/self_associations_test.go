@@ -182,8 +182,9 @@ func TestPersonalSelfAssociations_SendsNoFilterLeftOut(t *testing.T) {
 }
 
 // TestPersonalSelfAssociations_Errors covers a 400, which names what the route
-// answers it for, any other refusal under the read's own name, and a context
-// already ended, which sends nothing.
+// answers it for, any other refusal under the read's own name, a request that
+// could not be built, and a context already ended, which sends nothing and
+// answers the context's error alone.
 func TestPersonalSelfAssociations_Errors(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -204,12 +205,20 @@ func TestPersonalSelfAssociations_Errors(t *testing.T) {
 			}
 		})
 	}
+	t.Run("request not built", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := PersonalSelfAssociations(t.Context(), client, PersonalSelfAssociationsInput{})
+		refused.AssertOnly(t, err, http.MethodGet, "/api/v4/personal_access_tokens/self/associations")
+		if err == nil || !strings.HasPrefix(err.Error(), "personal_access_token_self_associations:") {
+			t.Errorf("error = %v, want one under the read's own name", err)
+		}
+	})
 	t.Run("already cancelled", func(t *testing.T) {
 		client := testutil.NewTestClient(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 			t.Error("a request was sent on a cancelled context")
 		}))
-		if _, err := PersonalSelfAssociations(testutil.CancelledCtx(t), client, PersonalSelfAssociationsInput{}); !errors.Is(err, context.Canceled) {
-			t.Fatalf("error = %v, want context.Canceled", err)
+		if _, err := PersonalSelfAssociations(testutil.CancelledCtx(t), client, PersonalSelfAssociationsInput{}); err == nil || err.Error() != context.Canceled.Error() {
+			t.Fatalf("error = %v, want %v and nothing around it", err, context.Canceled)
 		}
 	})
 }
@@ -223,6 +232,27 @@ func TestPersonalSelfAssociations_CarriesTheCallersContext(t *testing.T) {
 	})
 	if _, err := PersonalSelfAssociations(ctx, client, PersonalSelfAssociationsInput{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v after the context was cancelled mid-flight, want context.Canceled", err)
+	}
+}
+
+// TestFormatSelfAssociationsMarkdown_OneListEmpty_RendersTheOther verifies a
+// token that reaches only groups, or only projects, renders that table and no
+// heading for the other.
+func TestFormatSelfAssociationsMarkdown_OneListEmpty_RendersTheOther(t *testing.T) {
+	const groups, projects = "### Groups (1)", "### Projects (1)"
+	tests := []struct {
+		name, want, notWant string
+		out                 PersonalSelfAssociationsOutput
+	}{
+		{name: "groups alone", want: groups, notWant: "### Projects", out: PersonalSelfAssociationsOutput{Groups: []AssociatedGroupOutput{{ID: 1, Name: "g"}}}},
+		{name: "projects alone", want: projects, notWant: "### Groups", out: PersonalSelfAssociationsOutput{Projects: []AssociatedProjectOutput{{ID: 2, PathWithNamespace: "u/p"}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := FormatSelfAssociationsMarkdown(tt.out); !strings.Contains(got, tt.want) || strings.Contains(got, tt.notWant) {
+				t.Errorf("result = %s\nwant %q and no %q", got, tt.want, tt.notWant)
+			}
+		})
 	}
 }
 

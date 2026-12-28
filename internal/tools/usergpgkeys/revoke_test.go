@@ -131,8 +131,32 @@ func TestRevoke_Requests_CarryTheHandlersContext(t *testing.T) {
 	}
 }
 
+// TestRevoke_RequestNotBuilt_EndsTheRevoke holds each revoke to a request that
+// could not be built: it ends in that failure under its own operation, having
+// asked for that one request.
+func TestRevoke_RequestNotBuilt_EndsTheRevoke(t *testing.T) {
+	tests := []struct {
+		name, op, path string
+		call           func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "own", op: opRevokeGPGKey, path: "/api/v4/user/gpg_keys/7/revoke", call: revokeOwn},
+		{name: "user's", op: opRevokeGPGKeyForUser, path: "/api/v4/users/3/gpg_keys/7/revoke", call: revokeUsers},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, http.MethodPost, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+	}
+}
+
 // TestRevoke_CancelledContext_SendsNothing verifies each revoke returns the
-// context's error when called with a context already cancelled.
+// context's error, with no operation around it, when called with a context
+// already cancelled.
 func TestRevoke_CancelledContext_SendsNothing(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -141,8 +165,8 @@ func TestRevoke_CancelledContext_SendsNothing(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 	for name, call := range map[string]func(context.Context, *gitlabclient.Client) error{"own": revokeOwn, "user's": revokeUsers} {
 		t.Run(name, func(t *testing.T) {
-			if err := call(ctx, client); !errors.Is(err, context.Canceled) {
-				t.Errorf("error = %v, want context.Canceled", err)
+			if err := call(ctx, client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
 			}
 		})
 	}

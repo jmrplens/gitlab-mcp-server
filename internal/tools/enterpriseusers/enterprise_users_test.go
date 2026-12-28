@@ -994,6 +994,12 @@ func TestUpdate_SendsOnlyTheFieldsGiven(t *testing.T) {
 			absent: []string{"name", "projects_limit", "can_create_group"},
 		},
 		{
+			name:   "a false flag only",
+			in:     UpdateInput{CanCreateGroup: new(false)},
+			want:   map[string]string{"can_create_group": "false"},
+			absent: []string{"name", "email", "projects_limit"},
+		},
+		{
 			name:   "a zero limit and a false flag",
 			in:     UpdateInput{ProjectsLimit: new(int64(0)), CanCreateGroup: new(false)},
 			want:   map[string]string{"projects_limit": "0", "can_create_group": "false"},
@@ -1098,15 +1104,26 @@ func TestUpdate_ErrorsCarryTheHintForTheirCause(t *testing.T) {
 	}
 }
 
+// TestUpdate_RequestNotBuilt_EndsTheUpdate verifies that a request that could
+// not be built ends the update in that failure under its own operation, having
+// asked for that one PATCH.
+func TestUpdate_RequestNotBuilt_EndsTheUpdate(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := Update(t.Context(), client, UpdateInput{GroupID: "42", UserID: 10, Name: new("Alice")})
+	refused.AssertOnly(t, err, http.MethodPatch, "/api/v4/groups/42/enterprise_users/10")
+	if err == nil || !strings.HasPrefix(err.Error(), "update enterprise user:") {
+		t.Errorf("Update() error = %v, want one under the update's own name", err)
+	}
+}
+
 // TestUpdate_CancelledContext verifies that a context already cancelled ends
-// the call before anything is sent.
+// the call before anything is sent, with the context's own error and no
+// operation around it.
 func TestUpdate_CancelledContext(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, `{"id":10}`)
-	}))
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	_, err := Update(testutil.CancelledCtx(t), client, UpdateInput{GroupID: "42", UserID: 10, Name: new("Alice")})
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("Update() error = %v, want context.Canceled", err)
+	if err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("Update() error = %v, want %v and nothing around it", err, context.Canceled)
 	}
 }
 
