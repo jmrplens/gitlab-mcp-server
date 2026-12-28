@@ -130,6 +130,11 @@ func TestJudgeWaits_EveryWayASendFails_IsNamed(t *testing.T) {
 			want: []string{route + " labels (awaiting-client-go): " + problemModeled},
 		},
 		{
+			name: "a list client-go repeats under its bare key", rows: awaiting(route, "r", "not[labels]"),
+			sends: []sdk.UnmodeledSend{list("widgets.List", "not[labels]")},
+			sites: []string{"widgets.List"}, wantUsed: true,
+		},
+		{
 			name: "the file an upload sends", rows: awaiting("PUT /projects/:id/widgets/avatar", "r", "avatar"),
 			sends:    []sdk.UnmodeledSend{{Site: "widgets.Avatar", Method: "Widgets.UploadWidgetAvatar", Params: []string{"avatar"}}},
 			wantUsed: true,

@@ -79,6 +79,17 @@ func projectsDeclarations() []paramDeclaration {
 		"client-go's StartMirroringProject takes no options, so it has no field for force, which ee/lib/api/project_mirror.rb "+
 			"reads through force_requested? to start the pull without pausing it on a hard failure (issue 1598)",
 		"force")...)
+	for _, route := range []string{"GET /projects/:id/merge_requests", "GET /merge_requests", "GET /groups/:id/merge_requests"} {
+		declared = append(declared, awaiting(route,
+			"client-go's ListProjectMergeRequestsOptions, ListMergeRequestsOptions and ListGroupMergeRequestsOptions write "+
+				"approved_by_usernames as the bare key once per username, which ee/lib/ee/api/merge_requests.rb, declaring an array, "+
+				"None or Any, refuses with a 400, at v19.7.0-ee",
+			"approved_by_usernames")...)
+	}
+	declared = append(declared, awaiting("DELETE /projects/:id/merge_requests/:merge_request_iid/context_commits",
+		"client-go's DeleteMergeRequestContextCommitsOptions writes commits as the bare key once per commit, of which "+
+			"lib/api/merge_requests.rb reads the last, at v19.7.0-ee",
+		"commits")...)
 	add("GET /projects/:id", categoryDeclaredNotApplied, reasonCustomAttributesGet, "custom_attributes")
 	add("GET /projects/:id/invited_groups", categoryDeclaredNotApplied, reasonCustomAttributesInvited, "custom_attributes")
 	return declared

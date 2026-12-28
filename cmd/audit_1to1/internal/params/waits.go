@@ -124,12 +124,24 @@ func routesThrough(uses map[string]*routeUse, method string) []string {
 
 // modeledBy returns every param the options of one client-go method can carry
 // on a request of verb. It reads that method alone: another method of the
-// same route may model a param this one does not.
+// same route may model a param this one does not. A list the query repeats
+// under its bare key is left out: GitLab reads the last item of one or refuses
+// it, so the option carries no such list and the handler sends it itself,
+// which the waits table of the sdk scope holds to the tag.
 func (s sources) modeledBy(method, verb string) map[string]bool {
 	own := &routeUse{sends: map[string]bool{}, types: map[string]bool{}}
 	declared := s.sdk.Methods[method]
+	encoders := sdkoptions.Encoders(declared.Constructors, verb)
 	for _, name := range declared.Options {
-		s.walk(own, name, sdkoptions.Encoders(declared.Constructors, verb))
+		s.walk(own, name, encoders)
+		if !slices.Contains(encoders, sdkoptions.EncoderQuery) {
+			continue
+		}
+		sdkoptions.Walk(s.sdk.Types, name, sdkoptions.EncoderQuery, func(found sdkoptions.Param) {
+			if found.Field.Repeated {
+				delete(own.sends, sdkoptions.Canonical(found.Param))
+			}
+		})
 	}
 	for _, field := range declared.UploadFields {
 		own.sends[field] = true

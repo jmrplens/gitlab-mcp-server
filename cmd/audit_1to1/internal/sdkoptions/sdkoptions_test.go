@@ -65,6 +65,7 @@ type UpdateRulesOptions struct {
 	Attributes         map[string]*Attr     ` + tick + `json:"attributes,omitempty"` + tick + `
 	Untagged           *string
 	Hidden             *string              ` + tick + `url:"hidden,omitempty" json:"-"` + tick + `
+	BodyOnly           []string             ` + tick + `url:"-" json:"body_only,omitempty"` + tick + `
 	unexported         *string              ` + tick + `json:"unexported"` + tick + `
 }
 
@@ -137,7 +138,8 @@ func (s *ProjectsService) UploadAvatar(pid any, opt *ForUserOptions, options ...
 // The cases are the ones that would silently unmake a check. A field tagged
 // omitzero is omitted by encoding/json exactly as one tagged omitempty is,
 // while go-querystring reads omitempty alone, and a bare slice it skips when
-// empty whatever its tag says. An embedded struct's fields are promoted, so
+// empty whatever its tag says. A list the query hides is not repeated in it
+// (BodyOnly). An embedded struct's fields are promoted, so
 // they are the enclosing struct's own as far as a request is concerned, and
 // an embed that is no struct of the package promotes nothing. A field
 // carrying a struct that is not an option struct (HookCustomHeader) is still
@@ -160,15 +162,16 @@ func TestRead_TheStructAMethodIsGiven_IsReadForBothEncoders(t *testing.T) {
 	want := []Field{
 		{GoName: "PackageNamePattern", JSON: tag("package_name_pattern", true), Query: tag("package_name_pattern", true)},
 		{GoName: "MinimumAccessLevel", JSON: tag("minimum_access_level", false), Query: tag("MinimumAccessLevel", true)},
-		{GoName: "AllowedToPush", JSON: tag("allowed_to_push", false), Query: tag("allowed_to_push", false), Nested: "GroupAccessLevel", Many: true},
+		{GoName: "AllowedToPush", JSON: tag("allowed_to_push", false), Query: tag("allowed_to_push", false), Nested: "GroupAccessLevel", Many: true, Repeated: true},
 		{GoName: "Position", JSON: tag("position", false), Query: tag("position", false), Nested: "PositionOptions"},
-		{GoName: "CustomHeaders", JSON: tag("custom_headers", false), Query: tag("custom_headers", false), Nested: "HookCustomHeader", Many: true},
-		{GoName: "Labels", JSON: tag("labels", true), Query: tag("labels", false), Many: true},
+		{GoName: "CustomHeaders", JSON: tag("custom_headers", false), Query: tag("custom_headers", false), Nested: "HookCustomHeader", Many: true, Repeated: true},
+		{GoName: "Labels", JSON: tag("labels", true), Query: tag("labels", false), Many: true, Repeated: true},
 		{GoName: "Created", JSON: tag("created", false), Query: tag("created", false)},
 		{GoName: "Access", JSON: tag("access", true), Query: tag("access", true)},
 		{GoName: "Attributes", JSON: tag("attributes", false), Query: tag("Attributes", true), Nested: "Attr"},
 		{GoName: "Untagged", JSON: tag("Untagged", true), Query: tag("Untagged", true)},
 		{GoName: "Hidden", JSON: Tag{Hidden: true}, Query: tag("hidden", false)},
+		{GoName: "BodyOnly", JSON: tag("body_only", false), Query: Tag{Hidden: true}, Many: true},
 	}
 	if !reflect.DeepEqual(rules.Fields, want) {
 		t.Errorf("fields =\n%+v\nwant\n%+v", rules.Fields, want)
@@ -424,6 +427,39 @@ func TestTagFor_EachSpelling_IsReadAsItsEncoderReadsIt(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tagFor(tt.tag, tt.encoder, "GoName"); got != tt.want {
 				t.Errorf("tagFor() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestRepeatsKey_EachWayAListIsWritten_IsToldApart verifies which lists
+// go-querystring writes as the bare key once per item: one with no tag or a
+// plain name is, and one whose name ends in [], whose options join or number
+// the items or that carries a del tag is not.
+func TestRepeatsKey_EachWayAListIsWritten_IsToldApart(t *testing.T) {
+	cases := []struct {
+		name, tag, key string
+		want           bool
+	}{
+		{name: "no tag", key: "GoName", want: true},
+		{name: "a plain name", tag: `url:"commits,omitempty"`, key: "commits", want: true},
+		{name: "an empty del", tag: `url:"commits" del:""`, key: "commits", want: true},
+		{name: "the suffix", tag: `url:"commits[],omitempty"`, key: "commits[]"},
+		{name: "a del tag", tag: `url:"commits,omitempty" del:","`, key: "commits"},
+		{name: "comma", tag: `url:"commits,omitempty,comma"`, key: "commits"},
+		{name: "space", tag: `url:"commits,space"`, key: "commits"},
+		{name: "semicolon", tag: `url:"commits,semicolon"`, key: "commits"},
+		{name: "brackets", tag: `url:"commits,brackets"`, key: "commits"},
+		{name: "numbered", tag: `url:"commits,numbered"`, key: "commits"},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			var literal *ast.BasicLit
+			if tt.tag != "" {
+				literal = &ast.BasicLit{Kind: token.STRING, Value: tick + tt.tag + tick}
+			}
+			if got := repeatsKey(literal, tt.key); got != tt.want {
+				t.Errorf("repeatsKey(%s) = %t, want %t", tt.tag, got, tt.want)
 			}
 		})
 	}

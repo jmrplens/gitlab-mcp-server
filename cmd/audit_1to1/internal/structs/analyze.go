@@ -148,6 +148,9 @@ const (
 	// user object inside it, so the author's own field set is read off the
 	// response GitLab sends.
 	docEpicsAuthor = "epics.md#list-all-group-epics (a live GET /api/v4/groups/gitlab-org/epics on 2026-09-07 answered with eight author keys; gl.EpicAuthor declares six and gl.BasicUser seven, neither of them locked or public_email)"
+	// notDeclaredUnderNot is the reason the issue lists offer no negated
+	// search, search scope or reaction.
+	notDeclaredUnderNot = "not offered: GitLab does not declare it under not (negatable_issue_filter_params, lib/api/issues.rb) and drops it"
 	// epicPhantomWidget is the reason every widget-backed work item option an
 	// Epic does not carry is absent from the epic inputs.
 	epicPhantomWidget = "an Epic carries no ITERATION or CRM_CONTACTS widget, so GitLab refuses the field; exposed on internal/tools/workitems, where the type is the caller's to choose"
@@ -1009,6 +1012,20 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"epics.ListInput.include_descendant_groups": "exposed as include_descendants (wired to opts.IncludeDescendantGroups)",
 	"epics.ListInput.labels":                    "exposed as label_name []string (wired to opts.Labels)",
 	"pipelines.ListMineInput.cursor":            "exposed as page_token, the next_page_token a page publishes: a next link is applied whole by toolutil.KeysetContinuation, its cursor included, and a bare cursor is wired to opts.Cursor",
+
+	// Modeled by client-go on a route that does not declare it.
+	"mergerequests.ListInput.non_archived":         "not offered: GET /projects/:id/merge_requests declares no non_archived (lib/api/merge_requests.rb declares it on the global and the group list alone), so GitLab drops the one ListProjectMergeRequestsOptions sends",
+	"issues.ListInput.not[in]":                     notDeclaredUnderNot,
+	"issues.ListInput.not[my_reaction_emoji]":      notDeclaredUnderNot,
+	"issues.ListGroupInput.not[search]":            notDeclaredUnderNot,
+	"issues.ListGroupInput.not[in]":                notDeclaredUnderNot,
+	"issues.ListGroupInput.not[my_reaction_emoji]": notDeclaredUnderNot,
+	"issues.ListAllInput.not[search]":              notDeclaredUnderNot,
+	"issues.ListAllInput.not[in]":                  notDeclaredUnderNot,
+	"issues.ListAllInput.not[my_reaction_emoji]":   notDeclaredUnderNot,
+
+	// Offered under its own name and sent beside the options.
+	"issuestatistics.statisticsFilters.assignee_username": "exposed as assignee_username and sent as assignee_username[], since client-go writes the list as the bare key once per name",
 
 	// Phantom widget inputs: gl.*WorkItemOptions is the options struct of every
 	// work item type, and an Epic carries neither the ITERATION nor the
