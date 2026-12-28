@@ -8507,6 +8507,66 @@ func TestMergeRequestListings_ApproverLiteralAmongNames_IsRefused(t *testing.T) 
 	}
 }
 
+// TestMergeRequestListings_MoreApproversThanGitLabReads_AreRefused holds six
+// different approvers, by username and by ID, to a refusal before any request.
+// GitLab keeps the first five and says nothing of the sixth, so the caller
+// would be answered merge requests that user did not approve.
+func TestMergeRequestListings_MoreApproversThanGitLabReads_AreRefused(t *testing.T) {
+	names := []string{"a", "b", "c", "d", "e", "f"}
+	ids := toolutil.ApproverIDsFilter{"1", "2", "3", "4", "5", "6"}
+	cases := []struct {
+		name, param string
+		call        func(*gitlabclient.Client) error
+	}{
+		{"project ids", "approved_by_ids", func(c *gitlabclient.Client) error {
+			_, err := List(context.Background(), c, ListInput{ProjectID: testProjectID, ApprovedByIDs: ids})
+			return err
+		}},
+		{"global ids", "approved_by_ids", func(c *gitlabclient.Client) error {
+			_, err := ListGlobal(context.Background(), c, ListGlobalInput{ApprovedByIDs: ids})
+			return err
+		}},
+		{"group ids", "approved_by_ids", func(c *gitlabclient.Client) error {
+			_, err := ListGroup(context.Background(), c, ListGroupInput{GroupID: "99", ApprovedByIDs: ids})
+			return err
+		}},
+	}
+	for _, listing := range mrListings {
+		cases = append(cases, struct {
+			name, param string
+			call        func(*gitlabclient.Client) error
+		}{listing.name + " usernames", "approved_by_usernames", func(c *gitlabclient.Client) error {
+			return listing.callApprovers(c, names)
+		}})
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.call(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)))
+			if err == nil {
+				t.Fatal("six approvers were accepted, want a refusal")
+			}
+			want := tc.param + ": GitLab reads 5 users at most and drops the others, and 6 were given"
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("refused with %q, want it to contain %q", err, want)
+			}
+		})
+	}
+}
+
+// TestList_FiveApproversAndARepeatedOne_AreSent holds the limit to different
+// users, as GitLab counts them after it drops the repeated ones.
+func TestList_FiveApproversAndARepeatedOne_AreSent(t *testing.T) {
+	var q url.Values
+	client := testutil.NewTestClient(t, captureQueryHandler(t, http.MethodGet, pathMRs, &q))
+	names := []string{"a", "b", "c", "d", "e", "a"}
+	if _, err := List(context.Background(), client, ListInput{ProjectID: testProjectID, ApprovedByUsernames: names}); err != nil {
+		t.Fatalf("List() unexpected error: %v", err)
+	}
+	if got := q["approved_by_usernames[]"]; !slices.Equal(got, names) {
+		t.Errorf("approved_by_usernames[] = %v, want %v", got, names)
+	}
+}
+
 // TestList_IIDs_ReachTheQuery holds the iids filter, which only the project
 // listing offers, to the repeated iids[] keys GitLab reads.
 func TestList_IIDs_ReachTheQuery(t *testing.T) {

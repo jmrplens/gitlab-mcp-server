@@ -149,8 +149,8 @@ type ListInput struct {
 	AssigneeID             toolutil.StringOrInt       `json:"assignee_id,omitempty"         jsonschema:"Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is"`
 	ReviewerID             toolutil.StringOrInt       `json:"reviewer_id,omitempty"         jsonschema:"Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one"`
 	ApproverIDs            toolutil.ApproverIDsFilter `json:"approver_ids,omitempty"        tier:"premium" jsonschema:"Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of \"Any\" (has approvers) or \"None\" (has none)"`
-	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)"`
-	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids"`
+	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). A Community Edition instance ignores this filter"`
+	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter"`
 	WithLabelsDetails      *bool                      `json:"with_labels_details,omitempty"        jsonschema:"Include full label details (color, description) in the response"`
 	WithMergeStatusRecheck *bool                      `json:"with_merge_status_recheck,omitempty"  jsonschema:"Asynchronously recalculate each MR's merge_status before returning"`
 	Draft                  *bool                      `json:"draft,omitempty"         jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
@@ -364,6 +364,9 @@ func applyMergeRequestListFilters(input mergeRequestListFilters, target mergeReq
 	if err := setApproverIDs(input.ApproverIDs, target.approverIDs); err != nil {
 		return fmt.Errorf("approver_ids: %w", err)
 	}
+	if err := refuseMoreApprovers(input.ApprovedByIDs); err != nil {
+		return fmt.Errorf("approved_by_ids: %w", err)
+	}
 	if err := setApproverIDs(input.ApprovedByIDs, target.approvedByIDs); err != nil {
 		return fmt.Errorf("approved_by_ids: %w", err)
 	}
@@ -470,6 +473,9 @@ func setApproverIDs(value toolutil.ApproverIDsFilter, setter func(*gl.ApproverID
 //
 // None or Any beside a name is refused: GitLab reads either one anywhere in
 // the list as the whole filter and drops the names.
+//
+// More than [maxApprovedBy] names are refused too: GitLab reads the first
+// five and says nothing of the others.
 func approvedByUsernames(usernames []string) (any, error) {
 	for _, username := range usernames {
 		var literal string
@@ -486,7 +492,29 @@ func approvedByUsernames(usernames []string) (any, error) {
 		}
 		return literal, nil
 	}
+	if err := refuseMoreApprovers(usernames); err != nil {
+		return nil, fmt.Errorf("approved_by_usernames: %w", err)
+	}
 	return usernames, nil
+}
+
+// maxApprovedBy is how many different users GitLab reads from
+// approved_by_ids and approved_by_usernames (MAX_FILTER_ELEMENTS in
+// app/finders/merge_requests/by_approvals_finder.rb).
+const maxApprovedBy = 5
+
+// refuseMoreApprovers refuses a list of approvers GitLab would cut: it keeps
+// the first five and lists what those approved, so the caller would be
+// answered merge requests that the others did not approve.
+func refuseMoreApprovers[T ~string](approvers []T) error {
+	distinct := map[T]bool{}
+	for _, approver := range approvers {
+		distinct[approver] = true
+	}
+	if len(distinct) > maxApprovedBy {
+		return fmt.Errorf("GitLab reads %d users at most and drops the others, and %d were given", maxApprovedBy, len(distinct))
+	}
+	return nil
 }
 
 func setInt64(value int64, setter func(int64)) {
@@ -1525,8 +1553,8 @@ type ListGlobalInput struct {
 	AssigneeID             toolutil.StringOrInt       `json:"assignee_id,omitempty"         jsonschema:"Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is"`
 	ReviewerID             toolutil.StringOrInt       `json:"reviewer_id,omitempty"         jsonschema:"Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one"`
 	ApproverIDs            toolutil.ApproverIDsFilter `json:"approver_ids,omitempty"        tier:"premium" jsonschema:"Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of \"Any\" (has approvers) or \"None\" (has none)"`
-	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)"`
-	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids"`
+	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). A Community Edition instance ignores this filter"`
+	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter"`
 	WithLabelsDetails      *bool                      `json:"with_labels_details,omitempty"       jsonschema:"Include full label details (color, description) in the response"`
 	WithMergeStatusRecheck *bool                      `json:"with_merge_status_recheck,omitempty" jsonschema:"Asynchronously recalculate each MR's merge_status before returning"`
 	Draft                  *bool                      `json:"draft,omitempty"           jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
@@ -1792,8 +1820,8 @@ type ListGroupInput struct {
 	AssigneeID             toolutil.StringOrInt       `json:"assignee_id,omitempty"         jsonschema:"Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is"`
 	ReviewerID             toolutil.StringOrInt       `json:"reviewer_id,omitempty"         jsonschema:"Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one"`
 	ApproverIDs            toolutil.ApproverIDsFilter `json:"approver_ids,omitempty"        tier:"premium" jsonschema:"Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of \"Any\" (has approvers) or \"None\" (has none)"`
-	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)"`
-	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids"`
+	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). A Community Edition instance ignores this filter"`
+	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter"`
 	WithLabelsDetails      *bool                      `json:"with_labels_details,omitempty"       jsonschema:"Include full label details (color, description) in the response"`
 	WithMergeStatusRecheck *bool                      `json:"with_merge_status_recheck,omitempty" jsonschema:"Asynchronously recalculate each MR's merge_status before returning"`
 	Draft                  *bool                      `json:"draft,omitempty"             jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
