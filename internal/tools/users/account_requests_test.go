@@ -26,6 +26,9 @@ var accountHelpers = map[string]func(context.Context, *gitlabclient.Client, stri
 	"post": func(ctx context.Context, c *gitlabclient.Client, path string, body, out any) (any, error) {
 		return accountPost(ctx, c, path, body, out)
 	},
+	"post as": func(ctx context.Context, c *gitlabclient.Client, path string, body, out any) (any, error) {
+		return accountPostAs(ctx, c, path, vscodeUpdateContentType, body, out)
+	},
 	"put": func(ctx context.Context, c *gitlabclient.Client, path string, body, out any) (any, error) {
 		return accountPut(ctx, c, path, body, out)
 	},
@@ -54,11 +57,12 @@ func TestAccountHelpers_UnescapablePath_SendsNothing(t *testing.T) {
 // method, so the requests the recording mock writes down are ones the
 // documentation comparison of R-PATH can answer.
 var accountHelperRoutes = map[string]string{
-	"get":    "user/preferences",
-	"post":   "user/support_pin",
-	"put":    "user/preferences",
-	"patch":  "user/status",
-	"delete": "user/push_subscriptions",
+	"get":     "user/preferences",
+	"post":    "user/support_pin",
+	"post as": "vscode/settings_sync/v1/resource/settings",
+	"put":     "user/preferences",
+	"patch":   "user/status",
+	"delete":  "user/push_subscriptions",
 }
 
 // TestAccountHelpers_UndecodableAnswer_IsAnError verifies an answer that does

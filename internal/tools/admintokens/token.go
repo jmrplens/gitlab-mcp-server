@@ -98,10 +98,10 @@ func Revoke(ctx context.Context, client *gitlabclient.Client, input TokenInput) 
 		return err
 	}
 	req, err := client.GL().NewRequest(http.MethodDelete, tokenPath, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
-	if err != nil {
-		return toolutil.WrapErr(opRevoke, err)
+	if err == nil {
+		err = setJSONBody(req, tokenBody(input))
 	}
-	if err = setJSONBody(req, tokenBody(input)); err != nil {
+	if err != nil {
 		return toolutil.WrapErr(opRevoke, err)
 	}
 	if _, err = client.GL().Do(req, nil); err != nil {
@@ -128,11 +128,8 @@ func setJSONBody(req *retryablehttp.Request, body any) error {
 	if err != nil {
 		return err
 	}
-	if setErr := req.SetBody(encoded); setErr != nil {
-		return setErr
-	}
 	req.Header.Set("Content-Type", "application/json")
-	return nil
+	return req.SetBody(encoded)
 }
 
 // refusal wraps what GitLab refused a request with, adding the way out its

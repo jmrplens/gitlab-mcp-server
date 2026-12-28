@@ -96,11 +96,8 @@ func setJSONBody(req *retryablehttp.Request, body any) error {
 	if err != nil {
 		return err
 	}
-	if setErr := req.SetBody(encoded); setErr != nil {
-		return setErr
-	}
 	req.Header.Set("Content-Type", "application/json")
-	return nil
+	return req.SetBody(encoded)
 }
 
 // doAccount sends req and decodes the answer into out. An answer with no
