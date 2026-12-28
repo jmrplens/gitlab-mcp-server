@@ -28,7 +28,7 @@ Plus paid actions that join 7 base meta-tools; each action listed is served from
 - `gitlab_group` → epics with their issues, notes, discussions, links, boards and label events; wikis; protected branches and environments; webhooks (hook_*); push rules; LDAP and SAML links and SAML users; provisioned users; billable members; SSH certificates; the analytics counts; the milestone burndown; creating and deleting a group board (Premium); security_settings_update (Ultimate); the credentials inventory (credential_*), Ultimate on GitLab.com only and withheld from a self-managed instance whatever its tier. Group releases and service accounts are Free, and group iterations are served by `gitlab_issue`
 - `gitlab_issue` → project and group iterations (iteration_list_project, iteration_list_group) and the iteration and weight resource events (Premium)
 - `gitlab_merge_request` → approval rules, approval state and the project and group approval settings, and merge request dependencies (Premium)
-- `gitlab_environment` → protected environments, protected_* (Premium)
+- `gitlab_environment` → protected environments, protected_*, and deployment_approve_or_reject (Premium)
 - `gitlab_storage_move` → group repository storage moves, the *_group actions (Premium); project and snippet moves are Free
 - `gitlab_runner` → runner controllers with their scopes and tokens, controller_* (Ultimate)
 

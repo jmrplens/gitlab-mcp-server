@@ -1071,7 +1071,10 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1156 = 1151 + ci_catalog.bundled_component_list,
+	// dynamic catalog actions. 1155 = 1156 −1
+	// environment.deployment_approve_or_reject, which only the Enterprise
+	// Edition mounts and a Premium license opens. 1156 = 1151 +
+	// ci_catalog.bundled_component_list,
 	// ci_catalog.bundled_component_get, ci_catalog.bundled_version_get,
 	// admin.offline_export_cancel and admin.offline_import_list (Free, GitLab
 	// 19.7). The 1151 = 1150 + issue.work_item_convert (Free). The
@@ -1187,7 +1190,7 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1156
+	expectedBaseDynamicCatalogActions = 1155
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
 	// 1686 = 1673 + audit_event.kind_catalog_list (Premium) and the twelve
 	// audit_event.stream_* actions over the event and namespace filters of a

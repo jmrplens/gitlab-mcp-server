@@ -184,12 +184,12 @@ type ScoringExplanation struct {
 //
 // The matched value it quotes is catalog text, but not always an identifier:
 // on the schema-description branch it is a whole property description reduced
-// to its words, and those are ordinary English. Two in the served catalog
-// carry the characters at issue today, "Order by: id | name | username" and
-// "(GitLab < 14 only)". This used to fold the pipe and the newline through a
-// local helper and leave the angle bracket alone, which is half of the rule
-// the shared escaper is, and a package-local half of a rule is how the next
-// reader learns the wrong one.
+// to its words, and those are ordinary English. One in the served catalog
+// carries a character at issue today, "Order by: id | name | username", and
+// another used to carry an angle bracket. This used to fold the pipe and the
+// newline through a local helper and leave the angle bracket alone, which is
+// half of the rule the shared escaper is, and a package-local half of a rule
+// is how the next reader learns the wrong one.
 func explanationSummary(explanation *ScoringExplanation) string {
 	if explanation == nil || len(explanation.Reasons) == 0 {
 		return "-"

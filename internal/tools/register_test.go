@@ -462,6 +462,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
+		// 1151 = 1152 −1 environment.deployment_approve_or_reject, which only
+		// the Enterprise Edition mounts and a Premium license opens.
 		// 1152 = 1147 + the five actions of GitLab 19.7
 		// expectedBaseDynamicCatalogActions names. The 1147 =
 		// 1146 + issue.work_item_convert (Free). The 1146 = 1145 +
@@ -505,7 +507,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1152
+		const expectedTools = 1151
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
