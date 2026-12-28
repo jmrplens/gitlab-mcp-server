@@ -19,6 +19,9 @@ const (
 	actionInviteUpdateGroup   = "access.invite_update_group"
 	actionInviteDeleteProject = "access.invite_delete_project"
 	actionInviteDeleteGroup   = "access.invite_delete_group"
+
+	actionMembersProject = "project.members"
+	actionMembersGroup   = "group.members"
 )
 
 // ActionSpecs returns canonical specs for project and group invitation actions.
