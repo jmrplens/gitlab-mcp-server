@@ -5,7 +5,6 @@ package deploymentmergerequests
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -29,54 +28,57 @@ import (
 // inverted into skip_merge_status_recheck there. Here MergeRequestBasic is
 // given none of them, so it renders label titles and rechecks the merge
 // status on every call, and MergeRequestsFinder reads none of the three.
+//
+// Four more are left out because this route does not declare them, so Grape
+// drops them and the list comes back unfiltered. approver_ids, approved_by_ids
+// and approved_by_usernames come from optional_merge_requests_search_params in
+// ee/lib/ee/api/merge_requests.rb, and non_archived from the group and project
+// lists of lib/api/merge_requests.rb. merge_requests_base_params, all this
+// route takes, holds none of them.
 type ListInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id"    jsonschema:"Project ID or URL-encoded path,required"`
 	DeploymentID int64                `json:"deployment_id" jsonschema:"Deployment ID,required"`
 
-	State               string                     `json:"state,omitempty"           jsonschema:"Filter by state: opened, closed, locked, merged, or all (default all)"`
-	OrderBy             string                     `json:"order_by,omitempty"        jsonschema:"Order by: created_at, updated_at, merged_at, label_priority, priority, milestone_due, popularity, or title (default created_at)"`
-	Sort                string                     `json:"sort,omitempty"            jsonschema:"Sort order: asc or desc"`
-	ApprovedByIDs       toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty" jsonschema:"Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)"`
-	ApprovedByUsernames []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames"`
-	ApproverIDs         toolutil.ApproverIDsFilter `json:"approver_ids,omitempty"    jsonschema:"Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of \"Any\" (has approvers) or \"None\" (has none)"`
-	AssigneeID          toolutil.StringOrInt       `json:"assignee_id,omitempty"     jsonschema:"Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is"`
-	AuthorID            int64                      `json:"author_id,omitempty"       jsonschema:"Filter by author user ID"`
-	AuthorUsername      string                     `json:"author_username,omitempty" jsonschema:"Filter by author username"`
-	NotAuthorUsername   string                     `json:"not_author_username,omitempty" jsonschema:"Exclude MRs authored by this username"`
-	ReviewerID          toolutil.StringOrInt       `json:"reviewer_id,omitempty"         jsonschema:"Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one"`
-	ReviewerUsername    string                     `json:"reviewer_username,omitempty"   jsonschema:"Filter by reviewer username"`
-	Labels              []string                   `json:"labels,omitempty"          jsonschema:"Label names to filter by"`
-	NotLabels           []string                   `json:"not_labels,omitempty"      jsonschema:"Label names to exclude"`
-	Milestone           string                     `json:"milestone,omitempty"       jsonschema:"Milestone title to filter by"`
-	Scope               string                     `json:"scope,omitempty"           jsonschema:"Filter by scope: created_by_me, assigned_to_me, reviews_for_me, or all"`
-	Search              string                     `json:"search,omitempty"          jsonschema:"Search in title and description"`
-	SourceBranch        string                     `json:"source_branch,omitempty"   jsonschema:"Filter by source branch name"`
-	SourceProjectID     int64                      `json:"source_project_id,omitempty" jsonschema:"Filter by the ID of the project the MR's source branch is in, a fork's ID for the MRs opened from it"`
-	TargetBranch        string                     `json:"target_branch,omitempty"   jsonschema:"Filter by target branch name"`
-	MyReactionEmoji     string                     `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)"`
-	WIP                 string                     `json:"wip,omitempty"                 jsonschema:"Filter by draft/WIP status: 'yes' for draft MRs, 'no' for non-draft"`
-	CreatedAfter        string                     `json:"created_after,omitempty"   jsonschema:"Return MRs created after date (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
-	CreatedBefore       string                     `json:"created_before,omitempty"  jsonschema:"Return MRs created before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
-	UpdatedAfter        string                     `json:"updated_after,omitempty"   jsonschema:"Return MRs updated after date (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
-	UpdatedBefore       string                     `json:"updated_before,omitempty"  jsonschema:"Return MRs updated before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
-	Draft               *bool                      `json:"draft,omitempty"           jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
-	NonArchived         *bool                      `json:"non_archived,omitempty"    jsonschema:"Return merge requests from non-archived projects only. Default is true"`
-	In                  string                     `json:"in,omitempty"              jsonschema:"Fields the search parameter matches. Accepts title, description, or both joined with a comma. Default is title,description"`
-	Environment         string                     `json:"environment,omitempty"     jsonschema:"Filter by MRs deployed to this environment name"`
-	DeployedAfter       string                     `json:"deployed_after,omitempty"  jsonschema:"Return MRs deployed after date (ISO 8601)"`
-	DeployedBefore      string                     `json:"deployed_before,omitempty" jsonschema:"Return MRs deployed before date (ISO 8601)"`
-	AssigneeUsername    []string                   `json:"assignee_username,omitempty"     jsonschema:"Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id"`
-	MergeUserID         int64                      `json:"merge_user_id,omitempty"         jsonschema:"Filter by the user ID of who merged the MR. Cannot be combined with merge_user_username"`
-	MergeUserUsername   string                     `json:"merge_user_username,omitempty"   jsonschema:"Filter by the username of who merged the MR. Cannot be combined with merge_user_id"`
-	MergedAfter         string                     `json:"merged_after,omitempty"          jsonschema:"Return MRs merged on or after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
-	MergedBefore        string                     `json:"merged_before,omitempty"         jsonschema:"Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
-	NotAssigneeID       int64                      `json:"not_assignee_id,omitempty"       jsonschema:"Exclude MRs assigned to this user ID"`
-	NotAssigneeUsername []string                   `json:"not_assignee_username,omitempty" jsonschema:"Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)"`
-	NotAuthorID         int64                      `json:"not_author_id,omitempty"         jsonschema:"Exclude MRs authored by this user ID"`
-	NotMilestone        string                     `json:"not_milestone,omitempty"         jsonschema:"Exclude MRs in this milestone (its title)"`
-	NotMyReactionEmoji  string                     `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude MRs the caller reacted to with this emoji (e.g. thumbsup)"`
-	NotReviewerID       int64                      `json:"not_reviewer_id,omitempty"       jsonschema:"Exclude MRs with this user ID as a reviewer"`
-	NotReviewerUsername string                     `json:"not_reviewer_username,omitempty" jsonschema:"Exclude MRs with this username as a reviewer"`
+	State               string               `json:"state,omitempty"           jsonschema:"Filter by state: opened, closed, locked, merged, or all (default all)"`
+	OrderBy             string               `json:"order_by,omitempty"        jsonschema:"Order by: created_at, updated_at, merged_at, label_priority, priority, milestone_due, popularity, or title (default created_at)"`
+	Sort                string               `json:"sort,omitempty"            jsonschema:"Sort order: asc or desc"`
+	AssigneeID          toolutil.StringOrInt `json:"assignee_id,omitempty"     jsonschema:"Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is"`
+	AuthorID            int64                `json:"author_id,omitempty"       jsonschema:"Filter by author user ID"`
+	AuthorUsername      string               `json:"author_username,omitempty" jsonschema:"Filter by author username"`
+	NotAuthorUsername   string               `json:"not_author_username,omitempty" jsonschema:"Exclude MRs authored by this username"`
+	ReviewerID          toolutil.StringOrInt `json:"reviewer_id,omitempty"         jsonschema:"Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one"`
+	ReviewerUsername    string               `json:"reviewer_username,omitempty"   jsonschema:"Filter by reviewer username"`
+	Labels              []string             `json:"labels,omitempty"          jsonschema:"Label names to filter by"`
+	NotLabels           []string             `json:"not_labels,omitempty"      jsonschema:"Label names to exclude"`
+	Milestone           string               `json:"milestone,omitempty"       jsonschema:"Milestone title to filter by"`
+	Scope               string               `json:"scope,omitempty"           jsonschema:"Filter by scope: created_by_me, assigned_to_me, reviews_for_me, or all"`
+	Search              string               `json:"search,omitempty"          jsonschema:"Search in title and description"`
+	SourceBranch        string               `json:"source_branch,omitempty"   jsonschema:"Filter by source branch name"`
+	SourceProjectID     int64                `json:"source_project_id,omitempty" jsonschema:"Filter by the ID of the project the MR's source branch is in, a fork's ID for the MRs opened from it"`
+	TargetBranch        string               `json:"target_branch,omitempty"   jsonschema:"Filter by target branch name"`
+	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)"`
+	WIP                 string               `json:"wip,omitempty"                 jsonschema:"Filter by draft/WIP status: 'yes' for draft MRs, 'no' for non-draft"`
+	CreatedAfter        string               `json:"created_after,omitempty"   jsonschema:"Return MRs created after date (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
+	CreatedBefore       string               `json:"created_before,omitempty"  jsonschema:"Return MRs created before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
+	UpdatedAfter        string               `json:"updated_after,omitempty"   jsonschema:"Return MRs updated after date (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
+	UpdatedBefore       string               `json:"updated_before,omitempty"  jsonschema:"Return MRs updated before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
+	Draft               *bool                `json:"draft,omitempty"           jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
+	In                  string               `json:"in,omitempty"              jsonschema:"Fields the search parameter matches. Accepts title, description, or both joined with a comma. Default is title,description"`
+	Environment         string               `json:"environment,omitempty"     jsonschema:"Filter by MRs deployed to this environment name"`
+	DeployedAfter       string               `json:"deployed_after,omitempty"  jsonschema:"Return MRs deployed after date (ISO 8601)"`
+	DeployedBefore      string               `json:"deployed_before,omitempty" jsonschema:"Return MRs deployed before date (ISO 8601)"`
+	AssigneeUsername    []string             `json:"assignee_username,omitempty"     jsonschema:"Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id"`
+	MergeUserID         int64                `json:"merge_user_id,omitempty"         jsonschema:"Filter by the user ID of who merged the MR. Cannot be combined with merge_user_username"`
+	MergeUserUsername   string               `json:"merge_user_username,omitempty"   jsonschema:"Filter by the username of who merged the MR. Cannot be combined with merge_user_id"`
+	MergedAfter         string               `json:"merged_after,omitempty"          jsonschema:"Return MRs merged on or after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
+	MergedBefore        string               `json:"merged_before,omitempty"         jsonschema:"Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
+	NotAssigneeID       int64                `json:"not_assignee_id,omitempty"       jsonschema:"Exclude MRs assigned to this user ID"`
+	NotAssigneeUsername []string             `json:"not_assignee_username,omitempty" jsonschema:"Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)"`
+	NotAuthorID         int64                `json:"not_author_id,omitempty"         jsonschema:"Exclude MRs authored by this user ID"`
+	NotMilestone        string               `json:"not_milestone,omitempty"         jsonschema:"Exclude MRs in this milestone (its title)"`
+	NotMyReactionEmoji  string               `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude MRs the caller reacted to with this emoji (e.g. thumbsup)"`
+	NotReviewerID       int64                `json:"not_reviewer_id,omitempty"       jsonschema:"Exclude MRs with this user ID as a reviewer"`
+	NotReviewerUsername string               `json:"not_reviewer_username,omitempty" jsonschema:"Exclude MRs with this username as a reviewer"`
 
 	toolutil.PaginationInput
 }
@@ -136,14 +138,14 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 // buildListOptions maps ListInput onto the shared gl.ListMergeRequestsOptions,
 // setting only the filters the caller supplied. Interface-typed ID filters are
-// wrapped via the SDK constructors (gl.AssigneeID, gl.ApproverIDs); date filters
+// wrapped via the SDK constructors (gl.AssigneeID, gl.ReviewerID); date filters
 // are parsed with toolutil.ParseTimeInputs, which refuses one it cannot read;
 // offset pagination is applied via toolutil.ApplyListOptions.
 func buildListOptions(input ListInput) (*gl.ListMergeRequestsOptions, error) {
 	opts := &gl.ListMergeRequestsOptions{}
 
 	applyStringFilters(input, opts)
-	applyLabelAndBoolFilters(input, opts)
+	applyLabelAndDraftFilters(input, opts)
 	if err := applyIDFilters(input, opts); err != nil {
 		return nil, err
 	}
@@ -191,11 +193,10 @@ func applyStringFilters(input ListInput, opts *gl.ListMergeRequestsOptions) {
 	}
 }
 
-// applyLabelAndBoolFilters sets the label-name and assignee username list
-// filters and the two boolean toggles (draft and non-archived), each of which
-// is left unset when the caller supplied no value, so GitLab applies its own
-// default rather than ours.
-func applyLabelAndBoolFilters(input ListInput, opts *gl.ListMergeRequestsOptions) {
+// applyLabelAndDraftFilters sets the label-name and assignee username list
+// filters and the draft toggle, each of which is left unset when the caller
+// supplied no value, so GitLab applies its own default rather than ours.
+func applyLabelAndDraftFilters(input ListInput, opts *gl.ListMergeRequestsOptions) {
 	if labels := labelOptions(input.Labels); labels != nil {
 		opts.Labels = labels
 	}
@@ -211,35 +212,17 @@ func applyLabelAndBoolFilters(input ListInput, opts *gl.ListMergeRequestsOptions
 	if input.Draft != nil {
 		opts.Draft = input.Draft
 	}
-	if input.NonArchived != nil {
-		opts.NonArchived = input.NonArchived
-	}
 }
 
-// applyIDFilters sets the user-ID filters: the assignee and reviewer through
+// applyIDFilters sets the user-ID filters, the assignee and reviewer through
 // toolutil.AssigneeFilter and toolutil.ReviewerFilter, which take a user ID,
-// None or Any and refuse 0, and the approver filters through the SDK's
-// gl.ApproverIDs.
+// None or Any and refuse 0.
 func applyIDFilters(input ListInput, opts *gl.ListMergeRequestsOptions) error {
 	if input.AuthorID != 0 {
 		opts.AuthorID = new(input.AuthorID)
 	}
 	if err := applyUserIDFilters(input, opts); err != nil {
 		return err
-	}
-	// An empty approver filter converts to nil, which leaves the option unset.
-	approvers, err := input.ApproverIDs.ApproverIDsValue()
-	if err != nil {
-		return fmt.Errorf("approver_ids: %w", err)
-	}
-	opts.ApproverIDs = approvers
-	approvedBy, err := input.ApprovedByIDs.ApproverIDsValue()
-	if err != nil {
-		return fmt.Errorf("approved_by_ids: %w", err)
-	}
-	opts.ApprovedByIDs = approvedBy
-	if len(input.ApprovedByUsernames) > 0 {
-		opts.ApprovedByUsernames = &input.ApprovedByUsernames
 	}
 	applyMergeAndNegatedIDFilters(input, opts)
 	return nil

@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -414,17 +413,6 @@ func TestList_MergeRequestFilters(t *testing.T) {
 				}
 			})
 		}
-		if got := q.Get("approver_ids[]"); got != "11" {
-			t.Errorf("approver_ids[] = %q, want 11", got)
-		}
-		if got := q.Get("approved_by_ids[]"); got != "13" {
-			t.Errorf("approved_by_ids[] = %q, want 13", got)
-		}
-		// The SDK encodes *[]string as repeated plain keys, unlike
-		// ApproverIDsValue which appends the [] suffix itself.
-		if got := q["approved_by_usernames"]; !slices.Equal(got, []string{"alice", "bob"}) {
-			t.Errorf("approved_by_usernames = %v, want [alice bob]", got)
-		}
 		if got := q.Get("created_after"); !strings.HasPrefix(got, "2025-01-01") {
 			t.Errorf("created_after = %q, want 2025-01-01 prefix", got)
 		}
@@ -436,18 +424,15 @@ func TestList_MergeRequestFilters(t *testing.T) {
 
 	draft := true
 	_, err := List(context.Background(), client, ListInput{
-		ProjectID:           "1",
-		DeploymentID:        2,
-		ApprovedByIDs:       toolutil.ApproverIDsFilter{"13"},
-		ApprovedByUsernames: []string{"alice", "bob"},
-		ApproverIDs:         toolutil.ApproverIDsFilter{"11"},
-		AssigneeID:          "9",
-		AuthorID:            7,
-		AuthorUsername:      "alice",
-		CreatedAfter:        "2025-01-01T00:00:00Z",
-		CreatedBefore:       "2025-12-31T23:59:59Z",
-		Draft:               &draft,
-		In:                  "title",
+		ProjectID:      "1",
+		DeploymentID:   2,
+		AssigneeID:     "9",
+		AuthorID:       7,
+		AuthorUsername: "alice",
+		CreatedAfter:   "2025-01-01T00:00:00Z",
+		CreatedBefore:  "2025-12-31T23:59:59Z",
+		Draft:          &draft,
+		In:             "title",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
@@ -456,11 +441,10 @@ func TestList_MergeRequestFilters(t *testing.T) {
 
 // TestList_AdditionalMergeRequestFilters verifies the merge-request filters added
 // for 1:1 parity with gl.ListMergeRequestsOptions (labels, not_labels, milestone,
-// scope, search, branch, reviewer, reaction, wip, non-archived, and
-// updated-date bounds) are each forwarded to the GitLab API query string under
-// their canonical parameter names, and that the three options this route
-// declares and never reads (view, with_labels_details and
-// with_merge_status_recheck) are not sent.
+// scope, search, branch, reviewer, reaction, wip, and updated-date bounds) are
+// each forwarded to the GitLab API query string under their canonical parameter
+// names, and that the three options this route declares and never reads (view,
+// with_labels_details and with_merge_status_recheck) are not sent.
 func TestList_AdditionalMergeRequestFilters(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -478,7 +462,6 @@ func TestList_AdditionalMergeRequestFilters(t *testing.T) {
 			"wip":                       "no",
 			"labels":                    "bug,urgent",
 			"not[labels]":               "wontfix",
-			"non_archived":              "true",
 			"view":                      "",
 			"with_labels_details":       "",
 			"with_merge_status_recheck": "",
@@ -499,7 +482,6 @@ func TestList_AdditionalMergeRequestFilters(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `[]`)
 	}))
 
-	nonArchived := true
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID:         "1",
 		DeploymentID:      2,
@@ -516,7 +498,6 @@ func TestList_AdditionalMergeRequestFilters(t *testing.T) {
 		WIP:               "no",
 		Labels:            []string{"bug", "urgent"},
 		NotLabels:         []string{"wontfix"},
-		NonArchived:       &nonArchived,
 		UpdatedAfter:      "2025-02-01T00:00:00Z",
 		UpdatedBefore:     "2025-11-30T23:59:59Z",
 	})
@@ -526,10 +507,10 @@ func TestList_AdditionalMergeRequestFilters(t *testing.T) {
 }
 
 // TestBuildListOptions_AnEmptyUsernameFilterLeavesTheOptionUnset verifies an
-// input naming no approver, assignee or negated assignee username leaves each
-// option nil rather than pointing it at the empty list. Both encode to the same
-// query today, so the options themselves are what can tell a filter the caller
-// gave from one the handler invented.
+// input naming no assignee or negated assignee username leaves each option nil
+// rather than pointing it at the empty list. Both encode to the same query
+// today, so the options themselves are what can tell a filter the caller gave
+// from one the handler invented.
 func TestBuildListOptions_AnEmptyUsernameFilterLeavesTheOptionUnset(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
@@ -541,13 +522,12 @@ func TestBuildListOptions_AnEmptyUsernameFilterLeavesTheOptionUnset(t *testing.T
 		t.Run(tc.name, func(t *testing.T) {
 			opts, err := buildListOptions(ListInput{
 				ProjectID: "1", DeploymentID: 2,
-				ApprovedByUsernames: tc.usernames, AssigneeUsername: tc.usernames, NotAssigneeUsername: tc.usernames,
+				AssigneeUsername: tc.usernames, NotAssigneeUsername: tc.usernames,
 			})
 			if err != nil {
 				t.Fatalf(fmtUnexpErr, err)
 			}
 			for name, option := range map[string]*[]string{
-				"ApprovedByUsernames": opts.ApprovedByUsernames,
 				"AssigneeUsername":    opts.AssigneeUsername,
 				"NotAssigneeUsername": opts.NotAssigneeUsername,
 			} {
@@ -559,43 +539,30 @@ func TestBuildListOptions_AnEmptyUsernameFilterLeavesTheOptionUnset(t *testing.T
 	}
 }
 
-// TestList_EveryBoolFilter_ReachesItsOwnQueryKey drives one of the two *bool
-// filters at a time and holds the query to that filter's key alone, the other
-// absent. A filter written onto its sibling's option leaves its own key unsent
-// once it is the only one driven. Each is driven false as well, since an
-// assignment replaced by a literal true would otherwise pass.
-func TestList_EveryBoolFilter_ReachesItsOwnQueryKey(t *testing.T) {
-	filters := []struct {
-		key string
-		set func(*ListInput, *bool)
+// TestList_Draft_IsSentAsGivenOrLeftOut drives the draft filter true, false and
+// left out: false asks for the merge requests that are ready, so it has to
+// reach GitLab as false rather than be dropped as a zero.
+func TestList_Draft_IsSentAsGivenOrLeftOut(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		draft *bool
+		want  []string
 	}{
-		{"draft", func(in *ListInput, v *bool) { in.Draft = v }},
-		{"non_archived", func(in *ListInput, v *bool) { in.NonArchived = v }},
-	}
-	for _, filter := range filters {
-		for _, value := range []bool{true, false} {
-			t.Run(filter.key+"="+strconv.FormatBool(value), func(t *testing.T) {
-				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					q := r.URL.Query()
-					for _, other := range filters {
-						want := ""
-						if other.key == filter.key {
-							want = strconv.FormatBool(value)
-						}
-						if got := q.Get(other.key); got != want {
-							t.Errorf("query %s = %q, want %q", other.key, got, want)
-						}
-					}
-					testutil.RespondJSON(w, http.StatusOK, `[]`)
-				}))
-
-				input := ListInput{ProjectID: "1", DeploymentID: 2}
-				filter.set(&input, &value)
-				if _, err := List(context.Background(), client, input); err != nil {
-					t.Fatalf(fmtUnexpErr, err)
+		{name: "true", draft: new(true), want: []string{"true"}},
+		{name: "false", draft: new(false), want: []string{"false"}},
+		{name: "left out", draft: nil, want: nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if got := r.URL.Query()["draft"]; !slices.Equal(got, tc.want) {
+					t.Errorf("query draft = %q, want %q", got, tc.want)
 				}
-			})
-		}
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if _, err := List(context.Background(), client, ListInput{ProjectID: "1", DeploymentID: 2, Draft: tc.draft}); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+		})
 	}
 }
 
@@ -961,48 +928,6 @@ func deploymentMRSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[stri
 	return byTool
 }
 
-// TestList_ApproverFilterInvalid_ReturnsError verifies that a malformed
-// approver filter is rejected before any request reaches GitLab, and that the
-// error names the field the caller got wrong.
-//
-// Both approver filters accept either a list of user IDs or exactly one of
-// the "Any"/"None" literals, never a mix. Forwarding the mix would not fail
-// loudly — GitLab drops a filter it cannot parse — so the caller would get a
-// confidently unfiltered list back and no indication that the filter they
-// asked for was never applied.
-func TestList_ApproverFilterInvalid_ReturnsError(t *testing.T) {
-	tests := []struct {
-		name      string
-		input     ListInput
-		wantField string
-	}{
-		{"approver_ids", ListInput{
-			ProjectID:    "42",
-			DeploymentID: 7,
-			ApproverIDs:  toolutil.ApproverIDsFilter{"Any", "7"},
-		}, "approver_ids"},
-		{"approved_by_ids", ListInput{
-			ProjectID:     "42",
-			DeploymentID:  7,
-			ApprovedByIDs: toolutil.ApproverIDsFilter{"None", "7"},
-		}, "approved_by_ids"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
-				t.Error("request issued despite an invalid approver filter")
-			}))
-			_, err := List(context.Background(), client, tt.input)
-			if err == nil {
-				t.Fatal("List() error = nil, want an invalid-filter error")
-			}
-			if !strings.Contains(err.Error(), tt.wantField) {
-				t.Errorf("List() error = %q, want it to name %s", err, tt.wantField)
-			}
-		})
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Keys GitLab sends that client-go does not model (ADR-0021)
 // ---------------------------------------------------------------------------.
@@ -1097,38 +1022,6 @@ func TestList_UndecodableBody_IsTheOperationError(t *testing.T) {
 	})
 	if _, err := List(context.Background(), testutil.NewTestClient(t, handler), ListInput{ProjectID: "42", DeploymentID: 7}); err == nil {
 		t.Fatal("error = nil, want the undecodable captured body reported")
-	}
-}
-
-// TestList_EmptyApproverFilters_ReachNoQueryParameter verifies an unset
-// approver filter is left off the request rather than sent empty.
-//
-// It does not hold the three length guards in buildListOptions, and no test
-// can: ApproverIDsValue answers an empty filter with a nil value, and the SDK
-// writes no key for an empty username slice, so dropping a guard sends exactly
-// the same request. Each of the three survives its boundary mutation, verified
-// by hand, and what this test holds is the request rather than the guard.
-//
-// Both spellings of each ID filter are checked because the SDK's encoder picks
-// between them by the value it was given: the Any and None literals are written
-// with the bare key, and a list of user IDs with the bracketed one. Watching for
-// only one of the two would leave whichever half the encoder chose next
-// unguarded. Their wire forms are pinned in TestApproverIDsFilter_Encoding.
-func TestList_EmptyApproverFilters_ReachNoQueryParameter(t *testing.T) {
-	approverKeys := []string{
-		"approver_ids", "approver_ids[]",
-		"approved_by_ids", "approved_by_ids[]",
-		"approved_by_usernames",
-	}
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		if i := slices.IndexFunc(approverKeys, q.Has); i >= 0 {
-			t.Errorf("approver filter %q reached the query with none set: %v", approverKeys[i], q)
-		}
-		testutil.RespondJSON(w, http.StatusOK, `[]`)
-	}))
-	if _, err := List(context.Background(), client, ListInput{ProjectID: "1", DeploymentID: 2}); err != nil {
-		t.Fatalf("List() unexpected error: %v", err)
 	}
 }
 
