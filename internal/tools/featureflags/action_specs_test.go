@@ -120,6 +120,32 @@ func TestFeatureFlagActionSpecs_RelatedActions_NameSiblingFeatureFlagActions(t *
 	}
 }
 
+// TestActionSpecs_FlagUsages_NameTheDeveloperRoleAndNoTier holds the four
+// usages that state who may act to what GitLab checks: the Developer role
+// carries every feature flag permission, and no license is read anywhere, so a
+// text naming Premium tells a Free instance to give up on an action it has.
+func TestActionSpecs_FlagUsages_NameTheDeveloperRoleAndNoTier(t *testing.T) {
+	byTool := featureFlagSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())))
+	for _, tool := range []string{
+		"gitlab_feature_flag_list",
+		"gitlab_feature_flag_create",
+		"gitlab_feature_flag_update",
+		"gitlab_feature_flag_delete",
+	} {
+		t.Run(tool, func(t *testing.T) {
+			usage := byTool[tool].Usage
+			if !strings.Contains(usage, "Requires the Developer role or higher.") {
+				t.Errorf("Usage = %q, want it to name the Developer role", usage)
+			}
+			for _, wrong := range []string{"Premium", "Ultimate", "Maintainer"} {
+				if strings.Contains(usage, wrong) {
+					t.Errorf("Usage = %q, want it not to name %s", usage, wrong)
+				}
+			}
+		})
+	}
+}
+
 // TestDecorateFeatureFlagMeta_EntryOmittingAField_KeepsTheGenericDefault
 // verifies what the four presence guards in decorateFeatureFlagMeta are for: a
 // metadata entry that fills some fields and not others replaces only the ones

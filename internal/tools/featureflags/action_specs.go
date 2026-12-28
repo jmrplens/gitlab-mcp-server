@@ -140,7 +140,7 @@ type featureFlagActionMetaEntry struct {
 // featureFlagActionMeta maps each individual feature-flag tool to its discovery metadata.
 var featureFlagActionMeta = map[string]featureFlagActionMetaEntry{
 	"gitlab_feature_flag_list": {
-		usage:       "List a project's feature flags. Use scope to filter enabled/disabled flags and offset pagination to page through large result sets. Requires GitLab Premium/Ultimate.",
+		usage:       "List a project's feature flags. Use scope to filter enabled/disabled flags and offset pagination to page through large result sets. Requires the Developer role or higher.",
 		aliases:     []string{"list project feature flags", "show project feature flags", "find project feature flags"},
 		related:     []string{actionFeatureFlagGet, actionFeatureFlagCreate, "environment.list"},
 		description: "List feature flags in a project with optional scope filter and pagination. Returns: matching feature flags with active state, version, scopes, strategies, and pagination metadata. See also: gitlab_feature_flag_get, gitlab_feature_flag_create.",
@@ -152,19 +152,19 @@ var featureFlagActionMeta = map[string]featureFlagActionMetaEntry{
 		description: "Get a single feature flag by name. Returns: the flag with active state, version, environment scopes, and activation strategies. See also: gitlab_feature_flag_list, gitlab_feature_flag_update, gitlab_feature_flag_delete.",
 	},
 	"gitlab_feature_flag_create": {
-		usage:       "Create a feature flag in a project. Provide a name and optionally description, version, active, and activation strategies (each with a name, parameters, and environment scopes). Requires Developer+ on a Premium/Ultimate project.",
+		usage:       "Create a feature flag in a project. Provide a name and optionally description, version, active, and activation strategies (each with a name, parameters, and environment scopes). Requires the Developer role or higher.",
 		aliases:     []string{"create feature flag", "add feature flag", "new feature flag"},
 		related:     []string{actionFeatureFlagGet, actionFeatureFlagUpdate, actionFeatureFlagList},
 		description: "Create a feature flag with optional activation strategies and scopes. Returns: the created flag with active state, version, scopes, and strategies. See also: gitlab_feature_flag_get, gitlab_feature_flag_update.",
 	},
 	"gitlab_feature_flag_update": {
-		usage:       "Update a feature flag by name. Use to rename it, change description or active state, or replace activation strategies. Requires Developer+ on a Premium/Ultimate project.",
+		usage:       "Update a feature flag by name. Use to rename it, change description or active state, or replace activation strategies. Requires the Developer role or higher.",
 		aliases:     []string{"update feature flag", "toggle feature flag", "rename feature flag", "edit feature flag"},
 		related:     []string{actionFeatureFlagGet, actionFeatureFlagDelete, actionFeatureFlagList},
 		description: "Update a feature flag's name, description, active state, or strategies. Returns: the updated flag with active state, version, scopes, and strategies. See also: gitlab_feature_flag_get, gitlab_feature_flag_delete.",
 	},
 	"gitlab_feature_flag_delete": {
-		usage:       "Permanently delete a feature flag by name. Destructive and irreversible. Confirm project_id and name before calling. Requires Maintainer+ on a Premium/Ultimate project.",
+		usage:       "Permanently delete a feature flag by name. Destructive and irreversible. Confirm project_id and name before calling. Requires the Developer role or higher.",
 		aliases:     []string{"delete project feature flag", "remove project feature flag", "destroy project feature flag", "drop project feature flag"},
 		related:     []string{actionFeatureFlagGet, actionFeatureFlagList},
 		description: "Delete a feature flag permanently. Returns: a success confirmation naming the flag. See also: gitlab_feature_flag_get, gitlab_feature_flag_list.",

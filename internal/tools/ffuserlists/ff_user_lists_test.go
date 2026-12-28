@@ -318,8 +318,58 @@ func TestListUserLists_Forbidden(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpectedAPI)
 	}
-	if !strings.Contains(err.Error(), "Premium/Ultimate") {
-		t.Fatalf("error = %v, want Premium/Ultimate hint", err)
+	if !strings.Contains(err.Error(), "where GitLab enforces it; feature flags must also be turned on for the project") {
+		t.Fatalf("error = %v, want the project's switch after the role", err)
+	}
+}
+
+// TestUserListHandlers_Refusals_NameNoTier holds the hint of every refused
+// user list call to the Developer role and the project's minimum role, which
+// GitLab applies to reading a user list as well as to writing one, and the
+// missing list's to none: GitLab serves user lists on every tier, so no refusal
+// is about the license.
+func TestUserListHandlers_Refusals_NameNoTier(t *testing.T) {
+	const developer = "the Developer role or higher, or the minimum role feature_flags.feature_flag_settings_get answers where GitLab enforces it"
+	tests := []struct {
+		name   string
+		status int
+		want   string
+		call   func(client *gitlabclient.Client) error
+	}{
+		{name: "list", status: http.StatusForbidden, want: developer, call: func(client *gitlabclient.Client) error {
+			_, err := ListUserLists(t.Context(), client, ListInput{ProjectID: "1"})
+			return err
+		}},
+		{name: "get", status: http.StatusNotFound, want: "User lists are scoped per project", call: func(client *gitlabclient.Client) error {
+			_, err := GetUserList(t.Context(), client, GetInput{ProjectID: "1", IID: 10})
+			return err
+		}},
+		{name: "create", status: http.StatusForbidden, want: developer, call: func(client *gitlabclient.Client) error {
+			_, err := CreateUserList(t.Context(), client, CreateInput{ProjectID: "1", Name: "x", UserXIDs: "u1"})
+			return err
+		}},
+		{name: "update", status: http.StatusForbidden, want: developer, call: func(client *gitlabclient.Client) error {
+			_, err := UpdateUserList(t.Context(), client, UpdateInput{ProjectID: "1", IID: 10, Name: "x"})
+			return err
+		}},
+		{name: "delete", status: http.StatusForbidden, want: developer + "; a list that a feature flag strategy uses cannot be deleted", call: func(client *gitlabclient.Client) error {
+			return DeleteUserList(t.Context(), client, DeleteInput{ProjectID: "1", IID: 10})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.call(testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			})))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want one saying %q", err, tt.want)
+			}
+			for _, wrong := range []string{"Premium", "Ultimate"} {
+				if strings.Contains(err.Error(), wrong) {
+					t.Errorf("error = %v, want it not to name %s", err, wrong)
+				}
+			}
+		})
 	}
 }
 
@@ -425,7 +475,7 @@ func TestCreateUserList_ErrorBranches(t *testing.T) {
 		statusCode int
 		wantText   string
 	}{
-		{name: "forbidden", statusCode: http.StatusForbidden, wantText: "Premium/Ultimate"},
+		{name: "forbidden", statusCode: http.StatusForbidden, wantText: "creating feature flag user lists requires the Developer role or higher"},
 		{name: "generic", statusCode: http.StatusUnprocessableEntity, wantText: "ff_user_list_create"},
 	}
 
@@ -475,8 +525,8 @@ func TestUpdateUserList_Forbidden(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpectedAPI)
 	}
-	if !strings.Contains(err.Error(), "Developer+ role") {
-		t.Fatalf("error = %v, want Developer+ role hint", err)
+	if !strings.Contains(err.Error(), "updating feature flag user lists requires the Developer role or higher") {
+		t.Fatalf("error = %v, want the Developer role hint", err)
 	}
 }
 

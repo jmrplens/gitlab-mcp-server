@@ -420,8 +420,53 @@ func TestListFeatureFlags_Forbidden(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpectedAPI)
 	}
-	if !strings.Contains(err.Error(), "Premium/Ultimate") {
-		t.Fatalf("error = %v, want tier hint", err)
+	if !strings.Contains(err.Error(), "requires the Developer role or higher and feature flags turned on for the project") {
+		t.Fatalf("error = %v, want the role and the project's switch", err)
+	}
+}
+
+// TestFeatureFlagHandlers_Forbidden_NameTheDeveloperRoleAndNoTier holds every
+// refused feature flag call to one role and no license: GitLab grants reading,
+// creating, updating and deleting a flag to the Developer role on every tier.
+func TestFeatureFlagHandlers_Forbidden_NameTheDeveloperRoleAndNoTier(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+	}))
+	tests := map[string]func() error{
+		"list": func() error {
+			_, err := ListFeatureFlags(t.Context(), client, ListInput{ProjectID: "1"})
+			return err
+		},
+		"create": func() error {
+			_, err := CreateFeatureFlag(t.Context(), client, CreateInput{ProjectID: "1", Name: "x"})
+			return err
+		},
+		"update": func() error {
+			_, err := UpdateFeatureFlag(t.Context(), client, UpdateInput{ProjectID: "1", Name: "x"})
+			return err
+		},
+		"delete": func() error {
+			return DeleteFeatureFlag(t.Context(), client, DeleteInput{ProjectID: "1", Name: "x"})
+		},
+	}
+	for name, call := range tests {
+		t.Run(name, func(t *testing.T) {
+			err := call()
+			if err == nil {
+				t.Fatal("error = nil, want the refusal")
+			}
+			// What comes before the suggestion is the shared reading of a 403,
+			// which names Maintainer and Owner for every action.
+			_, hint, _ := strings.Cut(err.Error(), "Suggestion: ")
+			if !strings.Contains(hint, "the Developer role or higher") {
+				t.Fatalf("hint = %q, want one naming the Developer role", hint)
+			}
+			for _, wrong := range []string{"Premium", "Ultimate", "Maintainer"} {
+				if strings.Contains(hint, wrong) {
+					t.Errorf("hint = %q, want it not to name %s", hint, wrong)
+				}
+			}
+		})
 	}
 }
 
@@ -495,7 +540,7 @@ func TestCreateFeatureFlag_ErrorBranches(t *testing.T) {
 		statusCode int
 		wantText   string
 	}{
-		{name: "forbidden", statusCode: http.StatusForbidden, wantText: "Developer+ role"},
+		{name: "forbidden", statusCode: http.StatusForbidden, wantText: "creating feature flags requires the Developer role or higher"},
 		{name: "generic", statusCode: http.StatusUnprocessableEntity, wantText: "feature_flag_create"},
 	}
 
@@ -567,7 +612,7 @@ func TestUpdateFeatureFlag_Forbidden(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpectedAPI)
 	}
-	if !strings.Contains(err.Error(), "Developer+ role") {
+	if !strings.Contains(err.Error(), "updating feature flags requires the Developer role or higher") {
 		t.Fatalf("error = %v, want role hint", err)
 	}
 }

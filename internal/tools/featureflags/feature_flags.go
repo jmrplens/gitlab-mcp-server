@@ -16,6 +16,10 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// hintMinimumRole ends the hint of a refused feature flag write: a project may
+// ask for a role above Developer, and only where GitLab enforces the setting.
+const hintMinimumRole = ", or the minimum role feature_flags.feature_flag_settings_get answers where GitLab enforces it"
+
 // ──────────────────────────────────────────────
 // Shared output types
 // ──────────────────────────────────────────────.
@@ -189,7 +193,7 @@ func ListFeatureFlags(ctx context.Context, client *gitlabclient.Client, input Li
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return ListOutput{}, toolutil.WrapErrWithHint("feature_flag_list", err,
-				"feature flags require GitLab Premium/Ultimate. Verify the project's tier and that you have Developer+ role")
+				"reading feature flags requires the Developer role or higher and feature flags turned on for the project")
 		}
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("feature_flag_list", err, http.StatusNotFound,
 			"verify the project exists with project.get")
@@ -254,7 +258,7 @@ func CreateFeatureFlag(ctx context.Context, client *gitlabclient.Client, input C
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("feature_flag_create", err,
-				"creating feature flags requires GitLab Premium/Ultimate and Developer+ role")
+				"creating feature flags requires the Developer role or higher"+hintMinimumRole)
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return Output{}, toolutil.WrapErrWithHint("feature_flag_create", err,
@@ -295,7 +299,7 @@ func UpdateFeatureFlag(ctx context.Context, client *gitlabclient.Client, input U
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("feature_flag_update", err,
-				"updating feature flags requires Developer+ role on a Premium/Ultimate project")
+				"updating feature flags requires the Developer role or higher"+hintMinimumRole)
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("feature_flag_update", err, http.StatusNotFound,
 			"verify the flag name with feature_flags.feature_flag_list. Names are case-sensitive")
@@ -317,7 +321,7 @@ func DeleteFeatureFlag(ctx context.Context, client *gitlabclient.Client, input D
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return toolutil.WrapErrWithHint("feature_flag_delete", err,
-				"deleting feature flags requires Maintainer+ role on a Premium/Ultimate project")
+				"deleting feature flags requires the Developer role or higher"+hintMinimumRole)
 		}
 		return toolutil.WrapErrWithStatusHint("feature_flag_delete", err, http.StatusNotFound,
 			"verify the flag name with feature_flags.feature_flag_list")

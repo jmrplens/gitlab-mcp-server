@@ -20,9 +20,8 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/featureflags"
 )
 
-// ultimateCatalog builds the canonical action catalog at the highest tier.
-// Feature flags are a Premium/Ultimate surface, so a Free catalog would not
-// hold these actions at all and the comparison would be vacuous.
+// ultimateCatalog builds the canonical action catalog at the highest tier, so
+// that no ID is reported missing for the tier the catalog was built at.
 func ultimateCatalog(t *testing.T) *actioncatalog.Catalog {
 	t.Helper()
 	client := testutil.NewTestClient(t, http.NotFoundHandler())

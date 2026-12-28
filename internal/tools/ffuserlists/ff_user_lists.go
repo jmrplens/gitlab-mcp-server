@@ -14,6 +14,12 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// hintMinimumRole ends the role of a refused user list call: a project may ask
+// for a role above Developer, and only where GitLab enforces the setting. It
+// then refuses reading a user list as well as writing one, while reading a
+// feature flag stays open.
+const hintMinimumRole = ", or the minimum role feature_flags.feature_flag_settings_get answers where GitLab enforces it"
+
 // ──────────────────────────────────────────────
 // Output types
 // ──────────────────────────────────────────────.
@@ -101,7 +107,7 @@ func ListUserLists(ctx context.Context, client *gitlabclient.Client, input ListI
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return ListOutput{}, toolutil.WrapErrWithHint("ff_user_list_list", err,
-				"feature flag user lists require GitLab Premium/Ultimate. Verify the project tier and that you have Developer+ role")
+				"reading feature flag user lists requires the Developer role or higher"+hintMinimumRole+"; feature flags must also be turned on for the project")
 		}
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("ff_user_list_list", err, http.StatusNotFound,
 			"verify the project exists with project.get")
@@ -134,7 +140,7 @@ func GetUserList(ctx context.Context, client *gitlabclient.Client, input GetInpu
 	)
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("ff_user_list_get", err, http.StatusNotFound,
-			"verify user_list_iid with feature_flags.ff_user_list_list. User lists are scoped per-project and require Premium/Ultimate")
+			"verify user_list_iid with feature_flags.ff_user_list_list. User lists are scoped per project")
 	}
 	extra, err := toolutil.CapturedFeatureFlagUserList(captured)
 	if err != nil {
@@ -162,7 +168,7 @@ func CreateUserList(ctx context.Context, client *gitlabclient.Client, input Crea
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("ff_user_list_create", err,
-				"creating feature flag user lists requires GitLab Premium/Ultimate and Developer+ role")
+				"creating feature flag user lists requires the Developer role or higher"+hintMinimumRole)
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return Output{}, toolutil.WrapErrWithHint("ff_user_list_create", err,
@@ -203,7 +209,7 @@ func UpdateUserList(ctx context.Context, client *gitlabclient.Client, input Upda
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("ff_user_list_update", err,
-				"updating feature flag user lists requires Developer+ role on a Premium/Ultimate project")
+				"updating feature flag user lists requires the Developer role or higher"+hintMinimumRole)
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("ff_user_list_update", err, http.StatusNotFound,
 			"verify user_list_iid with feature_flags.ff_user_list_list")
@@ -229,7 +235,7 @@ func DeleteUserList(ctx context.Context, client *gitlabclient.Client, input Dele
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return toolutil.WrapErrWithHint("ff_user_list_delete", err,
-				"deleting feature flag user lists requires Developer+ role; the list cannot be in use by an enabled feature flag strategy")
+				"deleting feature flag user lists requires the Developer role or higher"+hintMinimumRole+"; a list that a feature flag strategy uses cannot be deleted")
 		}
 		return toolutil.WrapErrWithStatusHint("ff_user_list_delete", err, http.StatusNotFound,
 			"verify user_list_iid with feature_flags.ff_user_list_list")
