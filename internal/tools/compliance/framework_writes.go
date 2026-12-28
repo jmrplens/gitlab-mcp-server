@@ -217,10 +217,7 @@ func confirmFrameworkRemoval(ctx context.Context, input UpdateFrameworkInput) er
 // project could not be added or removed, and when the group's default could
 // not be set, so both are read back.
 func frameworkWritten(ctx context.Context, client *gitlabclient.Client, op string, written gqlFramework, said []toolutil.GraphQLError, isDefault *bool, added, removed []int64) FrameworkWriteOutput {
-	out := FrameworkWriteOutput{Framework: written.output()}
-	if refused := toolutil.GraphQLTopLevelError(op, said); refused != nil {
-		out.Warnings = append(out.Warnings, "GitLab wrote the framework and said this beside it: "+refused.Error())
-	}
+	out := FrameworkWriteOutput{Framework: written.output(), Warnings: saidBeside(op, "framework", said)}
 	if isDefault != nil && *isDefault != written.Default {
 		state := "did not become the default framework of the group"
 		if written.Default {

@@ -2248,6 +2248,8 @@ var sentWhenLeftOut = map[string]string{
 	"admin.terraform_state_lock.version":                                            reasonTerraformLock,
 	"admin.terraform_state_lock.who":                                                reasonTerraformLock,
 	"ci_catalog.publish.metadata":                                                   "lib/api/ci/catalog.rb requires the key, and an empty one has GitLab read the components from the repository, as the input says",
+	"compliance.requirement_update.description":                                     reasonRequirementParams,
+	"compliance.requirement_update.name":                                            reasonRequirementParams,
 	"group.epic_list.per_page":                                                      "the REST spelling of the page of twenty that first asks for, and GitLab's own default",
 	"orbit.context.expand":                                                          "false is GitLab's own default (ee/lib/api/orbit/data.rb), which the body states on every call",
 	"orbit.named_query.parameters":                                                  "{} is GitLab's own default (ee/lib/api/orbit/data.rb), which the body states on every call",
@@ -2282,6 +2284,7 @@ const (
 	reasonExportUpload       = "client-go writes the upload's struct on every call, and GitLab uploads nothing without a url in it (lib/api/project_export.rb)"
 	reasonFileRef            = "the repository files API refuses a read without a ref, so the documented HEAD, the default branch, is sent"
 	reasonBulkItems          = "groups and projects share the mutation's one items list: what is there with one left out is the other's"
+	reasonRequirementParams  = "the mutation requires the params argument (ee/app/graphql/mutations/compliance_management/compliance_framework/compliance_requirements/update.rb), and {} is an update that changes the controls alone"
 	reasonScanProfileTargets = "client-go writes both lists on every call, and [] is each argument's own default (ee/app/graphql/mutations/security/scan_profiles/attach.rb)"
 	reasonSnippetVisibility  = "the documented default of the server is private, so that a snippet is never wider than its caller said"
 
@@ -2383,6 +2386,12 @@ var presenceBeside = map[string]map[string]any{
 	// GitLab reads the role in the scope of the caller's own namespaces alone,
 	// and the handler refuses it in any other.
 	"ci_catalog.list.min_access_level": {"scope": "NAMESPACES"},
+	// The fields of an external control are refused in one that is not.
+	"compliance.control_create.external_control_name": presenceExternalControl,
+	"compliance.control_create.external_url":          presenceExternalControl,
+	"compliance.control_create.secret_token":          presenceExternalControl,
+	"compliance.requirement_create.controls":          {"controls": []any{presenceExternalControl}},
+	"compliance.requirement_update.controls":          {"controls": []any{presenceExternalControl}},
 	"feature_flags.feature_flag_update.strategies.scopes": {"strategies": []any{map[string]any{
 		"name": "default", "scopes": []any{map[string]any{"id": 7, "environment_scope": "x"}},
 	}}},
@@ -2407,6 +2416,11 @@ var presenceBeside = map[string]map[string]any{
 	// refused without the identity.
 	"user.modify.group_id_for_saml":         {"provider": "group_saml", "extern_uid": "x"},
 	"vulnerability.sast_scan.sast_endpoint": {"sast_endpoint": "https://example.com/scan"},
+}
+
+// presenceExternalControl is a compliance control an outside service answers.
+var presenceExternalControl = map[string]any{
+	"name": "x", "control_type": "external", "external_url": "https://example.com/x", "secret_token": "x",
 }
 
 // presenceCustomField is one filter on a custom field, as every one of the

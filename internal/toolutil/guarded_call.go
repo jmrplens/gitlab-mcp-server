@@ -53,6 +53,14 @@ const (
 	// frameworks are taken from projects, which deletes the compliance status
 	// GitLab holds for them.
 	ComplianceFrameworksConfirmID = "compliance_frameworks_remove"
+	// ComplianceControlsReplaceConfirmID is the question asked before the
+	// controls of a compliance requirement are replaced, which deletes the
+	// ones left out with what GitLab recorded for them.
+	ComplianceControlsReplaceConfirmID = "compliance_controls_replace"
+	// ComplianceControlDeliveryConfirmID is the question asked before an
+	// external compliance control starts to send projects to a service, or
+	// sends them to another one or signed with another secret.
+	ComplianceControlDeliveryConfirmID = "compliance_control_delivery_change"
 )
 
 // Usage sentences of the guarded calls, written once so the actions that ask

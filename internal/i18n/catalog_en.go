@@ -156,6 +156,13 @@ var english = map[Key]string{
 	ConfirmMergeRequestAssigneesClear:  "Remove {losses} from merge request {iid} in {target}? This replaces the list and cannot be undone from the response.",
 	ConfirmEpicAssigneesClear:          "Remove {losses} from epic {path}&{iid}? This replaces the list and cannot be undone from the response.",
 
+	ConfirmComplianceExternalControl:          "Send every project that carries the compliance framework to {hosts}? GitLab posts the details of each one there every time it evaluates it, and deleting the control does not recall what was sent.",
+	ConfirmComplianceControlsReplaced:         "Replace the controls of compliance requirement {requirement} with these: {controls}? GitLab deletes every other control it has, with the status and the violations recorded for it.",
+	ConfirmComplianceControlsReplacedExternal: "Replace the controls of compliance requirement {requirement} with these: {controls}? GitLab deletes every other control it has, with the status and the violations recorded for it, and sends every project that carries the framework to {hosts}.",
+	ConfirmComplianceControlsRemoved:          "Remove every control of compliance requirement {requirement}? GitLab deletes them with the status and the violations recorded for them.",
+	ConfirmComplianceControl:                  "Change where compliance control {control} sends the projects that carry its framework, or the secret that signs them? This call {changes}.",
+	ConfirmComplianceControlSends:             "has GitLab send them to the address the control holds",
+
 	CommonListAnd: " and ",
 
 	ProgressUploadReading:       "Read {read} / {total} bytes, preparing the upload",

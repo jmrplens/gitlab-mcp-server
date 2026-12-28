@@ -116,6 +116,13 @@ const (
 	actionComplianceProjectFrameworkSet   harness.ActionID = "compliance.project_framework_set"
 	actionComplianceTemplateList          harness.ActionID = "compliance.framework_template_list"
 	actionComplianceFrameworkFromTemplate harness.ActionID = "compliance.framework_create_from_template"
+	actionComplianceRequirementCreate     harness.ActionID = "compliance.requirement_create"
+	actionComplianceRequirementUpdate     harness.ActionID = "compliance.requirement_update"
+	actionComplianceRequirementDelete     harness.ActionID = "compliance.requirement_delete"
+	actionComplianceControlLibraryList    harness.ActionID = "compliance.control_library_list"
+	actionComplianceControlCreate         harness.ActionID = "compliance.control_create"
+	actionComplianceControlUpdate         harness.ActionID = "compliance.control_update"
+	actionComplianceControlDelete         harness.ActionID = "compliance.control_delete"
 )
 
 // The compliance policy settings.

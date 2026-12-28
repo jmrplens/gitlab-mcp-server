@@ -17,8 +17,10 @@ import (
 
 // The model names GitLab builds the global IDs of this domain with.
 const (
-	gidFramework = "ComplianceManagement::Framework"
-	gidProject   = "Project"
+	gidFramework   = "ComplianceManagement::Framework"
+	gidRequirement = "ComplianceManagement::ComplianceFramework::ComplianceRequirement"
+	gidControl     = "ComplianceManagement::ComplianceFramework::ComplianceRequirementsControl"
+	gidProject     = "Project"
 )
 
 // hintNamespace is what a caller can check when GitLab answers no namespace.
@@ -156,6 +158,16 @@ func refusedWrite(op, hint string, said error) error {
 		return fmt.Errorf("%s: GitLab answered the mutation with no payload and no error, so whether it ran is unknown", op)
 	}
 	return toolutil.WrapErrWithHint(op, said, hint)
+}
+
+// saidBeside is the warning of a write GitLab ran and said something beside,
+// or none when it said nothing.
+func saidBeside(op, object string, said []toolutil.GraphQLError) []string {
+	refused := toolutil.GraphQLTopLevelError(op, said)
+	if refused == nil {
+		return nil
+	}
+	return []string{"GitLab wrote the " + object + " and said this beside it: " + refused.Error()}
 }
 
 // missing is the error of a read whose object GitLab answered null: what it

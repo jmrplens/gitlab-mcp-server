@@ -169,6 +169,72 @@ func writeTemplate(b *strings.Builder, template Template, hint string) {
 	c.End(hint)
 }
 
+// FormatRequirementWriteMarkdown renders a requirement after a write.
+func FormatRequirementWriteMarkdown(out RequirementWriteOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Compliance Requirement: "+out.Name)
+	c.Int("ID", out.ID)
+	c.Text("Description", out.Description)
+	writeWarnings(c, out.Warnings)
+	if len(out.Controls) > 0 {
+		table := c.Table("Controls", "ID", "Control", "Type", "Checks", "Pinged")
+		for _, control := range out.Controls {
+			checks, pinged := control.Expression, ""
+			if control.ControlType == controlExternal {
+				checks, pinged = control.ExternalURL, toolutil.BoolEmoji(control.PingEnabled)
+			}
+			table.Row(strconv.FormatInt(control.ID, 10), toolutil.EscapeMdTableCell(controlName(control)),
+				toolutil.EscapeMdTableCell(control.ControlType), toolutil.MdCodeSpanCell(checks), pinged)
+		}
+	}
+	c.End(
+		toolutil.HintAction(actionControlCreate, "add a control and keep the ones it has"),
+		toolutil.HintAction(actionRequirementUpdate, "change the requirement or replace its controls"),
+	)
+	return b.String()
+}
+
+// FormatControlWriteMarkdown renders a control after a write.
+func FormatControlWriteMarkdown(out ControlWriteOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Compliance Control: "+controlName(out.Control))
+	c.Int("ID", out.ID)
+	c.Code("Name", out.Name)
+	c.Field("Type", out.ControlType)
+	c.Code("Expression", out.Expression)
+	if out.ControlType == controlExternal {
+		c.Code("Address", out.ExternalURL)
+		c.Bool("Pinged", out.PingEnabled)
+	}
+	writeWarnings(c, out.Warnings)
+	c.End(
+		toolutil.HintAction(actionControlUpdate, "change the control"),
+		toolutil.HintAction(actionControlDelete, "delete it"),
+	)
+	return b.String()
+}
+
+// FormatControlLibraryMarkdown renders the checks GitLab can run.
+func FormatControlLibraryMarkdown(out ControlLibraryOutput) string {
+	if len(out.Controls) == 0 {
+		return toolutil.EmptyMessage("compliance controls")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Compliance Control Library", len(out.Controls), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Checks", "Expression"))
+	for _, control := range out.Controls {
+		b.WriteString(toolutil.MarkdownTableRow(
+			toolutil.MdCodeSpanCell(control.ID),
+			toolutil.EscapeMdTableCell(control.Name),
+			toolutil.MdCodeSpanCell(control.Expression),
+		))
+	}
+	toolutil.WriteHints(&b,
+		toolutil.HintAction(actionControlCreate, "add a check to a requirement, with its ID as the name"),
+		toolutil.HintAction(actionRequirementCreate, "create a requirement with its controls"))
+	return b.String()
+}
+
 // linksHint asks for the links of a card to be kept, on one that has any.
 func linksHint(linked bool) string {
 	if !linked {
@@ -211,14 +277,18 @@ func writeRequirements(c *toolutil.Card, requirements []FrameworkRequirement) {
 	}
 }
 
-// controlLabel names a control by the name an external one was given, or by
-// the predefined one it is, with its ID.
-func controlLabel(control Control) string {
-	name := control.Name
+// controlName names a control by the name an external one was given, or by the
+// predefined one it is.
+func controlName(control Control) string {
 	if control.ExternalControlName != "" {
-		name = control.ExternalControlName
+		return control.ExternalControlName
 	}
-	return name + " (" + strconv.FormatInt(control.ID, 10) + ")"
+	return control.Name
+}
+
+// controlLabel names a control with its ID.
+func controlLabel(control Control) string {
+	return controlName(control) + " (" + strconv.FormatInt(control.ID, 10) + ")"
 }
 
 func init() {
@@ -228,4 +298,7 @@ func init() {
 	toolutil.RegisterMarkdown(FormatFrameworkFromTemplateMarkdown)
 	toolutil.RegisterMarkdown(FormatProjectFrameworksMarkdown)
 	toolutil.RegisterMarkdown(FormatTemplateListMarkdown)
+	toolutil.RegisterMarkdown(FormatRequirementWriteMarkdown)
+	toolutil.RegisterMarkdown(FormatControlWriteMarkdown)
+	toolutil.RegisterMarkdown(FormatControlLibraryMarkdown)
 }

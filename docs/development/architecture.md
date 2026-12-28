@@ -472,7 +472,8 @@ namespace, a credential replaced or revoked, push rules weakened, an object
 consumed with no way back (an issue moved, a label promoted, a project or a
 group archived, a schedule's ownership taken, every to-do marked done), a
 merge request merged, a delivery to a host the call names (a webhook, an
-integration, an external status check, a push mirror, an export uploaded),
+integration, an external status check, an external compliance control, a push
+mirror, an export uploaded),
 access to an account or a repository handed over (a deploy key, an SSH key,
 a certificate authority, an email address), a stored value overwritten (a
 CI/CD variable), existing content overwritten on request (an import with
@@ -485,8 +486,8 @@ command whose effect asks), an item taken out of its epic or parent (an
 epic or parent id of 0), and the assignees or CRM contacts of an item
 removed (an empty list, or a REST list that begins with 0), the last two guarded by
 `internal/toolutil/detach_guard.go` and the work item clear guard, and the
-compliance status of a project deleted (a compliance framework taken off it),
-guarded in `internal/tools/compliance`. The
+compliance status of a project deleted (a compliance framework taken off it,
+or the controls of a requirement replaced), guarded in `internal/tools/compliance`. The
 harness counts a GraphQL query as a read, so a guard that reads through
 GraphQL before it asks is held as a REST one is. An action belongs to a class by its name or
 by a request it sends, a REST route or the root field of a GraphQL
