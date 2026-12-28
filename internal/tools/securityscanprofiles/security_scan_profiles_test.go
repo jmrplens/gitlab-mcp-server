@@ -21,6 +21,7 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -251,6 +252,75 @@ func TestAttach_ModeRefused_SaysWhichReleaseTakesIt(t *testing.T) {
 			_, err := Attach(t.Context(), client, AttachInput{SecurityScanProfileID: "sast", ProjectIDs: []int64{7}, Mode: "APPEND"})
 			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "mode needs GitLab 19.6") {
 				t.Errorf("Attach() error = %v, want it to carry %q and the release mode needs", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestMutations_ReleaseWithoutThem_NamesTheReleaseAndNothingElse verifies that
+// a GitLab older than the mutations is what the error explains, in either word
+// GitLab has for it: the mutation it does not know, which it reports beside
+// the input type, and the input type alone. None of what the usual hint sends
+// the caller to check has been looked at.
+func TestMutations_ReleaseWithoutThem_NamesTheReleaseAndNothingElse(t *testing.T) {
+	const (
+		undefinedType  = `{"message":"SecurityScanProfile%[1]sInput isn't a defined input type (on $input)","extensions":{"code":"variableRequiresValidType"}}`
+		undefinedField = `{"message":"Field 'securityScanProfile%[1]s' doesn't exist on type 'Mutation'","extensions":{"code":"undefinedField"}}`
+	)
+	attach := func(client *gitlabclient.Client, mode string) (MutationOutput, error) {
+		return Attach(t.Context(), client, AttachInput{SecurityScanProfileID: "sast", ProjectIDs: []int64{7}, Mode: mode})
+	}
+	calls := []struct {
+		name, mutation string
+		call           func(*gitlabclient.Client) (MutationOutput, error)
+	}{
+		{"attach", "Attach", func(client *gitlabclient.Client) (MutationOutput, error) { return attach(client, "") }},
+		{"attach with a mode", "Attach", func(client *gitlabclient.Client) (MutationOutput, error) { return attach(client, "APPEND") }},
+		{"detach", "Detach", func(client *gitlabclient.Client) (MutationOutput, error) {
+			return Detach(t.Context(), client, DetachInput{SecurityScanProfileID: "31", ProjectIDs: []int64{7}})
+		}},
+	}
+	bodies := []struct{ name, errors string }{
+		{"mutation and type", undefinedType + "," + undefinedField},
+		{"mutation", undefinedField},
+		{"type", undefinedType},
+	}
+	for _, tt := range calls {
+		for _, body := range bodies {
+			t.Run(tt.name+" "+body.name, func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusOK, `{"errors":[`+strings.ReplaceAll(body.errors, "%[1]s", tt.mutation)+`]}`)
+				}))
+				_, err := tt.call(client)
+				if err == nil {
+					t.Fatal("error = nil, want the refusal")
+				}
+				if want := "GitLab 18.9 or later"; !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %q, want it to carry %q", err, want)
+				}
+				for _, unwanted := range []string{"Maintainer", "Ultimate", "group namespace", "numeric ID", "omit it"} {
+					if strings.Contains(err.Error(), unwanted) {
+						t.Errorf("error = %q, want no %q in it", err, unwanted)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestActionSpecs_Usages_SayWhichGitLabEachActionNeeds verifies that each
+// action says the release its document needs, which for the two mutations is
+// not the one the profiles themselves arrived in.
+func TestActionSpecs_Usages_SayWhichGitLabEachActionNeeds(t *testing.T) {
+	want := map[string]string{
+		"attach":                "Needs GitLab 18.9 or later.",
+		"detach":                "Needs GitLab 18.9 or later.",
+		"list_project_statuses": "Needs GitLab 19.0 or later.",
+	}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())) {
+		t.Run(spec.Name, func(t *testing.T) {
+			if !strings.Contains(spec.Usage, want[spec.Name]) || want[spec.Name] == "" {
+				t.Errorf("usage = %q, want %q in it", spec.Usage, want[spec.Name])
 			}
 		})
 	}

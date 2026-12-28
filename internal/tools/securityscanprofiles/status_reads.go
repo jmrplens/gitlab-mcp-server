@@ -255,6 +255,9 @@ func ListProjectStatuses(ctx context.Context, client *gitlabclient.Client, input
 	if errors.Is(err, toolutil.ErrGraphQLFieldNotServed) {
 		statuses, err = readStatuses[profileNode190](ctx, client, statusesQuery190, fullPath)
 	}
+	if errors.Is(err, toolutil.ErrGraphQLFieldNotServed) {
+		return ListProjectStatusesOutput{}, toolutil.WrapErrWithHint(listOperation, err, "the action "+needsStatuses)
+	}
 	if err != nil {
 		return ListProjectStatusesOutput{}, err
 	}
