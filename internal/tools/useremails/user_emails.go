@@ -61,9 +61,12 @@ type GetInput struct {
 }
 
 // AddInput holds parameters for adding an email to the current user.
+//
+// The skip_confirmation of gl.AddEmailOptions is left out: POST /user/emails
+// declares email alone (lib/api/users.rb), so Grape drops it and the address
+// stays unconfirmed. The administrators' POST /users/:id/emails declares it.
 type AddInput struct {
-	Email            string `json:"email" jsonschema:"Email address to add,required"`
-	SkipConfirmation bool   `json:"skip_confirmation,omitempty" jsonschema:"Skip confirmation email (admin only)"`
+	Email string `json:"email" jsonschema:"Email address to add,required"`
 }
 
 // AddForUserInput holds parameters for adding an email to a specific user.
@@ -145,13 +148,10 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 	opts := &gl.AddEmailOptions{
 		Email: new(input.Email),
 	}
-	if input.SkipConfirmation {
-		opts.SkipConfirmation = new(input.SkipConfirmation)
-	}
 	email, _, err := client.GL().Users.AddEmail(opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("add_email", err, http.StatusBadRequest,
-			"email must be a valid RFC 5322 address and not already taken. skip_confirmation requires admin token")
+			"email must be a valid RFC 5322 address and not already taken")
 	}
 	return toOutput(email), nil
 }

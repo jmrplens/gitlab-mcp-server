@@ -225,32 +225,19 @@ func assertEmailBody(t *testing.T, body map[string]any, wantEmail string, wantSk
 	}
 }
 
-// TestAdd_SendsTheEmailAndTheConfirmationFlag verifies that what Add puts on
-// the wire is what the caller asked for. No test in this package read the
-// request body, so a handler posting an empty object passed every one of them:
-// emptying the options struct leaves the whole suite green.
-func TestAdd_SendsTheEmailAndTheConfirmationFlag(t *testing.T) {
-	tests := []struct {
-		name  string
-		input AddInput
-	}{
-		{name: "with skip_confirmation", input: AddInput{Email: "admin@example.com", SkipConfirmation: true}},
-		{name: "without skip_confirmation", input: AddInput{Email: "plain@example.com"}},
-	}
+// TestAdd_SendsTheEmailAlone verifies that what Add puts on the wire is the
+// address and nothing else: the route declares no skip_confirmation, so a flag
+// sent there would be dropped without a word.
+func TestAdd_SendsTheEmailAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		testutil.AssertRequestMethod(t, r, http.MethodPost)
+		testutil.AssertRequestPath(t, r, pathAddEmail)
+		assertEmailBody(t, decodeEmailRequestBody(t, r), "plain@example.com", false)
+		testutil.RespondJSON(w, http.StatusCreated, emailJSON)
+	}))
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				testutil.AssertRequestMethod(t, r, http.MethodPost)
-				testutil.AssertRequestPath(t, r, pathAddEmail)
-				assertEmailBody(t, decodeEmailRequestBody(t, r), tt.input.Email, tt.input.SkipConfirmation)
-				testutil.RespondJSON(w, http.StatusCreated, emailJSON)
-			}))
-
-			if _, err := Add(context.Background(), client, tt.input); err != nil {
-				t.Fatalf("Add() unexpected error: %v", err)
-			}
-		})
+	if _, err := Add(context.Background(), client, AddInput{Email: "plain@example.com"}); err != nil {
+		t.Fatalf("Add() unexpected error: %v", err)
 	}
 }
 
@@ -484,7 +471,7 @@ func TestListForUser_TableDriven(t *testing.T) {
 // TestAdd_TableDriven validates what Add returns: the created email on a 201,
 // and an error on a 422 GitLab refused. It asserts nothing about the request
 // body, which the mock here discards; what reaches GitLab is held by
-// TestAdd_SendsTheEmailAndTheConfirmationFlag.
+// TestAdd_SendsTheEmailAlone.
 func TestAdd_TableDriven(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -495,17 +482,17 @@ func TestAdd_TableDriven(t *testing.T) {
 		validate   func(t *testing.T, out Output)
 	}{
 		{
-			name:       "returns the created email when skip_confirmation is set",
-			input:      AddInput{Email: "admin@example.com", SkipConfirmation: true},
+			name:       "returns the created email, unconfirmed",
+			input:      AddInput{Email: "new@example.com"},
 			mockStatus: http.StatusCreated,
-			mockBody:   `{"id":5,"email":"admin@example.com","confirmed_at":"2026-06-01T12:00:00Z"}`,
+			mockBody:   `{"id":5,"email":"new@example.com","confirmed_at":null}`,
 			validate: func(t *testing.T, out Output) {
 				t.Helper()
 				if out.ID != 5 {
 					t.Errorf("ID = %d, want 5", out.ID)
 				}
-				if out.ConfirmedAt == "" {
-					t.Error("ConfirmedAt should not be empty when skip_confirmation is used")
+				if out.ConfirmedAt != "" {
+					t.Errorf("ConfirmedAt = %q, want none before the address is confirmed", out.ConfirmedAt)
 				}
 			},
 		},

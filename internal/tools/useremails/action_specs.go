@@ -85,7 +85,7 @@ var userEmailActionMeta = map[string]userEmailMeta{
 		description: "Get one email address from the authenticated user's account by ID. Returns: the email's ID, address, and confirmation timestamp. See also: gitlab_add_email, gitlab_delete_email, gitlab_list_emails_for_user.",
 	},
 	"gitlab_add_email": {
-		usage:       "Add a new email address to the authenticated user's own account. The email must be a valid RFC 5322 address that is not already taken. skip_confirmation requires an admin token. Destructive: once the address is confirmed its mailbox can reset the account's password, so confirm with the user first.",
+		usage:       "Add a new email address to the authenticated user's own account. The email must be a valid RFC 5322 address that is not already taken. GitLab sends it a confirmation email. Destructive: once the address is confirmed its mailbox can reset the account's password, so confirm with the user first.",
 		aliases:     []string{"add email", "create email address", "register email"},
 		related:     []string{actionUserGetEmail, actionUserDeleteEmail, actionUserAddEmailForUser},
 		description: "Add an email address to the authenticated user's account. Requires confirmation. Returns: the created email's ID, address, and confirmation timestamp. See also: gitlab_get_email, gitlab_delete_email, gitlab_add_email_for_user.",

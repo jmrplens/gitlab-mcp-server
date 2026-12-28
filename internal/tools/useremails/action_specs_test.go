@@ -97,6 +97,31 @@ func TestUserEmailOptions_IncompleteMetadata_KeepsTheDefaults(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_AddWithSkipConfirmation_IsRefusedForOneself holds
+// skip_confirmation to the action GitLab honors it on: POST /users/:id/emails
+// declares it, and POST /user/emails declares only the address, so an email
+// added to oneself was left waiting for its confirmation while the call
+// promised otherwise.
+func TestActionSpecs_AddWithSkipConfirmation_IsRefusedForOneself(t *testing.T) {
+	const input = "skip_confirmation"
+	specs := map[string]toolutil.ActionSpec{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		specs[spec.IndividualTool.Name] = spec
+	}
+	own := specs["gitlab_add_email"]
+	_, err := own.Route.Handler(t.Context(), map[string]any{"email": "new@example.com", input: true})
+	if err == nil || !strings.Contains(err.Error(), input) {
+		t.Errorf("Handler() error = %v, want %s refused by name", err, input)
+	}
+	if strings.Contains(own.Usage, input) {
+		t.Errorf("usage = %q, want no mention of %s", own.Usage, input)
+	}
+	properties, ok := specs["gitlab_add_email_for_user"].Route.InputSchema["properties"].(map[string]any)
+	if !ok || properties[input] == nil {
+		t.Errorf("gitlab_add_email_for_user offers %v, want %s among them", properties, input)
+	}
+}
+
 // TestActionSpecs_CallRoutes verifies all registered user email routes execute successfully.
 func TestActionSpecs_CallRoutes(t *testing.T) {
 	mux := http.NewServeMux()
