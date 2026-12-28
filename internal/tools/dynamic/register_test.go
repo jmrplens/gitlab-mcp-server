@@ -7753,6 +7753,66 @@ func TestFuzzySearchTokens_ExactOnlyParam_LeavesItsDescriptionOut(t *testing.T) 
 	}
 }
 
+// TestBuildSearchDocument_UnrankedEnum_LeavesItsValuesOut verifies that the
+// search does not score the values of a parameter [unrankedEnums] names, still
+// reads its name and description and the values of the other parameters, and
+// leaves the schema whole. The same parameter of another action is scored.
+func TestBuildSearchDocument_UnrankedEnum_LeavesItsValuesOut(t *testing.T) {
+	const parameter = "duo_code_review_default_level"
+	schema := map[string]any{"properties": map[string]any{
+		parameter:    map[string]any{"description": "Review level", "enum": []any{"lite", "standard"}},
+		"visibility": map[string]any{"enum": []any{"private"}},
+	}}
+	for _, tt := range []struct {
+		name   string
+		id     string
+		action string
+		want   []string
+	}{
+		{name: "the action that names it", id: "project.update", action: "update", want: []string{"private"}},
+		{name: "another action", id: "project.create", action: "create", want: []string{"lite", "private", "standard"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			document := buildSearchDocument(tt.id, "gitlab_project", "project", tt.action, nil, nil, schema)
+			if !slices.Equal(document.SchemaEnums, tt.want) {
+				t.Errorf("SchemaEnums = %q, want %q", document.SchemaEnums, tt.want)
+			}
+			if !slices.Contains(document.SchemaProperties, parameter) {
+				t.Errorf("SchemaProperties = %q, want it to hold %q", document.SchemaProperties, parameter)
+			}
+			if !slices.Contains(document.SchemaDescTerms, "review level") {
+				t.Errorf("SchemaDescTerms = %q, want it to hold %q", document.SchemaDescTerms, "review level")
+			}
+			if properties := actionSchemaProperties(schema); len(properties) != 2 {
+				t.Errorf("the schema was left with %v, want both of its parameters", properties)
+			}
+		})
+	}
+}
+
+// TestUnrankedEnums_EveryEntry_NamesAnEnumOfTheCatalog verifies that every
+// entry of [unrankedEnums] names an action the full catalog holds and a
+// parameter it publishes an enum for, so that a rename cannot leave an entry
+// that hides nothing.
+func TestUnrankedEnums_EveryEntry_NamesAnEnumOfTheCatalog(t *testing.T) {
+	registry := NewRegistryFromCatalog(mustCachedCatalog(t, true))
+	for id, names := range unrankedEnums {
+		t.Run(id, func(t *testing.T) {
+			entry, ok := registry.byID[id]
+			if !ok {
+				t.Fatalf("the catalog holds no action %q", id)
+			}
+			properties := actionSchemaProperties(entry.Route.InputSchema)
+			for _, name := range names {
+				property, _ := properties[name].(map[string]any)
+				if len(appendSchemaEnumValues(nil, property["enum"])) == 0 {
+					t.Errorf("%s publishes no enum for the parameter %q", id, name)
+				}
+			}
+		})
+	}
+}
+
 // TestExactOnlyParams_EveryEntry_NamesAParameterOfTheCatalog verifies that
 // every entry of [exactOnlyParams] names an action the full catalog holds and a
 // parameter it publishes, so that a rename cannot leave an entry that hides
