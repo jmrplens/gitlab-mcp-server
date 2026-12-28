@@ -67,13 +67,13 @@ func TestProjectMembers_Lifecycle_AddEditAndRemove(t *testing.T) {
 			e.T.Fatalf("the project lists user %d after the refused add, want the refusal made before GitLab was asked", user.ID)
 		}
 
-		added := harness.Do[members.Output](s, actionProjectMemberAdd, withParams(member, map[string]any{"access_level": int64(gl.DeveloperPermissions), "invite_source": "e2e"}))
-		if added.ID != user.ID || added.AccessLevel != int(gl.DeveloperPermissions) {
-			e.T.Errorf("member_add answered user %d at level %d, want %d as a Developer", added.ID, added.AccessLevel, user.ID)
+		added := harness.Do[members.WriteOutput](s, actionProjectMemberAdd, withParams(member, map[string]any{"access_level": int64(gl.DeveloperPermissions), "invite_source": "e2e"}))
+		if added.Status != members.WriteStatusSuccess || added.Output == nil || added.ID != user.ID || added.AccessLevel != int(gl.DeveloperPermissions) {
+			e.T.Errorf("member_add answered status %q and the member %+v, want user %d as a Developer", added.Status, added.Output, user.ID)
 		}
-		edited := harness.Do[members.Output](s, actionProjectMemberEdit, withParams(member, map[string]any{"access_level": int64(gl.MaintainerPermissions)}))
-		if edited.ID != user.ID || edited.AccessLevel != int(gl.MaintainerPermissions) {
-			e.T.Errorf("member_edit answered user %d at level %d, want %d as a Maintainer", edited.ID, edited.AccessLevel, user.ID)
+		edited := harness.Do[members.WriteOutput](s, actionProjectMemberEdit, withParams(member, map[string]any{"access_level": int64(gl.MaintainerPermissions)}))
+		if edited.Status != members.WriteStatusSuccess || edited.Output == nil || edited.ID != user.ID || edited.AccessLevel != int(gl.MaintainerPermissions) {
+			e.T.Errorf("member_edit answered status %q and the member %+v, want user %d as a Maintainer", edited.Status, edited.Output, user.ID)
 		}
 		listed := harness.Do[members.ListOutput](s, actionProjectMembers, params)
 		if !containsID(memberIDs(listed.Members), user.ID) {
@@ -108,6 +108,46 @@ func TestProjectMembers_Lifecycle_AddEditAndRemove(t *testing.T) {
 		})
 		if err != nil {
 			e.T.Errorf("issue %d kept its assignee after the member was removed with unassign_issuables: %v", assigned.IID, err)
+		}
+	})
+}
+
+// TestProjectMembers_SeveralUsernames_AddedOrReportedInOneCall adds two
+// disposable users to a project in one call, which GitLab answers with a
+// status and no member, and then one more beside a user it has to refuse: a
+// Maintainer of the project's group cannot hold a lower level in the project.
+// GitLab answers that call 201 as well, with the refusal in the body, so the
+// server is what makes it an error, and the user it did not refuse is a
+// member afterwards.
+func TestProjectMembers_SeveralUsernames_AddedOrReportedInOneCall(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("severalmembers"))
+		project := fixture.NewProject(e, fixture.WithNamePrefix("severalmembers"), fixture.InGroup(group))
+		first, second, third := fixture.NewUser(e, "first"), fixture.NewUser(e, "second"), fixture.NewUser(e, "third")
+		maintainer := fixture.NewUser(e, "maintainer")
+		fixture.AddGroupMember(e, group, maintainer, gl.MaintainerPermissions)
+		params := map[string]any{"project_id": project.IDParam()}
+		asDevelopers := func(one, other fixture.User) map[string]any {
+			return withParams(params, map[string]any{"username": one.Username + "," + other.Username, "access_level": int64(gl.DeveloperPermissions)})
+		}
+
+		added := harness.Do[members.WriteOutput](s, actionProjectMemberAdd, asDevelopers(first, second))
+		if added.Status != members.WriteStatusSuccess || added.Output != nil {
+			e.T.Errorf("member_add of two users answered status %q and the member %+v, want %q and no member", added.Status, added.Output, members.WriteStatusSuccess)
+		}
+
+		refused := harness.ExpectToolError(s, actionProjectMemberAdd, asDevelopers(third, maintainer), "GitLab did not add every user: "+maintainer.Username)
+		e.T.Logf("the user GitLab refused is reported: %s", firstLine(refused))
+
+		listed := harness.Do[members.ListOutput](s, actionProjectMembers, params)
+		// sequential: one listing is read for every user the two calls added.
+		for _, user := range []fixture.User{first, second, third} {
+			if !containsID(memberIDs(listed.Members), user.ID) {
+				e.T.Errorf("the project lists the members %v, want user %d among them", memberIDs(listed.Members), user.ID)
+			}
 		}
 	})
 }

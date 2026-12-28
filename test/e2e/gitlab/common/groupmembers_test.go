@@ -17,6 +17,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupmembers"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groups"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/members"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
@@ -46,13 +47,13 @@ func TestGroupMembers_Lifecycle_AddEditListAndRemove(t *testing.T) {
 		params := map[string]any{"group_id": group.IDParam()}
 		member := withParams(params, map[string]any{"user_id": user.ID})
 
-		added := harness.Do[groupmembers.Output](s, actionGroupMemberAdd, withParams(member, map[string]any{"access_level": int64(gl.DeveloperPermissions)}))
-		if added.ID != user.ID || added.AccessLevel != int(gl.DeveloperPermissions) {
-			e.T.Errorf("group_member_add answered user %d at level %d, want %d as a Developer", added.ID, added.AccessLevel, user.ID)
+		added := harness.Do[groupmembers.WriteOutput](s, actionGroupMemberAdd, withParams(member, map[string]any{"access_level": int64(gl.DeveloperPermissions)}))
+		if added.Status != members.WriteStatusSuccess || added.Output == nil || added.ID != user.ID || added.AccessLevel != int(gl.DeveloperPermissions) {
+			e.T.Errorf("group_member_add answered status %q and the member %+v, want user %d as a Developer", added.Status, added.Output, user.ID)
 		}
-		edited := harness.Do[groupmembers.Output](s, actionGroupMemberEdit, withParams(member, map[string]any{"access_level": int64(gl.MaintainerPermissions)}))
-		if edited.ID != user.ID || edited.AccessLevel != int(gl.MaintainerPermissions) {
-			e.T.Errorf("group_member_edit answered user %d at level %d, want %d as a Maintainer", edited.ID, edited.AccessLevel, user.ID)
+		edited := harness.Do[groupmembers.WriteOutput](s, actionGroupMemberEdit, withParams(member, map[string]any{"access_level": int64(gl.MaintainerPermissions)}))
+		if edited.Status != members.WriteStatusSuccess || edited.Output == nil || edited.ID != user.ID || edited.AccessLevel != int(gl.MaintainerPermissions) {
+			e.T.Errorf("group_member_edit answered status %q and the member %+v, want user %d as a Maintainer", edited.Status, edited.Output, user.ID)
 		}
 		listed := harness.Do[groups.MemberListOutput](s, actionGroupMembers, params)
 		if !containsID(groupMemberIDs(listed.Members), user.ID) {

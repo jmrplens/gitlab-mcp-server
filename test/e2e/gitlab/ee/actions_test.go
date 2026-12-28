@@ -403,6 +403,16 @@ const (
 	actionGroupMemberUnshare harness.ActionID = "group.group_member_unshare"
 )
 
+// The member writes, Free in the catalog and driven here for the approval an
+// administrator has to give on an Ultimate instance that asks for it.
+const (
+	actionProjectMembers    harness.ActionID = "project.members"
+	actionProjectMemberAdd  harness.ActionID = "project.member_add"
+	actionProjectMemberEdit harness.ActionID = "project.member_edit"
+	actionGroupMemberAdd    harness.ActionID = "group.group_member_add"
+	actionGroupMemberEdit   harness.ActionID = "group.group_member_edit"
+)
+
 // Group webhooks and their sub-operations.
 const (
 	actionGroupHookAdd                harness.ActionID = "group.hook_add"

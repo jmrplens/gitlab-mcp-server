@@ -75,15 +75,17 @@ func memberReadSpec(name string, route toolutil.ActionRoute, individualTool stri
 }
 
 // memberCreateSpec builds a create-style [toolutil.ActionSpec] for a
-// project member action using the package's default [memberOptions].
+// project member action using the package's default [memberOptions]. Its route
+// answers with a [WriteOutput].
 func memberCreateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
-	return toolutil.NewCreateActionSpec(name, route, memberOptions(individualTool))
+	return WithWriteAnswerSchema(toolutil.NewCreateActionSpec(name, route, memberOptions(individualTool)))
 }
 
 // memberUpdateSpec builds an update-style [toolutil.ActionSpec] for a
-// project member action using the package's default [memberOptions].
+// project member action using the package's default [memberOptions]. Its route
+// answers with a [WriteOutput].
 func memberUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
-	return toolutil.NewUpdateActionSpec(name, route, memberOptions(individualTool))
+	return WithWriteAnswerSchema(toolutil.NewUpdateActionSpec(name, route, memberOptions(individualTool)))
 }
 
 // memberDeleteSpec builds a destructive [toolutil.ActionSpec] for a
@@ -152,7 +154,7 @@ func memberOptions(individualTool string) toolutil.ActionSpecOptions {
 		// the anyOf says and a required list cannot.
 		opts.InputSchemaOverrides = append(opts.InputSchemaOverrides, toolutil.SchemaAnyOfRequired(paramUserID, "username"),
 			toolutil.ProjectAccessLevels.SchemaOverride(paramAccessLevel))
-		opts.Usage = "Add a user to a project team by user_id or username with an access_level. Optionally set expires_at and, on Ultimate, member_role_id for a custom role. Idempotent for already-existing members."
+		opts.Usage = "Add a user to a project team by user_id or username with an access_level. Optionally set expires_at and, on Ultimate, member_role_id for a custom role. Idempotent for already-existing members. A " + WriteStatusPending + " status means an administrator has to approve the user first (Ultimate)."
 		opts.Aliases = []string{individualTool, "add project member", "grant project access", "add existing user to project", "give user access"}
 		opts.RelatedActions = []string{actionMembersList, actionMemberGet, actionMemberEdit, actionUserGet}
 		opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -170,10 +172,10 @@ func memberOptions(individualTool string) toolutil.ActionSpecOptions {
 				CommonConfusions: []string{"Use the numeric level, not a role name. On Ultimate, set member_role_id for a custom role."},
 			},
 		}
-		opts.IndividualTool.Description = "Add a user to a project team by user_id or username with an access level. Optional: expires_at and, on Ultimate, member_role_id. Returns: the created membership. See also: gitlab_project_member_edit, gitlab_project_members_list, gitlab_list_users."
+		opts.IndividualTool.Description = "Add a user to a project team by user_id or username with an access level. Optional: expires_at and, on Ultimate, member_role_id. Returns: a status and the created membership, or " + WriteStatusPending + " and the users waiting when an administrator has to approve them. See also: gitlab_project_member_edit, gitlab_project_members_list, gitlab_list_users."
 	case "gitlab_project_member_edit":
 		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.ProjectAccessLevels.SchemaOverride(paramAccessLevel)}
-		opts.Usage = "Edit an existing project member's access_level, expires_at, or member_role_id. Requires at least the same access level as the target member."
+		opts.Usage = "Edit an existing project member's access_level, expires_at, or member_role_id. Requires at least the same access level as the target member. A " + WriteStatusPending + " status means nothing changed yet: an administrator has to approve it first (Ultimate)."
 		opts.Aliases = []string{individualTool, "edit project member", "change member access level", "promote member", "update membership"}
 		opts.RelatedActions = []string{actionMembersList, actionMemberGet, actionMemberAdd, actionMemberDelete}
 		opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -186,7 +188,7 @@ func memberOptions(individualTool string) toolutil.ActionSpecOptions {
 				CommonConfusions: []string{"Use the numeric level, not a role name. You must hold at least the same level as the target."},
 			},
 		}
-		opts.IndividualTool.Description = "Edit a project member's access level, expiry, or custom member role. Returns: the updated membership. Requires at least the same access level as the target member. See also: gitlab_project_member_add, gitlab_project_member_delete, gitlab_project_members_list."
+		opts.IndividualTool.Description = "Edit a project member's access level, expiry, or custom member role. Returns: a status and the updated membership, or " + WriteStatusPending + " and the user waiting when an administrator has to approve it. Requires at least the same access level as the target member. See also: gitlab_project_member_add, gitlab_project_member_delete, gitlab_project_members_list."
 	case "gitlab_project_member_delete":
 		opts.Usage = "Remove a member from a project by user_id. Destructive and requires confirmation. Requires Maintainer. The last Owner cannot be removed. The member stays assigned to the project's issues and merge requests unless unassign_issuables is true, and the invitations to the project they sent and nobody accepted go with them unless skip_subresources is true."
 		opts.Aliases = []string{individualTool, "remove project member", "revoke project access", "delete membership", "kick user from project"}

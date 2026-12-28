@@ -255,8 +255,8 @@ func TestAddMember_Success(t *testing.T) {
 	if out.ID != 20 {
 		t.Errorf("id = %d, want 20", out.ID)
 	}
-	if descFor(out) != "Reporter" {
-		t.Errorf("access level description = %q, want Reporter", descFor(out))
+	if descFor(*out.Output) != "Reporter" {
+		t.Errorf("access level description = %q, want Reporter", descFor(*out.Output))
 	}
 }
 
@@ -384,8 +384,8 @@ func TestEditMember_Success(t *testing.T) {
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	if descFor(out) != "Maintainer" {
-		t.Errorf("access level description = %q, want Maintainer", descFor(out))
+	if descFor(*out.Output) != "Maintainer" {
+		t.Errorf("access level description = %q, want Maintainer", descFor(*out.Output))
 	}
 }
 
@@ -1018,8 +1018,8 @@ func TestAddMember_WithExpiresAt(t *testing.T) {
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	if descFor(out) != "Guest" {
-		t.Errorf("access level description = %q, want %q", descFor(out), "Guest")
+	if descFor(*out.Output) != "Guest" {
+		t.Errorf("access level description = %q, want %q", descFor(*out.Output), "Guest")
 	}
 }
 
@@ -2029,6 +2029,14 @@ func TestGroupMember_OptionGatedUserKeysAreNotPublished(t *testing.T) {
 	}
 }
 
+// writtenMember is the member of a write's answer.
+func writtenMember(out WriteOutput, err error) (Output, error) {
+	if err != nil {
+		return Output{}, err
+	}
+	return *out.Output, nil
+}
+
 // groupMemberCalls are the four handlers that answer with one group member.
 var groupMemberCalls = []struct {
 	name string
@@ -2041,10 +2049,10 @@ var groupMemberCalls = []struct {
 		return GetInheritedMember(context.Background(), client, GetInput{GroupID: "5", UserID: 7})
 	}},
 	{name: "add", call: func(client *gitlabclient.Client) (Output, error) {
-		return AddMember(context.Background(), client, AddInput{GroupID: "5", UserID: 7, AccessLevel: 30})
+		return writtenMember(AddMember(context.Background(), client, AddInput{GroupID: "5", UserID: 7, AccessLevel: 30}))
 	}},
 	{name: "edit", call: func(client *gitlabclient.Client) (Output, error) {
-		return EditMember(context.Background(), client, EditInput{GroupID: "5", UserID: 7, AccessLevel: 30})
+		return writtenMember(EditMember(context.Background(), client, EditInput{GroupID: "5", UserID: 7, AccessLevel: 30}))
 	}},
 }
 
