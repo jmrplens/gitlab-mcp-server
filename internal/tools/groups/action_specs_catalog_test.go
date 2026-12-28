@@ -13,6 +13,7 @@ package groups_test
 import (
 	"net/http"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
@@ -121,6 +122,37 @@ func renderedGroupMarkdown() []struct{ name, markdown string } {
 		{"FormatSharedProjectsListMarkdown", groups.FormatSharedProjectsListMarkdown(
 			groups.SharedProjectsListOutput{Projects: []groups.ProjectItem{project}},
 		)},
+	}
+}
+
+// TestGroupWrites_ParamTexts_SayWhatGitLabDoes holds two descriptions that
+// told a caller something else: the committer check compares the committer with
+// the user who pushes and not with the group's members, and the personal
+// snippets setting is about the group's enterprise users, whom only GitLab.com
+// has.
+func TestGroupWrites_ParamTexts_SayWhatGitLabDoes(t *testing.T) {
+	catalog := ultimateCatalog(t)
+	const verified = "one of their own verified emails"
+	for _, tc := range []struct {
+		action actioncatalog.ActionID
+		param  string
+		want   string
+	}{
+		{"group.push_rule_add", "commit_committer_check", verified},
+		{"group.push_rule_edit", "commit_committer_check", verified},
+		{"group.update", "allow_personal_snippets", "only on a top-level group of GitLab.com"},
+	} {
+		t.Run(string(tc.action)+" "+tc.param, func(t *testing.T) {
+			action, held := catalog.Action(tc.action)
+			if !held {
+				t.Fatalf("the catalog holds no %s", tc.action)
+			}
+			properties, _ := action.Route.InputSchema["properties"].(map[string]any)
+			param, _ := properties[tc.param].(map[string]any)
+			if text, _ := param["description"].(string); !strings.Contains(text, tc.want) {
+				t.Errorf("%s of %s reads %q, want it to say %q", tc.param, tc.action, text, tc.want)
+			}
+		})
 	}
 }
 
