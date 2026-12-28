@@ -52,6 +52,27 @@ func assertDeploymentReads(e *harness.Env, s *harness.Session, project fixture.P
 	}
 }
 
+// assertDeploymentDateFilters lists a successful deployment by its update and
+// by its finish date, each with the order GitLab asks for beside the filter,
+// and asserts a date filter without that order is refused, which is what the
+// params of the action tell a model.
+func assertDeploymentDateFilters(e *harness.Env, s *harness.Session, project fixture.Project, created deployments.Output) {
+	e.T.Helper()
+	const longAgo = "2020-01-01T00:00:00Z"
+	params := map[string]any{"project_id": project.IDParam()}
+
+	for _, filter := range []map[string]any{
+		{"updated_after": longAgo, "order_by": "updated_at"},
+		{"finished_after": longAgo, "order_by": "finished_at", "status": "success"},
+	} {
+		listed := harness.Do[deployments.ListOutput](s, actionEnvironmentDeploymentList, withParams(params, filter))
+		if !slices.Contains(deploymentIDs(listed.Deployments), created.ID) {
+			e.T.Errorf("the deployments under %v do not hold %d: %v", filter, created.ID, deploymentIDs(listed.Deployments))
+		}
+	}
+	harness.ExpectToolError(s, actionEnvironmentDeploymentList, withParams(params, map[string]any{"updated_after": longAgo}), "filter requires")
+}
+
 // assertEnvironmentCarriesDeployment reads the environment and asserts the
 // deployment is the last one it carries.
 //
@@ -75,8 +96,8 @@ func assertEnvironmentCarriesDeployment(e *harness.Env, s *harness.Session, proj
 // TestDeployment_Lifecycle_CreateListGetUpdateAndRefusedDelete deploys a
 // commit of a shared project into an environment of the surface's own,
 // lists and reads the deployment, marks it successful, finds it as the
-// environment's last deployment, and asserts GitLab refuses to delete it,
-// being the environment's last deployment.
+// environment's last deployment and under the two date filters, and asserts
+// GitLab refuses to delete it, being the environment's last deployment.
 //
 // Replaces: TestMeta_DeploymentsExtended, TestMeta_DeploymentsGetUpdateDelete
 func TestDeployment_Lifecycle_CreateListGetUpdateAndRefusedDelete(t *testing.T) {
@@ -106,6 +127,7 @@ func TestDeployment_Lifecycle_CreateListGetUpdateAndRefusedDelete(t *testing.T) 
 			e.T.Errorf("deployment update answered %+v, want deployment %d successful", updated, created.ID)
 		}
 		assertEnvironmentCarriesDeployment(e, s, project, environment, commit, created)
+		assertDeploymentDateFilters(e, s, project, created)
 
 		refused := harness.ExpectToolError(s, actionEnvironmentDeploymentDelete, byID, "deployment")
 		e.T.Logf("the delete of the environment's last deployment is refused: %s", firstLine(refused))
