@@ -23,7 +23,7 @@ import (
 // the route does not declare, so Grape drops it.
 type SetJiraInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	URL       string               `json:"url" jsonschema:"Jira instance base URL,required"`
+	URL       string               `json:"url" jsonschema:"Jira instance base URL,required" secret:"url"`
 	// The optional texts and lists are pointers or nil-able slices so the
 	// empty value that removes one reaches GitLab. Integrations::Jira allows
 	// a blank API URL, issue prefix, issue regex and transition ID, and
@@ -31,7 +31,7 @@ type SetJiraInput struct {
 	// answers itself (app/models/integrations/jira.rb, issue 1306).
 	Username              *string  `json:"username,omitempty" jsonschema:"Jira username. Pass an empty string to remove it, which GitLab refuses under basic authentication. Omit the field to leave it untouched"`
 	Password              string   `json:"password,omitempty" jsonschema:"Jira password or API token. GitLab requires it on every update,required" secret:"true"`
-	APIURL                *string  `json:"api_url,omitempty" jsonschema:"Jira API URL (overrides base URL). Pass an empty string to remove it. Omit the field to leave it untouched"`
+	APIURL                *string  `json:"api_url,omitempty" jsonschema:"Jira API URL (overrides base URL). Pass an empty string to remove it. Omit the field to leave it untouched" secret:"url"`
 	JiraAuthType          *int64   `json:"jira_auth_type,omitempty" jsonschema:"Jira authentication type: 0=basic, 1=Jira personal access token (Jira Data Center and Jira Server only), 2=Jira Cloud service account (GitLab 19.0 and later, needs api_url)"`
 	JiraIssuePrefix       *string  `json:"jira_issue_prefix,omitempty" jsonschema:"Jira issue key prefix. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	JiraIssueRegex        *string  `json:"jira_issue_regex,omitempty" jsonschema:"Custom regex for Jira issue keys. Pass an empty string to remove it. Omit the field to leave it untouched"`

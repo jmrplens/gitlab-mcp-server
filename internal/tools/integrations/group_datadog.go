@@ -176,7 +176,7 @@ type SetGroupDatadogInput struct {
 	// tags not at all and the URL and the site allow_blank, requiring one of
 	// the two, which it answers itself (app/models/integrations/datadog.rb,
 	// issue 1306).
-	APIURL               *string `json:"api_url,omitempty" jsonschema:"Datadog API URL (e.g. https://api.datadoghq.com). Pass an empty string to remove it, which GitLab accepts while datadog_site is set. Omit the field to leave it untouched"`
+	APIURL               *string `json:"api_url,omitempty" jsonschema:"Datadog API URL (e.g. https://api.datadoghq.com). Pass an empty string to remove it, which GitLab accepts while datadog_site is set. Omit the field to leave it untouched" secret:"url"`
 	DatadogEnv           *string `json:"datadog_env,omitempty" jsonschema:"Datadog env tag forwarded with every log/metric. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	DatadogService       *string `json:"datadog_service,omitempty" jsonschema:"Datadog service tag forwarded with every log/metric. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	DatadogSite          *string `json:"datadog_site,omitempty" jsonschema:"Datadog site (e.g. datadoghq.com, datadoghq.eu, us3.datadoghq.com, us5.datadoghq.com, ap1.datadoghq.com). Pass an empty string to remove it, which GitLab accepts while api_url is set. Omit the field to leave it untouched"`

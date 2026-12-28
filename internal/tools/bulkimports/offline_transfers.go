@@ -77,7 +77,7 @@ type S3CompatibleConfiguration struct {
 	AccessKeyID     string `json:"aws_access_key_id"     jsonschema:"Access key ID,required"`
 	SecretAccessKey string `json:"aws_secret_access_key" jsonschema:"Secret access key. Sent to GitLab and never shown back,required" secret:"true"`
 	Region          string `json:"region"                jsonschema:"Region of the bucket,required"`
-	Endpoint        string `json:"endpoint"              jsonschema:"Endpoint URL of the object storage,required"`
+	Endpoint        string `json:"endpoint"              jsonschema:"Endpoint URL of the object storage,required" secret:"url"`
 	PathStyle       *bool  `json:"path_style,omitempty"  jsonschema:"Use path-style URLs instead of virtual-hosted-style ones. GitLab defaults to true"`
 }
 
