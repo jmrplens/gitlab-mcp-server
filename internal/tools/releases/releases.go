@@ -24,7 +24,7 @@ type CreateInput struct {
 	Description string               `json:"description,omitempty" jsonschema:"Release notes (Markdown supported)"`
 	ReleasedAt  string               `json:"released_at,omitempty" jsonschema:"Date of the release in ISO 8601 format"`
 	Ref         string               `json:"ref,omitempty"         jsonschema:"Branch or commit SHA to create tag from when tag_name does not exist. Include this when the prompt says ref/from ref"`
-	Milestones  []string             `json:"milestones,omitempty"  jsonschema:"Milestone titles to associate with the release"`
+	Milestones  []string             `json:"milestones,omitempty"  jsonschema:"Milestone titles to associate with the release. A group milestone needs GitLab Premium"`
 	TagMessage  string               `json:"tag_message,omitempty" jsonschema:"Message to use for the annotated tag (creates annotated tag instead of lightweight)"`
 	Assets      *AssetsInput         `json:"assets,omitempty"      jsonschema:"Asset links to attach to the release at creation time"`
 
@@ -83,7 +83,7 @@ type UpdateInput struct {
 	Name        *string              `json:"name,omitempty"        jsonschema:"New release title. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description *string              `json:"description,omitempty" jsonschema:"Updated release notes. Pass an empty string to remove them. Omit the field to leave them untouched"`
 	ReleasedAt  string               `json:"released_at,omitempty" jsonschema:"New release date in ISO 8601 format"`
-	Milestones  []string             `json:"milestones,omitempty"  jsonschema:"Milestone titles to associate with the release. Pass [] to detach every milestone. Omit the field to leave them untouched"`
+	Milestones  []string             `json:"milestones,omitempty"  jsonschema:"Milestone titles to associate with the release. Pass [] to detach every milestone. Omit the field to leave them untouched. A group milestone needs GitLab Premium"`
 
 	MilestoneIDs []int64 `json:"milestone_ids,omitempty" jsonschema:"IDs of the milestones the release should have, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. They replace the ones it has, and [] detaches every one. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium"`
 }
@@ -240,9 +240,17 @@ func createError(err error) error {
 		return toolutil.WrapErrWithHint(op, err, "a release for this tag may already exist. Use release.update to modify it, or choose a different tag_name")
 	}
 	if toolutil.IsPermissionRefusal(err) {
-		return toolutil.WrapErrWithHint(op, err, "creating releases requires Developer role or higher")
+		return toolutil.WrapErrWithHint(op, err, "creating a release requires Developer role or higher, and for a protected tag the right to create it")
 	}
 	return toolutil.WrapErrWithMessage(op, err)
+}
+
+// refusedReleaseHint says what a refused update or delete of a release is
+// about. doing names the write, as a gerund. Both routes authorize the release
+// before anything looks at it, so a role below Developer, a protected tag the
+// user may not create and a tag that has no release are one bare 403.
+func refusedReleaseHint(doing string) string {
+	return doing + " a release requires Developer role or higher, and for a protected tag the right to create it. GitLab refuses a tag that has no release the same way: verify tag_name with release.list"
 }
 
 // Update modifies an existing release identified by project and tag name.
@@ -293,8 +301,11 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		toolutil.EditJSONBody(toolutil.BodyEdit{Drop: unset}),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"milestone_ids": input.MilestoneIDs}))
 	if err != nil {
+		if toolutil.IsPermissionRefusal(err) {
+			return Output{}, toolutil.WrapErrWithHint("releaseUpdate", err, refusedReleaseHint("updating"))
+		}
 		return Output{}, toolutil.WrapErrWithStatusHint("releaseUpdate", err, http.StatusNotFound,
-			"verify tag_name with release.list; updating releases requires Developer role or higher")
+			"check the project with project.get and the Git tag with tag.get. GitLab does not update a release whose tag was deleted")
 	}
 	out := ToOutput(r)
 	toolutil.FillEmbeddedUsers(captured, &out)
@@ -314,8 +325,10 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	r, _, err := client.GL().Releases.DeleteRelease(string(input.ProjectID), input.TagName, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("releaseDelete", err, http.StatusForbidden,
-			"deleting releases requires Maintainer role or higher; verify tag_name with release.list")
+		if toolutil.IsPermissionRefusal(err) {
+			return Output{}, toolutil.WrapErrWithHint("releaseDelete", err, refusedReleaseHint("deleting"))
+		}
+		return Output{}, toolutil.WrapErrWithMessage("releaseDelete", err)
 	}
 	out := ToOutput(r)
 	toolutil.FillEmbeddedUsers(captured, &out)
@@ -356,7 +369,7 @@ func GetLatest(ctx context.Context, client *gitlabclient.Client, input GetLatest
 	r, _, err := client.GL().Releases.GetLatestRelease(string(input.ProjectID), gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("releaseGetLatest", err, http.StatusNotFound,
-			"the project has no releases; create one with release.create")
+			"the project has no releases, or this token cannot see it. Verify project_id with project.get, and create a release with release.create")
 	}
 	out := ToOutput(r)
 	toolutil.FillEmbeddedUsers(captured, &out)
@@ -396,7 +409,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"updated_after": updatedAfter, "updated_before": updatedBefore}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("releaseList", err, http.StatusNotFound,
-			"verify project_id with project.get; the project may have no releases yet")
+			"verify project_id with project.get")
 	}
 	out := make([]Output, len(releases))
 	for i, r := range releases {
