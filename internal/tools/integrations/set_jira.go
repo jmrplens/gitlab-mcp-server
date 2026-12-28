@@ -41,7 +41,7 @@ type SetJiraInput struct {
 	CommentOnEventEnabled *bool    `json:"comment_on_event_enabled,omitempty" jsonschema:"Add comments on Jira issues for events"`
 	IssuesEnabled         *bool    `json:"issues_enabled,omitempty" jsonschema:"Enable Jira issues integration"`
 	ProjectKeys           []string `json:"project_keys,omitempty" jsonschema:"Jira project keys whose issues GitLab shows and links (used when issues_enabled is true). Pass [] to remove the restriction, so the issues of every Jira project are shown. Omit the field to leave them untouched"`
-	UseInheritedSettings  *bool    `json:"use_inherited_settings,omitempty" jsonschema:"Use inherited settings from group"`
+	UseInheritedSettings  *bool    `json:"use_inherited_settings,omitempty" jsonschema:"Pass true to inherit the settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the project its own settings"`
 	// Fields added in client-go v2.42.0.
 	VulnerabilitiesEnabled      *bool   `json:"vulnerabilities_enabled,omitempty" jsonschema:"Create Jira issues for vulnerabilities"`
 	VulnerabilitiesIssueType    *int64  `json:"vulnerabilities_issuetype,omitempty" jsonschema:"Jira issue type ID used for vulnerability tickets (when vulnerabilities_enabled is true)"`

@@ -183,7 +183,7 @@ type SetGroupDatadogInput struct {
 	DatadogTags          *string `json:"datadog_tags,omitempty" jsonschema:"Comma-separated Datadog tags forwarded with every log/metric. Pass an empty string to remove them. Omit the field to leave them untouched"`
 	DatadogCIVisibility  *bool   `json:"datadog_ci_visibility,omitempty" jsonschema:"Enable Datadog CI Visibility: forward pipeline/job data to Datadog CI Visibility"`
 	ArchiveTraceEvents   *bool   `json:"archive_trace_events,omitempty" jsonschema:"Forward CI job trace events to Datadog"`
-	UseInheritedSettings *bool   `json:"use_inherited_settings,omitempty" jsonschema:"Inherit the Datadog configuration from the closest ancestor group that has one configured (overrides all per-field settings)"`
+	UseInheritedSettings *bool   `json:"use_inherited_settings,omitempty" jsonschema:"Pass true to inherit the Datadog settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the group its own settings"`
 }
 
 // SetGroupDatadogOutput is the output of [SetGroupDatadog].

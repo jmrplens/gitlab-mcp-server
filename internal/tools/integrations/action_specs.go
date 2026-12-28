@@ -195,7 +195,7 @@ var integrationActionMeta = map[string]struct {
 		related: []string{actionIntegrationList, actionIntegrationGet, actionIntegrationDelete},
 	},
 	"gitlab_set_integration": {
-		usage:   "Configure any project integration by slug with a free-form config object when no dedicated tool exists (e.g. slack, harbor, jenkins, google-play).",
+		usage:   "Configure any project integration by slug with a free-form config object when no dedicated tool exists (e.g. slack, harbor, jenkins, google-play). GitLab ignores active in config, so false does not turn an integration off: use " + actionIntegrationDelete + " for that.",
 		aliases: []string{"configure integration", "set up project integration", "enable integration", "update integration config", "set slack integration", "set harbor integration", "set jenkins integration"},
 		related: []string{actionIntegrationGet, actionIntegrationList, actionIntegrationDelete, actionIntegrationSetJira},
 	},
@@ -210,7 +210,7 @@ var integrationActionMeta = map[string]struct {
 		related: []string{actionIntegrationListGroup, actionIntegrationSetGroup, actionIntegrationDelGroup},
 	},
 	"gitlab_set_group_integration": {
-		usage:   "Configure any group integration by slug with a free-form config object, applying it across the group's projects.",
+		usage:   "Configure any group integration by slug with a free-form config object, applying it across the group's projects. GitLab ignores active in config, so false does not turn an integration off: use " + actionIntegrationDelGroup + " for that.",
 		aliases: []string{"configure group integration", "set up group integration", "enable group integration", "update group integration config"},
 		related: []string{actionIntegrationGetGroup, actionIntegrationListGroup, actionIntegrationDelGroup},
 	},

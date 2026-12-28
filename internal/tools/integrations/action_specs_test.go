@@ -241,6 +241,50 @@ func TestActionSpecs_JiraInputsGitLabIgnores_AreRefused(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_GenericSetters_SayWhatTurnsTheIntegrationOff holds the two
+// setters that take a free config to saying that active in it does nothing:
+// the PUT declares no such param and merges active: true, so a call meant to
+// turn an integration off turned it on.
+func TestActionSpecs_GenericSetters_SayWhatTurnsTheIntegrationOff(t *testing.T) {
+	byTool := integrationSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	for tool, off := range map[string]string{
+		"gitlab_set_integration":       actionIntegrationDelete,
+		"gitlab_set_group_integration": actionIntegrationDelGroup,
+	} {
+		t.Run(tool, func(t *testing.T) {
+			want := "GitLab ignores active in config, so false does not turn an integration off: use " + off + " for that."
+			if usage := byTool[tool].Usage; !strings.Contains(usage, want) {
+				t.Errorf("usage = %q, want it to say %q", usage, want)
+			}
+		})
+	}
+}
+
+// TestActionSpecs_InheritedSettings_SayWhatGitLabIgnores holds the four
+// setters to saying what Integrations::UpdateService does with an integration
+// that inherits its settings: every other value of the call is discarded and
+// the answer is a success, also when use_inherited_settings is left out.
+func TestActionSpecs_InheritedSettings_SayWhatGitLabIgnores(t *testing.T) {
+	byTool := integrationSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	for tool, param := range map[string]string{
+		"gitlab_set_jira_integration":          "use_inherited_settings",
+		"gitlab_set_group_datadog_integration": "use_inherited_settings",
+		"gitlab_set_integration":               "config",
+		"gitlab_set_group_integration":         "config",
+	} {
+		t.Run(tool, func(t *testing.T) {
+			properties, _ := byTool[tool].Route.InputSchema["properties"].(map[string]any)
+			property, _ := properties[param].(map[string]any)
+			description, _ := property["description"].(string)
+			for _, want := range []string{"already inherits", "ignores", "false"} {
+				if !strings.Contains(description, want) {
+					t.Errorf("description of %s = %q, want it to say %q", param, description, want)
+				}
+			}
+		})
+	}
+}
+
 // TestActionSpecs_JiraAuthType_NamesEveryValueGitLabTakes holds the
 // description of jira_auth_type to the three values of
 // Integrations::Jira's enum, the service account of 19.0 among them.
