@@ -204,7 +204,7 @@ var scheduleActionMeta = map[string]scheduleActionMetaEntry{
 		description: "Delete a pipeline schedule permanently. Returns: a success confirmation. See also: gitlab_pipeline_schedule_get, gitlab_pipeline_schedule_list.",
 	},
 	"gitlab_pipeline_schedule_run": {
-		usage:   "Trigger a pipeline schedule to run immediately. Only the schedule owner can run it. Runs are rate-limited to roughly one per minute.",
+		usage:   "Trigger a pipeline schedule to run immediately. Requires the Developer role or higher, not the schedule's ownership, and on a protected ref the right to run pipelines there. Runs are rate-limited to roughly one per minute.",
 		aliases: []string{"run pipeline schedule", "trigger scheduled pipeline now", "play schedule"},
 		related: []string{actionScheduleGet, actionScheduleListTriggered, actionScheduleTakeOwnership},
 		guidance: map[string]toolutil.ParameterGuidance{
@@ -217,7 +217,7 @@ var scheduleActionMeta = map[string]scheduleActionMetaEntry{
 		description: "Run a pipeline schedule immediately. Returns: the schedule's current state after triggering. See also: gitlab_pipeline_schedule_get, gitlab_pipeline_schedule_list_triggered_pipelines.",
 	},
 	"gitlab_pipeline_schedule_take_ownership": {
-		usage:   "Take ownership of a pipeline schedule so the authenticated user becomes its owner. Requires Maintainer+ and is a prerequisite for editing or running schedules owned by others. Destructive: the schedule's pipelines run as the authenticated user from then on and no call hands ownership back to the previous owner, so confirm with the user first.",
+		usage:   "Take ownership of a pipeline schedule so the authenticated user becomes its owner. Requires Maintainer+ and is a prerequisite for editing schedules owned by others, not for running them. Destructive: the schedule's pipelines run as the authenticated user from then on and no call hands ownership back to the previous owner, so confirm with the user first.",
 		aliases: []string{"take ownership of pipeline schedule", "claim schedule ownership", "become schedule owner"},
 		related: []string{actionScheduleGet, actionScheduleUpdate, actionScheduleRun},
 		guidance: map[string]toolutil.ParameterGuidance{
@@ -230,7 +230,7 @@ var scheduleActionMeta = map[string]scheduleActionMetaEntry{
 		description: "Take ownership of a pipeline schedule. Requires confirmation. Returns: the schedule with the caller as owner. See also: gitlab_pipeline_schedule_update, gitlab_pipeline_schedule_run.",
 	},
 	"gitlab_pipeline_schedule_create_variable": {
-		usage:   "Create a pipeline schedule variable. Provide key and value. Value is always required. Only the schedule owner can manage variables.",
+		usage:   "Create a pipeline schedule variable. Provide key and value. Value is always required. Only the schedule owner can create or edit variables, and only where the project lets them set pipeline variables.",
 		aliases: []string{"create pipeline schedule variable", "add schedule variable", "set schedule env var"},
 		related: []string{actionScheduleGet, actionScheduleGetVariable, actionScheduleEditVariable, actionScheduleDeleteVariable},
 		guidance: map[string]toolutil.ParameterGuidance{
@@ -257,7 +257,7 @@ var scheduleActionMeta = map[string]scheduleActionMetaEntry{
 		description: "Get one pipeline schedule variable. Returns: the variable with key, value, variable_type, and raw. See also: gitlab_pipeline_schedule_get, gitlab_pipeline_schedule_edit_variable, gitlab_pipeline_schedule_delete_variable.",
 	},
 	"gitlab_pipeline_schedule_edit_variable": {
-		usage:   "Edit an existing pipeline schedule variable by key. Provide the new value. Value is always required. Only the schedule owner can manage variables. Destructive: every call replaces the value the variable holds, which no call restores, so confirm with the user first.",
+		usage:   "Edit an existing pipeline schedule variable by key. Provide the new value. Value is always required. Only the schedule owner can create or edit variables, and only where the project lets them set pipeline variables. Destructive: every call replaces the value the variable holds, which no call restores, so confirm with the user first.",
 		aliases: []string{"edit pipeline schedule variable", "update schedule variable", "change schedule env var"},
 		related: []string{actionScheduleGet, actionScheduleCreateVariable, actionScheduleDeleteVariable},
 		guidance: map[string]toolutil.ParameterGuidance{

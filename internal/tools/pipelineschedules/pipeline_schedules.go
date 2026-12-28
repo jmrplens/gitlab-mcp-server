@@ -158,7 +158,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	schedules, resp, err := client.GL().PipelineSchedules.ListPipelineSchedules(string(input.ProjectID), opts, gitlab.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("list pipeline schedules", err, http.StatusNotFound,
-			"verify the project exists with project.get and that you have Developer+ role")
+			"verify the project exists with project.get; its schedules need the Reporter role or higher unless its pipelines are public")
 	}
 
 	items := make([]Output, 0, len(schedules))
@@ -329,7 +329,7 @@ func Run(ctx context.Context, client *gitlabclient.Client, input RunInput) (Outp
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint(opRunPipelineSchedule, err,
-				"only the schedule owner can manually trigger a schedule. Use pipeline.schedule_take_ownership first if you have Maintainer+ role")
+				"running a schedule requires the Developer role or higher and, when its ref is protected, the right to run pipelines on that ref; it does not take the schedule's ownership")
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusTooManyRequests) {
 			return Output{}, toolutil.WrapErrWithHint(opRunPipelineSchedule, err,
@@ -446,7 +446,7 @@ func CreateVariable(ctx context.Context, client *gitlabclient.Client, input Crea
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return VariableOutput{}, toolutil.WrapErrWithHint("create_pipeline_schedule_variable", err,
-				"only the schedule owner can manage variables. Take ownership first if you are Maintainer+")
+				hintScheduleVariableWriteRefused)
 		}
 		return VariableOutput{}, toolutil.WrapErrWithStatusHint("create_pipeline_schedule_variable", err, http.StatusNotFound,
 			hintVerifyScheduleID)
@@ -496,7 +496,7 @@ func EditVariable(ctx context.Context, client *gitlabclient.Client, input EditVa
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return VariableOutput{}, toolutil.WrapErrWithHint("edit_pipeline_schedule_variable", err,
-				"only the schedule owner can manage variables. Take ownership first if you are Maintainer+")
+				hintScheduleVariableWriteRefused)
 		}
 		return VariableOutput{}, toolutil.WrapErrWithStatusHint("edit_pipeline_schedule_variable", err, http.StatusNotFound,
 			hintScheduleVariableNotFound)
@@ -517,6 +517,12 @@ const opGetScheduleVariable = "get_pipeline_schedule_variable"
 // hintScheduleVariableNotFound is what a 404 of a variable read, edit or
 // delete tells the caller to check.
 const hintScheduleVariableNotFound = "verify the variable key exists on this schedule with pipeline.schedule_get"
+
+// hintScheduleVariableWriteRefused is what a 403 of a variable create or edit
+// tells the caller. GitLab checks who may set pipeline variables in the project
+// before it checks the schedule's owner, so the owner can be refused as well,
+// and taking the ownership, which no call gives back, would not help there.
+const hintScheduleVariableWriteRefused = "only the schedule owner can create or edit its variables, and the project may also limit who can set pipeline variables, which taking ownership does not change. If you are a Maintainer and not the owner, use pipeline.schedule_take_ownership first"
 
 // GetVariableInput names one variable of a pipeline schedule by its key.
 type GetVariableInput struct {
@@ -590,7 +596,7 @@ func DeleteVariable(ctx context.Context, client *gitlabclient.Client, input Dele
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return toolutil.WrapErrWithHint("delete_pipeline_schedule_variable", err,
-				"only the schedule owner can manage variables")
+				"only the schedule owner or a Maintainer can delete a schedule variable, and the project may also limit who can set pipeline variables")
 		}
 		return toolutil.WrapErrWithStatusHint("delete_pipeline_schedule_variable", err, http.StatusNotFound,
 			hintScheduleVariableNotFound)

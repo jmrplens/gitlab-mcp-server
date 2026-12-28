@@ -448,13 +448,13 @@ type ActionInput struct {
 type CancelInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	JobID     int64                `json:"job_id"     jsonschema:"Job ID to cancel,required"`
-	Force     bool                 `json:"force,omitempty" jsonschema:"Force cancel even if the job is already in a non-cancellable state"`
+	Force     bool                 `json:"force,omitempty" jsonschema:"Force a job stuck in the canceling state to canceled. Needs the Maintainer role and GitLab 17.11 or later. Leave it out for any other job, which GitLab would answer unchanged"`
 }
 
-// Cancel cancels a running CI/CD job via the GitLab Jobs cancel API
+// Cancel cancels an unfinished CI/CD job via the GitLab Jobs cancel API
 // (POST /projects/:id/jobs/:job_id/cancel). When Force is true, the
-// request carries force=true, which cancels a job in a non-cancellable
-// state (requires GitLab v17.2+).
+// request carries force=true, which moves a job stuck in the canceling
+// state to canceled (Maintainer role, GitLab 17.11 or later).
 //
 // It always calls the options variant, with a non-nil [gl.CancelJobOptions].
 // That variant is the only binding that carries force: client-go marks it
@@ -483,10 +483,10 @@ func Cancel(ctx context.Context, client *gitlabclient.Client, input CancelInput)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("jobCancel", err,
-				"canceling jobs requires Developer+ role on the project; the job may also be in a non-cancellable state (already finished/canceled). Use force:true to override (requires GitLab v17.2+)")
+				"canceling jobs requires the Developer role or higher, unless the project restricts who can cancel; force needs the Maintainer role")
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("jobCancel", err, http.StatusNotFound,
-			"verify job_id with job.list. Only running/pending jobs can be cancelled; use force:true for non-cancellable states")
+			hintVerifyJobID)
 	}
 	return capturedJob(j, captured)
 }
@@ -499,11 +499,12 @@ type RetryInput struct {
 	Inputs    map[string]any       `json:"inputs,omitempty" jsonschema:"Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare. Needs GitLab 18.10 or later: 18.6 to 18.9 refuse it with 403, and an older one ignores it and retries the job as it was" secret:"names"`
 }
 
-// Retry retries a failed or canceled CI/CD job via the GitLab Jobs
-// retry API (POST /projects/:id/jobs/:job_id/retry), with new values for the
-// job's inputs when the caller gives some. Only jobs in
-// failed or canceled states can be retried; running or successful jobs
-// return 403.
+// Retry retries a finished CI/CD job, a successful one included, via the
+// GitLab Jobs retry API (POST /projects/:id/jobs/:job_id/retry), with new
+// values for the job's inputs when the caller gives some. GitLab answers 403
+// for a job Ci::Processable#retryable? refuses: one that has not succeeded,
+// failed or started canceling, was already retried, is archived, or whose
+// deployment was rejected.
 func Retry(ctx context.Context, client *gitlabclient.Client, input RetryInput) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
@@ -530,7 +531,7 @@ func Retry(ctx context.Context, client *gitlabclient.Client, input RetryInput) (
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("jobRetry", err,
-				"retrying jobs requires Developer+ role; only failed or canceled jobs can be retried (running/successful jobs cannot)")
+				"retrying jobs requires the Developer role or higher; a job can be retried once, after it succeeded, failed or started canceling, and not if it is archived or its deployment was rejected")
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("jobRetry", err, http.StatusNotFound,
 			hintVerifyJobID)
@@ -1105,8 +1106,9 @@ func DownloadSingleArtifactByRef(ctx context.Context, client *gitlabclient.Clien
 
 // Erase erases a CI/CD job's trace log and artifacts via the GitLab
 // Jobs erase API (POST /projects/:id/jobs/:job_id/erase). The job must
-// be in a finished state; this operation is destructive and requires
-// Maintainer+ role.
+// be in a finished state; this operation is destructive and requires the
+// Maintainer role, or the Developer role for whoever started the job on an
+// unprotected branch or tag.
 func Erase(ctx context.Context, client *gitlabclient.Client, input ActionInput) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
@@ -1124,7 +1126,7 @@ func Erase(ctx context.Context, client *gitlabclient.Client, input ActionInput) 
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("jobErase", err,
-				"erasing jobs requires Maintainer+ role and the job must be in a finished state (success/failed/canceled). Erase wipes the trace log and artifacts")
+				"erasing jobs requires the Maintainer role or higher, or the Developer role for whoever started the job on an unprotected branch or tag; the job must be finished (success/failed/canceled). Erase wipes the trace log and artifacts")
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("jobErase", err, http.StatusNotFound,
 			hintVerifyJobID)
@@ -1135,7 +1137,8 @@ func Erase(ctx context.Context, client *gitlabclient.Client, input ActionInput) 
 // KeepArtifacts prevents a CI/CD job's artifacts from being deleted
 // when an expiration is configured. Calls the GitLab Jobs keep API
 // (POST /projects/:id/jobs/:job_id/keep_artifacts), which clears the
-// expire_at and retains the artifacts indefinitely. Requires Maintainer+.
+// expire_at and retains the artifacts indefinitely. Requires the Developer
+// role or higher.
 func KeepArtifacts(ctx context.Context, client *gitlabclient.Client, input ActionInput) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
@@ -1153,7 +1156,7 @@ func KeepArtifacts(ctx context.Context, client *gitlabclient.Client, input Actio
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("jobKeepArtifacts", err,
-				"keeping artifacts requires Maintainer+ role; this clears the artifact's expire_at so they are retained indefinitely")
+				"keeping artifacts requires the Developer role or higher; this clears the artifact's expire_at so they are retained indefinitely")
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("jobKeepArtifacts", err, http.StatusNotFound,
 			"verify job_id; the job must have artifacts that have not yet been expired/erased")

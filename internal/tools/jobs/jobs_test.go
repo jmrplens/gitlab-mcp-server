@@ -2751,7 +2751,7 @@ func TestJobCancel_APIError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":msgServerError}`)
 	}))
 	_, err := Cancel(context.Background(), client, CancelInput{ProjectID: "42", JobID: 100})
-	assertContains(t, err, "canceling jobs requires Developer+ role")
+	assertContains(t, err, "canceling jobs requires the Developer role or higher, unless the project restricts who can cancel; force needs the Maintainer role")
 }
 
 // TestJobCancel_NotFoundAPIError verifies JobCancel when GitLab returns not found.
@@ -2857,7 +2857,7 @@ func TestJobRetry_APIError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":msgServerError}`)
 	}))
 	_, err := Retry(context.Background(), client, RetryInput{ProjectID: "42", JobID: 100})
-	assertContains(t, err, "retrying jobs requires Developer+ role")
+	assertContains(t, err, "retrying jobs requires the Developer role or higher; a job can be retried once, after it succeeded, failed or started canceling, and not if it is archived or its deployment was rejected")
 }
 
 // TestJobRetry_NotFoundAPIError verifies JobRetry when GitLab returns not found.
@@ -3287,7 +3287,7 @@ func TestErase_APIError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":msgServerError}`)
 	}))
 	_, err := Erase(context.Background(), client, ActionInput{ProjectID: "42", JobID: 100})
-	assertContains(t, err, "erasing jobs requires Maintainer+ role")
+	assertContains(t, err, "erasing jobs requires the Maintainer role or higher, or the Developer role for whoever started the job on an unprotected branch or tag")
 }
 
 // TestErase_NotFoundAPIError verifies Erase when GitLab returns not found.
@@ -3321,7 +3321,7 @@ func TestKeepArtifacts_APIError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":msgServerError}`)
 	}))
 	_, err := KeepArtifacts(context.Background(), client, ActionInput{ProjectID: "42", JobID: 100})
-	assertContains(t, err, "keeping artifacts requires Maintainer+ role")
+	assertContains(t, err, "keeping artifacts requires the Developer role or higher")
 }
 
 // TestKeepArtifacts_NotFoundAPIError verifies KeepArtifacts when GitLab returns not found.

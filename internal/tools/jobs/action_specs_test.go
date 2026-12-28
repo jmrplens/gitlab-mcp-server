@@ -104,6 +104,38 @@ func TestCatalogSurface_ConfirmDeclined(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_WriteTexts_SayWhatGitLabAllows holds the texts of the job
+// writes to GitLab's build policy and services: who may keep, erase and
+// force-cancel, that a successful job can be retried, and that force does
+// nothing for a job that is not already being canceled.
+func TestActionSpecs_WriteTexts_SayWhatGitLabAllows(t *testing.T) {
+	byTool := newJobsRouteSpecs(t)
+	properties, _ := byTool["gitlab_job_cancel"].Route.InputSchema["properties"].(map[string]any)
+	force, _ := properties["force"].(map[string]any)
+	forceText, _ := force["description"].(string)
+
+	tests := []struct{ name, text, want, notWant string }{
+		{"keep usage", byTool["gitlab_job_keep_artifacts"].Usage, "Requires the Developer role or higher.", "Maintainer"},
+		{"erase usage", byTool["gitlab_job_erase"].Usage, "the Maintainer role or higher, or the Developer role for whoever started the job on an unprotected branch or tag", "requires Maintainer+"},
+		{"retry usage", byTool["gitlab_job_retry"].Usage, "Retry a finished CI job, a successful one included,", "successful jobs cannot be retried"},
+		{"retry usage states", byTool["gitlab_job_retry"].Usage, "A job can be retried once, after it succeeded, failed or started canceling, and not if it is archived or its deployment was rejected.", "has not finished"},
+		{"retry description", byTool["gitlab_job_retry"].IndividualTool.Description, "Retry a finished CI job", "failed or canceled"},
+		{"cancel usage", byTool["gitlab_job_cancel"].Usage, "force:true only for a job stuck in the canceling state", "17.2"},
+		{"cancel description", byTool["gitlab_job_cancel"].IndividualTool.Description, "stuck in the canceling state", "17.2"},
+		{"force parameter", forceText, "Leave it out for any other job, which GitLab would answer unchanged", "non-cancellable"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !strings.Contains(tt.text, tt.want) {
+				t.Errorf("text = %q, want it to say %q", tt.text, tt.want)
+			}
+			if strings.Contains(tt.text, tt.notWant) {
+				t.Errorf("text = %q, want it not to say %q", tt.text, tt.notWant)
+			}
+		})
+	}
+}
+
 // TestActionSpecs_PrimaryMetadata verifies richer metadata for core job actions.
 func TestActionSpecs_PrimaryMetadata(t *testing.T) {
 	byTool := newJobsRouteSpecs(t)

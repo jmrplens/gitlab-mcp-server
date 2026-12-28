@@ -1386,6 +1386,48 @@ func TestGetVariables_APIError(t *testing.T) {
 	}
 }
 
+// TestGetVariables_RoleTexts_NameWhoTriggeredThePipeline holds the usage and
+// the hint of a refused read to both ways GitLab lets a caller read a
+// pipeline's variables: the Maintainer role, or having triggered the pipeline
+// and being able to update it, which the Developer role is enough for. GitLab
+// refuses the role with 403 and answers 404 for a pipeline it does not find, so
+// the role is named in the first and the identifier in the second.
+func TestGetVariables_RoleTexts_NameWhoTriggeredThePipeline(t *testing.T) {
+	const (
+		role     = "requires the Maintainer role or higher, or the Developer role for whoever triggered the pipeline"
+		pipeline = "verify pipeline_id with pipeline.list"
+	)
+	tests := []struct {
+		name          string
+		status        int
+		want, notWant string
+	}{
+		{"a refused role", http.StatusForbidden, role, pipeline},
+		{"a missing pipeline", http.StatusNotFound, pipeline, role},
+		{"a server error", http.StatusInternalServerError, "pipelineGetVariables", "Suggestion: "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			}))
+			_, err := GetVariables(t.Context(), client, VariablesInput{ProjectID: "42", PipelineID: 10})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("GetVariables() error = %v, want one saying %q", err, tt.want)
+			}
+			if strings.Contains(err.Error(), tt.notWant) {
+				t.Errorf("GetVariables() error = %v, want it not to say %q", err, tt.notWant)
+			}
+		})
+	}
+	t.Run("usage", func(t *testing.T) {
+		client := testutil.NewTestClient(t, http.NotFoundHandler())
+		if usage := pipelineSpecsByTool(t, ActionSpecs(client))["gitlab_pipeline_variables"].Usage; !strings.Contains(usage, role) {
+			t.Errorf("Usage = %q, want it to say %q", usage, role)
+		}
+	})
+}
+
 // TestGetTestReport_APIError verifies GetTestReport when API error.
 func TestGetTestReport_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

@@ -253,7 +253,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		jobReadSpec("trace", toolutil.RouteAction(client, Trace), "gitlab_job_trace"),
 		// gitlab_job_cancel — cancel a running job.
 		jobMutationSpec("cancel", toolutil.RouteAction(client, Cancel), "gitlab_job_cancel"),
-		// gitlab_job_retry — retry a failed or canceled job.
+		// gitlab_job_retry: retry a finished job.
 		jobMutationSpec("retry", retryRoute(client), "gitlab_job_retry"),
 		// gitlab_job_list_bridges — list pipeline bridge (trigger) jobs.
 		jobReadSpec("list_bridges", toolutil.RouteAction(client, ListBridges), "gitlab_job_list_bridges"),
@@ -390,22 +390,22 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 	case "gitlab_job_trace":
 		decorateTrace(&options)
 	case "gitlab_job_retry":
-		options.Usage = "Retry a failed or canceled CI job by project_id and job_id. Use this to re-run a job that ended in failure, with other values for the job's own inputs when it declares some (inputs, GitLab 18.10 or later). Running or successful jobs cannot be retried."
+		options.Usage = "Retry a finished CI job, a successful one included, by project_id and job_id. Use this to re-run a job that ended in failure, with other values for the job's own inputs when it declares some (inputs, GitLab 18.10 or later). A job can be retried once, after it succeeded, failed or started canceling, and not if it is archived or its deployment was rejected."
 		options.Aliases = []string{"retry job", "rerun job", "re-run failed job", "retry job with different inputs"}
 		options.RelatedActions = []string{actionJobGet, actionJobTrace, actionJobCancel}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			"project_id": guidanceProjectID(), "job_id": guidanceJobID(),
 			"inputs": guidanceRetryInputs(),
 		}
-		options.IndividualTool.Description = "Retry a failed or canceled CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel."
+		options.IndividualTool.Description = "Retry a finished CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel."
 	case "gitlab_job_cancel":
-		options.Usage = "Cancel a running or pending CI job by project_id and job_id. Use force:true to cancel jobs already in a non-cancellable state (requires GitLab v17.2+)."
+		options.Usage = "Cancel a CI job that has not finished by project_id and job_id. Set force:true only for a job stuck in the canceling state, which it moves to canceled (Maintainer role, GitLab 17.11 or later)."
 		options.Aliases = []string{"cancel job", "stop job", "abort job"}
 		options.RelatedActions = []string{actionJobGet, actionJobTrace, actionJobRetry}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			"project_id": guidanceProjectID(), "job_id": guidanceJobID(),
 		}
-		options.IndividualTool.Description = "Cancel a CI job. Set force:true to cancel jobs already in a non-cancellable state (requires GitLab v17.2+). Returns: updated job state. See also: gitlab_job_get, gitlab_job_retry."
+		options.IndividualTool.Description = "Cancel a CI job. Set force:true only for a job stuck in the canceling state (Maintainer role, GitLab 17.11 or later). Returns: updated job state. See also: gitlab_job_get, gitlab_job_retry."
 	case "gitlab_job_play":
 		options.Usage = "Run a manual CI job by project_id and job_id, optionally injecting job_variables_attributes. Use this for jobs defined as when:manual that have not yet run. Use retry for finished jobs."
 		options.Aliases = []string{"play job", "run manual job", "trigger manual job"}
@@ -427,7 +427,7 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 			toolutil.SchemaEnumOverride("job_variables_attributes.variable_type", "env_var", "file"),
 		}
 	case "gitlab_job_keep_artifacts":
-		options.Usage = "Prevent a CI job's artifacts from expiring by project_id and job_id. Use this to retain build outputs indefinitely by clearing the artifact expire_at. Requires Maintainer+."
+		options.Usage = "Prevent a CI job's artifacts from expiring by project_id and job_id. Use this to retain build outputs indefinitely by clearing the artifact expire_at. Requires the Developer role or higher."
 		options.Aliases = []string{"keep job artifacts", "retain artifacts", "prevent artifact expiry"}
 		options.RelatedActions = []string{actionJobArtifacts, actionJobGet, actionJobDownloadArtfct}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -435,7 +435,7 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 		}
 		options.IndividualTool.Description = "Keep a CI job's artifacts by clearing their expiration. Returns: updated job state. See also: gitlab_job_artifacts, gitlab_job_get, gitlab_job_download_artifacts."
 	case "gitlab_job_erase":
-		options.Usage = "Erase a finished CI job's trace log and artifacts by project_id and job_id. Use this destructive action to wipe sensitive output. The job must be in a finished state and requires Maintainer+."
+		options.Usage = "Erase a finished CI job's trace log and artifacts by project_id and job_id. Use this destructive action to wipe sensitive output. Requires the Maintainer role or higher, or the Developer role for whoever started the job on an unprotected branch or tag."
 		options.Aliases = []string{"erase job", "wipe job", "clear job trace and artifacts"}
 		options.RelatedActions = []string{actionJobGet, actionJobTrace, actionJobArtifacts}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
