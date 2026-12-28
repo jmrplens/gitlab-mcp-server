@@ -666,10 +666,15 @@ const (
 	rowProjectMirrorUserID             = "| `mirror_user_id` | integer | No | User responsible for all the activity surrounding a pull mirror event. _(administrators only)_ Premium and Ultimate only. |"
 	rowProjectOnlyMirrorProtected      = "| `only_mirror_protected_branches` | boolean | No | Only mirror protected branches. Premium and Ultimate only. |"
 	rowProjectPreventMergeWithoutJira  = "| `prevent_merge_without_jira_issue` | boolean | No | Set whether merge requests require an associated issue from Jira. Ultimate only. |"
-	routeProjectsList                  = "GET /projects"
-	routeProjectCreate                 = "POST /projects"
-	routeProjectCreateForUser          = "POST /projects/user/:user_id"
-	routeProjectUpdate                 = "PUT /projects/:id"
+	// The two rows the params of client-go v3.73.0 brought, as the page
+	// carries them at v19.7.0-ee.
+	rowProjectMarkedForDeletionOn = "| `marked_for_deletion_on`      | date     | No       | Filter by date when project was marked for deletion. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/463939) in GitLab 17.1. Premium and Ultimate only. |"
+	rowProjectDuoDecisions        = "| `duo_code_review_decisions_enabled`                | boolean           | No       | Enable approval and change requests by GitLab Duo on merge requests. See [GitLab Duo in merge requests](../user/project/merge_requests/duo_in_merge_requests.md#use-gitlab-duo-to-review-your-code). Ultimate only. |"
+
+	routeProjectsList         = "GET /projects"
+	routeProjectCreate        = "POST /projects"
+	routeProjectCreateForUser = "POST /projects/user/:user_id"
+	routeProjectUpdate        = "PUT /projects/:id"
 )
 
 // TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles drives the entry
@@ -841,7 +846,7 @@ func TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles(t *testing.T) {
 			area:   "projects",
 			domain: "projects",
 			page: endpointSection("List all projects", routeProjectsList,
-				rowProjectIncludeHidden, rowProjectRepositoryChecksumFailed, rowProjectWikiChecksumFailed) +
+				rowProjectIncludeHidden, rowProjectMarkedForDeletionOn, rowProjectRepositoryChecksumFailed, rowProjectWikiChecksumFailed) +
 				endpointSection("Create a project", routeProjectCreate,
 					rowProjectClassificationLabel, rowProjectGroupWithTemplates, rowProjectMirrorTriggerBuilds, rowProjectMirror,
 					rowProjectTemplateProjectID, rowProjectUseCustomTemplate) +
@@ -849,7 +854,7 @@ func TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles(t *testing.T) {
 					rowProjectClassificationLabel, rowProjectGroupWithTemplates, rowProjectMirrorTriggerBuilds, rowProjectMirror,
 					rowProjectUseCustomTemplate) +
 				endpointSection("Update a project", routeProjectUpdate,
-					rowProjectTriggerApprovesDeploy, rowProjectAutoDuoCodeReview, rowProjectCancellationRole, rowProjectClassificationLabel,
+					rowProjectTriggerApprovesDeploy, rowProjectAutoDuoCodeReview, rowProjectDuoDecisions, rowProjectCancellationRole, rowProjectClassificationLabel,
 					rowProjectIssuesTemplate, rowProjectMergeRequestsTemplate, rowProjectMirrorOverwrites, rowProjectMirrorTriggerBuilds,
 					rowProjectMirrorUserID, rowProjectMirror, rowProjectOnlyMirrorProtected, rowProjectPreventMergeWithoutJira),
 			record: []actionrequests.RecordAction{
@@ -859,8 +864,10 @@ func TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles(t *testing.T) {
 				restRecord("project.update", routeProjectUpdate),
 			},
 			want: map[string]string{
-				"project.list include_hidden":                 categoryNotGated,
-				"project.update auto_duo_code_review_enabled": categoryValueLevelGate,
+				"project.list include_hidden":                      categoryNotGated,
+				"project.list marked_for_deletion_on":              categoryNotGated,
+				"project.update auto_duo_code_review_enabled":      categoryValueLevelGate,
+				"project.update duo_code_review_decisions_enabled": categoryValueLevelGate,
 			},
 		},
 	}

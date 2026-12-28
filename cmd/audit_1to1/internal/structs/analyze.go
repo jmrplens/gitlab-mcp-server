@@ -638,16 +638,9 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	"projects.Output.description_html":                             docProjectsGet,
 	"projects.Output.duo_dependency_bump_breaking_changes_enabled": docProjectsGet,
 	"projects.Output.duo_foundational_flows_enabled":               docProjectsGet,
-	"projects.Output.duo_remote_flows_enabled":                     docProjectsGet,
-	"projects.Output.max_pipelines_per_merge_train":                docProjectsGet,
-	"projects.Output.repository_object_format":                     docProjectsGet,
 	"projects.Output.secret_push_protection_enabled":               docProjectsGet,
 	"projects.Output.security_policy_pipeline_must_succeed":        docProjectsGet,
 	"projects.Output.show_diff_preview_in_email":                   docProjectsGet,
-	"projects.Output.spp_repository_pipeline_access":               docProjectsGet,
-	"projects.Output.warn_about_potentially_unwanted_characters":   docProjectsGet,
-	"projects.Output.web_based_commit_signing_enabled":             docProjectsGet,
-	"projects.Output.ci_skip_branch_pipelines_for_mrs":             docProjectsGet,
 	"projects.HookOutput.duo_flow_callback_enabled":                docProjectHooks,
 	"projects.HookOutput.log_successful_deliveries":                docProjectHooks,
 	"projects.HookOutput.log_failed_deliveries":                    docProjectHooks,
@@ -1217,6 +1210,7 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"projectimportexport.ImportOverrideParamsInput.merge_trains_skip_train_allowed": overrideParamUndeclared,
 	"projectimportexport.ImportOverrideParamsInput.operations_access_level":         overrideParamUndeclared,
 	"projectimportexport.ImportOverrideParamsInput.protect_merge_request_pipelines": overrideParamUndeclared,
+	"projectimportexport.ImportOverrideParamsInput.repository_object_format":        overrideParamUndeclared,
 	"projectimportexport.ImportOverrideParamsInput.reviewer_assignment_strategy":    overrideParamUndeclared,
 	"projectimportexport.ImportOverrideParamsInput.template_name":                   overrideParamUndeclared,
 	"projectimportexport.ImportOverrideParamsInput.template_project_id":             overrideParamUndeclared,
@@ -1245,6 +1239,7 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"projectimportexport.ImportOverrideParamsInput.resource_group_default_process_mode":          overrideParamNotRestored,
 	"projectimportexport.ImportOverrideParamsInput.show_default_award_emojis":                    overrideParamNotRestored,
 	"projectimportexport.ImportOverrideParamsInput.tag_list":                                     overrideParamNotRestored,
+	"projectimportexport.ImportOverrideParamsInput.warn_about_potentially_unwanted_characters":   overrideParamNotRestored,
 
 	// The CreateProjectOptions fields the import permits under
 	// override_params and fails on.

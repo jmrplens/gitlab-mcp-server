@@ -273522,6 +273522,14 @@
           ],
           "type": "string"
         },
+        "repository_object_format": {
+          "description": "Object format of the Git repository: sha1 or sha256. sha1 when omitted, and it cannot be changed later. GitLab makes the repository sha1 without saying so where the instance has not turned sha256 repositories on, and refuses sha256 for a project created from an import or a template, so read repository_object_format in the answer",
+          "enum": [
+            "sha1",
+            "sha256"
+          ],
+          "type": "string"
+        },
         "repository_storage": {
           "description": "Repository storage shard name (admin only)",
           "type": "string"
@@ -273680,6 +273688,13 @@
             "public"
           ],
           "type": "string"
+        },
+        "warn_about_potentially_unwanted_characters": {
+          "description": "Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones. true when omitted",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "wiki_access_level": {
           "description": "Wiki access level",
@@ -275288,6 +275303,14 @@
           ],
           "type": "string"
         },
+        "repository_object_format": {
+          "description": "Object format of the Git repository: sha1 or sha256. sha1 when omitted, and it cannot be changed later. GitLab makes the repository sha1 without saying so where the instance has not turned sha256 repositories on, and refuses sha256 for a project created from an import or a template, so read repository_object_format in the answer",
+          "enum": [
+            "sha1",
+            "sha256"
+          ],
+          "type": "string"
+        },
         "repository_storage": {
           "description": "Repository storage shard name (admin only)",
           "type": "string"
@@ -275450,6 +275473,13 @@
             "public"
           ],
           "type": "string"
+        },
+        "warn_about_potentially_unwanted_characters": {
+          "description": "Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones. true when omitted",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "wiki_access_level": {
           "description": "Wiki access level",
@@ -285497,6 +285527,10 @@
           "format": "date-time",
           "type": "string"
         },
+        "marked_for_deletion_on": {
+          "description": "Return projects marked for deletion on this date (YYYY-MM-DD)",
+          "type": "string"
+        },
         "membership": {
           "description": "Limit to projects where current user is a member",
           "type": [
@@ -287050,6 +287084,10 @@
         "last_activity_before": {
           "description": "Return forks with last activity before date (ISO 8601 format)",
           "format": "date-time",
+          "type": "string"
+        },
+        "marked_for_deletion_on": {
+          "description": "Return forks marked for deletion on this date (YYYY-MM-DD)",
           "type": "string"
         },
         "membership": {
@@ -290582,6 +290620,10 @@
           "format": "date-time",
           "type": "string"
         },
+        "marked_for_deletion_on": {
+          "description": "Return projects marked for deletion on this date (YYYY-MM-DD)",
+          "type": "string"
+        },
         "membership": {
           "description": "Limit to projects where the current user is a member",
           "type": [
@@ -292147,6 +292189,10 @@
           "format": "date-time",
           "type": "string"
         },
+        "marked_for_deletion_on": {
+          "description": "Return projects marked for deletion on this date (YYYY-MM-DD)",
+          "type": "string"
+        },
         "membership": {
           "description": "Limit to projects where the current user is a member",
           "type": [
@@ -293672,6 +293718,16 @@
         "search": {
           "description": "Search by name or username",
           "type": "string"
+        },
+        "skip_users": {
+          "description": "User IDs to leave out of the list",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -306677,6 +306733,13 @@
           ],
           "type": "string"
         },
+        "ci_allow_fork_pipelines_to_run_in_parent_project": {
+          "description": "Let a member run the pipeline of a merge request from a fork in this project, with this project's CI/CD variables and runners. That runs the fork's code here, so turn it on only where whoever starts such a pipeline reads the changes first",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "ci_config_path": {
           "description": "Custom CI/CD configuration file path. Pass an empty string to go back to the default .gitlab-ci.yml. Omit the field to leave it untouched",
           "type": [
@@ -306757,6 +306820,13 @@
         },
         "ci_separated_caches": {
           "description": "Use separate caches for protected branches",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "ci_skip_branch_pipelines_for_mrs": {
+          "description": "Skip the branch pipeline of a branch with an open merge request and run only the merge request pipeline. From GitLab 19.4. An older instance ignores it beside other fields, and refuses an update that sends nothing else",
           "type": [
             "null",
             "boolean"
@@ -306853,8 +306923,37 @@
             "string"
           ]
         },
+        "duo_code_review_decisions_enabled": {
+          "description": "Let GitLab Duo approve merge requests and request changes on them. Beta: GitLab drops it unless the project has GitLab Duo code review (Premium or Ultimate with GitLab Duo, or a Free group on GitLab.com with GitLab Credits) and its top-level group has beta flows turned on",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_review_default_level": {
+          "description": "Review level used when none is asked for: lite or standard. GitLab saves standard as lite while duo_code_review_level_allowed is false. Beta, as that one",
+          "enum": [
+            "lite",
+            "standard"
+          ],
+          "type": "string"
+        },
+        "duo_code_review_level_allowed": {
+          "description": "Allow Standard reviews, deeper than Lite ones. Beta, from GitLab 19.7: GitLab drops it unless the project's top-level group has beta flows turned on",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "duo_dependency_bump_breaking_changes_enabled": {
           "description": "Have GitLab Duo resolve the breaking changes of a dependency bump (Ultimate). GitLab keeps it only where the instance's license carries its AI features, and drops it elsewhere",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_remote_flows_enabled": {
+          "description": "Let GitLab Duo flows run in the project's CI/CD. GitLab drops it where the instance has no GitLab Duo flows",
           "type": [
             "null",
             "boolean"
@@ -306931,6 +307030,16 @@
             "disabled",
             "private",
             "enabled"
+          ],
+          "type": "string"
+        },
+        "feature_flags_minimum_role": {
+          "description": "Minimum role required to create, update, toggle and delete the project's feature flags: no_one_allowed, developer, maintainer or owner. GitLab saves it but enforces it only while its feature_flag_management_permissions flag is enabled, which it is not by default. Changing it away from owner or no_one_allowed needs the Owner role. From GitLab 19.4. An older instance ignores it beside other fields, and refuses an update that sends nothing else",
+          "enum": [
+            "no_one_allowed",
+            "developer",
+            "maintainer",
+            "owner"
           ],
           "type": "string"
         },
@@ -307016,6 +307125,13 @@
         },
         "max_artifacts_size": {
           "description": "Maximum artifacts size in MB. Pass 0 to go back to the instance's limit. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "max_pipelines_per_merge_train": {
+          "description": "Maximum number of pipelines a merge train runs in parallel, 1 or more. The limit of the instance's plan applies where it is lower. Pass 0 to go back to the plan's limit. Omit the field to leave it untouched",
           "type": [
             "null",
             "integer"
@@ -307426,6 +307542,13 @@
             "boolean"
           ]
         },
+        "spp_repository_pipeline_access": {
+          "description": "Let the pipelines of the projects a security policy project governs read its policy configuration without a membership",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "squash_commit_template": {
           "description": "Template for squash commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched",
           "type": [
@@ -307478,6 +307601,20 @@
             "public"
           ],
           "type": "string"
+        },
+        "warn_about_potentially_unwanted_characters": {
+          "description": "Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "web_based_commit_signing_enabled": {
+          "description": "Sign the commits made in the GitLab UI. GitLab.com only: GitLab drops it elsewhere, and where the project's group already turns it on",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "wiki_access_level": {
           "description": "Wiki access level",

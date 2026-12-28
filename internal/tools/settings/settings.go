@@ -331,7 +331,7 @@ func namedSettings(entries []string) string {
 
 // undeclaredSettingKeys are the settings client-go's update options model and
 // GitLab's PUT /application/settings does not declare, as the pinned live
-// record of GitLab 19.7.0 and client-go v3.72.0 have them. GitLab's handler
+// record of GitLab 19.7.0 and client-go v3.73.0 have them. GitLab's handler
 // reads the declared params alone, so a patch naming one of these beside a
 // setting it takes is applied without it and answered 200.
 //

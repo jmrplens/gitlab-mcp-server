@@ -10,7 +10,7 @@ package params
 // after its own rows, in the order lotDeclarations names the lots.
 //
 // Every GitLab path and line is read at v19.6.1-ee unless its reason names
-// 19.7, and every client-go struct at v3.72.0.
+// 19.7, and every client-go struct at v3.73.0.
 func packagesDeclarations() []paramDeclaration {
 	declared := awaiting("POST /pipelines/:id/dependency_list_exports",
 		"CreateDependencyListExportOptions (dependency_list_export.go:69) carries export_type alone, while "+

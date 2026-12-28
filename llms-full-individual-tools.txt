@@ -17394,6 +17394,7 @@ Create a new GitLab project. Returns: the created project with id, path_with_nam
 - `releases_access_level` (string): Releases access level
 - `remove_source_branch_after_merge` (boolean): Remove source branch after merge by default
 - `repository_access_level` (string): Repository access level
+- `repository_object_format` (string): Object format of the Git repository: sha1 or sha256. sha1 when omitted, and it cannot be changed later. GitLab makes the repository sha1 without saying so where the instance has not turned sha256 repositories on, and refuses sha256 for a project created from an import or a template, so read repository_object_format in the answer
 - `repository_storage` (string): Repository storage shard name (admin only)
 - `request_access_enabled` (boolean): Allow users to request access
 - `requirements_access_level` (string): Requirements access level
@@ -17416,6 +17417,7 @@ Create a new GitLab project. Returns: the created project with id, path_with_nam
 - `topics` (array of strings): Topic tags for the project
 - `use_custom_template` (boolean): Use a custom group/instance project template
 - `visibility` (string): Visibility level (private, internal, public)
+- `warn_about_potentially_unwanted_characters` (boolean): Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones. true when omitted
 - `wiki_access_level` (string): Wiki access level
 - `wiki_enabled` (boolean): Enable wiki feature (deprecated: use wiki_access_level)
 
@@ -17493,6 +17495,7 @@ Create a project on behalf of a user (admin). Returns: the created project with 
 - `releases_access_level` (string): Releases access level
 - `remove_source_branch_after_merge` (boolean): Remove source branch after merge by default
 - `repository_access_level` (string): Repository access level
+- `repository_object_format` (string): Object format of the Git repository: sha1 or sha256. sha1 when omitted, and it cannot be changed later. GitLab makes the repository sha1 without saying so where the instance has not turned sha256 repositories on, and refuses sha256 for a project created from an import or a template, so read repository_object_format in the answer
 - `repository_storage` (string): Repository storage shard name (admin only)
 - `request_access_enabled` (boolean): Allow users to request access
 - `requirements_access_level` (string): Requirements access level
@@ -17516,6 +17519,7 @@ Create a project on behalf of a user (admin). Returns: the created project with 
 - `use_custom_template` (boolean): Use a custom group/instance project template
 - `user_id` (integer) (required): Target user ID who will own the project
 - `visibility` (string): Visibility level (private, internal, public)
+- `warn_about_potentially_unwanted_characters` (boolean): Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones. true when omitted
 - `wiki_access_level` (string): Wiki access level
 - `wiki_enabled` (boolean): Enable wiki feature (deprecated: use wiki_access_level)
 
@@ -18113,6 +18117,7 @@ List projects accessible to the user with filtering and pagination. Returns: pro
 - `include_pending_delete` (boolean): Include projects that are marked/scheduled for deletion. Default false.
 - `last_activity_after` (string): Return projects with last activity after date (ISO 8601 format)
 - `last_activity_before` (string): Return projects with last activity before date (ISO 8601 format)
+- `marked_for_deletion_on` (string): Return projects marked for deletion on this date (YYYY-MM-DD)
 - `membership` (boolean): Limit to projects where current user is a member
 - `min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
 - `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).
@@ -18156,6 +18161,7 @@ List a project's forks. Returns: forked projects with namespace, visibility, and
 - `include_pending_delete` (boolean): Include forks marked/scheduled for deletion. Default false.
 - `last_activity_after` (string): Return forks with last activity after date (ISO 8601 format)
 - `last_activity_before` (string): Return forks with last activity before date (ISO 8601 format)
+- `marked_for_deletion_on` (string): Return forks marked for deletion on this date (YYYY-MM-DD)
 - `membership` (boolean): Limit to forks where the current user is a member
 - `min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
 - `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).
@@ -18275,6 +18281,7 @@ List a user's owned projects. Returns: projects with namespace, visibility, and 
 - `include_pending_delete` (boolean): Include projects marked/scheduled for deletion. Default false.
 - `last_activity_after` (string): Return projects with last activity after date (ISO 8601 format)
 - `last_activity_before` (string): Return projects with last activity before date (ISO 8601 format)
+- `marked_for_deletion_on` (string): Return projects marked for deletion on this date (YYYY-MM-DD)
 - `membership` (boolean): Limit to projects where the current user is a member
 - `min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
 - `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).
@@ -18319,6 +18326,7 @@ List projects a user starred. Returns: projects with namespace, visibility, and 
 - `include_pending_delete` (boolean): Include projects marked/scheduled for deletion. Default false.
 - `last_activity_after` (string): Return projects with last activity after date (ISO 8601 format)
 - `last_activity_before` (string): Return projects with last activity before date (ISO 8601 format)
+- `marked_for_deletion_on` (string): Return projects marked for deletion on this date (YYYY-MM-DD)
 - `membership` (boolean): Limit to projects where the current user is a member
 - `min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
 - `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).
@@ -18357,6 +18365,7 @@ List a project's users. Returns: users with id, username, name, and state, plus 
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `search` (string): Search by name or username
+- `skip_users` (array of integers): User IDs to leave out of the list
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18955,6 +18964,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `build_git_strategy` (string): Git strategy for CI builds: fetch (reuse existing clone, faster) or clone (fresh clone every time).
 - `build_timeout` (integer): Build timeout in seconds. GitLab accepts 10 minutes to one month
 - `builds_access_level` (string): CI/CD builds access level
+- `ci_allow_fork_pipelines_to_run_in_parent_project` (boolean): Let a member run the pipeline of a merge request from a fork in this project, with this project's CI/CD variables and runners. That runs the fork's code here, so turn it on only where whoever starts such a pipeline reads the changes first
 - `ci_config_path` (string): Custom CI/CD configuration file path. Pass an empty string to go back to the default .gitlab-ci.yml. Omit the field to leave it untouched
 - `ci_default_git_depth` (integer): Default Git clone depth for CI/CD, 0 to 1000. Pass 0 to fetch the whole history. Omit the field to leave it untouched
 - `ci_delete_pipelines_in_seconds` (integer): Auto-delete pipelines older than this many seconds, at least a day. Pass 0 to stop deleting them. Omit the field to leave it untouched
@@ -18966,6 +18976,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `ci_push_repository_for_job_token_allowed` (boolean): Allow CI job tokens to push to the repository
 - `ci_restrict_pipeline_cancellation_role` (string): Role required to cancel pipelines/jobs (developer, maintainer, no_one)
 - `ci_separated_caches` (boolean): Use separate caches for protected branches
+- `ci_skip_branch_pipelines_for_mrs` (boolean): Skip the branch pipeline of a branch with an open merge request and run only the merge request pipeline. From GitLab 19.4. An older instance ignores it beside other fields, and refuses an update that sends nothing else
 - `cicd_catalog_enabled` (boolean): Publish the project as a CI/CD catalog resource
 - `confirm` (boolean): Confirms arming mirror_overwrites_diverged_branches, which discards local commits on each diverged branch the mirror pulls. Pass true only after the user approves that. Only required when this call sets it true, also while turning the mirror off, or when it enables, re-aims or changes the branch filter of a mirror that is on and has it, or one whose settings cannot be read. A change of the filter asks even when it narrows, unless the mirror already pulls every branch. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `container_expiration_policy_attributes` (object): Container registry cleanup policy attributes
@@ -18973,7 +18984,11 @@ Update a project's settings. Returns: the updated project with its current confi
 - `container_registry_enabled` (boolean): Enable container registry (deprecated: use container_registry_access_level)
 - `default_branch` (string): New default branch
 - `description` (string): New description. Pass an empty string to remove it. Omit the field to leave it untouched
+- `duo_code_review_decisions_enabled` (boolean): Let GitLab Duo approve merge requests and request changes on them. Beta: GitLab drops it unless the project has GitLab Duo code review (Premium or Ultimate with GitLab Duo, or a Free group on GitLab.com with GitLab Credits) and its top-level group has beta flows turned on
+- `duo_code_review_default_level` (string): Review level used when none is asked for: lite or standard. GitLab saves standard as lite while duo_code_review_level_allowed is false. Beta, as that one
+- `duo_code_review_level_allowed` (boolean): Allow Standard reviews, deeper than Lite ones. Beta, from GitLab 19.7: GitLab drops it unless the project's top-level group has beta flows turned on
 - `duo_dependency_bump_breaking_changes_enabled` (boolean): Have GitLab Duo resolve the breaking changes of a dependency bump (Ultimate). GitLab keeps it only where the instance's license carries its AI features, and drops it elsewhere
+- `duo_remote_flows_enabled` (boolean): Let GitLab Duo flows run in the project's CI/CD. GitLab drops it where the instance has no GitLab Duo flows
 - `duo_sast_fp_detection_enabled` (boolean): Enable GitLab Duo SAST false positive detection for this project. GitLab keeps it only where the license includes GitLab Duo AI features, and drops it elsewhere
 - `duo_sast_vr_workflow_enabled` (boolean): Enable the GitLab Duo SAST vulnerability resolution workflow for this project. GitLab keeps it only where the license includes GitLab Duo AI features, and drops it elsewhere
 - `duo_secret_detection_fp_enabled` (boolean): Enable GitLab Duo secret detection false positive detection for this project. GitLab keeps it only where the license includes GitLab Duo AI features and the duo_secret_detection_false_positive feature flag is on, and drops it elsewhere
@@ -18984,6 +18999,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `external_authorization_classification_label` (string): External authorization classification label. Pass an empty string to remove it. Omit the field to leave it untouched
 - `fallback_approvals_required` (integer): Approvals a merge request needs when no approval rule applies (Premium/Ultimate). Pass 0 to require none. Omit the field to leave it untouched
 - `feature_flags_access_level` (string): Feature flags access level
+- `feature_flags_minimum_role` (string): Minimum role required to create, update, toggle and delete the project's feature flags: no_one_allowed, developer, maintainer or owner. GitLab saves it but enforces it only while its feature_flag_management_permissions flag is enabled, which it is not by default. Changing it away from owner or no_one_allowed needs the Owner role. From GitLab 19.4. An older instance ignores it beside other fields, and refuses an update that sends nothing else
 - `forking_access_level` (string): Forking access level
 - `group_runners_enabled` (boolean): Enable group runners
 - `import_url` (string): URL to import/mirror repository from
@@ -18996,6 +19012,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `keep_latest_artifact` (boolean): Keep the latest artifact for each pipeline
 - `lfs_enabled` (boolean): Enable Git LFS
 - `max_artifacts_size` (integer): Maximum artifacts size in MB. Pass 0 to go back to the instance's limit. Omit the field to leave it untouched
+- `max_pipelines_per_merge_train` (integer): Maximum number of pipelines a merge train runs in parallel, 1 or more. The limit of the instance's plan applies where it is lower. Pass 0 to go back to the plan's limit. Omit the field to leave it untouched
 - `merge_commit_template` (string): Template for merge commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched
 - `merge_method` (string): Merge method: merge (default merge commit), rebase_merge (rebase then merge commit), or ff (fast-forward, no merge commit).
 - `merge_pipelines_enabled` (boolean): Enable merged results pipelines
@@ -19051,12 +19068,15 @@ Update a project's settings. Returns: the updated project with its current confi
 - `show_diff_preview_in_email` (boolean): Include the diff in merge request notification emails. The project's group can turn it off for all its projects
 - `snippets_access_level` (string): Snippets access level
 - `snippets_enabled` (boolean): Enable snippets feature (deprecated: use snippets_access_level)
+- `spp_repository_pipeline_access` (boolean): Let the pipelines of the projects a security policy project governs read its policy configuration without a membership
 - `squash_commit_template` (string): Template for squash commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched
 - `squash_option` (string): Squash commits on merge: never (not allowed), always (always squash), default_on (squash by default, overridable per MR), or default_off (no squash by default, overridable per MR).
 - `suggestion_commit_message` (string): Default commit message for suggestions. Pass an empty string to go back to the default message. Omit the field to leave it untouched
 - `tag_list` (array of strings): Project tags (deprecated: use topics). Pass [] to remove every tag. Omit the field to leave them untouched
 - `topics` (array of strings): Topic tags for the project. Pass [] to remove every topic. Omit the field to leave them untouched
 - `visibility` (string): Visibility level (private, internal, public)
+- `warn_about_potentially_unwanted_characters` (boolean): Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones
+- `web_based_commit_signing_enabled` (boolean): Sign the commits made in the GitLab UI. GitLab.com only: GitLab drops it elsewhere, and where the project's group already turns it on
 - `wiki_access_level` (string): Wiki access level
 - `wiki_enabled` (boolean): Enable wiki feature
 

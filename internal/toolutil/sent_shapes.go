@@ -1592,11 +1592,14 @@ func CapturedIssues(capture *gitlabclient.ResponseCapture, decoded int) ([]Issue
 // pointer. Every field is a pointer because none of them is unconditional in
 // practice: the first four are absent whenever the caller asked for the
 // simple form, which renders BasicProjectDetails instead, and the rest are
-// gated on a licensed feature, on an ability, or on GitLab.com. Three of the
-// Duo flags client-go's Project models from v3.36.0, and the external status
-// checks flag from v3.40.1, as plain booleans, which read the key a lower-tier
-// answer leaves out as false, so they stay here to keep an absent flag apart
-// from one switched off.
+// gated on a licensed feature, on an ability, or on GitLab.com. Client-go's
+// Project models three of the Duo flags from v3.36.0, the external status
+// checks flag from v3.40.1, and the object format, the unwanted characters
+// warning, the skipped branch pipelines, the merge train limit, the remote
+// flows, the web commit signing and the policy project access from v3.73.0,
+// each as a plain value, which reads the key an answer leaves out as false,
+// zero or empty, so they stay here to keep an absent key apart from a setting
+// switched off.
 //
 // The tiers here are read from the licensed feature each lambda names rather
 // than from the audit's resolved tier, because gen_api_live captures a
@@ -1647,7 +1650,8 @@ type ProjectExtra struct {
 }
 
 // CapturedProject reads, off the captured answer to a request that renders the
-// full project entity, the keys client-go's Project does not model.
+// full project entity, the keys client-go's Project does not model or cannot
+// tell absent from zero.
 func CapturedProject(capture *gitlabclient.ResponseCapture) (ProjectExtra, error) {
 	return capturedOne[ProjectExtra](capture)
 }

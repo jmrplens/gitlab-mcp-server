@@ -287,8 +287,9 @@ var upstreamWaits = []Entry{
 		Predicates: []Predicate{
 			NotNullable{Type: "EditProjectOptions", Field: "MaxArtifactsSize"},
 			NotNullable{Type: "EditProjectOptions", Field: "CIDeletePipelinesInSeconds"},
+			NotNullable{Type: "EditProjectOptions", Field: "MaxPipelinesPerMergeTrain"},
 		},
-		Reason: "EditProjectOptions tags max_artifacts_size and ci_delete_pipelines_in_seconds omitempty, so the project update writes the null that returns each to the instance default into the body",
+		Reason: "EditProjectOptions tags max_artifacts_size, ci_delete_pipelines_in_seconds and max_pipelines_per_merge_train omitempty, so the project update writes the null that returns each to its default into the body",
 	},
 	{
 		Category:   CategoryUpstream,

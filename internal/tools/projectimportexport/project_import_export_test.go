@@ -1613,19 +1613,21 @@ func TestImportFromFile_OverrideParams_SendsEveryKeyItModels(t *testing.T) {
 // override offers no key GitLab drops before it reaches the project, nor one
 // the import cannot apply.
 //
-// Four POST /projects/import does not declare under override_params: Grape
+// Five POST /projects/import does not declare under override_params: Grape
 // keeps the declared params alone, so an override_params name, path,
 // namespace_id or default_branch changed nothing, while the import's own
-// name, path and namespace place the project. The rest it declares and the
-// import never applies: the tree restorer merges the overrides into the
-// archive's project attributes and keeps only those import_export.yml
-// permits for a project (Gitlab::ImportExport::AttributesPermitter, through
+// name, path and namespace place the project, and repository_object_format
+// is a param of the create alone. The rest it declares and the import never
+// applies: the tree restorer merges the overrides into the archive's project
+// attributes and keeps only those import_export.yml permits for a project
+// (Gitlab::ImportExport::AttributesPermitter, through
 // Group::RelationTreeRestorer#filter_attributes), and lfs_enabled, mirror,
-// repository_storage and tag_list it excludes by name. Two it permits and
-// cannot assign: topics is the project's association with Projects::Topic,
-// which a list of names does not fill, and the project has no jobs_enabled
-// at all (only lib/api/projects.rb renames it to builds_enabled, on the create
-// and the edit), so either one fails the restore, and the import with it.
+// repository_storage, tag_list and warn_about_potentially_unwanted_characters
+// it excludes by name. Two it permits and cannot assign: topics is the
+// project's association with Projects::Topic, which a list of names does not
+// fill, and the project has no jobs_enabled at all (only lib/api/projects.rb
+// renames it to builds_enabled, on the create and the edit), so either one
+// fails the restore, and the import with it.
 func TestImportOverrideParamsInput_OffersNoKeyGitLabDrops(t *testing.T) {
 	offered := map[string]bool{}
 	for field := range reflect.TypeFor[ImportOverrideParamsInput]().Fields() {
@@ -1633,13 +1635,14 @@ func TestImportOverrideParamsInput_OffersNoKeyGitLabDrops(t *testing.T) {
 		offered[name] = true
 	}
 	for _, dropped := range []string{
-		"name", "path", "namespace_id", "default_branch",
+		"name", "path", "namespace_id", "default_branch", "repository_object_format",
 		"cicd_catalog_enabled", "ci_config_path", "container_expiration_policy_attributes", "emails_disabled",
 		"emails_enabled", "enforce_auth_checks_on_uploads", "group_runners_enabled", "issue_branch_template",
 		"lfs_enabled", "merge_request_title_regex", "merge_request_title_regex_description", "mirror",
 		"mirror_trigger_builds", "mr_default_title_template", "only_allow_merge_if_all_status_checks_passed",
 		"packages_enabled", "public_jobs", "repository_storage", "resource_group_default_process_mode",
 		"show_default_award_emojis", "tag_list", "topics", "jobs_enabled",
+		"warn_about_potentially_unwanted_characters",
 	} {
 		t.Run(dropped, func(t *testing.T) {
 			if offered[dropped] {

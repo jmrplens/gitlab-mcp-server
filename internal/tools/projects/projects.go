@@ -127,6 +127,11 @@ type CreateInput struct {
 	Topics               []string `json:"topics,omitempty" jsonschema:"Topic tags for the project"`
 	ImportURL            string   `json:"import_url,omitempty" jsonschema:"URL to import repository from" secret:"url"`
 	RepositoryStorage    string   `json:"repository_storage,omitempty" jsonschema:"Repository storage shard name (admin only)"`
+	// RepositoryObjectFormat is read by the create alone. Where the
+	// support_sha256_repositories feature flag is off, GitLab makes the
+	// repository sha1 whatever was asked, and where it is on it refuses sha256
+	// for an import or a template (app/services/projects/create_service.rb).
+	RepositoryObjectFormat string `json:"repository_object_format,omitempty" jsonschema:"Object format of the Git repository: sha1 or sha256. sha1 when omitted, and it cannot be changed later. GitLab makes the repository sha1 without saying so where the instance has not turned sha256 repositories on, and refuses sha256 for a project created from an import or a template, so read repository_object_format in the answer"`
 
 	// Template provisioning
 	TemplateName                string `json:"template_name,omitempty" jsonschema:"Built-in project template name to use"`
@@ -195,6 +200,7 @@ type CreateInput struct {
 	// Compliance and security
 	EnforceAuthChecksOnUploads               *bool  `json:"enforce_auth_checks_on_uploads,omitempty" jsonschema:"Enforce authorization checks on uploads"`
 	ExternalAuthorizationClassificationLabel string `json:"external_authorization_classification_label,omitempty" tier:"premium" jsonschema:"External authorization classification label"`
+	WarnAboutPotentiallyUnwantedCharacters   *bool  `json:"warn_about_potentially_unwanted_characters,omitempty" jsonschema:"Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones. true when omitted"`
 
 	// Access control
 	RequestAccessEnabled             *bool  `json:"request_access_enabled,omitempty" jsonschema:"Allow users to request access"`
@@ -451,7 +457,8 @@ type Output struct {
 	EmailsDisabled               bool   `json:"emails_disabled"`
 
 	// Fields API::Entities::Project sends that client-go's Project does not
-	// model, read from the captured response (ADR-0021). Each is a pointer
+	// model, or decodes into a value that reads an absent key as false, zero
+	// or empty, read from the captured response (ADR-0021). Each is a pointer
 	// because none of them is unconditional in practice: the four without a
 	// gate below are still absent whenever the caller asked for the simple
 	// form, and the rest are gated on a licensed feature, an ability or
@@ -534,6 +541,7 @@ type ListInput struct {
 	TopicID                  int64  `json:"topic_id,omitempty"                  jsonschema:"Return projects having the topic with this ID (admin.topic_list lists the IDs). Unlike topic, which takes names, it takes one topic"`
 	UpdatedAfter             string `json:"updated_after,omitempty"             jsonschema:"Return projects last updated on or after this time (ISO 8601 format). GitLab takes it only with order_by=updated_at"`
 	UpdatedBefore            string `json:"updated_before,omitempty"            jsonschema:"Return projects last updated on or before this time (ISO 8601 format). GitLab takes it only with order_by=updated_at"`
+	MarkedForDeletionOn      string `json:"marked_for_deletion_on,omitempty"    jsonschema:"Return projects marked for deletion on this date (YYYY-MM-DD)"`
 
 	// Additional filters (additive 1:1 SDK parity with ListProjectsOptions)
 	Active               *bool             `json:"active,omitempty"                    jsonschema:"Limit to active (non-archived, non-pending-deletion) projects"`
@@ -636,6 +644,7 @@ type UpdateInput struct {
 	MergeRequestDefaultTargetSelf         *bool   `json:"mr_default_target_self,omitempty" jsonschema:"Default merge request target to the project itself (for forks)"`
 	MergeTrainsSkipTrainAllowed           *bool   `json:"merge_trains_skip_train_allowed,omitempty" jsonschema:"Allow skipping the merge train"`
 	MergeTrainEnforcement                 string  `json:"merge_train_enforcement,omitempty" tier:"premium" jsonschema:"Who may merge a merge request around the merge train: allow_bypass, enforce_for_all_users or enforce_with_owner_override. It has no effect unless merge trains are enabled"`
+	MaxPipelinesPerMergeTrain             *int64  `json:"max_pipelines_per_merge_train,omitempty" tier:"premium" jsonschema:"Maximum number of pipelines a merge train runs in parallel, 1 or more. The limit of the instance's plan applies where it is lower. Pass 0 to go back to the plan's limit. Omit the field to leave it untouched"`
 	PrintingMergeRequestLinkEnabled       *bool   `json:"printing_merge_request_link_enabled,omitempty" jsonschema:"Show the create-merge-request link after pushing"`
 	SuggestionCommitMessage               *string `json:"suggestion_commit_message,omitempty" jsonschema:"Default commit message for suggestions. Pass an empty string to go back to the default message. Omit the field to leave it untouched"`
 	IssueBranchTemplate                   *string `json:"issue_branch_template,omitempty" jsonschema:"Template for branch names created from issues. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
@@ -665,23 +674,36 @@ type UpdateInput struct {
 	DuoSastVRWorkflowEnabled    *bool `json:"duo_sast_vr_workflow_enabled,omitempty"    tier:"ultimate" jsonschema:"Enable the GitLab Duo SAST vulnerability resolution workflow for this project. GitLab keeps it only where the license includes GitLab Duo AI features, and drops it elsewhere"`
 	DuoSecretDetectionFPEnabled *bool `json:"duo_secret_detection_fp_enabled,omitempty" tier:"ultimate" jsonschema:"Enable GitLab Duo secret detection false positive detection for this project. GitLab keeps it only where the license includes GitLab Duo AI features and the duo_secret_detection_false_positive feature flag is on, and drops it elsewhere"`
 
+	// GitLab Duo flows and Code Review Flow settings (additive). GitLab keeps
+	// the first only where the license carries ai_workflows, and the review
+	// ones only while the conditions their descriptions state hold
+	// (ee/lib/ee/api/helpers/projects_helpers.rb), dropping each elsewhere.
+	DuoRemoteFlowsEnabled         *bool  `json:"duo_remote_flows_enabled,omitempty"          tier:"premium" jsonschema:"Let GitLab Duo flows run in the project's CI/CD. GitLab drops it where the instance has no GitLab Duo flows"`
+	DuoCodeReviewDecisionsEnabled *bool  `json:"duo_code_review_decisions_enabled,omitempty" jsonschema:"Let GitLab Duo approve merge requests and request changes on them. Beta: GitLab drops it unless the project has GitLab Duo code review (Premium or Ultimate with GitLab Duo, or a Free group on GitLab.com with GitLab Credits) and its top-level group has beta flows turned on"`
+	DuoCodeReviewLevelAllowed     *bool  `json:"duo_code_review_level_allowed,omitempty"     jsonschema:"Allow Standard reviews, deeper than Lite ones. Beta, from GitLab 19.7: GitLab drops it unless the project's top-level group has beta flows turned on"`
+	DuoCodeReviewDefaultLevel     string `json:"duo_code_review_default_level,omitempty"     jsonschema:"Review level used when none is asked for: lite or standard. GitLab saves standard as lite while duo_code_review_level_allowed is false. Beta, as that one"`
+
 	// CI/CD settings (additive)
-	BuildGitStrategy                       string   `json:"build_git_strategy,omitempty" jsonschema:"Git strategy for builds (fetch, clone)"`
-	AutoCancelPendingPipelines             string   `json:"auto_cancel_pending_pipelines,omitempty" jsonschema:"Auto-cancel pending pipelines (enabled, disabled)"`
-	CICDCatalogEnabled                     *bool    `json:"cicd_catalog_enabled,omitempty" jsonschema:"Publish the project as a CI/CD catalog resource"`
-	CIDefaultGitDepth                      *int64   `json:"ci_default_git_depth,omitempty" jsonschema:"Default Git clone depth for CI/CD, 0 to 1000. Pass 0 to fetch the whole history. Omit the field to leave it untouched"`
-	CIDeletePipelinesInSeconds             *int64   `json:"ci_delete_pipelines_in_seconds,omitempty" jsonschema:"Auto-delete pipelines older than this many seconds, at least a day. Pass 0 to stop deleting them. Omit the field to leave it untouched"`
-	CIDisplayPipelineVariables             *bool    `json:"ci_display_pipeline_variables,omitempty" jsonschema:"Display pipeline variables in the UI"`
-	CIForwardDeploymentEnabled             *bool    `json:"ci_forward_deployment_enabled,omitempty" jsonschema:"Enable CI/CD forward deployment (skip outdated jobs)"`
-	CIForwardDeploymentRollbackAllowed     *bool    `json:"ci_forward_deployment_rollback_allowed,omitempty" jsonschema:"Allow job retries even for outdated deployment jobs"`
-	CIPushRepositoryForJobTokenAllowed     *bool    `json:"ci_push_repository_for_job_token_allowed,omitempty" jsonschema:"Allow CI job tokens to push to the repository"`
-	CIIDTokenSubClaimComponents            []string `json:"ci_id_token_sub_claim_components,omitempty" jsonschema:"Components used to build the CI ID token sub claim"`
-	CISeparatedCaches                      *bool    `json:"ci_separated_caches,omitempty" jsonschema:"Use separate caches for protected branches"`
-	CIRestrictPipelineCancellationRole     string   `json:"ci_restrict_pipeline_cancellation_role,omitempty" tier:"premium" jsonschema:"Role required to cancel pipelines/jobs (developer, maintainer, no_one)"`
-	CIPipelineVariablesMinimumOverrideRole string   `json:"ci_pipeline_variables_minimum_override_role,omitempty" jsonschema:"Minimum role allowed to override pipeline variables (developer, maintainer, owner, no_one_allowed)"`
-	RestrictUserDefinedVariables           *bool    `json:"restrict_user_defined_variables,omitempty" jsonschema:"Restrict user-defined pipeline variables (deprecated: use ci_pipeline_variables_minimum_override_role)"`
-	ResourceGroupDefaultProcessMode        string   `json:"resource_group_default_process_mode,omitempty" jsonschema:"Default resource group process mode (unordered, oldest_first, newest_first)"`
-	PublicJobs                             *bool    `json:"public_jobs,omitempty" jsonschema:"Enable public access to pipelines"`
+	BuildGitStrategy           string `json:"build_git_strategy,omitempty" jsonschema:"Git strategy for builds (fetch, clone)"`
+	AutoCancelPendingPipelines string `json:"auto_cancel_pending_pipelines,omitempty" jsonschema:"Auto-cancel pending pipelines (enabled, disabled)"`
+	CICDCatalogEnabled         *bool  `json:"cicd_catalog_enabled,omitempty" jsonschema:"Publish the project as a CI/CD catalog resource"`
+	CIDefaultGitDepth          *int64 `json:"ci_default_git_depth,omitempty" jsonschema:"Default Git clone depth for CI/CD, 0 to 1000. Pass 0 to fetch the whole history. Omit the field to leave it untouched"`
+	CIDeletePipelinesInSeconds *int64 `json:"ci_delete_pipelines_in_seconds,omitempty" jsonschema:"Auto-delete pipelines older than this many seconds, at least a day. Pass 0 to stop deleting them. Omit the field to leave it untouched"`
+	CIDisplayPipelineVariables *bool  `json:"ci_display_pipeline_variables,omitempty" jsonschema:"Display pipeline variables in the UI"`
+	// CIAllowForkPipelinesToRunInParentProject opens the project's CI/CD to a
+	// fork's code, so its description says what that exposes.
+	CIAllowForkPipelinesToRunInParentProject *bool    `json:"ci_allow_fork_pipelines_to_run_in_parent_project,omitempty" jsonschema:"Let a member run the pipeline of a merge request from a fork in this project, with this project's CI/CD variables and runners. That runs the fork's code here, so turn it on only where whoever starts such a pipeline reads the changes first"`
+	CISkipBranchPipelinesForMRs              *bool    `json:"ci_skip_branch_pipelines_for_mrs,omitempty" jsonschema:"Skip the branch pipeline of a branch with an open merge request and run only the merge request pipeline. From GitLab 19.4. An older instance ignores it beside other fields, and refuses an update that sends nothing else"`
+	CIForwardDeploymentEnabled               *bool    `json:"ci_forward_deployment_enabled,omitempty" jsonschema:"Enable CI/CD forward deployment (skip outdated jobs)"`
+	CIForwardDeploymentRollbackAllowed       *bool    `json:"ci_forward_deployment_rollback_allowed,omitempty" jsonschema:"Allow job retries even for outdated deployment jobs"`
+	CIPushRepositoryForJobTokenAllowed       *bool    `json:"ci_push_repository_for_job_token_allowed,omitempty" jsonschema:"Allow CI job tokens to push to the repository"`
+	CIIDTokenSubClaimComponents              []string `json:"ci_id_token_sub_claim_components,omitempty" jsonschema:"Components used to build the CI ID token sub claim"`
+	CISeparatedCaches                        *bool    `json:"ci_separated_caches,omitempty" jsonschema:"Use separate caches for protected branches"`
+	CIRestrictPipelineCancellationRole       string   `json:"ci_restrict_pipeline_cancellation_role,omitempty" tier:"premium" jsonschema:"Role required to cancel pipelines/jobs (developer, maintainer, no_one)"`
+	CIPipelineVariablesMinimumOverrideRole   string   `json:"ci_pipeline_variables_minimum_override_role,omitempty" jsonschema:"Minimum role allowed to override pipeline variables (developer, maintainer, owner, no_one_allowed)"`
+	RestrictUserDefinedVariables             *bool    `json:"restrict_user_defined_variables,omitempty" jsonschema:"Restrict user-defined pipeline variables (deprecated: use ci_pipeline_variables_minimum_override_role)"`
+	ResourceGroupDefaultProcessMode          string   `json:"resource_group_default_process_mode,omitempty" jsonschema:"Default resource group process mode (unordered, oldest_first, newest_first)"`
+	PublicJobs                               *bool    `json:"public_jobs,omitempty" jsonschema:"Enable public access to pipelines"`
 
 	// Mirroring (additive)
 	Mirror                           *bool   `json:"mirror,omitempty" tier:"premium" jsonschema:"Enable pull mirroring from import_url. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead"`
@@ -703,6 +725,9 @@ type UpdateInput struct {
 	// Compliance and security (additive)
 	EnforceAuthChecksOnUploads               *bool   `json:"enforce_auth_checks_on_uploads,omitempty" jsonschema:"Enforce authorization checks on uploads"`
 	ExternalAuthorizationClassificationLabel *string `json:"external_authorization_classification_label,omitempty" tier:"premium" jsonschema:"External authorization classification label. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	WarnAboutPotentiallyUnwantedCharacters   *bool   `json:"warn_about_potentially_unwanted_characters,omitempty" jsonschema:"Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones"`
+	WebBasedCommitSigningEnabled             *bool   `json:"web_based_commit_signing_enabled,omitempty" jsonschema:"Sign the commits made in the GitLab UI. GitLab.com only: GitLab drops it elsewhere, and where the project's group already turns it on"`
+	SPPRepositoryPipelineAccess              *bool   `json:"spp_repository_pipeline_access,omitempty" tier:"ultimate" jsonschema:"Let the pipelines of the projects a security policy project governs read its policy configuration without a membership"`
 
 	// Access control (additive)
 	IssuesAccessLevel                string `json:"issues_access_level,omitempty" jsonschema:"Issues access level"`
@@ -721,6 +746,7 @@ type UpdateInput struct {
 	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty" jsonschema:"Security and compliance access level"`
 	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty" jsonschema:"Model experiments access level"`
 	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty" jsonschema:"Model registry access level"`
+	FeatureFlagsMinimumRole          string `json:"feature_flags_minimum_role,omitempty" jsonschema:"Minimum role required to create, update, toggle and delete the project's feature flags: no_one_allowed, developer, maintainer or owner. GitLab saves it but enforces it only while its feature_flag_management_permissions flag is enabled, which it is not by default. Changing it away from owner or no_one_allowed needs the Owner role. From GitLab 19.4. An older instance ignores it beside other fields, and refuses an update that sends nothing else"`
 
 	// RemoveAvatar sends avatar as an empty value, which PUT /projects/:id
 	// maps to CarrierWave's remove_avatar (lib/api/projects.rb). A new
@@ -815,8 +841,9 @@ func ToBasicOutput(p *gl.Project) BasicOutput {
 // renders it: everything [ToBasicOutput] carries, every other SDK field with
 // full nested objects on their canonical keys (owner, permissions,
 // forked_from_project, _links, statistics, shared_with_groups,
-// container_expiration_policy), and the eighteen keys client-go does not
-// model, read from the captured response.
+// container_expiration_policy), and the keys of [toolutil.ProjectExtra],
+// which client-go does not model or cannot tell absent from zero, read from
+// the captured response.
 func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 	out := Output{
 		BasicOutput:                      ToBasicOutput(p),
@@ -1089,6 +1116,9 @@ func applyCreateBuildOpts(opts *gl.CreateProjectOptions, input CreateInput) {
 	if input.RepositoryStorage != "" {
 		opts.RepositoryStorage = new(input.RepositoryStorage)
 	}
+	if input.RepositoryObjectFormat != "" {
+		opts.RepositoryObjectFormat = new(input.RepositoryObjectFormat)
+	}
 	if input.CIConfigPath != "" {
 		opts.CIConfigPath = new(input.CIConfigPath)
 	}
@@ -1233,6 +1263,7 @@ func applyCreateComplianceOpts(opts *gl.CreateProjectOptions, input CreateInput)
 	if input.ExternalAuthorizationClassificationLabel != "" {
 		opts.ExternalAuthorizationClassificationLabel = new(input.ExternalAuthorizationClassificationLabel)
 	}
+	opts.WarnAboutPotentiallyUnwantedCharacters = input.WarnAboutPotentiallyUnwantedCharacters
 	opts.ContainerExpirationPolicyAttributes = input.ContainerExpirationPolicyAttributes.toGL()
 }
 
@@ -1373,7 +1404,8 @@ func (input ListInput) toFilter() userProjectFilter {
 		RepositoryStorage: input.RepositoryStorage, WithCustomAttributes: input.WithCustomAttributes,
 		CustomAttributes: input.CustomAttributes, TopicID: input.TopicID,
 		UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
-		PaginationInput: input.PaginationInput, KeysetPaginationInput: input.KeysetPaginationInput,
+		MarkedForDeletionOn: input.MarkedForDeletionOn,
+		PaginationInput:     input.PaginationInput, KeysetPaginationInput: input.KeysetPaginationInput,
 	}
 }
 
@@ -1578,13 +1610,15 @@ func buildUpdateOpts(input UpdateInput) (*gl.EditProjectOptions, toolutil.BodyEd
 		// uploading.
 		opts.Avatar = &gl.ProjectAvatar{}
 	}
-	// GitLab stores neither limit as 0: the artifact size must be above 0 and
-	// pipelines are kept at least a day. Each goes back to its default, the
-	// instance's limit and no deletion, only on null, which client-go's
+	// GitLab stores none of the three limits as 0: the artifact size must be
+	// above 0, pipelines are kept at least a day and a merge train runs at
+	// least one pipeline. Each goes back to its default, the instance's limit,
+	// no deletion and the plan's limit, only on null, which client-go's
 	// pointers tagged omitempty cannot send, so a 0 is written into the body
 	// as null through a request option (issue 1306).
 	var nulls toolutil.BodyEdit
 	opts.MaxArtifactsSize = toolutil.NullWhenZero(input.MaxArtifactsSize, "max_artifacts_size", &nulls)
+	opts.MaxPipelinesPerMergeTrain = toolutil.NullWhenZero(input.MaxPipelinesPerMergeTrain, "max_pipelines_per_merge_train", &nulls)
 	opts.CIDeletePipelinesInSeconds = toolutil.NullWhenZero(input.CIDeletePipelinesInSeconds, "ci_delete_pipelines_in_seconds", &nulls)
 	return opts, nulls
 }
@@ -1669,6 +1703,12 @@ func applyUpdatePipelineOpts(opts *gl.EditProjectOptions, input UpdateInput) {
 	opts.DuoSASTFPDetectionEnabled = input.DuoSastFPDetectionEnabled
 	opts.DuoSASTVRWorkflowEnabled = input.DuoSastVRWorkflowEnabled
 	opts.DuoSecretDetectionFPEnabled = input.DuoSecretDetectionFPEnabled
+	opts.DuoRemoteFlowsEnabled = input.DuoRemoteFlowsEnabled
+	opts.DuoCodeReviewDecisionsEnabled = input.DuoCodeReviewDecisionsEnabled
+	opts.DuoCodeReviewLevelAllowed = input.DuoCodeReviewLevelAllowed
+	if input.DuoCodeReviewDefaultLevel != "" {
+		opts.DuoCodeReviewDefaultLevel = new(input.DuoCodeReviewDefaultLevel)
+	}
 	if input.BuildGitStrategy != "" {
 		opts.BuildGitStrategy = new(input.BuildGitStrategy)
 	}
@@ -1687,6 +1727,8 @@ func applyUpdatePipelineOpts(opts *gl.EditProjectOptions, input UpdateInput) {
 func applyUpdateCIOpts(opts *gl.EditProjectOptions, input UpdateInput) {
 	// A depth of 0 fetches the whole history, a value of its own (issue 1306).
 	opts.CIDefaultGitDepth = input.CIDefaultGitDepth
+	opts.CIAllowForkPipelinesToRunInParentProject = input.CIAllowForkPipelinesToRunInParentProject
+	opts.CISkipBranchPipelinesForMRs = input.CISkipBranchPipelinesForMRs
 	if input.CICDCatalogEnabled != nil {
 		opts.CICDCatalogEnabled = input.CICDCatalogEnabled
 	}
@@ -1746,6 +1788,9 @@ func applyUpdateComplianceOpts(opts *gl.EditProjectOptions, input UpdateInput) {
 		opts.EnforceAuthChecksOnUploads = input.EnforceAuthChecksOnUploads
 	}
 	opts.ExternalAuthorizationClassificationLabel = input.ExternalAuthorizationClassificationLabel
+	opts.WarnAboutPotentiallyUnwantedCharacters = input.WarnAboutPotentiallyUnwantedCharacters
+	opts.WebBasedCommitSigningEnabled = input.WebBasedCommitSigningEnabled
+	opts.SPPRepositoryPipelineAccess = input.SPPRepositoryPipelineAccess
 	opts.ContainerExpirationPolicyAttributes = input.ContainerExpirationPolicyAttributes.toGL()
 	if input.OnlyAllowMergeIfAllStatusChecksPassed != nil {
 		opts.OnlyAllowMergeIfAllStatusChecksPassed = input.OnlyAllowMergeIfAllStatusChecksPassed
@@ -1793,6 +1838,9 @@ func applyUpdateAccessLevelOpts(opts *gl.EditProjectOptions, input UpdateInput) 
 	setAccessLevel(&opts.SecurityAndComplianceAccessLevel, input.SecurityAndComplianceAccessLevel)
 	setAccessLevel(&opts.ModelExperimentsAccessLevel, input.ModelExperimentsAccessLevel)
 	setAccessLevel(&opts.ModelRegistryAccessLevel, input.ModelRegistryAccessLevel)
+	if input.FeatureFlagsMinimumRole != "" {
+		opts.FeatureFlagsMinimumRole = new(input.FeatureFlagsMinimumRole)
+	}
 }
 
 // setAccessLevel sets the target access-level pointer from a string when the
@@ -2138,6 +2186,7 @@ type ListForksInput struct {
 	TopicID                  int64             `json:"topic_id,omitempty"                    jsonschema:"Return forks having the topic with this ID (admin.topic_list lists the IDs). Unlike topic, which takes names, it takes one topic"`
 	UpdatedAfter             string            `json:"updated_after,omitempty"               jsonschema:"Return forks last updated on or after this time (ISO 8601 format)"`
 	UpdatedBefore            string            `json:"updated_before,omitempty"              jsonschema:"Return forks last updated on or before this time (ISO 8601 format)"`
+	MarkedForDeletionOn      string            `json:"marked_for_deletion_on,omitempty"      jsonschema:"Return forks marked for deletion on this date (YYYY-MM-DD)"`
 	Active                   *bool             `json:"active,omitempty"                      jsonschema:"Limit to active (non-archived, non-pending-deletion) forks"`
 	Imported                 *bool             `json:"imported,omitempty"                    jsonschema:"Limit to forks imported from an external source by the current user"`
 	RepositoryStorage        string            `json:"repository_storage,omitempty"          jsonschema:"Limit to forks on the given repository storage shard (admin only)"`
@@ -2182,7 +2231,8 @@ func (input ListForksInput) toFilter() userProjectFilter {
 		RepositoryStorage: input.RepositoryStorage, WithCustomAttributes: input.WithCustomAttributes,
 		CustomAttributes: input.CustomAttributes, TopicID: input.TopicID,
 		UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
-		PaginationInput: input.PaginationInput, KeysetPaginationInput: input.KeysetPaginationInput,
+		MarkedForDeletionOn: input.MarkedForDeletionOn,
+		PaginationInput:     input.PaginationInput, KeysetPaginationInput: input.KeysetPaginationInput,
 	}
 }
 
@@ -2917,6 +2967,7 @@ func projectUserOutputFromGL(u *gl.ProjectUser, extra toolutil.UserBasicExtra) P
 type ListProjectUsersInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Search    string               `json:"search,omitempty"   jsonschema:"Search by name or username"`
+	SkipUsers []int64              `json:"skip_users,omitempty" jsonschema:"User IDs to leave out of the list"`
 	toolutil.PaginationInput
 }
 
@@ -2932,7 +2983,7 @@ func ListProjectUsers(ctx context.Context, client *gitlabclient.Client, input Li
 	if input.ProjectID == "" {
 		return ListProjectUsersOutput{}, errors.New("projectListUsers: project_id is required. Use project.list to find the ID, then pass it as project_id")
 	}
-	opts := &gl.ListProjectUserOptions{}
+	opts := &gl.ListProjectUserOptions{SkipUsers: input.SkipUsers}
 	if input.Search != "" {
 		opts.Search = new(input.Search)
 	}
@@ -3384,6 +3435,7 @@ type userProjectFilterInput struct {
 	TopicID                  int64             `json:"topic_id,omitempty"           jsonschema:"Return projects having the topic with this ID (admin.topic_list lists the IDs). Unlike topic, which takes names, it takes one topic"`
 	UpdatedAfter             string            `json:"updated_after,omitempty"      jsonschema:"Return projects last updated on or after this time (ISO 8601 format)"`
 	UpdatedBefore            string            `json:"updated_before,omitempty"     jsonschema:"Return projects last updated on or before this time (ISO 8601 format)"`
+	MarkedForDeletionOn      string            `json:"marked_for_deletion_on,omitempty"      jsonschema:"Return projects marked for deletion on this date (YYYY-MM-DD)"`
 	IncludePendingDelete     *bool             `json:"include_pending_delete,omitempty"      jsonschema:"Include projects marked/scheduled for deletion. Default false."`
 	IncludeHidden            *bool             `json:"include_hidden,omitempty"     jsonschema:"Include hidden projects in results"`
 	Active                   *bool             `json:"active,omitempty"             jsonschema:"Limit to active (non-archived, non-pending-deletion) projects"`
@@ -3425,8 +3477,8 @@ var errKeysetOrderNotID = errors.New("GitLab pages projects by keyset only in id
 
 // buildUserProjectOpts centralizes option building for user-scoped project
 // listings, refusing a keyset request in any order but id
-// ([errKeysetOrderNotID]) and a last-activity or last-update bound that does
-// not parse.
+// ([errKeysetOrderNotID]), a last-activity or last-update bound that does not
+// parse, and a deletion date that is no date.
 func buildUserProjectOpts(f userProjectFilter) (*gl.ListProjectsOptions, error) {
 	if f.Pagination == "keyset" && f.PageToken == "" && f.OrderBy != "id" {
 		return nil, errKeysetOrderNotID
@@ -3470,6 +3522,11 @@ func buildUserProjectOpts(f userProjectFilter) (*gl.ListProjectsOptions, error) 
 	); err != nil {
 		return nil, err
 	}
+	markedForDeletionOn, err := toolutil.ParseDateField("marked_for_deletion_on", f.MarkedForDeletionOn)
+	if err != nil {
+		return nil, err
+	}
+	opts.MarkedForDeletionOn = markedForDeletionOn
 	applyUserProjectFilterPtrs(opts, f)
 	toolutil.ApplyListOptions(&opts.ListOptions, f.PaginationInput, f.KeysetPaginationInput)
 	return opts, nil

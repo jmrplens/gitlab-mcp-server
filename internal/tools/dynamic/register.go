@@ -1189,6 +1189,15 @@ var exactOnlyParams = map[string][]string{
 	"compliance.compliance_status_list": {"group_path"},
 }
 
+// unrankedEnums names, by action ID, the parameters whose enum values the
+// search does not score. A value scores more than a word of a description, so
+// "standard", a level of review, made project.update a confident answer to
+// "import a compliance standard" with the names of two other parameters, and
+// the fuzzy pass that finds the action meant did not run.
+var unrankedEnums = map[string][]string{
+	"project.update": {"duo_code_review_default_level"},
+}
+
 // withoutParams returns the properties of schema but the ones names holds, and
 // leaves schema itself as it is.
 func withoutParams(schema map[string]any, names []string) map[string]any {
@@ -1229,7 +1238,7 @@ func buildSearchDocument(id, tool, domain, action string, aliases, tags []string
 		RequiredParams:   actioncatalog.RequiredParams(schema),
 		OptionalParams:   optionalParams(schema),
 		SchemaProperties: schemaPropertyNames(schema),
-		SchemaEnums:      schemaPropertyEnumValues(schema),
+		SchemaEnums:      schemaPropertyEnumValues(withoutParams(schema, unrankedEnums[id])),
 		SchemaDescTerms:  schemaPropertyDescriptions(schema),
 	}
 

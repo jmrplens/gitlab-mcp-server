@@ -294,15 +294,16 @@ func TestUpdate_ZeroSettings_ReachTheBody(t *testing.T) {
 	})
 }
 
-// TestUpdate_ZeroLimits_GoOutAsNull holds a max_artifacts_size and a
-// ci_delete_pipelines_in_seconds of 0 to null in the body. GitLab stores
-// neither as 0 (the artifact size must be above 0, and pipelines are kept at
-// least a day), and null is what puts each back to its default: the instance's
-// artifact size limit, and pipelines kept for ever. client-go's pointers are
-// tagged omitempty and cannot carry a null (issue 1306).
+// TestUpdate_ZeroLimits_GoOutAsNull holds a max_artifacts_size, a
+// ci_delete_pipelines_in_seconds and a max_pipelines_per_merge_train of 0 to
+// null in the body. GitLab stores none as 0 (the artifact size must be above
+// 0, pipelines are kept at least a day, and a train runs at least one), and
+// null is what puts each back to its default: the instance's artifact size
+// limit, pipelines kept for ever, and the plan's limit. client-go's pointers
+// are tagged omitempty and cannot carry a null (issue 1306).
 func TestUpdate_ZeroLimits_GoOutAsNull(t *testing.T) {
 	input, err := toolutil.UnmarshalParams[UpdateInput](map[string]any{
-		"project_id": "42", "max_artifacts_size": 0, "ci_delete_pipelines_in_seconds": 0,
+		"project_id": "42", "max_artifacts_size": 0, "ci_delete_pipelines_in_seconds": 0, "max_pipelines_per_merge_train": 0,
 	})
 	if err != nil {
 		t.Fatalf("UnmarshalParams() error: %v", err)
@@ -311,7 +312,9 @@ func TestUpdate_ZeroLimits_GoOutAsNull(t *testing.T) {
 	if _, err = Update(t.Context(), client, input); err != nil {
 		t.Fatalf("Update() error: %v", err)
 	}
-	recorder.AssertMembers(t, map[string]string{"max_artifacts_size": "null", "ci_delete_pipelines_in_seconds": "null"})
+	recorder.AssertMembers(t, map[string]string{
+		"max_artifacts_size": "null", "ci_delete_pipelines_in_seconds": "null", "max_pipelines_per_merge_train": "null",
+	})
 }
 
 // TestUpdate_PositiveLimits_ReachTheBody holds a max_artifacts_size and a
@@ -11403,6 +11406,200 @@ func TestBuildUserProjectOpts_LeavesTopicIDUnsentWhenNotGiven(t *testing.T) {
 	}
 }
 
+// markedForDeletionLists are the four project lists whose route takes
+// marked_for_deletion_on, each called with the date it is given.
+var markedForDeletionLists = []struct {
+	name, path string
+	call       func(context.Context, *gitlabclient.Client, string) error
+}{
+	{"list", "/api/v4/projects", func(ctx context.Context, c *gitlabclient.Client, on string) error {
+		_, err := List(ctx, c, ListInput{MarkedForDeletionOn: on})
+		return err
+	}},
+	{"forks", "/api/v4/projects/42/forks", func(ctx context.Context, c *gitlabclient.Client, on string) error {
+		_, err := ListForks(ctx, c, ListForksInput{ProjectID: "42", MarkedForDeletionOn: on})
+		return err
+	}},
+	{"user_projects", "/api/v4/users/7/projects", func(ctx context.Context, c *gitlabclient.Client, on string) error {
+		_, err := ListUserProjects(ctx, c, ListUserProjectsInput{UserID: "7", MarkedForDeletionOn: on})
+		return err
+	}},
+	{"starred", "/api/v4/users/7/starred_projects", func(ctx context.Context, c *gitlabclient.Client, on string) error {
+		_, err := ListUserStarredProjects(ctx, c, ListUserStarredProjectsInput{UserID: "7", MarkedForDeletionOn: on})
+		return err
+	}},
+}
+
+// TestProjectLists_MarkedForDeletionOn_ReachesTheQueryAsADate verifies the
+// deletion date reaches the query of each list as the day the caller wrote,
+// and that one left out sends no such key.
+func TestProjectLists_MarkedForDeletionOn_ReachesTheQueryAsADate(t *testing.T) {
+	for _, tc := range markedForDeletionLists {
+		for name, on := range map[string]string{"given": "2026-03-04", "left_out": ""} {
+			t.Run(tc.name+"/"+name, func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.Method != http.MethodGet || r.URL.Path != tc.path {
+						t.Errorf("unexpected request %s %s, want GET %s", r.Method, r.URL.Path, tc.path)
+					}
+					query := r.URL.Query()
+					if got := query.Get("marked_for_deletion_on"); got != on || query.Has("marked_for_deletion_on") != (on != "") {
+						t.Errorf("query %q carries marked_for_deletion_on %q, want %q", r.URL.RawQuery, got, on)
+					}
+					testutil.RespondJSON(w, http.StatusOK, `[]`)
+				}))
+				if err := tc.call(t.Context(), client, on); err != nil {
+					t.Fatalf(fmtUnexpErr, err)
+				}
+			})
+		}
+	}
+}
+
+// TestProjectLists_MarkedForDeletionOnThatIsNoDate_IsRefusedBeforeAnyRequest
+// verifies a value that is no date is refused by name with nothing sent.
+func TestProjectLists_MarkedForDeletionOnThatIsNoDate_IsRefusedBeforeAnyRequest(t *testing.T) {
+	for _, tc := range markedForDeletionLists {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.call(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), "soon")
+			if err == nil || !strings.Contains(err.Error(), "marked_for_deletion_on") {
+				t.Errorf("error = %v, want a refusal naming marked_for_deletion_on", err)
+			}
+		})
+	}
+}
+
+// TestListProjectUsers_SkipUsers_ReachesTheQuery verifies the users left out
+// of the list go out as the comma-separated IDs GitLab's route coerces, and
+// that none given sends no key.
+func TestListProjectUsers_SkipUsers_ReachesTheQuery(t *testing.T) {
+	for name, tc := range map[string]struct {
+		skip []int64
+		want []string
+	}{
+		"given":    {skip: []int64{3, 5}, want: []string{"3,5"}},
+		"left out": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if got := r.URL.Query()["skip_users"]; !slices.Equal(got, tc.want) {
+					t.Errorf("query %q carries skip_users %v, want %v", r.URL.RawQuery, got, tc.want)
+				}
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if _, err := ListProjectUsers(t.Context(), client, ListProjectUsersInput{ProjectID: "42", SkipUsers: tc.skip}); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+		})
+	}
+}
+
+// TestCreateAndCreateForUser_ObjectFormatAndCharacterWarning_AreSent verifies
+// the two settings client-go's CreateProjectOptions models from v3.73.0 reach
+// both creates alone, the warning switched off included.
+func TestCreateAndCreateForUser_ObjectFormatAndCharacterWarning_AreSent(t *testing.T) {
+	for param, tc := range map[string]struct {
+		value any
+		sent  string
+	}{
+		"repository_object_format":                   {"sha256", `"sha256"`},
+		"warn_about_potentially_unwanted_characters": {false, "false"},
+	} {
+		t.Run(param, func(t *testing.T) {
+			value, want := tc.value, `{"name":"p","`+param+`":`+tc.sent+`}`
+			t.Run("create", func(t *testing.T) {
+				client := bodyAssertingClient(t, http.MethodPost, "/api/v4/projects", want, http.StatusCreated, `{"id":1}`)
+				if _, err := Create(t.Context(), client, inputFromJSON[CreateInput](t, map[string]any{"name": "p", param: value})); err != nil {
+					t.Fatalf(fmtUnexpErr, err)
+				}
+			})
+			t.Run("create for a user", func(t *testing.T) {
+				client := bodyAssertingClient(t, http.MethodPost, "/api/v4/projects/user/7", want, http.StatusCreated, `{"id":1}`)
+				if _, err := CreateForUser(t.Context(), client, inputFromJSON[CreateForUserInput](t, map[string]any{"user_id": 7, "name": "p", param: value})); err != nil {
+					t.Fatalf(fmtUnexpErr, err)
+				}
+			})
+		})
+	}
+}
+
+// TestUpdate_SettingsModeledFromClientGo3_73_AreSentAlone verifies each
+// setting client-go's EditProjectOptions models from v3.73.0 reaches
+// PUT /projects/:id under its own key with nothing beside it, a flag switched
+// off included.
+func TestUpdate_SettingsModeledFromClientGo3_73_AreSentAlone(t *testing.T) {
+	for param, value := range map[string]any{
+		"ci_allow_fork_pipelines_to_run_in_parent_project": false,
+		"ci_skip_branch_pipelines_for_mrs":                 false,
+		"duo_code_review_decisions_enabled":                false,
+		"duo_code_review_default_level":                    "standard",
+		"duo_code_review_level_allowed":                    false,
+		"duo_remote_flows_enabled":                         false,
+		"feature_flags_minimum_role":                       "maintainer",
+		"max_pipelines_per_merge_train":                    5,
+		"spp_repository_pipeline_access":                   false,
+		"warn_about_potentially_unwanted_characters":       false,
+		"web_based_commit_signing_enabled":                 false,
+	} {
+		t.Run(param, func(t *testing.T) {
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			client := bodyAssertingClient(t, http.MethodPut, pathProject42, `{"`+param+`":`+string(encoded)+`}`, http.StatusOK, `{"id":42}`)
+			if _, err = Update(t.Context(), client, inputFromJSON[UpdateInput](t, map[string]any{"project_id": "42", param: value})); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+		})
+	}
+}
+
+// TestGet_SettingsClientGoReadsAsZero_StayAbsentWhenGitLabLeavesThemOut
+// verifies the seven settings client-go's Project models from v3.73.0 as plain
+// values reach the output as sent, false and zero included, and stay out of it
+// when the answer carries none, which client-go alone would read as false,
+// zero and empty.
+func TestGet_SettingsClientGoReadsAsZero_StayAbsentWhenGitLabLeavesThemOut(t *testing.T) {
+	keys := []string{
+		"ci_skip_branch_pipelines_for_mrs", "duo_remote_flows_enabled", "max_pipelines_per_merge_train", "repository_object_format",
+		"spp_repository_pipeline_access", "warn_about_potentially_unwanted_characters", "web_based_commit_signing_enabled",
+	}
+	sent := map[string]any{
+		"ci_skip_branch_pipelines_for_mrs": false, "duo_remote_flows_enabled": false, "max_pipelines_per_merge_train": float64(3),
+		"repository_object_format": "sha1", "spp_repository_pipeline_access": false,
+		"warn_about_potentially_unwanted_characters": true, "web_based_commit_signing_enabled": false,
+	}
+	for name, settings := range map[string]map[string]any{"sent": sent, "left out": {}} {
+		t.Run(name, func(t *testing.T) {
+			payload, err := json.Marshal(settings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, string(payload))
+			}))
+			out, err := Get(t.Context(), client, GetInput{ProjectID: "42"})
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			served, err := json.Marshal(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got map[string]any
+			if err = json.Unmarshal(served, &got); err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range keys {
+				value, present := got[key]
+				want, wanted := settings[key]
+				if present != wanted || value != want {
+					t.Errorf("%s = %v (present %v), want %v (present %v)", key, value, present, want, wanted)
+				}
+			}
+		})
+	}
+}
+
 // TestList_UpdatedBoundWithoutTheUpdatedAtOrder_IsRefusedBeforeAnyRequest
 // verifies the project list asks for order_by=updated_at beside either
 // updated bound before it sends anything, since GET /projects answers the
@@ -11824,6 +12021,7 @@ var projectListValues = map[string]any{
 	"last_activity_before":      "2026-12-01T00:00:00Z",
 	"updated_after":             "2026-01-01T00:00:00Z",
 	"updated_before":            "2026-12-01T00:00:00Z",
+	"marked_for_deletion_on":    "2026-03-04",
 	"with_programming_language": "Go",
 	"repository_storage":        "default",
 	"pagination":                "keyset",
