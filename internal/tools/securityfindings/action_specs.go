@@ -184,7 +184,7 @@ func stateConfirmSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func stateDismissSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := changeOptions("gitlab_security_finding_state_dismiss",
 		"dismiss security finding", "ignore a scan finding", "mark finding as false positive")
-	opts.Usage = "Dismiss a security finding by its UUID, with a dismissal_reason and a comment. Use it to triage a finding of a pipeline or a merge request that the default branch does not hold yet. By vulnerability ID, vulnerability.dismiss does the same. Dismissing one already dismissed replaces the reason and the comment given, and keeps the one left out. " + createsVulnerability + " " + maintainerNote + since197
+	opts.Usage = "Dismiss a security finding by its UUID, with a dismissal_reason and a comment. Use it to triage a finding of a pipeline or a merge request that the default branch does not hold yet. Dismissing one already dismissed replaces the reason and the comment given, and keeps the one left out. By vulnerability ID, vulnerability.dismiss dismisses it too, and removes the one left out. " + createsVulnerability + " " + maintainerNote + since197
 	opts.RelatedActions = []string{actionFindingGet, actionFindingStateConfirm, actionFindingStateResolve, actionFindingStateRevert}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 		commentLengthOverride(),

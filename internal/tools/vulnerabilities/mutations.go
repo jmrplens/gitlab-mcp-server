@@ -6,6 +6,7 @@ package vulnerabilities
 import (
 	"context"
 	"fmt"
+	"slices"
 	"unicode/utf8"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -162,9 +163,9 @@ func stateChangeVars(operation, id, comment string) (map[string]any, error) {
 
 // DismissInput is the input for dismissing a vulnerability.
 type DismissInput struct {
-	ID              string `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
-	Comment         string `json:"comment,omitempty" jsonschema:"Reason for dismissal, at most 50,000 characters"`
-	DismissalReason string `json:"dismissal_reason,omitempty" jsonschema:"Dismissal reason: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, USED_IN_TESTS, NOT_APPLICABLE"`
+	ID              string  `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
+	Comment         string  `json:"comment,omitempty" jsonschema:"Why the vulnerability is dismissed, at most 50,000 characters. One already dismissed loses the comment it has when this is left out"`
+	DismissalReason *string `json:"dismissal_reason,omitempty" jsonschema:"Dismissal reason. A vulnerability already dismissed loses the one it has when this is left out, and an empty value is refused. Values: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, USED_IN_TESTS, NOT_APPLICABLE"`
 }
 
 // Dismiss dismisses a vulnerability via the GitLab GraphQL API.
@@ -173,8 +174,15 @@ func Dismiss(ctx context.Context, client *gitlabclient.Client, input DismissInpu
 	if err != nil {
 		return MutationOutput{}, err
 	}
-	if input.DismissalReason != "" {
-		vars["dismissalReason"] = input.DismissalReason
+	// GitLab records a dismissal of a vulnerability already dismissed as a new
+	// one, with no reason when the call gives none. An empty reason is refused
+	// like any other value outside the enum: dropped, it would clear the one
+	// the vulnerability has.
+	if input.DismissalReason != nil {
+		if !slices.Contains(dismissalReasonValues, *input.DismissalReason) {
+			return MutationOutput{}, fmt.Errorf("dismiss_vulnerability: %w", toolutil.ErrInvalidEnum("dismissal_reason", *input.DismissalReason, dismissalReasonValues))
+		}
+		vars["dismissalReason"] = *input.DismissalReason
 	}
 
 	return runVulnerabilityMutation(ctx, client, "dismiss_vulnerability", mutationDismiss,

@@ -8,6 +8,7 @@ package vulnerabilities
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"reflect"
@@ -979,7 +980,7 @@ func TestDismiss_Success(t *testing.T) {
 	out, err := Dismiss(context.Background(), client, DismissInput{
 		ID:              "gid://gitlab/Vulnerability/42",
 		Comment:         "False positive confirmed by security team",
-		DismissalReason: "FALSE_POSITIVE",
+		DismissalReason: new("FALSE_POSITIVE"),
 	})
 	if err != nil {
 		t.Fatalf("Dismiss() error = %v", err)
@@ -1040,6 +1041,47 @@ func TestDismiss_OmittedOptionsAreNotSent(t *testing.T) {
 		DismissInput{ID: "gid://gitlab/Vulnerability/42"})
 	if err != nil {
 		t.Fatalf("Dismiss() error = %v", err)
+	}
+}
+
+// TestDismiss_ReasonOutsideTheEnum_IsRefusedBeforeAnyRequest verifies that a
+// reason that names none is refused rather than dropped. GitLab keeps no
+// reason a dismissal leaves out, so a dropped one would clear the reason of a
+// vulnerability already dismissed and report the change as made.
+func TestDismiss_ReasonOutsideTheEnum_IsRefusedBeforeAnyRequest(t *testing.T) {
+	for _, reason := range []string{"", "WONT_FIX", "false_positive"} {
+		t.Run("reason "+reason, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				t.Error("the refused dismissal reached GitLab")
+				w.WriteHeader(http.StatusInternalServerError)
+			}))
+			_, err := Dismiss(t.Context(), client, DismissInput{ID: "gid://gitlab/Vulnerability/42", DismissalReason: &reason})
+			want := fmt.Sprintf("dismiss_vulnerability: invalid dismissal_reason %q", reason)
+			if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "NOT_APPLICABLE") {
+				t.Errorf("Dismiss() error = %v, want %q and the reasons GitLab takes", err, want)
+			}
+		})
+	}
+}
+
+// TestDismiss_ServedTexts_SayWhatLeavingTheReasonOutRemoves verifies that a
+// caller is told that a second dismissal replaces the first one whole.
+func TestDismiss_ServedTexts_SayWhatLeavingTheReasonOutRemoves(t *testing.T) {
+	field := func(name string) string {
+		found, _ := reflect.TypeFor[DismissInput]().FieldByName(name)
+		return found.Tag.Get("jsonschema")
+	}
+	texts := map[string]string{
+		"dismissal_reason": field("DismissalReason"),
+		"comment":          field("Comment"),
+		"usage":            vulnerabilityActionMeta["gitlab_dismiss_vulnerability"].usage,
+	}
+	for name, text := range texts {
+		t.Run(name, func(t *testing.T) {
+			if !strings.Contains(text, "already dismissed") || !strings.Contains(text, "left out") {
+				t.Errorf("text = %q, want what a dismissal of one already dismissed removes", text)
+			}
+		})
 	}
 }
 
