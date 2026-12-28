@@ -348,9 +348,9 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	d, _, err := client.GL().Deployments.CreateProjectDeployment(string(input.ProjectID), opts, gitlab.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint(opCreateDeployment, err,
-				"creating deployments requires Developer+ role; protected environments may require additional approver permissions")
+				"creating a deployment requires Developer role or higher, and on a protected environment being among those allowed to deploy to it")
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			// GitLab 19 rejects requests that omit tag or that pass status
@@ -364,7 +364,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 					"the API accepts status running, success, failed, or canceled when creating a deployment. GitLab 19 rejects 'created'; retry with one of the accepted values")
 			}
 			return Output{}, toolutil.WrapErrWithHint(opCreateDeployment, err,
-				"verify environment exists with environment.list, sha is a valid commit, and ref is an existing branch/tag")
+				"sha has to be a commit of the project and ref an existing branch or tag. GitLab creates the environment when no environment has that name")
 		}
 		return Output{}, toolutil.WrapErrWithMessage(opCreateDeployment, err)
 	}
@@ -403,7 +403,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return Output{}, toolutil.WrapErrWithHint(opUpdateDeployment, err,
-				"status must be one of: created, running, success, failed, canceled, blocked. Transitions out of terminal states are not allowed")
+				"status takes running, success, failed or canceled. GitLab refuses the status it already has, and running for a deployment that has already started or finished")
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint(opUpdateDeployment, err, http.StatusNotFound,
 			"verify deployment_id with environment.deployment_list")
@@ -432,9 +432,9 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 
 	_, err := client.GL().Deployments.DeleteProjectDeployment(string(input.ProjectID), int64(input.DeploymentID), gitlab.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint("delete deployment", err,
-				"deleting deployments requires Maintainer+ role and the deployment must be in a final state (success, failed, canceled)")
+				"deleting a deployment requires Maintainer role or higher, and on a protected environment being among those allowed to deploy to it")
 		}
 		return toolutil.WrapErrWithStatusHint("delete deployment", err, http.StatusNotFound,
 			"verify deployment_id with environment.deployment_list")
@@ -464,6 +464,26 @@ type ApproveOrRejectOutput struct {
 	Approval *toolutil.DeploymentApprovalOutput `json:"approval,omitempty"`
 }
 
+// approvalError wraps what GitLab answered an approval with, under the hint
+// its status means. The route asks for the right to read the deployment and
+// answers 403 without it; everything about the approval itself, the approver
+// included, is refused with a 400 whose message names the reason; and it is
+// mounted by the Enterprise Edition alone, so a 404 is either a deployment the
+// project does not have or an instance without the route.
+func approvalError(err error) error {
+	const op = "approve_or_reject_deployment"
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(op, err,
+			"this user may not read the deployments of this project, which a member needs Reporter role or higher for")
+	}
+	if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
+		return toolutil.WrapErrWithHint(op, err,
+			"GitLab takes an approval only for a deployment that is waiting for one, from a user allowed to approve it. See what it waits for with environment.deployment_get")
+	}
+	return toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
+		"verify deployment_id with environment.deployment_list. A GitLab Community Edition instance has no deployment approvals and answers this for every deployment")
+}
+
 // ApproveOrReject approves or rejects a blocked deployment.
 func ApproveOrReject(ctx context.Context, client *gitlabclient.Client, input ApproveOrRejectInput) (ApproveOrRejectOutput, error) {
 	if input.ProjectID == "" {
@@ -491,12 +511,7 @@ func ApproveOrReject(ctx context.Context, client *gitlabclient.Client, input App
 		string(input.ProjectID), int64(input.DeploymentID), opts, gitlab.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return ApproveOrRejectOutput{}, toolutil.WrapErrWithHint("approve_or_reject_deployment", err,
-				"approving/rejecting deployments requires being a designated approver on the protected environment; status must be 'approved' or 'rejected'")
-		}
-		return ApproveOrRejectOutput{}, toolutil.WrapErrWithStatusHint("approve_or_reject_deployment", err, http.StatusNotFound,
-			"verify deployment_id with environment.deployment_list. Only deployments awaiting approval can be acted on")
+		return ApproveOrRejectOutput{}, approvalError(err)
 	}
 	var approval toolutil.DeploymentApprovalOutput
 	if err = captured.Decode(&approval); err != nil {

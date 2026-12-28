@@ -661,7 +661,8 @@ func TestDeploymentCreate_InvalidStatus400_HintsAcceptedStatuses(t *testing.T) {
 
 // TestDeploymentCreate_Generic400_HintsInputChecks verifies that a 400 response
 // without a recognized GitLab 19 drift message falls back to the generic
-// environment/sha/ref verification hint.
+// sha and ref verification hint. The environment is not in it as something to
+// look up, since GitLab creates one that does not exist.
 // The mock GitLab API at /api/v4/projects/42/deployments (POST) responds with HTTP 400.
 // It asserts that the returned error carries the generic input-verification hint.
 func TestDeploymentCreate_Generic400_HintsInputChecks(t *testing.T) {
@@ -675,7 +676,7 @@ func TestDeploymentCreate_Generic400_HintsInputChecks(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for generic 400")
 	}
-	if !strings.Contains(err.Error(), "environment.list") {
+	if !strings.Contains(err.Error(), "ref an existing branch or tag") {
 		t.Errorf("error = %q, want generic input-verification hint", err.Error())
 	}
 }
@@ -965,25 +966,49 @@ func TestDeploymentApproveOrReject_InvalidStatus(t *testing.T) {
 	}
 }
 
-// TestDeploymentApproveOrReject_APIError asserts a 403 carries the hint that
-// says what a 403 means here: not a missing role in general, but that the
-// caller is not an approver on the protected environment. Nothing else in the
-// package would notice if that hint were exchanged for the not-found one.
-func TestDeploymentApproveOrReject_APIError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-
-	_, err := ApproveOrReject(context.Background(), client, ApproveOrRejectInput{
-		ProjectID:    "42",
-		DeploymentID: 10,
-		Status:       "approved",
-	})
-	if err == nil {
-		t.Fatal("expected error for API error")
+// TestDeploymentApproveOrReject_Refusals_CarryTheHintTheirStatusMeans holds
+// each status GitLab refuses an approval with to the hint that is true of it.
+// The route checks the right to read the deployment with a 403 and everything
+// about the approval itself, the approver included, with a 400
+// (Deployments::ApprovalService#validate at v19.7.0-ee), and a Community
+// Edition instance mounts no such route, so a 404 is not always about the ID.
+func TestDeploymentApproveOrReject_Refusals_CarryTheHintTheirStatusMeans(t *testing.T) {
+	const (
+		readHint     = "may not read the deployments of this project"
+		approverHint = "from a user allowed to approve it"
+		routeHint    = "Community Edition"
+	)
+	cases := []struct {
+		name   string
+		status int
+		body   string
+		want   string
+		absent []string
+	}{
+		{"forbidden", http.StatusForbidden, `{"message":"403 Forbidden"}`, readHint, []string{approverHint, routeHint}},
+		{"unauthorized without a token error", http.StatusUnauthorized, `{"message":"401 Unauthorized"}`, readHint, []string{approverHint, routeHint}},
+		{"not an approver", http.StatusBadRequest, `{"message":"You don't have permission to approve this deployment. Contact the project or group owner for help."}`, approverHint, []string{readHint, routeHint}},
+		{"not found", http.StatusNotFound, `{"message":"404 Not found"}`, routeHint, []string{readHint, approverHint}},
+		{"another refusal", http.StatusUnprocessableEntity, `{"message":"no"}`, "approve_or_reject_deployment", []string{readHint, approverHint, routeHint}},
 	}
-	if !strings.Contains(err.Error(), "designated approver on the protected environment") {
-		t.Errorf("error = %v, want the approver hint", err)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tc.status, tc.body)
+			}))
+			_, err := ApproveOrReject(t.Context(), client, ApproveOrRejectInput{ProjectID: "42", DeploymentID: 10, Status: "approved"})
+			if err == nil {
+				t.Fatal(errExpectedAPI)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error = %v, want %q in it", err, tc.want)
+			}
+			for _, hint := range tc.absent {
+				if strings.Contains(err.Error(), hint) {
+					t.Errorf("error = %v, want no %q in it", err, hint)
+				}
+			}
+		})
 	}
 }
 
@@ -1054,21 +1079,31 @@ func TestDeploymentGet_MissingProjectID(t *testing.T) {
 // Create: API error, with optional fields (Tag + Status)
 // ---------------------------------------------------------------------------.
 
-// TestDeploymentCreate_APIError asserts a 403 on create carries the hint about
-// the role a deployment needs, which is the one corrective a caller refused
-// this way can act on.
+// TestDeploymentCreate_APIError asserts a refused permission on create carries
+// the hint about the role a deployment needs and the right to deploy, which is
+// the one corrective a caller refused this way can act on. GitLab answers a
+// missing permission with 401 at some routes, so both statuses carry it.
 func TestDeploymentCreate_APIError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
-	}))
-	_, err := Create(context.Background(), client, CreateInput{
-		ProjectID: "1", Environment: "staging", Ref: "main", SHA: "abc123",
-	})
-	if err == nil {
-		t.Fatal(errExpectedAPI)
-	}
-	if !strings.Contains(err.Error(), opCreateDeployment) || !strings.Contains(err.Error(), "Developer+ role") {
-		t.Errorf("error = %v, want the create named and the role hint", err)
+	for _, status := range []int{http.StatusForbidden, http.StatusUnauthorized} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, status, `{"message":"refused"}`)
+			}))
+			_, err := Create(context.Background(), client, CreateInput{
+				ProjectID: "1", Environment: "staging", Ref: "main", SHA: "abc123",
+			})
+			if err == nil {
+				t.Fatal(errExpectedAPI)
+			}
+			for _, part := range []string{opCreateDeployment, "Developer role or higher", "allowed to deploy to it"} {
+				if !strings.Contains(err.Error(), part) {
+					t.Errorf("error = %v, want %q in it", err, part)
+				}
+			}
+			if strings.Contains(err.Error(), "approver") {
+				t.Errorf("error = %v, want no approver named: a protected environment lists who may deploy", err)
+			}
+		})
 	}
 }
 
@@ -1082,7 +1117,7 @@ func TestDeploymentCreate_StatusErrorBranches(t *testing.T) {
 		statusCode int
 		wantText   string
 	}{
-		{name: "bad request", statusCode: http.StatusBadRequest, wantText: "verify environment exists"},
+		{name: "bad request", statusCode: http.StatusBadRequest, wantText: "sha has to be a commit of the project"},
 		{name: "generic", statusCode: http.StatusUnprocessableEntity, wantText: opCreateDeployment},
 	}
 
@@ -1164,7 +1199,7 @@ func TestDeploymentUpdate_APIError(t *testing.T) {
 	if !strings.Contains(err.Error(), opUpdateDeployment) || !strings.Contains(err.Error(), "403 Forbidden") {
 		t.Errorf("error = %v, want the write named and GitLab's message kept", err)
 	}
-	if strings.Contains(err.Error(), "Transitions out of terminal states") || strings.Contains(err.Error(), "environment.deployment_list") {
+	if strings.Contains(err.Error(), "the status it already has") || strings.Contains(err.Error(), "environment.deployment_list") {
 		t.Errorf("error = %v, want no 400 or 404 hint on a 403", err)
 	}
 }
@@ -1180,8 +1215,8 @@ func TestDeploymentUpdate_BadRequest(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpectedAPI)
 	}
-	if !strings.Contains(err.Error(), "Transitions out of terminal states") {
-		t.Fatalf("error = %v, want transition hint", err)
+	if !strings.Contains(err.Error(), "status takes running, success, failed or canceled") || !strings.Contains(err.Error(), "the status it already has") {
+		t.Fatalf("error = %v, want the four statuses and the transition hint", err)
 	}
 }
 
@@ -1203,19 +1238,30 @@ func TestDeploymentUpdate_MissingProjectID(t *testing.T) {
 // Delete: API error, missing project_id
 // ---------------------------------------------------------------------------.
 
-// TestDeploymentDelete_APIError asserts a 403 on delete carries the hint that
-// names both of its conditions: the role, and the final state a deployment has
-// to be in before GitLab will remove it.
+// TestDeploymentDelete_APIError asserts a refused permission on delete carries
+// the hint that names what the refusal is about: the role, and the right to
+// deploy where the environment is protected. The state of the deployment is
+// not part of it, since GitLab refuses a running or current deployment with a
+// 400 that says so (Ci::Deployments::DestroyService at v19.7.0-ee).
 func TestDeploymentDelete_APIError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
-	}))
-	err := Delete(context.Background(), client, DeleteInput{ProjectID: "1", DeploymentID: 1})
-	if err == nil {
-		t.Fatal(errExpectedAPI)
-	}
-	if !strings.Contains(err.Error(), "Maintainer+ role") || !strings.Contains(err.Error(), "final state") {
-		t.Errorf("error = %v, want the role and final-state hint", err)
+	for _, status := range []int{http.StatusForbidden, http.StatusUnauthorized} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, status, `{"message":"refused"}`)
+			}))
+			err := Delete(context.Background(), client, DeleteInput{ProjectID: "1", DeploymentID: 1})
+			if err == nil {
+				t.Fatal(errExpectedAPI)
+			}
+			for _, part := range []string{"Maintainer role or higher", "protected environment"} {
+				if !strings.Contains(err.Error(), part) {
+					t.Errorf("error = %v, want %q in it", err, part)
+				}
+			}
+			if strings.Contains(err.Error(), "final state") {
+				t.Errorf("error = %v, want no state named: GitLab refuses that with a 400", err)
+			}
+		})
 	}
 }
 
