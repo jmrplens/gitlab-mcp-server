@@ -20,11 +20,11 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 27,575 |
-| Unit test functions                                   | 25,363 |
+| Total test functions                                  | 27,579 |
+| Unit test functions                                   | 25,367 |
 | E2E test functions                                    |  2,212 |
-| cmd test functions                                    |  6,635 |
-| Test files (internal/)                                |  1,062 |
+| cmd test functions                                    |  6,636 |
+| Test files (internal/)                                |  1,063 |
 | Test files (cmd/)                                     |    566 |
 | Test files (test/e2e/)                                |    551 |
 | Tool sub-packages tested                              |    206 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,648 | 53.1% |
 | `TestFunc` (no underscore)             |    959 |  3.5% |
-| `TestFunc_Scenario_Expected` (3+ part) | 11,968 | 43.4% |
+| `TestFunc_Scenario_Expected` (3+ part) | 11,972 | 43.4% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,652 |        305 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            488 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (206) |         13,588 |        740 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (206) |         13,591 |        741 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,212 |        551 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,635 |        566 | server entry point and developer command utilities                                              |
-| **Total**               |     **27,575** |  **2,179** |                                                                                                 |
+| cmd packages            |          6,636 |        566 | server entry point and developer command utilities                                              |
+| **Total**               |     **27,579** |  **2,180** |                                                                                                 |
 
 ### Core Packages
 
@@ -188,11 +188,11 @@
 | elicitationtools         |         76 |          2 |   100.0% |         4 |
 | enterpriseusers          |         49 |          3 |    99.5% |         5 |
 | environments             |         93 |          3 |    99.7% |         8 |
-| epicdiscussions          |         56 |          3 |    99.6% |         7 |
+| epicdiscussions          |         57 |          3 |    99.6% |         7 |
 | epicissues               |         30 |          2 |   100.0% |         4 |
-| epicnotes                |         39 |          2 |   100.0% |         5 |
+| epicnotes                |         40 |          2 |   100.0% |         5 |
 | epics                    |        121 |          7 |    99.2% |        11 |
-| epicworkitems            |         21 |          2 |   100.0% |         0 |
+| epicworkitems            |         22 |          3 |   100.0% |         0 |
 | errortracking            |         25 |          2 |   100.0% |         6 |
 | events                   |         74 |          2 |   100.0% |         2 |
 | experiments              |          5 |          1 |    93.8% |         5 |
@@ -339,7 +339,7 @@
 | workitems                |        176 |          9 |   100.0% |         7 |
 | workitemsavedviews       |         71 |          5 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **13,588** |    **740** |          | **1,697** |
+| **Total**                | **13,591** |    **741** |          | **1,697** |
 
 </details>
 
