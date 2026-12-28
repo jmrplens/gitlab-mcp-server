@@ -4,6 +4,8 @@
 package auditevents
 
 import (
+	"slices"
+
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -28,10 +30,11 @@ const (
 const sharedAuditUsage = "Use to execute auditevents domain action."
 
 // ActionSpecs returns canonical specs for audit event actions: the reads of
-// the audit trail, which are Premium, and its streaming, which is Ultimate.
-// Each spec states its own edition, since the catalog group holds both.
+// the audit trail and of the event types, which are Premium, and the
+// streaming, which is Ultimate. Each spec states its own edition, since the
+// catalog group holds both.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
-	return append(auditTrailSpecs(client), streamSpecs(client)...)
+	return slices.Concat(auditTrailSpecs(client), definitionSpecs(client), streamSpecs(client), streamFilterSpecs(client))
 }
 
 // auditTrailSpecs are the instance/group/project list and get routes of the

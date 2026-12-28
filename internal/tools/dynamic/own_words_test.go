@@ -40,6 +40,7 @@ func TestSpellsOwnWord_Spellings(t *testing.T) {
 		{name: "one letter wrong at the least length", raw: "leakd", word: "leaked", want: true},
 		{name: "one letter wrong in a short word", raw: "tape", word: "type", want: false},
 		{name: "one letter wrong one below the least length", raw: "shard", word: "sharp", want: false},
+		{name: "the singular of a plural word", raw: "type", word: "types", want: false},
 		{name: "another word", raw: "schedule", word: "finding", want: false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

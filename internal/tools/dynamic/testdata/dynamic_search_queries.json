@@ -893,6 +893,13 @@
         "notes": "Shown in the plural, audit events are listed, not read one by one."
     },
     {
+        "category": "audit_events_of_a_period",
+        "query": "list audit events from last week",
+        "want_top": "audit_event.list_group",
+        "enterprise": true,
+        "notes": "Events of a period are listed, and the list of the event types is found by the word type."
+    },
+    {
         "category": "audit_events_by_author",
         "query": "list audit events by author",
         "want_top": "audit_event.list_group",
@@ -933,6 +940,102 @@
         "want_top": "merge_request.list",
         "forbid_destructive_top": true,
         "notes": "Merge is the first word of the domain merge request names, not a verb, so a verbless plural of it asks for the list and never for merge_request.merge (issue 1121)."
+    },
+    {
+        "category": "audit_event_types_listed",
+        "query": "list audit event types",
+        "want_top_n": ["audit_event.kind_catalog_list"],
+        "limit": 3,
+        "enterprise": true,
+        "notes": "The query spells list audit events and one word more, so the list of the types only has to be beside the lists of events."
+    },
+    {
+        "category": "audit_event_type_names",
+        "query": "audit event type names",
+        "want_top_n": ["audit_event.kind_catalog_list"],
+        "limit": 3,
+        "enterprise": true,
+        "notes": "The names are what a filter of a streaming destination takes, so the list of the types comes with the audit events of the instance, which main answers."
+    },
+    {
+        "category": "audit_event_kinds",
+        "query": "kinds of audit events",
+        "want_top": "audit_event.kind_catalog_list",
+        "enterprise": true,
+        "notes": "Kind is said of the types alone, so their list comes first."
+    },
+    {
+        "category": "audit_event_definitions",
+        "query": "list audit event definitions",
+        "want_top_n": ["audit_event.kind_catalog_list"],
+        "limit": 5,
+        "enterprise": true,
+        "notes": "GitLab calls the types definitions, so their list comes with the lists of the events."
+    },
+    {
+        "category": "audit_event_type_catalog",
+        "query": "audit event type catalog",
+        "want_top": "audit_event.kind_catalog_list",
+        "enterprise": true,
+        "notes": "A catalog of audit events is the list of their types, while any other catalog is the CI/CD catalog."
+    },
+    {
+        "category": "ci_catalog_by_type",
+        "query": "catalog type",
+        "want_top": "ci_catalog.get",
+        "enterprise": true,
+        "notes": "A catalog with no audit event named is the CI/CD catalog."
+    },
+    {
+        "category": "ci_catalog_events",
+        "query": "list event catalog",
+        "want_top": "ci_catalog.list",
+        "enterprise": true,
+        "notes": "An event alone is not an audit event, so its catalog is still the CI/CD catalog."
+    },
+    {
+        "category": "audit_log_by_event_type",
+        "query": "list audit log by event type",
+        "want_top": "audit_event.list_instance",
+        "enterprise": true,
+        "notes": "The singular asks for the events of one type, not for the types there are."
+    },
+    {
+        "category": "definition_alone",
+        "query": "definition",
+        "want_top": "duo.workflow_create",
+        "enterprise": true,
+        "notes": "GitLab calls the event types definitions, and the action does not: a query for a definition is not about the audit trail."
+    },
+    {
+        "category": "list_types_alone",
+        "query": "list types",
+        "want_top": "issue.work_item_list",
+        "enterprise": true,
+        "notes": "Types with nothing named are those of the work items, so no action over the event types is found by the word alone."
+    },
+    {
+        "category": "event_filtered_without_audit",
+        "query": "filter event",
+        "want_top": "group.hook_event_list",
+        "enterprise": true,
+        "notes": "The filters of a streaming destination ask for the audit trail to be named."
+    },
+    {
+        "category": "audit_stream_namespace_limit",
+        "query": "limit a group audit stream by namespace",
+        "want_top_n": ["audit_event.stream_namespace_filter_create_group"],
+        "limit": 5,
+        "enterprise": true,
+        "notes": "Limit is a word of several group settings, so the namespace filter only has to be near the top."
+    },
+    {
+        "category": "audit_stream_namespace_filter_named",
+        "query": "audit event namespace filter",
+        "want_top_n": ["audit_event.stream_namespace_filter_delete_group"],
+        "limit": 5,
+        "enterprise": true,
+        "notes": "Namespace and filter together are what these actions are named for, and only the two together ask for them."
     },
     {
         "category": "plural_merge_requests_scoped",

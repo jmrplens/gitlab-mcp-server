@@ -321,11 +321,25 @@ var graphqlDecisions = map[string]decision{
 	"auditevents.StreamUpdateInstance": {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
 	"auditevents.StreamDeleteGroup":    {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
 	"auditevents.StreamDeleteInstance": {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+
+	"auditevents.StreamEventAllowAddGroup":            {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamEventAllowAddInstance":         {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamEventAllowRemoveGroup":         {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamEventAllowRemoveInstance":      {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamEventDenyAddGroup":             {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamEventDenyAddInstance":          {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamEventDenyRemoveGroup":          {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamEventDenyRemoveInstance":       {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamNamespaceFilterCreateGroup":    {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamNamespaceFilterCreateInstance": {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamNamespaceFilterDeleteGroup":    {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamNamespaceFilterDeleteInstance": {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.DefinitionList":                      {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
 }
 
 // auditStreamsGraphQLOnly is the shared reason behind the audit event
 // streaming operations, which GitLab serves through GraphQL alone.
-const auditStreamsGraphQLOnly = "GitLab serves the audit event streaming destinations of a group and of the instance through GraphQL alone, with no REST route, and client-go's AuditEvents service, whose six methods list and read audit events, has none for them; it retires when client-go wraps them"
+const auditStreamsGraphQLOnly = "GitLab serves the audit event streaming destinations of a group and of the instance, their filters and the event types those take through GraphQL alone, with no REST route, and client-go's AuditEvents service, whose six methods list and read audit events, has none for them; it retires when client-go wraps them"
 
 // orbitMutationsGraphQLOnly is the shared reason behind the Orbit mutations,
 // which GitLab serves through GraphQL alone.

@@ -111,6 +111,52 @@ func TestFormatStreamDestinationMarkdown_ShowsEverySetting(t *testing.T) {
 `)
 }
 
+// TestFormatStreamEventFiltersMarkdown_TellsTheListsApart renders an
+// allowlist of a group's destination and a denylist of the instance's.
+func TestFormatStreamEventFiltersMarkdown_TellsTheListsApart(t *testing.T) {
+	assertMarkdown(t, FormatStreamEventFiltersMarkdown(StreamEventFiltersOutput{
+		DestinationID: 5, DestinationGID: "gid://gitlab/" + streamGroupDestinationType + "/5", List: "allow", EventTypeFilters: []string{"group_created", "project_created"},
+	}), `## Allowed Event Types of Audit Event Streaming Destination 5
+
+- **Global ID**: `+"`gid://gitlab/AuditEvents::Group::ExternalStreamingDestination/5`"+`
+- **Only the events of these types are sent**: group_created, project_created
+
+---
+💡 **Next steps:**
+- Use action 'audit_event.stream_list_group' to read the destination with its other filters
+`)
+	assertMarkdown(t, FormatStreamEventFiltersMarkdown(StreamEventFiltersOutput{
+		DestinationID: 6, DestinationGID: "gid://gitlab/" + streamInstanceDestinationType + "/6", List: "deny", EventTypeFilters: []string{"group_created"},
+	}), `## Denied Event Types of Audit Event Streaming Destination 6
+
+- **Global ID**: `+"`gid://gitlab/AuditEvents::Instance::ExternalStreamingDestination/6`"+`
+- **The events of these types are never sent**: group_created
+
+---
+💡 **Next steps:**
+- Use action 'audit_event.stream_list_instance' to read the destination with its other filters
+`)
+}
+
+// TestFormatStreamNamespaceFilterMarkdown_ShowsTheIDTheDeleteTakes renders a
+// new namespace filter.
+func TestFormatStreamNamespaceFilterMarkdown_ShowsTheIDTheDeleteTakes(t *testing.T) {
+	assertMarkdown(t, FormatStreamNamespaceFilterMarkdown(StreamNamespaceFilterOutput{
+		DestinationID: 5, DestinationGID: "gid://gitlab/" + streamGroupDestinationType + "/5",
+		Filter: StreamNamespaceFilter{ID: 9, GID: "gid://gitlab/" + streamGroupNamespaceFilterType + "/9", Namespace: StreamNamespace{FullPath: "acme/app"}},
+	}), `## Namespace Filter of Audit Event Streaming Destination 5
+
+- **Filter ID**: 9
+- **Filter Global ID**: `+"`gid://gitlab/AuditEvents::Group::NamespaceFilter/9`"+`
+- **Namespace**: `+"`acme/app`"+`
+- **Destination Global ID**: `+"`gid://gitlab/AuditEvents::Group::ExternalStreamingDestination/5`"+`
+
+---
+💡 **Next steps:**
+- Use action 'audit_event.stream_list_group' to read the destination with every filter it has
+`)
+}
+
 // TestFormatStreamCreateMarkdown_ShowsTheTokenOnce renders a create GitLab
 // generated a token for and one it did not.
 func TestFormatStreamCreateMarkdown_ShowsTheTokenOnce(t *testing.T) {

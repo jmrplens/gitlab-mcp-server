@@ -5,9 +5,10 @@
 //
 // The package wraps the GitLab Audit events API and, over GraphQL, the
 // streaming of those events to the destinations of a group or of the
-// instance:
+// instance, the filters of each destination and the event types there are:
 //
 //   - https://docs.gitlab.com/api/audit_events/
+//   - https://docs.gitlab.com/user/compliance/audit_event_types/
 //   - https://docs.gitlab.com/api/graphql/audit_event_streaming_groups/
 //   - https://docs.gitlab.com/api/graphql/audit_event_streaming_instances/
 //

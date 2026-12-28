@@ -238,4 +238,17 @@ var acceptedTierExceptions = map[string]tierException{
 	"audit_event.stream_create_instance": {tierUltimate, docAuditStreamInstance},
 	"audit_event.stream_update_instance": {tierUltimate, docAuditStreamInstance},
 	"audit_event.stream_delete_instance": {tierUltimate, docAuditStreamInstance},
+	// The filters of a destination are on the same two pages.
+	"audit_event.stream_event_allow_add_group":            {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_event_allow_remove_group":         {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_event_deny_add_group":             {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_event_deny_remove_group":          {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_namespace_filter_create_group":    {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_namespace_filter_delete_group":    {tierUltimate, docAuditStreamGroup},
+	"audit_event.stream_event_allow_add_instance":         {tierUltimate, docAuditStreamInstance},
+	"audit_event.stream_event_allow_remove_instance":      {tierUltimate, docAuditStreamInstance},
+	"audit_event.stream_event_deny_add_instance":          {tierUltimate, docAuditStreamInstance},
+	"audit_event.stream_event_deny_remove_instance":       {tierUltimate, docAuditStreamInstance},
+	"audit_event.stream_namespace_filter_create_instance": {tierUltimate, docAuditStreamInstance},
+	"audit_event.stream_namespace_filter_delete_instance": {tierUltimate, docAuditStreamInstance},
 }

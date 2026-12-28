@@ -138,7 +138,38 @@ func FormatStreamCreateMarkdown(out StreamCreateOutput) string {
 	return b.String()
 }
 
+// FormatStreamEventFiltersMarkdown renders one list of event types of a
+// destination as the call that added to it left it.
+func FormatStreamEventFiltersMarkdown(out StreamEventFiltersOutput) string {
+	title, meaning := "Allowed Event Types", "Only the events of these types are sent"
+	if out.List == streamListDeny {
+		title, meaning = "Denied Event Types", "The events of these types are never sent"
+	}
+	var b strings.Builder
+	c := toolutil.NewCard(&b, title+" of Audit Event Streaming Destination "+strconv.FormatInt(out.DestinationID, 10))
+	c.Code("Global ID", out.DestinationGID)
+	c.Field(meaning, strings.Join(out.EventTypeFilters, ", "))
+	const purpose = "read the destination with its other filters"
+	c.End(scopeHint(out.DestinationGID, toolutil.HintAction(actionStreamListGroup, purpose), toolutil.HintAction(actionStreamListInstance, purpose)))
+	return b.String()
+}
+
+// FormatStreamNamespaceFilterMarkdown renders a new namespace filter.
+func FormatStreamNamespaceFilterMarkdown(out StreamNamespaceFilterOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Namespace Filter of Audit Event Streaming Destination "+strconv.FormatInt(out.DestinationID, 10))
+	c.Int("Filter ID", out.Filter.ID)
+	c.Code("Filter Global ID", out.Filter.GID)
+	c.Code("Namespace", out.Filter.Namespace.FullPath)
+	c.Code("Destination Global ID", out.DestinationGID)
+	const purpose = "read the destination with every filter it has"
+	c.End(scopeHint(out.DestinationGID, toolutil.HintAction(actionStreamListGroup, purpose), toolutil.HintAction(actionStreamListInstance, purpose)))
+	return b.String()
+}
+
 func init() {
+	toolutil.RegisterMarkdown(FormatStreamEventFiltersMarkdown)
+	toolutil.RegisterMarkdown(FormatStreamNamespaceFilterMarkdown)
 	toolutil.RegisterMarkdown(FormatStreamListMarkdown)
 	toolutil.RegisterMarkdown(FormatStreamDestinationMarkdown)
 	toolutil.RegisterMarkdown(FormatStreamCreateMarkdown)

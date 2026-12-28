@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.10.1 | up to 1651 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.10.1 | up to 1708 tools | 34 base meta-tools; 55 self-managed enterprise meta-tools; 55 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1651 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1625.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1708 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1682.
 Grouped by domain:
 
 ### access (8 tools)
@@ -1682,6 +1682,304 @@ List the certificates a project's attestations are signed with (Ultimate). Retur
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+### audit (21 tools)
+
+#### gitlab_audit_event_kind_catalog_list
+
+List the audit event types GitLab defines. Returns: each type's name, description, feature category, release, and whether it is saved and streamed, with pagination cursors. See also: gitlab_list_group_audit_events, gitlab_audit_event_stream_event_allow_add_group.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_create_group
+
+Add an audit event streaming destination to a top-level group. Requires confirmation. Returns: the new destination and, once, the token GitLab generated for an http one. See also: gitlab_audit_event_stream_list_group, gitlab_audit_event_stream_update_group, gitlab_audit_event_stream_delete_group.
+
+**Parameters:**
+
+- `access_key_id` (string): aws: access key ID, 16 to 128 letters, digits or underscores. Required for an aws destination, with the secret access key in secret_token
+- `aws_region` (string): aws: region code of the bucket, for example us-east-1. Required for an aws destination
+- `bucket_name` (string): aws: name of the S3 bucket, up to 63 characters. Required for an aws destination
+- `category` (string) (required): Kind of destination: http (any receiver of JSON), aws (an S3 bucket) or gcp (Google Cloud Logging)
+- `client_email` (string): gcp: email of the service account that writes the log, up to 254 characters. Required for a gcp destination, and so is secret_token
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `google_project_id` (string): gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination
+- `group_path` (string) (required): Full path of the top-level group, for example my-group. GitLab refuses a subgroup
+- `headers` (array of objects): http: custom headers sent with every event, up to 20. X-Gitlab-Event-Streaming-Token cannot be one
+- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted
+- `name` (string): Name of the destination, up to 72 characters and unique in its category. GitLab makes one up when omitted
+- `secret_token` (string): Secret of the destination. http: token of 16 to 24 characters GitLab sends in X-Gitlab-Event-Streaming-Token, generated and answered once when omitted. aws: the secret access key. gcp: the private key of the service account. Required for aws and gcp
+- `url` (string): http: address the audit events are posted to, up to 255 characters. Required for an http destination
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_audit_event_stream_create_instance
+
+Add an audit event streaming destination to the instance. Requires confirmation. Returns: the new destination and, once, the token GitLab generated for an http one. See also: gitlab_audit_event_stream_list_instance, gitlab_audit_event_stream_update_instance, gitlab_audit_event_stream_delete_instance.
+
+**Parameters:**
+
+- `access_key_id` (string): aws: access key ID, 16 to 128 letters, digits or underscores. Required for an aws destination, with the secret access key in secret_token
+- `aws_region` (string): aws: region code of the bucket, for example us-east-1. Required for an aws destination
+- `bucket_name` (string): aws: name of the S3 bucket, up to 63 characters. Required for an aws destination
+- `category` (string) (required): Kind of destination: http (any receiver of JSON), aws (an S3 bucket) or gcp (Google Cloud Logging)
+- `client_email` (string): gcp: email of the service account that writes the log, up to 254 characters. Required for a gcp destination, and so is secret_token
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `google_project_id` (string): gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination
+- `headers` (array of objects): http: custom headers sent with every event, up to 20. X-Gitlab-Event-Streaming-Token cannot be one
+- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted
+- `name` (string): Name of the destination, up to 72 characters and unique in its category. GitLab makes one up when omitted
+- `secret_token` (string): Secret of the destination. http: token of 16 to 24 characters GitLab sends in X-Gitlab-Event-Streaming-Token, generated and answered once when omitted. aws: the secret access key. gcp: the private key of the service account. Required for aws and gcp
+- `url` (string): http: address the audit events are posted to, up to 255 characters. Required for an http destination
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_audit_event_stream_delete_group
+
+Delete an audit event streaming destination of a top-level group. Returns: a confirmation. See also: gitlab_audit_event_stream_list_group, gitlab_audit_event_stream_update_group.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_delete_instance
+
+Delete an audit event streaming destination of the instance. Returns: a confirmation. See also: gitlab_audit_event_stream_list_instance, gitlab_audit_event_stream_update_instance.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_event_allow_add_group
+
+Add event types to the allowlist of a group's audit event streaming destination. Requires confirmation. Returns: the whole allowlist. See also: gitlab_audit_event_kind_catalog_list, gitlab_audit_event_stream_event_allow_remove_group, gitlab_audit_event_stream_event_deny_add_group.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `event_type_filters` (array of strings) (required): Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_audit_event_stream_event_allow_add_instance
+
+Add event types to the allowlist of an audit event streaming destination of the instance. Requires confirmation. Returns: the whole allowlist. See also: gitlab_audit_event_kind_catalog_list, gitlab_audit_event_stream_event_allow_remove_instance, gitlab_audit_event_stream_event_deny_add_instance.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `event_type_filters` (array of strings) (required): Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_audit_event_stream_event_allow_remove_group
+
+Remove event types from the allowlist of a group's audit event streaming destination. Returns: a confirmation. See also: gitlab_audit_event_stream_list_group, gitlab_audit_event_stream_event_allow_add_group.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `event_type_filters` (array of strings) (required): Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_event_allow_remove_instance
+
+Remove event types from the allowlist of an audit event streaming destination of the instance. Returns: a confirmation. See also: gitlab_audit_event_stream_list_instance, gitlab_audit_event_stream_event_allow_add_instance.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `event_type_filters` (array of strings) (required): Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_event_deny_add_group
+
+Add event types to the denylist of a group's audit event streaming destination. Requires confirmation. Returns: the whole denylist. See also: gitlab_audit_event_kind_catalog_list, gitlab_audit_event_stream_event_deny_remove_group, gitlab_audit_event_stream_event_allow_add_group.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `event_type_filters` (array of strings) (required): Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_audit_event_stream_event_deny_add_instance
+
+Add event types to the denylist of an audit event streaming destination of the instance. Requires confirmation. Returns: the whole denylist. See also: gitlab_audit_event_kind_catalog_list, gitlab_audit_event_stream_event_deny_remove_instance, gitlab_audit_event_stream_event_allow_add_instance.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `event_type_filters` (array of strings) (required): Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_audit_event_stream_event_deny_remove_group
+
+Remove event types from the denylist of a group's audit event streaming destination. Returns: a confirmation. See also: gitlab_audit_event_stream_event_deny_add_group, gitlab_audit_event_stream_list_group.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `event_type_filters` (array of strings) (required): Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_event_deny_remove_instance
+
+Remove event types from the denylist of an audit event streaming destination of the instance. Returns: a confirmation. See also: gitlab_audit_event_stream_event_deny_add_instance, gitlab_audit_event_stream_list_instance.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `event_type_filters` (array of strings) (required): Names of audit event types, for example project_created, up to 1000. GitLab refuses a name it does not define and then changes none of them
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_list_group
+
+List the audit event streaming destinations of a top-level group. Returns: each destination's ID, name, category, active state, settings, header names, event type filters and namespace filters, with pagination cursors. See also: gitlab_audit_event_stream_create_group, gitlab_audit_event_stream_update_group, gitlab_audit_event_stream_delete_group.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `group_path` (string) (required): Full path of the top-level group, for example my-group
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_list_instance
+
+List the audit event streaming destinations of the instance. Returns: each destination's ID, name, category, active state, settings, header names, event type filters and namespace filters, with pagination cursors. See also: gitlab_audit_event_stream_create_instance, gitlab_audit_event_stream_update_instance, gitlab_audit_event_stream_delete_instance.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_namespace_filter_create_group
+
+Add a namespace filter to a group's audit event streaming destination. Requires confirmation. Returns: the filter's ID and the group or project it names. See also: gitlab_audit_event_stream_list_group, gitlab_audit_event_stream_namespace_filter_delete_group.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `namespace_path` (string) (required): Full path of the group or project whose events the destination is sent, for example my-group/my-project. A group brings its subgroups and projects
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_audit_event_stream_namespace_filter_create_instance
+
+Add a namespace filter to an audit event streaming destination of the instance. Requires confirmation. Returns: the filter's ID and the group or project it names. See also: gitlab_audit_event_stream_list_instance, gitlab_audit_event_stream_namespace_filter_delete_instance.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `namespace_path` (string) (required): Full path of the group or project whose events the destination is sent, for example my-group/my-project. A group brings its subgroups and projects
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_audit_event_stream_namespace_filter_delete_group
+
+Delete a namespace filter of a group's audit event streaming destination. Returns: a confirmation. See also: gitlab_audit_event_stream_list_group, gitlab_audit_event_stream_namespace_filter_create_group.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `namespace_filter_id` (string or integer) (required): ID of the namespace filter, which is not the ID of its destination nor of the namespace: the number or the global ID in namespace_filters of the list of the same scope
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_namespace_filter_delete_instance
+
+Delete a namespace filter of an audit event streaming destination of the instance. Returns: a confirmation. See also: gitlab_audit_event_stream_list_instance, gitlab_audit_event_stream_namespace_filter_create_instance.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `namespace_filter_id` (string or integer) (required): ID of the namespace filter, which is not the ID of its destination nor of the namespace: the number or the global ID in namespace_filters of the list of the same scope
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_update_group
+
+Update an audit event streaming destination of a top-level group. Returns: the destination as it is now, without its secret or header values. See also: gitlab_audit_event_stream_list_group, gitlab_audit_event_stream_create_group, gitlab_audit_event_stream_delete_group.
+
+**Parameters:**
+
+- `access_key_id` (string): aws: access key ID, 16 to 128 letters, digits or underscores. Required for an aws destination, with the secret access key in secret_token
+- `active` (boolean): Whether GitLab streams to the destination. The events that occur while it is off are never sent to it
+- `aws_region` (string): aws: region code of the bucket, for example us-east-1. Required for an aws destination
+- `bucket_name` (string): aws: name of the S3 bucket, up to 63 characters. Required for an aws destination
+- `category` (string): New kind of destination: http, aws or gcp. A change needs every required setting of the new kind and secret_token in the same call
+- `client_email` (string): gcp: email of the service account that writes the log, up to 254 characters. Required for a gcp destination, and so is secret_token
+- `confirm` (boolean): Confirms an update that sends the events to another address, bucket, log or account, changes the category, replaces the secret or the value of a header, or removes a header. Pass true only after the user approves that. Only required when the call does one of those. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `google_project_id` (string): gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination
+- `group_path` (string) (required): Full path of the top-level group the destination is of. GitLab has no read of one destination, so it is found in the group's list
+- `headers` (array of objects): http: custom headers to add or change. Every header not named here keeps its value
+- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted
+- `name` (string): New name, up to 72 characters and unique in its category
+- `remove_headers` (array of strings): http: names of the custom headers to remove
+- `secret_token` (string): New secret: the token of an http destination (16 to 24 characters), the secret access key of an aws one or the private key of a gcp one. It cannot be removed
+- `url` (string): http: address the audit events are posted to, up to 255 characters. Required for an http destination
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_audit_event_stream_update_instance
+
+Update an audit event streaming destination of the instance. Returns: the destination as it is now, without its secret or header values. See also: gitlab_audit_event_stream_list_instance, gitlab_audit_event_stream_create_instance, gitlab_audit_event_stream_delete_instance.
+
+**Parameters:**
+
+- `access_key_id` (string): aws: access key ID, 16 to 128 letters, digits or underscores. Required for an aws destination, with the secret access key in secret_token
+- `active` (boolean): Whether GitLab streams to the destination. The events that occur while it is off are never sent to it
+- `aws_region` (string): aws: region code of the bucket, for example us-east-1. Required for an aws destination
+- `bucket_name` (string): aws: name of the S3 bucket, up to 63 characters. Required for an aws destination
+- `category` (string): New kind of destination: http, aws or gcp. A change needs every required setting of the new kind and secret_token in the same call
+- `client_email` (string): gcp: email of the service account that writes the log, up to 254 characters. Required for a gcp destination, and so is secret_token
+- `confirm` (boolean): Confirms an update that sends the events to another address, bucket, log or account, changes the category, replaces the secret or the value of a header, or removes a header. Pass true only after the user approves that. Only required when the call does one of those. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
+- `google_project_id` (string): gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination
+- `headers` (array of objects): http: custom headers to add or change. Every header not named here keeps its value
+- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted
+- `name` (string): New name, up to 72 characters and unique in its category
+- `remove_headers` (array of strings): http: names of the custom headers to remove
+- `secret_token` (string): New secret: the token of an http destination (16 to 24 characters), the secret access key of an aws one or the private key of a gcp one. It cannot be removed
+- `url` (string): http: address the audit events are posted to, up to 255 characters. Required for an http destination
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
 ### ban (1 tool)
 
 #### gitlab_ban_user
@@ -2457,7 +2755,235 @@ List the statuses of a commit (CI jobs and external integrations), filtered by r
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### compliance (14 tools)
+### compliance (39 tools)
+
+#### gitlab_compliance_compliance_status_list
+
+List the compliance status of a group's projects. Returns: id, project, framework, requirement, counts of controls passed, failed, pending and not applicable, and update time per status, and pagination cursors. See also: gitlab_compliance_compliance_status_list_project, gitlab_compliance_framework_coverage_get.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `framework_id` (integer): Only the requirements of the framework with this numeric ID (from compliance.framework_list)
+- `group_path` (string) (required): Full path of a group. The status of its projects and of its subgroups' projects is listed
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `order_by` (string): Whose ID to order the statuses by: FRAMEWORK, PROJECT or REQUIREMENT. GitLab lists the last updated first when it is omitted
+- `project_id` (integer): Only the project with this numeric ID
+- `requirement_id` (integer): Only the requirement with this numeric ID (from compliance.framework_get)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_compliance_status_list_project
+
+List the compliance status of one project. Returns: id, project, framework, requirement, counts of controls passed, failed, pending and not applicable, and update time per status, and pagination cursors. See also: gitlab_compliance_control_status_list_project, gitlab_compliance_compliance_status_list.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `framework_id` (integer): Only the requirements of the framework with this numeric ID (from compliance.framework_list_project)
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `order_by` (string): Whose ID to order the statuses by: FRAMEWORK, REQUIREMENT or PROJECT, which is the same in every status of one project. GitLab lists the last updated first when it is omitted
+- `project_path` (string) (required): Full path of the project (namespace/project)
+- `requirement_id` (integer): Only the requirement with this numeric ID (from compliance.framework_get)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_control_create
+
+Add a control to a compliance requirement. Returns: the control's id, global id, name, type, expression, external name and address, and whether GitLab pings it. See also: gitlab_compliance_control_library_list, gitlab_compliance_control_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Confirms sending the projects that carry the framework to the host in external_url. Pass true only after the user approves that. Only required for an external control, unless it has ping_enabled=false. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `control_type` (string): internal for a check GitLab runs, external for one a service of yours answers. GitLab creates an internal control when it is omitted
+- `expression` (string): What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does
+- `external_control_name` (string): Name to show for an external control, up to 255 characters and unique in the requirement
+- `external_url` (string): Address of the service of an external control. GitLab posts the details of every project that carries the framework there, unless ping_enabled is false
+- `name` (string) (required): For an internal control, the id of a check from compliance.control_library_list. For an external one, external_control
+- `ping_enabled` (boolean): Whether GitLab sends the projects to an external control each time it evaluates them, about every 12 hours. GitLab turns it on for a new control when it is omitted
+- `requirement_id` (integer) (required): Numeric ID of the requirement to add the control to (from the requirements of compliance.framework_get)
+- `secret_token` (string): Secret GitLab signs its requests to an external control with, up to 240 characters. GitLab never returns it. Treat as secret: do not log or store it, and redact it in telemetry/errors
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_compliance_control_delete
+
+Delete a control of a compliance requirement permanently. Returns: a confirmation naming the control. See also: gitlab_compliance_framework_get, gitlab_compliance_control_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `control_id` (integer) (required): Numeric ID of the control to delete (from the requirements of compliance.framework_get)
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_compliance_control_library_list
+
+List the checks GitLab can run for a compliance requirement. Returns: id, name and expression per check. See also: gitlab_compliance_control_create, gitlab_compliance_requirement_create.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_control_status_list_project
+
+List the status of the compliance controls of one project. Returns: id, status, update time, and control with its requirement and framework per entry, and pagination cursors. See also: gitlab_compliance_compliance_status_list_project, gitlab_compliance_framework_get.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `project_path` (string) (required): Full path of the project (namespace/project)
+- `requirement_id` (integer): Only the controls of the requirement with this numeric ID (from compliance.framework_get)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_control_update
+
+Update a control of a compliance requirement. Returns: the control's id, global id, name, type, expression, external name and address, and whether GitLab pings it. See also: gitlab_compliance_framework_get, gitlab_compliance_control_library_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Confirms changing where an external control sends the projects that carry the framework, or the secret that signs them. Pass true only after the user approves that. Only required with external_url, secret_token, control_type=external or ping_enabled=true. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `control_id` (integer) (required): Numeric ID of the control to change (from the requirements of compliance.framework_get)
+- `control_type` (string): internal for a check GitLab runs, external for one a service of yours answers. GitLab creates an internal control when it is omitted
+- `expression` (string): What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does
+- `external_control_name` (string): Name to show for an external control, up to 255 characters and unique in the requirement
+- `external_url` (string): Address of the service of an external control. GitLab posts the details of every project that carries the framework there, unless ping_enabled is false
+- `name` (string) (required): For an internal control, the id of a check from compliance.control_library_list. For an external one, external_control
+- `ping_enabled` (boolean): Whether GitLab sends the projects to an external control each time it evaluates them, about every 12 hours. GitLab turns it on for a new control when it is omitted
+- `secret_token` (string): Secret GitLab signs its requests to an external control with, up to 240 characters. GitLab never returns it. Treat as secret: do not log or store it, and redact it in telemetry/errors
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_framework_coverage_get
+
+Get the compliance overview of a group. Returns: active and covered project counts, requirement and control counts per state, covered projects per framework, and the frameworks that need attention. See also: gitlab_compliance_compliance_status_list, gitlab_compliance_violation_list.
+
+**Parameters:**
+
+- `group_path` (string) (required): Full path of a group. Its projects and those of the groups below it are counted
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_framework_create
+
+Create a compliance framework in a top-level group. Returns: the framework's fields and warnings for what GitLab left undone. See also: gitlab_compliance_framework_create_from_template, gitlab_compliance_framework_update.
+
+**Parameters:**
+
+- `color` (string) (required): Color of the framework's label in hexadecimal, such as #1aaa55
+- `default` (boolean): Give the framework to every project created in the group from now on
+- `description` (string) (required): Description of the framework, up to 255 characters
+- `name` (string) (required): Name of the framework, up to 255 characters and unique in the group
+- `namespace_path` (string) (required): Full path of the top-level group the framework belongs to. GitLab also takes the path of a group inside it and stores the framework in the top-level one
+- `project_ids` (array of integers): Numeric IDs of projects of the group to give the framework to
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_compliance_framework_create_from_template
+
+Create a compliance framework from a template. Returns: the framework's fields, its requirements with their controls, and warnings for what GitLab left out. See also: gitlab_compliance_framework_template_list, gitlab_compliance_framework_get.
+
+**Parameters:**
+
+- `color` (string): Color of the framework's label in place of the template's, such as #1aaa55
+- `default` (boolean): Give the framework to every project created in the group from now on
+- `description` (string): Description of the framework in place of the template's
+- `name` (string): Name of the framework in place of the template's, unique in the group
+- `namespace_path` (string) (required): Full path of the top-level group the framework belongs to
+- `template_id` (string) (required): ID of the template, such as soc2 (from compliance.framework_template_list)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_compliance_framework_delete
+
+Delete a compliance framework permanently. Returns: a confirmation naming the framework. See also: gitlab_compliance_framework_get, gitlab_compliance_framework_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `framework_id` (integer) (required): Numeric ID of the framework to delete (from compliance.framework_list)
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_compliance_framework_get
+
+Get one compliance framework. Returns: the framework's fields, every requirement with its controls, the first 20 security policies scoped to it, and a page of the projects that carry it with their count. See also: gitlab_compliance_framework_list, gitlab_compliance_framework_update.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `framework_id` (integer) (required): Numeric ID of the framework (from compliance.framework_list)
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `namespace_path` (string) (required): Full path of the top-level group that defines the framework. The path of a group below it works too, but GitLab may then answer only the projects of that group
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_framework_list
+
+List the compliance frameworks of a group. Returns: id, global id, name, description, color, default flag, namespace id, update time and page path per framework, the total count and pagination cursors. See also: gitlab_compliance_framework_get, gitlab_compliance_framework_create.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `framework_ids` (array of integers): Only the frameworks with these numeric IDs
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `namespace_path` (string) (required): Full path of a group. A group below another answers with the frameworks of its top-level group, since GitLab keeps them there
+- `search` (string): Only frameworks whose name matches this text
+- `sort` (string): Order of the frameworks. GitLab lists the last updated first when it is omitted
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_framework_list_project
+
+List the compliance frameworks a project carries. Returns: id, global id, name, description, color, default flag, namespace id, update time and page path per framework, the total count and pagination cursors. See also: gitlab_compliance_project_framework_set, gitlab_compliance_framework_get.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `project_path` (string) (required): Full path of the project (namespace/project)
+- `sort` (string): Order of the frameworks. GitLab lists the last updated first when it is omitted
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_framework_template_list
+
+List the compliance framework templates GitLab ships, or read one. Returns: id, version, name, description and color per template, and for one template its requirements with their controls. See also: gitlab_compliance_framework_create_from_template.
+
+**Parameters:**
+
+- `template_id` (string): ID of one template, such as soc2, to read with the requirements and controls it creates. Omit it to list every template without them
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_framework_update
+
+Update a compliance framework and the projects that carry it. Returns: the framework's fields and warnings for what GitLab left undone. See also: gitlab_compliance_framework_get, gitlab_compliance_project_framework_set.
+
+**Parameters:**
+
+- `add_project_ids` (array of integers): Numeric IDs of projects of the group to give the framework to. The projects that carry it keep it
+- `color` (string): New color of the framework's label in hexadecimal, such as #1aaa55
+- `confirm` (boolean): Confirms taking the framework from the projects in remove_project_ids, which deletes their compliance status for it. Pass true only after the user approves that. Only required with remove_project_ids. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `default` (boolean): true gives the framework to every project created in the group from now on, in place of the default framework it has. false stops it
+- `description` (string): New description of the framework, up to 255 characters. GitLab refuses an empty one
+- `framework_id` (integer) (required): Numeric ID of the framework to change (from compliance.framework_list)
+- `name` (string): New name of the framework, up to 255 characters and unique in the group
+- `remove_project_ids` (array of integers): Numeric IDs of projects to take the framework from. GitLab deletes their compliance status for it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_compliance_policy_store_action_list
 
@@ -2641,6 +3167,128 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 List the triggers a policy store security policy can respond to. Returns: each trigger's id, name and kind (gate or event). See also: gitlab_compliance_policy_store_action_list, gitlab_compliance_policy_store_rule_list.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_project_framework_set
+
+Replace the compliance frameworks of a project. Returns: the project, the frameworks it carries after the write, and warnings for a framework GitLab skipped. See also: gitlab_compliance_framework_list_project, gitlab_compliance_framework_update.
+
+**Parameters:**
+
+- `clear_frameworks` (boolean): Remove every framework from the project. Cannot be combined with framework_ids
+- `confirm` (boolean): Confirms taking frameworks off the project, which deletes the compliance status GitLab holds for them. Pass true only after the user approves that. Only required when the project carries a framework the call leaves out. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `framework_ids` (array of integers): Numeric IDs of every framework the project is to carry, at most 10. The ones it carries and this list leaves out are removed, so include the ones to keep
+- `project_id` (integer) (required): Numeric ID of the project
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_requirement_create
+
+Add a requirement to a compliance framework. Returns: the requirement's id, global id, name, description and controls, and warnings for what GitLab does not show. See also: gitlab_compliance_control_library_list, gitlab_compliance_framework_get.
+
+**Parameters:**
+
+- `confirm` (boolean): Confirms sending the projects that carry the framework to the hosts of the external controls. Pass true only after the user approves that. Only required with an external control, unless it has ping_enabled=false. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `controls` (array of objects): What GitLab checks for the requirement, at most 5 controls. A requirement with none has no status
+- `description` (string) (required): Description of the requirement, up to 500 characters
+- `framework_id` (integer) (required): Numeric ID of the framework to add the requirement to (from compliance.framework_list)
+- `name` (string) (required): Name of the requirement, up to 255 characters and unique in the framework
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_compliance_requirement_delete
+
+Delete a compliance requirement permanently. Returns: a confirmation naming the requirement. See also: gitlab_compliance_framework_get, gitlab_compliance_requirement_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `requirement_id` (integer) (required): Numeric ID of the requirement to delete (from the requirements of compliance.framework_get)
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_compliance_requirement_update
+
+Update a compliance requirement and, if given, replace its controls. Returns: the requirement's id, global id, name, description and controls, and warnings for what GitLab does not show. See also: gitlab_compliance_framework_get, gitlab_compliance_control_create.
+
+**Parameters:**
+
+- `confirm` (boolean): Confirms replacing the controls of the requirement, which deletes the ones the list leaves out with the status and the violations GitLab recorded for them. Pass true only after the user approves that. Only required with controls. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `controls` (array of objects): Every control the requirement is to have, at most 5. GitLab deletes the ones it has and the list leaves out, and an empty list deletes them all. It takes an external control for one it has by its external_url and an internal one by its name, and then changes only the fields given
+- `description` (string): New description of the requirement, up to 500 characters. GitLab refuses an empty one
+- `name` (string): New name of the requirement, up to 255 characters and unique in the framework
+- `requirement_id` (integer) (required): Numeric ID of the requirement to change (from the requirements of compliance.framework_get)
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_violation_get
+
+Get one compliance violation. Returns: the violation's fields, the audit event with its details, up to 100 linked issues, and a page of its notes with their cursors. See also: gitlab_compliance_violation_list, gitlab_compliance_violation_update.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `notes_filter` (string): Which notes to list: ALL_NOTES (GitLab's default), ONLY_COMMENTS for what people wrote, or ONLY_ACTIVITY for the system notes that record changes
+- `violation_id` (integer) (required): Numeric ID of the violation (from compliance.violation_list)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_violation_issue_link_create
+
+Link an issue to a compliance violation. Returns: the violation's fields, its linked issues, and warnings for what GitLab does not show. See also: gitlab_compliance_violation_get, gitlab_compliance_violation_issue_link_delete.
+
+**Parameters:**
+
+- `issue_iid` (integer) (required): Project-scoped number of the issue (the # number)
+- `project_path` (string) (required): Full path of the project the issue belongs to (namespace/project), which may be another one than the violation's
+- `violation_id` (integer) (required): Numeric ID of the violation (from compliance.violation_list)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_compliance_violation_issue_link_delete
+
+Unlink an issue from a compliance violation. Requires confirmation. Returns: the violation's fields, the issues left, and warnings for what GitLab does not show. See also: gitlab_compliance_violation_get, gitlab_compliance_violation_issue_link_create.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `issue_iid` (integer) (required): Project-scoped number of the issue (the # number)
+- `project_path` (string) (required): Full path of the project the issue belongs to (namespace/project), which may be another one than the violation's
+- `violation_id` (integer) (required): Numeric ID of the violation (from compliance.violation_list)
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_compliance_violation_list
+
+List the compliance violations of a group's projects. Returns: id, global id, status, detection time, web URL, project, control with its requirement and framework, and audit event per violation, and pagination cursors. See also: gitlab_compliance_violation_get, gitlab_compliance_compliance_status_list.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `control_id` (integer): Only the violations of the control with this numeric ID (from compliance.framework_get)
+- `created_after` (string): Only violations detected on this date or later, as YYYY-MM-DD
+- `created_before` (string): Only violations detected on this date or earlier, as YYYY-MM-DD
+- `first` (integer): Number of items to return (default 20, max 100)
+- `group_path` (string) (required): Full path of a group. The violations of its projects and of its subgroups' projects are listed
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `project_id` (integer): Only the violations of the project with this numeric ID
+- `status` (array of strings): Only violations in one of these states: DETECTED (as GitLab records it), IN_REVIEW, RESOLVED or DISMISSED
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_compliance_violation_update
+
+Change the status of a compliance violation. Returns: the violation's fields, its linked issues, and warnings for what GitLab does not show. See also: gitlab_compliance_violation_get, gitlab_compliance_violation_list.
+
+**Parameters:**
+
+- `status` (string) (required): State to give the violation: DETECTED (as GitLab records it), IN_REVIEW, RESOLVED or DISMISSED
+- `violation_id` (integer) (required): Numeric ID of the violation (from compliance.violation_list)
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 ### confirm (1 tool)
 
@@ -12483,7 +13131,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_security_findings
 
-List a pipeline's security report findings with severity, scanner, report-type and state filters, severity sorting and keyset pagination. Returns: matching findings with UUID, title, severity and original severity, report type, scanner, identifiers (CVE, CWE, OWASP), location, state, who dismissed it and why, evidence with the recorded HTTP exchange, proposed remediations, report links, and linked vulnerability state, plus the fields named in include. See also: gitlab_list_vulnerabilities, gitlab_pipeline_security_summary, gitlab_vulnerability_severity_count.
+List a pipeline's security report findings with severity, scanner, report-type and state filters, severity sorting and keyset pagination. Returns: matching findings with UUID, title, severity and original severity, report type, scanner, identifiers (CVE, CWE, OWASP), location, state, who dismissed it and why, evidence with the recorded HTTP exchange, proposed remediations, report links, and linked vulnerability state, plus the fields named in include. See also: gitlab_security_finding_get, gitlab_list_vulnerabilities, gitlab_pipeline_security_summary, gitlab_vulnerability_severity_count.
 
 **Parameters:**
 
@@ -20299,6 +20947,137 @@ Search wiki blobs across global, group, or project scope. Returns: the file of e
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+### security (11 tools)
+
+#### gitlab_security_finding_detected_severity_replace
+
+Change the severity of a security finding by UUID, creating its vulnerability when it has none. Returns: the finding with its new and its original severity and its vulnerability. See also: gitlab_security_finding_get, gitlab_list_security_findings, gitlab_get_vulnerability.
+
+**Parameters:**
+
+- `project_path` (string) (required): Full path of the project the finding belongs to (e.g. my-group/my-project)
+- `severity` (string) (required): Severity the finding should have: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN
+- `uuid` (string) (required): UUID of the finding as security_finding.list answers it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_security_finding_external_issue_create
+
+Open a Jira issue from a security finding by UUID, creating its vulnerability when it has none and linking the issue to it. Returns: the link's ID and type, and the Jira issue's key, title, status and URL. See also: gitlab_security_finding_get, gitlab_security_finding_issue_create, gitlab_get_integration.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): ID of the project the finding belongs to: numeric or global (gid://gitlab/Project/42), not a path
+- `uuid` (string) (required): UUID of the finding as security_finding.list answers it
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_security_finding_get
+
+Get one security finding of a pipeline by UUID. Returns: title, description, severity and original severity, report type, scanner, identifiers, location, state, who dismissed it and why, evidence with the recorded HTTP exchange, proposed remediations with their patch, a leaked token's status, severity changes, linked issues, merge request and the vulnerability it became, plus the fields named in include. See also: gitlab_list_security_findings, gitlab_security_finding_state_confirm, gitlab_security_finding_state_dismiss, gitlab_get_vulnerability.
+
+**Parameters:**
+
+- `include` (array of strings): Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: unverified needs GitLab 18.11 and validity_display_state 19.5
+- `pipeline_iid` (string) (required): Pipeline IID within the project
+- `project_path` (string) (required): Full path of the project (e.g. my-group/my-project)
+- `uuid` (string) (required): UUID of the finding as security_finding.list answers it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_security_finding_issue_create
+
+Open a confidential GitLab issue from a security finding by UUID, creating its vulnerability when it has none and linking the issue to it. Returns: the issue's IID, title, state and URL. See also: gitlab_security_finding_get, gitlab_security_finding_merge_request_create, gitlab_issue_get.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): ID of the project the finding belongs to: numeric or global (gid://gitlab/Project/42), not a path
+- `uuid` (string) (required): UUID of the finding as security_finding.list answers it
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_security_finding_merge_request_create
+
+Open a merge request with the patch a scanner proposed for a security finding, by UUID, creating the finding's vulnerability when it has none. Returns: the merge request's IID, title, state and URL. See also: gitlab_security_finding_get, gitlab_security_finding_issue_create, gitlab_mr_get.
+
+**Parameters:**
+
+- `project_path` (string) (required): Full path of the project the finding belongs to (e.g. my-group/my-project)
+- `uuid` (string) (required): UUID of the finding as security_finding.list answers it
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_security_finding_remediation_schedule
+
+Set or remove the due dates of up to 1000 security findings of a project. Returns: how many dates were set, removed and skipped, and the findings not changed with GitLab's reason. See also: gitlab_list_security_findings, gitlab_security_finding_state_confirm, gitlab_get_vulnerability.
+
+**Parameters:**
+
+- `project_path` (string) (required): Full path of the project the findings belong to (e.g. my-group/my-project)
+- `updates` (array of objects) (required): The findings to change, 1 to 1000 of them and each once. Each names either due_date or clear_due_date
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_security_finding_secret_validity_check
+
+Ask whether the token a secret detection finding exposed still works, by UUID. Returns: the token's status and when GitLab last verified it. See also: gitlab_security_finding_get, gitlab_list_security_findings, gitlab_security_finding_state_resolve.
+
+**Parameters:**
+
+- `project_path` (string) (required): Full path of the project the finding belongs to (e.g. my-group/my-project)
+- `uuid` (string) (required): UUID of the secret detection finding as security_finding.list answers it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_security_finding_state_confirm
+
+Confirm a security finding by UUID, creating its vulnerability when it has none. Returns: the finding with its new state and its vulnerability. See also: gitlab_security_finding_get, gitlab_security_finding_state_dismiss, gitlab_confirm_vulnerability.
+
+**Parameters:**
+
+- `comment` (string): Why the state changes, at most 50,000 characters. GitLab records it with the change in the state history of the finding's vulnerability. A finding already in that state does not change, and its comment is dropped
+- `project_path` (string) (required): Full path of the project the finding belongs to (e.g. my-group/my-project)
+- `uuid` (string) (required): UUID of the finding as security_finding.list answers it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_security_finding_state_dismiss
+
+Dismiss a security finding by UUID with a reason, creating its vulnerability when it has none. Returns: the finding with its new state, who dismissed it, when and why, and its vulnerability. See also: gitlab_security_finding_get, gitlab_security_finding_state_revert, gitlab_dismiss_vulnerability.
+
+**Parameters:**
+
+- `comment` (string): Why the finding is dismissed, at most 50,000 characters. On a finding already dismissed it replaces the comment GitLab holds, and an empty one removes it
+- `dismissal_reason` (string): Dismissal reason: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, NOT_APPLICABLE, USED_IN_TESTS. A finding already dismissed keeps its reason when this is left out, and an empty value is refused
+- `project_path` (string) (required): Full path of the project the finding belongs to (e.g. my-group/my-project)
+- `uuid` (string) (required): UUID of the finding as security_finding.list answers it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_security_finding_state_resolve
+
+Mark a security finding resolved by UUID, creating its vulnerability when it has none. Returns: the finding with its new state and its vulnerability. See also: gitlab_security_finding_get, gitlab_security_finding_state_revert, gitlab_resolve_vulnerability.
+
+**Parameters:**
+
+- `comment` (string): Why the state changes, at most 50,000 characters. GitLab records it with the change in the state history of the finding's vulnerability. A finding already in that state does not change, and its comment is dropped
+- `project_path` (string) (required): Full path of the project the finding belongs to (e.g. my-group/my-project)
+- `uuid` (string) (required): UUID of the finding as security_finding.list answers it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_security_finding_state_revert
+
+Take a security finding back to detected by UUID, undoing a confirmation, a dismissal or a resolution. Returns: the finding with its new state and its vulnerability. See also: gitlab_security_finding_get, gitlab_security_finding_state_dismiss, gitlab_revert_vulnerability.
+
+**Parameters:**
+
+- `comment` (string): Why the state changes, at most 50,000 characters. GitLab records it with the change in the state history of the finding's vulnerability. A finding already in that state does not change, and its comment is dropped
+- `project_path` (string) (required): Full path of the project the finding belongs to (e.g. my-group/my-project)
+- `uuid` (string) (required): UUID of the finding as security_finding.list answers it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 ### server (1 tool)
 

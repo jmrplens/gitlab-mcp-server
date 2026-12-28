@@ -1,49 +1,132 @@
 ---
 title: "Hallazgos de seguridad"
-description: "Los hallazgos de seguridad que notificaron los analizadores de un pipeline, a través de la API GraphQL de GitLab."
+description: "Los hallazgos de seguridad que notificaron los analizadores de un pipeline y lo que haces con cada uno, a través de la API GraphQL de GitLab."
 sidebar:
-  order: 22
+  order: 23
 tableOfContents:
   maxHeadingLevel: 2
 ---
 
 {/*Generado por cmd/gen_tool_reference a partir del catálogo de acciones y de cmd/gen_tool_reference/domains.json. Edita esos y ejecuta make gen-tool-reference.*/}
 
-Un hallazgo es lo que notificó un analizador en un pipeline; una [vulnerabilidad](/gitlab-mcp-server/es/reference/tools/vulnerability/) es el registro que GitLab mantiene de un hallazgo entre pipelines. `security_finding.list` lista los hallazgos de un pipeline, filtrados por gravedad, tipo de informe, analizador o estado, que es lo que mostró el informe de seguridad de ese pipeline.
+Un hallazgo es lo que notificó un analizador en un pipeline; una [vulnerabilidad](/gitlab-mcp-server/es/reference/tools/vulnerability/) es el registro que GitLab mantiene de un hallazgo entre pipelines. `security_finding.list` lista los hallazgos de un pipeline, filtrados por gravedad, tipo de informe, analizador o estado, que es lo que mostró el informe de seguridad de ese pipeline, y `security_finding.get` lee uno completo por su UUID.
+
+Las demás acciones usan ese UUID y llegan a un hallazgo antes de que sea una vulnerabilidad, como el del pipeline de un merge request. Puedes confirmarlo, descartarlo o resolverlo, devolverlo a detectado, cambiar su gravedad, o abrir una issue, una issue de Jira o un merge request con el parche que propuso el analizador. Salvo la vuelta a detectado, cada una de ellas crea la vulnerabilidad del hallazgo cuando no tiene, y abrir una issue, una issue de Jira o un merge request devuelve a detectado un hallazgo ya confirmado, descartado o resuelto. `security_finding.remediation_schedule` fija la fecha límite de hasta 1000 hallazgos que ya son vulnerabilidades.
 
 ## Preguntas de ejemplo
 
 - "¿Qué encontró el análisis SAST en el pipeline 456?"
 - "Lista los hallazgos críticos del último pipeline"
 - "Muestra los hallazgos de detección de secretos del pipeline 123"
+- "Descarta ese hallazgo como falso positivo, con un comentario"
+- "Abre un merge request con el arreglo que propone el analizador para este hallazgo"
+- "Pon a los hallazgos críticos el 31 de enero como fecha límite"
 
 ## Cómo llamarlo
 
-- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `security_finding.list`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
-- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_security_finding` con `action` igual al nombre de la acción, como `list`, y sus parámetros en `params`.
-- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_list_security_findings`, pasándole directamente sus parámetros.
+- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `security_finding.detected_severity_replace`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_security_finding` con `action` igual al nombre de la acción, como `detected_severity_replace`, y sus parámetros en `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_security_finding_detected_severity_replace`, pasándole directamente sus parámetros.
 
 ## Disponibilidad
 
-Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 1:
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 12:
 
 - **Free**: 0
 - **Premium**: 0
-- **Ultimate**: 1
+- **Ultimate**: 12
 
-Acciones de solo lectura: 1 de 1, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 1 de las 1.
+Acciones de solo lectura: 2 de 12, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 2 de las 12.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.
 
-| Acción                                           | Individual                      |
-| ------------------------------------------------ | ------------------------------- |
-| [`security_finding.list`](#security_findinglist) | `gitlab_list_security_findings` |
+| Acción                                                                                     | Individual                                          |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| [`security_finding.detected_severity_replace`](#security_findingdetected_severity_replace) | `gitlab_security_finding_detected_severity_replace` |
+| [`security_finding.external_issue_create`](#security_findingexternal_issue_create)         | `gitlab_security_finding_external_issue_create`     |
+| [`security_finding.get`](#security_findingget)                                             | `gitlab_security_finding_get`                       |
+| [`security_finding.issue_create`](#security_findingissue_create)                           | `gitlab_security_finding_issue_create`              |
+| [`security_finding.list`](#security_findinglist)                                           | `gitlab_list_security_findings`                     |
+| [`security_finding.merge_request_create`](#security_findingmerge_request_create)           | `gitlab_security_finding_merge_request_create`      |
+| [`security_finding.remediation_schedule`](#security_findingremediation_schedule)           | `gitlab_security_finding_remediation_schedule`      |
+| [`security_finding.secret_validity_check`](#security_findingsecret_validity_check)         | `gitlab_security_finding_secret_validity_check`     |
+| [`security_finding.state_confirm`](#security_findingstate_confirm)                         | `gitlab_security_finding_state_confirm`             |
+| [`security_finding.state_dismiss`](#security_findingstate_dismiss)                         | `gitlab_security_finding_state_dismiss`             |
+| [`security_finding.state_resolve`](#security_findingstate_resolve)                         | `gitlab_security_finding_state_resolve`             |
+| [`security_finding.state_revert`](#security_findingstate_revert)                           | `gitlab_security_finding_state_revert`              |
+
+### `security_finding.detected_severity_replace`
+
+> Change the severity of a security finding by UUID, creating its vulnerability when it has none. Returns: the finding with its new and its original severity and its vulnerability. See also: [`security_finding.get`](#security_findingget), [`security_finding.list`](#security_findinglist), [`vulnerability.get`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilityget).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `detected_severity_replace`
+- **Herramienta individual**: `gitlab_security_finding_detected_severity_replace`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `PipelineSecurityReportFinding` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo                                                              | Requerido | Descripción                                                                  |
+| -------------- | ----------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `project_path` | `string`                                                          | sí        | Full path of the project the finding belongs to (e.g. my-group/my-project)   |
+| `severity`     | `string` (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFO`, `UNKNOWN`) | sí        | Severity the finding should have: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN |
+| `uuid`         | `string`                                                          | sí        | UUID of the finding as security_finding.list answers it                      |
+
+### `security_finding.external_issue_create`
+
+> Open a Jira issue from a security finding by UUID, creating its vulnerability when it has none and linking the issue to it. Returns: the link's ID and type, and the Jira issue's key, title, status and URL. See also: [`security_finding.get`](#security_findingget), [`security_finding.issue_create`](#security_findingissue_create), [`project.integration_get`](/gitlab-mcp-server/es/reference/tools/project/#projectintegration_get).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `external_issue_create`
+- **Herramienta individual**: `gitlab_security_finding_external_issue_create`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `VulnerabilityExternalIssueLink` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                         |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | sí        | ID of the project the finding belongs to: numeric or global (`gid://gitlab/Project/42`), not a path |
+| `uuid`       | `string`         | sí        | UUID of the finding as security_finding.list answers it                                             |
+
+### `security_finding.get`
+
+> Get one security finding of a pipeline by UUID. Returns: title, description, severity and original severity, report type, scanner, identifiers, location, state, who dismissed it and why, evidence with the recorded HTTP exchange, proposed remediations with their patch, a leaked token's status, severity changes, linked issues, merge request and the vulnerability it became, plus the fields named in include. See also: [`security_finding.list`](#security_findinglist), [`security_finding.state_confirm`](#security_findingstate_confirm), [`security_finding.state_dismiss`](#security_findingstate_dismiss), [`vulnerability.get`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilityget).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `get`
+- **Herramienta individual**: `gitlab_security_finding_get`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `PipelineSecurityReportFinding`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro      | Tipo                                                | Requerido | Descripción                                                                                                                                                                                   |
+| -------------- | --------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pipeline_iid` | `string`                                            | sí        | Pipeline IID within the project                                                                                                                                                               |
+| `project_path` | `string`                                            | sí        | Full path of the project (e.g. my-group/my-project)                                                                                                                                           |
+| `uuid`         | `string`                                            | sí        | UUID of the finding as security_finding.list answers it                                                                                                                                       |
+| `include`      | `string[]` (`unverified`, `validity_display_state`) | no        | Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: unverified needs GitLab 18.11 and validity_display_state 19.5 |
+
+### `security_finding.issue_create`
+
+> Open a confidential GitLab issue from a security finding by UUID, creating its vulnerability when it has none and linking the issue to it. Returns: the issue's IID, title, state and URL. See also: [`security_finding.get`](#security_findingget), [`security_finding.merge_request_create`](#security_findingmerge_request_create), [`issue.get`](/gitlab-mcp-server/es/reference/tools/issue/#issueget).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `issue_create`
+- **Herramienta individual**: `gitlab_security_finding_issue_create`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Vulnerability Issue Link: Create en proyecto; Work Item: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                         |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | sí        | ID of the project the finding belongs to: numeric or global (`gid://gitlab/Project/42`), not a path |
+| `uuid`       | `string`         | sí        | UUID of the finding as security_finding.list answers it                                             |
 
 ### `security_finding.list`
 
-> List a pipeline's security report findings with severity, scanner, report-type and state filters, severity sorting and keyset pagination. Returns: matching findings with UUID, title, severity and original severity, report type, scanner, identifiers (CVE, CWE, OWASP), location, state, who dismissed it and why, evidence with the recorded HTTP exchange, proposed remediations, report links, and linked vulnerability state, plus the fields named in include. See also: [`vulnerability.list`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilitylist), [`vulnerability.pipeline_security_summary`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilitypipeline_security_summary), [`vulnerability.severity_count`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilityseverity_count).
+> List a pipeline's security report findings with severity, scanner, report-type and state filters, severity sorting and keyset pagination. Returns: matching findings with UUID, title, severity and original severity, report type, scanner, identifiers (CVE, CWE, OWASP), location, state, who dismissed it and why, evidence with the recorded HTTP exchange, proposed remediations, report links, and linked vulnerability state, plus the fields named in include. See also: [`security_finding.get`](#security_findingget), [`vulnerability.list`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilitylist), [`vulnerability.pipeline_security_summary`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilitypipeline_security_summary), [`vulnerability.severity_count`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilityseverity_count).
 
 - **Meta-herramienta**: `gitlab_security_finding`, acción `list`
 - **Herramienta individual**: `gitlab_list_security_findings`
@@ -66,3 +149,120 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `severity`     | `string[]`                                                                                                                 | no        | Filter by severity: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN                                                                                                                                                                                                                                                                                                    |
 | `sort`         | `string` (`severity_desc`, `severity_asc`)                                                                                 | no        | Sort order: severity_desc (default) or severity_asc                                                                                                                                                                                                                                                                                                               |
 | `state`        | `string[]` (`DETECTED`, `CONFIRMED`, `DISMISSED`, `RESOLVED`)                                                              | no        | Filter by state: DETECTED, CONFIRMED, DISMISSED, RESOLVED                                                                                                                                                                                                                                                                                                         |
+
+### `security_finding.merge_request_create`
+
+> Open a merge request with the patch a scanner proposed for a security finding, by UUID, creating the finding's vulnerability when it has none. Returns: the merge request's IID, title, state and URL. See also: [`security_finding.get`](#security_findingget), [`security_finding.issue_create`](#security_findingissue_create), [`merge_request.get`](/gitlab-mcp-server/es/reference/tools/merge-request/#merge_requestget).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `merge_request_create`
+- **Herramienta individual**: `gitlab_security_finding_merge_request_create`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Vulnerability Merge Request Link: Create en proyecto; Merge Request: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro      | Tipo     | Requerido | Descripción                                                                |
+| -------------- | -------- | --------- | -------------------------------------------------------------------------- |
+| `project_path` | `string` | sí        | Full path of the project the finding belongs to (e.g. my-group/my-project) |
+| `uuid`         | `string` | sí        | UUID of the finding as security_finding.list answers it                    |
+
+### `security_finding.remediation_schedule`
+
+> Set or remove the due dates of up to 1000 security findings of a project. Returns: how many dates were set, removed and skipped, and the findings not changed with GitLab's reason. See also: [`security_finding.list`](#security_findinglist), [`security_finding.state_confirm`](#security_findingstate_confirm), [`vulnerability.get`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilityget).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `remediation_schedule`
+- **Herramienta individual**: `gitlab_security_finding_remediation_schedule`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Vulnerability: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo       | Requerido | Descripción                                                                                           |
+| -------------- | ---------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `project_path` | `string`   | sí        | Full path of the project the findings belong to (e.g. my-group/my-project)                            |
+| `updates`      | `object[]` | sí        | The findings to change, 1 to 1000 of them and each once. Each names either due_date or clear_due_date |
+
+### `security_finding.secret_validity_check`
+
+> Ask whether the token a secret detection finding exposed still works, by UUID. Returns: the token's status and when GitLab last verified it. See also: [`security_finding.get`](#security_findingget), [`security_finding.list`](#security_findinglist), [`security_finding.state_resolve`](#security_findingstate_resolve).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `secret_validity_check`
+- **Herramienta individual**: `gitlab_security_finding_secret_validity_check`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Finding Token Status: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo     | Requerido | Descripción                                                                |
+| -------------- | -------- | --------- | -------------------------------------------------------------------------- |
+| `project_path` | `string` | sí        | Full path of the project the finding belongs to (e.g. my-group/my-project) |
+| `uuid`         | `string` | sí        | UUID of the secret detection finding as security_finding.list answers it   |
+
+### `security_finding.state_confirm`
+
+> Confirm a security finding by UUID, creating its vulnerability when it has none. Returns: the finding with its new state and its vulnerability. See also: [`security_finding.get`](#security_findingget), [`security_finding.state_dismiss`](#security_findingstate_dismiss), [`vulnerability.confirm`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilityconfirm).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `state_confirm`
+- **Herramienta individual**: `gitlab_security_finding_state_confirm`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `PipelineSecurityReportFinding` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo     | Requerido | Descripción                                                                                                                                                                                                          |
+| -------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_path` | `string` | sí        | Full path of the project the finding belongs to (e.g. my-group/my-project)                                                                                                                                           |
+| `uuid`         | `string` | sí        | UUID of the finding as security_finding.list answers it                                                                                                                                                              |
+| `comment`      | `string` | no        | Why the state changes, at most 50,000 characters. GitLab records it with the change in the state history of the finding's vulnerability. A finding already in that state does not change, and its comment is dropped |
+
+### `security_finding.state_dismiss`
+
+> Dismiss a security finding by UUID with a reason, creating its vulnerability when it has none. Returns: the finding with its new state, who dismissed it, when and why, and its vulnerability. See also: [`security_finding.get`](#security_findingget), [`security_finding.state_revert`](#security_findingstate_revert), [`vulnerability.dismiss`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilitydismiss).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `state_dismiss`
+- **Herramienta individual**: `gitlab_security_finding_state_dismiss`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `PipelineSecurityReportFinding` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro          | Tipo                                                                                                    | Requerido | Descripción                                                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_path`     | `string`                                                                                                | sí        | Full path of the project the finding belongs to (e.g. my-group/my-project)                                                                                                                              |
+| `uuid`             | `string`                                                                                                | sí        | UUID of the finding as security_finding.list answers it                                                                                                                                                 |
+| `comment`          | `string`                                                                                                | no        | Why the finding is dismissed, at most 50,000 characters. On a finding already dismissed it replaces the comment GitLab holds, and an empty one removes it                                               |
+| `dismissal_reason` | `string` (`ACCEPTABLE_RISK`, `FALSE_POSITIVE`, `MITIGATING_CONTROL`, `NOT_APPLICABLE`, `USED_IN_TESTS`) | no        | Dismissal reason: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, NOT_APPLICABLE, USED_IN_TESTS. A finding already dismissed keeps its reason when this is left out, and an empty value is refused |
+
+### `security_finding.state_resolve`
+
+> Mark a security finding resolved by UUID, creating its vulnerability when it has none. Returns: the finding with its new state and its vulnerability. See also: [`security_finding.get`](#security_findingget), [`security_finding.state_revert`](#security_findingstate_revert), [`vulnerability.resolve`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilityresolve).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `state_resolve`
+- **Herramienta individual**: `gitlab_security_finding_state_resolve`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `PipelineSecurityReportFinding` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo     | Requerido | Descripción                                                                                                                                                                                                          |
+| -------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_path` | `string` | sí        | Full path of the project the finding belongs to (e.g. my-group/my-project)                                                                                                                                           |
+| `uuid`         | `string` | sí        | UUID of the finding as security_finding.list answers it                                                                                                                                                              |
+| `comment`      | `string` | no        | Why the state changes, at most 50,000 characters. GitLab records it with the change in the state history of the finding's vulnerability. A finding already in that state does not change, and its comment is dropped |
+
+### `security_finding.state_revert`
+
+> Take a security finding back to detected by UUID, undoing a confirmation, a dismissal or a resolution. Returns: the finding with its new state and its vulnerability. See also: [`security_finding.get`](#security_findingget), [`security_finding.state_dismiss`](#security_findingstate_dismiss), [`vulnerability.revert`](/gitlab-mcp-server/es/reference/tools/vulnerability/#vulnerabilityrevert).
+
+- **Meta-herramienta**: `gitlab_security_finding`, acción `state_revert`
+- **Herramienta individual**: `gitlab_security_finding_state_revert`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `PipelineSecurityReportFinding` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_finding))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo     | Requerido | Descripción                                                                                                                                                                                                          |
+| -------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_path` | `string` | sí        | Full path of the project the finding belongs to (e.g. my-group/my-project)                                                                                                                                           |
+| `uuid`         | `string` | sí        | UUID of the finding as security_finding.list answers it                                                                                                                                                              |
+| `comment`      | `string` | no        | Why the state changes, at most 50,000 characters. GitLab records it with the change in the state history of the finding's vulnerability. A finding already in that state does not change, and its comment is dropped |
