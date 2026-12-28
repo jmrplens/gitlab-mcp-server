@@ -114,6 +114,14 @@ type GetInput struct {
 	RenderHTML                  *bool                `json:"render_html,omitempty"                    jsonschema:"Return the title and description rendered to HTML"`
 }
 
+// MergeRequestInput names one merge request and nothing else, for the actions
+// whose route takes no option: the auto-merge cancel, the two subscription
+// toggles, the two time-tracking resets and the time statistics.
+type MergeRequestInput struct {
+	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
+}
+
 // ListInput defines filters for listing merge requests.
 //
 // It has no non_archived, although client-go models one: the project list does
@@ -2240,7 +2248,7 @@ const (
 // route: the release an instance reports does not always match the routes it
 // serves, as with a node not yet upgraded or a proxy that does not forward the
 // new path. Other failures are not retried.
-func CancelAutoMerge(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func CancelAutoMerge(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
@@ -2271,7 +2279,7 @@ func CancelAutoMerge(ctx context.Context, client *gitlabclient.Client, input Get
 // no title. A cancel that answers nothing is read back the way
 // toggleSubscription reads back a 304, with a Get of the merge request the
 // caller named.
-func cancelMergeWhenPipelineSucceedsRoute(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func cancelMergeWhenPipelineSucceedsRoute(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	// The capture rides its own context so the fall-back Get below starts from
 	// the caller's, with a capture of its own.
 	callCtx, captured := gitlabclient.WithResponseCapture(ctx)
@@ -2284,7 +2292,7 @@ func cancelMergeWhenPipelineSucceedsRoute(ctx context.Context, client *gitlabcli
 	// merge request leaves nothing to hand back. Read it instead, so the caller
 	// is told the state the cancel left the request in.
 	if mr == nil || mr.IID == 0 {
-		return Get(ctx, client, input)
+		return Get(ctx, client, GetInput{ProjectID: input.ProjectID, MRIID: input.MRIID})
 	}
 	return mergeRequestOutput(opCancelAutoMerge, mr, captured)
 }
@@ -2294,7 +2302,7 @@ func cancelMergeWhenPipelineSucceedsRoute(ctx context.Context, client *gitlabcli
 // read back, and converts it with the fields client-go does not model read off
 // the captured answer. Only a 404 falls back to the deprecated route, whose
 // error is reported if it also fails.
-func cancelAutoMergeRoute(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func cancelAutoMergeRoute(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	callCtx, captured := gitlabclient.WithResponseCapture(ctx)
 	mr, _, err := client.GL().MergeRequests.CancelAutoMerge(string(input.ProjectID), input.MRIID, gl.WithContext(callCtx))
 	if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
@@ -2344,7 +2352,7 @@ type subscriptionCall func(gl.MergeRequestsServiceInterface) func(any, int64, ..
 
 // toggleSubscription is the body Subscribe and Unsubscribe share, which is all
 // of it but the operation name and the method called.
-func toggleSubscription(ctx context.Context, client *gitlabclient.Client, input GetInput, op string, pick subscriptionCall) (Output, error) {
+func toggleSubscription(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput, op string, pick subscriptionCall) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
@@ -2363,7 +2371,7 @@ func toggleSubscription(ctx context.Context, client *gitlabclient.Client, input 
 		// request is already in the requested state, which reaches the decoder
 		// as EOF. The merge request itself is what the caller asked for.
 		if errors.Is(err, io.EOF) || toolutil.IsHTTPStatus(err, http.StatusNotModified) {
-			return Get(ctx, client, input)
+			return Get(ctx, client, GetInput{ProjectID: input.ProjectID, MRIID: input.MRIID})
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintVerifyMR)
 	}
@@ -2372,7 +2380,7 @@ func toggleSubscription(ctx context.Context, client *gitlabclient.Client, input 
 
 // Subscribe subscribes the authenticated user to the given merge request
 // to receive notifications. Returns the updated merge request.
-func Subscribe(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func Subscribe(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	return toggleSubscription(ctx, client, input, "mrSubscribe",
 		func(s gl.MergeRequestsServiceInterface) func(any, int64, ...gl.RequestOptionFunc) (*gl.MergeRequest, *gl.Response, error) {
 			return s.SubscribeToMergeRequest
@@ -2381,7 +2389,7 @@ func Subscribe(ctx context.Context, client *gitlabclient.Client, input GetInput)
 
 // Unsubscribe unsubscribes the authenticated user from the given merge request.
 // Returns the updated merge request.
-func Unsubscribe(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func Unsubscribe(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	return toggleSubscription(ctx, client, input, "mrUnsubscribe",
 		func(s gl.MergeRequestsServiceInterface) func(any, int64, ...gl.RequestOptionFunc) (*gl.MergeRequest, *gl.Response, error) {
 			return s.UnsubscribeFromMergeRequest
@@ -2452,7 +2460,7 @@ func SetTimeEstimate(ctx context.Context, client *gitlabclient.Client, input Set
 }
 
 // ResetTimeEstimate resets the time estimate for a merge request.
-func ResetTimeEstimate(ctx context.Context, client *gitlabclient.Client, input GetInput) (TimeStatsOutput, error) {
+func ResetTimeEstimate(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (TimeStatsOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TimeStatsOutput{}, err
 	}
@@ -2505,7 +2513,7 @@ func AddSpentTime(ctx context.Context, client *gitlabclient.Client, input AddSpe
 }
 
 // ResetSpentTime resets the total spent time for a merge request.
-func ResetSpentTime(ctx context.Context, client *gitlabclient.Client, input GetInput) (TimeStatsOutput, error) {
+func ResetSpentTime(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (TimeStatsOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TimeStatsOutput{}, err
 	}
@@ -2524,7 +2532,7 @@ func ResetSpentTime(ctx context.Context, client *gitlabclient.Client, input GetI
 }
 
 // GetTimeStats retrieves total time tracking statistics for a merge request.
-func GetTimeStats(ctx context.Context, client *gitlabclient.Client, input GetInput) (TimeStatsOutput, error) {
+func GetTimeStats(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (TimeStatsOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TimeStatsOutput{}, err
 	}

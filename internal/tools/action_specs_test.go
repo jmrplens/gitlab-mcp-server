@@ -2519,9 +2519,8 @@ var (
 //     files of an upload and what names them, since a form is compared by its
 //     values only, inputs that count after an answer the stand-in does not
 //     give, such as the filters of the list pipeline.latest falls back to,
-//     inputs whose accepted values are what is sent without them, such as a
-//     comment's position type, and the three of a merge request read that six
-//     actions which are not that read take and send nothing for;
+//     and inputs whose accepted values are what is sent without them, such as
+//     a comment's position type;
 //   - a required member left out of an object or of a list's entry, which
 //     every surface refuses before the handler runs:
 //     TestEveryNestedRequiredParam_IsRefusedOrExempt holds that, and names the

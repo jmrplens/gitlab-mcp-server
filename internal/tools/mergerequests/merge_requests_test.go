@@ -1866,7 +1866,7 @@ func TestMRCancelAutoMerge_Success(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	out, err := CancelAutoMerge(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := CancelAutoMerge(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("CancelAutoMerge() unexpected error: %v", err)
 	}
@@ -1903,7 +1903,7 @@ func TestMRCancelAutoMerge_StatusHashIsReadBack(t *testing.T) {
 		}
 	}))
 
-	out, err := CancelAutoMerge(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := CancelAutoMerge(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("CancelAutoMerge() unexpected error: %v", err)
 	}
@@ -1924,7 +1924,7 @@ func TestMR_CancelAutoMergeNotAutoMerging(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusMethodNotAllowed, `{"message":"Method Not Allowed"}`)
 	}))
 
-	_, err := CancelAutoMerge(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := CancelAutoMerge(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("CancelAutoMerge() expected error for non-auto-merging MR, got nil")
 	}
@@ -1936,7 +1936,7 @@ func TestMRCancelAutoMerge_MissingProject(t *testing.T) {
 		http.NotFound(w, nil)
 	}))
 
-	_, err := CancelAutoMerge(context.Background(), client, GetInput{MRIID: 1})
+	_, err := CancelAutoMerge(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal("CancelAutoMerge() expected error for missing project_id, got nil")
 	}
@@ -2047,7 +2047,7 @@ func TestCancelAutoMerge_NineteenFiveOrLater_PostsToCancelAutoMergeOnly(t *testi
 			}
 			standIn.forget()
 
-			out, err := CancelAutoMerge(t.Context(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+			out, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 			if err != nil {
 				t.Fatalf("CancelAutoMerge() error = %v", err)
 			}
@@ -2088,7 +2088,7 @@ func TestCancelAutoMerge_NineteenFiveOrLater_EscapesANamespacedProject(t *testin
 		testutil.RespondJSON(w, http.StatusCreated, mrAfterCancelJSON)
 	}))
 
-	_, err := CancelAutoMerge(t.Context(), client, GetInput{ProjectID: "my-group/my-project", MRIID: 1})
+	_, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{ProjectID: "my-group/my-project", MRIID: 1})
 	if err != nil {
 		t.Fatalf("CancelAutoMerge() error = %v", err)
 	}
@@ -2110,7 +2110,7 @@ func TestCancelAutoMerge_AClientThatHasNotAsked_ReadsTheVersionFirst(t *testing.
 	}
 	client := testutil.NewTestClient(t, standIn)
 
-	if _, err := CancelAutoMerge(t.Context(), client, GetInput{ProjectID: testProjectID, MRIID: 1}); err != nil {
+	if _, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1}); err != nil {
 		t.Fatalf("CancelAutoMerge() error = %v", err)
 	}
 	want := []string{http.MethodGet + " " + pathVersion, http.MethodPost + " " + pathCancelAutoMerge}
@@ -2141,7 +2141,7 @@ func TestCancelAutoMerge_OlderOrUnknownInstance_KeepsTheDeprecatedRoute(t *testi
 			}
 			client := testutil.NewTestClient(t, standIn)
 
-			out, err := CancelAutoMerge(t.Context(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+			out, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 			if err != nil {
 				t.Fatalf("CancelAutoMerge() error = %v", err)
 			}
@@ -2182,7 +2182,7 @@ func TestCancelAutoMerge_NewRouteNotFound_FallsBackToDeprecatedRoute(t *testing.
 				}
 				client := testutil.NewTestClient(t, standIn)
 
-				out, err := CancelAutoMerge(t.Context(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+				out, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 				if err != nil {
 					t.Fatalf("CancelAutoMerge() error = %v", err)
 				}
@@ -2235,7 +2235,7 @@ func TestCancelAutoMerge_NewRouteRefusals_AreHintedByWhatTheyMean(t *testing.T) 
 			standIn := &autoMergeStandIn{version: versionAnswer("19.5.0-ee"), newRoute: tt.answer}
 			client := testutil.NewTestClient(t, standIn)
 
-			_, err := CancelAutoMerge(t.Context(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+			_, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 			if err == nil {
 				t.Fatalf("CancelAutoMerge() error = nil, want the %d reported", tt.answer.status)
 			}
@@ -2278,7 +2278,7 @@ func TestCancelAutoMerge_FallbackRefused_ReportsTheDeprecatedRoutesError(t *test
 			}
 			client := testutil.NewTestClient(t, standIn)
 
-			_, err := CancelAutoMerge(t.Context(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+			_, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 			if !toolutil.IsHTTPStatus(err, tt.status) {
 				t.Fatalf("CancelAutoMerge() error = %v, want status %d", err, tt.status)
 			}
@@ -2315,7 +2315,7 @@ func TestCancelAutoMerge_FallbackReadBackFails_ReportsTheReadError(t *testing.T)
 		standIn.ServeHTTP(w, r)
 	}))
 
-	_, err := CancelAutoMerge(t.Context(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if !toolutil.IsHTTPStatus(err, http.StatusForbidden) || !strings.HasPrefix(err.Error(), "mrGet:") || !strings.Contains(err.Error(), "read-back refused") {
 		t.Fatalf("CancelAutoMerge() error = %v, want the read-back error", err)
 	}
@@ -2327,10 +2327,10 @@ func TestCancelAutoMerge_FallbackReadBackFails_ReportsTheReadError(t *testing.T)
 	}
 }
 
-// TestCancelAutoMerge_Fallback_PreservesTheProjectIIDAndReadOptions verifies
-// that neither retry nor read-back loses an escaped project, a non-default IID
-// or the caller's options for the merge request read.
-func TestCancelAutoMerge_Fallback_PreservesTheProjectIIDAndReadOptions(t *testing.T) {
+// TestCancelAutoMerge_Fallback_PreservesTheProjectAndIID verifies that neither
+// retry nor read-back loses an escaped project or a non-default IID, and that
+// the read-back asks for the merge request with no option.
+func TestCancelAutoMerge_Fallback_PreservesTheProjectAndIID(t *testing.T) {
 	const mrPath = "/api/v4/projects/parent%2Fteam%25name%2Fproject/merge_requests/42"
 	var (
 		mu   sync.Mutex
@@ -2348,18 +2348,17 @@ func TestCancelAutoMerge_Fallback_PreservesTheProjectIIDAndReadOptions(t *testin
 		case r.Method == http.MethodPost && r.URL.EscapedPath() == mrPath+"/cancel_merge_when_pipeline_succeeds":
 			testutil.RespondJSON(w, http.StatusCreated, cancelStatusHashSuccess)
 		case r.Method == http.MethodGet && r.URL.EscapedPath() == mrPath:
-			testutil.AssertQueryParam(t, r, "include_diverged_commits_count", "true")
-			testutil.AssertQueryParam(t, r, "include_rebase_in_progress", "true")
-			testutil.AssertQueryParam(t, r, "render_html", "true")
+			if r.URL.RawQuery != "" {
+				t.Errorf("read-back query = %q, want none", r.URL.RawQuery)
+			}
 			testutil.RespondJSON(w, http.StatusOK, `{"iid":42,"title":"requested merge request","merge_when_pipeline_succeeds":false,"merge_status":"can_be_merged"}`)
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 
-	out, err := CancelAutoMerge(t.Context(), client, GetInput{
+	out, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{
 		ProjectID: "parent/team%name/project", MRIID: 42,
-		IncludeDivergedCommitsCount: new(true), IncludeRebaseInProgress: new(true), RenderHTML: new(true),
 	})
 	if err != nil {
 		t.Fatalf("CancelAutoMerge() error = %v", err)
@@ -2417,7 +2416,7 @@ func TestCancelAutoMerge_Fallback_CarriesCancellationThroughEveryRequest(t *test
 				}
 			})
 
-			_, err := CancelAutoMerge(ctx, client, GetInput{ProjectID: testProjectID, MRIID: 1})
+			_, err := CancelAutoMerge(ctx, client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 			if !errors.Is(err, context.Canceled) {
 				t.Fatalf("CancelAutoMerge() error = %v, want context.Canceled", err)
 			}
@@ -2462,7 +2461,7 @@ func TestCancelAutoMerge_MovedProjectOldPath_IsNotNothingToCancel(t *testing.T) 
 				}
 			}))
 
-			_, err := CancelAutoMerge(t.Context(), client, GetInput{ProjectID: "e2e-group/old-name", MRIID: 1})
+			_, err := CancelAutoMerge(t.Context(), client, MergeRequestInput{ProjectID: "e2e-group/old-name", MRIID: 1})
 			if err == nil {
 				t.Fatal("CancelAutoMerge() error = nil, want the 405 reported")
 			}
@@ -2488,7 +2487,7 @@ func TestCancelAutoMerge_VersionUnknown_TheVersionReadCarriesTheCallersContext(t
 		testutil.RespondJSON(w, http.StatusOK, `{"version":"19.5.0-ee"}`)
 	})
 
-	_, err := CancelAutoMerge(ctx, client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := CancelAutoMerge(ctx, client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("CancelAutoMerge() error = %v, want context.Canceled", err)
 	}
@@ -2503,7 +2502,7 @@ func TestCancelAutoMergeRoute_CarriesTheCallersContext(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusCreated, mrAfterCancelJSON)
 	})
 
-	_, err := cancelAutoMergeRoute(ctx, client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := cancelAutoMergeRoute(ctx, client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelAutoMergeRoute() error = %v, want context.Canceled", err)
 	}
@@ -2523,7 +2522,7 @@ func TestMRSubscribe_Success(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	out, err := Subscribe(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := Subscribe(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("Subscribe() unexpected error: %v", err)
 	}
@@ -2537,7 +2536,7 @@ func TestMRSubscribe_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := Subscribe(context.Background(), client, GetInput{MRIID: 1})
+	_, err := Subscribe(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal("Subscribe() expected error for missing project_id")
 	}
@@ -2553,7 +2552,7 @@ func TestMRUnsubscribe_Success(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	out, err := Unsubscribe(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := Unsubscribe(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("Unsubscribe() unexpected error: %v", err)
 	}
@@ -2567,7 +2566,7 @@ func TestMRUnsubscribe_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := Unsubscribe(context.Background(), client, GetInput{MRIID: 1})
+	_, err := Unsubscribe(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal("Unsubscribe() expected error for missing project_id")
 	}
@@ -2623,7 +2622,7 @@ func TestMRResetTimeEstimate_Success(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	out, err := ResetTimeEstimate(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := ResetTimeEstimate(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("ResetTimeEstimate() unexpected error: %v", err)
 	}
@@ -2672,7 +2671,7 @@ func TestMRResetSpentTime_Success(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	out, err := ResetSpentTime(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := ResetSpentTime(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("ResetSpentTime() unexpected error: %v", err)
 	}
@@ -2691,7 +2690,7 @@ func TestMRGetTimeStats_Success(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	out, err := GetTimeStats(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := GetTimeStats(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("GetTimeStats() unexpected error: %v", err)
 	}
@@ -2708,7 +2707,7 @@ func TestMRGetTimeStats_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := GetTimeStats(context.Background(), client, GetInput{MRIID: 1})
+	_, err := GetTimeStats(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal("GetTimeStats() expected error for missing project_id")
 	}
@@ -2784,15 +2783,15 @@ func TestMRIIDRequired_Validation(t *testing.T) {
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("CancelAutoMerge", func(t *testing.T) {
-		_, err := CancelAutoMerge(ctx, client, GetInput{ProjectID: pid, MRIID: 0})
+		_, err := CancelAutoMerge(ctx, client, MergeRequestInput{ProjectID: pid, MRIID: 0})
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("Subscribe", func(t *testing.T) {
-		_, err := Subscribe(ctx, client, GetInput{ProjectID: pid, MRIID: 0})
+		_, err := Subscribe(ctx, client, MergeRequestInput{ProjectID: pid, MRIID: 0})
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("Unsubscribe", func(t *testing.T) {
-		_, err := Unsubscribe(ctx, client, GetInput{ProjectID: pid, MRIID: 0})
+		_, err := Unsubscribe(ctx, client, MergeRequestInput{ProjectID: pid, MRIID: 0})
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("SetTimeEstimate", func(t *testing.T) {
@@ -2800,7 +2799,7 @@ func TestMRIIDRequired_Validation(t *testing.T) {
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("ResetTimeEstimate", func(t *testing.T) {
-		_, err := ResetTimeEstimate(ctx, client, GetInput{ProjectID: pid, MRIID: 0})
+		_, err := ResetTimeEstimate(ctx, client, MergeRequestInput{ProjectID: pid, MRIID: 0})
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("AddSpentTime", func(t *testing.T) {
@@ -2808,11 +2807,11 @@ func TestMRIIDRequired_Validation(t *testing.T) {
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("ResetSpentTime", func(t *testing.T) {
-		_, err := ResetSpentTime(ctx, client, GetInput{ProjectID: pid, MRIID: 0})
+		_, err := ResetSpentTime(ctx, client, MergeRequestInput{ProjectID: pid, MRIID: 0})
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("GetTimeStats", func(t *testing.T) {
-		_, err := GetTimeStats(ctx, client, GetInput{ProjectID: pid, MRIID: 0})
+		_, err := GetTimeStats(ctx, client, MergeRequestInput{ProjectID: pid, MRIID: 0})
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("RelatedIssues", func(t *testing.T) {
@@ -3004,7 +3003,7 @@ func TestMRStatusHintBranches(t *testing.T) {
 		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusNotFound, `{"message":"not found"}`)
 		}))
-		_, err := CancelAutoMerge(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+		_, err := CancelAutoMerge(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 		assertContains(t, err, "merge_request.get")
 	})
 }
@@ -4743,7 +4742,7 @@ func TestCancelAutoMerge_CancelledContext(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `{}`)
 	}))
 	ctx := testutil.CancelledCtx(t)
-	_, err := CancelAutoMerge(ctx, client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := CancelAutoMerge(ctx, client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("CancelAutoMerge() expected error for canceled context, got nil")
 	}
@@ -4755,7 +4754,7 @@ func TestSubscribe_CancelledContext(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `{}`)
 	}))
 	ctx := testutil.CancelledCtx(t)
-	_, err := Subscribe(ctx, client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := Subscribe(ctx, client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("Subscribe() expected error for canceled context, got nil")
 	}
@@ -4767,7 +4766,7 @@ func TestUnsubscribe_CancelledContext(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `{}`)
 	}))
 	ctx := testutil.CancelledCtx(t)
-	_, err := Unsubscribe(ctx, client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := Unsubscribe(ctx, client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("Unsubscribe() expected error for canceled context, got nil")
 	}
@@ -4791,7 +4790,7 @@ func TestResetTimeEstimate_CancelledContext(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `{}`)
 	}))
 	ctx := testutil.CancelledCtx(t)
-	_, err := ResetTimeEstimate(ctx, client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := ResetTimeEstimate(ctx, client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("ResetTimeEstimate() expected error for canceled context, got nil")
 	}
@@ -4815,7 +4814,7 @@ func TestResetSpentTime_CancelledContext(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `{}`)
 	}))
 	ctx := testutil.CancelledCtx(t)
-	_, err := ResetSpentTime(ctx, client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := ResetSpentTime(ctx, client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("ResetSpentTime() expected error for canceled context, got nil")
 	}
@@ -4827,7 +4826,7 @@ func TestGetTimeStats_CancelledContext(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `{}`)
 	}))
 	ctx := testutil.CancelledCtx(t)
-	_, err := GetTimeStats(ctx, client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := GetTimeStats(ctx, client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("GetTimeStats() expected error for canceled context, got nil")
 	}
@@ -4919,7 +4918,7 @@ func TestSubscribe_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := Subscribe(context.Background(), client, GetInput{MRIID: 1})
+	_, err := Subscribe(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal(testutil.MsgErrEmptyProjectID)
 	}
@@ -4930,7 +4929,7 @@ func TestUnsubscribe_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := Unsubscribe(context.Background(), client, GetInput{MRIID: 1})
+	_, err := Unsubscribe(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal(testutil.MsgErrEmptyProjectID)
 	}
@@ -4952,7 +4951,7 @@ func TestResetTimeEstimate_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := ResetTimeEstimate(context.Background(), client, GetInput{MRIID: 1})
+	_, err := ResetTimeEstimate(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal(testutil.MsgErrEmptyProjectID)
 	}
@@ -4974,7 +4973,7 @@ func TestResetSpentTime_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := ResetSpentTime(context.Background(), client, GetInput{MRIID: 1})
+	_, err := ResetSpentTime(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal(testutil.MsgErrEmptyProjectID)
 	}
@@ -4996,7 +4995,7 @@ func TestCancelAutoMerge_MissingProject2(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := CancelAutoMerge(context.Background(), client, GetInput{MRIID: 1})
+	_, err := CancelAutoMerge(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal(testutil.MsgErrEmptyProjectID)
 	}
@@ -5551,7 +5550,7 @@ func TestGetTimeStats_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := GetTimeStats(context.Background(), client, GetInput{MRIID: 1})
+	_, err := GetTimeStats(context.Background(), client, MergeRequestInput{MRIID: 1})
 	if err == nil {
 		t.Fatal(testutil.MsgErrEmptyProjectID)
 	}
@@ -6122,7 +6121,7 @@ func TestSubscribe_EOF(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, mrJSONMinimalMR)
 	})
 	client := testutil.NewTestClient(t, mux)
-	out, err := Subscribe(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 3})
+	out, err := Subscribe(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 3})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -6137,7 +6136,7 @@ func TestSubscribe_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403"}`)
 	}))
-	_, err := Subscribe(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := Subscribe(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -6156,7 +6155,7 @@ func TestUnsubscribe_EOF(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, mrJSONMinimalMR)
 	})
 	client := testutil.NewTestClient(t, mux)
-	out, err := Unsubscribe(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 3})
+	out, err := Unsubscribe(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 3})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -6171,7 +6170,7 @@ func TestUnsubscribe_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403"}`)
 	}))
-	_, err := Unsubscribe(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := Unsubscribe(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -6271,7 +6270,7 @@ func TestCancelAutoMerge_MethodNotAllowed(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusMethodNotAllowed, `{"message":"405"}`)
 	}))
-	_, err := CancelAutoMerge(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := CancelAutoMerge(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -6314,7 +6313,7 @@ func TestResetTimeEstimate_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403"}`)
 	}))
-	_, err := ResetTimeEstimate(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := ResetTimeEstimate(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -6340,7 +6339,7 @@ func TestResetSpentTime_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403"}`)
 	}))
-	_, err := ResetSpentTime(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := ResetSpentTime(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -6352,7 +6351,7 @@ func TestGetTimeStats_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403"}`)
 	}))
-	_, err := GetTimeStats(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := GetTimeStats(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -7310,13 +7309,13 @@ func TestMergeRequestHandlers_SentKeys_ReachEveryOutput(t *testing.T) {
 			return Update(context.Background(), c, UpdateInput{ProjectID: testProjectID, MRIID: 1, Title: "t"})
 		}},
 		{"cancel_auto_merge", http.MethodPost, pathMR1 + "/cancel_merge_when_pipeline_succeeds", func(c *gitlabclient.Client) (Output, error) {
-			return CancelAutoMerge(context.Background(), c, GetInput{ProjectID: testProjectID, MRIID: 1})
+			return CancelAutoMerge(context.Background(), c, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 		}},
 		{"subscribe", http.MethodPost, pathMR1 + "/subscribe", func(c *gitlabclient.Client) (Output, error) {
-			return Subscribe(context.Background(), c, GetInput{ProjectID: testProjectID, MRIID: 1})
+			return Subscribe(context.Background(), c, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 		}},
 		{"unsubscribe", http.MethodPost, pathMR1 + "/unsubscribe", func(c *gitlabclient.Client) (Output, error) {
-			return Unsubscribe(context.Background(), c, GetInput{ProjectID: testProjectID, MRIID: 1})
+			return Unsubscribe(context.Background(), c, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 		}},
 	}
 	for _, tt := range tests {
@@ -7627,7 +7626,7 @@ func TestToggleSubscription_NotModifiedError_FallsBackToGet(t *testing.T) {
 		StatusCode: http.StatusNotModified,
 		Response:   &http.Response{StatusCode: http.StatusNotModified},
 	}
-	out, err := toggleSubscription(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1}, "mrSubscribe",
+	out, err := toggleSubscription(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1}, "mrSubscribe",
 		func(gl.MergeRequestsServiceInterface) func(any, int64, ...gl.RequestOptionFunc) (*gl.MergeRequest, *gl.Response, error) {
 			return func(any, int64, ...gl.RequestOptionFunc) (*gl.MergeRequest, *gl.Response, error) {
 				return nil, nil, notModified
@@ -7678,7 +7677,7 @@ func TestCancelAutoMerge_NilMergeRequest_FallsBackToGet(t *testing.T) {
 			return nil, &gl.Response{Response: &http.Response{StatusCode: http.StatusOK}}, nil
 		},
 	}
-	out, err := CancelAutoMerge(context.Background(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := CancelAutoMerge(context.Background(), client, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("CancelAutoMerge() unexpected error: %v", err)
 	}
@@ -8618,7 +8617,7 @@ func TestStatusHints_EachStatusEarnsItsOwnHint(t *testing.T) {
 		return err
 	}
 	cancelAutoMerge := func(c *gitlabclient.Client) error {
-		_, err := CancelAutoMerge(context.Background(), c, GetInput{ProjectID: testProjectID, MRIID: 1})
+		_, err := CancelAutoMerge(context.Background(), c, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 		return err
 	}
 	createTodo := func(c *gitlabclient.Client) error {
@@ -8686,7 +8685,7 @@ func TestPermissionHints_CredentialRefused_CarryNoPermissionHint(t *testing.T) {
 		return err
 	}
 	cancelAutoMerge := func(c *gitlabclient.Client) error {
-		_, err := CancelAutoMerge(context.Background(), c, GetInput{ProjectID: testProjectID, MRIID: 1})
+		_, err := CancelAutoMerge(context.Background(), c, MergeRequestInput{ProjectID: testProjectID, MRIID: 1})
 		return err
 	}
 	tests := []struct {

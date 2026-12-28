@@ -269,6 +269,29 @@ func TestActionSpecs_NonArchived_FollowsWhatEachRouteDeclares(t *testing.T) {
 	assertNotOffered(t, byTool["gitlab_mr_list"], "non_archived")
 }
 
+// TestActionSpecs_ReadOptions_AreOfferedByTheReadAlone holds the three options
+// of a merge request read to merge_request.get. The actions that take a merge
+// request and nothing else published them as well and sent none to the route
+// they are named for, so a caller asking for the rendered HTML got an answer
+// without it and no word of why.
+func TestActionSpecs_ReadOptions_AreOfferedByTheReadAlone(t *testing.T) {
+	options := []string{"include_diverged_commits_count", "include_rebase_in_progress", "render_html"}
+	byTool := mergeRequestSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	for _, tool := range []string{
+		"gitlab_mr_cancel_auto_merge", "gitlab_mr_subscribe", "gitlab_mr_unsubscribe",
+		"gitlab_mr_reset_time_estimate", "gitlab_mr_reset_spent_time", "gitlab_mr_time_stats",
+	} {
+		t.Run(tool, func(t *testing.T) {
+			assertNotOffered(t, byTool[tool], options...)
+			servedProperty(t, byTool[tool], "project_id")
+			servedProperty(t, byTool[tool], "merge_request_iid")
+		})
+	}
+	for _, option := range options {
+		t.Run("gitlab_mr_get "+option, func(t *testing.T) { servedProperty(t, byTool["gitlab_mr_get"], option) })
+	}
+}
+
 // assertNotOffered holds the served input schema of spec to publishing none of
 // the parameters named, which is what makes a call that sends one be refused.
 func assertNotOffered(t *testing.T, spec toolutil.ActionSpec, names ...string) {
