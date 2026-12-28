@@ -99,7 +99,7 @@ func violationListSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_violation_list", editionUltimate,
 		"list compliance violations", "compliance violations of a group", "who broke a compliance control", "merge requests that broke a compliance control")
 	opts.Tags = append(opts.Tags, "violations")
-	opts.Usage = "List the changes that broke a compliance control in the projects of a group and its subgroups, the last detected first, each with its project, control and the audit event that raised it. Filter by project_id, control_id, status or the dates of detection. GitLab records violations of a few controls only, such as merge requests approved by their author, so no violation does not mean that every control passes: read compliance.compliance_status_list for that. " + cappedUsage + " " + reportRoleUsage
+	opts.Usage = "List the changes that broke a compliance control in the projects of a group and its subgroups, the last detected first, each with its project, control and the audit event that raised it. Filter by project_id, control_id, status or the dates of detection. GitLab records violations of a few controls only, such as merge requests approved by their author, so no violation does not mean that every control passes: read compliance.compliance_status_list for that. " + cappedUsage + " " + reportRoleUsage + " " + releases[opViolationList] + " GitLab 18.2 records no violation unless its enable_project_compliance_violations feature flag is on."
 	opts.RelatedActions = []string{actionViolationGet, actionViolationUpdate, actionStatusList, actionCoverageGet}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"group_path": groupPathGuidance(), "control_id": controlIDGuidance()}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{
@@ -113,7 +113,7 @@ func violationListSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func violationGetSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_violation_get", editionUltimate,
 		"show a compliance violation", "notes of a compliance violation", "issues linked to a compliance violation")
-	opts.Usage = "Read one compliance violation with the whole audit event that raised it, the issues linked to it and a page of its notes. first, after, last and before page the notes, and notes_filter=ONLY_COMMENTS leaves out GitLab's own records of changes. " + reportRoleUsage
+	opts.Usage = "Read one compliance violation with the whole audit event that raised it, the issues linked to it and a page of its notes. first, after, last and before page the notes, and notes_filter=ONLY_COMMENTS leaves out GitLab's own records of changes. " + reportRoleUsage + " " + releases[opViolationGet]
 	opts.RelatedActions = []string{actionViolationUpdate, actionViolationIssueLink, actionViolationIssueUnlink, actionViolationList, actionFrameworkGet}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"violation_id": violationIDGuidance()}
 	opts.InputSchemaOverrides = oneEnum("notes_filter", notesFilters)
@@ -125,7 +125,7 @@ func violationGetSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func violationUpdateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_violation_update", editionUltimate,
 		"resolve a compliance violation", "dismiss a compliance violation", "change the status of a compliance violation")
-	opts.Usage = "Change the status of a compliance violation. Any status can follow any other, GitLab records each change in a note and an audit event, and the status it already has changes nothing. It says how far the review is and changes nothing in the project. " + violationRoleUsage
+	opts.Usage = "Change the status of a compliance violation. Any status can follow any other, GitLab records each change in a note and an audit event, and the status it already has changes nothing. It says how far the review is and changes nothing in the project. " + violationRoleUsage + " " + releases[opViolationUpdate]
 	opts.RelatedActions = []string{actionViolationGet, actionViolationList, actionViolationIssueLink}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"violation_id": violationIDGuidance()}
 	opts.InputSchemaOverrides = oneEnum("status", violationStatuses)
@@ -136,7 +136,7 @@ func violationUpdateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func violationIssueLinkSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_violation_issue_link_create", editionUltimate,
 		"link an issue to a compliance violation", "track a compliance violation in an issue")
-	opts.Usage = "Link an existing issue of any project the token can read to a compliance violation. Create the issue first with issue.create. GitLab refuses an issue the violation already has. " + violationRoleUsage
+	opts.Usage = "Link an existing issue of any project the token can read to a compliance violation. Create the issue first with issue.create. GitLab refuses an issue the violation already has. " + violationRoleUsage + " " + releases[opIssueLink]
 	opts.RelatedActions = []string{actionIssueCreate, actionIssueGet, actionViolationGet, actionViolationIssueUnlink}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"violation_id": violationIDGuidance()}
 	opts.IndividualTool.Description = "Link an issue to a compliance violation. Returns: the violation's fields, its linked issues, and warnings for what GitLab does not show. See also: gitlab_compliance_violation_get, gitlab_compliance_violation_issue_link_delete."
@@ -146,7 +146,7 @@ func violationIssueLinkSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func violationIssueUnlinkSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_violation_issue_link_delete", editionUltimate,
 		"unlink an issue from a compliance violation", "remove an issue from a compliance violation")
-	opts.Usage = "Take an issue off a compliance violation. Destructive: the link is gone and has to be created again, while the issue itself stays. GitLab refuses an issue the violation does not have. " + violationRoleUsage
+	opts.Usage = "Take an issue off a compliance violation. Destructive: the link is gone and has to be created again, while the issue itself stays. GitLab refuses an issue the violation does not have. " + violationRoleUsage + " " + releases[opIssueUnlink]
 	opts.RelatedActions = []string{actionViolationGet, actionViolationIssueLink, actionIssueGet}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"violation_id": violationIDGuidance()}
 	opts.IndividualTool.Description = "Unlink an issue from a compliance violation. Requires confirmation. Returns: the violation's fields, the issues left, and warnings for what GitLab does not show. See also: gitlab_compliance_violation_get, gitlab_compliance_violation_issue_link_create."
@@ -171,7 +171,7 @@ func statusListProjectSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_compliance_status_list_project", editionUltimate,
 		"compliance status of a project", "does a project meet its compliance requirements", "failed compliance requirements of a project")
 	opts.Tags = append(opts.Tags, "compliance_status", "project_compliance_status")
-	opts.Usage = "List how one project meets each requirement of the compliance frameworks it carries. compliance.control_status_list_project says which control of a requirement fails. " + refreshUsage + " " + reportRoleUsage + " " + experimentUsage
+	opts.Usage = "List how one project meets each requirement of the compliance frameworks it carries. compliance.control_status_list_project says which control of a requirement fails. " + refreshUsage + " " + reportRoleUsage + " " + releases[opStatusListProject] + " " + experimentUsage
 	opts.RelatedActions = []string{actionControlStatusList, actionFrameworkListProject, actionStatusList, actionProjectGet}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 		"project_path": reportProjectPathGuidance(), "framework_id": frameworkIDGuidance(), "requirement_id": requirementIDGuidance(),
@@ -185,7 +185,7 @@ func controlStatusListSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_control_status_list_project", editionUltimate,
 		"compliance control status of a project", "which compliance controls fail in a project", "why does a project fail a compliance requirement")
 	opts.Tags = append(opts.Tags, "compliance_control_status")
-	opts.Usage = "List the answer of each compliance control in one project: PASS, FAIL, PENDING or NOT_APPLICABLE. Use requirement_id to see why one requirement fails. " + refreshUsage + " " + reportRoleUsage + " " + experimentUsage
+	opts.Usage = "List the answer of each compliance control in one project: PASS, FAIL, PENDING or NOT_APPLICABLE. Use requirement_id to see why one requirement fails. " + refreshUsage + " " + reportRoleUsage + " " + releases[opControlStatusList] + " " + experimentUsage
 	opts.RelatedActions = []string{actionStatusListProject, actionFrameworkGet, actionControlLibrary, actionViolationList}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"project_path": reportProjectPathGuidance(), "requirement_id": requirementIDGuidance()}
 	opts.IndividualTool.Description = "List the status of the compliance controls of one project. Returns: id, status, update time, and control with its requirement and framework per entry, and pagination cursors. See also: gitlab_compliance_compliance_status_list_project, gitlab_compliance_framework_get."
@@ -196,7 +196,7 @@ func coverageGetSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_coverage_get", editionUltimate,
 		"compliance overview of a group", "projects without a compliance framework", "compliance frameworks that need attention", "compliance coverage")
 	opts.Tags = append(opts.Tags, "compliance_overview", "group_compliance_overview", "compliance_coverage")
-	opts.Usage = "Read the compliance overview of a group and its subgroups in one call: how many projects carry a framework, how many requirements and controls pass, fail or wait, the projects each framework covers, and the frameworks that need attention because no project carries them or they have a requirement nothing checks. The project counts leave archived projects out, and the requirement and control counts do not. " + reportRoleUsage + " " + experimentUsage
+	opts.Usage = "Read the compliance overview of a group and its subgroups in one call: how many projects carry a framework, how many requirements and controls pass, fail or wait, the projects each framework covers, and the frameworks that need attention because no project carries them or they have a requirement nothing checks. The project counts leave archived projects out, and the requirement and control counts do not. " + reportRoleUsage + " " + releases[opCoverageGet] + " " + experimentUsage
 	opts.RelatedActions = []string{actionStatusList, actionViolationList, actionFrameworkList, actionFrameworkGet}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"group_path": groupPathGuidance()}
 	opts.IndividualTool.Description = "Get the compliance overview of a group. Returns: active and covered project counts, requirement and control counts per state, covered projects per framework, and the frameworks that need attention. See also: gitlab_compliance_compliance_status_list, gitlab_compliance_violation_list."

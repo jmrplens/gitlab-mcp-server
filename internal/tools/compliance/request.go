@@ -154,14 +154,14 @@ func write[O any](ctx context.Context, client *gitlabclient.Client, op, object, 
 	if err != nil {
 		return nil, nil, toolutil.WrapErrWithMessage(op, err)
 	}
-	said := toolutil.GraphQLTopLevelError(op, got.Errors)
 	if got.Data.Payload == nil {
-		return nil, nil, refusedWrite(op, hint, said)
+		return nil, nil, refusedWrite(op, hint, got.Errors)
 	}
 	if refused := toolutil.GraphQLMutationError(op, got.Data.Payload.Errors); refused != nil {
 		return got.Data.Payload.Object, nil, toolutil.WrapErrWithHint(op, refused, hint)
 	}
 	if got.Data.Payload.Object == nil {
+		said := toolutil.GraphQLTopLevelError(op, got.Errors)
 		if said == nil {
 			said = fmt.Errorf("%s: GitLab answered the write without the %s", op, object)
 		}
@@ -181,7 +181,7 @@ func destroy(ctx context.Context, client *gitlabclient.Client, op, hint, documen
 		return toolutil.WrapErrWithMessage(op, err)
 	}
 	if got.Data.Payload == nil {
-		return refusedWrite(op, hint, toolutil.GraphQLTopLevelError(op, got.Errors))
+		return refusedWrite(op, hint, got.Errors)
 	}
 	if refused := toolutil.GraphQLMutationError(op, got.Data.Payload.Errors); refused != nil {
 		return toolutil.WrapErrWithHint(op, refused, hint)
@@ -190,12 +190,14 @@ func destroy(ctx context.Context, client *gitlabclient.Client, op, hint, documen
 }
 
 // refusedWrite is the error of a mutation GitLab answered without a payload:
-// the refusal it wrote, or that it wrote none.
-func refusedWrite(op, hint string, said error) error {
-	if said == nil {
+// the refusal it wrote with the hint [refusalHint] chooses, or that it wrote
+// none.
+func refusedWrite(op, hint string, said []toolutil.GraphQLError) error {
+	refused := toolutil.GraphQLTopLevelError(op, said)
+	if refused == nil {
 		return fmt.Errorf("%s: GitLab answered the mutation with no payload and no error, so whether it ran is unknown", op)
 	}
-	return toolutil.WrapErrWithHint(op, said, hint)
+	return toolutil.WrapErrWithHint(op, refused, refusalHint(op, hint, said))
 }
 
 // saidBeside is the warning of a write GitLab ran and said something beside,
@@ -209,10 +211,10 @@ func saidBeside(op, object string, said []toolutil.GraphQLError) []string {
 }
 
 // missing is the error of a read whose object GitLab answered null: what it
-// said, or not found.
+// said with the hint [refusalHint] chooses, or not found.
 func missing(op, hint string, said []toolutil.GraphQLError) error {
 	if refused := toolutil.GraphQLTopLevelError(op, said); refused != nil {
-		return toolutil.WrapErrWithHint(op, refused, hint)
+		return toolutil.WrapErrWithHint(op, refused, refusalHint(op, hint, said))
 	}
 	return toolutil.WrapErrWithHint(op, gl.ErrNotFound, hint)
 }
