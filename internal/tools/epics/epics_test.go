@@ -693,9 +693,11 @@ func TestDelete_MissingFullPath(t *testing.T) {
 	}
 }
 
-// TestDelete_APIError verifies that Delete returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
+// TestDelete_APIError asserts a refused delete is reported with a hint naming
+// everybody GitLab lets delete an epic: the Planner and Owner roles
+// (delete_issue in config/authz/roles/planner.yml at v19.7.0-ee, which Owner
+// inherits) and the member who authored it (app/policies/issue_policy.rb).
+// The usage of the action says the same, and both used to name Owner alone.
 func TestDelete_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
@@ -703,6 +705,18 @@ func TestDelete_APIError(t *testing.T) {
 	err := Delete(context.Background(), client, DeleteInput{FullPath: testFullPath, IID: 1})
 	if err == nil {
 		t.Fatal(errExpectedNil)
+	}
+	for name, text := range map[string]string{
+		"hint":  err.Error(),
+		"usage": epicSpecsByTool(t, ActionSpecs(client))["gitlab_epic_delete"].Usage,
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, part := range []string{"Planner or Owner role in the group", "who authored the epic"} {
+				if !strings.Contains(text, part) {
+					t.Errorf("%s = %q, want %q in it", name, text, part)
+				}
+			}
+		})
 	}
 }
 

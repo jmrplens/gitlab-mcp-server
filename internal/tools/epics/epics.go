@@ -1623,7 +1623,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	_, err := client.GL().WorkItems.DeleteWorkItem(input.FullPath, input.IID, gl.WithContext(ctx))
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("epicDelete", err, http.StatusForbidden,
-			"deleting epics requires Owner role at the group level")
+			"deleting an epic requires the Planner or Owner role in the group, or being a member of it who authored the epic")
 	}
 	return nil
 }
