@@ -33,7 +33,7 @@ type PlanningFilters struct {
 	NotAuthorID         *int64               `json:"not_author_id,omitempty"         jsonschema:"Exclude issues authored by this user ID. Refused beside not_author_username"`
 	NotAuthorUsername   string               `json:"not_author_username,omitempty"   jsonschema:"Exclude issues authored by this username. Refused beside not_author_id"`
 	NotAssigneeID       *int64               `json:"not_assignee_id,omitempty"       jsonschema:"Exclude issues assigned to this user ID. Refused beside not_assignee_username"`
-	NotAssigneeUsername []string             `json:"not_assignee_username,omitempty" jsonschema:"Exclude issues assigned to any of these usernames. More than one needs GitLab Premium or Ultimate. Refused beside not_assignee_id"`
+	NotAssigneeUsername []string             `json:"not_assignee_username,omitempty" jsonschema:"Exclude issues assigned to any of these usernames. An instance without a Premium or Ultimate license takes one. Refused beside not_assignee_id"`
 	NotWeight           *int64               `json:"not_weight,omitempty"            tier:"premium" jsonschema:"Exclude issues with this weight, 0 or higher"`
 	NotIterationID      toolutil.StringOrInt `json:"not_iteration_id,omitempty"      tier:"premium" jsonschema:"Exclude issues in this iteration: an iteration's ID, or Current for the iterations running today, which needs the group or the project statistics. Refused beside not_iteration_title"`
 	NotIterationTitle   string               `json:"not_iteration_title,omitempty"   tier:"premium" jsonschema:"Exclude issues in the iteration of this title. Refused beside not_iteration_id"`

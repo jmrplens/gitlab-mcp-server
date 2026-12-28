@@ -182,6 +182,8 @@ type GetInput struct {
 // and not[my_reaction_emoji] on the three lists, GitLab declares none of them
 // (negatable_issue_filter_params in lib/api/issues.rb) and hands its finder
 // the declared params alone, so each one would answer with the whole list.
+// doc/api/issues.md lists the three among what not accepts on the group and
+// the project list, at v19.7.0-ee: the page is wrong, and the code decides.
 type ListInput struct {
 	ProjectID           toolutil.StringOrInt `json:"project_id"                     jsonschema:"Project ID or URL-encoded path,required"`
 	State               string               `json:"state,omitempty"                jsonschema:"Filter by state (opened, closed, all)"`

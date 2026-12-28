@@ -115,7 +115,7 @@ type GetInput struct {
 	Search           string               `json:"search,omitempty"            jsonschema:"Search string for title and description"`
 	In               string               `json:"in,omitempty"                jsonschema:"Fields the search query applies to (title, description, or title,description)"`
 	AssigneeID       toolutil.StringOrInt `json:"assignee_id,omitempty"       jsonschema:"Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is"`
-	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Usernames the issue has to be assigned to, all of them. More than one needs GitLab Premium or Ultimate"`
+	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Usernames the issue has to be assigned to, all of them. GitLab skips a name it does not know. An instance without a Premium or Ultimate license takes one"`
 	AuthorID         *int64               `json:"author_id,omitempty"         jsonschema:"Filter by author user ID"`
 	AuthorUsername   string               `json:"author_username,omitempty"   jsonschema:"Filter by author username"`
 	Confidential     *bool                `json:"confidential,omitempty"      jsonschema:"Filter by confidential status"`
@@ -207,7 +207,7 @@ type GetGroupInput struct {
 	Scope            string               `json:"scope,omitempty"             jsonschema:"Scope: created_by_me, assigned_to_me, all"`
 	Search           string               `json:"search,omitempty"            jsonschema:"Search string for title and description"`
 	AssigneeID       toolutil.StringOrInt `json:"assignee_id,omitempty"       jsonschema:"Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is"`
-	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Usernames the issue has to be assigned to, all of them. More than one needs GitLab Premium or Ultimate"`
+	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Usernames the issue has to be assigned to, all of them. GitLab skips a name it does not know. An instance without a Premium or Ultimate license takes one"`
 	AuthorID         *int64               `json:"author_id,omitempty"         jsonschema:"Filter by author user ID"`
 	AuthorUsername   string               `json:"author_username,omitempty"   jsonschema:"Filter by author username"`
 	Confidential     *bool                `json:"confidential,omitempty"      jsonschema:"Filter by confidential status"`
@@ -340,7 +340,7 @@ type GetProjectInput struct {
 	Scope            string               `json:"scope,omitempty"             jsonschema:"Scope: created_by_me, assigned_to_me, all"`
 	Search           string               `json:"search,omitempty"            jsonschema:"Search string for title and description"`
 	AssigneeID       toolutil.StringOrInt `json:"assignee_id,omitempty"       jsonschema:"Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is"`
-	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Usernames the issue has to be assigned to, all of them. More than one needs GitLab Premium or Ultimate"`
+	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Usernames the issue has to be assigned to, all of them. GitLab skips a name it does not know. An instance without a Premium or Ultimate license takes one"`
 	AuthorID         *int64               `json:"author_id,omitempty"         jsonschema:"Filter by author user ID"`
 	AuthorUsername   string               `json:"author_username,omitempty"   jsonschema:"Filter by author username"`
 	Confidential     *bool                `json:"confidential,omitempty"      jsonschema:"Filter by confidential status"`

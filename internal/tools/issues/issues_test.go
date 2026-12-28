@@ -1456,10 +1456,10 @@ func TestGetParticipants_AnAnswerTheCaptureCannotHold_IsAnError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"username":"alice","locked":"yes"}]`)
 	}))
 
-	_, err := GetParticipants(context.Background(), client, ParticipantsInput{ProjectID: testProjectID, IssueIID: 10})
-	if err == nil || !strings.Contains(err.Error(), "issueGetParticipants") {
-		t.Fatalf("GetParticipants() error = %v, want the operation's error for an undecodable answer", err)
-	}
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{{Name: "issueGetParticipants", Call: func() error {
+		_, err := GetParticipants(context.Background(), client, ParticipantsInput{ProjectID: testProjectID, IssueIID: 10})
+		return err
+	}}})
 }
 
 // TestCreateTodo_APendingTodo_IsReportedAsOne verifies the 304 GitLab answers
@@ -5299,18 +5299,24 @@ func TestListMRsRelated_RenderedKeys_DoNotReachTheOutput(t *testing.T) {
 
 // TestListIssueMergeRequests_UndecodableBody_IsTheOperationError verifies a
 // captured body the extra shape cannot decode is returned as the handler's
-// error rather than dropped.
+// error rather than dropped. client-go has no field for either key, so it
+// takes the page and only the capture refuses: merge_status in the read every
+// merge request list makes, changes_count in the one of this list alone.
 func TestListIssueMergeRequests_UndecodableBody_IsTheOperationError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == pathIssue10+"/related_merge_requests" {
-			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"merge_status":7}]`)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	if _, err := ListMRsRelated(context.Background(), client, ListMRsRelatedInput{ProjectID: testProjectID, IssueIID: 10}); err == nil {
-		t.Fatal("error = nil, want the undecodable captured body reported")
+	wrongType := func(key string) testutil.CapturedCase {
+		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet && r.URL.Path == pathIssue10+"/related_merge_requests" {
+				testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"`+key+`":7}]`)
+				return
+			}
+			http.NotFound(w, r)
+		}))
+		return testutil.CapturedCase{Name: key, Call: func() error {
+			_, err := ListMRsRelated(context.Background(), client, ListMRsRelatedInput{ProjectID: testProjectID, IssueIID: 10})
+			return err
+		}}
 	}
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{wrongType("merge_status"), wrongType("changes_count")})
 }
 
 // ---------------------------------------------------------------------------
