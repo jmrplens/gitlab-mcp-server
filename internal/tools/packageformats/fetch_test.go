@@ -3,7 +3,8 @@
 
 // fetch_test.go covers what every registry read shares: the request it
 // records for the other tests, the ceiling a body is read under, the hint
-// each refusal carries, the context a request carries, and the escaping and
+// each refusal carries, a request that cannot be built, the context a request
+// carries, the owner read some of them need first, and the escaping and
 // refusals of the coordinates a route takes.
 package packageformats
 
@@ -15,6 +16,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -78,8 +80,8 @@ func (r *registry) request() (sent, int) {
 }
 
 // TestFetch_Refusals_CarryTheirHint covers the hint each refusal carries: a
-// body above the ceiling, a 401 of a Basic route in an OAuth session, a
-// permission refusal, and a 404.
+// body above the ceiling, a 401 of a Basic route in an OAuth session and of
+// no other route or session, a permission refusal, and a 404.
 func TestFetch_Refusals_CarryTheirHint(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -91,6 +93,9 @@ func TestFetch_Refusals_CarryTheirHint(t *testing.T) {
 	}{
 		{name: "too large", status: http.StatusOK, body: strings.Repeat("x", toolutil.MaxDownloadBytes+1), how: fetchOptions{op: "op"}, wantText: "too large"},
 		{name: "basic route in an oauth session", status: http.StatusUnauthorized, bearer: true, how: fetchOptions{op: "op", basic: true}, wantText: "OAuth session"},
+		{name: "basic route forbidden in an oauth session", status: http.StatusForbidden, bearer: true, how: fetchOptions{op: "op", basic: true}, wantText: "read_registry"},
+		{name: "basic route refusing a personal access token", status: http.StatusUnauthorized, how: fetchOptions{op: "op", basic: true}, wantText: "read_registry"},
+		{name: "another route in an oauth session", status: http.StatusUnauthorized, bearer: true, how: fetchOptions{op: "op"}, wantText: "read_registry"},
 		{name: "permission refusal", status: http.StatusForbidden, how: fetchOptions{op: "op"}, wantText: "read_registry"},
 		{name: "not found", status: http.StatusNotFound, how: fetchOptions{op: "op", notFound: "verify the coordinates"}, wantText: "verify the coordinates"},
 	}
@@ -107,6 +112,52 @@ func TestFetch_Refusals_CarryTheirHint(t *testing.T) {
 			_, _, err := fetch(t.Context(), client, fmt.Sprintf(rubygemPath, "1", "x.gem"), tt.how)
 			if err == nil || !strings.Contains(err.Error(), tt.wantText) {
 				t.Fatalf("fetch() error = %v, want one naming %q", err, tt.wantText)
+			}
+		})
+	}
+}
+
+// TestFetch_BodyAtTheCeiling_IsReturnedWhole holds the ceiling to its own
+// size: a file of exactly that many bytes is returned, every byte of it.
+func TestFetch_BodyAtTheCeiling_IsReturnedWhole(t *testing.T) {
+	client, _ := newRegistry(t, http.StatusOK, strings.Repeat("x", toolutil.MaxDownloadBytes), nil)
+	data, _, err := fetch(t.Context(), client, fmt.Sprintf(rubygemPath, "1", "x.gem"), fetchOptions{op: "op"})
+	if err != nil || len(data) != toolutil.MaxDownloadBytes {
+		t.Fatalf("fetch() = %d bytes, %v, want the %d GitLab answered", len(data), err, toolutil.MaxDownloadBytes)
+	}
+}
+
+// TestRequests_NotBuilt_EndTheAction holds each of the three shapes a
+// registry is read in, a file, a document and a ping, to a request that could
+// not be built: the call ends in that failure under its own operation, having
+// asked for that one request.
+func TestRequests_NotBuilt_EndTheAction(t *testing.T) {
+	tests := []struct {
+		name     string
+		call     func(context.Context, *gitlab.Client) error
+		wantOp   string
+		wantPath string
+	}{
+		{name: "download", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := MavenFileDownload(ctx, c, MavenFileInput{ProjectID: "1", Path: "a/b/1.0", FileName: "b.jar"})
+			return err
+		}, wantOp: opMaven, wantPath: "/api/v4/projects/1/packages/maven/a/b/1.0/b.jar"},
+		{name: "document", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := NugetIndex(ctx, c, NugetProjectInput{ProjectID: "12"})
+			return err
+		}, wantOp: opNugetIndex, wantPath: "/api/v4/projects/12/packages/nuget/index"},
+		{name: "ping", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ConanPingInstance(ctx, c, ConanPingInstanceInput{})
+			return err
+		}, wantOp: opConanPing, wantPath: "/api/v4/packages/conan/v1/ping"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, http.MethodGet, tt.wantPath)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.wantOp+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.wantOp)
 			}
 		})
 	}
@@ -144,32 +195,42 @@ func TestFetch_CarriesTheCallersContext(t *testing.T) {
 	})
 }
 
-// TestOwnerBasicAuth_RefusedOwnerRead_StopsBeforeTheDownload holds a
-// download whose owner read GitLab refuses to that refusal, with no request
-// to the registry.
+// TestOwnerBasicAuth_RefusedOwnerRead_StopsBeforeTheDownload holds every
+// download that names the token's owner, those whose request downloadCases
+// authenticates as that owner, to the refusal of the read that names it, with
+// no request to the registry.
 func TestOwnerBasicAuth_RefusedOwnerRead_StopsBeforeTheDownload(t *testing.T) {
-	var registryHits int
-	var mu sync.Mutex
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.URL.Path == "/api/v4/user" {
-			testutil.RespondJSON(w, http.StatusUnauthorized, `{"message":"401 Unauthorized"}`)
-			return
-		}
-		mu.Lock()
-		registryHits++
-		mu.Unlock()
-		w.WriteHeader(http.StatusOK)
-	}))
-	_, err := DebianFileDownload(t.Context(), client, DebianFileInput{
-		ProjectID: "1", Distribution: "sid", Letter: "m", PackageName: "m", PackageVersion: "1.0", FileName: "m.deb",
-	})
-	if err == nil || !strings.Contains(err.Error(), opDebian) {
-		t.Fatalf("error = %v, want the owner read's refusal under %s", err, opDebian)
+	operations := map[string]string{
+		"nuget package": opNuget, "rpm file": opRpm, "debian project": opDebian, "debian group": opDebian,
+		"terraform latest": opTerraform, "terraform version": opTerraform,
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	if registryHits != 0 {
-		t.Errorf("sent %d registry requests after the owner read failed", registryHits)
+	reached := 0
+	for _, tt := range downloadCases() {
+		if tt.want.auth != "basic:"+ownerUsername {
+			continue
+		}
+		reached++
+		t.Run(tt.name, func(t *testing.T) {
+			var registryHits atomic.Int64
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				if req.URL.Path == "/api/v4/user" {
+					testutil.RespondJSON(w, http.StatusUnauthorized, `{"message":"401 Unauthorized"}`)
+					return
+				}
+				registryHits.Add(1)
+				w.WriteHeader(http.StatusOK)
+			}))
+			_, err := tt.call(t.Context(), client)
+			if !toolutil.IsHTTPStatus(err, http.StatusUnauthorized) || !strings.HasPrefix(err.Error(), operations[tt.name]+":") {
+				t.Errorf("error = %v, want the owner read's 401 under %q", err, operations[tt.name])
+			}
+			if hits := registryHits.Load(); hits != 0 {
+				t.Errorf("sent %d registry requests after the owner read failed", hits)
+			}
+		})
+	}
+	if reached != len(operations) {
+		t.Errorf("%d downloads read the token's owner, want the %d named here", reached, len(operations))
 	}
 }
 
