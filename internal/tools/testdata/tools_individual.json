@@ -333028,6 +333028,14 @@
           ],
           "type": "object"
         },
+        "more_issue_links": {
+          "description": "Whether the finding has more linked issues than the 100 GitLab answers",
+          "type": "boolean"
+        },
+        "more_severity_overrides": {
+          "description": "Whether the finding has more severity changes than the 100 GitLab answers",
+          "type": "boolean"
+        },
         "next_steps": {
           "items": {
             "type": "string"
@@ -333834,6 +333842,14 @@
             "state"
           ],
           "type": "object"
+        },
+        "more_issue_links": {
+          "description": "Whether the finding has more linked issues than the 100 GitLab answers",
+          "type": "boolean"
+        },
+        "more_severity_overrides": {
+          "description": "Whether the finding has more severity changes than the 100 GitLab answers",
+          "type": "boolean"
         },
         "next_steps": {
           "items": {
@@ -334861,6 +334877,14 @@
           ],
           "type": "object"
         },
+        "more_issue_links": {
+          "description": "Whether the finding has more linked issues than the 100 GitLab answers",
+          "type": "boolean"
+        },
+        "more_severity_overrides": {
+          "description": "Whether the finding has more severity changes than the 100 GitLab answers",
+          "type": "boolean"
+        },
         "next_steps": {
           "items": {
             "type": "string"
@@ -335572,6 +335596,14 @@
           ],
           "type": "object"
         },
+        "more_issue_links": {
+          "description": "Whether the finding has more linked issues than the 100 GitLab answers",
+          "type": "boolean"
+        },
+        "more_severity_overrides": {
+          "description": "Whether the finding has more severity changes than the 100 GitLab answers",
+          "type": "boolean"
+        },
         "next_steps": {
           "items": {
             "type": "string"
@@ -336269,6 +336301,14 @@
           ],
           "type": "object"
         },
+        "more_issue_links": {
+          "description": "Whether the finding has more linked issues than the 100 GitLab answers",
+          "type": "boolean"
+        },
+        "more_severity_overrides": {
+          "description": "Whether the finding has more severity changes than the 100 GitLab answers",
+          "type": "boolean"
+        },
         "next_steps": {
           "items": {
             "type": "string"
@@ -336965,6 +337005,14 @@
             "state"
           ],
           "type": "object"
+        },
+        "more_issue_links": {
+          "description": "Whether the finding has more linked issues than the 100 GitLab answers",
+          "type": "boolean"
+        },
+        "more_severity_overrides": {
+          "description": "Whether the finding has more severity changes than the 100 GitLab answers",
+          "type": "boolean"
         },
         "next_steps": {
           "items": {

@@ -30,8 +30,8 @@
     },
     "ultimate": {
       "visible_tools": 1682,
-      "tool_schema_tokens": 1120539,
-      "reduction_factor_vs_dynamic": 614
+      "tool_schema_tokens": 1120851,
+      "reduction_factor_vs_dynamic": 615
     }
   }
 }
