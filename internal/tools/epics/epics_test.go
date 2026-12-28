@@ -441,9 +441,8 @@ func TestCreate_MissingFullPath(t *testing.T) {
 	}
 }
 
-// TestCreate_APIError verifies that Create returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
+// TestCreate_APIError verifies that a refused creation names the roles GitLab
+// lets create an epic, the Planner one among them, and the license.
 func TestCreate_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
@@ -451,6 +450,10 @@ func TestCreate_APIError(t *testing.T) {
 	_, err := Create(context.Background(), client, CreateInput{FullPath: testFullPath, Title: "Epic"})
 	if err == nil {
 		t.Fatal(errExpectedNil)
+	}
+	const want = "requires the Planner role, or Reporter or higher, in the group; epics require GitLab Premium or Ultimate"
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want %q in it", err, want)
 	}
 }
 

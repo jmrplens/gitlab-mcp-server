@@ -1435,7 +1435,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		// such a token and is answered null after it exists.
 		return Output{}, toolutil.UnconfirmedWrite(client, resp, "epicCreate", "epic", err,
 			toolutil.WrapErrWithStatusHint("epicCreate", err, http.StatusForbidden,
-				"creating epics requires Reporter role or higher; epics require GitLab Premium or Ultimate"))
+				"creating an epic requires the Planner role, or Reporter or higher, in the group; epics require GitLab Premium or Ultimate"))
 	}
 	return toOutput(wi), nil
 }
