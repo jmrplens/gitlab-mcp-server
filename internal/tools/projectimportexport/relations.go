@@ -74,7 +74,8 @@ func projectSegment(op string, id toolutil.StringOrInt) (pathSegment, error) {
 }
 
 // sendJSON sends a request built from path and body under the caller's
-// context and decodes the answer into out, which may be nil.
+// context and decodes the answer into out, which may be nil, or copies it
+// there when out is a buffer.
 func sendJSON(ctx context.Context, client *gitlabclient.Client, method, path string, body, out any) error {
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
@@ -294,23 +295,17 @@ func RelationsExportDownload(ctx context.Context, client *gitlabclient.Client, i
 		Batched     *bool  `url:"batched,omitempty"`
 		BatchNumber *int64 `url:"batch_number,omitempty"`
 	}{Relation: input.Relation, Batched: input.Batched, BatchNumber: input.BatchNumber}
+	// The ceiling is the request's own, so an archive over it fails while
+	// client-go copies it, and what the buffer holds is always whole.
 	limited := gitlabclient.WithResponseLimit(ctx, toolutil.MaxDownloadBytes)
-	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(relationsExportDownloadPath, project), query, []gl.RequestOptionFunc{gl.WithContext(limited)})
-	if err != nil {
-		return ExportDownloadOutput{}, toolutil.WrapErr(op, err)
-	}
 	var body bytes.Buffer
-	if _, err = client.GL().Do(req, &body); err != nil {
+	if err = sendJSON(limited, client, http.MethodGet, fmt.Sprintf(relationsExportDownloadPath, project), query, &body); err != nil {
 		if toolutil.IsDownloadTooLarge(err) {
 			return ExportDownloadOutput{}, toolutil.WrapErrWithHint(op, err, hintRelationsTooLarge)
 		}
 		return ExportDownloadOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintRelationsDownload)
 	}
-	data, err := toolutil.ReadDownload(op, &body, hintRelationsTooLarge)
-	if err != nil {
-		return ExportDownloadOutput{}, err
-	}
-	return ExportDownloadOutput{ContentBase64: base64.StdEncoding.EncodeToString(data), SizeBytes: len(data)}, nil
+	return ExportDownloadOutput{ContentBase64: base64.StdEncoding.EncodeToString(body.Bytes()), SizeBytes: body.Len()}, nil
 }
 
 // RelationImportInput is one relation of an export archive to import into
