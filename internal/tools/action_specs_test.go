@@ -2247,6 +2247,8 @@ var sentWhenLeftOut = map[string]string{
 	"admin.terraform_state_lock.path":                                               reasonTerraformLock,
 	"admin.terraform_state_lock.version":                                            reasonTerraformLock,
 	"admin.terraform_state_lock.who":                                                reasonTerraformLock,
+	"audit_event.stream_create_group.headers.active":                                reasonStreamHeaderActive,
+	"audit_event.stream_create_instance.headers.active":                             reasonStreamHeaderActive,
 	"ci_catalog.publish.metadata":                                                   "lib/api/ci/catalog.rb requires the key, and an empty one has GitLab read the components from the repository, as the input says",
 	"compliance.requirement_update.description":                                     reasonRequirementParams,
 	"compliance.requirement_update.name":                                            reasonRequirementParams,
@@ -2286,6 +2288,7 @@ const (
 	reasonBulkItems          = "groups and projects share the mutation's one items list: what is there with one left out is the other's"
 	reasonRequirementParams  = "the mutation requires the params argument (ee/app/graphql/mutations/compliance_management/compliance_framework/compliance_requirements/update.rb), and {} is an update that changes the controls alone"
 	reasonScanProfileTargets = "client-go writes both lists on every call, and [] is each argument's own default (ee/app/graphql/mutations/security/scan_profiles/attach.rb)"
+	reasonStreamHeaderActive = "GitLab's schema calls true the default and stores what it is sent, and the streamer sends only a header stored as active (ee/app/models/concerns/audit_events/externally_streamable.rb), so the documented true is sent"
 	reasonSnippetVisibility  = "the documented default of the server is private, so that a snippet is never wider than its caller said"
 
 	reasonNoOrganization   = "no organization has the ID 0: lib/api/topics.rb would look it up and answer 404"
@@ -2383,6 +2386,23 @@ var presenceBeside = map[string]map[string]any{
 	"*.or_custom_field":  {"or_custom_field": presenceCustomField},
 	// A to-do is named to mark it as done, never to add one.
 	"*.current_user_todos.todo_id": {"current_user_todos": map[string]any{"action": "MARK_AS_DONE", "todo_id": 7}},
+	// The settings of a streaming destination are those of its category, and
+	// the handler refuses one of another category and a category without the
+	// ones it needs.
+	"audit_event.stream_create_group.access_key_id":        presenceStreamAWS,
+	"audit_event.stream_create_group.aws_region":           presenceStreamAWS,
+	"audit_event.stream_create_group.bucket_name":          presenceStreamAWS,
+	"audit_event.stream_create_group.client_email":         presenceStreamGCP,
+	"audit_event.stream_create_group.google_project_id":    presenceStreamGCP,
+	"audit_event.stream_create_group.headers":              presenceStreamHeaders,
+	"audit_event.stream_create_group.log_id":               presenceStreamGCP,
+	"audit_event.stream_create_instance.access_key_id":     presenceStreamAWS,
+	"audit_event.stream_create_instance.aws_region":        presenceStreamAWS,
+	"audit_event.stream_create_instance.bucket_name":       presenceStreamAWS,
+	"audit_event.stream_create_instance.client_email":      presenceStreamGCP,
+	"audit_event.stream_create_instance.google_project_id": presenceStreamGCP,
+	"audit_event.stream_create_instance.headers":           presenceStreamHeaders,
+	"audit_event.stream_create_instance.log_id":            presenceStreamGCP,
 	// GitLab reads the role in the scope of the caller's own namespaces alone,
 	// and the handler refuses it in any other.
 	"ci_catalog.list.min_access_level": {"scope": "NAMESPACES"},
@@ -2426,6 +2446,18 @@ var presenceExternalControl = map[string]any{
 // presenceCustomField is one filter on a custom field, as every one of the
 // list's three takes it.
 var presenceCustomField = []any{map[string]any{"custom_field_id": 7, "selected_option_ids": []any{7}}}
+
+// The params of a streaming destination of each category that has settings of
+// its own beside an address, and a custom header of one that has an address.
+var (
+	presenceStreamAWS = map[string]any{
+		"category": "aws", "secret_token": "x", "access_key_id": strings.Repeat("A", 16), "bucket_name": "x", "aws_region": "x", "url": nil,
+	}
+	presenceStreamGCP = map[string]any{
+		"category": "gcp", "secret_token": "x", "google_project_id": "acme-project", "client_email": "x", "log_id": "x", "url": nil,
+	}
+	presenceStreamHeaders = map[string]any{"headers": []any{map[string]any{"name": "X-Audit", "value": "x"}}}
+)
 
 // TestEveryAction_AnInputLeftOutIsNotSentAndAZeroIsNotLost holds every action
 // of the Ultimate catalog, GitLab.com's own included, to telling an optional

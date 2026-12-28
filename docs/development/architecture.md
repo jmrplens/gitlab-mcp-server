@@ -472,8 +472,8 @@ namespace, a credential replaced or revoked, push rules weakened, an object
 consumed with no way back (an issue moved, a label promoted, a project or a
 group archived, a schedule's ownership taken, every to-do marked done), a
 merge request merged, a delivery to a host the call names (a webhook, an
-integration, an external status check, an external compliance control, a push
-mirror, an export uploaded),
+integration, an external status check, an external compliance control, an
+audit event streaming destination, a push mirror, an export uploaded),
 access to an account or a repository handed over (a deploy key, an SSH key,
 a certificate authority, an email address), a stored value overwritten (a
 CI/CD variable), existing content overwritten on request (an import with
@@ -523,7 +523,9 @@ question, the question as an `i18n.Message` and what to say after a no, and
 The same file holds the guards the arguments alone decide (a variable's value
 replaced, an import that overwrites, a commit with force, an export uploaded
 to a URL), `internal/toolutil/hook_guard.go` the rule the three kinds of
-webhook share, with one read in each domain package's `hook_guard.go`, and
+webhook share, with one read in each domain package's `hook_guard.go`,
+`internal/tools/auditevents/streaming_guard.go` the same rule for the
+destinations of audit event streaming, and
 `internal/tools/users/modify_guard.go` and
 `confirmStatusCheckDelivery` in `internal/tools/externalstatuschecks` the two
 that belong to one action. A guard that reads GitLab to decide asks when the

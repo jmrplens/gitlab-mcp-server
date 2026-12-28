@@ -311,7 +311,21 @@ var graphqlDecisions = map[string]decision{
 	"orbit.ExcludeGroup":       {Decision: decisionKeep, Reason: orbitMutationsGraphQLOnly},
 	"orbit.UnexcludeGroup":     {Decision: decisionKeep, Reason: orbitMutationsGraphQLOnly},
 	"orbit.UpdateSettings":     {Decision: decisionKeep, Reason: orbitMutationsGraphQLOnly},
+	// KEEP: client-go's AuditEvents service reads audit events over REST and has
+	// no method for where they are streamed.
+	"auditevents.groupStreamPage":      {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.instanceStreamPage":   {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamCreateGroup":    {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamCreateInstance": {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamUpdateGroup":    {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamUpdateInstance": {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamDeleteGroup":    {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
+	"auditevents.StreamDeleteInstance": {Decision: decisionKeep, Reason: auditStreamsGraphQLOnly},
 }
+
+// auditStreamsGraphQLOnly is the shared reason behind the audit event
+// streaming operations, which GitLab serves through GraphQL alone.
+const auditStreamsGraphQLOnly = "GitLab serves the audit event streaming destinations of a group and of the instance through GraphQL alone, with no REST route, and client-go's AuditEvents service, whose six methods list and read audit events, has none for them; it retires when client-go wraps them"
 
 // orbitMutationsGraphQLOnly is the shared reason behind the Orbit mutations,
 // which GitLab serves through GraphQL alone.

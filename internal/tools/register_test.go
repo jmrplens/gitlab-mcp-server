@@ -358,6 +358,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
+		// 1669 = 1661 + the eight audit event streaming actions
+		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1661 = 1652 + the actions of the compliance reports
 		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1652 = 1645 + the actions of the compliance requirements
@@ -442,7 +444,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1661
+		const expectedTools = 1669
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -1922,7 +1924,7 @@ func namesADelivery(id, action string) bool {
 	if _, compliance := complianceDeliveryActions()[id]; compliance || id == "project.export_schedule" {
 		return true
 	}
-	words := []string{"hook_add", "hook_edit", "hook_set_", "integration_set", "mirror_add"}
+	words := []string{"hook_add", "hook_edit", "hook_set_", "integration_set", "mirror_add", "stream_create_", "stream_update_"}
 	return slices.ContainsFunc(words, func(word string) bool { return strings.Contains(action, word) })
 }
 
@@ -1941,6 +1943,9 @@ func effectClasses() []effectClass {
 	// hook is the webhook the fake GitLab answers the hook guards' read with:
 	// an address, one URL variable and one custom header.
 	const hook = `{"id":7,"url":"https://old.example/hook","url_variables":[{"key":"token"}],"custom_headers":[{"key":"Authorization"}]}`
+	// streamWrites is why an update of a streaming destination that hands
+	// nothing over is not sent here.
+	const streamWrites = "the action writes through GraphQL, whose answers this fake GitLab does not give; the tests of its own package send the new name and the pause that go out unasked"
 	commit := func(extra map[string]any) map[string]any {
 		call := map[string]any{
 			"project_id": "42", "branch": "main", "commit_message": "change",
@@ -2019,7 +2024,8 @@ func effectClasses() []effectClass {
 				`|^PUT /(projects|groups)/:id/integrations/` +
 				`|^(POST|PUT) /projects/:id/external_status_checks(/:check_id)?$` +
 				`|^POST /projects/:id/remote_mirrors$|^POST /projects/:id/export$` +
-				`|^MUTATION (create|update)ComplianceRequirement(sControl)?$`),
+				`|^MUTATION (create|update)ComplianceRequirement(sControl)?$` +
+				`|^MUTATION (group|instance)AuditEventStreamingDestinations(Create|Update)$`),
 			// Adding a destination is destructive, except in the compliance
 			// writes, where only an external control names one. Changing one
 			// is guarded:
@@ -2076,6 +2082,18 @@ func effectClasses() []effectClass {
 				"external_status_check.update_project": {
 					call:     map[string]any{"project_id": "42", "check_id": 3, "external_url": "https://new.example/check"},
 					harmless: map[string]any{"project_id": "42", "check_id": 3, "name": "renamed"},
+				},
+				"audit_event.stream_update_group": {
+					current: `{"data":{"group":{"externalAuditEventStreamingDestinations":{"nodes":[` +
+						`{"id":"gid://gitlab/AuditEvents::Group::ExternalStreamingDestination/7","category":"http","config":{"url":"https://old.example/audit"}}],"pageInfo":{}}}}}`,
+					call:              map[string]any{"group_path": "my-group", "destination_id": 7, "url": "https://new.example/audit"},
+					harmlessElsewhere: streamWrites,
+				},
+				"audit_event.stream_update_instance": {
+					current: `{"data":{"auditEventsInstanceStreamingDestinations":{"nodes":[` +
+						`{"id":"gid://gitlab/AuditEvents::Instance::ExternalStreamingDestination/7","category":"http","config":{"url":"https://old.example/audit"}}],"pageInfo":{}}}}`,
+					call:              map[string]any{"destination_id": 7, "url": "https://new.example/audit"},
+					harmlessElsewhere: streamWrites,
 				},
 				"project.export_schedule": {
 					call:     map[string]any{"project_id": "42", "upload": map[string]any{"url": "https://files.example/put?signature=secret"}},
@@ -2866,6 +2884,7 @@ func TestDestructiveRoutes_ClassifiedByEffect_SayThatTheyAsk(t *testing.T) {
 		"project.hook_add", "group.hook_add", "admin.system_hook_add",
 		"project.integration_set", "project.integration_set_jira", "project.integration_set_group", "project.integration_set_group_datadog",
 		"external_status_check.create_project",
+		"audit_event.stream_create_group", "audit_event.stream_create_instance",
 		"access.deploy_key_add", "access.deploy_key_enable",
 		"user.add_ssh_key", "user.add_ssh_key_for_user", "group.ssh_cert_create",
 		"user.add_email", "user.add_email_for_user",

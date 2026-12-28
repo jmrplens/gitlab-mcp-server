@@ -865,6 +865,69 @@
         "notes": "A plural under a destructive verb gains no list preference, so the destructive action it names stays first."
     },
     {
+        "category": "audit_events_listed",
+        "query": "list audit events",
+        "want_top": "audit_event.list_group",
+        "enterprise": true,
+        "notes": "The lists of audit events stay ahead of the streaming actions and the event types, which spell the same words."
+    },
+    {
+        "category": "audit_events_filtered",
+        "query": "filter audit events",
+        "want_top": "audit_event.list_group",
+        "enterprise": true,
+        "notes": "Filtering is what the lists do, although a streaming destination has filters too."
+    },
+    {
+        "category": "audit_stream_viewed",
+        "query": "view audit event streaming destination",
+        "want_top": "audit_event.stream_list_group",
+        "enterprise": true,
+        "notes": "The actions that change a destination spell destination in a required parameter, and a query that reads one still leads to the list."
+    },
+    {
+        "category": "audit_events_shown",
+        "query": "show audit events",
+        "want_top": "audit_event.list_group",
+        "enterprise": true,
+        "notes": "Shown in the plural, audit events are listed, not read one by one."
+    },
+    {
+        "category": "audit_events_by_author",
+        "query": "list audit events by author",
+        "want_top": "audit_event.list_group",
+        "enterprise": true,
+        "notes": "A query for the events themselves names no stream and no destination, so the streaming actions stay out."
+    },
+    {
+        "category": "audit_events_by_category",
+        "query": "find audit events by category",
+        "want_top": "audit_event.list_group",
+        "enterprise": true,
+        "notes": "A streaming destination has a category, and the query does not name a destination."
+    },
+    {
+        "category": "audit_events_of_a_project",
+        "query": "view audit events of a project",
+        "want_top": "audit_event.get_project",
+        "enterprise": true,
+        "notes": "The events of a project are read, and only a group or the instance streams them."
+    },
+    {
+        "category": "events_alone",
+        "query": "events",
+        "want_top": "user.contribution_events",
+        "enterprise": true,
+        "notes": "Events with nothing named are a user's, so no action of the audit trail carries the plural as a tag."
+    },
+    {
+        "category": "events_shown",
+        "query": "show events",
+        "want_top": "user.contribution_events",
+        "enterprise": true,
+        "notes": "A verb of reading changes nothing in what a query for events alone asks for."
+    },
+    {
         "category": "plural_merge_requests_verbless",
         "query": "merge requests",
         "want_top": "merge_request.list",

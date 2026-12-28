@@ -474,18 +474,18 @@ Los catálogos Premium y Ultimate habilitan {stats.meta.self_managed_enterprise 
 
 Las diez meta-herramientas de Premium, que Ultimate conserva, con las acciones que sirve una instancia autoalojada en cada tier:
 
-| Meta-herramienta          | Premium | Ultimate | Cubre                                                                                                                                     | Scope del token |
-| ------------------------- | ------: | -------: | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `gitlab_audit_event`      |       6 |        6 | Eventos de auditoría de instancia, grupo o proyecto                                                                                       | Cualquiera      |
-| `gitlab_compliance`       |       7 |       25 | Los frameworks de cumplimiento de un grupo y los proyectos que los llevan (GraphQL)                                                       | Cualquiera      |
-| `gitlab_duo`              |      18 |       18 | GitLab Duo: flujos de la Duo Agent Platform, Duo Chat, Code Suggestions, el asistente de comandos Git y las sesiones de un agente externo | Cualquiera      |
-| `gitlab_enterprise_user`  |       5 |        5 | Usuarios enterprise de un grupo, su actualización y la desactivación de su 2FA                                                            | `admin_mode`    |
-| `gitlab_geo`              |       9 |        9 | Sitios Geo, su estado y su reparación, y el proxy GraphQL a otro sitio                                                                    | `admin_mode`    |
-| `gitlab_group_scim`       |       4 |        4 | Las identidades SCIM de un grupo                                                                                                          | Cualquiera      |
-| `gitlab_merge_train`      |       4 |        4 | Merge trains de un proyecto o de una rama destino                                                                                         | Cualquiera      |
-| `gitlab_orbit`            |       3 |        3 | Orbit, el Knowledge Graph de GitLab: la prueba de la instancia y los grupos excluidos de su indexación                                    | Cualquiera      |
-| `gitlab_project_alias`    |       4 |        4 | Alias de proyecto                                                                                                                         | `admin_mode`    |
-| `gitlab_virtual_registry` |      61 |       61 | Los registros virtuales de contenedores, Maven y npm de un grupo de nivel superior, sus upstreams y cachés, y la política de limpieza     | Cualquiera      |
+| Meta-herramienta          | Premium | Ultimate | Cubre                                                                                                                                                         | Scope del token |
+| ------------------------- | ------: | -------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `gitlab_audit_event`      |       6 |       14 | Eventos de auditoría de instancia, grupo o proyecto; desde Ultimate, los destinos a los que se envían los de la instancia o los de un grupo de nivel superior | Cualquiera      |
+| `gitlab_compliance`       |       7 |       25 | Los frameworks de cumplimiento de un grupo y los proyectos que los llevan (GraphQL)                                                                           | Cualquiera      |
+| `gitlab_duo`              |      18 |       18 | GitLab Duo: flujos de la Duo Agent Platform, Duo Chat, Code Suggestions, el asistente de comandos Git y las sesiones de un agente externo                     | Cualquiera      |
+| `gitlab_enterprise_user`  |       5 |        5 | Usuarios enterprise de un grupo, su actualización y la desactivación de su 2FA                                                                                | `admin_mode`    |
+| `gitlab_geo`              |       9 |        9 | Sitios Geo, su estado y su reparación, y el proxy GraphQL a otro sitio                                                                                        | `admin_mode`    |
+| `gitlab_group_scim`       |       4 |        4 | Las identidades SCIM de un grupo                                                                                                                              | Cualquiera      |
+| `gitlab_merge_train`      |       4 |        4 | Merge trains de un proyecto o de una rama destino                                                                                                             | Cualquiera      |
+| `gitlab_orbit`            |       3 |        3 | Orbit, el Knowledge Graph de GitLab: la prueba de la instancia y los grupos excluidos de su indexación                                                        | Cualquiera      |
+| `gitlab_project_alias`    |       4 |        4 | Alias de proyecto                                                                                                                                             | `admin_mode`    |
+| `gitlab_virtual_registry` |      61 |       61 | Los registros virtuales de contenedores, Maven y npm de un grupo de nivel superior, sus upstreams y cachés, y la política de limpieza                         | Cualquiera      |
 
 Ultimate añade dieciocho acciones a `gitlab_compliance`, hasta veinticinco: listar las plantillas de framework de GitLab y crear un framework a partir de una, los requisitos de un framework, los controles que los comprueban y la biblioteca de la que salen esos controles, y lo que GitLab informa de ellos: el estado de cada proyecto, las infracciones y el resumen de un grupo.
 

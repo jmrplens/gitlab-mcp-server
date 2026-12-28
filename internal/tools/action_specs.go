@@ -285,9 +285,10 @@ func buildAttestationActionSpecs(client *gitlabclient.Client) []ActionSpecGroup 
 }
 
 // buildAuditEventActionSpecs contributes the gitlab_audit_event
-// Enterprise catalog group.
+// Enterprise catalog group. The package tags each action itself: the audit
+// trail is Premium and its streaming is Ultimate.
 func buildAuditEventActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
-	return actionSpecGroup("gitlab_audit_event", editionTaggedSpecs(auditevents.ActionSpecs(client), editionPremium))
+	return actionSpecGroup("gitlab_audit_event", auditevents.ActionSpecs(client))
 }
 
 // buildBranchActionSpecs contributes the gitlab_branch catalog group by

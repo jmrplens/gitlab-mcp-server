@@ -139,27 +139,31 @@
 			"category": "security",
 			"title": { "en": "Audit events", "es": "Eventos de auditoría" },
 			"description": {
-				"en": "List and read GitLab audit events at instance, group and project level.",
-				"es": "Lista y lee los eventos de auditoría de GitLab a nivel de instancia, de grupo y de proyecto."
+				"en": "List and read GitLab audit events at instance, group and project level, and manage where they are streamed.",
+				"es": "Lista y lee los eventos de auditoría de GitLab a nivel de instancia, de grupo y de proyecto, y gestiona a dónde se transmiten."
 			},
 			"overview": {
 				"en": [
-					"Audit events are GitLab's record of who changed what, kept for compliance. These actions list them and read one, at each of the three levels GitLab keeps them: the instance, a group and a project. The instance level needs an administrator."
+					"Audit events are GitLab's record of who changed what, kept for compliance. These actions list them and read one, at each of the three levels GitLab keeps them: the instance, a group and a project. The instance level needs an administrator.",
+					"The `stream_*` actions manage audit event streaming, which needs GitLab Ultimate: the destinations GitLab sends every audit event of a top-level group or of the whole instance to as it happens. A destination is an HTTP receiver, an Amazon S3 bucket or a Google Cloud log. Adding one asks for confirmation, and so does an update that sends the events somewhere else or replaces a secret. These actions never show a secret or the value of a custom header: the one exception is the token GitLab generates for a new HTTP destination, which only the call that creates it answers. GitLab itself keeps the header values elsewhere: when an update changes the settings or the headers, it writes the old and the new ones to its audit events, so whoever can read those events can read those values."
 				],
 				"es": [
-					"Los eventos de auditoría son el registro de GitLab de quién cambió qué, guardado por cumplimiento. Estas acciones los listan y leen uno, en cada uno de los tres niveles en los que GitLab los guarda: la instancia, un grupo y un proyecto. El nivel de instancia necesita un administrador."
+					"Los eventos de auditoría son el registro de GitLab de quién cambió qué, guardado por cumplimiento. Estas acciones los listan y leen uno, en cada uno de los tres niveles en los que GitLab los guarda: la instancia, un grupo y un proyecto. El nivel de instancia necesita un administrador.",
+					"Las acciones `stream_*` gestionan la transmisión de eventos de auditoría, que necesita GitLab Ultimate: los destinos a los que GitLab envía cada evento de auditoría de un grupo de nivel superior o de toda la instancia en cuanto ocurre. Un destino es un receptor HTTP, un bucket de Amazon S3 o un registro de Google Cloud. Añadir uno pide confirmación, y también una actualización que envía los eventos a otro sitio o sustituye un secreto. Estas acciones nunca muestran un secreto ni el valor de una cabecera personalizada: la única excepción es el token que GitLab genera para un destino HTTP nuevo, que solo devuelve la llamada que lo crea. GitLab sí guarda los valores de las cabeceras en otro sitio: cuando una actualización cambia la configuración o las cabeceras, escribe las anteriores y las nuevas en sus eventos de auditoría, así que quien pueda leer esos eventos puede leer esos valores."
 				]
 			},
 			"questions": {
 				"en": [
 					"Show last week's audit events for group platform",
 					"Who changed the settings of project 42 yesterday?",
-					"List instance audit events since 2026-09-01"
+					"List instance audit events since 2026-09-01",
+					"Where does group platform stream its audit events?"
 				],
 				"es": [
 					"Muestra los eventos de auditoría de la semana pasada del grupo platform",
 					"¿Quién cambió ayer los ajustes del proyecto 42?",
-					"Lista los eventos de auditoría de la instancia desde el 2026-09-01"
+					"Lista los eventos de auditoría de la instancia desde el 2026-09-01",
+					"¿A dónde transmite sus eventos de auditoría el grupo platform?"
 				]
 			}
 		},

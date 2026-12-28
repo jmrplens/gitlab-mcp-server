@@ -20,6 +20,8 @@ The tier affects tool registration (input/output schemas and tool lists) through
 
 and `gitlab_orbit`, whose actions depend on the instance class (Premium, contributed by `buildOrbitActionSpecs`): on GitLab.com its eighteen `GitLabDotComOnly` actions, and on a self-managed instance the three `SelfManagedOnly` administrator writes GitLab serves only there, `instance_start_trial`, `exclude_group` and `unexclude_group` (issue 2083). An action marked `SelfManagedOnly` is withheld from GitLab.com whatever its tier, as one marked `GitLabDotComOnly` is from a self-managed instance; `forInstanceClass` in `internal/tools/action_catalog.go` applies both. Premium is the minimum on both classes because GitLab lists `orbit` among its Premium features (`License.feature_available?(:orbit)`, read from `PREMIUM_FEATURES` in `GitlabSubscriptions::Features`), although its documentation labels self-managed Orbit Ultimate. GitLab also counts an instance holding the `orbit_promo` add-on as eligible for the two exclusions whatever its license, and a self-managed instance that holds the add-on and resolves to Free is not served them.
 
+`gitlab_audit_event` holds two tiers: its audit event reads are Premium, and the `stream_*` actions that manage where the events are streamed are Ultimate, each by the `Edition` its spec sets in `internal/tools/auditevents`.
+
 Plus paid actions that join 7 base meta-tools; each action listed is served from the tier named, and the rest of its group is Free:
 
 - `gitlab_project` → approval_config_*, approval_rule_*, push_rule_*, pull_mirror_*, start_mirroring, target_branch_rule_*, dependency_firewall_evaluate (Premium); security_settings_* (Ultimate). The push mirror routes, mirror_*, are Free
