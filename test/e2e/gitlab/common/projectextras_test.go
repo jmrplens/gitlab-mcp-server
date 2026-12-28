@@ -25,9 +25,29 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
+// assertSkippedGroupsAreLeftOut lists the groups a project belongs to and is
+// shared with, which are owner and invited, and holds skip_groups to leaving
+// out every group it names and not the last one alone.
+func assertSkippedGroupsAreLeftOut(e *harness.Env, s *harness.Session, project fixture.Project, owner, invited fixture.Group) {
+	e.T.Helper()
+	params := map[string]any{"project_id": project.IDParam(), "with_shared": true}
+	all := projectGroupIDs(harness.Do[projects.ListProjectGroupsOutput](s, actionProjectListGroups, params).Groups)
+	if !containsID(all, owner.ID) || !containsID(all, invited.ID) {
+		e.T.Errorf("the project's groups %v do not hold its own %d and the invited %d", all, owner.ID, invited.ID)
+	}
+	left := projectGroupIDs(harness.Do[projects.ListProjectGroupsOutput](s, actionProjectListGroups, withParams(params, map[string]any{
+		"skip_groups": []int64{owner.ID, invited.ID},
+	})).Groups)
+	if containsID(left, owner.ID) || containsID(left, invited.ID) {
+		e.T.Errorf("the project's groups without %d and %d still hold one: %v", owner.ID, invited.ID, left)
+	}
+}
+
 // TestProjectSharing_WithGroup_ListsAndRemoves shares a project of each
 // surface's own with a group of its own as a Developer, finds the group in
-// the invited listing and removes the share.
+// the invited listing, alone and among both relations, leaves it out of the
+// project's groups together with the group the project is in, and removes the
+// share.
 //
 // Replaces: TestMeta_ProjectGroupSharing
 func TestProjectSharing_WithGroup_ListsAndRemoves(t *testing.T) {
@@ -35,7 +55,8 @@ func TestProjectSharing_WithGroup_ListsAndRemoves(t *testing.T) {
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
-		project := fixture.NewProject(e, fixture.WithNamePrefix("shared"))
+		owner := fixture.NewGroup(e, fixture.WithGroupNamePrefix("inviter"))
+		project := fixture.NewProject(e, fixture.WithNamePrefix("shared"), fixture.InGroup(owner))
 		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("invitee"))
 		params := map[string]any{"project_id": project.IDParam()}
 
@@ -49,6 +70,15 @@ func TestProjectSharing_WithGroup_ListsAndRemoves(t *testing.T) {
 		if !containsID(projectGroupIDs(invited.Groups), group.ID) {
 			e.T.Errorf("the invited groups %v do not hold group %d", projectGroupIDs(invited.Groups), group.ID)
 		}
+		// Both relations reach GitLab: under a key it reads once, the second
+		// alone would, and this group is invited by the first.
+		either := harness.Do[projects.ListProjectGroupsOutput](s, actionProjectListInvitedGroups, withParams(params, map[string]any{
+			"relation": []string{"direct", "inherited"},
+		}))
+		if !containsID(projectGroupIDs(either.Groups), group.ID) {
+			e.T.Errorf("the groups invited directly or through a parent %v do not hold group %d", projectGroupIDs(either.Groups), group.ID)
+		}
+		assertSkippedGroupsAreLeftOut(e, s, project, owner, group)
 
 		harness.DoVoid(s, actionProjectDeleteSharedGroup, withParams(params, map[string]any{"group_id": group.ID}))
 		remaining := harness.Do[projects.ListProjectGroupsOutput](s, actionProjectListInvitedGroups, params)
