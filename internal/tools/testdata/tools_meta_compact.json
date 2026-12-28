@@ -40561,6 +40561,13 @@
               ],
               "type": "string"
             },
+            "repository_object_format": {
+              "enum": [
+                "sha1",
+                "sha256"
+              ],
+              "type": "string"
+            },
             "repository_storage": {
               "type": "string"
             },
@@ -40691,6 +40698,12 @@
                 "public"
               ],
               "type": "string"
+            },
+            "warn_about_potentially_unwanted_characters": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "wiki_access_level": {
               "enum": [
@@ -41093,6 +41106,13 @@
               ],
               "type": "string"
             },
+            "repository_object_format": {
+              "enum": [
+                "sha1",
+                "sha256"
+              ],
+              "type": "string"
+            },
             "repository_storage": {
               "type": "string"
             },
@@ -41226,6 +41246,12 @@
                 "public"
               ],
               "type": "string"
+            },
+            "warn_about_potentially_unwanted_characters": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "wiki_access_level": {
               "enum": [
@@ -43228,6 +43254,9 @@
             "last_activity_before": {
               "type": "string"
             },
+            "marked_for_deletion_on": {
+              "type": "string"
+            },
             "membership": {
               "type": [
                 "null",
@@ -43398,6 +43427,9 @@
               "type": "string"
             },
             "last_activity_before": {
+              "type": "string"
+            },
+            "marked_for_deletion_on": {
               "type": "string"
             },
             "membership": {
@@ -43742,6 +43774,9 @@
             "last_activity_before": {
               "type": "string"
             },
+            "marked_for_deletion_on": {
+              "type": "string"
+            },
             "membership": {
               "type": [
                 "null",
@@ -43920,6 +43955,9 @@
             "last_activity_before": {
               "type": "string"
             },
+            "marked_for_deletion_on": {
+              "type": "string"
+            },
             "membership": {
               "type": [
                 "null",
@@ -44063,6 +44101,12 @@
             },
             "search": {
               "type": "string"
+            },
+            "skip_users": {
+              "type": [
+                "null",
+                "array"
+              ]
             }
           },
           "type": "object"
@@ -45953,6 +45997,12 @@
               ],
               "type": "string"
             },
+            "ci_allow_fork_pipelines_to_run_in_parent_project": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "ci_config_path": {
               "type": [
                 "null",
@@ -46024,6 +46074,12 @@
                 "boolean"
               ]
             },
+            "ci_skip_branch_pipelines_for_mrs": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "cicd_catalog_enabled": {
               "type": [
                 "null",
@@ -46063,7 +46119,32 @@
                 "string"
               ]
             },
+            "duo_code_review_decisions_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "duo_code_review_default_level": {
+              "enum": [
+                "lite",
+                "standard"
+              ],
+              "type": "string"
+            },
+            "duo_code_review_level_allowed": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "duo_dependency_bump_breaking_changes_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "duo_remote_flows_enabled": {
               "type": [
                 "null",
                 "boolean"
@@ -46130,6 +46211,15 @@
                 "disabled",
                 "private",
                 "enabled"
+              ],
+              "type": "string"
+            },
+            "feature_flags_minimum_role": {
+              "enum": [
+                "no_one_allowed",
+                "developer",
+                "maintainer",
+                "owner"
               ],
               "type": "string"
             },
@@ -46203,6 +46293,12 @@
               ]
             },
             "max_artifacts_size": {
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "max_pipelines_per_merge_train": {
               "type": [
                 "null",
                 "integer"
@@ -46558,6 +46654,12 @@
                 "boolean"
               ]
             },
+            "spp_repository_pipeline_access": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "squash_commit_template": {
               "type": [
                 "null",
@@ -46598,6 +46700,18 @@
                 "public"
               ],
               "type": "string"
+            },
+            "warn_about_potentially_unwanted_characters": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "web_based_commit_signing_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "wiki_access_level": {
               "enum": [

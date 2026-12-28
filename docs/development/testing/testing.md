@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 27,581 |
-| Unit test functions                                   | 25,369 |
+| Total test functions                                  | 27,589 |
+| Unit test functions                                   | 25,377 |
 | E2E test functions                                    |  2,212 |
 | cmd test functions                                    |  6,636 |
 | Test files (internal/)                                |  1,063 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,648 | 53.1% |
 | `TestFunc` (no underscore)             |    959 |  3.5% |
-| `TestFunc_Scenario_Expected` (3+ part) | 11,974 | 43.4% |
+| `TestFunc_Scenario_Expected` (3+ part) | 11,982 | 43.4% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,652 |        305 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            488 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (206) |         13,593 |        741 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (206) |         13,601 |        741 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,212 |        551 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,636 |        566 | server entry point and developer command utilities                                              |
-| **Total**               |     **27,581** |  **2,180** |                                                                                                 |
+| **Total**               |     **27,589** |  **2,180** |                                                                                                 |
 
 ### Core Packages
 
@@ -100,11 +100,11 @@
 
 | Sub-package       | Tests | Coverage | Tools |
 | ----------------- | ----: | -------: | ----: |
-| projects          |   605 |    99.9% |    68 |
+| projects          |   611 |    99.9% |    68 |
 | mergerequests     |   405 |    99.3% |    37 |
 | groups            |   397 |    99.8% |    44 |
 | users             |   373 |    99.6% |    63 |
-| dynamic           |   338 |    99.9% |     2 |
+| dynamic           |   340 |    99.9% |     2 |
 | issues            |   335 |    99.3% |    27 |
 | jobs              |   243 |    99.7% |    18 |
 | search            |   203 |   100.0% |    13 |
@@ -183,7 +183,7 @@
 | dockerfiletemplates      |         24 |          3 |   100.0% |         2 |
 | dorametrics              |         28 |          3 |   100.0% |         3 |
 | duo                      |         55 |          6 |   100.0% |        18 |
-| dynamic                  |        338 |         10 |    99.9% |         2 |
+| dynamic                  |        340 |         10 |    99.9% |         2 |
 | dynamiccatalog           |         14 |          1 |   100.0% |         0 |
 | elicitationtools         |         76 |          2 |   100.0% |         4 |
 | enterpriseusers          |         49 |          3 |    99.5% |         5 |
@@ -281,7 +281,7 @@
 | projectimportexport      |         77 |          3 |    98.8% |        13 |
 | projectiterations        |         27 |          3 |   100.0% |         1 |
 | projectmirrors           |         76 |          2 |   100.0% |         7 |
-| projects                 |        605 |         17 |    99.9% |        68 |
+| projects                 |        611 |         17 |    99.9% |        68 |
 | projectserviceaccounts   |         30 |          2 |   100.0% |         9 |
 | projectstatistics        |         12 |          2 |   100.0% |         1 |
 | projectstoragemoves      |         29 |          2 |   100.0% |         6 |
@@ -339,7 +339,7 @@
 | workitems                |        176 |          9 |   100.0% |         7 |
 | workitemsavedviews       |         71 |          5 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **13,593** |    **741** |          | **1,697** |
+| **Total**                | **13,601** |    **741** |          | **1,697** |
 
 </details>
 
