@@ -156,8 +156,8 @@ type CreateInput struct {
 	SuggestionCommitMessage                   string `json:"suggestion_commit_message,omitempty" jsonschema:"Default commit message for suggestions"`
 	IssueBranchTemplate                       string `json:"issue_branch_template,omitempty" jsonschema:"Template for branch names created from issues"`
 	ApprovalsBeforeMerge                      int64  `json:"approvals_before_merge,omitempty" tier:"premium" jsonschema:"Number of approvals required before merge (deprecated: use Merge Request Approvals API)"`
-	MergeRequestTitleRegex                    string `json:"merge_request_title_regex,omitempty" jsonschema:"Regex that MR titles must match"`
-	MergeRequestTitleRegexDescription         string `json:"merge_request_title_regex_description,omitempty" jsonschema:"Human-readable description for the MR title regex"`
+	MergeRequestTitleRegex                    string `json:"merge_request_title_regex,omitempty" tier:"premium" jsonschema:"Regex that MR titles must match"`
+	MergeRequestTitleRegexDescription         string `json:"merge_request_title_regex_description,omitempty" tier:"premium" jsonschema:"Human-readable description for the MR title regex"`
 
 	// Feature toggles
 	IssuesEnabled              *bool  `json:"issues_enabled,omitempty" jsonschema:"Enable issues feature (deprecated: use issues_access_level)"`
@@ -219,7 +219,7 @@ type CreateInput struct {
 	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty" jsonschema:"Feature flags access level"`
 	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty" jsonschema:"Infrastructure access level"`
 	MonitorAccessLevel               string `json:"monitor_access_level,omitempty" jsonschema:"Monitor access level"`
-	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" jsonschema:"Requirements access level"`
+	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" tier:"ultimate" jsonschema:"Requirements access level"`
 	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty" jsonschema:"Security and compliance access level"`
 	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty" jsonschema:"Model experiments access level"`
 	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty" jsonschema:"Model registry access level"`
@@ -602,14 +602,14 @@ type UpdateInput struct {
 	AutomaticRebaseEnabled                    *bool                `json:"automatic_rebase_enabled,omitempty" jsonschema:"Rebase the source branch automatically before merge"`
 	OnlyAllowMergeIfPipelineSucceeds          *bool                `json:"only_allow_merge_if_pipeline_succeeds,omitempty" jsonschema:"Only allow merge when pipeline succeeds"`
 	OnlyAllowMergeIfAllDiscussionsAreResolved *bool                `json:"only_allow_merge_if_all_discussions_are_resolved,omitempty" jsonschema:"Only allow merge when all discussions are resolved"`
-	IssuesEnabled                             *bool                `json:"issues_enabled,omitempty"           jsonschema:"Enable/disable issues feature (use 'issues_enabled' not 'issues_access_level')"`
-	MergeRequestsEnabled                      *bool                `json:"merge_requests_enabled,omitempty"   jsonschema:"Enable merge requests feature"`
-	WikiEnabled                               *bool                `json:"wiki_enabled,omitempty"             jsonschema:"Enable wiki feature"`
-	JobsEnabled                               *bool                `json:"jobs_enabled,omitempty"             jsonschema:"Enable CI/CD jobs"`
+	IssuesEnabled                             *bool                `json:"issues_enabled,omitempty"           jsonschema:"Enable issues feature (deprecated: use issues_access_level)"`
+	MergeRequestsEnabled                      *bool                `json:"merge_requests_enabled,omitempty"   jsonschema:"Enable merge requests feature (deprecated: use merge_requests_access_level)"`
+	WikiEnabled                               *bool                `json:"wiki_enabled,omitempty"             jsonschema:"Enable wiki feature (deprecated: use wiki_access_level)"`
+	JobsEnabled                               *bool                `json:"jobs_enabled,omitempty"             jsonschema:"Enable CI/CD jobs (deprecated: use builds_access_level)"`
 	LFSEnabled                                *bool                `json:"lfs_enabled,omitempty"              jsonschema:"Enable Git LFS"`
 	RequestAccessEnabled                      *bool                `json:"request_access_enabled,omitempty"   jsonschema:"Allow users to request access"`
 	SharedRunnersEnabled                      *bool                `json:"shared_runners_enabled,omitempty"   jsonschema:"Enable shared runners"`
-	PublicBuilds                              *bool                `json:"public_builds,omitempty"            jsonschema:"Enable public access to pipelines"`
+	PublicBuilds                              *bool                `json:"public_builds,omitempty"            jsonschema:"Enable public access to pipelines (deprecated: use public_jobs)"`
 	PackagesEnabled                           *bool                `json:"packages_enabled,omitempty"         jsonschema:"Enable packages feature (deprecated: use package_registry_access_level)"`
 	PackageRegistryAccessLevel                string               `json:"package_registry_access_level,omitempty" jsonschema:"Package registry access level. public lets anyone pull a package, whatever the project's visibility"`
 	PagesAccessLevel                          string               `json:"pages_access_level,omitempty"       jsonschema:"Pages access level. public shows the site to anyone, whatever the project's visibility"`
@@ -623,12 +623,12 @@ type UpdateInput struct {
 	SquashCommitTemplate                      *string              `json:"squash_commit_template,omitempty"   jsonschema:"Template for squash commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
 	MRDefaultTitleTemplate                    *string              `json:"mr_default_title_template,omitempty" jsonschema:"Template for default merge request titles. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
 	MergePipelinesEnabled                     *bool                `json:"merge_pipelines_enabled,omitempty"  build:"ee" jsonschema:"Enable merged results pipelines. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free whose administrator turned registration features on: anywhere else GitLab ignores it"`
-	MergeTrainsEnabled                        *bool                `json:"merge_trains_enabled,omitempty"     jsonschema:"Enable merge trains"`
+	MergeTrainsEnabled                        *bool                `json:"merge_trains_enabled,omitempty"     tier:"premium" jsonschema:"Enable merge trains. Needs merged results pipelines, which merge_pipelines_enabled turns on"`
 	ProtectMergeRequestPipelines              *bool                `json:"protect_merge_request_pipelines,omitempty" jsonschema:"Prevent merge request pipeline settings from being modified by users with lower permissions"`
 	ResolveOutdatedDiffDiscussions            *bool                `json:"resolve_outdated_diff_discussions,omitempty" jsonschema:"Auto-resolve outdated diff discussions"`
 	ApprovalsBeforeMerge                      *int64               `json:"approvals_before_merge,omitempty"   tier:"premium" jsonschema:"Number of approvals required before merge. Pass 0 to require none. Omit the field to leave it untouched"`
-	MergeRequestTitleRegex                    *string              `json:"merge_request_title_regex,omitempty" jsonschema:"Regex that MR titles must match. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	MergeRequestTitleRegexDescription         *string              `json:"merge_request_title_regex_description,omitempty" jsonschema:"Human-readable description for the MR title regex. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	MergeRequestTitleRegex                    *string              `json:"merge_request_title_regex,omitempty" tier:"premium" jsonschema:"Regex that MR titles must match. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	MergeRequestTitleRegexDescription         *string              `json:"merge_request_title_regex_description,omitempty" tier:"premium" jsonschema:"Human-readable description for the MR title regex. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	ReviewerAssignmentStrategy                string               `json:"reviewer_assignment_strategy,omitempty" tier:"premium" jsonschema:"Strategy used to automatically assign reviewers to merge requests: disabled or code_owners. The former dap_powered value was removed in GitLab 19.4 and only appears in responses of projects configured before then"`
 
 	// Basic metadata (additive 1:1 SDK parity)
@@ -642,7 +642,7 @@ type UpdateInput struct {
 	AllowPipelineTriggerApproveDeployment *bool   `json:"allow_pipeline_trigger_approve_deployment,omitempty" tier:"premium" jsonschema:"Allow pipeline triggerer to approve deployment"`
 	PreventMergeWithoutJiraIssue          *bool   `json:"prevent_merge_without_jira_issue,omitempty" tier:"ultimate" jsonschema:"Require an associated Jira issue before merge"`
 	MergeRequestDefaultTargetSelf         *bool   `json:"mr_default_target_self,omitempty" jsonschema:"Default merge request target to the project itself (for forks)"`
-	MergeTrainsSkipTrainAllowed           *bool   `json:"merge_trains_skip_train_allowed,omitempty" jsonschema:"Allow skipping the merge train"`
+	MergeTrainsSkipTrainAllowed           *bool   `json:"merge_trains_skip_train_allowed,omitempty" tier:"premium" jsonschema:"Allow skipping the merge train"`
 	MergeTrainEnforcement                 string  `json:"merge_train_enforcement,omitempty" tier:"premium" jsonschema:"Who may merge a merge request around the merge train: allow_bypass, enforce_for_all_users or enforce_with_owner_override. It has no effect unless merge trains are enabled"`
 	MaxPipelinesPerMergeTrain             *int64  `json:"max_pipelines_per_merge_train,omitempty" tier:"premium" jsonschema:"Maximum number of pipelines a merge train runs in parallel, 1 or more. The limit of the instance's plan applies where it is lower. Pass 0 to go back to the plan's limit. Omit the field to leave it untouched"`
 	PrintingMergeRequestLinkEnabled       *bool   `json:"printing_merge_request_link_enabled,omitempty" jsonschema:"Show the create-merge-request link after pushing"`
@@ -742,7 +742,7 @@ type UpdateInput struct {
 	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty" jsonschema:"Feature flags access level"`
 	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty" jsonschema:"Infrastructure access level"`
 	MonitorAccessLevel               string `json:"monitor_access_level,omitempty" jsonschema:"Monitor access level"`
-	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" jsonschema:"Requirements access level"`
+	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" tier:"ultimate" jsonschema:"Requirements access level"`
 	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty" jsonschema:"Security and compliance access level"`
 	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty" jsonschema:"Model experiments access level"`
 	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty" jsonschema:"Model registry access level"`
@@ -3676,7 +3676,7 @@ type AddPushRuleInput struct {
 	ProjectID                  toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	AuthorEmailRegex           string               `json:"author_email_regex,omitempty" jsonschema:"Regex to validate author email addresses"`
 	BranchNameRegex            string               `json:"branch_name_regex,omitempty" jsonschema:"Regex to validate branch names"`
-	CommitCommitterCheck       *bool                `json:"commit_committer_check,omitempty" jsonschema:"Reject commits where committer is not a project member"`
+	CommitCommitterCheck       *bool                `json:"commit_committer_check,omitempty" jsonschema:"Let users push only commits whose committer email is one of their own verified emails"`
 	CommitCommitterNameCheck   *bool                `json:"commit_committer_name_check,omitempty" jsonschema:"Reject commits where committer name does not match user name"`
 	CommitMessageNegativeRegex string               `json:"commit_message_negative_regex,omitempty" jsonschema:"Regex that commit messages must NOT match"`
 	CommitMessageRegex         string               `json:"commit_message_regex,omitempty" jsonschema:"Regex that commit messages must match"`
@@ -3770,7 +3770,7 @@ type EditPushRuleInput struct {
 	ProjectID                  toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	AuthorEmailRegex           *string              `json:"author_email_regex,omitempty" jsonschema:"Regex to validate author email addresses"`
 	BranchNameRegex            *string              `json:"branch_name_regex,omitempty" jsonschema:"Regex to validate branch names"`
-	CommitCommitterCheck       *bool                `json:"commit_committer_check,omitempty" jsonschema:"Reject commits where committer is not a project member"`
+	CommitCommitterCheck       *bool                `json:"commit_committer_check,omitempty" jsonschema:"Let users push only commits whose committer email is one of their own verified emails"`
 	CommitCommitterNameCheck   *bool                `json:"commit_committer_name_check,omitempty" jsonschema:"Reject commits where committer name does not match user name"`
 	CommitMessageNegativeRegex *string              `json:"commit_message_negative_regex,omitempty" jsonschema:"Regex that commit messages must NOT match"`
 	CommitMessageRegex         *string              `json:"commit_message_regex,omitempty" jsonschema:"Regex that commit messages must match"`

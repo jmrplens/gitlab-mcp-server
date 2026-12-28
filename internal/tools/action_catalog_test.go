@@ -4589,6 +4589,7 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 			"admin.settings_update",
 			"branch.protect", "branch.update_protected", "group.protected_branch_protect", "group.protected_branch_update",
 			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
+			"project.import_from_file", "project.import_from_s3", "project.import_from_url",
 		}},
 	} {
 		t.Run(tc.tier.String(), func(t *testing.T) {

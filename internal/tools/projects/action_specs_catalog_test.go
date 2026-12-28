@@ -15,6 +15,7 @@ package projects_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
@@ -49,6 +50,89 @@ func ultimateCatalog(t *testing.T) *actioncatalog.Catalog {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}
 	return catalog
+}
+
+// TestProjectWrites_PaidSettings_AreOfferedFromTheirTier holds the settings
+// GitLab takes and ignores without a license to the tier that has them: the
+// create, the create for a user and the edit leave each out of what they offer
+// below it and refuse a call that gives one, naming the tier. Merged results
+// pipelines stay on every tier, because an Enterprise Edition without a
+// license keeps them too while its registration features are on.
+func TestProjectWrites_PaidSettings_AreOfferedFromTheirTier(t *testing.T) {
+	shared := map[string]string{
+		"merge_request_title_regex":             "premium",
+		"merge_request_title_regex_description": "premium",
+		"requirements_access_level":             "ultimate",
+	}
+	updateOnly := map[string]string{
+		"merge_trains_enabled":            "premium",
+		"merge_trains_skip_train_allowed": "premium",
+		"merge_pipelines_enabled":         "",
+	}
+	free, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: edition.Free})
+	if err != nil {
+		t.Fatalf("BuildActionCatalog() error = %v", err)
+	}
+	for id, params := range map[actioncatalog.ActionID][]map[string]string{
+		"project.create":          {shared},
+		"project.create_for_user": {shared},
+		"project.update":          {shared, updateOnly},
+	} {
+		action, held := free.Action(id)
+		if !held {
+			t.Fatalf("the Free catalog holds no %s", id)
+		}
+		served, _ := action.Route.InputSchema["properties"].(map[string]any)
+		for _, group := range params {
+			for param, tier := range group {
+				t.Run(string(id)+" "+param, func(t *testing.T) {
+					if got := action.Route.TierPruned[param]; got != tier {
+						t.Errorf("%s of %s is left to tier %q, want %q", param, id, got, tier)
+					}
+					if _, offered := served[param]; offered != (tier == "") {
+						t.Errorf("%s of %s offered on Free = %v, want %v", param, id, offered, tier == "")
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestProjectWrites_ParamTexts_SayWhatGitLabDoes holds the descriptions that
+// told a caller something else: the committer check of a push rule compares
+// the committer with the user who pushes and not with the project's members,
+// the toggles of the project's features are the deprecated spelling of the
+// access levels, and merged results pipelines are ignored without the edition
+// or the license they need.
+func TestProjectWrites_ParamTexts_SayWhatGitLabDoes(t *testing.T) {
+	catalog := ultimateCatalog(t)
+	const verified = "one of their own verified emails"
+	for _, tc := range []struct {
+		action actioncatalog.ActionID
+		param  string
+		want   string
+	}{
+		{"project.push_rule_add", "commit_committer_check", verified},
+		{"project.push_rule_edit", "commit_committer_check", verified},
+		{"project.update", "issues_enabled", "deprecated: use issues_access_level"},
+		{"project.update", "merge_requests_enabled", "deprecated: use merge_requests_access_level"},
+		{"project.update", "wiki_enabled", "deprecated: use wiki_access_level"},
+		{"project.update", "jobs_enabled", "deprecated: use builds_access_level"},
+		{"project.update", "public_builds", "deprecated: use public_jobs"},
+		{"project.update", "merge_pipelines_enabled", "registration features"},
+	} {
+		t.Run(string(tc.action)+" "+tc.param, func(t *testing.T) {
+			action, held := catalog.Action(tc.action)
+			if !held {
+				t.Fatalf("the catalog holds no %s", tc.action)
+			}
+			properties, _ := action.Route.InputSchema["properties"].(map[string]any)
+			param, _ := properties[tc.param].(map[string]any)
+			if text, _ := param["description"].(string); !strings.Contains(text, tc.want) {
+				t.Errorf("%s of %s reads %q, want it to say %q", tc.param, tc.action, text, tc.want)
+			}
+		})
+	}
 }
 
 // assertResolves fails when id names no action of the catalog, naming where the
