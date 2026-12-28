@@ -26,6 +26,47 @@ import (
 // toolutil.HintAction renders it, which is how the ID reaches a model.
 var hintedActionID = regexp.MustCompile(`Use action '([^']+)'`)
 
+// TestEpicCreate_LinkedItems_StartAtPremium builds the catalog at the two
+// tiers that serve epics and asserts which hierarchy params each offers when
+// an epic is created, and which fields it answers. Linking epics is Premium
+// (GitLab refuses the link without related_epics, in
+// ee/app/policies/ee/work_item_policy.rb at v19.7.0-ee, and that feature is in
+// PREMIUM_FEATURES of ee/app/models/gitlab_subscriptions/features.rb), while a
+// parent epic is the Ultimate multi-level hierarchy, so a Premium session is
+// served the one and not the other.
+func TestEpicCreate_LinkedItems_StartAtPremium(t *testing.T) {
+	client := testutil.NewTestClient(t, http.NotFoundHandler())
+	for _, tc := range []struct {
+		tier         edition.Tier
+		wantParentID bool
+	}{
+		{edition.Premium, false},
+		{edition.Ultimate, true},
+	} {
+		t.Run(tc.tier.String(), func(t *testing.T) {
+			catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tc.tier})
+			if err != nil {
+				t.Fatalf("BuildActionCatalog() error = %v", err)
+			}
+			action, ok := catalog.Action("group.epic_create")
+			if !ok {
+				t.Fatalf("the %s catalog holds no group.epic_create", tc.tier)
+			}
+			input, _ := action.Route.InputSchema["properties"].(map[string]any)
+			output, _ := action.Route.OutputSchema["properties"].(map[string]any)
+			if _, got := input["linked_items"]; !got {
+				t.Errorf("group.epic_create at %s takes no linked_items, want it served", tc.tier)
+			}
+			if _, got := output["linked_items"]; !got {
+				t.Errorf("group.epic_create at %s answers no linked_items, want it served", tc.tier)
+			}
+			if _, got := input["parent_id"]; got != tc.wantParentID {
+				t.Errorf("group.epic_create at %s takes parent_id = %t, want %t", tc.tier, got, tc.wantParentID)
+			}
+		})
+	}
+}
+
 // TestPublishedActionIDs_NameActionsTheCatalogHolds asserts that every ID this
 // package publishes, as a related action and as a rendered next-step hint,
 // resolves to an action the catalog holds.

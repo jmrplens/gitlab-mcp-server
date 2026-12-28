@@ -91,6 +91,32 @@ func TestEpics_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 	})
 }
 
+// TestEpics_CreateWithLinkedItems_TheReadShowsTheLink creates, on every
+// surface, an epic linked to another one in the same call, and reads the link
+// back. Linking epics is a Premium feature, so the param is served from there.
+func TestEpics_CreateWithLinkedItems_TheReadShowsTheLink(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Epic {
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("epiclinked"))
+		target := harness.Do[epics.Output](e.On(harness.SurfaceDynamic), actionEpicCreate, map[string]any{
+			"full_path": group.Path, "title": e.Name("target"),
+		})
+		return fixture.Epic{IID: target.IID, ID: target.ID, Title: target.Title, GroupPath: group.Path}
+	}, func(e *harness.Env, surface harness.Surface, target fixture.Epic) {
+		s := e.On(surface)
+		created := harness.Do[epics.Output](s, actionEpicCreate, map[string]any{
+			"full_path": target.GroupPath, "title": e.Name("linked"),
+			"linked_items": map[string]any{"work_item_ids": []int64{target.ID}, "link_type": "RELATED"},
+		})
+
+		got := harness.Do[epics.ReadOutput](s, actionEpicGet, map[string]any{"full_path": target.GroupPath, "epic_iid": created.IID})
+		if len(got.LinkedItems) != 1 || got.LinkedItems[0].IID != target.IID {
+			e.T.Errorf("epic_get answered the linked items %+v, want the one epic %d it was created with", got.LinkedItems, target.IID)
+		}
+	})
+}
+
 // filteredEpics is a group with a parent epic of 2026 and its child of 2027.
 type filteredEpics struct {
 	group         fixture.Group

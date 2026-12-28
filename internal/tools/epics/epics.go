@@ -596,7 +596,7 @@ type CreateInput struct {
 	// Making an epic a sub-epic is the Ultimate multi-level hierarchy
 	// [ListInput.ParentIDs] cites.
 	ParentID     *int64             `json:"parent_id,omitempty" tier:"ultimate" jsonschema:"Global ID of the parent epic, which makes this one a sub-epic in the same call"`
-	LinkedItems  *CreateLinkedItems `json:"linked_items,omitempty" tier:"ultimate" jsonschema:"Epics to link to the new one, all with the same link type"`
+	LinkedItems  *CreateLinkedItems `json:"linked_items,omitempty" tier:"premium" jsonschema:"Epics to link to the new one, all with the same link type"`
 	Weight       *int64             `json:"weight,omitempty" tier:"premium" jsonschema:"Weight of the epic"`
 	HealthStatus string             `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status (onTrack/needsAttention/atRisk)"`
 	Status       string             `json:"status,omitempty" tier:"premium" jsonschema:"One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab gives the epic the default one with no error. Needs GitLab 19.7 or later"`
@@ -692,7 +692,7 @@ type Output struct {
 	Assignees    []*BasicUserOutput             `json:"assignees,omitempty"`
 	Labels       []string                       `json:"labels,omitempty"`
 	LabelDetails []*toolutil.LabelDetailsOutput `json:"label_details,omitempty"`
-	LinkedItems  []LinkedItem                   `json:"linked_items,omitempty" tier:"ultimate"`
+	LinkedItems  []LinkedItem                   `json:"linked_items,omitempty" tier:"premium"`
 	Children     []ChildItem                    `json:"children,omitempty"`
 	Confidential bool                           `json:"confidential,omitempty"`
 	LockVersion  *int64                         `json:"lock_version,omitempty" jsonschema:"Version GitLab raises each time the epic's work item is updated, 0 included as a valid version. Sent only by the Work Items reads (get, create, update, and a list a Work Items filter routes there), since the REST epics endpoint a list otherwise uses does not send it"`
