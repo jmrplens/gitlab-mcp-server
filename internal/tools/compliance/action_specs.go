@@ -35,7 +35,7 @@ const (
 )
 
 // groupRoleUsage is who GitLab lets change the frameworks of a group.
-const groupRoleUsage = "Needs the Owner or Security Manager role in the top-level group."
+const groupRoleUsage = "Needs the Owner or Security Manager role in the top-level group, or a custom role with the admin_compliance_framework permission."
 
 // projectRoleUsage is who GitLab lets set the frameworks of a project. It
 // checks the project there, whose policy asks its own group and not the

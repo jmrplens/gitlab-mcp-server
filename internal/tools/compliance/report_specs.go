@@ -28,7 +28,7 @@ const (
 
 // What the usage of several of these actions says.
 const (
-	reportRoleUsage    = "Needs the Owner, Security Manager or Auditor role."
+	reportRoleUsage    = "Needs the Owner, Security Manager or Auditor role, or a custom role with the read_compliance_dashboard permission."
 	violationRoleUsage = "Needs the Owner or Security Manager role in the project or its group."
 	refreshUsage       = "GitLab checks the projects every 12 hours, and some minutes after a framework is given to one, so a project without a status is one it has not checked yet or one with no framework."
 	cappedUsage        = "GitLab answers at most 100 records for a whole group, in every page together."
