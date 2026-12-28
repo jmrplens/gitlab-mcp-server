@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strings"
@@ -196,6 +197,77 @@ func TestGet_AnsweredInPart_KeepsTheFindingAndSaysSo(t *testing.T) {
 	want := "- GitLab answered this finding in part (security_finding_get GraphQL errors: evidence &#124; timed out), so a field missing from it is unknown rather than empty\n"
 	if card := FormatGetMarkdown(out); !strings.Contains(card, want) {
 		t.Errorf("card =\n%s\nwant it to hold %q", card, want)
+	}
+}
+
+// TestFindingReadWhole_ListsLeftShort_AreSaid verifies, for the get and for a
+// change, which read a finding with the same selection, that neither takes a
+// list GitLab did not answer whole for all there is: an entry or a list it
+// answered null is on the card, and so is a list that goes on after the first
+// page, beside a field that says so.
+func TestFindingReadWhole_ListsLeftShort_AreSaid(t *testing.T) {
+	const (
+		override = `{"originalSeverity":"LOW","newSeverity":"HIGH"}`
+		link     = `{"linkType":"CREATED"}`
+		whole    = `{"hasNextPage":false}`
+		further  = `{"hasNextPage":true}`
+	)
+	lists := func(overrides, overridesPage, links, linksPage string) string {
+		return `{"uuid":"` + testUUID + `","title":"T",
+			"severityOverrides":{"nodes":` + overrides + `,"pageInfo":` + overridesPage + `},
+			"issueLinks":{"nodes":` + links + `,"pageInfo":` + linksPage + `}}`
+	}
+	nulls := func(op string, n int) string {
+		return fmt.Sprintf("(%s: GitLab answered %d of the severity changes and issue links of the finding null with no error)", op, n)
+	}
+	for _, tc := range []struct {
+		name          string
+		node          string
+		nulled        int
+		overrides     int
+		moreOverrides bool
+		moreLinks     bool
+		hint          string
+	}{
+		{name: "whole", node: lists("["+override+"]", whole, "["+link+"]", whole), overrides: 1},
+		{name: "never a vulnerability", node: `{"uuid":"` + testUUID + `","severityOverrides":null,"issueLinks":null}`},
+		{name: "entries null", node: lists("[null,"+override+"]", whole, "[null]", whole), nulled: 2, overrides: 1},
+		{name: "lists null", node: lists("null", whole, "null", whole), nulled: 2},
+		{name: "more severity changes", node: lists("["+override+"]", further, "[]", whole), overrides: 1, moreOverrides: true, hint: "GitLab answers the first 100 severity changes of a finding and this one has more"},
+		{name: "more issues", node: lists("[]", whole, "["+link+"]", further), moreLinks: true, hint: "GitLab answers the first 100 linked issues of a finding and this one has more"},
+		{name: "more of both", node: lists("["+override+"]", further, "["+link+"]", further), overrides: 1, moreOverrides: true, moreLinks: true, hint: "the first 100 severity changes and the first 100 linked issues of a finding"},
+	} {
+		check := func(t *testing.T, op string, detail FindingDetail, card string) {
+			t.Helper()
+			if len(detail.Finding.SeverityOverrides) != tc.overrides || detail.MoreSeverityOverrides != tc.moreOverrides || detail.MoreIssueLinks != tc.moreLinks {
+				t.Errorf("detail = %+v, want %d severity changes, more of them %t and more issues %t", detail, tc.overrides, tc.moreOverrides, tc.moreLinks)
+			}
+			if account := nulls(op, tc.nulled); (tc.nulled > 0) != strings.Contains(card, account) || (tc.nulled == 0 && strings.Contains(card, "in part")) {
+				t.Errorf("card =\n%s\nwant it to say %q only when something is null", card, account)
+			}
+			if (tc.hint != "") != strings.Contains(card, "do not read what is shown as all of them") || !strings.Contains(card, tc.hint) {
+				t.Errorf("card =\n%s\nwant it to say %q", card, tc.hint)
+			}
+		}
+		t.Run("get "+tc.name, func(t *testing.T) {
+			out, sent, err := getAnswered(t, `{"data":{"project":{"pipeline":{"securityReportFinding":`+tc.node+`}}}}`)
+			if err != nil {
+				t.Fatalf("Get() error = %v", err)
+			}
+			if got := strings.Count(sent.Query, "hasNextPage"); got != 2 {
+				t.Errorf("the document asks %d lists whether they go on, want both", got)
+			}
+			check(t, "security_finding_get", out.FindingDetail, FormatGetMarkdown(out))
+		})
+		t.Run("change "+tc.name, func(t *testing.T) {
+			var sent sentGraphQL
+			client := testutil.NewTestClient(t, sent.answering(t, http.StatusOK, `{"data":{"securityFindingConfirm":{"securityFinding":`+tc.node+`,"errors":[]}}}`))
+			out, err := Confirm(t.Context(), client, StateChangeInput{ProjectPath: testProjectPath, UUID: testUUID})
+			if err != nil {
+				t.Fatalf("Confirm() error = %v", err)
+			}
+			check(t, "security_finding_state_confirm", out.FindingDetail, FormatStateChangeMarkdown(out))
+		})
 	}
 }
 

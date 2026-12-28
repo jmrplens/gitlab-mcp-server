@@ -422,7 +422,7 @@ func ListProjectFrameworks(ctx context.Context, client *gitlabclient.Client, inp
 
 // frameworkPage converts the page either list was answered.
 func frameworkPage(op, needs string, answered *gqlFrameworkPage, said []toolutil.GraphQLError) (ListFrameworksOutput, error) {
-	if answered == nil {
+	if answered == nil || answered.Nodes == nil {
 		return ListFrameworksOutput{}, withheld(op, "the compliance frameworks", needs, said)
 	}
 	frameworks, nulled := toolutil.NodesAnswered(answered.Nodes, gqlFramework.output)
@@ -461,7 +461,7 @@ func GetFramework(ctx context.Context, client *gitlabclient.Client, input GetFra
 	if data.Namespace == nil {
 		return GetFrameworkOutput{}, missing(opFrameworkGet, hintNamespace, said)
 	}
-	if data.Namespace.Frameworks == nil {
+	if data.Namespace.Frameworks == nil || data.Namespace.Frameworks.Nodes == nil {
 		return GetFrameworkOutput{}, withheld(opFrameworkGet, "the compliance frameworks", needsMembership, said)
 	}
 	found := data.Namespace.Frameworks.Nodes
@@ -484,7 +484,7 @@ func (f gqlFrameworkDetail) detail(said []toolutil.GraphQLError) GetFrameworkOut
 	} else {
 		out.SecurityPolicies = toolutil.NestedNodes(f.Policies.Nodes, gqlPolicy.output)
 		out.MoreSecurityPolicies = f.Policies.PageInfo.HasNextPage
-		nulled += toolutil.NullNodes(f.Policies.Nodes)
+		nulled += toolutil.HiddenNodes(f.Policies.Nodes)
 	}
 	if f.Projects == nil {
 		nulled++
@@ -492,7 +492,7 @@ func (f gqlFrameworkDetail) detail(said []toolutil.GraphQLError) GetFrameworkOut
 		out.Projects, _ = toolutil.NodesAnswered(f.Projects.Nodes, gqlProjectRef.output)
 		out.ProjectsCount = f.Projects.Count
 		out.ProjectsPagination = toolutil.PageInfoToOutput(f.Projects.PageInfo)
-		nulled += toolutil.NullNodes(f.Projects.Nodes)
+		nulled += toolutil.HiddenNodes(f.Projects.Nodes)
 	}
 	// The framework itself was answered, so the page is never empty and
 	// GraphQLPartialPage has no error to return.
@@ -505,25 +505,11 @@ func (f gqlFrameworkDetail) detail(said []toolutil.GraphQLError) GetFrameworkOut
 // them. Left out in silence, each would read as something the framework does
 // not have.
 func requirementNulls(requirements *nodes[gqlRequirement]) int {
+	count := requirements.hidden()
 	if requirements == nil {
-		return 1
+		return count
 	}
-	count := toolutil.NullNodes(requirements.Nodes)
-	for _, requirement := range requirements.Nodes {
-		if requirement != nil {
-			count += controlNulls(requirement.Controls)
-		}
-	}
-	return count
-}
-
-// controlNulls counts what GitLab answered null in the controls of a
-// requirement.
-func controlNulls(controls *nodes[gqlControl]) int {
-	if controls == nil {
-		return 1
-	}
-	return toolutil.NullNodes(controls.Nodes)
+	return count + toolutil.SumNodes(requirements.Nodes, func(r gqlRequirement) int { return r.Controls.hidden() })
 }
 
 // setText sends a filter the caller gave. An empty one filters nothing, so it

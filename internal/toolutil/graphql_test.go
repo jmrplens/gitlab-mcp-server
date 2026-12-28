@@ -299,6 +299,27 @@ func TestGraphQLNullEntries_NestedNulls_AreCounted(t *testing.T) {
 	}
 }
 
+// TestHiddenNodes_NullList_CountsAsOne holds what a connection leaves unsaid:
+// its null nodes, and a list that is null itself, which an empty one is not.
+func TestHiddenNodes_NullList_CountsAsOne(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		nodes []*string
+		want  int
+	}{
+		{"null", nil, 1},
+		{"empty", []*string{}, 0},
+		{"whole", []*string{new("a")}, 0},
+		{"two null", []*string{nil, new("a"), nil}, 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := HiddenNodes(tt.nodes); got != tt.want {
+				t.Errorf("HiddenNodes() = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestGraphQLNestedNulls_JoinsTheAccount holds how the entries nested in a
 // page's items join the account of the page: beside what it already says,
 // alone when it says nothing, and not at all when GitLab's own errors explain

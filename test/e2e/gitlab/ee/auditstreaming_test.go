@@ -190,9 +190,10 @@ func TestAuditEventDefinitions_List_NamesTheTypesTheFiltersTake(t *testing.T) {
 // the update does not name still there, and deleted.
 //
 // GitLab takes 10 creates and updates of a group's destinations a minute from
-// one user, so each surface makes three.
+// one user, so each surface makes three. A group's destination has a denylist
+// from GitLab 19.1 on.
 func TestAuditStreaming_GroupDestination_CreateUpdateDelete(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate)))
+	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate), harness.GitLabAtLeast(19, 1)))
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
 		return fixture.NewGroup(e, fixture.WithGroupNamePrefix("audit-stream"))
@@ -247,9 +248,9 @@ func TestAuditStreaming_GroupDestination_CreateUpdateDelete(t *testing.T) {
 // destination per surface through its life on the instance: created on HTTP
 // with a token of the caller's, which the create does not repeat, renamed and
 // given a header with nothing asked, moved to an S3 bucket once that is
-// confirmed, and deleted.
+// confirmed, and deleted. The instance's has a denylist from GitLab 19.6 on.
 func TestAuditStreaming_InstanceDestination_CreateUpdateDelete(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate), harness.NeedAdmin))
+	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate), harness.NeedAdmin, harness.GitLabAtLeast(19, 6)))
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)

@@ -168,6 +168,7 @@ func TestGetViolation_HiddenPart_IsCounted(t *testing.T) {
 		{"two issues", `"issues":{"nodes":[null,null],"pageInfo":{}},` + notes, "answered 2 of"},
 		{"the notes", issues + `,"notes":null`, "answered 1 of"},
 		{"an issue and two notes", `"issues":{"nodes":[null],"pageInfo":{}},"notes":{"nodes":[null,null],"pageInfo":{}}`, "answered 3 of"},
+		{"both lists", `"issues":{"nodes":null,"pageInfo":{}},"notes":{"nodes":null,"pageInfo":{}}`, "answered 2 of"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

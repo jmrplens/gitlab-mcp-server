@@ -120,7 +120,7 @@ func CreateFramework(ctx context.Context, client *gitlabclient.Client, input Cre
 	if err != nil {
 		return FrameworkWriteOutput{}, err
 	}
-	return frameworkWritten(ctx, client, opFrameworkCreate, *created, said, input.Default, input.ProjectIDs, nil), nil
+	return frameworkWritten(ctx, client, opFrameworkCreate, *created, said, frameworkAsked{isDefault: input.Default, added: input.ProjectIDs}), nil
 }
 
 // UpdateFramework changes a framework. One that takes it from projects is
@@ -141,7 +141,8 @@ func UpdateFramework(ctx context.Context, client *gitlabclient.Client, input Upd
 	if err != nil {
 		return FrameworkWriteOutput{}, err
 	}
-	return frameworkWritten(ctx, client, opFrameworkUpdate, *updated, said, input.Default, input.AddProjectIDs, input.RemoveProjectIDs), nil
+	return frameworkWritten(ctx, client, opFrameworkUpdate, *updated, said,
+		frameworkAsked{isDefault: input.Default, added: input.AddProjectIDs, removed: input.RemoveProjectIDs}), nil
 }
 
 // DeleteFramework deletes a framework with its requirements and controls.
@@ -212,19 +213,27 @@ func confirmFrameworkRemoval(ctx context.Context, input UpdateFrameworkInput) er
 		"the user declined taking the framework from projects; send the update without remove_project_ids")
 }
 
+// frameworkAsked is what a write asked for that GitLab may leave undone with
+// no error: the group's default, when the call said, and the projects to add
+// and to remove.
+type frameworkAsked struct {
+	isDefault      *bool
+	added, removed []int64
+}
+
 // frameworkWritten is a framework a write returned with what the write asked
 // for and GitLab left undone. The mutations answer without an error when a
 // project could not be added or removed, and when the group's default could
 // not be set, so both are read back.
-func frameworkWritten(ctx context.Context, client *gitlabclient.Client, op string, written gqlFramework, said []toolutil.GraphQLError, isDefault *bool, added, removed []int64) FrameworkWriteOutput {
+func frameworkWritten(ctx context.Context, client *gitlabclient.Client, op string, written gqlFramework, said []toolutil.GraphQLError, asked frameworkAsked) FrameworkWriteOutput {
 	out := FrameworkWriteOutput{Framework: written.output(), Warnings: saidBeside(op, "framework", said)}
-	if isDefault != nil && *isDefault != written.Default {
+	if asked.isDefault != nil && *asked.isDefault != written.Default {
 		state := "did not become the default framework of the group"
 		if written.Default {
 			state = "is still the default framework of the group"
 		}
 		out.Warnings = append(out.Warnings, "the framework "+state+", which is not what default asked for: GitLab gave no reason")
 	}
-	out.Warnings = append(out.Warnings, projectWarnings(ctx, client, op, out.ID, added, removed)...)
+	out.Warnings = append(out.Warnings, projectWarnings(ctx, client, op, out.ID, asked.added, asked.removed)...)
 	return out
 }

@@ -232,7 +232,7 @@ func writeRequirement(ctx context.Context, client *gitlabclient.Client, op, docu
 		return RequirementWriteOutput{}, err
 	}
 	out := RequirementWriteOutput{FrameworkRequirement: written.output(), Warnings: saidBeside(op, "requirement", said)}
-	if nulled := controlNulls(written.Controls); nulled > 0 {
+	if written.Controls.hidden() > 0 {
 		out.Warnings = append(out.Warnings, "GitLab does not show this credential every control of the requirement, so the ones listed may not be all it has")
 	}
 	return out, nil

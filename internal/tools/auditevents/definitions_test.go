@@ -96,6 +96,7 @@ func TestDefinitionList_WhatIsNotAPage_IsAnError(t *testing.T) {
 	}{
 		{name: "a refusal", status: http.StatusOK, body: refused("insufficient scope"), want: "insufficient scope"},
 		{name: "nothing", status: http.StatusOK, body: data(`{"auditEventDefinitions":null}`), want: "answered no page of audit event types and no error"},
+		{name: "a page whose list is null", status: http.StatusOK, body: data(`{"auditEventDefinitions":{"nodes":null,"pageInfo":{"hasNextPage":false}}}`), want: "answered no page of audit event types and no error"},
 		{name: "only null types", status: http.StatusOK, body: data(definitionPage("null")), want: "answered 1 of the page's items null"},
 		{name: "an HTTP error", status: http.StatusBadRequest, body: `{"message":"broken"}`, want: opDefinitionList},
 	}

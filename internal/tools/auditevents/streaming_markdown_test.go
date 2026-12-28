@@ -45,8 +45,8 @@ func TestFormatStreamListMarkdown_TellsTheDestinationsApart(t *testing.T) {
 	for _, want := range []string{
 		"Audit Event Streaming Destinations (3)",
 		"| 5 | SIEM &#124; one | http | " + toolutil.BoolEmoji(true) + " | " + toolutil.EscapeMdTableCell(streamTestShownURL) + " | 2 | 1 | 2 |",
-		"| 6 | S3 | aws | " + toolutil.BoolEmoji(false) + " | bucket | all | not answered | 0 |",
-		"| 7 | Log | gcp | " + toolutil.BoolEmoji(false) + " | project | all | 0 | 0 |",
+		"| 6 | S3 | aws | " + toolutil.BoolEmoji(false) + " | bucket | no allowlist | not answered | 0 |",
+		"| 7 | Log | gcp | " + toolutil.BoolEmoji(false) + " | project | no allowlist | 0 | 0 |",
 		"one is missing", actionStreamUpdateGroup, actionStreamCreateGroup,
 	} {
 		t.Run(want, func(t *testing.T) {

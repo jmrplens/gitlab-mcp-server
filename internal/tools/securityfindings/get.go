@@ -23,13 +23,17 @@ var getOptionalFields = toolutil.GraphQLOptionalFields{
 }
 
 const (
+	// morePageSelection asks a connection whether its first page, the only one
+	// a finding is read with, is all of it.
+	morePageSelection = `pageInfo { hasNextPage }`
+
 	// detailSelection is what the list reads on request and every GitLab this
 	// server supports has, which one finding is always read with.
 	detailSelection = `
           aiResolutionAvailable
           aiResolutionEnabled
-          severityOverrides {` + toolutil.VulnerabilitySeverityOverridesSelection + `}
-          issueLinks {` + toolutil.VulnerabilityIssueLinksSelection + `}
+          severityOverrides {` + toolutil.VulnerabilitySeverityOverridesSelection + morePageSelection + `}
+          issueLinks {` + toolutil.VulnerabilityIssueLinksSelection + morePageSelection + `}
           mergeRequest {` + toolutil.VulnerabilityReferenceSelection + `}`
 
 	// changedFindingSelection is the finding a mutation of 19.6 or newer
@@ -78,18 +82,68 @@ type GetInput struct {
 // GetOutput is the output for reading one finding of a pipeline.
 type GetOutput struct {
 	toolutil.HintableOutput
-	Finding FindingItem `json:"finding"`
+	FindingDetail
 
 	// partial is GitLab's account of a finding it answered in part, as
 	// [ListOutput.partial] is of a page.
 	partial string
 }
 
+// FindingDetail is one finding read whole, and which of its lists GitLab cut
+// at the largest page it answers.
+type FindingDetail struct {
+	Finding               FindingItem `json:"finding"`
+	MoreSeverityOverrides bool        `json:"more_severity_overrides,omitempty" jsonschema:"Whether the finding has more severity changes than the 100 GitLab answers"`
+	MoreIssueLinks        bool        `json:"more_issue_links,omitempty"        jsonschema:"Whether the finding has more linked issues than the 100 GitLab answers"`
+}
+
+// gqlMorePage decodes what [morePageSelection] selects.
+type gqlMorePage struct {
+	PageInfo struct {
+		HasNextPage bool `json:"hasNextPage"`
+	} `json:"pageInfo"`
+}
+
+// gqlFindingDetail decodes a finding read with [detailSelection]: the finding
+// of the list, whose two connections are read here instead, each with whether
+// it goes on.
+type gqlFindingDetail struct {
+	gqlFindingNode
+	SeverityOverrides *struct {
+		toolutil.GraphQLVulnerabilitySeverityOverrides
+		gqlMorePage
+	} `json:"severityOverrides"`
+	IssueLinks *struct {
+		toolutil.GraphQLVulnerabilityIssueLinks
+		gqlMorePage
+	} `json:"issueLinks"`
+}
+
+// output converts the finding. op names the operation, and partial is GitLab's
+// account of the errors beside the finding. With none, the account is of the
+// entries inside the finding that GitLab answered null and said nothing about.
+func (d gqlFindingDetail) output(op operation, partial string) (detail FindingDetail, account string) {
+	node := d.gqlFindingNode
+	if overrides := d.SeverityOverrides; overrides != nil {
+		node.SeverityOverrides = &overrides.GraphQLVulnerabilitySeverityOverrides
+		detail.MoreSeverityOverrides = overrides.PageInfo.HasNextPage
+	}
+	if links := d.IssueLinks; links != nil {
+		node.IssueLinks = &links.GraphQLVulnerabilityIssueLinks
+		detail.MoreIssueLinks = links.PageInfo.HasNextPage
+	}
+	detail.Finding = nodeToItem(node)
+	if partial == "" {
+		partial = toolutil.GraphQLNullEntries(op.name, "the severity changes and issue links of the finding", node.nulled())
+	}
+	return detail, partial
+}
+
 // gqlGetProject is the project the get reads, with every level a pointer:
 // GitLab answers null for one it does not find.
 type gqlGetProject struct {
 	Pipeline *struct {
-		SecurityReportFinding *gqlFindingNode `json:"securityReportFinding"`
+		SecurityReportFinding *gqlFindingDetail `json:"securityReportFinding"`
 	} `json:"pipeline"`
 }
 
@@ -127,23 +181,25 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 	// Errors beside a finding say which of its fields GitLab could not
 	// resolve; beside a null they say why there is none.
 	said := getOperation.topLevelError(resp.Errors)
-	node, missing := findingAnswered(resp.Data.Project, input)
-	if node == nil {
+	answered, missing := findingAnswered(resp.Data.Project, input)
+	if answered == nil {
 		if said != nil {
 			return GetOutput{}, said
 		}
 		return GetOutput{}, toolutil.WrapErrWithHint(getOperation.name, gl.ErrNotFound, missing)
 	}
-	out := GetOutput{Finding: nodeToItem(*node)}
+	partial := ""
 	if said != nil {
-		out.partial = said.Error()
+		partial = said.Error()
 	}
+	var out GetOutput
+	out.FindingDetail, out.partial = answered.output(getOperation, partial)
 	return out, nil
 }
 
 // findingAnswered is the finding GitLab answered, or none and what to check of
 // the level it answered null.
-func findingAnswered(project *gqlGetProject, input GetInput) (node *gqlFindingNode, missing string) {
+func findingAnswered(project *gqlGetProject, input GetInput) (finding *gqlFindingDetail, missing string) {
 	switch {
 	case project == nil:
 		return nil, fmt.Sprintf("GitLab found no project %q the caller can read; check project_path with project.get", input.ProjectPath)

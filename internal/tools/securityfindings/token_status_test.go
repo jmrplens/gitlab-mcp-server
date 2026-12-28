@@ -41,9 +41,7 @@ func TestRefreshTokenStatus_OfASecret_AnswersTheStatus(t *testing.T) {
 // TestRefreshTokenStatus_MissingInput_IsRefusedByName verifies that nothing is
 // sent without both halves of the finding's address.
 func TestRefreshTokenStatus_MissingInput_IsRefusedByName(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		t.Error("a request was sent")
-	}))
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	for _, tc := range []struct {
 		name  string
 		input RefreshTokenStatusInput

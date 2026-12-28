@@ -174,9 +174,10 @@ func buildBranchFindings(e *harness.Env) branchFindingsFixture {
 
 // TestSecurityFindings_BranchReport_ReadsAndMovesEveryState takes a finding of
 // a branch nothing merged through its get, every state, a severity change, a
-// due date, an issue and a merge request, and reads each back.
+// due date, an issue and a merge request, and reads each back. A finding that
+// has no vulnerability moves by its uuid only from GitLab 19.7 on.
 func TestSecurityFindings_BranchReport_ReadsAndMovesEveryState(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.NeedRunner, harness.Tier(edition.Ultimate)), harness.Locks(harness.LockRunner))
+	e := harness.New(t, harness.Needs(harness.NeedRunner, harness.Tier(edition.Ultimate), harness.GitLabAtLeast(19, 7)), harness.Locks(harness.LockRunner))
 
 	harness.SurfacesWith(e, buildBranchFindings, func(e *harness.Env, surface harness.Surface, f branchFindingsFixture) {
 		s := e.On(surface)

@@ -12,8 +12,10 @@ import (
 	"go/format"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -217,26 +219,27 @@ type site struct {
 
 // testScan is what classifying a loop needs to know about the test function
 // it sits in: where the file is, which literals are synctest bubbles, and
-// which names hold an Env of the e2e harness.
+// which variables hold an Env of the e2e harness.
 type testScan struct {
 	fset    *token.FileSet
 	file    *ast.File
 	path    string
 	test    string
 	bubbles []*ast.FuncLit
-	envs    map[string]bool
+	envs    envVars
 }
 
 // scanFile returns every case loop in the file's Test functions.
 func scanFile(fset *token.FileSet, path string, file *ast.File) []site {
 	var sites []site
+	names := resolveNames(fset, file)
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok || fn.Body == nil || !testsource.IsTestFunction(fn.Name.Name) {
 			continue
 		}
 		tables := localTables(fn.Body)
-		scan := &testScan{fset: fset, file: file, path: path, test: fn.Name.Name, bubbles: synctestBubbles(fn.Body), envs: envNames(fn.Body)}
+		scan := &testScan{fset: fset, file: file, path: path, test: fn.Name.Name, bubbles: synctestBubbles(fn.Body), envs: envVarsOf(fn.Body, names)}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			loop, isLoop := n.(*ast.RangeStmt)
 			if !isLoop {
@@ -422,17 +425,52 @@ func asserts(body *ast.BlockStmt) bool {
 	return found
 }
 
-// envNames returns the names that hold an e2e harness Env anywhere in the
-// function: what harness.New answers, and the parameter of a literal handed to
-// an Env's own Run or to harness.SurfacesWith.
-func envNames(body *ast.BlockStmt) map[string]bool {
-	names := map[string]bool{}
+// resolveNames returns which variable each name of the file is, so that two
+// under one name are told apart. The file is checked alone and without its
+// imports, so most of its types stay unknown and every type error is ignored:
+// where a name is declared needs neither.
+func resolveNames(fset *token.FileSet, file *ast.File) *types.Info {
+	info := &types.Info{Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
+	conf := types.Config{Error: func(error) {}}
+	_, _ = conf.Check(file.Name.Name, fset, []*ast.File{file}, info)
+	return info
+}
+
+// envVars are the variables of a function that hold an e2e harness Env, and
+// what tells one of them from another variable under the same name.
+type envVars struct {
+	names *types.Info
+	held  map[types.Object]bool
+}
+
+// holds reports whether e is the name of an Env.
+func (v envVars) holds(e ast.Expr) bool {
+	id, ok := e.(*ast.Ident)
+	return ok && v.held[v.names.ObjectOf(id)]
+}
+
+// holdsT reports whether e is the T of an Env.
+func (v envVars) holdsT(e ast.Expr) bool {
+	sel, ok := e.(*ast.SelectorExpr)
+	return ok && sel.Sel.Name == "T" && v.holds(sel.X)
+}
+
+// envVarsOf returns the variables that hold an Env anywhere in the function:
+// what harness.New answers, and the parameter of a literal handed to an Env's
+// own Run or to harness.SurfacesWith.
+func envVarsOf(body *ast.BlockStmt, names *types.Info) envVars {
+	envs := envVars{names: names, held: map[types.Object]bool{}}
+	hold := func(id *ast.Ident) {
+		if object := names.ObjectOf(id); object != nil {
+			envs.held[object] = true
+		}
+	}
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch v := n.(type) {
 		case *ast.AssignStmt:
 			if call, ok := v.Rhs[0].(*ast.CallExpr); ok && isSelector(call.Fun, "harness", "New") {
 				if id, isIdent := v.Lhs[0].(*ast.Ident); isIdent {
-					names[id.Name] = true
+					hold(id)
 				}
 			}
 		case *ast.FuncLit:
@@ -442,13 +480,13 @@ func envNames(body *ast.BlockStmt) map[string]bool {
 					continue
 				}
 				for _, name := range param.Names {
-					names[name.Name] = true
+					hold(name)
 				}
 			}
 		}
 		return true
 	})
-	return names
+	return envs
 }
 
 // isSelector reports the expression pkg.name.
@@ -464,28 +502,18 @@ func isSelector(e ast.Expr, pkg, name string) bool {
 // assertsThroughEnv reports whether the body records a failure through one of
 // the Envs, which is what [asserts] looks for on t: a failure method of the
 // Env's T, or the Env or its T handed to a helper that may fail the test.
-func assertsThroughEnv(body *ast.BlockStmt, envs map[string]bool) bool {
-	isEnvT := func(e ast.Expr) bool {
-		sel, ok := e.(*ast.SelectorExpr)
-		if !ok || sel.Sel.Name != "T" {
-			return false
-		}
-		id, isIdent := sel.X.(*ast.Ident)
-		return isIdent && envs[id.Name]
-	}
+func assertsThroughEnv(body *ast.BlockStmt, envs envVars) bool {
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
 			return !found
 		}
-		if sel, isSel := call.Fun.(*ast.SelectorExpr); isSel && isEnvT(sel.X) && assertMethods[sel.Sel.Name] {
+		if sel, isSel := call.Fun.(*ast.SelectorExpr); isSel && envs.holdsT(sel.X) && assertMethods[sel.Sel.Name] {
 			found = true
 		}
-		for _, arg := range call.Args {
-			if id, isIdent := arg.(*ast.Ident); isEnvT(arg) || (isIdent && envs[id.Name]) {
-				found = true
-			}
+		if slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return envs.holds(arg) || envs.holdsT(arg) }) {
+			found = true
 		}
 		return !found
 	})

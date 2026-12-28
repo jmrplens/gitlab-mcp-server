@@ -4,7 +4,9 @@
 package compliance
 
 import (
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -238,6 +240,47 @@ func TestControlWrites_BadInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 		{"update to an unknown type", with(UpdateControl, UpdateControlInput{ControlID: 22, Name: "n", ControlType: new("")}), "invalid control_type"},
 		{"delete without an ID", with(DeleteControl, DeleteControlInput{}), "control_id"},
 	})
+}
+
+// TestControlInputs_CredentialsAreHiddenFromAPreview holds the four inputs
+// that take a control to what a safe-mode preview and a log may show: the host
+// and the path of an external control's address, never the user info, the query
+// values or the fragment a service may take its key in, and never the secret.
+func TestControlInputs_CredentialsAreHiddenFromAPreview(t *testing.T) {
+	control := func(address, secret string) map[string]any {
+		return map[string]any{"name": "external_control", "external_url": address, "secret_token": secret}
+	}
+	const sent = "https://bot:hunter2@audit.example.com/hook?key=hidden#token"
+	want := control(toolutil.RedactSecretParams(reflect.TypeFor[struct {
+		URL string `json:"url" secret:"url"`
+	}](), map[string]any{"url": sent})["url"].(string), toolutil.RedactedSecretValue)
+	for _, tt := range []struct {
+		name   string
+		input  reflect.Type
+		params map[string]any
+		want   map[string]any
+	}{
+		{"create control", reflect.TypeFor[CreateControlInput](), control(sent, "s3cr3t"), want},
+		{"update control", reflect.TypeFor[UpdateControlInput](), control(sent, "s3cr3t"), want},
+		{"create requirement", reflect.TypeFor[CreateRequirementInput](), map[string]any{"controls": []any{control(sent, "s3cr3t")}}, map[string]any{"controls": []any{want}}},
+		{"update requirement", reflect.TypeFor[UpdateRequirementInput](), map[string]any{"controls": []any{control(sent, "s3cr3t")}}, map[string]any{"controls": []any{want}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			shown := toolutil.RedactSecretParams(tt.input, tt.params)
+			if !reflect.DeepEqual(shown, tt.want) {
+				t.Errorf("a preview shows %v, want %v", shown, tt.want)
+			}
+			text := fmt.Sprint(shown)
+			for _, hidden := range []string{"bot", "hunter2", "hidden", "#token", "s3cr3t"} {
+				if strings.Contains(text, hidden) {
+					t.Errorf("a preview shows %q in %s", hidden, text)
+				}
+			}
+			if !strings.Contains(text, "audit.example.com/hook") {
+				t.Errorf("a preview shows %s, want the host and the path of the address", text)
+			}
+		})
+	}
 }
 
 // TestDeleteControl_NamesWhatItDeleted verifies the ID a delete sends and the

@@ -6,6 +6,7 @@ package dynamic
 import (
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // ownWordTypoLen is the length from which an own word is also read with one
@@ -135,15 +136,17 @@ func saysOwnWords(terms []searchTerm, own string) bool {
 }
 
 // spellsOwnWord reports whether raw is word, its plural, its possessive or,
-// when word is long enough, word with one letter wrong.
+// when word is long enough, the word or its plural with one letter wrong. The
+// search splits a query at its spaces alone, so the punctuation of a sentence
+// is still around raw and is not read as part of it.
 func spellsOwnWord(raw, word string) bool {
-	raw = strings.TrimSuffix(raw, "'s")
-	if raw == word || slices.Contains(singularCandidates(raw), word) {
-		return true
-	}
-	if len(word) < ownWordTypoLen {
-		return false
-	}
-	_, near := boundedLevenshtein(raw, word, 1)
-	return near
+	raw = strings.TrimFunc(raw, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	raw = strings.TrimSuffix(strings.TrimSuffix(raw, "'s"), "\u2019s")
+	return slices.ContainsFunc(append(singularCandidates(raw), raw), func(spelled string) bool {
+		if spelled == word || len(word) < ownWordTypoLen {
+			return spelled == word
+		}
+		_, near := boundedLevenshtein(spelled, word, 1)
+		return near
+	})
 }

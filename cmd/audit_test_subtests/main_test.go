@@ -1400,6 +1400,19 @@ func TestScenario(t *testing.T) {
 		e.T.Logf("%s of %d", want, other)
 		record(want, e.Ctx, other, seen.T, spare, holder.env.T)
 	}
+	for _, e := range []string{"a", "b"} { // a case under the Env's own name
+		fmt.Println(e)
+	}
+	for _, want := range []string{"a", "b"} { // a local under it, then the Env
+		if e := strings.ToUpper(want); e == want {
+			fmt.Println(e)
+		}
+	}
+	for _, want := range []string{"a", "b"} { // the Env, then a local under it
+		require(e, want)
+		e := strings.ToUpper(want)
+		fmt.Println(e)
+	}
 	// sequential: each step builds on the last
 	for _, step := range []string{"a", "b"} {
 		require(e, step)
@@ -1409,8 +1422,9 @@ func TestScenario(t *testing.T) {
 
 // TestScan_LoopsFailingThroughAnEnv_AreFindings verifies that a case loop of
 // an e2e scenario is a site when it fails through a harness Env, by whatever
-// name the function gives it, and that -fix leaves such a site to a hand
-// rewrite, since its subtest is the Env's own Run.
+// name the function gives it, that another variable under that name is not
+// taken for the Env, and that -fix leaves such a site to a hand rewrite, since
+// its subtest is the Env's own Run.
 func TestScan_LoopsFailingThroughAnEnv_AreFindings(t *testing.T) {
 	path := writeFixture(t, fixtureEnv)
 	if rewritten, err := fixFile(path); err != nil || rewritten != 0 {
@@ -1424,7 +1438,7 @@ func TestScan_LoopsFailingThroughAnEnv_AreFindings(t *testing.T) {
 	for _, f := range report.Findings {
 		got = append(got, fmt.Sprintf("%d %s", f.Line, f.Fix))
 	}
-	if want := "7 env, 11 env, 14 env"; strings.Join(got, ", ") != want {
+	if want := "7 env, 11 env, 14 env, 33 env"; strings.Join(got, ", ") != want {
 		t.Errorf("findings = %q, want %q", got, want)
 	}
 	if report.Summary.Compliant != 1 || report.Summary.Sequential != 1 || report.Summary.Fixable != 0 {

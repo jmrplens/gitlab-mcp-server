@@ -88,9 +88,11 @@ func FormatStreamListMarkdown(out StreamListOutput) string {
 		return b.String()
 	}
 	toolutil.WriteListHeading(&b, "Audit Event Streaming Destinations", len(out.Destinations), toolutil.PaginationOutput{})
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "Category", "Active", "Target", "Event Types", "Namespace Filters", "Custom Headers"))
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "Category", "Active", "Target", "Allowed Event Types", "Namespace Filters", "Custom Headers"))
 	for _, d := range out.Destinations {
-		events := "all"
+		// Not "all": a destination may have a denylist, which GitLab answers
+		// nowhere.
+		events := "no allowlist"
 		if len(d.EventTypeFilters) > 0 {
 			events = strconv.Itoa(len(d.EventTypeFilters))
 		}

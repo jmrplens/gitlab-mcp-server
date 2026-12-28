@@ -755,6 +755,18 @@ func NullNodes[N any](nodes []*N) int {
 	return nulled
 }
 
+// HiddenNodes counts what the nodes of a connection GitLab answered leave
+// unsaid: each node answered null, as [NullNodes] counts them, and one for a
+// list that is null itself. GitLab answers a connection with nothing in it as
+// an empty list, so a null list says that what it holds is unknown, and it is
+// not read as a connection that holds nothing.
+func HiddenNodes[N any](nodes []*N) int {
+	if nodes == nil {
+		return 1
+	}
+	return NullNodes(nodes)
+}
+
 // SumNodes adds up what count answers for each node of a connection GitLab
 // answered, which is how a page counts the entries nested in its items.
 func SumNodes[N any](nodes []*N, count func(N) int) int {

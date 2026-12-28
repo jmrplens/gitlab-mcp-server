@@ -713,14 +713,14 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		)
 	}
 
-	// The findings connection is nullable as well. GitLab nulls a field whose
-	// resolver raised or timed out (the KeyError above is one), keeps the rest
-	// of the answer and explains the null in errors[] under that field's path.
-	// Decoded as a value, the null read as an empty page, and a failed security
-	// query as a pipeline with no findings: a false all-clear on a triage tool
-	// (issue 1298).
+	// The findings connection is nullable as well, and so is its list. GitLab
+	// nulls a field whose resolver raised or timed out (the KeyError above is
+	// one), keeps the rest of the answer and explains the null in errors[]
+	// under that field's path. Decoded as a value, the null read as an empty
+	// page, and a failed security query as a pipeline with no findings: a false
+	// all-clear on a triage tool (issue 1298).
 	findings := resp.Data.Project.Pipeline.SecurityReportFindings
-	if findings == nil {
+	if findings == nil || findings.Nodes == nil {
 		if graphQLErr := toolutil.GraphQLTopLevelError("list_security_findings", resp.Errors); graphQLErr != nil {
 			return ListOutput{}, graphQLErr
 		}

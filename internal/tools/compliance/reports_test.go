@@ -90,6 +90,10 @@ func TestReports_AnswerInPart_IsAccountedFor(t *testing.T) {
 			_, _, err := ask(t, `null`, "")
 			wantError(t, err, "unknown rather than none", r.needs)
 		})
+		t.Run(r.name+" records withheld", func(t *testing.T) {
+			_, _, err := ask(t, `{"nodes":null,"pageInfo":{}}`, "")
+			wantError(t, err, "unknown rather than none", r.needs)
+		})
 		t.Run(r.name+" withheld with a reason", func(t *testing.T) {
 			_, _, err := ask(t, `null`, `,`+denied)
 			wantError(t, err, "you don't have permission", r.needs)

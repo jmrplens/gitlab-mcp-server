@@ -98,9 +98,7 @@ func TestSetDueDates_TheLongestList_IsSent(t *testing.T) {
 // nothing is sent when one of the updates is not what its caller can have
 // meant, and that the error says which.
 func TestSetDueDates_WhatGitLabWouldReadOtherwise_IsRefusedWhole(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		t.Error("a request was sent")
-	}))
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	date, empty, impossible, timestamp := "2027-01-31", "", "2027-02-30", "2027-01-31T00:00:00Z"
 	good := DueDateUpdate{FindingUUID: testUUID, DueDate: &date}
 	for _, tc := range []struct {

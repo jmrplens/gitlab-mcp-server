@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -223,17 +222,18 @@ func CreateFrameworkFromTemplate(ctx context.Context, client *gitlabclient.Clien
 		return CreateFromTemplateOutput{}, err
 	}
 	out := CreateFromTemplateOutput{
-		FrameworkWriteOutput: frameworkWritten(ctx, client, opCreateFromTemplate, created.gqlFramework, said, input.Default, nil, nil),
+		FrameworkWriteOutput: frameworkWritten(ctx, client, opCreateFromTemplate, created.gqlFramework, said, frameworkAsked{isDefault: input.Default}),
 		Requirements:         nested(created.Requirements, gqlRequirement.output),
 	}
-	out.Warnings = append(out.Warnings, templateWarnings(ctx, client, id, out.Requirements)...)
+	out.Warnings = append(out.Warnings, templateWarnings(ctx, client, id, created.Requirements)...)
 	return out, nil
 }
 
 // templateWarnings compares what GitLab created with the template. It creates
 // the requirements one by one after the framework and answers no error for one
 // it could not, so only the comparison shows a framework that is not whole.
-func templateWarnings(ctx context.Context, client *gitlabclient.Client, id string, created []FrameworkRequirement) []string {
+// One that is not in a list GitLab answered in part is unknown, not missing.
+func templateWarnings(ctx context.Context, client *gitlabclient.Client, id string, created *nodes[gqlRequirement]) []string {
 	//gitlab:request optional: the template is read to compare it with what the create already answered, and a failed read becomes a warning beside that answer
 	template, err := getTemplate(ctx, client, opCreateFromTemplate, id)
 	if err != nil {
@@ -241,16 +241,25 @@ func templateWarnings(ctx context.Context, client *gitlabclient.Client, id strin
 	}
 	var warnings []string
 	for _, wanted := range template.Requirements {
-		at := slices.IndexFunc(created, func(r FrameworkRequirement) bool { return r.Name == wanted.Name })
-		if at < 0 {
-			warnings = append(warnings, fmt.Sprintf("GitLab did not create the requirement %q of the template and gave no reason", wanted.Name))
+		requirement := created.find(func(r *gqlRequirement) bool { return r.Name == wanted.Name })
+		if requirement == nil {
+			warnings = append(warnings, notCreated(fmt.Sprintf("the requirement %q of the template", wanted.Name), created.hidden()))
 			continue
 		}
 		for _, control := range wanted.Controls {
-			if !slices.ContainsFunc(created[at].Controls, func(c Control) bool { return c.Name == control.Name }) {
-				warnings = append(warnings, fmt.Sprintf("GitLab did not create the control %q of the requirement %q and gave no reason", control.Name, wanted.Name))
+			if requirement.Controls.find(func(c *gqlControl) bool { return c.Name == control.Name }) == nil {
+				warnings = append(warnings, notCreated(fmt.Sprintf("the control %q of the requirement %q", control.Name, wanted.Name), requirement.Controls.hidden()))
 			}
 		}
 	}
 	return warnings
+}
+
+// notCreated is the warning for a part of the template that is not in the list
+// GitLab answered, which proves something only when GitLab hid none of it.
+func notCreated(part string, hidden int) string {
+	if hidden > 0 {
+		return "GitLab does not show this credential everything the new framework holds, so whether GitLab created " + part + " is unknown: check it with compliance.framework_get"
+	}
+	return "GitLab did not create " + part + " and gave no reason"
 }

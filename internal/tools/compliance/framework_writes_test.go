@@ -256,6 +256,8 @@ func TestCreateFramework_ReadBackFails_IsAWarning(t *testing.T) {
 	for name, answer := range map[string]reply{
 		"refused by status": {field: "projects(ids", body: `{"message":"boom"}`, status: http.StatusForbidden},
 		"answered null":     {field: "projects(ids", body: `{"data":{"projects":null}}`},
+		"the list null":     {field: "projects(ids", body: `{"data":{"projects":{"nodes":null}}}`},
+		"an error beside":   {field: "projects(ids", body: `{"data":{"projects":{"nodes":[` + carrier("1", framework7) + `]}},"errors":[{"message":"a field failed"}]}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			client, _ := serve(t, reply{field: "createComplianceFramework(", body: writtenJSON}, answer)

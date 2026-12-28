@@ -471,7 +471,7 @@ func (i *gqlIssues) output() (issues LinkedIssues, nulled int) {
 	if i == nil {
 		return LinkedIssues{}, 1
 	}
-	return LinkedIssues{Issues: toolutil.NestedNodes(i.Nodes, gqlIssue.output), MoreIssues: i.PageInfo.HasNextPage}, toolutil.NullNodes(i.Nodes)
+	return LinkedIssues{Issues: toolutil.NestedNodes(i.Nodes, gqlIssue.output), MoreIssues: i.PageInfo.HasNextPage}, toolutil.HiddenNodes(i.Nodes)
 }
 
 // ListViolations returns a page of the violations of the projects of a group,
@@ -501,9 +501,10 @@ func ListViolations(ctx context.Context, client *gitlabclient.Client, input List
 			filters[date.name] = *day
 		}
 	}
-	got, err := readReport(ctx, client,
-		report{op: opViolationList, what: "the compliance violations", hint: hintGroup, needs: needsViolations},
-		queryListViolations, input.GraphQLCursorPaginationInput, reportVars(path, filters), gqlViolationRow.output)
+	got, err := readReport(ctx, client, report{
+		op: opViolationList, document: queryListViolations, vars: reportVars(path, filters),
+		what: "the compliance violations", hint: hintGroup, needs: needsViolations,
+	}, input.GraphQLCursorPaginationInput, gqlViolationRow.output)
 	if err != nil {
 		return ListViolationsOutput{}, err
 	}
@@ -536,7 +537,7 @@ func GetViolation(ctx context.Context, client *gitlabclient.Client, input GetVio
 	} else {
 		out.Notes, _ = toolutil.NodesAnswered(data.Violation.Notes.Nodes, gqlNote.output)
 		out.NotesPagination = toolutil.PageInfoToOutput(data.Violation.Notes.PageInfo)
-		nulled += toolutil.NullNodes(data.Violation.Notes.Nodes)
+		nulled += toolutil.HiddenNodes(data.Violation.Notes.Nodes)
 	}
 	// The violation itself was answered, so the page is never empty and
 	// GraphQLPartialPage has no error to return.

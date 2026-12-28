@@ -1314,6 +1314,11 @@ func TestList_FieldNulledByGitLab_IsAnErrorNotAnEmptyPage(t *testing.T) {
 			want: []string{"list_security_findings", "securityReportFindings", "null"},
 		},
 		{
+			name: "list of the connection nulled without an error",
+			body: `{"data":{"project":{"pipeline":{"securityReportFindings":{"nodes":null,"pageInfo":{"hasNextPage":false}}}}}}`,
+			want: []string{"list_security_findings", "securityReportFindings", "null"},
+		},
+		{
 			name:    "pipeline nulled with an error",
 			body:    `{"data":{"project":{"pipeline":null}},"errors":[{"message":"Timeout on Project.pipeline","path":["project","pipeline"]}]}`,
 			want:    []string{"list_security_findings", "Timeout on Project.pipeline"},

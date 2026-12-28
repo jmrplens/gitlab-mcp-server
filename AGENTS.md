@@ -161,8 +161,9 @@ For a full walkthrough use the `create-mcp-tool` skill
    A package no test drives records nothing, and `make audit-1to1-paths` fails
    on that: it is the one check that reads the request rather than the surface.
 5. **Markdown formatter**: register via `toolutil.RegisterMarkdown[T](fn)`
-   in the sub-package `markdown.go` `init()`. List formatters must add
-   `toolutil.HintPreserveLinks` as the first hint in `WriteHints()`. A type
+   in the sub-package `markdown.go` `init()`. A list formatter whose rows carry
+   links adds `toolutil.HintPreserveLinks` as the first hint in `WriteHints()`,
+   and one without a link leaves it out. A type
    added or removed moves the registry figures `CLAUDE.md` states, and
    `TestAllMarkdownFormattersRegistered` names the sentence to write.
 6. **Refresh**: `audit_tokens -footprint`, `audit_metrics -site-stats` (`make gen-site-stats`),
@@ -203,7 +204,7 @@ means something else pairs it with `IsHTTPStatus`.
 Sub-packages self-register formatters via `init()` against a type-keyed
 registry in `internal/toolutil/md_registry.go`. There is no central
 dispatch. `internal/tools/markdown.go` is a thin delegator to
-`toolutil.MarkdownForResult`. List output should include
+`toolutil.MarkdownForResult`. List output that carries links includes
 `toolutil.HintPreserveLinks` so LLMs keep `[text](url)` clickable.
 
 ## E2E test gotchas

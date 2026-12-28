@@ -54,6 +54,11 @@ const (
 	// link one to an issue or ask for its token's status.
 	maintainerNote = "Needs the Maintainer or the Security Manager role."
 	developerNote  = "Needs the Developer or the Security Manager role."
+
+	// since196 and since197 end the usage of an action with the release that
+	// brought it.
+	since196 = " Needs GitLab 19.6."
+	since197 = " Needs GitLab 19.7."
 )
 
 // ActionSpecs returns canonical specs for security finding actions.
@@ -169,7 +174,7 @@ func getSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func stateConfirmSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := changeOptions("gitlab_security_finding_state_confirm",
 		"confirm security finding", "confirm a scan finding", "mark finding as real vulnerability")
-	opts.Usage = "Confirm a security finding by its UUID, so the vulnerability it is becomes confirmed. Use it for a finding of a pipeline or a merge request that the default branch does not hold yet. By vulnerability ID, vulnerability.confirm does the same. " + createsVulnerability + " " + maintainerNote + " Needs GitLab 19.6."
+	opts.Usage = "Confirm a security finding by its UUID, so the vulnerability it is becomes confirmed. Use it for a finding of a pipeline or a merge request that the default branch does not hold yet. By vulnerability ID, vulnerability.confirm does the same. " + createsVulnerability + " " + maintainerNote + since196
 	opts.RelatedActions = []string{actionFindingGet, actionFindingStateDismiss, actionFindingStateResolve, actionFindingStateRevert}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{commentLengthOverride()}
 	opts.IndividualTool.Description = "Confirm a security finding by UUID, creating its vulnerability when it has none. Returns: the finding with its new state and its vulnerability. See also: gitlab_security_finding_get, gitlab_security_finding_state_dismiss, gitlab_confirm_vulnerability."
@@ -179,7 +184,7 @@ func stateConfirmSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func stateDismissSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := changeOptions("gitlab_security_finding_state_dismiss",
 		"dismiss security finding", "ignore a scan finding", "mark finding as false positive")
-	opts.Usage = "Dismiss a security finding by its UUID, with a dismissal_reason and a comment. Use it to triage a finding of a pipeline or a merge request that the default branch does not hold yet. By vulnerability ID, vulnerability.dismiss does the same. Dismissing one already dismissed replaces the reason and the comment given, and keeps the one left out. " + createsVulnerability + " " + maintainerNote + " Needs GitLab 19.7."
+	opts.Usage = "Dismiss a security finding by its UUID, with a dismissal_reason and a comment. Use it to triage a finding of a pipeline or a merge request that the default branch does not hold yet. By vulnerability ID, vulnerability.dismiss does the same. Dismissing one already dismissed replaces the reason and the comment given, and keeps the one left out. " + createsVulnerability + " " + maintainerNote + since197
 	opts.RelatedActions = []string{actionFindingGet, actionFindingStateConfirm, actionFindingStateResolve, actionFindingStateRevert}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 		commentLengthOverride(),
@@ -192,7 +197,7 @@ func stateDismissSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func stateResolveSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := changeOptions("gitlab_security_finding_state_resolve",
 		"resolve security finding", "mark finding as fixed", "close a scan finding")
-	opts.Usage = "Mark a security finding resolved by its UUID. Use it for a finding of a pipeline or a merge request that the default branch does not hold yet. By vulnerability ID, vulnerability.resolve does the same. " + createsVulnerability + " " + maintainerNote + " Needs GitLab 19.6."
+	opts.Usage = "Mark a security finding resolved by its UUID. Use it for a finding of a pipeline or a merge request that the default branch does not hold yet. By vulnerability ID, vulnerability.resolve does the same. " + createsVulnerability + " " + maintainerNote + since196
 	opts.RelatedActions = []string{actionFindingGet, actionFindingStateConfirm, actionFindingStateDismiss, actionFindingStateRevert}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{commentLengthOverride()}
 	opts.IndividualTool.Description = "Mark a security finding resolved by UUID, creating its vulnerability when it has none. Returns: the finding with its new state and its vulnerability. See also: gitlab_security_finding_get, gitlab_security_finding_state_revert, gitlab_resolve_vulnerability."
@@ -202,7 +207,7 @@ func stateResolveSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func stateRevertSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := changeOptions("gitlab_security_finding_state_revert",
 		"revert security finding to detected", "undo finding dismissal", "reopen a scan finding")
-	opts.Usage = "Take a confirmed, dismissed or resolved security finding back to detected by its UUID, which undoes a dismissal among others. A finding that never became a vulnerability is detected already, and GitLab answers it unchanged. vulnerability.revert does the same by vulnerability ID. " + maintainerNote + " Needs GitLab 19.7."
+	opts.Usage = "Take a confirmed, dismissed or resolved security finding back to detected by its UUID, which undoes a dismissal among others. A finding that never became a vulnerability is detected already, and GitLab answers it unchanged. vulnerability.revert does the same by vulnerability ID. " + maintainerNote + since197
 	opts.RelatedActions = []string{actionFindingGet, actionFindingStateConfirm, actionFindingStateDismiss, actionFindingStateResolve}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{commentLengthOverride()}
 	opts.IndividualTool.Description = "Take a security finding back to detected by UUID, undoing a confirmation, a dismissal or a resolution. Returns: the finding with its new state and its vulnerability. See also: gitlab_security_finding_get, gitlab_security_finding_state_dismiss, gitlab_revert_vulnerability."
@@ -213,7 +218,7 @@ func detectedSeverityReplaceSpec(route toolutil.ActionRoute) toolutil.ActionSpec
 	opts := changeOptions("gitlab_security_finding_detected_severity_replace",
 		"change finding severity", "override severity of a security finding", "raise or lower a finding's severity")
 	opts.Tags = append(opts.Tags, "vulnerability", "finding_severity", "vulnerability_severity", "set_vulnerability_severity", "change_vulnerability_severity")
-	opts.Usage = "Change the severity of a security finding, and of the vulnerability it is, by the finding's UUID. GitLab keeps every change, which security_finding.get answers as severity_overrides, and original_severity stays what the scanner reported. Naming the severity it already has changes nothing. " + createsVulnerability + " " + maintainerNote + " Needs GitLab 19.7."
+	opts.Usage = "Change the severity of a security finding, and of the vulnerability it is, by the finding's UUID. GitLab keeps every change, which security_finding.get answers as severity_overrides, and original_severity stays what the scanner reported. Naming the severity it already has changes nothing. " + createsVulnerability + " " + maintainerNote + since197
 	opts.RelatedActions = []string{actionFindingGet, actionFindingList, actionFindingStateDismiss, actionVulnGet}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("severity", findingSeverities...)}
 	opts.IndividualTool.Description = "Change the severity of a security finding by UUID, creating its vulnerability when it has none. Returns: the finding with its new and its original severity and its vulnerability. See also: gitlab_security_finding_get, gitlab_list_security_findings, gitlab_get_vulnerability."
@@ -246,7 +251,7 @@ func issueCreateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func mergeRequestCreateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := changeOptions("gitlab_security_finding_merge_request_create",
 		"create merge request from security finding", "fix finding with a merge request", "apply the fix of a security finding")
-	opts.Usage = "Open a merge request that applies the patch the scanner proposed for a security finding, by the finding's UUID. GitLab commits the first patch of the finding's remediations to a new branch of its own naming and targets the default branch. Read security_finding.get first: a finding whose remediations hold no diff is refused. " + createsVulnerability + " " + backToDetected + " " + maintainerNote + " Needs GitLab 19.7."
+	opts.Usage = "Open a merge request that applies the patch the scanner proposed for a security finding, by the finding's UUID. GitLab commits the first patch of the finding's remediations to a new branch of its own naming and targets the default branch. Read security_finding.get first: a finding whose remediations hold no diff is refused. " + createsVulnerability + " " + backToDetected + " " + maintainerNote + since197
 	opts.RelatedActions = []string{actionFindingGet, actionMergeRequestGet, actionFindingIssueCreate, actionFindingStateResolve}
 	opts.IndividualTool.Description = "Open a merge request with the patch a scanner proposed for a security finding, by UUID, creating the finding's vulnerability when it has none. Returns: the merge request's IID, title, state and URL. See also: gitlab_security_finding_get, gitlab_security_finding_issue_create, gitlab_mr_get."
 	return toolutil.NewCreateActionSpec("merge_request_create", route, opts)
