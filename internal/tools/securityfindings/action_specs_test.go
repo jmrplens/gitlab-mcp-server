@@ -78,6 +78,23 @@ func releasesIn(text string) []string {
 	return releases
 }
 
+// TestActionSpecs_List_SaysWhichActionTellsACutList verifies that the usage of
+// the list says its severity changes and issue links stop at 100 with nothing
+// in the answer telling so, and names the action that tells.
+func TestActionSpecs_List_SaysWhichActionTellsACutList(t *testing.T) {
+	const want = "Each finding carries at most 100 severity_overrides and 100 issue_links, and nothing in the list says that it has more: security_finding.get does."
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())) {
+		if spec.IndividualTool.Name != "gitlab_list_security_findings" {
+			continue
+		}
+		if !strings.Contains(spec.Usage, want) {
+			t.Errorf("usage = %q, want %q in it", spec.Usage, want)
+		}
+		return
+	}
+	t.Error("no spec of the list")
+}
+
 // TestActionSpecs_WritesNeedingANewerGitLab_SayWhichInUsage verifies that the
 // usage of every write names the release its mutation needs and no other, the
 // same one its refusal by an older GitLab names, and that a write every
