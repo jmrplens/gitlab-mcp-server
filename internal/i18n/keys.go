@@ -331,6 +331,15 @@ const (
 	// ConfirmStatusCheckSecretRemoved says that an edit removes the shared
 	// secret of an external status check.
 	ConfirmStatusCheckSecretRemoved Key = "confirm.status_check.secret_removed"
+	// ConfirmComplianceProjectsRemoved asks before compliance framework
+	// {framework} is taken from {projects}, numeric IDs joined with commas.
+	ConfirmComplianceProjectsRemoved Key = "confirm.compliance.projects_removed"
+	// ConfirmComplianceFrameworksDropped asks before the frameworks a call
+	// sets take {frameworks}, names joined with commas, from {target}.
+	ConfirmComplianceFrameworksDropped Key = "confirm.compliance.frameworks_dropped"
+	// ConfirmComplianceFrameworksUnknown asks before the frameworks of
+	// {target} are replaced when the ones it carries could not be read.
+	ConfirmComplianceFrameworksUnknown Key = "confirm.compliance.frameworks_unknown"
 	// ConfirmQuickActions asks before a note body or a description is sent
 	// that carries quick actions GitLab runs when it saves the text,
 	// {effects} each a sentence fragment that continues "this call" and

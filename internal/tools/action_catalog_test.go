@@ -1162,6 +1162,9 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 1156
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
+	// 1649 = 1640 + the compliance framework actions: the seven of a group's
+	// and a project's frameworks (Premium) and the two of the templates
+	// (Ultimate). The
 	// 1640 = 1629 + security_finding.get, security_finding.state_confirm,
 	// security_finding.state_dismiss, security_finding.state_resolve,
 	// security_finding.state_revert,
@@ -1307,8 +1310,9 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1640
+	expectedEnterpriseDynamicCatalogActions = 1649
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
+	// 1675 = 1666 + the compliance actions the enterprise count names. The
 	// 1666 = 1655 + the eleven security finding actions the enterprise count names.
 	// The 1655 = 1651 + the four vulnerability actions the enterprise count names.
 	// The 1651 = 1642 + the eight the enterprise count names and
@@ -1373,7 +1377,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1666
+	expectedGitLabComEnterpriseCatalogActions = 1675
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

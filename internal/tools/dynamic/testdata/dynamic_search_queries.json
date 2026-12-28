@@ -570,6 +570,69 @@
         "notes": "Observed Enterprise Dynamic eval wording should prefer project protected environment protection over deploy tokens or keys."
     },
     {
+        "category": "compliance_frameworks_of_a_group",
+        "query": "compliance frameworks of a group",
+        "want_top": "compliance.framework_list",
+        "enterprise": true,
+        "notes": "The frameworks of a group are listed before the actions that create, change or delete one."
+    },
+    {
+        "category": "compliance_frameworks_a_project_has",
+        "query": "which compliance frameworks does a project have",
+        "want_top": "compliance.framework_list_project",
+        "enterprise": true,
+        "notes": "A question about what a project carries is a read, so the action that replaces the set does not come first."
+    },
+    {
+        "category": "compliance_frameworks_that_apply",
+        "query": "which frameworks apply",
+        "want_top": "compliance.framework_list_project",
+        "enterprise": true,
+        "notes": "Apply is also a word of the action that replaces the set, and the question does not ask for a write."
+    },
+    {
+        "category": "compliance_framework_template_by_standard",
+        "query": "SOC 2 template",
+        "want_top": "compliance.framework_template_list",
+        "enterprise": true,
+        "notes": "A standard's name leads to the templates GitLab ships, not to the templates of a project."
+    },
+    {
+        "category": "imported_from_a_template",
+        "query": "import from template",
+        "want_top": "project.create",
+        "enterprise": true,
+        "notes": "Frameworks have templates too, and a query finds them when it says framework, compliance or the name of a standard."
+    },
+    {
+        "category": "subgroup_alone",
+        "query": "get subgroup",
+        "want_top": "group.subgroup_direct_list",
+        "enterprise": true,
+        "notes": "A compliance framework is read by the path of its group, so its parameter does not spell the word the group actions own."
+    },
+    {
+        "category": "compliance_frameworks_of_a_subgroup",
+        "query": "compliance frameworks of a subgroup",
+        "want_top": "compliance.framework_list",
+        "enterprise": true,
+        "notes": "The action that creates a framework does not spell subgroup in a parameter, so the list comes first."
+    },
+    {
+        "category": "labels_of_the_projects_of_a_subgroup",
+        "query": "read labels in projects of a subgroup",
+        "want_top": "project.label_get",
+        "enterprise": true,
+        "notes": "A framework has a color, projects and a group, and none of them makes it an answer about labels."
+    },
+    {
+        "category": "graphql_is_not_a_subject",
+        "query": "list work items with graphql",
+        "want_top": "issue.work_item_saved_view_list",
+        "enterprise": true,
+        "notes": "How an action reaches GitLab is not what it is about, so the compliance actions do not carry the word."
+    },
+    {
         "category": "group_protected_environment_protect_phrase",
         "query": "group protected environment create with Maintainer deploy access",
         "want_top": "group.protected_env_protect",

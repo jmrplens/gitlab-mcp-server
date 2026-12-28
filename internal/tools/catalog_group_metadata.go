@@ -146,6 +146,7 @@ var catalogGroupIconsByToolName = map[string][]mcp.Icon{
 	"gitlab_branch":                toolutil.IconBranch,
 	"gitlab_ci_catalog":            toolutil.IconTemplate,
 	"gitlab_ci_variable":           toolutil.IconVariable,
+	"gitlab_compliance":            toolutil.IconCompliance,
 	"gitlab_compliance_policy":     toolutil.IconCompliance,
 	"gitlab_custom_emoji":          toolutil.IconEvent,
 	"gitlab_dependency":            toolutil.IconPackage,

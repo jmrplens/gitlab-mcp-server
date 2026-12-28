@@ -253,6 +253,40 @@
 				]
 			}
 		},
+		"gitlab_compliance": {
+			"category": "security",
+			"title": { "en": "Compliance", "es": "Cumplimiento" },
+			"description": {
+				"en": "Compliance frameworks of a group: list, read, create, update and delete them, put them on projects, and make one from a template such as SOC 2.",
+				"es": "Los frameworks de cumplimiento de un grupo: listarlos, leerlos, crearlos, actualizarlos y borrarlos, ponerlos en proyectos y crear uno a partir de una plantilla como SOC 2."
+			},
+			"overview": {
+				"en": [
+					"A compliance framework labels the projects that have to meet a standard. It belongs to a top-level group, and a subgroup's path reaches the same ones. These actions keep the frameworks of a group and say which projects carry them, through GitLab's GraphQL API.",
+					"Frameworks and the projects that carry them need Premium, and the templates need Ultimate. Changing a framework needs the Owner or Security Manager role in the top-level group. `compliance.project_framework_set` needs that role only in the group the project is in. GitLab marks making a framework from a template as an experiment.",
+					"Deleting a framework needs confirmation, and so does a call that takes one off a project, because GitLab deletes the compliance status it holds for it. GitLab reports no error for a project it could not change, so the writes answer with `warnings`: read them before taking a call as done."
+				],
+				"es": [
+					"Un framework de cumplimiento etiqueta los proyectos que tienen que cumplir un estándar. Pertenece a un grupo de nivel superior, y la ruta de un subgrupo llega a los mismos. Estas acciones gestionan los frameworks de un grupo y qué proyectos los llevan, a través de la API GraphQL de GitLab.",
+					"Los frameworks y los proyectos que los llevan necesitan Premium, y las plantillas necesitan Ultimate. Cambiar un framework necesita el rol Owner o Security Manager en el grupo de nivel superior. A `compliance.project_framework_set` le basta con ese rol en el grupo en el que está el proyecto. GitLab marca como experimental crear un framework a partir de una plantilla.",
+					"Borrar un framework necesita confirmación, y también una llamada que lo quita de un proyecto, porque GitLab borra el estado de cumplimiento que guarda para él. GitLab no devuelve ningún error por un proyecto que no ha podido cambiar, así que las escrituras responden con `warnings`: léelos antes de dar una llamada por hecha."
+				]
+			},
+			"questions": {
+				"en": [
+					"Which compliance frameworks does group platform have?",
+					"Create a SOC 2 framework from GitLab's template in group platform",
+					"Add projects 42 and 43 to the PCI DSS framework",
+					"Which frameworks apply to platform/payments?"
+				],
+				"es": [
+					"¿Qué frameworks de cumplimiento tiene el grupo platform?",
+					"Crea un framework SOC 2 a partir de la plantilla de GitLab en el grupo platform",
+					"Añade los proyectos 42 y 43 al framework PCI DSS",
+					"¿Qué frameworks se aplican a platform/payments?"
+				]
+			}
+		},
 		"gitlab_compliance_policy": {
 			"category": "security",
 			"title": { "en": "Compliance policy settings", "es": "Ajustes de política de cumplimiento" },

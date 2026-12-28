@@ -356,9 +356,9 @@ A `gitlab_server` dispatcher is registered alongside these on every tier, and it
 
 ## Enterprise-only tools
 
-When the resolved tier is Premium or Ultimate, the server registers up to {stats.meta.self_managed_enterprise - stats.meta.base} additional meta-tools for GitLab Premium and Ultimate features. Nine arrive with Premium, for {stats.meta.premium} meta-tools (the number of actions a self-managed instance serves of each is in parentheses):
+When the resolved tier is Premium or Ultimate, the server registers up to {stats.meta.self_managed_enterprise - stats.meta.base} additional meta-tools for GitLab Premium and Ultimate features. Ten arrive with Premium, for {stats.meta.premium} meta-tools (the number of actions a self-managed instance serves of each is in parentheses):
 
-`gitlab_audit_event` (6), `gitlab_duo` (18), `gitlab_enterprise_user` (5, needs `admin_mode`), `gitlab_geo` (9, needs `admin_mode`), `gitlab_group_scim` (4), `gitlab_merge_train` (4), `gitlab_orbit` (3), `gitlab_project_alias` (4, needs `admin_mode`), `gitlab_virtual_registry` (61)
+`gitlab_audit_event` (6), `gitlab_compliance` (7, and 9 on Ultimate), `gitlab_duo` (18), `gitlab_enterprise_user` (5, needs `admin_mode`), `gitlab_geo` (9, needs `admin_mode`), `gitlab_group_scim` (4), `gitlab_merge_train` (4), `gitlab_orbit` (3), `gitlab_project_alias` (4, needs `admin_mode`), `gitlab_virtual_registry` (61)
 
 Eleven more arrive with Ultimate, for {stats.meta.self_managed_enterprise}:
 

@@ -81,7 +81,7 @@ func declaredArguments() []argumentDeclaration {
 	)
 	// Written whole, as the epic packages are, so the mutation tool reads it.
 	const epicIssuesPkg = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicissues"
-	return append(securityArgumentDeclarations(), []argumentDeclaration{
+	return append(append(securityArgumentDeclarations(), complianceArgumentDeclarations()...), []argumentDeclaration{
 		{
 			Package: gitlabClientDir, SchemaType: "Query", Field: "groups", Argument: declaredSegment, Category: categoryLookup,
 			Reason: "The tier probe reads the groups the credential belongs to, the ones it owns first, to learn which " +

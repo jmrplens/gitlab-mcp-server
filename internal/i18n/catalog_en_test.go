@@ -417,6 +417,21 @@ func guardedCallQuestionRows() []frozenEnglish {
 			want: "removes its shared secret, which cannot be read back, so its requests stop being signed",
 		},
 		{
+			key: ConfirmComplianceProjectsRemoved, dotted: "confirm.compliance.projects_removed",
+			args: []Arg{S("framework", "7"), S("projects", "1, 2")},
+			want: "Take compliance framework 7 from these projects: 1, 2? GitLab deletes the compliance status it holds of them for the framework.",
+		},
+		{
+			key: ConfirmComplianceFrameworksDropped, dotted: "confirm.compliance.frameworks_dropped",
+			args: []Arg{M("target", New(ConfirmTargetProject, S("id", "42"))), S("frameworks", "SOC 2")},
+			want: "Remove these compliance frameworks from project 42: SOC 2? The call leaves them out of the ones the project is to carry, and GitLab deletes the compliance status it holds for them.",
+		},
+		{
+			key: ConfirmComplianceFrameworksUnknown, dotted: "confirm.compliance.frameworks_unknown",
+			args: []Arg{M("target", New(ConfirmTargetProject, S("id", "42")))},
+			want: "Replace the compliance frameworks of project 42? The ones it carries could not be read, so the call may remove some, and GitLab deletes the compliance status it holds for each it removes.",
+		},
+		{
 			key: ConfirmQuickActions, dotted: "confirm.quick_action.run",
 			args: []Arg{L("effects", New(ConfirmQuickActionMove, S("line", quoted)), New(ConfirmQuickActionMore, N("count", 3)))},
 			want: "Send this text with the quick actions it carries? GitLab runs them when it saves the text, so this call" +
