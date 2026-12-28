@@ -2566,6 +2566,13 @@ func MakeMetaHandler(toolName string, routes ActionMap, formatResult FormatResul
 		// enters this handler too, so this one call covers both surfaces.
 		mcpotel.RecordDispatch(ctx, toolName, input.Action)
 
+		// A member an object of the call leaves out, which the decoder would
+		// fill with its zero and the handler send. See
+		// [MissingNestedParamsRefusal].
+		if refused := MissingNestedParamsRefusal(metaCallName(toolName, input.Action), route, input.Params); refused != nil {
+			LogToolRefusal(ctx, req, metaCallName(toolName, input.Action), RefusalInvalidParams)
+			return refused, nil, nil
+		}
 		// Before the confirmation and the route's safe-mode preview, which
 		// answers in place of the handler and its enum guard, so a value
 		// outside an enum no served schema carries is refused rather than

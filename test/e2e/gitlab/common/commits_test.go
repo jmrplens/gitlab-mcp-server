@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -204,6 +205,44 @@ func TestCommit_Trailers_ListWithTrailersReadsEveryValueOfEachTrailer(t *testing
 		}
 		if got := listed.Commits[at].ExtendedTrailers; !maps.EqualFunc(got, want, slices.Equal[[]string]) {
 			e.T.Errorf("extended_trailers of %s = %v, want %v", created.ShortID, got, want)
+		}
+	})
+}
+
+// TestCommitCreate_AnActionWithoutItsPath_IsRefusedBeforeAnythingIsSent
+// commits two files of which the second names no path, and holds the answer to
+// a refusal that names the missing member, by its path where the dispatcher
+// words it, and the branch to the commit it was at. The member used to be
+// sent as an empty path.
+func TestCommitCreate_AnActionWithoutItsPath_IsRefusedBeforeAnythingIsSent(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("commitpath"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		params := map[string]any{"project_id": project.IDParam()}
+		branch := map[string]any{"ref_name": project.DefaultBranch}
+		before := harness.Do[commits.ListOutput](s, actionRepositoryCommitList, withParams(params, branch))
+
+		refusal := harness.Refused(s, actionRepositoryCommitCreate, withParams(params, map[string]any{
+			"branch": project.DefaultBranch, "commit_message": "docs: two notes",
+			"actions": []map[string]any{
+				{"action": "create", "file_path": "first-" + string(surface) + ".md", "content": "# first\n"},
+				{"action": "create", "content": "# second\n"},
+			},
+		}), harness.FailureInvalidParams)
+		want := "missing required params: actions[1].file_path"
+		if surface == harness.SurfaceIndividual {
+			want = "file_path"
+		}
+		if !strings.Contains(refusal, want) {
+			e.T.Errorf("the refusal does not say %q: %s", want, refusal)
+		}
+
+		after := harness.Do[commits.ListOutput](s, actionRepositoryCommitList, withParams(params, branch))
+		if !slices.Equal(commitIDs(after.Commits), commitIDs(before.Commits)) {
+			e.T.Errorf("%s holds the commits %v after the refused create, want %v", project.DefaultBranch, commitIDs(after.Commits), commitIDs(before.Commits))
 		}
 	})
 }

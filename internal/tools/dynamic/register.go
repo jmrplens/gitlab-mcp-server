@@ -938,6 +938,13 @@ func (r *Registry) Execute(ctx context.Context, req *mcp.CallToolRequest, input 
 		toolutil.LogToolRefusal(ctx, req, executeCallName(entry.ID), toolutil.RefusalInvalidParams)
 		return result, nil, nil
 	}
+	// The required params above are the root's. A member one of their objects
+	// leaves out is asked for here, by its whole path. See
+	// [toolutil.MissingNestedParamsRefusal].
+	if refused := toolutil.MissingNestedParamsRefusal(executeCallName(entry.ID), entry.Route, params); refused != nil {
+		toolutil.LogToolRefusal(ctx, req, executeCallName(entry.ID), toolutil.RefusalInvalidParams)
+		return refused, nil, nil
+	}
 	// Before the confirmation below and the safe-mode preview the route
 	// answers with, neither of which runs the handler's enum guard, so a
 	// value outside an enum no served schema carries is refused rather than

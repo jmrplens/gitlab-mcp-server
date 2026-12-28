@@ -10462,6 +10462,51 @@ func TestExecute_TierPrunedParam_IsToldApartFromAnUnknownOne(t *testing.T) {
 	}
 }
 
+// TestExecute_MissingNestedParam_IsNamedByItsPathBeforeAnythingElse pins what
+// execute answers a call one of whose objects leaves out a required member:
+// the member by its whole path, before a destructive action asks for
+// confirm=true and before the handler runs, where it used to be sent as its
+// zero; and that the zero itself, given, runs.
+func TestExecute_MissingNestedParam_IsNamedByItsPathBeforeAnythingElse(t *testing.T) {
+	type window struct {
+		Unit   string `json:"unit"   jsonschema:"Unit,required"`
+		Amount int    `json:"amount" jsonschema:"How many,required"`
+	}
+	type input struct {
+		ProjectID string  `json:"project_id"              jsonschema:"Project,required"`
+		Closed    *window `json:"closed_after,omitempty"`
+	}
+	for _, destructive := range []bool{false, true} {
+		t.Run("destructive "+strconv.FormatBool(destructive), func(t *testing.T) {
+			ran := 0
+			route := toolutil.RouteAction(nil, func(_ context.Context, _ *gitlabclient.Client, in input) (map[string]any, error) {
+				ran++
+				return map[string]any{"amount": in.Closed.Amount}, nil
+			})
+			route.Destructive = destructive
+			registry := newCatalogRegistry(actioncatalog.FromActionMaps(map[string]toolutil.ActionMap{"gitlab_demo": {"run": route}}))
+			execute := func(window map[string]any) *mcp.CallToolResult {
+				t.Helper()
+				result, _, err := registry.Execute(t.Context(), nil, ExecuteInput{
+					Action: "demo.run", Params: map[string]any{"project_id": "1", "closed_after": window}, Confirm: len(window) > 1,
+				})
+				if err != nil || result == nil {
+					t.Fatalf("Execute() = %+v, %v; want a result", result, err)
+				}
+				return result
+			}
+			refused := execute(map[string]any{"unit": "DAY"})
+			const want = "gitlab_execute_action/demo.run: missing required params: closed_after.amount. Nothing was sent."
+			if text := textContent(refused); !refused.IsError || text != want || ran != 0 {
+				t.Errorf("Execute() = %q (error %t, ran %d), want %q and no run", text, refused.IsError, ran, want)
+			}
+			if whole := execute(map[string]any{"unit": "DAY", "amount": 0}); whole.IsError || ran != 1 {
+				t.Errorf("Execute() = %q (error %t, ran %d), want the zero given to run", textContent(whole), whole.IsError, ran)
+			}
+		})
+	}
+}
+
 // TestExecute_WithheldByCredentialKind_NamesThePersonalAccessToken pins the
 // answer to a call for an action GitLab refuses to an OAuth access token on
 // every way (issue 1238): it exists, the credential in use is an OAuth token,
