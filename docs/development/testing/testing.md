@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 27,579 |
-| Unit test functions                                   | 25,367 |
+| Total test functions                                  | 27,581 |
+| Unit test functions                                   | 25,369 |
 | E2E test functions                                    |  2,212 |
 | cmd test functions                                    |  6,636 |
 | Test files (internal/)                                |  1,063 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,648 | 53.1% |
 | `TestFunc` (no underscore)             |    959 |  3.5% |
-| `TestFunc_Scenario_Expected` (3+ part) | 11,972 | 43.4% |
+| `TestFunc_Scenario_Expected` (3+ part) | 11,974 | 43.4% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,652 |        305 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            488 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (206) |         13,591 |        741 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (206) |         13,593 |        741 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,212 |        551 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,636 |        566 | server entry point and developer command utilities                                              |
-| **Total**               |     **27,579** |  **2,180** |                                                                                                 |
+| **Total**               |     **27,581** |  **2,180** |                                                                                                 |
 
 ### Core Packages
 
@@ -111,7 +111,7 @@
 | orbit             |   202 |    97.7% |     3 |
 | pipelines         |   197 |   100.0% |    14 |
 | packages          |   190 |    99.5% |    12 |
-| vulnerabilities   |   182 |    98.1% |    32 |
+| vulnerabilities   |   184 |    98.1% |    32 |
 | commits           |   181 |    99.7% |    15 |
 | workitems         |   176 |   100.0% |     7 |
 | runners           |   156 |    99.8% |    22 |
@@ -328,7 +328,7 @@
 | usergpgkeys              |         63 |          3 |    98.8% |        10 |
 | users                    |        373 |         16 |    99.6% |        63 |
 | virtualregistry          |         40 |          9 |   100.0% |        61 |
-| vulnerabilities          |        182 |         13 |    98.1% |        32 |
+| vulnerabilities          |        184 |         13 |    98.1% |        32 |
 | waitpoll                 |         45 |          3 |   100.0% |         0 |
 | wikis                    |         94 |          3 |    98.4% |        11 |
 | workitemchildren         |         15 |          3 |   100.0% |         4 |
@@ -339,7 +339,7 @@
 | workitems                |        176 |          9 |   100.0% |         7 |
 | workitemsavedviews       |         71 |          5 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **13,591** |    **741** |          | **1,697** |
+| **Total**                | **13,593** |    **741** |          | **1,697** |
 
 </details>
 
