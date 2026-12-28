@@ -213,6 +213,7 @@ func TestMRApprovalReset_GroupBot_ClearsTheApproval(t *testing.T) {
 		approved := harness.Eventually(botSession, actionMRApprove, params, membershipInterval, membershipWait,
 			func(out mergerequests.ApproveOutput) bool { return out.ApprovedBy > 0 })
 		e.T.Logf("the bot approved: approved=%t by %d", approved.Approved, approved.ApprovedBy)
+		assertListedByApproverUsername(e, s, group, f)
 
 		harness.DoVoid(botSession, actionMRApprovalReset, params)
 
@@ -226,6 +227,44 @@ func TestMRApprovalReset_GroupBot_ClearsTheApproval(t *testing.T) {
 			e.T.Errorf("approval_config after the reset published approvals_left %v, want at least the bot's one", config.ApprovalsLeft)
 		}
 	})
+}
+
+// assertListedByApproverUsername reads the approver of the fixture's request
+// and filters the three merge request listings by that username, by Any and by
+// None. The first two find the request and None does not. GitLab declares the
+// filter on Enterprise Edition alone, which is why it is asserted here.
+func assertListedByApproverUsername(e *harness.Env, s *harness.Session, group fixture.Group, f approvalFixture) {
+	e.T.Helper()
+
+	config := harness.Do[mrapprovals.ConfigOutput](s, actionMRApprovalConfig,
+		map[string]any{"project_id": f.project.IDParam(), "merge_request_iid": f.mr.IID})
+	if len(config.ApprovedBy) != 1 || config.ApprovedBy[0].User == nil {
+		e.T.Fatalf("the approved request names %d approver(s), want the bot alone: %+v", len(config.ApprovedBy), config.ApprovedBy)
+	}
+	username := config.ApprovedBy[0].User.Username
+
+	listings := []struct {
+		action harness.ActionID
+		params map[string]any
+	}{
+		{action: actionMRList, params: map[string]any{"project_id": f.project.IDParam()}},
+		{action: actionMRListGroup, params: map[string]any{"group_id": group.IDParam()}},
+		{action: actionMRListGlobal, params: map[string]any{"scope": "all", "source_project_id": f.project.ID}},
+	}
+	filters := []struct {
+		value string
+		want  int
+	}{{value: username, want: 1}, {value: "Any", want: 1}, {value: "None", want: 0}}
+	// sequential: every read is over the one request the caller approved.
+	for _, listing := range listings {
+		for _, filter := range filters {
+			listed := harness.Do[mergerequests.ListOutput](s, listing.action,
+				withParams(listing.params, map[string]any{"approved_by_usernames": []string{filter.value}}))
+			if len(listed.MergeRequests) != filter.want {
+				e.T.Errorf("%s with approved_by_usernames [%s] listed %d request(s), want %d", listing.action, filter.value, len(listed.MergeRequests), filter.want)
+			}
+		}
+	}
 }
 
 // TestMRDependencies_Lifecycle_BlocksThenUnblocksARequest opens two

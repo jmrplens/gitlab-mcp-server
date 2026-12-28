@@ -6635,15 +6635,12 @@ func TestPipelineDetailedStatusOutput_Illustration(t *testing.T) {
 // list, which is what keeps an unset filter out of the request: client-go
 // encodes a non-nil pointer to a list however little it holds.
 func TestBuildListOptions_AnEmptyList_LeavesItsOptionUnset(t *testing.T) {
-	opts, err := buildListOptions(ListInput{ProjectID: testProjectID, IIDs: []int64{}, ApprovedByUsernames: []string{}})
+	opts, err := buildListOptions(ListInput{ProjectID: testProjectID, IIDs: []int64{}})
 	if err != nil {
 		t.Fatalf("buildListOptions() unexpected error: %v", err)
 	}
 	if opts.IIDs != nil {
 		t.Errorf("IIDs = %v, want nil for an empty list", *opts.IIDs)
-	}
-	if opts.ApprovedByUsernames != nil {
-		t.Errorf("ApprovedByUsernames = %v, want nil for an empty list", *opts.ApprovedByUsernames)
 	}
 }
 
@@ -6689,6 +6686,19 @@ func assertQuery(t *testing.T, q url.Values, key, want string) {
 	t.Helper()
 	if got := q.Get(key); got != want {
 		t.Errorf("query %q = %q, want %q (all=%v)", key, got, want, q)
+	}
+}
+
+// assertUsernameList holds the approver usernames of a listing to the one
+// spelling GitLab reads as a list, approved_by_usernames[]. Under the bare key
+// it answers 400 to anything but None or Any, whatever the number of names.
+func assertUsernameList(t *testing.T, q url.Values, want ...string) {
+	t.Helper()
+	if got := q["approved_by_usernames[]"]; !slices.Equal(got, want) {
+		t.Errorf("approved_by_usernames[] = %v, want %v (all=%v)", got, want, q)
+	}
+	if q.Has("approved_by_usernames") {
+		t.Errorf("approved_by_usernames was sent under the bare key GitLab refuses a name in (all=%v)", q)
 	}
 }
 
@@ -6753,11 +6763,7 @@ func TestList_NewFilterFields_ReachQuery(t *testing.T) {
 	if got := q["approved_by_ids[]"]; !slices.Equal(got, []string{"13"}) {
 		t.Errorf("approved_by_ids[] = %v, want [13]", got)
 	}
-	// The SDK encodes *[]string as repeated plain keys, unlike ApproverIDsValue
-	// which appends the [] suffix itself.
-	if got := q["approved_by_usernames"]; !slices.Equal(got, []string{"alice", "bob"}) {
-		t.Errorf("approved_by_usernames = %v, want [alice bob]", got)
-	}
+	assertUsernameList(t, q, "alice", "bob")
 	if q.Get("deployed_after") == "" {
 		t.Errorf("deployed_after missing (all=%v)", q)
 	}
@@ -6851,9 +6857,7 @@ func TestListGlobal_NewFilterFields_ReachQuery(t *testing.T) {
 	if got := q["approved_by_ids[]"]; !slices.Equal(got, []string{"5", "6"}) {
 		t.Errorf("approved_by_ids[] = %v, want [5 6]", got)
 	}
-	if got := q["approved_by_usernames"]; !slices.Equal(got, []string{"alice", "bob"}) {
-		t.Errorf("approved_by_usernames = %v, want [alice bob]", got)
-	}
+	assertUsernameList(t, q, "alice", "bob")
 }
 
 // TestListGroup_NewFilterFields_ReachQuery verifies the new group list filters
@@ -6901,9 +6905,7 @@ func TestListGroup_NewFilterFields_ReachQuery(t *testing.T) {
 	if got := q["approved_by_ids[]"]; !slices.Equal(got, []string{"50"}) {
 		t.Errorf("approved_by_ids[] = %v, want [50]", got)
 	}
-	if got := q["approved_by_usernames"]; !slices.Equal(got, []string{"carol"}) {
-		t.Errorf("approved_by_usernames = %v, want [carol]", got)
-	}
+	assertUsernameList(t, q, "carol")
 }
 
 // TestCommits_SendsNoOrdering verifies that no order_by or sort reaches the MR
@@ -8298,6 +8300,8 @@ type mrListing struct {
 	// callFlags lists with only the boolean toggles given, which is how one of
 	// them is driven on its own.
 	callFlags func(*gitlabclient.Client, mrListFlags) error
+	// callApprovers lists with only approved_by_usernames given.
+	callApprovers func(*gitlabclient.Client, []string) error
 }
 
 // mrListFlags carries the three boolean listing toggles the three listings
@@ -8325,6 +8329,10 @@ var mrListings = []mrListing{
 			})
 			return err
 		},
+		callApprovers: func(c *gitlabclient.Client, usernames []string) error {
+			_, err := List(context.Background(), c, ListInput{ProjectID: testProjectID, ApprovedByUsernames: usernames})
+			return err
+		},
 	},
 	{
 		name: "global", path: pathGlobalMRs,
@@ -8337,6 +8345,10 @@ var mrListings = []mrListing{
 				WithLabelsDetails: flags.withLabelsDetails, WithMergeStatusRecheck: flags.withMergeStatusRecheck,
 				NonArchived: flags.nonArchived,
 			})
+			return err
+		},
+		callApprovers: func(c *gitlabclient.Client, usernames []string) error {
+			_, err := ListGlobal(context.Background(), c, ListGlobalInput{ApprovedByUsernames: usernames})
 			return err
 		},
 	},
@@ -8352,6 +8364,10 @@ var mrListings = []mrListing{
 				WithLabelsDetails: flags.withLabelsDetails, WithMergeStatusRecheck: flags.withMergeStatusRecheck,
 				NonArchived: flags.nonArchived,
 			})
+			return err
+		},
+		callApprovers: func(c *gitlabclient.Client, usernames []string) error {
+			_, err := ListGroup(context.Background(), c, ListGroupInput{GroupID: "99", ApprovedByUsernames: usernames})
 			return err
 		},
 	},
@@ -8430,6 +8446,60 @@ func TestMergeRequestListings_EachFlagAlone_ReachesOnlyItsOwnKey(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// TestMergeRequestListings_ApprovedByUsernames_AreSentAsGitLabReadsThem drives
+// the approver usernames of the three listings through what GitLab's
+// array_none_any validator accepts: a list under approved_by_usernames[], or
+// None or Any alone under the bare key. An empty list filters by nothing and
+// sends nothing.
+func TestMergeRequestListings_ApprovedByUsernames_AreSentAsGitLabReadsThem(t *testing.T) {
+	cases := []struct {
+		name      string
+		usernames []string
+		want      url.Values
+	}{
+		{"one name", []string{"alice"}, url.Values{"approved_by_usernames[]": {"alice"}}},
+		{"several names", []string{"alice", "bob"}, url.Values{"approved_by_usernames[]": {"alice", "bob"}}},
+		{"None alone", []string{"None"}, url.Values{"approved_by_usernames": {"None"}}},
+		{"any in lower case", []string{" any "}, url.Values{"approved_by_usernames": {"Any"}}},
+		{"an empty list", []string{}, url.Values{}},
+	}
+	for _, listing := range mrListings {
+		for _, tc := range cases {
+			t.Run(listing.name+"/"+tc.name, func(t *testing.T) {
+				var q url.Values
+				client := testutil.NewTestClient(t, captureQueryHandler(t, http.MethodGet, listing.path, &q))
+				if err := listing.callApprovers(client, tc.usernames); err != nil {
+					t.Fatalf("%s listing unexpected error: %v", listing.name, err)
+				}
+				if !maps.EqualFunc(q, tc.want, slices.Equal[[]string]) {
+					t.Errorf("%s listing sent query %v, want %v", listing.name, q, tc.want)
+				}
+			})
+		}
+	}
+}
+
+// TestMergeRequestListings_ApproverLiteralAmongNames_IsRefused holds None and
+// Any beside a username to a refusal before any request. GitLab reads either
+// one anywhere in the list as the whole filter and drops the names, so the
+// caller would be answered a list it did not ask for.
+func TestMergeRequestListings_ApproverLiteralAmongNames_IsRefused(t *testing.T) {
+	for _, listing := range mrListings {
+		for _, usernames := range [][]string{{"None", "alice"}, {"alice", "any"}} {
+			t.Run(listing.name+"/"+strings.Join(usernames, " "), func(t *testing.T) {
+				client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+				err := listing.callApprovers(client, usernames)
+				if err == nil {
+					t.Fatalf("%s listing accepted %q, want a refusal", listing.name, usernames)
+				}
+				if !strings.Contains(err.Error(), "approved_by_usernames") || !strings.Contains(err.Error(), "must be the only value") {
+					t.Errorf("%s listing refused with %q, want it to name approved_by_usernames and the rule", listing.name, err)
+				}
+			})
+		}
 	}
 }
 

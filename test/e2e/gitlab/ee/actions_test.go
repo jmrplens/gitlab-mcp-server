@@ -508,6 +508,15 @@ const (
 // a single reviewer per request.
 const actionMRReviewers harness.ActionID = "merge_request.reviewers"
 
+// The three merge request listings, Free in the catalog and filtered here by
+// the username of an approver, a filter GitLab declares on Enterprise Edition
+// alone.
+const (
+	actionMRList       harness.ActionID = "merge_request.list"
+	actionMRListGroup  harness.ActionID = "merge_request.list_group"
+	actionMRListGlobal harness.ActionID = "merge_request.list_global"
+)
+
 // The licensed reads of the issue tool.
 const (
 	actionIssueWeightEventList    harness.ActionID = "issue.event_issue_weight_list"
