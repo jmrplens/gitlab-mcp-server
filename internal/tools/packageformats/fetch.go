@@ -73,7 +73,9 @@ type DocumentOutput struct {
 }
 
 // fetch sends the GET of path with the options given and returns the body,
-// read under the shared download ceiling, and the response it came with.
+// read under the shared download ceiling, and the response it came with. The
+// ceiling is the request's own, so a body over it fails while client-go
+// copies it into the buffer, and what the buffer holds is always whole.
 func fetch(ctx context.Context, client *gitlabclient.Client, path string, how fetchOptions) ([]byte, *gl.Response, error) {
 	limited := gitlabclient.WithResponseLimit(ctx, toolutil.MaxDownloadBytes)
 	options := append([]gl.RequestOptionFunc{gl.WithContext(limited)}, how.options...)
@@ -86,11 +88,7 @@ func fetch(ctx context.Context, client *gitlabclient.Client, path string, how fe
 	if err != nil {
 		return nil, resp, refusal(client, how, err)
 	}
-	data, err := toolutil.ReadDownload(how.op, &body, hintTooLarge)
-	if err != nil {
-		return nil, resp, err
-	}
-	return data, resp, nil
+	return body.Bytes(), resp, nil
 }
 
 // download sends the GET of a file and returns it.
@@ -99,16 +97,13 @@ func download(ctx context.Context, client *gitlabclient.Client, path, fileName s
 	if err != nil {
 		return DownloadOutput{}, err
 	}
-	out := DownloadOutput{
-		FileName:    fileName,
-		ContentType: header(resp, "Content-Type"),
-		Location:    header(resp, "X-Terraform-Get"),
-		SizeBytes:   len(data),
-	}
-	if len(data) > 0 {
-		out.ContentBase64 = base64.StdEncoding.EncodeToString(data)
-	}
-	return out, nil
+	return DownloadOutput{
+		FileName:      fileName,
+		ContentType:   resp.Header.Get("Content-Type"),
+		Location:      resp.Header.Get(terraformGetHeader),
+		SizeBytes:     len(data),
+		ContentBase64: base64.StdEncoding.EncodeToString(data),
+	}, nil
 }
 
 // document sends the GET of a text document and returns it.
@@ -117,15 +112,7 @@ func document(ctx context.Context, client *gitlabclient.Client, path, name strin
 	if err != nil {
 		return DocumentOutput{}, err
 	}
-	return DocumentOutput{Document: name, ContentType: header(resp, "Content-Type"), SizeBytes: len(data), Content: string(data)}, nil
-}
-
-// header reads one header of a response, empty when there is none.
-func header(resp *gl.Response, name string) string {
-	if resp == nil || resp.Response == nil {
-		return ""
-	}
-	return resp.Header.Get(name)
+	return DocumentOutput{Document: name, ContentType: resp.Header.Get("Content-Type"), SizeBytes: len(data), Content: string(data)}, nil
 }
 
 // refusal wraps what a request failed with, with the way out its cause
