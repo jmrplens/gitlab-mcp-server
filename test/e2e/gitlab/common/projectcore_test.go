@@ -78,6 +78,14 @@ func TestProjectReads_FixtureProject_ListsAndDescribes(t *testing.T) {
 		if !containsID(projectIDsOf(listed.Projects), project.ID) {
 			e.T.Errorf("the membership listing searched for %q holds %v, want project %d", project.Name, projectIDsOf(listed.Projects), project.ID)
 		}
+		// The project is marked for deletion on no day, so any date leaves it
+		// out if the instance read the filter.
+		marked := harness.Do[projects.ListOutput](s, actionProjectList, map[string]any{
+			"membership": true, "search": project.Name, "marked_for_deletion_on": "2000-01-01",
+		})
+		if containsID(projectIDsOf(marked.Projects), project.ID) {
+			e.T.Errorf("the listing of what was marked for deletion on 2000-01-01 holds project %d, which nobody marked", project.ID)
+		}
 		assertUpdatedBoundsFilter(e, s, project)
 		owned := harness.Do[projects.ListOutput](s, actionProjectListUserProjects, map[string]any{"user_id": user.Username, "search": project.Name})
 		if !containsID(projectIDsOf(owned.Projects), project.ID) {
@@ -87,6 +95,10 @@ func TestProjectReads_FixtureProject_ListsAndDescribes(t *testing.T) {
 		users := harness.Do[projects.ListProjectUsersOutput](s, actionProjectListUsers, params)
 		if !containsID(projectUserIDs(users.Users), user.UserID) {
 			e.T.Errorf("the project's users %v do not hold its creator %d", projectUserIDs(users.Users), user.UserID)
+		}
+		others := harness.Do[projects.ListProjectUsersOutput](s, actionProjectListUsers, withParams(params, map[string]any{"skip_users": []int64{user.UserID}}))
+		if containsID(projectUserIDs(others.Users), user.UserID) {
+			e.T.Errorf("the project's users without %d still hold it: %v", user.UserID, projectUserIDs(others.Users))
 		}
 		groups := harness.Do[projects.ListProjectGroupsOutput](s, actionProjectListGroups, params)
 		if len(groups.Groups) != 0 {

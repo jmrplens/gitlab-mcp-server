@@ -61,7 +61,6 @@ func importsDeclarations() []paramDeclaration {
 		"duo_dependency_bump_breaking_changes_enabled", "duo_remote_flows_enabled", "duo_sast_fp_detection_enabled",
 		"duo_sast_vr_workflow_enabled", "duo_secret_detection_fp_enabled", "mr_default_target_self",
 		"prevent_merge_without_jira_issue", "show_diff_preview_in_email", "spp_repository_pipeline_access",
-		"warn_about_potentially_unwanted_characters",
 	)
 	declare(modeledKeyRoutes, reasonImportNotRestored,
 		"ci_config_path", "cicd_catalog_enabled", "container_expiration_policy_attributes", "emails_disabled", "emails_enabled",
@@ -69,6 +68,7 @@ func importsDeclarations() []paramDeclaration {
 		"merge_request_title_regex", "merge_request_title_regex_description", "mirror", "mirror_trigger_builds",
 		"mr_default_title_template", "only_allow_merge_if_all_status_checks_passed", "packages_enabled", "public_jobs",
 		"repository_storage", "resource_group_default_process_mode", "show_default_award_emojis", "tag_list",
+		"warn_about_potentially_unwanted_characters",
 	)
 	declare(modeledKeyRoutes, reasonImportNotAssignable, "jobs_enabled", "topics")
 	declared = append(declared, awaiting(routeProjectFileImport, reasonFileImportNamespace, "namespace_id", "namespace_path")...)

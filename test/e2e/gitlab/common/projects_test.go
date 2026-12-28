@@ -38,10 +38,14 @@ func TestProject_Lifecycle_CreateGetUpdateDelete(t *testing.T) {
 
 		created := harness.Do[projects.Output](s, actionProjectCreate, map[string]any{
 			"name": name, "visibility": "private", "initialize_with_readme": true, "default_branch": fixture.DefaultBranch,
+			"repository_object_format": "sha1", "warn_about_potentially_unwanted_characters": false,
 		})
 		if created.ID == 0 || created.Name != name {
 			e.T.Fatalf("project create answered %+v, want a project named %q with an ID", created, name)
 		}
+		assertSHA1Repository(e, created)
+		// The warning is on by default, so off says GitLab read it.
+		assertCharacterWarning(e, "project create", created, false)
 		e.Defer("project "+created.PathWithNamespace, func(ctx context.Context) error {
 			return fixture.DeleteProject(ctx, e.Client(), created.ID, created.PathWithNamespace)
 		})
@@ -55,6 +59,7 @@ func TestProject_Lifecycle_CreateGetUpdateDelete(t *testing.T) {
 
 		updated := harness.Do[projects.Output](s, actionProjectUpdate, withParams(params, map[string]any{
 			"description": "updated by the e2e suite", "show_diff_preview_in_email": false,
+			"warn_about_potentially_unwanted_characters": true, "ci_skip_branch_pipelines_for_mrs": true,
 		}))
 		if updated.ID != created.ID || updated.Description != "updated by the e2e suite" {
 			e.T.Errorf("project update answered %+v, want project %d with the new description", updated, created.ID)
@@ -63,6 +68,10 @@ func TestProject_Lifecycle_CreateGetUpdateDelete(t *testing.T) {
 		// model.
 		if updated.ShowDiffPreviewInEmail == nil || *updated.ShowDiffPreviewInEmail {
 			e.T.Errorf("project update answered show_diff_preview_in_email %v, want false", updated.ShowDiffPreviewInEmail)
+		}
+		assertCharacterWarning(e, "project update", updated, true)
+		if e.GitLabAtLeast(19, 4) && (updated.CISkipBranchPipelinesForMRs == nil || !*updated.CISkipBranchPipelinesForMRs) {
+			e.T.Errorf("project update answered ci_skip_branch_pipelines_for_mrs %v, want true", updated.CISkipBranchPipelinesForMRs)
 		}
 
 		// The delete answers what the instance did: removed it, or marked it
@@ -81,6 +90,24 @@ func TestProject_Lifecycle_CreateGetUpdateDelete(t *testing.T) {
 			e.T.Logf("the delete marked the project for deletion on %s", remaining.MarkedForDeletionOn)
 		}
 	})
+}
+
+// assertSHA1Repository holds a created project to the object format it asked
+// for.
+func assertSHA1Repository(e *harness.Env, created projects.Output) {
+	e.T.Helper()
+	if got := created.RepositoryObjectFormat; got == nil || *got != "sha1" {
+		e.T.Errorf("project create answered repository_object_format %v, want sha1", got)
+	}
+}
+
+// assertCharacterWarning holds what call answered for
+// warn_about_potentially_unwanted_characters to the value it was sent.
+func assertCharacterWarning(e *harness.Env, call string, out projects.Output, want bool) {
+	e.T.Helper()
+	if got := out.WarnAboutPotentiallyUnwantedCharacters; got == nil || *got != want {
+		e.T.Errorf("%s answered warn_about_potentially_unwanted_characters %v, want %t", call, got, want)
+	}
 }
 
 // TestProject_CreateWithAvatarAndTopics_UpdateRemovesTheAvatar creates a

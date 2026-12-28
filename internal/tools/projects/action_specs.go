@@ -939,6 +939,18 @@ var projectUpdateEnumOverrides = slices.Concat(projectSettingsEnumOverrides, []t
 	// The values ee/lib/ee/api/helpers/projects_helpers.rb declares, which
 	// client-go v3.27.0 names as MergeTrainEnforcementValue.
 	toolutil.SchemaEnumOverride("merge_train_enforcement", "allow_bypass", "enforce_for_all_users", "enforce_with_owner_override"),
+	// ProjectSetting::FEATURE_FLAGS_MANAGEMENT_ROLES, the names
+	// feature_flags.settings_update takes for the same setting.
+	toolutil.SchemaEnumOverride("feature_flags_minimum_role", "no_one_allowed", "developer", "maintainer", "owner"),
+	// Gitlab::Duo::CodeReview::LEVELS.
+	toolutil.SchemaEnumOverride("duo_code_review_default_level", "lite", "standard"),
+})
+
+// projectCreateEnumOverrides extends the shared settings enums with the
+// parameter only the two creates carry: the object format of the repository,
+// which lib/api/helpers/projects_helpers.rb closes to these two.
+var projectCreateEnumOverrides = slices.Concat(projectSettingsEnumOverrides, []toolutil.InputSchemaOverride{
+	toolutil.SchemaEnumOverride("repository_object_format", "sha1", "sha256"),
 })
 
 // projectHookTestEventOverride pins the webhook test trigger to the event names
@@ -975,9 +987,9 @@ var projectBranchFilterOverride = toolutil.SchemaEnumOverride("branch_filter_str
 // appends these onto any overrides already set by projectOptionsForAction so
 // that inline and map-based overrides coexist without conflict.
 var projectActionSchemaOverrides = map[string][]toolutil.InputSchemaOverride{
-	"gitlab_project_create":                projectSettingsEnumOverrides,
+	"gitlab_project_create":                projectCreateEnumOverrides,
 	"gitlab_project_update":                projectUpdateEnumOverrides,
-	"gitlab_project_create_for_user":       projectSettingsEnumOverrides,
+	"gitlab_project_create_for_user":       projectCreateEnumOverrides,
 	"gitlab_project_hook_test":             {projectHookTestEventOverride},
 	"gitlab_project_hook_add":              {projectBranchFilterOverride},
 	"gitlab_project_hook_edit":             {projectBranchFilterOverride},

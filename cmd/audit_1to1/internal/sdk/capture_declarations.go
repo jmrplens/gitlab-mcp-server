@@ -226,12 +226,41 @@ const duoFlagReason = "ee/lib/ee/api/entities/project.rb sends the flag only on 
 // read off the capture.
 const statusChecksFlagReason = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries external_status_checks, and client-go's Project, which models it from v3.40.1, decodes the key an answer leaves out as false, a value a licensed answer also carries"
 
+// The conditions the project settings client-go's Project models from v3.73.0
+// are sent under, each the reason the key is read off the capture once
+// [projectSettingReason] says what the SDK makes of its absence.
+const (
+	projectUngatedSetting = "lib/api/entities/project.rb sends the setting to everyone on the full project from GitLab 16.11, " +
+		"and neither the simple form of a list, which renders BasicProjectDetails, nor an older instance's answer carries it"
+	projectAdminSetting = "lib/api/entities/project.rb sends the setting from GitLab 19.4 and only to a caller holding " +
+		"admin_project on the project"
+	projectMergeTrainSetting = "ee/lib/ee/api/entities/project.rb sends the limit only on a project whose license carries merge_trains"
+	projectFlowsSetting      = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries ai_workflows"
+	projectPolicySetting     = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries " +
+		"security_orchestration_policies"
+	projectSaasSetting = "ee/lib/ee/api/entities/project.rb sends the flag only on GitLab.com and to a caller holding " +
+		"admin_project on the project"
+)
+
+// projectSettingReason is why a project setting client-go models from v3.73.0
+// is read off the capture: condition is when GitLab sends it.
+func projectSettingReason(condition string) string {
+	return condition + ", while client-go's Project, which models it from v3.73.0, decodes the key an answer leaves out as " +
+		"the zero of its type, which would read as a setting GitLab answered"
+}
+
 // projectFlagCapture declares a flag of the project entity kept for its
 // presence.
 func projectFlagCapture(key, field, reason string) captureDeclaration {
+	return projectPresenceCapture(key, field, "bool", reason)
+}
+
+// projectPresenceCapture declares a key of the project entity kept for its
+// presence, decoded by client-go into kind.
+func projectPresenceCapture(key, field, kind, reason string) captureDeclaration {
 	return captureDeclaration{
 		Type: "toolutil.ProjectExtra", Key: key, Category: keptForPresence,
-		Predicates: []waits.Predicate{waits.FieldKind{Type: "Project", Field: field, Kind: "bool"}},
+		Predicates: []waits.Predicate{waits.FieldKind{Type: "Project", Field: field, Kind: kind}},
 		Reason:     reason,
 	}
 }
@@ -263,7 +292,8 @@ func groupSHACapture(key, field string) captureDeclaration {
 
 // presenceCaptures are the keys an answer leaves out where client-go decodes
 // a value that is not a pointer: a Community Edition answer's approval state,
-// a project's flags outside the license that sends them, an instance service
+// a project's settings outside the license, the role, the release or the form
+// of the answer that sends them, an instance service
 // account's external flag before 19.5, and a group's SHA settings outside the
 // detail entity and before 19.5.
 var presenceCaptures = []captureDeclaration{
@@ -285,6 +315,13 @@ var presenceCaptures = []captureDeclaration{
 	projectFlagCapture("duo_sast_vr_workflow_enabled", "DuoSASTVRWorkflowEnabled", duoFlagReason),
 	projectFlagCapture("duo_secret_detection_fp_enabled", "DuoSecretDetectionFPEnabled", duoFlagReason),
 	projectFlagCapture("only_allow_merge_if_all_status_checks_passed", "OnlyAllowMergeIfAllStatusChecksPassed", statusChecksFlagReason),
+	projectPresenceCapture("repository_object_format", "RepositoryObjectFormat", "string", projectSettingReason(projectUngatedSetting)),
+	projectFlagCapture("warn_about_potentially_unwanted_characters", "WarnAboutPotentiallyUnwantedCharacters", projectSettingReason(projectUngatedSetting)),
+	projectFlagCapture("ci_skip_branch_pipelines_for_mrs", "CISkipBranchPipelinesForMRs", projectSettingReason(projectAdminSetting)),
+	projectPresenceCapture("max_pipelines_per_merge_train", "MaxPipelinesPerMergeTrain", "int64", projectSettingReason(projectMergeTrainSetting)),
+	projectFlagCapture("duo_remote_flows_enabled", "DuoRemoteFlowsEnabled", projectSettingReason(projectFlowsSetting)),
+	projectFlagCapture("spp_repository_pipeline_access", "SPPRepositoryPipelineAccess", projectSettingReason(projectPolicySetting)),
+	projectFlagCapture("web_based_commit_signing_enabled", "WebBasedCommitSigningEnabled", projectSettingReason(projectSaasSetting)),
 	groupSHACapture("lock_require_sha_for_merge", "LockRequireSHAForMerge"),
 	groupSHACapture("require_sha_for_merge", "RequireSHAForMerge"),
 }

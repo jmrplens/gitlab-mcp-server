@@ -109,6 +109,12 @@ const (
 	// reasonDuoCodeReviewWhereAvailable answers the automatic Duo code review
 	// of a project update.
 	reasonDuoCodeReviewWhereAvailable = "GitLab keeps the setting only where Duo code review is available to the project, which the row's Ultimate does not describe: the update deletes it unless the instance's license carries review_merge_request, a Premium feature (EE::API::Helpers::ProjectsHelpers#filter_attributes_using_license!, ee/lib/ee/api/helpers/projects_helpers.rb:144-149 at v19.5.0-ee, and ee/app/models/gitlab_subscriptions/features.rb:221), and the project has Duo code review, through the Duo Agent Platform's code review flow or a Duo Enterprise add-on (EE::Project#auto_duo_code_review_settings_available? and #duo_code_review_available?, ee/app/models/ee/project.rb:741-743 and 761-777). The platform is open to a Free group with a GitLab Credits add-on (Gitlab::Llm::StageCheck.available?, ee/lib/gitlab/llm/stage_check.rb:19-32), which on GitLab.com, whose license carries every feature, keeps the setting below Premium. A tag would take it from that group, so the description says where it applies (issue 1240)."
+	// reasonDuoDecisionsWhereAvailable answers the Duo code review decisions of
+	// a project update.
+	reasonDuoDecisionsWhereAvailable = "GitLab keeps the setting only where Duo code review and beta flows are available to the project, which the row's Ultimate does not describe: the update deletes it unless the instance's license carries review_merge_request, a Premium feature (EE::API::Helpers::ProjectsHelpers#filter_duo_code_review_decision_attributes!, ee/lib/ee/api/helpers/projects_helpers.rb:188-194 at v19.7.0-ee, and ee/app/models/gitlab_subscriptions/features.rb:221), and the project has Duo code review, through the Duo Agent Platform's code review flow or a Duo Enterprise add-on, with beta flows on in its top-level group (Gitlab::Duo::CodeReview::Availability::Project#decisions_settings_available? and #available?, ee/lib/gitlab/duo/code_review/availability/project.rb:10-31). The platform is open to a Free group with a GitLab Credits add-on (Gitlab::Llm::StageCheck.available?, ee/lib/gitlab/llm/stage_check.rb:20-33), which on GitLab.com, whose license carries every feature, keeps the setting below Premium. A tag would take it from that group, so the description says where it applies."
+	// reasonProjectDeletionDateFilterInCE answers the deletion date filter of
+	// the project list.
+	reasonProjectDeletionDateFilterInCE = "Community Edition declares the filter (lib/api/projects.rb:258 at v19.7.0-ee, whose own description still says Premium and Ultimate), hands it to the finder with no license check (lib/api/helpers.rb:1054-1056) and ProjectsFinder applies it on every tier (app/finders/projects_finder.rb:130 and 260-264, Project.marked_for_deletion_on in app/models/project.rb:765-767)."
 	// reasonSkipLDAPOnEveryTier answers the LDAP filter of the user list.
 	reasonSkipLDAPOnEveryTier = "Enterprise Edition declares skip_ldap (ee/lib/ee/api/helpers/users_helpers.rb:18 at v19.7.0-ee) and EE::UsersFinder#execute applies it with no license check, where the line below asks the license for the auditors filter (ee/app/finders/ee/users_finder.rb:9-10), so an Enterprise Edition instance without a license leaves the LDAP users out. Community Edition ignores the parameter, and the description says so."
 	// reasonOneAssigneeBelowPremium answers the assignees of an issue create.
@@ -130,8 +136,10 @@ const (
 // 1280 settled in the schemas: a group's description states the condition
 // beside the 5 it offers, and a project's enum leaves the 5 out. The others are
 // the rows of issue 1240 that GitLab's source at v19.5.0-ee answers with
-// something other than a tier tag, one block per page, and the last is the
-// filter user.list took with the params client-go does not model.
+// something other than a tier tag, one block per page. The last two blocks are
+// younger: the filter and the setting the project actions took when client-go
+// v3.73.0 modeled them, and the filter user.list took with the params
+// client-go does not model.
 var declaredParamAnswers = map[string]paramDeclaration{
 	"access.approve_group access_level":    {Documented: tierPremium, Category: categoryValueLevelGate, Values: []int{5}, Reason: reasonMinimalAccessOnAGroup},
 	"access.invite_group access_level":     {Documented: tierPremium, Category: categoryValueLevelGate, Values: []int{5}, Reason: reasonMinimalAccessOnAGroup},
@@ -167,6 +175,9 @@ var declaredParamAnswers = map[string]paramDeclaration{
 
 	"project.list include_hidden":                 {Documented: tierPremium, Category: categoryNotGated, Reason: reasonHiddenProjectsOnEveryTier},
 	"project.update auto_duo_code_review_enabled": {Documented: tierUltimate, Category: categoryValueLevelGate, Reason: reasonDuoCodeReviewWhereAvailable},
+
+	"project.list marked_for_deletion_on":              {Documented: tierPremium, Category: categoryNotGated, Reason: reasonProjectDeletionDateFilterInCE},
+	"project.update duo_code_review_decisions_enabled": {Documented: tierUltimate, Category: categoryValueLevelGate, Reason: reasonDuoDecisionsWhereAvailable},
 
 	"user.list skip_ldap": {Documented: tierPremium, Category: categoryNotGated, Reason: reasonSkipLDAPOnEveryTier},
 }
