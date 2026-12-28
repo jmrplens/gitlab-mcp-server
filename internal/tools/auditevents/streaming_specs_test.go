@@ -91,6 +91,9 @@ func TestStreamSpecs_Usage_SaysWhatTheCallerCannotSee(t *testing.T) {
 			if !strings.Contains(meta.usage, streamExperiment) {
 				t.Error("the usage does not say that the API is an experiment")
 			}
+			if got, want := strings.Contains(meta.usage, "Needs GitLab 18.2 or later."), !strings.HasPrefix(name, "stream_delete_"); got != want {
+				t.Errorf("the usage names GitLab 18.2: %t, want %t", got, want)
+			}
 			if got, want := strings.Contains(meta.usage, streamInstanceEmptyUsage), name == "stream_list_instance"; got != want {
 				t.Errorf("the usage says what an empty list of the instance means: %t, want %t", got, want)
 			}
