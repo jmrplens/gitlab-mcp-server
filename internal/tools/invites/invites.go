@@ -21,14 +21,14 @@ import (
 // ListPendingProjectInvitationsInput contains parameters for listing pending project invitations.
 type ListPendingProjectInvitationsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	Query     string               `json:"query,omitempty" jsonschema:"Filter invitations by email or name"`
+	Query     string               `json:"query,omitempty" jsonschema:"Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted"`
 	toolutil.PaginationInput
 }
 
 // ListPendingGroupInvitationsInput contains parameters for listing pending group invitations.
 type ListPendingGroupInvitationsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Query   string               `json:"query,omitempty" jsonschema:"Filter invitations by email or name"`
+	Query   string               `json:"query,omitempty" jsonschema:"Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted"`
 	toolutil.PaginationInput
 }
 

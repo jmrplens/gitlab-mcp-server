@@ -11,6 +11,31 @@ import (
 	"testing"
 )
 
+// TestActionSpecs_ListQuery_AsksForTheExactAddress verifies that both
+// invitation lists describe query as the whole address an invitation was sent
+// to. GitLab compares it with invite_email for equality
+// (retrieve_member_invitations in lib/api/helpers/members_helpers.rb), so a
+// name or a part of an address finds nothing.
+func TestActionSpecs_ListQuery_AsksForTheExactAddress(t *testing.T) {
+	for _, spec := range ActionSpecs(nil) {
+		if spec.Name != "invite_list_project" && spec.Name != "invite_list_group" {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+			query, _ := properties["query"].(map[string]any)
+			description, _ := query["description"].(string)
+			guidance := spec.ParameterGuidance["query"]
+			if !strings.Contains(description, "Exact email address") || !strings.Contains(guidance.ValueSource, "Exact email address") {
+				t.Errorf("query description = %q, value source = %q, want both to ask for the exact email address", description, guidance.ValueSource)
+			}
+			if local, _, found := strings.Cut(guidance.ExampleBinding, "@"); !found || strings.HasSuffix(local, `"`) {
+				t.Errorf("query example = %s, want a whole address", guidance.ExampleBinding)
+			}
+		})
+	}
+}
+
 // TestActionSpecs_InviteEmail_PublishesNoSingleAddressFormat verifies that
 // the two invitations publish email with no format and a description naming
 // the comma-separated form. GitLab's invitations API declares the email
