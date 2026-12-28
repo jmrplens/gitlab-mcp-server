@@ -115,6 +115,10 @@ type GetInput struct {
 }
 
 // ListInput defines filters for listing merge requests.
+//
+// It has no non_archived, although client-go models one: the project list does
+// not declare it and GitLab drops a value sent there, since the project named
+// is the only one whose merge requests can answer.
 type ListInput struct {
 	ProjectID              toolutil.StringOrInt       `json:"project_id"              jsonschema:"Project ID or URL-encoded path,required"`
 	State                  string                     `json:"state,omitempty"         jsonschema:"Filter by state (opened, closed, merged, all)"`
@@ -142,7 +146,6 @@ type ListInput struct {
 	WithLabelsDetails      *bool                      `json:"with_labels_details,omitempty"        jsonschema:"Include full label details (color, description) in the response"`
 	WithMergeStatusRecheck *bool                      `json:"with_merge_status_recheck,omitempty"  jsonschema:"Asynchronously recalculate each MR's merge_status before returning"`
 	Draft                  *bool                      `json:"draft,omitempty"         jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
-	NonArchived            *bool                      `json:"non_archived,omitempty"  jsonschema:"Return merge requests from non-archived projects only. Default is true"`
 	IIDs                   []int64                    `json:"iids,omitempty"          jsonschema:"Filter by merge request internal IDs"`
 	CreatedAfter           string                     `json:"created_after,omitempty"  jsonschema:"Return MRs created after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)"`
 	CreatedBefore          string                     `json:"created_before,omitempty" jsonschema:"Return MRs created before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)"`
@@ -918,12 +921,10 @@ func buildListOptions(input ListInput) (*gl.ListProjectMergeRequestsOptions, err
 	return opts, nil
 }
 
-// projectMRListFilters reads the project list input, field for field what
-// [globalMRListFilters] reads of the global one since both offer the filters
-// client-go v3.33.0 models; see [groupMRListFilters] for why the three are
-// not one function.
-//
-//nolint:dupl // ListInput and ListGlobalInput are two published tool schemas whose fields happen to share names; the only way to share this body is an embedded input struct, which would reshape both schemas.
+// projectMRListFilters reads the project list input: what
+// [globalMRListFilters] reads of the global one, without non_archived, which
+// the project route does not declare; see [groupMRListFilters] for why the
+// three are not one function.
 func projectMRListFilters(input ListInput) mergeRequestListFilters {
 	return mergeRequestListFilters{
 		State: input.State, Labels: input.Labels, NotLabels: input.NotLabels, Milestone: input.Milestone,
@@ -933,7 +934,7 @@ func projectMRListFilters(input ListInput) mergeRequestListFilters {
 		AuthorID: input.AuthorID, AssigneeID: input.AssigneeID, ReviewerID: input.ReviewerID,
 		ApproverIDs: input.ApproverIDs, ApprovedByIDs: input.ApprovedByIDs,
 		WithLabelsDetails: input.WithLabelsDetails, WithMergeRecheck: input.WithMergeStatusRecheck,
-		Draft: input.Draft, NonArchived: input.NonArchived, CreatedAfter: input.CreatedAfter,
+		Draft: input.Draft, CreatedAfter: input.CreatedAfter,
 		CreatedBefore: input.CreatedBefore, UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
 		DeployedAfter: input.DeployedAfter, DeployedBefore: input.DeployedBefore, In: input.In,
 		OrderBy: input.OrderBy, Sort: input.Sort, Page: input.Page, PerPage: input.PerPage,
@@ -953,7 +954,7 @@ func projectMergeRequestListTarget(opts *gl.ListProjectMergeRequestsOptions) mer
 		view: &opts.View, wip: &opts.WIP, environment: &opts.Environment, authorID: &opts.AuthorID,
 		assigneeID: &opts.AssigneeID, reviewerID: &opts.ReviewerID, approverIDs: &opts.ApproverIDs, approvedByIDs: &opts.ApprovedByIDs,
 		withLabelsDetails: &opts.WithLabelsDetails, withMergeRecheck: &opts.WithMergeStatusRecheck,
-		draft: &opts.Draft, nonArchived: &opts.NonArchived, createdAfter: &opts.CreatedAfter, createdBefore: &opts.CreatedBefore,
+		draft: &opts.Draft, createdAfter: &opts.CreatedAfter, createdBefore: &opts.CreatedBefore,
 		updatedAfter: &opts.UpdatedAfter, updatedBefore: &opts.UpdatedBefore, deployedAfter: &opts.DeployedAfter, deployedBefore: &opts.DeployedBefore,
 		orderBy: &opts.OrderBy, sort: &opts.Sort, listOptions: &opts.ListOptions, in: &opts.In,
 		assigneeUsername: &opts.AssigneeUsername, notAssigneeUsername: &opts.NotAssigneeUsername,
@@ -1522,7 +1523,7 @@ type ListGlobalInput struct {
 	WithLabelsDetails      *bool                      `json:"with_labels_details,omitempty"       jsonschema:"Include full label details (color, description) in the response"`
 	WithMergeStatusRecheck *bool                      `json:"with_merge_status_recheck,omitempty" jsonschema:"Asynchronously recalculate each MR's merge_status before returning"`
 	Draft                  *bool                      `json:"draft,omitempty"           jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
-	NonArchived            *bool                      `json:"non_archived,omitempty"    jsonschema:"Return merge requests from non-archived projects only. Default is true"`
+	NonArchived            *bool                      `json:"non_archived,omitempty"    jsonschema:"Return merge requests from non-archived projects only. Default is false, which includes those of archived projects"`
 	CreatedAfter           string                     `json:"created_after,omitempty"   jsonschema:"Return MRs created after date (ISO 8601)"`
 	CreatedBefore          string                     `json:"created_before,omitempty"  jsonschema:"Return MRs created before date (ISO 8601)"`
 	UpdatedAfter           string                     `json:"updated_after,omitempty"   jsonschema:"Return MRs updated after date (ISO 8601)"`
@@ -1587,8 +1588,6 @@ func buildGlobalListOptions(input ListGlobalInput) (*gl.ListMergeRequestsOptions
 
 // globalMRListFilters reads the global list input; see [groupMRListFilters]
 // for why its twins are not copies of it.
-//
-//nolint:dupl // ListGlobalInput, ListInput and ListGroupInput are published tool schemas whose fields happen to share names; the only way to share this body is an embedded input struct, which would reshape them.
 func globalMRListFilters(input ListGlobalInput) mergeRequestListFilters {
 	return mergeRequestListFilters{
 		State: input.State, Labels: input.Labels, NotLabels: input.NotLabels, Milestone: input.Milestone,

@@ -250,6 +250,40 @@ func TestActionSpecs_CancelAutoMerge_DescribesTheNoAutoMergeBehavior(t *testing.
 	}
 }
 
+// TestActionSpecs_NonArchived_FollowsWhatEachRouteDeclares holds the
+// non_archived of the three listings to their routes. GitLab defaults it to
+// false on the global list and to true on the group list, and the project list
+// does not declare it, so a value sent there is dropped without a word.
+func TestActionSpecs_NonArchived_FollowsWhatEachRouteDeclares(t *testing.T) {
+	byTool := mergeRequestSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	for tool, want := range map[string]string{
+		"gitlab_mr_list_global": "Default is false",
+		"gitlab_mr_list_group":  "Default is true",
+	} {
+		t.Run(tool, func(t *testing.T) {
+			if text, _ := servedProperty(t, byTool[tool], "non_archived")["description"].(string); !strings.Contains(text, want) {
+				t.Errorf("non_archived = %q, want it to say %q", text, want)
+			}
+		})
+	}
+	assertNotOffered(t, byTool["gitlab_mr_list"], "non_archived")
+}
+
+// assertNotOffered holds the served input schema of spec to publishing none of
+// the parameters named, which is what makes a call that sends one be refused.
+func assertNotOffered(t *testing.T, spec toolutil.ActionSpec, names ...string) {
+	t.Helper()
+	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+	if len(properties) == 0 {
+		t.Fatalf("%s input schema carries no properties: %#v", spec.IndividualTool.Name, spec.Route.InputSchema)
+	}
+	for _, name := range names {
+		if _, offered := properties[name]; offered {
+			t.Errorf("%s offers %s, which it never sends or GitLab never reads", spec.IndividualTool.Name, name)
+		}
+	}
+}
+
 // servedProperty returns the schema the served input schema of spec carries
 // for the named parameter, with every override already applied.
 func servedProperty(t *testing.T, spec toolutil.ActionSpec, name string) map[string]any {

@@ -6715,8 +6715,8 @@ func assertNoOrdering(t *testing.T, q url.Values) {
 
 // TestList_NewFilterFields_ReachQuery verifies that every newly added project
 // list filter (author/assignee/reviewer IDs, approvals, environment, reaction,
-// view, wip, deployment dates, label-detail/recheck toggles, non_archived,
-// not_author) is encoded onto the outgoing project merge requests request.
+// view, wip, deployment dates, label-detail/recheck toggles, not_author) is
+// encoded onto the outgoing project merge requests request.
 func TestList_NewFilterFields_ReachQuery(t *testing.T) {
 	var q url.Values
 	client := testutil.NewTestClient(t, captureQueryHandler(t, http.MethodGet, pathMRs, &q))
@@ -6738,12 +6738,14 @@ func TestList_NewFilterFields_ReachQuery(t *testing.T) {
 		ApprovedByUsernames:    []string{"alice", "bob"},
 		WithLabelsDetails:      &boolTrue,
 		WithMergeStatusRecheck: &boolTrue,
-		NonArchived:            &boolTrue,
 		DeployedAfter:          "2025-01-01T00:00:00Z",
 		DeployedBefore:         "2025-12-31T00:00:00Z",
 	})
 	if err != nil {
 		t.Fatalf("List() unexpected error: %v", err)
+	}
+	if q.Has("non_archived") {
+		t.Errorf("non_archived sent to a route that does not declare it (all=%v)", q)
 	}
 	assertQuery(t, q, "not[author_username]", "mallory")
 	assertQuery(t, q, "reviewer_username", "rita")
@@ -6756,7 +6758,6 @@ func TestList_NewFilterFields_ReachQuery(t *testing.T) {
 	assertQuery(t, q, "reviewer_id", "9")
 	assertQuery(t, q, "with_labels_details", "true")
 	assertQuery(t, q, "with_merge_status_recheck", "true")
-	assertQuery(t, q, "non_archived", "true")
 	if got := q["approver_ids[]"]; !slices.Equal(got, []string{"11", "12"}) {
 		t.Errorf("approver_ids[] = %v, want [11 12]", got)
 	}
@@ -8300,13 +8301,15 @@ type mrListing struct {
 	// callFlags lists with only the boolean toggles given, which is how one of
 	// them is driven on its own.
 	callFlags func(*gitlabclient.Client, mrListFlags) error
+	// lacks names the toggle this listing does not take, empty for none.
+	lacks string
 	// callApprovers lists with only approved_by_usernames given.
 	callApprovers func(*gitlabclient.Client, []string) error
 }
 
-// mrListFlags carries the three boolean listing toggles the three listings
-// share, so a test can hand one listing the flags without naming its input
-// type.
+// mrListFlags carries the boolean listing toggles, so a test can hand one
+// listing the flags without naming its input type. The project listing takes
+// no non_archived.
 type mrListFlags struct {
 	withLabelsDetails      *bool
 	withMergeStatusRecheck *bool
@@ -8316,7 +8319,7 @@ type mrListFlags struct {
 // mrListings names the three listings and how each is called.
 var mrListings = []mrListing{
 	{
-		name: "project", path: pathMRs,
+		name: "project", path: pathMRs, lacks: "non_archived",
 		call: func(c *gitlabclient.Client, labels, notLabels []string, draft *bool) error {
 			_, err := List(context.Background(), c, ListInput{ProjectID: testProjectID, Labels: labels, NotLabels: notLabels, Draft: draft})
 			return err
@@ -8325,7 +8328,6 @@ var mrListings = []mrListing{
 			_, err := List(context.Background(), c, ListInput{
 				ProjectID:         testProjectID,
 				WithLabelsDetails: flags.withLabelsDetails, WithMergeStatusRecheck: flags.withMergeStatusRecheck,
-				NonArchived: flags.nonArchived,
 			})
 			return err
 		},
@@ -8433,6 +8435,9 @@ func TestMergeRequestListings_EachFlagAlone_ReachesOnlyItsOwnKey(t *testing.T) {
 	for _, listing := range mrListings {
 		t.Run(listing.name, func(t *testing.T) {
 			for key, set := range mrListFlagSetters {
+				if key == listing.lacks {
+					continue
+				}
 				t.Run(key, func(t *testing.T) {
 					var q url.Values
 					client := testutil.NewTestClient(t, captureQueryHandler(t, http.MethodGet, listing.path, &q))
