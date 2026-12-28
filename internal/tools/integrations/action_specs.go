@@ -190,7 +190,7 @@ var integrationActionMeta = map[string]struct {
 		related: []string{actionIntegrationList, actionIntegrationGet},
 	},
 	"gitlab_set_jira_integration": {
-		usage:   "Connect a project to a Jira instance, setting the URL, credentials, and which events sync to Jira.",
+		usage:   "Connect a project to a Jira instance, setting the URL, credentials, and which events sync to Jira. Every call turns the integration on, unless it inherits its settings, when the parent's state applies. Turn it off with " + actionIntegrationDelete + ".",
 		aliases: []string{"configure jira", "set up jira integration", "connect project to jira"},
 		related: []string{actionIntegrationList, actionIntegrationGet, actionIntegrationDelete},
 	},

@@ -984,7 +984,7 @@ func setJiraBody(t *testing.T, input SetJiraInput) map[string]any {
 // exactly that field under its documented name and value.
 //
 // One field per case is the only fixture that separates them. SetJira assigns
-// twenty-three pointer fields straight across and guards two more, so a
+// twenty-one pointer fields straight across and guards two more, so a
 // request carrying all of them agrees with itself however the handler pairs an
 // input field with an option field, and a guard written the wrong way round
 // silently drops the caller's value. The cases that pass false, an empty text
@@ -995,7 +995,7 @@ func setJiraBody(t *testing.T, input SetJiraInput) map[string]any {
 // restriction alone and clearing it.
 func TestSetJira_OneOptionalFieldAtATime_SendsOnlyThatField(t *testing.T) {
 	yes, no := true, false
-	authType, issueType := int64(1), int64(10001)
+	issueType := int64(10001)
 
 	tests := []struct {
 		name  string
@@ -1008,13 +1008,13 @@ func TestSetJira_OneOptionalFieldAtATime_SendsOnlyThatField(t *testing.T) {
 		{"username", func(in *SetJiraInput) { in.Username = new("jira-user") }, "username", "jira-user"},
 		{"username emptied", func(in *SetJiraInput) { in.Username = new("") }, "username", ""},
 		{"password", func(in *SetJiraInput) { in.Password = "jira-token" }, "password", "jira-token"},
-		{"active", func(in *SetJiraInput) { in.Active = &no }, "active", false},
-		{"jira_auth_type", func(in *SetJiraInput) { in.JiraAuthType = &authType }, "jira_auth_type", float64(1)},
+		{"jira_auth_type basic", func(in *SetJiraInput) { in.JiraAuthType = new(int64(0)) }, "jira_auth_type", float64(0)},
+		{"jira_auth_type personal access token", func(in *SetJiraInput) { in.JiraAuthType = new(int64(1)) }, "jira_auth_type", float64(1)},
+		{"jira_auth_type service account", func(in *SetJiraInput) { in.JiraAuthType = new(int64(2)) }, "jira_auth_type", float64(2)},
 		{"jira_issue_prefix", func(in *SetJiraInput) { in.JiraIssuePrefix = new("PROJ") }, "jira_issue_prefix", "PROJ"},
 		{"jira_issue_prefix emptied", func(in *SetJiraInput) { in.JiraIssuePrefix = new("") }, "jira_issue_prefix", ""},
 		{"jira_issue_regex", func(in *SetJiraInput) { in.JiraIssueRegex = new(`[A-Z]+-\d+`) }, "jira_issue_regex", `[A-Z]+-\d+`},
 		{"jira_issue_regex emptied", func(in *SetJiraInput) { in.JiraIssueRegex = new("") }, "jira_issue_regex", ""},
-		{"jira_issue_transition_automatic", func(in *SetJiraInput) { in.JiraIssueTransitionAutomatic = &yes }, "jira_issue_transition_automatic", true},
 		{"jira_issue_transition_id", func(in *SetJiraInput) { in.JiraIssueTransitionID = new("31") }, "jira_issue_transition_id", "31"},
 		{"jira_issue_transition_id emptied", func(in *SetJiraInput) { in.JiraIssueTransitionID = new("") }, "jira_issue_transition_id", ""},
 		{"commit_events", func(in *SetJiraInput) { in.CommitEvents = &no }, "commit_events", false},
@@ -1065,8 +1065,6 @@ func TestSetJira_NoOptionalField_SendsOnlyTheURL(t *testing.T) {
 // field reaches GitLab carrying all of them at once, which the per-field cases
 // above cannot say: each of those proves one field travels alone.
 func TestSetJira_WithAllOptionalFields(t *testing.T) {
-	active := true
-	autoTransition := true
 	commitEvents := true
 	mrEvents := true
 	commentEnabled := true
@@ -1082,40 +1080,38 @@ func TestSetJira_WithAllOptionalFields(t *testing.T) {
 	jiraAssignee := true
 	jiraStatus := true
 	got := setJiraBody(t, SetJiraInput{
-		ProjectID:                    "1",
-		URL:                          testJiraURL,
-		Username:                     new("user"),
-		Password:                     "pass",
-		Active:                       &active,
-		APIURL:                       new("https://jira.example.com/api"),
-		JiraAuthType:                 &authType,
-		JiraIssuePrefix:              new("PROJ"),
-		JiraIssueRegex:               new("[A-Z]+-\\d+"),
-		JiraIssueTransitionAutomatic: &autoTransition,
-		JiraIssueTransitionID:        new("31"),
-		CommitEvents:                 &commitEvents,
-		MergeRequestsEvents:          &mrEvents,
-		CommentOnEventEnabled:        &commentEnabled,
-		IssuesEnabled:                &issuesEnabled,
-		ProjectKeys:                  []string{"PROJ", "DEV"},
-		UseInheritedSettings:         &useInherited,
-		VulnerabilitiesEnabled:       &vulnEnabled,
-		VulnerabilitiesIssueType:     &vulnIssueType,
-		ProjectKey:                   new("SEC"),
-		CustomizeJiraIssueEnabled:    &customizeJira,
-		JiraCheckEnabled:             &jiraCheck,
-		JiraExistsCheckEnabled:       &jiraExists,
-		JiraAssigneeCheckEnabled:     &jiraAssignee,
-		JiraStatusCheckEnabled:       &jiraStatus,
-		JiraAllowedStatusesAsString:  new("In Progress,Done"),
+		ProjectID:                   "1",
+		URL:                         testJiraURL,
+		Username:                    new("user"),
+		Password:                    "pass",
+		APIURL:                      new("https://jira.example.com/api"),
+		JiraAuthType:                &authType,
+		JiraIssuePrefix:             new("PROJ"),
+		JiraIssueRegex:              new("[A-Z]+-\\d+"),
+		JiraIssueTransitionID:       new("31"),
+		CommitEvents:                &commitEvents,
+		MergeRequestsEvents:         &mrEvents,
+		CommentOnEventEnabled:       &commentEnabled,
+		IssuesEnabled:               &issuesEnabled,
+		ProjectKeys:                 []string{"PROJ", "DEV"},
+		UseInheritedSettings:        &useInherited,
+		VulnerabilitiesEnabled:      &vulnEnabled,
+		VulnerabilitiesIssueType:    &vulnIssueType,
+		ProjectKey:                  new("SEC"),
+		CustomizeJiraIssueEnabled:   &customizeJira,
+		JiraCheckEnabled:            &jiraCheck,
+		JiraExistsCheckEnabled:      &jiraExists,
+		JiraAssigneeCheckEnabled:    &jiraAssignee,
+		JiraStatusCheckEnabled:      &jiraStatus,
+		JiraAllowedStatusesAsString: new("In Progress,Done"),
 	})
 	// Key presence is checked against the decoded object rather than against
 	// the raw text: "project_key" is a substring of the "project_keys" beside
 	// it, so a substring search reported it present on a body that never
 	// carried it.
 	for _, want := range []string{
-		"url", "api_url", "username", "password", "active", "jira_auth_type",
-		"jira_issue_prefix", "jira_issue_regex", "jira_issue_transition_automatic",
+		"url", "api_url", "username", "password", "jira_auth_type",
+		"jira_issue_prefix", "jira_issue_regex",
 		"jira_issue_transition_id", "commit_events", "merge_requests_events",
 		"comment_on_event_enabled", "issues_enabled", "project_keys",
 		"use_inherited_settings", "vulnerabilities_enabled", "vulnerabilities_issuetype",
