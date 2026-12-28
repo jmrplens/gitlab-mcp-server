@@ -67,10 +67,13 @@ func TestProjectMembers_Lifecycle_AddEditAndRemove(t *testing.T) {
 			e.T.Fatalf("the project lists user %d after the refused add, want the refusal made before GitLab was asked", user.ID)
 		}
 
-		added := harness.Do[members.WriteOutput](s, actionProjectMemberAdd, withParams(member, map[string]any{"access_level": int64(gl.DeveloperPermissions), "invite_source": "e2e"}))
+		asDeveloper := withParams(member, map[string]any{"access_level": int64(gl.DeveloperPermissions), "invite_source": "e2e"})
+		added := harness.Do[members.WriteOutput](s, actionProjectMemberAdd, asDeveloper)
 		if added.Status != members.WriteStatusSuccess || added.Output == nil || added.ID != user.ID || added.AccessLevel != int(gl.DeveloperPermissions) {
 			e.T.Errorf("member_add answered status %q and the member %+v, want user %d as a Developer", added.Status, added.Output, user.ID)
 		}
+		repeated := harness.ExpectToolError(s, actionProjectMemberAdd, asDeveloper, "already a member of this project")
+		e.T.Logf("adding the member again is refused: %s", firstLine(repeated))
 		edited := harness.Do[members.WriteOutput](s, actionProjectMemberEdit, withParams(member, map[string]any{"access_level": int64(gl.MaintainerPermissions)}))
 		if edited.Status != members.WriteStatusSuccess || edited.Output == nil || edited.ID != user.ID || edited.AccessLevel != int(gl.MaintainerPermissions) {
 			e.T.Errorf("member_edit answered status %q and the member %+v, want user %d as a Maintainer", edited.Status, edited.Output, user.ID)

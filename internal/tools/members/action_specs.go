@@ -154,7 +154,7 @@ func memberOptions(individualTool string) toolutil.ActionSpecOptions {
 		// the anyOf says and a required list cannot.
 		opts.InputSchemaOverrides = append(opts.InputSchemaOverrides, toolutil.SchemaAnyOfRequired(paramUserID, "username"),
 			toolutil.ProjectAccessLevels.SchemaOverride(paramAccessLevel))
-		opts.Usage = "Add a user to a project team by user_id or username with an access_level. Optionally set expires_at and, on Ultimate, member_role_id for a custom role. Idempotent for already-existing members. A " + WriteStatusPending + " status means an administrator has to approve the user first (Ultimate)."
+		opts.Usage = "Add a user to a project team by user_id or username with an access_level. Optionally set expires_at and, on Ultimate, member_role_id for a custom role. GitLab refuses a user who is a direct member already with 409, so change that one with " + actionMemberEdit + ". A " + WriteStatusPending + " status means an administrator has to approve the user first (Ultimate)."
 		opts.Aliases = []string{individualTool, "add project member", "grant project access", "add existing user to project", "give user access"}
 		opts.RelatedActions = []string{actionMembersList, actionMemberGet, actionMemberEdit, actionUserGet}
 		opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{

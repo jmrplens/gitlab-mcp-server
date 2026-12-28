@@ -450,6 +450,19 @@ func memberActionHandler() http.Handler {
 	return handler
 }
 
+// TestActionSpecs_Add_SaysAnExistingMemberIsRefused verifies that the add
+// claims no idempotency: GitLab answers 409 for a user who is a direct member
+// already, and another action changes that one.
+func TestActionSpecs_Add_SaysAnExistingMemberIsRefused(t *testing.T) {
+	add := memberSpecsByTool(t, ActionSpecs(nil))["gitlab_project_member_add"]
+	if strings.Contains(strings.ToLower(add.Usage), "idempotent") || add.Idempotent {
+		t.Errorf("usage = %q, idempotent = %t, want no claim of idempotency", add.Usage, add.Idempotent)
+	}
+	if !strings.Contains(add.Usage, "409") || !strings.Contains(add.Usage, actionMemberEdit) {
+		t.Errorf("usage = %q, want the 409 and the action that changes an existing member", add.Usage)
+	}
+}
+
 func memberSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[string]toolutil.ActionSpec {
 	t.Helper()
 	byTool := make(map[string]toolutil.ActionSpec, len(specs))
