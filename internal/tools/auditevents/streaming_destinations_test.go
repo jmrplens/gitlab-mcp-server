@@ -98,6 +98,9 @@ var streamScopes = []streamScope{
 // gid is the global ID of the scope's destination n.
 func (s streamScope) gid(n int) string { return fmt.Sprintf("gid://gitlab/%s/%d", s.gidType, n) }
 
+// filterGID is the global ID of namespace filter 9 of the scope.
+func (s streamScope) filterGID() string { return streamFilterGID(s.name) }
+
 // node is a destination of the scope as GitLab answers it, with members added
 // to it or written over it.
 func (s streamScope) node(n int, members map[string]any) string {
@@ -108,7 +111,7 @@ func (s streamScope) node(n int, members map[string]any) string {
 			"headers": map[string]any{"Authorization": map[string]any{"value": streamTestHeader, "active": true}, "X-Off": map[string]any{"value": "", "active": false}},
 		},
 		"eventTypeFilters": []string{"user_created"},
-		"namespaceFilters": []any{map[string]any{"id": "gid://gitlab/AuditEvents::Group::NamespaceFilter/9", "namespace": map[string]any{"id": "gid://gitlab/Group/4", "fullPath": "acme/app"}}},
+		"namespaceFilters": []any{map[string]any{"id": s.filterGID(), "namespace": map[string]any{"id": "gid://gitlab/Group/4", "fullPath": "acme/app"}}},
 	}
 	if s.name == "group" {
 		node["group"] = map[string]any{"id": "gid://gitlab/Group/3", "fullPath": "acme"}
@@ -126,6 +129,9 @@ func (s streamScope) page(nodes, endCursor string) string {
 	connection := fmt.Sprintf(`{"nodes":[%s],"pageInfo":{"hasNextPage":%t,"hasPreviousPage":false,"endCursor":%q,"startCursor":""}}`, nodes, endCursor != "", endCursor)
 	return s.connection(connection)
 }
+
+// streamNullNodes is a page GitLab answered with its list null.
+const streamNullNodes = `{"nodes":null,"pageInfo":{"hasNextPage":false}}`
 
 // connection wraps a connection, or null, in the answer of the scope's list.
 func (s streamScope) connection(connection string) string {
@@ -226,7 +232,7 @@ func TestStreamList_PublishesTheSettingsAndNoCredential(t *testing.T) {
 				Headers:          []StreamHeader{{Name: "Authorization", Active: true, ValueSet: true}, {Name: "X-Off"}},
 				EventTypeFilters: []string{"user_created"},
 				NamespaceFilters: []StreamNamespaceFilter{{
-					ID: 9, GID: "gid://gitlab/AuditEvents::Group::NamespaceFilter/9",
+					ID: 9, GID: s.filterGID(),
 					Namespace: StreamNamespace{ID: 4, GID: "gid://gitlab/Group/4", FullPath: "acme/app"},
 				}},
 			}
@@ -357,6 +363,8 @@ func TestStreamList_WhatIsNotAPage_IsAnError(t *testing.T) {
 				hinted bool
 			}{
 				{name: "a null connection", body: data(s.connection("null")), want: "answered the destinations as null", hinted: true},
+				{name: "a page whose list is null", body: data(s.connection(streamNullNodes)), want: "answered the destinations as null", hinted: true},
+				{name: "a page whose list is null, and why", body: withErrors(data(s.connection(streamNullNodes)), "timed out"), want: "timed out"},
 				{name: "the refusal that names no cause", body: `{"data":` + s.connection("null") + `,"errors":[{"message":"` + streamResourceUnavailable + `"}]}`, want: streamResourceUnavailable, hinted: true},
 				{name: "a refusal that names one", body: `{"data":` + s.connection("null") + `,"errors":[{"message":"insufficient scope"}]}`, want: "insufficient scope"},
 				{name: "only null destinations", body: data(s.page("null", "")), want: "answered 1 of the page's items null"},
@@ -757,6 +765,7 @@ func streamLookups(s streamScope) []streamLookup {
 		{name: "after an error about another", reads: 2, page: func(n int) string { return failed[n] }},
 		{name: "on none, after an error", reads: 2, page: func(n int) string { return unfound[n] }, want: "timed out"},
 		{name: "on a list GitLab does not show", reads: 1, page: always(data(s.connection("null"))), want: s.hint},
+		{name: "on a page whose list is null", reads: 1, page: always(data(s.connection(streamNullNodes))), want: "answered the destinations as null"},
 		{name: "with settings it cannot read", reads: 1, page: always(unreadable), want: "so nothing was changed"},
 		{name: "on a refused list", reads: 1, page: always(refused("insufficient scope")), want: "insufficient scope"},
 	}

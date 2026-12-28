@@ -76,6 +76,12 @@ func TestGetCoverage_OlderRelease_IsReadWithoutTheNewerCount(t *testing.T) {
 	}
 }
 
+// attentionWith is the part of what needs attention with one framework whose
+// requirements without controls are as given.
+func attentionWith(requirements string) string {
+	return `"complianceFrameworksNeedingAttention":{"nodes":[{"projectsCount":2,"requirementsCount":3,"framework":{"id":"gid://gitlab/ComplianceManagement::Framework/9","name":"ISO"},"requirementsWithoutControls":` + requirements + `}],"pageInfo":{"hasNextPage":false}}`
+}
+
 // TestGetCoverage_HiddenPart_IsCounted verifies that a part GitLab answers null
 // is counted and left out, and never read as zeros or as an empty list with
 // nothing said of it.
@@ -91,6 +97,9 @@ func TestGetCoverage_HiddenPart_IsCounted(t *testing.T) {
 		{"what needs attention", []string{requirementsJSON, controlsJSON, detailsJSON}, "answered 1 of"},
 		{"every part but the summary", nil, "answered 4 of"},
 		{"two frameworks", []string{requirementsJSON, controlsJSON, `"complianceFrameworksCoverageDetails":{"nodes":[null,null],"pageInfo":{}}`, attentionJSON}, "answered 2 of"},
+		{"the list of frameworks", []string{requirementsJSON, controlsJSON, `"complianceFrameworksCoverageDetails":{"nodes":null,"pageInfo":{}}`, attentionJSON}, "answered 1 of"},
+		{"two requirements nothing checks", []string{requirementsJSON, controlsJSON, detailsJSON, attentionWith(`[null,null]`)}, "answered 2 of"},
+		{"the requirements nothing checks", []string{requirementsJSON, controlsJSON, detailsJSON, attentionWith(`null`)}, "answered 1 of"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

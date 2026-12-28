@@ -55,9 +55,17 @@ type reportData[N any] struct {
 	} `json:"owner"`
 }
 
-// report is what the errors of a report name.
+// whatStatuses is what the reports of statuses list.
+const whatStatuses = "the compliance statuses"
+
+// report is one read of a report: what it asks for and what its errors name.
 type report struct {
 	op string
+	// document is the query, vars its variables but the page, and newer the
+	// flags [read] takes for the fields an older release lacks.
+	document string
+	vars     map[string]any
+	newer    []string
 	// what is what the report lists, in a reader's words.
 	what string
 	// hint is what to check when GitLab answers no owner, and needs who may
@@ -73,22 +81,21 @@ type reportPage[I any] struct {
 	partial    string
 }
 
-// readReport reads a page of a report and converts its records. vars are the
-// variables of the document but the page, and newer the flags [read] takes.
-func readReport[N, I any](ctx context.Context, client *gitlabclient.Client, r report, document string, input toolutil.GraphQLCursorPaginationInput, vars map[string]any, convert func(N) I, newer ...string) (reportPage[I], error) {
-	paging, err := input.Variables(document)
+// readReport reads a page of a report and converts its records.
+func readReport[N, I any](ctx context.Context, client *gitlabclient.Client, r report, input toolutil.GraphQLCursorPaginationInput, convert func(N) I) (reportPage[I], error) {
+	vars, err := input.Variables(r.document)
 	if err != nil {
 		return reportPage[I]{}, fmt.Errorf("%s: %w", r.op, err)
 	}
-	maps.Copy(paging, vars)
-	data, said, err := read[reportData[N]](ctx, client, r.op, document, paging, newer...)
+	maps.Copy(vars, r.vars)
+	data, said, err := read[reportData[N]](ctx, client, r.op, r.document, vars, r.newer...)
 	if err != nil {
 		return reportPage[I]{}, err
 	}
 	if data.Owner == nil {
 		return reportPage[I]{}, missing(r.op, r.hint, said)
 	}
-	if data.Owner.List == nil {
+	if data.Owner.List == nil || data.Owner.List.Nodes == nil {
 		return reportPage[I]{}, withheld(r.op, r.what, r.needs, said)
 	}
 	items, nulled := toolutil.NodesAnswered(data.Owner.List.Nodes, convert)

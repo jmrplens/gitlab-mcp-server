@@ -220,11 +220,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	// decoded as an empty page, which told the caller the group has no custom
 	// emoji and led a model to create a duplicate (issue 1298).
 	connection := resp.Data.Group.CustomEmoji
-	if connection == nil {
-		if graphQLErr := toolutil.GraphQLTopLevelError("list_custom_emoji", resp.Errors); graphQLErr != nil {
-			return ListOutput{}, graphQLErr
-		}
-		return ListOutput{}, errors.New("list_custom_emoji: GitLab answered the group's customEmoji as null with no error, so its emoji are unknown rather than none")
+	if connection == nil || connection.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList("list_custom_emoji", "the group's custom emoji", resp.Errors)
 	}
 
 	// GitLab nulls a node or a field it could not resolve where it sits and

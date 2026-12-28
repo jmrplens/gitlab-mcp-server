@@ -193,26 +193,18 @@ type gqlDiscussionsConnection struct {
 	Nodes    []*gqlDiscussionNoteNodes          `json:"nodes"`
 }
 
-// gqlDiscussionsWidget is a work item widget containing discussions.
-type gqlDiscussionsWidget struct {
-	Discussions *gqlDiscussionsConnection `json:"discussions"`
-}
-
 // gqlNotesWorkItem represents a work item with discussions widgets.
 type gqlNotesWorkItem struct {
-	ID      string                 `json:"id"`
-	Widgets []gqlDiscussionsWidget `json:"widgets"`
+	ID      string                                          `json:"id"`
+	Widgets epicworkitems.Widgets[gqlDiscussionsConnection] `json:"widgets"`
 }
 
 // discussions is the page of threads the notes widget answered with, and an
-// empty last page when the work item has no such widget.
+// empty last page when the work item has no such widget. A page that is null,
+// or whose list is, is one GitLab did not read, not an empty one: its nodes
+// are nil.
 func (w *gqlNotesWorkItem) discussions() gqlDiscussionsConnection {
-	for _, widget := range w.Widgets {
-		if widget.Discussions != nil {
-			return *widget.Discussions
-		}
-	}
-	return gqlDiscussionsConnection{}
+	return w.Widgets.Connection("discussions", gqlDiscussionsConnection{Nodes: []*gqlDiscussionNoteNodes{}})
 }
 
 // gqlNamespaceNotesWorkItem wraps a work item inside a namespace for notes queries.
@@ -270,7 +262,7 @@ func completeThreads(ctx context.Context, client *gitlabclient.Client, query str
 			return epicworkitems.ThreadsPage[gqlNoteNode]{}, err
 		}
 		nodes := workItem.discussions().Nodes
-		return epicworkitems.ThreadsPage[gqlNoteNode]{Threads: threadNotes(nodes), Nulled: toolutil.NullNodes(nodes), Errors: read.said[saidBefore:]}, nil
+		return epicworkitems.ThreadsPage[gqlNoteNode]{Threads: threadNotes(nodes), Nulled: toolutil.HiddenNodes(nodes), Errors: read.said[saidBefore:]}, nil
 	})
 }
 
@@ -288,9 +280,9 @@ func threadNotes(threads []*gqlDiscussionNoteNodes) []epicworkitems.ThreadNotes[
 }
 
 // nulledNotes counts the thread's notes GitLab answered null, any of which may
-// be the note a get looks for.
+// be the note a get looks for, and one for a list of them that is null itself.
 func (n gqlDiscussionNoteNodes) nulledNotes() int {
-	return toolutil.NullNodes(n.Notes.Nodes)
+	return toolutil.HiddenNodes(n.Notes.Nodes)
 }
 
 // findNote is the note gid among the notes read of threads, and nil when none
@@ -523,18 +515,20 @@ func listWith(ctx context.Context, client *gitlabclient.Client, query string, in
 		return ListOutput{}, err
 	}
 	page := workItem.discussions()
+	if page.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList(read.op, "the epic's threads", read.said)
+	}
 	if restErr := completeThreads(ctx, client, query, vars, read, page.Nodes); restErr != nil {
 		return ListOutput{}, restErr
 	}
 
-	// A thread answered null counts as one item: how many notes it holds is
-	// what nobody knows.
+	// A thread answered null counts as one item, and so does a null list of
+	// its notes: how many notes it holds is what nobody knows.
 	var notes []Output
-	nulled := toolutil.NullNodes(page.Nodes)
+	nulled := toolutil.NullNodes(page.Nodes) + toolutil.SumNodes(page.Nodes, gqlDiscussionNoteNodes.nulledNotes)
 	for _, thread := range threadNotes(page.Nodes) {
-		answered, nulledNotes := toolutil.NodesAnswered(thread.Notes.Nodes, nodeToOutput)
+		answered, _ := toolutil.NodesAnswered(thread.Notes.Nodes, nodeToOutput)
 		notes = append(notes, answered...)
-		nulled += nulledNotes
 	}
 	partial, err := toolutil.GraphQLPartialPage(read.op, read.said, len(notes), nulled)
 	if err != nil {
@@ -592,7 +586,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		if note := findNote(page.Nodes, targetGID); note != nil {
 			return read.output(note), nil
 		}
-		nulled += toolutil.NullNodes(page.Nodes) + toolutil.SumNodes(page.Nodes, gqlDiscussionNoteNodes.nulledNotes)
+		nulled += toolutil.HiddenNodes(page.Nodes) + toolutil.SumNodes(page.Nodes, gqlDiscussionNoteNodes.nulledNotes)
 		if !page.PageInfo.HasNextPage {
 			missing := fmt.Errorf("epicNoteGet: note %d not found on epic &%d in group %q", input.NoteID, input.IID, input.FullPath)
 			return Output{}, epicworkitems.NotRead(read.op, read.said, missing, "the epic's threads and notes", nulled)

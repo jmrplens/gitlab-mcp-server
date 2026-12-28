@@ -355,7 +355,8 @@ func TestGet_ReadsEveryFieldOfTheState(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK,
 			`{"data":{"project":{"terraformState":{"name":"production","latestVersion":{"serial":11,"downloadPath":"/dl/one",`+
 				`"createdAt":"2026-05-06T07:08:09Z","updatedAt":"2026-06-07T08:09:10Z"},`+
-				`"createdAt":"2026-01-02T03:04:05Z","updatedAt":"2026-02-03T04:05:06Z","lockedAt":"2026-03-04T05:06:07Z","deletedAt":"2026-04-05T06:07:08Z"}}}}`)
+				`"createdAt":"2026-01-02T03:04:05Z","updatedAt":"2026-02-03T04:05:06Z","lockedAt":"2026-03-04T05:06:07Z","deletedAt":"2026-04-05T06:07:08Z",`+
+				`"versions":{"nodes":[]}}}}}`)
 	}))
 	out, err := Get(t.Context(), client, GetInput{ProjectPath: "group/project", Name: "production"})
 	if err != nil {

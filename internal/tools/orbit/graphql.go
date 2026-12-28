@@ -297,8 +297,8 @@ func schemaStructured(ctx context.Context, client *gitlabclient.Client, expand [
 		edges []*gqlSchemaEdge
 	)
 	for pages := 1; ; pages++ {
-		nodes = append(nodes, page.Nodes.Nodes...)
-		edges = append(edges, page.Edges.Nodes...)
+		nodes = append(nodes, toolutil.PageNodes(page.Nodes.Nodes)...)
+		edges = append(edges, toolutil.PageNodes(page.Edges.Nodes)...)
 		if !page.Nodes.PageInfo.HasNextPage && !page.Edges.PageInfo.HasNextPage {
 			return convertSchema(nodes, edges, expand)
 		}
@@ -359,7 +359,8 @@ var errSchemaNested = errors.New("holds more entries than one page of the Orbit 
 // the properties of the expanded ones, the domains grouped from each node's
 // domain in the order GitLab listed the nodes, and the edges with the pair of
 // node kinds each endpoint names. An entry GitLab answered null is left out and
-// counted for the card, since the schema would otherwise read as whole.
+// counted for the card, as is a list that is null itself, since the schema
+// would otherwise read as whole.
 func convertSchema(nodes []*gqlSchemaNode, edges []*gqlSchemaEdge, expand []string) (SchemaOutput, error) {
 	out := SchemaOutput{}
 	nulled := toolutil.NullNodes(nodes) + toolutil.NullNodes(edges)
@@ -383,7 +384,7 @@ func convertSchema(nodes []*gqlSchemaNode, edges []*gqlSchemaEdge, expand []stri
 				return SchemaOutput{}, toolutil.WrapErr(orbitSchemaOp, fmt.Errorf("the properties of node %s %w", node.Name, errSchemaNested))
 			}
 			converted.Properties = toolutil.NestedNodes(node.Properties.Nodes, func(property SchemaProperty) SchemaProperty { return property })
-			nulled += toolutil.NullNodes(node.Properties.Nodes)
+			nulled += toolutil.HiddenNodes(node.Properties.Nodes)
 		}
 		out.Nodes = append(out.Nodes, converted)
 		index, seen := domainIndex[node.Domain.Name]
@@ -401,7 +402,7 @@ func convertSchema(nodes []*gqlSchemaNode, edges []*gqlSchemaEdge, expand []stri
 		if edge.Variants.PageInfo.HasNextPage {
 			return SchemaOutput{}, toolutil.WrapErr(orbitSchemaOp, fmt.Errorf("the endpoints of edge %s %w", edge.Name, errSchemaNested))
 		}
-		nulled += toolutil.NullNodes(edge.Variants.Nodes)
+		nulled += toolutil.HiddenNodes(edge.Variants.Nodes)
 		out.Edges = append(out.Edges, SchemaEdge{
 			Name:        edge.Name,
 			Description: edge.Description,

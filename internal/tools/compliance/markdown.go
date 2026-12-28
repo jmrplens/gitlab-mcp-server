@@ -10,6 +10,9 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// frameworkHeading opens the card of one framework, before its name.
+const frameworkHeading = "Compliance Framework: "
+
 // FormatFrameworkListMarkdown renders a page of compliance frameworks.
 func FormatFrameworkListMarkdown(out ListFrameworksOutput) string {
 	if len(out.Frameworks) == 0 {
@@ -38,7 +41,7 @@ func FormatFrameworkListMarkdown(out ListFrameworksOutput) string {
 // FormatFrameworkMarkdown renders one framework with what it is made of.
 func FormatFrameworkMarkdown(out GetFrameworkOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Compliance Framework: "+out.Name)
+	c := toolutil.NewCard(&b, frameworkHeading+out.Name)
 	writeFramework(c, out.Framework)
 	c.Int("Projects", out.ProjectsCount)
 	writeRequirements(c, out.Requirements)
@@ -77,7 +80,7 @@ func FormatFrameworkMarkdown(out GetFrameworkOutput) string {
 // FormatFrameworkWriteMarkdown renders a framework after a write.
 func FormatFrameworkWriteMarkdown(out FrameworkWriteOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Compliance Framework: "+out.Name)
+	c := toolutil.NewCard(&b, frameworkHeading+out.Name)
 	writeFramework(c, out.Framework)
 	writeWarnings(c, out.Warnings)
 	c.End(
@@ -91,7 +94,7 @@ func FormatFrameworkWriteMarkdown(out FrameworkWriteOutput) string {
 // template.
 func FormatFrameworkFromTemplateMarkdown(out CreateFromTemplateOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Compliance Framework: "+out.Name)
+	c := toolutil.NewCard(&b, frameworkHeading+out.Name)
 	writeFramework(c, out.Framework)
 	writeWarnings(c, out.Warnings)
 	writeRequirements(c, out.Requirements)

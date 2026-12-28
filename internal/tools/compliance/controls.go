@@ -88,7 +88,7 @@ type ControlInput struct {
 	ControlType         *string `json:"control_type,omitempty"          jsonschema:"internal for a check GitLab runs, external for one a service of yours answers. GitLab creates an internal control when it is omitted"`
 	Expression          *string `json:"expression,omitempty"            jsonschema:"What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does"`
 	ExternalControlName *string `json:"external_control_name,omitempty" jsonschema:"Name to show for an external control, up to 255 characters and unique in the requirement"`
-	ExternalURL         *string `json:"external_url,omitempty"          jsonschema:"Address of the service of an external control. GitLab posts the details of every project that carries the framework there, unless ping_enabled is false"`
+	ExternalURL         *string `json:"external_url,omitempty"          jsonschema:"Address of the service of an external control. GitLab posts the details of every project that carries the framework there, unless ping_enabled is false" secret:"url"`
 	SecretToken         *string `json:"secret_token,omitempty"          jsonschema:"Secret GitLab signs its requests to an external control with, up to 240 characters. GitLab never returns it. Treat as secret: do not log or store it, and redact it in telemetry/errors" secret:"true"`
 	PingEnabled         *bool   `json:"ping_enabled,omitempty"          jsonschema:"Whether GitLab sends the projects to an external control each time it evaluates them, about every 12 hours. GitLab turns it on for a new control when it is omitted"`
 }

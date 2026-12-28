@@ -148,6 +148,10 @@ func TestFrameworkLists_AnswerInPart_IsAccountedFor(t *testing.T) {
 			_, err := list(t, body(`null`, ""))
 			wantError(t, err, "unknown rather than none", l.needs)
 		})
+		t.Run(l.name+" nodes withheld", func(t *testing.T) {
+			_, err := list(t, body(`{"count":2,"nodes":null,"pageInfo":{}}`, ""))
+			wantError(t, err, "unknown rather than none", l.needs)
+		})
 		t.Run(l.name+" withheld with a reason", func(t *testing.T) {
 			_, err := list(t, body(`null`, `,`+denied))
 			wantError(t, err, "you don't have permission", l.needs)
@@ -249,6 +253,10 @@ func TestGetFramework_HiddenPart_IsCounted(t *testing.T) {
 		{"two policies", policies, `"securityPolicies":{"nodes":[null,null],"pageInfo":{}}`, "answered 2 of"},
 		{"projects", projects, `"projects":null`, "answered 1 of"},
 		{"a project", projects, `"projects":{"count":1,"nodes":[null],"pageInfo":{}}`, "answered 1 of"},
+		{"the list of requirements", requirement, `"complianceRequirements":{"nodes":null}`, "answered 1 of"},
+		{"the list of controls", requirement, `"complianceRequirements":{"nodes":[{"id":"1","complianceRequirementsControls":{"nodes":null}}]}`, "answered 1 of"},
+		{"the list of policies", policies, `"securityPolicies":{"nodes":null,"pageInfo":{}}`, "answered 1 of"},
+		{"the list of projects", projects, `"projects":{"count":3,"nodes":null,"pageInfo":{}}`, "answered 1 of"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -292,6 +300,7 @@ func TestGetFramework_NotAnswered_SaysWhy(t *testing.T) {
 		{"no such framework", `{"nodes":[]}`, []string{"404 Not Found", "framework_id"}},
 		{"a hidden framework", `{"nodes":[null]}`, []string{"404 Not Found", "framework_id"}},
 		{"withheld", `null`, []string{"unknown rather than none", needsMembership}},
+		{"the list withheld", `{"nodes":null}`, []string{"unknown rather than none", needsMembership}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

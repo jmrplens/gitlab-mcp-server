@@ -132,24 +132,42 @@ func (v OptionalItem) linked() bool {
 // scanner found and where, what has happened to it, and then what it proves
 // and proposes, each as its own section.
 func FormatGetMarkdown(out GetOutput) string {
-	return findingCard("Security Finding: ", out.Finding, out.partial)
+	return findingCard("Security Finding: ", out.FindingDetail, out.partial)
 }
 
 // FormatStateChangeMarkdown renders the finding a state or severity change
 // answered with, as the same card the get writes, so the two cannot drift
 // apart. The hints name what the new state still allows.
 func FormatStateChangeMarkdown(out StateChangeOutput) string {
-	return findingCard("Security Finding Updated: ", out.Finding, out.partial)
+	return findingCard("Security Finding Updated: ", out.FindingDetail, out.partial)
 }
 
 // findingCard writes the card both are.
-func findingCard(heading string, f FindingItem, partial string) string {
+func findingCard(heading string, detail FindingDetail, partial string) string {
+	f := detail.Finding
 	var b strings.Builder
 	c := toolutil.NewCard(&b, heading+f.Title)
 	writeFindingRows(c, f)
 	writeFindingSections(c, f)
-	c.End(append([]string{partialHint("finding", partial)}, nextFindingHints(f)...)...)
+	c.End(append([]string{partialHint("finding", partial), moreEntriesHint(detail)}, nextFindingHints(f)...)...)
 	return b.String()
+}
+
+// moreEntriesHint names the tables of the card that do not hold every entry,
+// and is empty when each does.
+func moreEntriesHint(detail FindingDetail) string {
+	var cut []string
+	if detail.MoreSeverityOverrides {
+		cut = append(cut, "severity changes")
+	}
+	if detail.MoreIssueLinks {
+		cut = append(cut, "linked issues")
+	}
+	if len(cut) == 0 {
+		return ""
+	}
+	return "GitLab answers the first 100 " + strings.Join(cut, " and the first 100 ") +
+		" of a finding and this one has more, so do not read what is shown as all of them"
 }
 
 // partialHint is what a card says of an object GitLab answered with a field it

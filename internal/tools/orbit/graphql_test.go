@@ -356,6 +356,43 @@ func TestSchema_NullEntries_AreLeftOutAndCounted(t *testing.T) {
 	}
 }
 
+// TestSchema_NullLists_AreCounted verifies that a list of node kinds, edge
+// kinds, properties or endpoints GitLab answered null is counted on the card as
+// one entry it left out, on every page, and that an empty one is not.
+func TestSchema_NullLists_AreCounted(t *testing.T) {
+	const page = `"pageInfo":{"hasNextPage":false}`
+	schema := func(nodes, edges string) string {
+		return `{"orbit":{"schema":{"nodes":{` + page + `,"nodes":` + nodes + `},"edges":{` + page + `,"nodes":` + edges + `}}}}`
+	}
+	node := func(properties string) string {
+		return `[{"name":"Project","domain":{"name":"core"},"properties":{` + page + `,"nodes":` + properties + `}}]`
+	}
+	edge := func(variants string) string {
+		return `[{"name":"IN_PROJECT","variants":{` + page + `,"nodes":` + variants + `}}]`
+	}
+	for _, tt := range []struct{ name, answer, want string }{
+		{"the node kinds", schema(`null`, `[]`), "answered 1 of the schema's entries null"},
+		{"the edge kinds", schema(`[]`, `null`), "answered 1 of the schema's entries null"},
+		{"the properties", schema(node(`null`), `[]`), "answered 1 of the schema's entries null"},
+		{"the endpoints", schema(`[]`, edge(`null`)), "answered 1 of the schema's entries null"},
+		{"every one empty", schema(node(`[]`), edge(`[]`)), ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondGraphQL(w, http.StatusOK, tt.answer)
+			}))
+			out, err := Schema(t.Context(), client, SchemaInput{Expand: []string{"Project"}})
+			if err != nil {
+				t.Fatalf("Schema() error: %v", err)
+			}
+			card := FormatSchemaMarkdown(out)
+			if named := strings.Contains(card, "null with no error"); named != (tt.want != "") || !strings.Contains(card, tt.want) {
+				t.Errorf("card = %s\nwant it to say %q", card, tt.want)
+			}
+		})
+	}
+}
+
 // TestHolderList_NullFirstNode_IsNotVisible verifies that a group or project
 // GitLab answered null reads as one the token cannot see, as an empty list
 // does, rather than as a namespace of empty values.

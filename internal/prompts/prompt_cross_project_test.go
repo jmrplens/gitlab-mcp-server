@@ -964,7 +964,12 @@ func TestMyIssues_GraphQLListFails_ReportsBothReads(t *testing.T) {
 		{
 			name:    "a list answered null with no error",
 			graphQL: answerGraphQL(`{"data":{"issues":null}}`),
-			wantErr: "my_issues: GitLab answered the issue list null with no error",
+			wantErr: "my_issues: GitLab answered the user's issues as null with no error",
+		},
+		{
+			name:    "the nodes of the list answered null with no error",
+			graphQL: answerGraphQL(`{"data":{"issues":{"nodes":null}}}`),
+			wantErr: "my_issues: GitLab answered the user's issues as null with no error",
 		},
 		{
 			name:    "every issue answered null, with errors",

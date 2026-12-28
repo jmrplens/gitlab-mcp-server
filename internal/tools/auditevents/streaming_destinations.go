@@ -473,7 +473,7 @@ type gqlStreamPage[D streamNode] struct {
 // It answers a caller who may not see the instance's with an empty page, which
 // is published with what it leaves open.
 func (p *gqlStreamPage[D]) publish(list streamListing, said []toolutil.GraphQLError) (StreamListOutput, error) {
-	if p == nil {
+	if p == nil || p.Nodes == nil {
 		if err := streamRefusal(list.op, list.hint, said); err != nil {
 			return StreamListOutput{}, err
 		}
@@ -924,7 +924,7 @@ func findStream[D streamNode](list streamListing, gid string, read func(vars map
 		if err != nil {
 			return storedStream{}, err
 		}
-		if page == nil {
+		if page == nil || page.Nodes == nil {
 			_, nullErr := page.publish(list, said)
 			return storedStream{}, nullErr
 		}
@@ -985,7 +985,8 @@ func updated(op string, node streamNode) (StreamDestinationOutput, error) {
 // Source: GitLab's GraphQL API,
 // Mutation.groupAuditEventStreamingDestinationsUpdate. It reads the group's
 // destinations first, which is what tells an address that changes from one
-// sent again and what keeps the headers the call does not name.
+// sent again and what keeps the headers the call does not name, and once more
+// right before it writes the settings, as [streamUpdate.prepare] says.
 func StreamUpdateGroup(ctx context.Context, client *gitlabclient.Client, input StreamUpdateGroupInput) (StreamDestinationOutput, error) {
 	path, err := streamGroupPath(opStreamUpdateGroup, input.GroupPath)
 	if err != nil {
@@ -999,23 +1000,19 @@ func StreamUpdateGroup(ctx context.Context, client *gitlabclient.Client, input S
 	if err != nil {
 		return StreamDestinationOutput{}, err
 	}
-	stored, err := findStream(groupStreams(opStreamUpdateGroup, path), gid,
-		func(vars map[string]any) (*gqlStreamPage[gqlStreamGroupDestination], []toolutil.GraphQLError, error) {
-			vars["fullPath"] = path
-			return groupStreamPage(ctx, client, opStreamUpdateGroup, vars)
-		},
-		func(node gqlStreamGroupDestination) gqlStreamDestination { return node.gqlStreamDestination })
+	update := streamUpdate{op: opStreamUpdateGroup, gid: gid, target: toolutil.ConfirmTargetGroup(path), fields: input.StreamUpdateFields}
+	vars, release, err := update.prepare(ctx, client, func() (storedStream, error) {
+		return findStream(groupStreams(opStreamUpdateGroup, path), gid,
+			func(vars map[string]any) (*gqlStreamPage[gqlStreamGroupDestination], []toolutil.GraphQLError, error) {
+				vars["fullPath"] = path
+				return groupStreamPage(ctx, client, opStreamUpdateGroup, vars)
+			},
+			func(node gqlStreamGroupDestination) gqlStreamDestination { return node.gqlStreamDestination })
+	})
 	if err != nil {
 		return StreamDestinationOutput{}, err
 	}
-	vars, changes, err := input.variables(opStreamUpdateGroup, gid, stored)
-	if err != nil {
-		return StreamDestinationOutput{}, err
-	}
-	err = confirmStreamChange(ctx, opStreamUpdateGroup, toolutil.ConfirmTargetGroup(path), gid, changes)
-	if err != nil {
-		return StreamDestinationOutput{}, err
-	}
+	defer release()
 	var answer gqlStreamAnswer[gqlStreamGroupDestination]
 	//gitlab:request mandatory: the update itself, sent once the read found the destination
 	_, sendErr := client.GL().GraphQL.Do(gl.GraphQLQuery{Query: mutationStreamUpdateGroup, Variables: vars}, &answer, gl.WithContext(ctx))
@@ -1041,22 +1038,18 @@ func StreamUpdateInstance(ctx context.Context, client *gitlabclient.Client, inpu
 	if err != nil {
 		return StreamDestinationOutput{}, err
 	}
-	stored, err := findStream(instanceStreams(opStreamUpdateInstance), gid,
-		func(vars map[string]any) (*gqlStreamPage[gqlStreamDestination], []toolutil.GraphQLError, error) {
-			return instanceStreamPage(ctx, client, opStreamUpdateInstance, vars)
-		},
-		func(node gqlStreamDestination) gqlStreamDestination { return node })
+	update := streamUpdate{op: opStreamUpdateInstance, gid: gid, target: toolutil.ConfirmTargetInstance(), fields: input.StreamUpdateFields}
+	vars, release, err := update.prepare(ctx, client, func() (storedStream, error) {
+		return findStream(instanceStreams(opStreamUpdateInstance), gid,
+			func(vars map[string]any) (*gqlStreamPage[gqlStreamDestination], []toolutil.GraphQLError, error) {
+				return instanceStreamPage(ctx, client, opStreamUpdateInstance, vars)
+			},
+			func(node gqlStreamDestination) gqlStreamDestination { return node })
+	})
 	if err != nil {
 		return StreamDestinationOutput{}, err
 	}
-	vars, changes, err := input.variables(opStreamUpdateInstance, gid, stored)
-	if err != nil {
-		return StreamDestinationOutput{}, err
-	}
-	err = confirmStreamChange(ctx, opStreamUpdateInstance, toolutil.ConfirmTargetInstance(), gid, changes)
-	if err != nil {
-		return StreamDestinationOutput{}, err
-	}
+	defer release()
 	var answer gqlStreamAnswer[gqlStreamDestination]
 	//gitlab:request mandatory: the update itself, sent once the read found the destination
 	_, sendErr := client.GL().GraphQL.Do(gl.GraphQLQuery{Query: mutationStreamUpdateInstance, Variables: vars}, &answer, gl.WithContext(ctx))

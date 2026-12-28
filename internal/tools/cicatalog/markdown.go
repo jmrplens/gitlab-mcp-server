@@ -53,6 +53,7 @@ func FormatListMarkdown(out ListOutput) string {
 	if out.HiddenItems > 0 {
 		hints = append(hints, hiddenItemsHint(out.HiddenItems))
 	}
+	hints = append(hints, toolutil.PartialPageHint(out.partial))
 	toolutil.WriteHints(&b, hints...)
 	return b.String()
 }

@@ -221,29 +221,36 @@ type epicRef struct {
 
 // gqlChildNode represents a child work item from the GraphQL hierarchy widget.
 type gqlChildNode struct {
-	ID                      string           `json:"id"`
-	IID                     string           `json:"iid"`
-	Reference               string           `json:"reference"`
-	WorkItemType            gqlWorkItemType  `json:"workItemType"`
-	Title                   string           `json:"title"`
-	Description             string           `json:"description"`
-	State                   string           `json:"state"`
-	Confidential            bool             `json:"confidential"`
-	Hidden                  bool             `json:"hidden"`
-	Archived                bool             `json:"archived"`
-	Imported                bool             `json:"imported"`
-	ExternalAuthor          string           `json:"externalAuthor"`
-	UserDiscussionsCount    int64            `json:"userDiscussionsCount"`
-	LockVersion             *int64           `json:"lockVersion"`
-	WebURL                  string           `json:"webUrl"`
-	CreatedAt               string           `json:"createdAt"`
-	UpdatedAt               string           `json:"updatedAt"`
-	ClosedAt                string           `json:"closedAt"`
-	MovedToWorkItemURL      string           `json:"movedToWorkItemUrl"`
-	DuplicatedToWorkItemURL string           `json:"duplicatedToWorkItemUrl"`
-	PromotedToEpicURL       string           `json:"promotedToEpicUrl"`
-	Author                  gqlAuthor        `json:"author"`
-	Widgets                 []gqlLabelWidget `json:"widgets"`
+	ID                      string          `json:"id"`
+	IID                     string          `json:"iid"`
+	Reference               string          `json:"reference"`
+	WorkItemType            gqlWorkItemType `json:"workItemType"`
+	Title                   string          `json:"title"`
+	Description             string          `json:"description"`
+	State                   string          `json:"state"`
+	Confidential            bool            `json:"confidential"`
+	Hidden                  bool            `json:"hidden"`
+	Archived                bool            `json:"archived"`
+	Imported                bool            `json:"imported"`
+	ExternalAuthor          string          `json:"externalAuthor"`
+	UserDiscussionsCount    int64           `json:"userDiscussionsCount"`
+	LockVersion             *int64          `json:"lockVersion"`
+	WebURL                  string          `json:"webUrl"`
+	CreatedAt               string          `json:"createdAt"`
+	UpdatedAt               string          `json:"updatedAt"`
+	ClosedAt                string          `json:"closedAt"`
+	MovedToWorkItemURL      string          `json:"movedToWorkItemUrl"`
+	DuplicatedToWorkItemURL string          `json:"duplicatedToWorkItemUrl"`
+	PromotedToEpicURL       string          `json:"promotedToEpicUrl"`
+	Author                  gqlAuthor       `json:"author"`
+
+	Widgets epicworkitems.Widgets[gqlLabelsConnection] `json:"widgets"`
+}
+
+// labels are the labels the child's labels widget answered with, and none when
+// it has no such widget. A nil list is one GitLab did not read.
+func (n gqlChildNode) labels() []*gqlLabel {
+	return n.Widgets.Connection("labels", gqlLabelsConnection{Nodes: []*gqlLabel{}}).Nodes
 }
 
 // gqlWorkItemType names the type of a child: an issue, a task, or a child
@@ -274,11 +281,6 @@ type gqlLabelsConnection struct {
 	Nodes []*gqlLabel `json:"nodes"`
 }
 
-// gqlLabelWidget is a work item widget containing label data.
-type gqlLabelWidget struct {
-	Labels *gqlLabelsConnection `json:"labels"`
-}
-
 // gqlChildrenConnection holds a paginated list of child nodes, null for one
 // GitLab could not resolve.
 type gqlChildrenConnection struct {
@@ -286,26 +288,18 @@ type gqlChildrenConnection struct {
 	Nodes    []*gqlChildNode             `json:"nodes"`
 }
 
-// gqlChildrenWidget is a work item widget containing children data.
-type gqlChildrenWidget struct {
-	Children *gqlChildrenConnection `json:"children"`
-}
-
 // gqlListWorkItem represents a work item with children widgets for listing.
 type gqlListWorkItem struct {
-	ID      string              `json:"id"`
-	Widgets []gqlChildrenWidget `json:"widgets"`
+	ID      string                                       `json:"id"`
+	Widgets epicworkitems.Widgets[gqlChildrenConnection] `json:"widgets"`
 }
 
 // children is the page of children the hierarchy widget answered with, and an
-// empty last page when the work item has no such widget.
+// empty last page when the work item has no such widget. A page that is null,
+// or whose list is, is one GitLab did not read, not an empty one: its nodes
+// are nil.
 func (w *gqlListWorkItem) children() gqlChildrenConnection {
-	for _, widget := range w.Widgets {
-		if widget.Children != nil {
-			return *widget.Children
-		}
-	}
-	return gqlChildrenConnection{}
+	return w.Widgets.Connection("children", gqlChildrenConnection{Nodes: []*gqlChildNode{}})
 }
 
 // gqlNamespaceWorkItem wraps a work item inside a namespace.
@@ -413,11 +407,7 @@ func nodeToChildOutput(n gqlChildNode) ChildOutput {
 	if iid, err := strconv.ParseInt(n.IID, 10, 64); err == nil {
 		out.IID = iid
 	}
-	for _, w := range n.Widgets {
-		if w.Labels != nil {
-			out.LabelDetails = append(out.LabelDetails, toolutil.NestedNodes(w.Labels.Nodes, labelDetails)...)
-		}
-	}
+	out.LabelDetails = toolutil.NestedNodes(n.labels(), labelDetails)
 	for _, label := range out.LabelDetails {
 		out.Labels = append(out.Labels, label.Name)
 	}
@@ -425,15 +415,9 @@ func nodeToChildOutput(n gqlChildNode) ChildOutput {
 }
 
 // nulledLabels counts the child's labels GitLab answered null, which its
-// output leaves out.
+// output leaves out, and one for a list of them it did not read.
 func (n gqlChildNode) nulledLabels() int {
-	nulled := 0
-	for _, w := range n.Widgets {
-		if w.Labels != nil {
-			nulled += toolutil.NullNodes(w.Labels.Nodes)
-		}
-	}
-	return nulled
+	return toolutil.HiddenNodes(n.labels())
 }
 
 // labelDetails converts a label into the shared label details object, the
@@ -599,6 +583,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 
 	page := resp.Data.Namespace.WorkItem.children()
+	if page.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList("epicIssueList", "the epic's children", resp.Errors)
+	}
 	children, nulled := toolutil.NodesAnswered(page.Nodes, nodeToChildOutput)
 	partial, err := toolutil.GraphQLPartialPage("epicIssueList", resp.Errors, len(children), nulled)
 	if err != nil {

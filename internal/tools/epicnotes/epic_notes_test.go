@@ -2245,6 +2245,77 @@ func TestLongThread_TheRestCannotBeRead_IsAnError(t *testing.T) {
 	}
 }
 
+// nullThreads is an answer whose list of threads is null, with the page and
+// the errors member of [notesAnswer], and nullConnection one whose notes widget
+// answers the whole connection null. nullNotes is a thread whose list of notes
+// is null.
+const (
+	nullThreads    = "a null list"
+	nullConnection = "a null connection"
+	nullNotes      = `{"id":"gid://gitlab/Discussion/e5","notes":{"pageInfo":{"hasNextPage":false},"nodes":null}}`
+)
+
+// TestList_NullList_IsUnknownRatherThanEmpty verifies that a list of threads
+// GitLab answered null, or the connection that holds it, is not listed as an
+// epic with no notes, nor a list of notes as a thread with none, and that an
+// epic with no notes widget still answers a page with nothing on it.
+func TestList_NullList_IsUnknownRatherThanEmpty(t *testing.T) {
+	list := func(t *testing.T, answers ...notesAnswer) (ListOutput, error) {
+		t.Helper()
+		return List(t.Context(), notesInTurn(t, answers...), ListInput{FullPath: testFullPath, IID: 1})
+	}
+	for errs, want := range map[string]string{"": "unknown rather than none", nullReason: "Internal server error"} {
+		for _, nodes := range []string{nullThreads, nullConnection} {
+			t.Run(nodes+", saying "+want, func(t *testing.T) {
+				out, err := list(t, notesAnswer{nodes: nodes, errs: errs})
+				if err == nil || !strings.HasPrefix(err.Error(), "epicNoteList") || !strings.Contains(err.Error(), want) {
+					t.Errorf("List() = %+v, %v, want an error saying %q", out, err, want)
+				}
+			})
+		}
+	}
+	t.Run("the notes of a thread", func(t *testing.T) {
+		out, err := list(t, notesAnswer{nodes: wholeThread + "," + nullNotes})
+		if err != nil || len(out.Notes) != 1 {
+			t.Fatalf("List() = %+v, %v, want the note of the other thread", out, err)
+		}
+		if card := FormatListMarkdown(out); !strings.Contains(card, "answered 1 of the page's items null") {
+			t.Errorf("the card does not count the null list:\n%s", card)
+		}
+	})
+	t.Run("no notes widget", func(t *testing.T) {
+		client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondGraphQL(w, http.StatusOK, `{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{}]}}}`)
+		}}))
+		if out, err := List(t.Context(), client, ListInput{FullPath: testFullPath, IID: 1}); err != nil || len(out.Notes) != 0 {
+			t.Errorf("List() = %+v, %v, want an empty page", out, err)
+		}
+	})
+}
+
+// TestGet_NullList_IsUnknownRatherThanAMissingNote verifies that a note is not
+// reported as one the epic lacks when GitLab answered the threads, the
+// connection that holds them or the notes of one null, on the first read and
+// on the one that asks for the rest.
+func TestGet_NullList_IsUnknownRatherThanAMissingNote(t *testing.T) {
+	for name, nodes := range map[string]string{"the threads": nullThreads, "their connection": nullConnection, "the notes of a thread": nullNotes} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Get(t.Context(), notesAnswering(t, nodes, ""), GetInput{FullPath: testFullPath, IID: 1, NoteID: 9})
+			if want := "but GitLab answered 1 of the epic's threads and notes null with no error"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Get() error = %v, want one saying %q", err, want)
+			}
+		})
+	}
+	for _, nodes := range []string{nullThreads, nullConnection} {
+		t.Run(nodes+" when read again", func(t *testing.T) {
+			_, err := Get(t.Context(), notesInTurn(t, notesAnswer{nodes: longThread}, notesAnswer{nodes: nodes}), GetInput{FullPath: testFullPath, IID: 1, NoteID: 9})
+			if want := "answered 1 of the epic's threads null with no error when asked for the rest"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Get() error = %v, want one saying %q", err, want)
+			}
+		})
+	}
+}
+
 // notesAnswering is a client whose epic answers its notes widget with the
 // threads in nodes, and errs, an errors member, beside them.
 func notesAnswering(t *testing.T, nodes, errs string) *gitlabclient.Client {
@@ -2269,8 +2340,15 @@ func notesInTurn(t *testing.T, answers ...notesAnswer) *gitlabclient.Client {
 			read = len(answers)
 		}
 		answer := answers[read-1]
-		testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(`{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{"discussions":{"pageInfo":{"hasNextPage":%t,"endCursor":%q},"nodes":[%s]}}]}}}%s}`,
-			answer.next != "", answer.next, answer.nodes, answer.errs))
+		nodes := "[" + answer.nodes + "]"
+		if answer.nodes == nullThreads {
+			nodes = "null"
+		}
+		connection := fmt.Sprintf(`{"pageInfo":{"hasNextPage":%t,"endCursor":%q},"nodes":%s}`, answer.next != "", answer.next, nodes)
+		if answer.nodes == nullConnection {
+			connection = "null"
+		}
+		testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(`{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{},{"discussions":%s}]}}}%s}`, connection, answer.errs))
 	}}))
 }
 

@@ -93,6 +93,18 @@ func streamFilterCalls() []streamFilterCall {
 // gid is the global ID n of what the action takes.
 func (c streamFilterCall) gid(n int) string { return fmt.Sprintf("gid://gitlab/%s/%d", c.model, n) }
 
+// filterGID is the global ID of namespace filter 9 of the action's scope.
+func (c streamFilterCall) filterGID() string { return streamFilterGID(c.scope) }
+
+// streamFilterGID is the global ID of namespace filter 9 of scope, group or
+// instance, which name and number theirs apart.
+func streamFilterGID(scope string) string {
+	if scope == "instance" {
+		return "gid://gitlab/" + streamInstanceNamespaceFilterType + "/9"
+	}
+	return "gid://gitlab/" + streamGroupNamespaceFilterType + "/9"
+}
+
 // takesTypes tells the actions that take a list of event types.
 func (c streamFilterCall) takesTypes() bool { return strings.Contains(c.name, "_event_") }
 
@@ -109,7 +121,7 @@ func (c streamFilterCall) answer(object string, reasons ...string) string {
 // written is the object GitLab answers for a call it made.
 func (c streamFilterCall) written() string {
 	if c.object == "namespaceFilter" {
-		return `{"id":"gid://gitlab/AuditEvents::Group::NamespaceFilter/9","namespace":{"id":"gid://gitlab/Group/4","fullPath":"acme/app"}}`
+		return fmt.Sprintf(`{"id":%q,"namespace":{"id":"gid://gitlab/Group/4","fullPath":"acme/app"}}`, c.filterGID())
 	}
 	return `["group_created","project_created"]`
 }
@@ -135,7 +147,7 @@ func (c streamFilterCall) wantPublished() any {
 	switch {
 	case c.object == "namespaceFilter":
 		return StreamNamespaceFilterOutput{DestinationID: 5, DestinationGID: c.gid(5), Filter: StreamNamespaceFilter{
-			ID: 9, GID: "gid://gitlab/AuditEvents::Group::NamespaceFilter/9",
+			ID: 9, GID: c.filterGID(),
 			Namespace: StreamNamespace{ID: 4, GID: "gid://gitlab/Group/4", FullPath: "acme/app"},
 		}}
 	case c.object != "" && strings.Contains(c.name, "_deny_"):

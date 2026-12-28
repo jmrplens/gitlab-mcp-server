@@ -356,15 +356,15 @@ type gqlVersionCommit struct {
 }
 
 type gqlVersion struct {
-	ID         string             `json:"id"`
-	Name       string             `json:"name"`
-	ReleasedAt *string            `json:"releasedAt"`
-	CreatedAt  *string            `json:"createdAt"`
-	Semver     *gqlSemver         `json:"semver"`
-	Path       *string            `json:"path"`
-	Author     *gqlVersionAuthor  `json:"author"`
-	Commit     *gqlVersionCommit  `json:"commit"`
-	Components *gqlComponentNodes `json:"components"`
+	ID         string            `json:"id"`
+	Name       string            `json:"name"`
+	ReleasedAt *string           `json:"releasedAt"`
+	CreatedAt  *string           `json:"createdAt"`
+	Semver     *gqlSemver        `json:"semver"`
+	Path       *string           `json:"path"`
+	Author     *gqlVersionAuthor `json:"author"`
+	Commit     *gqlVersionCommit `json:"commit"`
+	Components gqlComponentNodes `json:"components"`
 }
 
 // gqlVersionName decodes a version as the listing reads it: its name.
@@ -433,13 +433,13 @@ type gqlResourceFields struct {
 // gqlResourceListNode is a catalog resource as the listing selects it.
 type gqlResourceListNode struct {
 	gqlResourceFields
-	Versions *gqlVersionNameNodes `json:"versions"`
+	Versions gqlVersionNameNodes `json:"versions"`
 }
 
 // gqlResourceNode is a catalog resource as the get document selects it.
 type gqlResourceNode struct {
 	gqlResourceFields
-	Versions      *gqlVersionNodes       `json:"versions"`
+	Versions      gqlVersionNodes        `json:"versions"`
 	LatestVersion *gqlVersionReadmeNodes `json:"latestVersion"`
 }
 
@@ -494,12 +494,16 @@ func (n gqlResourceFields) item(latestVersionName string) ResourceItem {
 // [ResourceItem], naming its latest version when it has one.
 func nodeToResourceItem(n gqlResourceListNode) ResourceItem {
 	var latest string
-	if n.Versions != nil {
-		if newest := firstNode(n.Versions.Nodes); newest != nil {
-			latest = newest.Name
-		}
+	if newest := firstNode(n.Versions.Nodes); newest != nil {
+		latest = newest.Name
 	}
 	return n.item(latest)
+}
+
+// nulledVersions counts the latest version of a listed resource when GitLab
+// answered it null, alone or with the list or the connection that holds it.
+func (n gqlResourceListNode) nulledVersions() int {
+	return toolutil.HiddenNodes(n.Versions.Nodes)
 }
 
 // firstNode returns the first node of a list, or nil when the list is empty or
@@ -521,24 +525,20 @@ func (r ResourceDetail) nullEntries() string {
 // nodeToResourceDetail converts a catalog resource the get document read into
 // a [ResourceDetail]: its versions, the latest version's components, and the
 // latest version's README from the alias that reads it. A version GitLab
-// answered as null is left out and counted, as is a component of one it read.
+// answered as null is left out and counted, as is a component of one it read,
+// and a list of either that is null itself, or the connection that holds it,
+// counts as one.
 func nodeToResourceDetail(n gqlResourceNode) ResourceDetail {
 	var versions []VersionItem
-	var newest *gqlVersion
-	nulled := 0
-	if n.Versions != nil {
-		nulled = toolutil.NullNodes(n.Versions.Nodes)
-		for _, v := range n.Versions.Nodes {
-			if v == nil {
-				continue
-			}
-			versions = append(versions, versionToItem(*v))
-			if v.Components != nil {
-				nulled += toolutil.NullNodes(v.Components.Nodes)
-			}
+	nulled := toolutil.HiddenNodes(n.Versions.Nodes)
+	for _, v := range n.Versions.Nodes {
+		if v == nil {
+			continue
 		}
-		newest = firstNode(n.Versions.Nodes)
+		versions = append(versions, versionToItem(*v))
+		nulled += toolutil.HiddenNodes(v.Components.Nodes)
 	}
+	newest := firstNode(n.Versions.Nodes)
 	var latest string
 	detail := ResourceDetail{Versions: versions, entriesNulled: nulled}
 	// The newest version carries the component set shown at detail level,
@@ -572,14 +572,12 @@ func latestReadme(alias *gqlVersionReadmeNodes) *gqlVersionReadme {
 // flattening the semver object and the component connection.
 func versionToItem(v gqlVersion) VersionItem {
 	item := VersionItem{
-		ID:   v.ID,
-		Name: v.Name,
+		ID:         v.ID,
+		Name:       v.Name,
+		Components: convertComponents(v.Components.Nodes),
 	}
 	if v.ReleasedAt != nil {
 		item.ReleasedAt = *v.ReleasedAt
-	}
-	if v.Components != nil {
-		item.Components = convertComponents(v.Components.Nodes)
 	}
 	if v.CreatedAt != nil {
 		item.CreatedAt = *v.CreatedAt
@@ -679,6 +677,11 @@ type ListOutput struct {
 	Resources   []ResourceItem                   `json:"resources"`
 	HiddenItems int                              `json:"hidden_items,omitempty" jsonschema:"Items of this page GitLab answered as null with no error, which it does for an item the credential may not read. They are left out of resources"`
 	Pagination  toolutil.GraphQLPaginationOutput `json:"pagination"`
+
+	// partial is GitLab's account of the resources shown: its own errors beside
+	// them, and with none how many latest versions it answered null, each of
+	// which its resource leaves out. The card names it.
+	partial string
 }
 
 // List retrieves CI/CD Catalog resources via the GitLab GraphQL API, through
@@ -695,6 +698,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		return listWith(ctx, client, queryListResources, input)
 	}
 }
+
+// listOperation is how an error of the listing names it.
+const listOperation = "list_catalog_resources"
 
 // listWith sends one listing document with the variables the input sets.
 func listWith(ctx context.Context, client *gitlabclient.Client, document string, input ListInput) (ListOutput, error) {
@@ -715,23 +721,31 @@ func listWith(ctx context.Context, client *gitlabclient.Client, document string,
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint("list_catalog_resources", err,
+		return ListOutput{}, toolutil.WrapErrWithHint(listOperation, err,
 			"the listing requires GitLab 18.1+, min_access_level 18.8+, group_ids 19.0+ and exclude_verification_level 19.7+; scope must be one of {ALL, NAMESPACES}; sort one of {NAME_ASC, NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, STAR_COUNT_ASC, STAR_COUNT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC}")
 	}
 
 	// GitLab answers a rejected document with HTTP 200 and a top-level errors
 	// array, which client-go does not turn into an error. This connection has
-	// no container to come back missing, so the empty page is the only sign
+	// no container to come back missing, so the null list is the only sign
 	// anything went wrong, and the errors are what the caller needs instead.
-	if len(resp.Data.CiCatalogResources.Nodes) == 0 {
-		if graphQLErr := toolutil.GraphQLTopLevelError("list_catalog_resources", resp.Errors); graphQLErr != nil {
-			return ListOutput{}, graphQLErr
-		}
+	// They are too beside a page with nothing on it.
+	if resp.Data.CiCatalogResources.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList(listOperation, "the catalog's resources", resp.Errors)
+	}
+	graphQLErr := toolutil.GraphQLTopLevelError(listOperation, resp.Errors)
+	if graphQLErr != nil && len(resp.Data.CiCatalogResources.Nodes) == 0 {
+		return ListOutput{}, graphQLErr
 	}
 
 	out := ListOutput{
 		Resources:  make([]ResourceItem, 0, len(resp.Data.CiCatalogResources.Nodes)),
 		Pagination: toolutil.PageInfoToOutput(resp.Data.CiCatalogResources.PageInfo),
+		partial: toolutil.GraphQLNullEntries(listOperation, "the resources' latest versions",
+			toolutil.SumNodes(resp.Data.CiCatalogResources.Nodes, gqlResourceListNode.nulledVersions)),
+	}
+	if graphQLErr != nil {
+		out.partial = graphQLErr.Error()
 	}
 	for _, n := range resp.Data.CiCatalogResources.Nodes {
 		if n == nil {

@@ -2638,6 +2638,84 @@ func TestLongThread_TheRestCannotBeRead_IsAnError(t *testing.T) {
 	}
 }
 
+// nullThreads is an answer whose list of threads is null, with the page and
+// the errors member of [threadsAnswer], and nullConnection one whose notes
+// widget answers the whole connection null. nullNotes is a thread whose list
+// of notes is null.
+const (
+	nullThreads    = "a null list"
+	nullConnection = "a null connection"
+	nullNotes      = `{"id":"gid://gitlab/Discussion/e5","notes":{"pageInfo":{"hasNextPage":false},"nodes":null}}`
+)
+
+// TestList_NullList_IsUnknownRatherThanEmpty verifies that a list of threads
+// GitLab answered null, or the connection that holds it, is not listed as an
+// epic with no threads, nor a list of notes as a thread with none, and that an
+// epic with no notes widget still answers a page with nothing on it.
+func TestList_NullList_IsUnknownRatherThanEmpty(t *testing.T) {
+	list := func(t *testing.T, answers ...threadsAnswer) (ListOutput, error) {
+		t.Helper()
+		return List(t.Context(), threadsInTurn(t, answers...), ListInput{FullPath: testFullPath, IID: 5})
+	}
+	for errs, want := range map[string]string{"": "unknown rather than none", nullReason: "Internal server error"} {
+		for _, nodes := range []string{nullThreads, nullConnection} {
+			t.Run(nodes+", saying "+want, func(t *testing.T) {
+				out, err := list(t, threadsAnswer{nodes: nodes, errs: errs})
+				if err == nil || !strings.HasPrefix(err.Error(), "epicDiscussionList") || !strings.Contains(err.Error(), want) {
+					t.Errorf("List() = %+v, %v, want an error saying %q", out, err, want)
+				}
+			})
+		}
+	}
+	t.Run("the notes of a thread", func(t *testing.T) {
+		out, err := list(t, threadsAnswer{nodes: wholeThread + "," + nullNotes})
+		if err != nil || len(out.Discussions) != 2 {
+			t.Fatalf("List() = %+v, %v, want both threads", out, err)
+		}
+		if card := FormatListMarkdownString(out); !strings.Contains(card, "answered 1 of the threads' notes null") {
+			t.Errorf("the card does not count the null list:\n%s", card)
+		}
+	})
+	t.Run("no notes widget", func(t *testing.T) {
+		client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondGraphQL(w, http.StatusOK, `{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{}]}}}`)
+		}}))
+		if out, err := List(t.Context(), client, ListInput{FullPath: testFullPath, IID: 5}); err != nil || len(out.Discussions) != 0 {
+			t.Errorf("List() = %+v, %v, want an empty page", out, err)
+		}
+	})
+}
+
+// TestGet_NullList_IsUnknownRatherThanAMissingThread verifies that a thread is
+// not reported as one the epic lacks when GitLab answered the threads, or the
+// connection that holds them, null, on the first read and on the one that asks
+// for the rest, and that a thread whose notes are null says so.
+func TestGet_NullList_IsUnknownRatherThanAMissingThread(t *testing.T) {
+	for _, nodes := range []string{nullThreads, nullConnection} {
+		t.Run(nodes, func(t *testing.T) {
+			_, err := Get(t.Context(), threadsAnswering(t, nodes, ""), GetInput{FullPath: testFullPath, IID: 5, DiscussionID: "d9"})
+			if want := "but GitLab answered 1 of the epic's threads null with no error"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Get() error = %v, want one saying %q", err, want)
+			}
+		})
+		t.Run(nodes+" when read again", func(t *testing.T) {
+			_, err := Get(t.Context(), threadsInTurn(t, threadsAnswer{nodes: longThread}, threadsAnswer{nodes: nodes}), GetInput{FullPath: testFullPath, IID: 5, DiscussionID: "c3"})
+			if want := "answered 1 of the epic's threads null with no error when asked for the rest"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Get() error = %v, want one saying %q", err, want)
+			}
+		})
+	}
+	t.Run("the notes of the thread", func(t *testing.T) {
+		out, err := Get(t.Context(), threadsAnswering(t, nullNotes, ""), GetInput{FullPath: testFullPath, IID: 5, DiscussionID: "e5"})
+		if err != nil {
+			t.Fatalf("Get() error = %v", err)
+		}
+		if card := FormatMarkdownString(out); !strings.Contains(card, "answered 1 of the thread's notes null") {
+			t.Errorf("the card does not count the null list:\n%s", card)
+		}
+	})
+}
+
 // threadsAnswering is a client whose epic answers its notes widget with the
 // threads in nodes, and errs, an errors member, beside them.
 func threadsAnswering(t *testing.T, nodes, errs string) *gitlabclient.Client {
@@ -2662,8 +2740,15 @@ func threadsInTurn(t *testing.T, answers ...threadsAnswer) *gitlabclient.Client 
 			read = len(answers)
 		}
 		answer := answers[read-1]
-		testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(`{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{"discussions":{"pageInfo":{"hasNextPage":%t,"endCursor":%q},"nodes":[%s]}}]}}}%s}`,
-			answer.next != "", answer.next, answer.nodes, answer.errs))
+		nodes := "[" + answer.nodes + "]"
+		if answer.nodes == nullThreads {
+			nodes = "null"
+		}
+		connection := fmt.Sprintf(`{"pageInfo":{"hasNextPage":%t,"endCursor":%q},"nodes":%s}`, answer.next != "", answer.next, nodes)
+		if answer.nodes == nullConnection {
+			connection = "null"
+		}
+		testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(`{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{},{"discussions":%s}]}}}%s}`, connection, answer.errs))
 	}}))
 }
 

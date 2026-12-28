@@ -283,7 +283,7 @@ func TestUnconfirmedSettings_AnswersThatDiffer_AreNamedUnlessTheyCanBeTheSame(t 
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := unconfirmedSettings(map[string]any{tt.setting: tt.sent}, map[string]any{tt.setting: tt.answered})
-			if named := len(got) == 1; named != tt.want {
+			if (len(got) == 1) != tt.want {
 				t.Errorf("unconfirmedSettings(%v answered as %v) = %v, want it named: %t", tt.sent, tt.answered, got, tt.want)
 			}
 		})

@@ -152,7 +152,7 @@ type SeverityOverrideInput struct {
 // StateChangeOutput is the finding a state or severity change answered with.
 type StateChangeOutput struct {
 	toolutil.HintableOutput
-	Finding FindingItem `json:"finding"`
+	FindingDetail
 
 	// partial is GitLab's account of a finding it answered in part, as
 	// [ListOutput.partial] is of a page.
@@ -163,8 +163,8 @@ type StateChangeOutput struct {
 // a pointer so that a change GitLab ran and answered without it is told apart
 // from one that answered it.
 type gqlFindingPayload struct {
-	SecurityFinding *gqlFindingNode `json:"securityFinding"`
-	Errors          []string        `json:"errors"`
+	SecurityFinding *gqlFindingDetail `json:"securityFinding"`
+	Errors          []string          `json:"errors"`
 }
 
 // findingVars builds the two variables every mutation that names a finding by
@@ -201,7 +201,9 @@ func changeFinding(ctx context.Context, client *gitlabclient.Client, op operatio
 	if err != nil {
 		return StateChangeOutput{}, err
 	}
-	return StateChangeOutput{Finding: nodeToItem(*payload.SecurityFinding), partial: partial}, nil
+	var out StateChangeOutput
+	out.FindingDetail, out.partial = payload.SecurityFinding.output(op, partial)
+	return out, nil
 }
 
 // changeState sends one of the three changes that take a comment alone.

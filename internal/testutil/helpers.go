@@ -295,13 +295,16 @@ var newGitLabClient = gitlabclient.NewClient
 // is one.
 var newOAuthGitLabClient = gitlabclient.NewOAuthClientWithToken
 
+// contentTypeHeader is the header that names what a body is.
+const contentTypeHeader = "Content-Type"
+
 // RespondJSON writes a JSON response with the given HTTP status and raw body.
 // It sets Content-Type to "application/json". body is written verbatim —
 // callers are responsible for producing valid JSON. Write errors are
 // intentionally ignored because the only writer in tests is an
 // [httptest.ResponseRecorder], which never fails.
 func RespondJSON(w http.ResponseWriter, status int, body string) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, jsonContentType)
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(body))
 }
@@ -311,7 +314,7 @@ func RespondJSON(w http.ResponseWriter, status int, body string) {
 // handler returns: the read of the answer fails, and the status is all a
 // client learns.
 func RespondCutShort(w http.ResponseWriter, status int) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, jsonContentType)
 	w.Header().Set("Content-Length", "200")
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(`{"id":`))
@@ -334,7 +337,7 @@ type PaginationHeaders struct {
 // omitted, matching GitLab's behavior on pages without a next/previous
 // pointer.
 func RespondJSONWithPagination(w http.ResponseWriter, status int, body string, p PaginationHeaders) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, jsonContentType)
 	if p.Page != "" {
 		w.Header().Set("X-Page", p.Page)
 	}

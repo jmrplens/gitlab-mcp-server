@@ -48,6 +48,7 @@ func TestSetProjectFrameworks_SendsTheSetAndPublishesTheOneAfter(t *testing.T) {
 		{"one kept", SetProjectFrameworksInput{FrameworkIDs: []int64{9}}, `{"nodes":[` + framework7 + `,` + framework9 + `]}`, []any{gid9}, []FrameworkRef{soc, iso}, []string{"still carries framework 7"}},
 		{"one hidden", SetProjectFrameworksInput{FrameworkIDs: []int64{7, 9}}, `{"nodes":[` + framework7 + `,null]}`, []any{gid7, gid9}, []FrameworkRef{soc}, []string{"the set after the write is unknown"}},
 		{"all hidden", SetProjectFrameworksInput{FrameworkIDs: []int64{7}}, `null`, []any{gid7}, []FrameworkRef{}, []string{"the set after the write is unknown"}},
+		{"the list null", SetProjectFrameworksInput{ClearFrameworks: true}, `{"nodes":null}`, []any{}, []FrameworkRef{}, []string{"the set after the write is unknown"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -95,6 +96,7 @@ func TestSetProjectFrameworks_StoppedPartWay_NamesWhatTheProjectCarries(t *testi
 		{"several carried", `{"id":"gid://gitlab/Project/42","complianceFrameworks":{"nodes":[` + framework7 + `,` + framework9 + `]}}`, "The project carries these frameworks after this call: 7, 9"},
 		{"none added", `{"id":"gid://gitlab/Project/42","complianceFrameworks":{"nodes":[]}}`, "The project carries no framework after this call"},
 		{"a framework hidden", `{"id":"gid://gitlab/Project/42","complianceFrameworks":{"nodes":[` + framework7 + `,null]}}`, ""},
+		{"the list null", `{"id":"gid://gitlab/Project/42","complianceFrameworks":{"nodes":null}}`, ""},
 		{"project hidden", `null`, ""},
 	}
 	for _, tt := range tests {
@@ -132,6 +134,10 @@ func TestSetProjectFrameworks_AsksOnlyWhenSomethingIsLost(t *testing.T) {
 		{"read refused", SetProjectFrameworksInput{FrameworkIDs: []int64{7}}, reply{body: `{}`, status: http.StatusForbidden}, unknown},
 		{"project not answered", SetProjectFrameworksInput{FrameworkIDs: []int64{7}}, reply{body: carriersJSON("")}, unknown},
 		{"a framework hidden", SetProjectFrameworksInput{FrameworkIDs: []int64{7}}, reply{body: carriersJSON(carrier("42", "null"))}, unknown},
+		{"the list null", SetProjectFrameworksInput{FrameworkIDs: []int64{7}}, reply{body: carriersJSON(`{"id":"gid://gitlab/Project/42","complianceFrameworks":{"nodes":null}}`)}, unknown},
+		{"the list missing", SetProjectFrameworksInput{ClearFrameworks: true}, reply{body: carriersJSON(`{"id":"gid://gitlab/Project/42","complianceFrameworks":{}}`)}, unknown},
+		{"the projects null", SetProjectFrameworksInput{FrameworkIDs: []int64{7}}, reply{body: `{"data":{"projects":{"nodes":null}}}`}, unknown},
+		{"an error beside the list", SetProjectFrameworksInput{FrameworkIDs: []int64{7}}, reply{body: `{"data":{"projects":{"nodes":[` + carrier("42", framework7) + `]}},"errors":[{"message":"a field failed"}]}`}, unknown},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

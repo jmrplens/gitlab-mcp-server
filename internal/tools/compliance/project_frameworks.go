@@ -118,19 +118,21 @@ type gqlProjectWithFrameworks struct {
 }
 
 // frameworkRefs converts the frameworks of a project. It reports false when
-// GitLab answered any of them null, since a set with a hole in it cannot be
-// compared with another.
+// GitLab answered the list or any entry of it null, since a set with a hole in
+// it cannot be compared with another.
 func frameworkRefs(carried *nodes[gqlFrameworkRef]) ([]FrameworkRef, bool) {
 	if carried == nil {
 		return []FrameworkRef{}, false
 	}
-	refs, nulled := toolutil.NodesAnswered(carried.Nodes, gqlFrameworkRef.output)
-	return refs, nulled == 0
+	refs, _ := toolutil.NodesAnswered(carried.Nodes, gqlFrameworkRef.output)
+	return refs, carried.hidden() == 0
 }
 
 // carriedFrameworks reads the frameworks of the named projects, keyed by the
 // project's ID. A project GitLab does not answer, or whose frameworks it does
-// not show whole, has no entry.
+// not show whole, has no entry. An answer with an error beside it is an error
+// here: what such an answer leaves out cannot be told, and both callers do the
+// safe thing with a read that failed.
 func carriedFrameworks(ctx context.Context, client *gitlabclient.Client, op string, projects []int64) (map[int64][]FrameworkRef, error) {
 	carried := map[int64][]FrameworkRef{}
 	for ids := range slices.Chunk(projects, toolutil.GraphQLMaxFirst) {
@@ -139,7 +141,7 @@ func carriedFrameworks(ctx context.Context, client *gitlabclient.Client, op stri
 		if err != nil {
 			return nil, err
 		}
-		if data.Projects == nil {
+		if data.Projects == nil || data.Projects.Nodes == nil || len(said) > 0 {
 			return nil, withheld(op, "the projects", hintCarriers, said)
 		}
 		for _, project := range data.Projects.Nodes {

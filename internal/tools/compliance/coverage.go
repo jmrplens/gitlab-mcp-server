@@ -156,8 +156,8 @@ func firstPage[N, I any](answered *gqlFirstPage[N], convert func(N) I) (items []
 	if answered == nil {
 		return []I{}, false, 1
 	}
-	items, nulled = toolutil.NodesAnswered(answered.Nodes, convert)
-	return items, answered.PageInfo.HasNextPage, nulled
+	items, _ = toolutil.NodesAnswered(answered.Nodes, convert)
+	return items, answered.PageInfo.HasNextPage, toolutil.HiddenNodes(answered.Nodes)
 }
 
 // GetCoverage returns the compliance overview of a group: how many of its
@@ -185,6 +185,9 @@ func GetCoverage(ctx context.Context, client *gitlabclient.Client, input GetCove
 	out.Frameworks, out.MoreFrameworks, hidden[2] = firstPage(data.Group.Frameworks, gqlFrameworkCoverage.output)
 	out.NeedingAttention, out.MoreNeedingAttention, hidden[3] = firstPage(data.Group.NeedingAttention, gqlFrameworkAttention.output)
 	nulled := 0
+	if attention := data.Group.NeedingAttention; attention != nil {
+		nulled = toolutil.SumNodes(attention.Nodes, func(f gqlFrameworkAttention) int { return toolutil.HiddenNodes(f.WithoutControls) })
+	}
 	for _, count := range hidden {
 		nulled += count
 	}

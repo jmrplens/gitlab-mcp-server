@@ -109,9 +109,7 @@ func TestCreateExternalIssue_FromAFinding_AnswersTheLink(t *testing.T) {
 // refuses what GitLab would answer with a sentence naming no parameter, before
 // any request.
 func TestLinks_WhatTheyCannotSend_IsRefusedByName(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		t.Error("a request was sent")
-	}))
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	inProject := map[string]func(CreateIssueInput) error{
 		"security_finding_issue_create": func(input CreateIssueInput) error {
 			_, err := CreateIssue(t.Context(), client, input)

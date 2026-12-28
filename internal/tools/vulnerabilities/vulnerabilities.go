@@ -417,8 +417,10 @@ func nodeToItem(n gqlVulnerabilityNode) BaseItem {
 		HasMR:                   n.MergeRequest != nil,
 		IssueLinks:              n.IssueLinks.Output(),
 	}
-	// A link GitLab answered null is one it may not show, and still a link.
-	item.HasIssues = len(item.IssueLinks) > 0 || n.IssueLinks.Nulled() > 0
+	// A link GitLab answered null is one it may not show, and still a link. A
+	// list that is null itself names none, and is told apart from an empty one
+	// by the account of what GitLab left out.
+	item.HasIssues = n.IssueLinks != nil && len(n.IssueLinks.Nodes) > 0
 	if n.PrimaryIdentifier != nil {
 		item.PrimaryID = identifierToItem(n.PrimaryIdentifier)
 	}
@@ -601,21 +603,23 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		}
 		return ListOutput{}, fmt.Errorf("list_vulnerabilities: project %q not found", input.ProjectPath)
 	}
-	return listPage("list_vulnerabilities", "the project's vulnerabilities", resp.Data.Project.Vulnerabilities, resp.Errors)
+	return listPage("list_vulnerabilities", "the project's vulnerabilities", input.Include, resp.Data.Project.Vulnerabilities, resp.Errors)
 }
 
 // listPage reads one page of vulnerabilities out of the connection GitLab
-// answered with and the errors beside it.
-func listPage(op, subject string, connection *gqlVulnerabilitiesConnection, responseErrors []toolutil.GraphQLError) (ListOutput, error) {
+// answered with and the errors beside it. include is what the call asked for
+// besides the usual fields.
+func listPage(op, subject string, include []string, connection *gqlVulnerabilitiesConnection, responseErrors []toolutil.GraphQLError) (ListOutput, error) {
 	// The connection is nullable, and GitLab nulls it when its resolver raised
 	// or timed out, with the reason in errors[] under its path. Read as a
 	// value it decoded as an empty page, which reported a failed query, or a
-	// filter GitLab refused, as nothing to triage (issue 1298).
-	if connection == nil {
+	// filter GitLab refused, as nothing to triage (issue 1298). A connection
+	// whose list is null says as little.
+	if connection == nil || connection.Nodes == nil {
 		if graphQLErr := filterRefusal(op, responseErrors); graphQLErr != nil {
 			return ListOutput{}, graphQLErr
 		}
-		return ListOutput{}, fmt.Errorf("%s: GitLab answered %s as null with no error, so they are unknown rather than none", op, subject)
+		return ListOutput{}, toolutil.GraphQLNullList(op, subject, nil)
 	}
 
 	// GitLab nulls a node or a field it could not resolve where it sits and
@@ -626,7 +630,8 @@ func listPage(op, subject string, connection *gqlVulnerabilitiesConnection, resp
 	if err != nil {
 		return ListOutput{}, err
 	}
-	partial = toolutil.GraphQLNestedNulls(op, responseErrors, partial, nestedEntries, toolutil.SumNodes(connection.Nodes, gqlListedNode.nulled))
+	partial = toolutil.GraphQLNestedNulls(op, responseErrors, partial, nestedEntries,
+		toolutil.SumNodes(connection.Nodes, func(n gqlListedNode) int { return n.nulled(include) }))
 
 	return ListOutput{
 		Vulnerabilities: items,
@@ -692,6 +697,6 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 
 	return GetOutput{
 		Vulnerability: readToItem(resp.Data.Vulnerability),
-		partial:       partialAccount("get_vulnerability", resp.Errors, nestedEntries, resp.Data.Vulnerability.nulled()),
+		partial:       partialAccount("get_vulnerability", resp.Errors, nestedEntries, resp.Data.Vulnerability.nulled(input.Include)),
 	}, nil
 }

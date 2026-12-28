@@ -68,10 +68,10 @@ const (
 	// cross-process locking is needed.
 	shardPattern = "requests-*.jsonl"
 
-	// jsonContentType is what a request declares when its body carries field
-	// names worth recording. It is matched as a substring of a lowercased
-	// header, since client-go sends "application/json" and a charset
-	// parameter is allowed after it.
+	// jsonContentType is what an answer of the mocks declares, and a request
+	// whose body carries field names worth recording. In a request it is
+	// matched as a substring of a lowercased header, since client-go sends
+	// "application/json" and a charset parameter is allowed after it.
 	jsonContentType = "application/json"
 
 	// multipartFormType is what an upload declares, matched as the prefix of

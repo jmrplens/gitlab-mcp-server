@@ -110,7 +110,7 @@ func DefinitionList(ctx context.Context, client *gitlabclient.Client, input Defi
 		return DefinitionListOutput{}, toolutil.WrapErr(opDefinitionList, err)
 	}
 	page := resp.Data.Definitions
-	if page == nil {
+	if page == nil || page.Nodes == nil {
 		if refused := toolutil.GraphQLTopLevelError(opDefinitionList, resp.Errors); refused != nil {
 			return DefinitionListOutput{}, refused
 		}

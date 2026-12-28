@@ -92,8 +92,14 @@ func TestListTemplates_One_NotReadable_IsAnError(t *testing.T) {
 func createdFromTemplate(requirements string) reply {
 	return reply{
 		field: "createComplianceFrameworkFromTemplate(",
-		body:  `{"data":{"payload":{"object":{` + frameworkJSON + `,"complianceRequirements":{"nodes":[` + requirements + `]}},"errors":[]}}}`,
+		body:  createdWith(`{"nodes":[` + requirements + `]}`),
 	}
+}
+
+// createdWith is the answer of the create with the whole connection of the
+// requirements as given.
+func createdWith(connection string) string {
+	return `{"data":{"payload":{"object":{` + frameworkJSON + `,"complianceRequirements":` + connection + `},"errors":[]}}}`
 }
 
 // reviewJSON is the template's second requirement as GitLab creates it.
@@ -158,6 +164,45 @@ func TestCreateFrameworkFromTemplate_LeftOut_IsNamed(t *testing.T) {
 				t.Fatalf("CreateFrameworkFromTemplate() error = %v", err)
 			}
 			wantWarnings(t, out.Warnings, tt.want...)
+		})
+	}
+}
+
+// TestCreateFrameworkFromTemplate_NotShown_IsNotCalledMissing verifies that a
+// requirement or a control the answer does not show, because GitLab answered
+// the list or an entry of it null, is said to be unknown and never to be one
+// GitLab did not create.
+func TestCreateFrameworkFromTemplate_NotShown_IsNotCalledMissing(t *testing.T) {
+	const scanning, review, control = `whether GitLab created the requirement "Scanning"`, `whether GitLab created the requirement "Review"`, `whether GitLab created the control "scanner_sast_running" of the requirement "Scanning"`
+	scanningWith := func(controls string) string {
+		return `{"nodes":[{"id":"gid://gitlab/ComplianceManagement::ComplianceFramework::ComplianceRequirement/11","name":"Scanning","complianceRequirementsControls":` + controls + `},` + reviewJSON + `]}`
+	}
+	tests := []struct {
+		name       string
+		connection string
+		want       []string
+	}{
+		{"the requirements null", `null`, []string{scanning, review}},
+		{"their list null", `{"nodes":null}`, []string{scanning, review}},
+		{"one requirement null", `{"nodes":[` + requirementJSON + `,null]}`, []string{review}},
+		{"the controls null", scanningWith(`null`), []string{control}},
+		{"their list null in a requirement", scanningWith(`{"nodes":null}`), []string{control}},
+		{"one control null", scanningWith(`{"nodes":[null]}`), []string{control}},
+		{"a null beside all of them", `{"nodes":[` + requirementJSON + `,` + reviewJSON + `,null]}`, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, _ := serve(t, reply{field: "createComplianceFrameworkFromTemplate(", body: createdWith(tt.connection)}, oneTemplate())
+			out, err := CreateFrameworkFromTemplate(t.Context(), client, CreateFromTemplateInput{NamespacePath: "g", TemplateID: "soc2"})
+			if err != nil {
+				t.Fatalf("CreateFrameworkFromTemplate() error = %v", err)
+			}
+			wantWarnings(t, out.Warnings, tt.want...)
+			for _, warning := range out.Warnings {
+				if strings.Contains(warning, "did not create") || !strings.Contains(warning, "compliance.framework_get") {
+					t.Errorf("warning = %q, want it to say the answer is unknown and where to look", warning)
+				}
+			}
 		})
 	}
 }

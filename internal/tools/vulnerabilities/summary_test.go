@@ -446,6 +446,37 @@ func TestPipelineSecuritySummary_NullScans_AreLeftOut(t *testing.T) {
 	}
 }
 
+// TestPipelineSecuritySummary_NullLists_AreCounted verifies that a list of
+// scans or of scanned resources GitLab answered null, or the connection that
+// holds it, is told on the card as one it left out, and that an empty one is
+// not.
+func TestPipelineSecuritySummary_NullLists_AreCounted(t *testing.T) {
+	const (
+		empty    = `{"nodes": []}`
+		nullList = `{"nodes": null}`
+	)
+	for _, tt := range []struct{ name, scans, resources, want string }{
+		{"the scans", nullList, empty, "answered 1 of the report's scans and scanned resources null"},
+		{"the scanned resources", empty, nullList, "answered 1 of the report's scans and scanned resources null"},
+		{"both", nullList, nullList, "answered 2 of the report's scans and scanned resources null"},
+		{"the connection of the scanned resources", empty, `null`, "answered 1 of the report's scans and scanned resources null"},
+		{"neither", empty, empty, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := PipelineSecuritySummary(t.Context(), answering(t, http.StatusOK, `{"data": {"project": {"pipeline": {"securityReportSummary": {
+				"dast": {"vulnerabilitiesCount": 2, "scans": `+tt.scans+`, "scannedResources": `+tt.resources+`}
+			}}}}}`), PipelineSecuritySummaryInput{ProjectPath: "g/p", PipelineIID: "7"})
+			if err != nil {
+				t.Fatalf("PipelineSecuritySummary() error = %v", err)
+			}
+			card := FormatPipelineSecuritySummaryMarkdown(out)
+			if named := strings.Contains(card, "null with no error"); named != (tt.want != "") || !strings.Contains(card, tt.want) {
+				t.Errorf("card = %s\nwant it to say %q", card, tt.want)
+			}
+		})
+	}
+}
+
 // TestSeverityCounts_Capped_SayWhichCountsStopped counts with and without
 // capped at every scope. GitLab stops each severity at 1001 and says nothing
 // of it, so the count that stopped, and the total it is part of, have to be

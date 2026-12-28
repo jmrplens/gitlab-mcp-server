@@ -48,6 +48,31 @@ type nodes[N any] struct {
 	Nodes []*N `json:"nodes"`
 }
 
+// hidden counts what GitLab does not show of the connection: each entry it
+// answered null, and one for a list, or a connection, that is null itself.
+// Neither of those says that there is nothing, which GitLab answers as an
+// empty list.
+func (c *nodes[N]) hidden() int {
+	if c == nil {
+		return 1
+	}
+	return toolutil.HiddenNodes(c.Nodes)
+}
+
+// find returns the first entry that matches, or nil when none of the ones
+// GitLab shows does.
+func (c *nodes[N]) find(matches func(*N) bool) *N {
+	if c == nil {
+		return nil
+	}
+	for _, node := range c.Nodes {
+		if node != nil && matches(node) {
+			return node
+		}
+	}
+	return nil
+}
+
 // payload is what every mutation of this package that returns an object
 // answers, its fields renamed by the document so one type reads them all.
 type payload[O any] struct {

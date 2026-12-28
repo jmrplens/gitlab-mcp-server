@@ -207,9 +207,10 @@ func ListStatuses(ctx context.Context, client *gitlabclient.Client, input ListSt
 	}
 	vars := reportVars(path, filters)
 	setText(vars, "orderBy", input.OrderBy)
-	got, err := readReport(ctx, client,
-		report{op: opStatusList, what: "the compliance statuses", hint: hintGroup, needs: needsGroupStatus},
-		queryListStatuses, input.GraphQLCursorPaginationInput, vars, gqlRequirementStatus.output, flagNotApplicable)
+	got, err := readReport(ctx, client, report{
+		op: opStatusList, document: queryListStatuses, vars: vars, newer: []string{flagNotApplicable},
+		what: whatStatuses, hint: hintGroup, needs: needsGroupStatus,
+	}, input.GraphQLCursorPaginationInput, gqlRequirementStatus.output)
 	if err != nil {
 		return ListStatusesOutput{}, err
 	}
@@ -232,9 +233,10 @@ func ListProjectStatuses(ctx context.Context, client *gitlabclient.Client, input
 	}
 	vars := reportVars(path, filters)
 	setText(vars, "orderBy", input.OrderBy)
-	got, err := readReport(ctx, client,
-		report{op: opStatusListProject, what: "the compliance statuses", hint: hintProject, needs: needsProjectStatus},
-		queryListProjectStatuses, input.GraphQLCursorPaginationInput, vars, gqlRequirementStatus.output, flagNotApplicable)
+	got, err := readReport(ctx, client, report{
+		op: opStatusListProject, document: queryListProjectStatuses, vars: vars, newer: []string{flagNotApplicable},
+		what: whatStatuses, hint: hintProject, needs: needsProjectStatus,
+	}, input.GraphQLCursorPaginationInput, gqlRequirementStatus.output)
 	if err != nil {
 		return ListStatusesOutput{}, err
 	}
@@ -252,9 +254,10 @@ func ListControlStatuses(ctx context.Context, client *gitlabclient.Client, input
 	if invalid := setIDs(filters, idFilter{"requirement_id", "complianceRequirementId", gidRequirement, input.RequirementID}); invalid != nil {
 		return ListControlStatusesOutput{}, invalid
 	}
-	got, err := readReport(ctx, client,
-		report{op: opControlStatusList, what: "the compliance statuses", hint: hintProject, needs: needsProjectStatus},
-		queryListControlStatuses, input.GraphQLCursorPaginationInput, reportVars(path, filters), gqlControlStatus.output)
+	got, err := readReport(ctx, client, report{
+		op: opControlStatusList, document: queryListControlStatuses, vars: reportVars(path, filters),
+		what: whatStatuses, hint: hintProject, needs: needsProjectStatus,
+	}, input.GraphQLCursorPaginationInput, gqlControlStatus.output)
 	if err != nil {
 		return ListControlStatusesOutput{}, err
 	}

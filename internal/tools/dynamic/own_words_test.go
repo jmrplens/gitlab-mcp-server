@@ -22,8 +22,9 @@ import (
 )
 
 // TestSpellsOwnWord_Spellings verifies that a query says an own word as the
-// table writes it, in each regular plural, in the possessive, and with one
-// letter wrong when the word is long enough, and in no other way.
+// table writes it, in each regular plural, in the possessive, with one letter
+// of either wrong when the word is long enough, with the punctuation of a
+// sentence around it, and in no other way.
 func TestSpellsOwnWord_Spellings(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -36,6 +37,19 @@ func TestSpellsOwnWord_Spellings(t *testing.T) {
 		{name: "plural in ies", raw: "vulnerabilities", word: "vulnerability", want: true},
 		{name: "possessive", raw: "finding's", word: "finding", want: true},
 		{name: "one letter wrong", raw: "findng", word: "finding", want: true},
+		{name: "one letter wrong in the plural", raw: "findngs", word: "finding", want: true},
+		{name: "one letter wrong in the plural in ies", raw: "vulnerabilties", word: "vulnerability", want: true},
+		{name: "one letter wrong in the plural of a short word", raw: "tapes", word: "type", want: false},
+		{name: "two letters wrong in the plural", raw: "findgs", word: "finding", want: false},
+		{name: "a question mark after it", raw: "finding?", word: "finding", want: true},
+		{name: "a question mark after the plural", raw: "findings?", word: "finding", want: true},
+		{name: "a comma after the possessive", raw: "finding's,", word: "finding", want: true},
+		{name: "a typographic apostrophe", raw: "finding\u2019s", word: "finding", want: true},
+		{name: "possessive of a short word", raw: "kind's", word: "kind", want: true},
+		{name: "possessive of a short word, typographic", raw: "kind\u2019s", word: "kind", want: true},
+		{name: "in quotes", raw: `"finding"`, word: "finding", want: true},
+		{name: "in parentheses", raw: "(soc2)", word: "soc2", want: true},
+		{name: "punctuation alone", raw: "?", word: "s3", want: false},
 		{name: "two letters wrong", raw: "findg", word: "finding", want: false},
 		{name: "one letter wrong at the least length", raw: "leakd", word: "leaked", want: true},
 		{name: "one letter wrong in a short word", raw: "tape", word: "type", want: false},
@@ -75,6 +89,8 @@ func TestSearch_OwnWords_AskedBeforeScoring(t *testing.T) {
 	}{
 		{name: "none of its words", query: "dismiss", id: "security_finding.state_dismiss", want: false},
 		{name: "one of its words", query: "dismiss finding", id: "security_finding.state_dismiss", want: true},
+		{name: "one of its words at the end of a question", query: "how do I dismiss findings?", id: "security_finding.state_dismiss", want: true},
+		{name: "one of its words in the plural and misspelled", query: "dismiss findngs", id: "security_finding.state_dismiss", want: true},
 		{name: "part of an entry of several words", query: "external issue", id: "security_finding.external_issue_create", want: false},
 		{name: "every word of an entry in another order", query: "create external issues", id: "security_finding.external_issue_create", want: true},
 		{name: "a name said alone", query: "dismiss the states", id: "security_finding.state_dismiss", want: true},
@@ -90,6 +106,33 @@ func TestSearch_OwnWords_AskedBeforeScoring(t *testing.T) {
 			got := slices.ContainsFunc(output.Results, func(result SearchResult) bool { return result.ID == tt.id })
 			if got != tt.want {
 				t.Errorf("Search(%q) finds %s: %t, want %t: %+v", tt.query, tt.id, got, tt.want, output.Results)
+			}
+		})
+	}
+}
+
+// TestSearch_OwnWords_WrittenAsAPersonWrites verifies that a query of the full
+// catalog whose own word ends a question, or is misspelled in the plural, still
+// finds the action the word is of among the default results.
+func TestSearch_OwnWords_WrittenAsAPersonWrites(t *testing.T) {
+	registry := NewRegistryFromCatalog(mustCachedCatalog(t, true))
+	for query, id := range map[string]string{
+		"get security finding":             "security_finding.get",
+		"get security findings":            "security_finding.get",
+		"get security findngs":             "security_finding.get",
+		"get a security finding?":          "security_finding.get",
+		"dismiss security findings?":       "security_finding.state_dismiss",
+		"list compliance violations?":      "compliance.violation_list",
+		"list the compliance framworks":    "compliance.framework_list",
+		"list audit streaming destnations": "audit_event.stream_list_group",
+	} {
+		t.Run(query, func(t *testing.T) {
+			_, output, err := registry.Search(t.Context(), nil, SearchInput{Query: query})
+			if err != nil {
+				t.Fatalf("Search() error = %v", err)
+			}
+			if !slices.ContainsFunc(output.Results, func(result SearchResult) bool { return result.ID == id }) {
+				t.Errorf("Search() does not find %s: %+v", id, output.Results)
 			}
 		})
 	}
