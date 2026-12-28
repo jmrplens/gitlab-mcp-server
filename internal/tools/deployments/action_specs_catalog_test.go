@@ -14,6 +14,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/deployments"
 )
 
@@ -37,6 +38,36 @@ func catalogActionIDs(t *testing.T) map[string]struct{} {
 		t.Fatal("the catalog holds no actions, so nothing below would be judged")
 	}
 	return ids
+}
+
+// TestDeploymentActions_AtEachTier_ApprovalStartsAtPremium builds the catalog
+// at each tier and asserts which deployment actions it holds. Only the
+// approval is paid: GitLab mounts its route from its Enterprise Edition alone,
+// with the premium tier (ee/lib/ee/api/deployments.rb at v19.7.0-ee), so a
+// Free session offered it was answered 404 by a Community Edition instance.
+func TestDeploymentActions_AtEachTier_ApprovalStartsAtPremium(t *testing.T) {
+	client := testutil.NewTestClient(t, http.NotFoundHandler())
+	for _, tc := range []struct {
+		tier     edition.Tier
+		approval bool
+	}{
+		{edition.Free, false},
+		{edition.Premium, true},
+		{edition.Ultimate, true},
+	} {
+		t.Run(tc.tier.String(), func(t *testing.T) {
+			catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tc.tier})
+			if err != nil {
+				t.Fatalf("BuildActionCatalog: %v", err)
+			}
+			for _, spec := range deployments.ActionSpecs(client) {
+				want := tc.approval || spec.Name != "deployment_approve_or_reject"
+				if _, got := catalog.Action(actioncatalog.ActionID("environment." + spec.Name)); got != want {
+					t.Errorf("the %s catalog holds %s = %t, want %t", tc.tier, spec.Name, got, want)
+				}
+			}
+		})
+	}
 }
 
 // TestDeploymentActionIDs_EveryPublishedID_NamesACatalogAction asserts that
