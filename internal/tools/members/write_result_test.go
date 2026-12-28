@@ -8,9 +8,11 @@
 package members
 
 import (
+	"cmp"
 	"encoding/json"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -147,10 +149,20 @@ func TestMemberWrites_AnsweredWithTheMember_CarryItAndTheStatus(t *testing.T) {
 // some of them.
 func TestMemberWrites_NotRunInFull_AreErrors(t *testing.T) {
 	cases := []struct {
-		name string
-		body string
-		want []string
+		name   string
+		status int
+		body   string
+		want   []string
+		absent string
 	}{
+		{
+			name:   "the whole call refused",
+			body:   `{"message":"There are not enough available seats.","reason":"seat_limit_exceeded_error","status":"error"}`,
+			want:   []string{"memberAdd: ", "added nobody: There are not enough available seats"},
+			absent: "may have been added",
+		},
+		{name: "queued without a user", status: http.StatusAccepted, body: `{}`, want: []string{"memberAdd: ", "without the member", "project.members"}},
+		{name: "queued and null", status: http.StatusAccepted, body: `null`, want: []string{"without the member"}},
 		{
 			name: "a user refused",
 			body: `{"message":"bruno: Access level is not included in the list","status":"error"}`,
@@ -166,9 +178,12 @@ func TestMemberWrites_NotRunInFull_AreErrors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, result, err := writeCall(t, "gitlab_project_member_add", map[string]any{"username": "alice,bruno"}, http.StatusCreated, tc.body)
+			_, result, err := writeCall(t, "gitlab_project_member_add", map[string]any{"username": "alice,bruno"}, cmp.Or(tc.status, http.StatusCreated), tc.body)
 			if err == nil {
 				t.Fatalf("result = %+v, want an error", result)
+			}
+			if tc.absent != "" && strings.Contains(err.Error(), tc.absent) {
+				t.Errorf("error = %q, want it not to hold %q", err, tc.absent)
 			}
 			for _, want := range tc.want {
 				if !strings.Contains(err.Error(), want) {
@@ -228,7 +243,7 @@ func TestFormatWriteMarkdown_EachAnswer_SaysWhatHappened(t *testing.T) {
 	}
 
 	got := FormatWriteMarkdown(pending)
-	for _, want := range []string{"Waiting for Administrator Approval", "| alice | " + queuedMessage + " |", "| b&#124;ob | ", "Role Promotions", actionMembersList} {
+	for _, want := range []string{"Waiting for Administrator Approval", "| alice | " + queuedMessage + " |", "| b&#124;ob | ", "Nothing has changed yet for these users", "skipped an unknown username", "Role Promotions", actionMembersList} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(got, want) {
 				t.Errorf("pending card = %q, want it to hold %q", got, want)
@@ -245,6 +260,9 @@ func TestFormatWriteMarkdown_EachAnswer_SaysWhatHappened(t *testing.T) {
 	got = FormatWriteMarkdown(added)
 	if !strings.Contains(got, "Members Added") || !strings.Contains(got, actionMembersList) || strings.Contains(got, "Role Promotions") {
 		t.Errorf("added card = %q, want the members added and the action that lists them", got)
+	}
+	if !strings.Contains(got, "It skips an unknown username without saying so") {
+		t.Errorf("added card = %q, want it to say an unknown username is skipped", got)
 	}
 	if strings.Contains(got, "ID") {
 		t.Errorf("added card = %q, want no member ID", got)
@@ -273,4 +291,24 @@ func mustJSON(t *testing.T, value any) string {
 		t.Fatalf("marshal %v: %v", value, err)
 	}
 	return string(data)
+}
+
+// TestWriteAnswer_QueuedUsers_AreUltimate verifies that the users waiting for
+// an administrator are published to an Ultimate session alone, which is where
+// GitLab offers the approval of role promotions.
+func TestWriteAnswer_QueuedUsers_AreUltimate(t *testing.T) {
+	field, found := reflect.TypeFor[WriteAnswer]().FieldByName("QueuedUsers")
+	if !found || field.Tag.Get("tier") != "ultimate" {
+		t.Errorf("queued_users tier = %q, want ultimate", field.Tag.Get("tier"))
+	}
+}
+
+// TestAddInput_Username_SaysWhatSeveralDo verifies that the username text says
+// what a call with several does to the members it finds, since the levels,
+// dates and roles it leaves out are cleared rather than kept.
+func TestAddInput_Username_SaysWhatSeveralDo(t *testing.T) {
+	field, _ := reflect.TypeFor[AddInput]().FieldByName("Username")
+	if text := field.Tag.Get("jsonschema"); !strings.Contains(text, "overwrites the access level, expiry and custom role of any who already belong") {
+		t.Errorf("username = %q, want it to say what is overwritten", text)
+	}
 }

@@ -206,7 +206,7 @@ type GetInput struct {
 type AddInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id"              jsonschema:"Project ID or URL-encoded path,required"`
 	UserID       int64                `json:"user_id,omitempty"       jsonschema:"User ID to add (provide user_id or username)"`
-	Username     string               `json:"username,omitempty"      jsonschema:"Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and changes the access level of any who already belong"`
+	Username     string               `json:"username,omitempty"      jsonschema:"Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and overwrites the access level, expiry and custom role of any who already belong"`
 	AccessLevel  int                  `json:"access_level"            jsonschema:"Access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A project grants no other level,required"`
 	ExpiresAt    string               `json:"expires_at,omitempty"    jsonschema:"Membership expiration date (YYYY-MM-DD)"`
 	MemberRoleID int64                `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID (Ultimate)"`

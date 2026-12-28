@@ -55,6 +55,8 @@ const (
 	// lib/api/entities/member.rb and printed on neither page.
 	docGroupMembersList   = "group_members.md#list-all-group-members"
 	docProjectMembersList = "project_members.md#list-all-members-of-a-project"
+	docGroupMembersAdd    = "group_members.md#add-a-group-member"
+	docProjectMembersAdd  = "project_members.md#add-a-member-to-a-project"
 	// The pages for the structs the review found short by a field each print
 	// that field in their example bodies, except that the runner pages print
 	// job_execution_status and never created_by. The key page left the list
@@ -573,6 +575,27 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	"members.Output.group_saml_identity":      docProjectMembersList,
 	"members.Output.group_scim_identity":      docProjectMembersList,
 	"members.Output.override":                 docProjectMembersList,
+
+	// The answer to adding or editing a member carries the same member, and
+	// beside it what GitLab answers without one: the users an administrator
+	// has to approve first, and the status of a call adding several users. The
+	// server fills the status when GitLab sent the member or a queued user
+	// alone.
+	"groupmembers.WriteOutput.locked":              docGroupMembersList,
+	"groupmembers.WriteOutput.membership_state":    docGroupMembersList,
+	"groupmembers.WriteOutput.two_factor_enabled":  docGroupMembersList,
+	"groupmembers.WriteOutput.group_scim_identity": docGroupMembersList,
+	"groupmembers.WriteOutput.override":            docGroupMembersList,
+	"groupmembers.WriteOutput.status":              docGroupMembersAdd,
+	"groupmembers.WriteOutput.queued_users":        docGroupMembersAdd,
+	"members.WriteOutput.locked":                   docProjectMembersList,
+	"members.WriteOutput.public_email":             docProjectMembersList,
+	"members.WriteOutput.membership_state":         docProjectMembersList,
+	"members.WriteOutput.group_saml_identity":      docProjectMembersList,
+	"members.WriteOutput.group_scim_identity":      docProjectMembersList,
+	"members.WriteOutput.override":                 docProjectMembersList,
+	"members.WriteOutput.status":                   docProjectMembersAdd,
+	"members.WriteOutput.queued_users":             docProjectMembersAdd,
 
 	// runners and labels: one field each (three on a runner)
 	// that the entity sends on every object and the client-go struct does not

@@ -30,7 +30,7 @@ const (
 // one implementation there, so internal/tools/groupmembers publishes this type
 // too.
 type WriteAnswer struct {
-	Status string `json:"status" jsonschema:"success when GitLab made the change. pending_approval when an administrator has to approve it first, and then nothing has changed yet for the users waiting"`
+	Status string `json:"status" jsonschema:"success when GitLab made the change. pending_approval when an administrator has to approve it first, and then nothing has changed yet for the users waiting. Any other user of the same call was added, except an unknown username, which GitLab skips"`
 	// QueuedUsers needs an instance that has administrator approval for role
 	// promotions turned on, which GitLab offers on Ultimate, Self-Managed and
 	// Dedicated.
@@ -72,6 +72,8 @@ func writeOutput(operation string, m *gl.ProjectMember, resp *gl.Response, captu
 // have been added, so the error says to read listAction, which lists the
 // members of the scope.
 func ReadWriteAnswer(operation, listAction string, resp *gl.Response, captured *gitlabclient.ResponseCapture) (WriteAnswer, error) {
+	unexplained := fmt.Errorf("%s: GitLab answered without the member and without saying what it did. Read %s to see whether the change was made before repeating it",
+		operation, listAction)
 	if resp.StatusCode == http.StatusAccepted {
 		var queued struct {
 			Message map[string]string `json:"message"`
@@ -79,39 +81,52 @@ func ReadWriteAnswer(operation, listAction string, resp *gl.Response, captured *
 		if err := captured.Decode(&queued); err != nil {
 			return WriteAnswer{}, toolutil.WrapErr(operation, err)
 		}
+		if len(queued.Message) == 0 {
+			return WriteAnswer{}, unexplained
+		}
 		return WriteAnswer{Status: WriteStatusPending, QueuedUsers: queued.Message}, nil
 	}
 
-	var several struct {
-		Status      string            `json:"status"`
-		Message     string            `json:"message"`
-		QueuedUsers map[string]string `json:"queued_users"`
-	}
+	var several severalUsersAnswer
 	if err := captured.Decode(&several); err != nil {
 		return WriteAnswer{}, toolutil.WrapErr(operation, err)
 	}
 	switch {
 	case several.Status == "error":
-		return WriteAnswer{}, refusedUsersError(operation, listAction, several.Message, several.QueuedUsers)
+		return WriteAnswer{}, refusedUsersError(operation, listAction, several)
 	case several.Status != "success":
-		return WriteAnswer{}, fmt.Errorf("%s: GitLab answered without the member and without saying what it did. Read %s to see whether the change was made before repeating it",
-			operation, listAction)
+		return WriteAnswer{}, unexplained
 	case len(several.QueuedUsers) > 0:
 		return WriteAnswer{Status: WriteStatusPending, QueuedUsers: several.QueuedUsers}, nil
 	}
 	return WriteAnswer{Status: WriteStatusSuccess}, nil
 }
 
+// severalUsersAnswer is what GitLab answers a call that adds several users
+// with. Reason is there only when it refused the whole call before it added
+// anybody: too many users, too few seats or a locked membership
+// (app/services/members/create_service.rb).
+type severalUsersAnswer struct {
+	Status      string            `json:"status"`
+	Message     string            `json:"message"`
+	Reason      string            `json:"reason"`
+	QueuedUsers map[string]string `json:"queued_users"`
+}
+
 // refusedUsersError is the error for a call in which GitLab refused at least
 // one user. It names the ones waiting for an administrator too, since their
 // requests stand.
-func refusedUsersError(operation, listAction, message string, queued map[string]string) error {
+func refusedUsersError(operation, listAction string, answer severalUsersAnswer) error {
+	message, queued := strings.TrimSuffix(toolutil.BoundedGitLabMessage(answer.Message), "."), answer.QueuedUsers
+	if answer.Reason != "" {
+		return fmt.Errorf("%s: GitLab refused the whole call and added nobody: %s", operation, message)
+	}
 	waiting := ""
 	if len(queued) > 0 {
 		waiting = " Waiting for an administrator's approval: " + strings.Join(slices.Sorted(maps.Keys(queued)), ", ") + "."
 	}
 	return fmt.Errorf("%s: GitLab did not add every user: %s. The users it does not name may have been added, so read %s before repeating the call.%s",
-		operation, strings.TrimSuffix(toolutil.BoundedGitLabMessage(message), "."), listAction, waiting)
+		operation, message, listAction, waiting)
 }
 
 // WithWriteAnswerSchema returns the spec of a member write with an output
@@ -146,7 +161,7 @@ func FormatWriteAnswerMarkdown(answer WriteAnswer, listHint string) string {
 	}
 	c := toolutil.NewCard(&b, "Waiting for Administrator Approval")
 	c.Field("Status", answer.Status)
-	c.Note("Nothing has changed yet for these users.")
+	c.Note("Nothing has changed yet for these users. If the call named others, GitLab added the ones it knows and skipped an unknown username without saying so.")
 	t := c.Table("Users", "User", "Message")
 	for _, username := range slices.Sorted(maps.Keys(answer.QueuedUsers)) {
 		t.Row(toolutil.EscapeMdTableCell(username), toolutil.EscapeMdTableCell(answer.QueuedUsers[username]))

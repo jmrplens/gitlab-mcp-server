@@ -192,7 +192,7 @@ type GetInput struct {
 type AddInput struct {
 	GroupID      toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	UserID       int64                `json:"user_id,omitempty" jsonschema:"User ID to add (provide user_id or username)"`
-	Username     string               `json:"username,omitempty" jsonschema:"Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and changes the access level of any who already belong"`
+	Username     string               `json:"username,omitempty" jsonschema:"Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and overwrites the access level, expiry and custom role of any who already belong"`
 	AccessLevel  int                  `json:"access_level" jsonschema:"Access level (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A group grants no other level,required"`
 	ExpiresAt    string               `json:"expires_at,omitempty" jsonschema:"Membership expiration date (YYYY-MM-DD)"`
 	MemberRoleID int64                `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID to assign. Ultimate only. The role's base access level must match access_level"`

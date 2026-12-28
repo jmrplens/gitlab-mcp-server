@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -181,5 +182,24 @@ func TestFormatMemberWriteMarkdown_WithAndWithoutTheMember(t *testing.T) {
 	got := FormatMemberWriteMarkdown(pending)
 	if !strings.Contains(got, "| alice | "+queuedMessage+" |") || !strings.Contains(got, "'"+actionGroupMembers+"'") {
 		t.Errorf("pending card = %q, want alice waiting and %s", got, actionGroupMembers)
+	}
+}
+
+// TestAddMember_ANullAnswer_IsAnError verifies that a body of null, which the
+// SDK decodes into no member at all, is an error rather than a panic.
+func TestAddMember_ANullAnswer_IsAnError(t *testing.T) {
+	_, err := callWrite(t, "gitlab_group_member_add", map[string]any{"user_id": 10}, http.StatusCreated, `null`)
+	if err == nil || !strings.Contains(err.Error(), "without the member") || !strings.Contains(err.Error(), actionGroupMembers) {
+		t.Errorf("error = %v, want it to say GitLab answered without the member and name %s", err, actionGroupMembers)
+	}
+}
+
+// TestAddMemberInput_Username_SaysWhatSeveralDo verifies that the username
+// text says what a call with several does to the members it finds, as the
+// project's does.
+func TestAddMemberInput_Username_SaysWhatSeveralDo(t *testing.T) {
+	field, _ := reflect.TypeFor[AddInput]().FieldByName("Username")
+	if text := field.Tag.Get("jsonschema"); !strings.Contains(text, "overwrites the access level, expiry and custom role of any who already belong") {
+		t.Errorf("username = %q, want it to say what is overwritten", text)
 	}
 }
