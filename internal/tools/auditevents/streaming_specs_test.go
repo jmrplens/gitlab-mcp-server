@@ -105,6 +105,30 @@ func TestStreamSpecs_Usage_SaysWhatTheCallerCannotSee(t *testing.T) {
 	}
 }
 
+// TestStreamFilterSpecs_Usage_SaysWhichReleaseHoldsEventsBack holds each
+// filter action to the release that applies its filter: an older GitLab takes
+// the call and goes on sending every event, which no answer shows.
+func TestStreamFilterSpecs_Usage_SaysWhichReleaseHoldsEventsBack(t *testing.T) {
+	const applied = "GitLab applies this filter from 18.6."
+	want := map[string]string{
+		"stream_event_allow_add_group": applied, "stream_event_allow_add_instance": applied,
+		"stream_event_allow_remove_group": applied, "stream_event_allow_remove_instance": applied,
+		"stream_namespace_filter_create_group": applied, "stream_namespace_filter_create_instance": applied,
+		"stream_namespace_filter_delete_group": applied, "stream_namespace_filter_delete_instance": applied,
+		"stream_event_deny_add_group":       "Needs GitLab 19.1 or later. On 19.1 the call succeeds and no event is held back unless",
+		"stream_event_deny_remove_group":    "Needs GitLab 19.1 or later. On 19.1 the call succeeds and no event is held back unless",
+		"stream_event_deny_add_instance":    "Needs GitLab 19.6 or later.",
+		"stream_event_deny_remove_instance": "Needs GitLab 19.6 or later.",
+	}
+	for name, meta := range streamFilterMeta {
+		t.Run(name, func(t *testing.T) {
+			if sentence, known := want[name]; !known || !strings.Contains(meta.usage, sentence) {
+				t.Errorf("usage lacks %q: %s", sentence, meta.usage)
+			}
+		})
+	}
+}
+
 // TestStreamFilterSpecs_Usage_SaysTheAPIIsAnExperiment holds the usage of
 // every filter action to the note the destinations carry.
 func TestStreamFilterSpecs_Usage_SaysTheAPIIsAnExperiment(t *testing.T) {

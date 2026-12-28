@@ -90,13 +90,18 @@ func streamFilterAddSpec(name string, route toolutil.ActionRoute) toolutil.Actio
 
 // What the usages of both scopes say in the same words.
 const (
-	streamAllowAddUsage         = " GitLab adds none of them when one is not a type it defines, is already on this list or is on the denylist. Returns the whole allowlist. Destructive: an empty allowlist lets every type through, so the first type added stops all the others, and the events held back are never sent later, so confirm with the user first."
-	streamAllowRemoveUsage      = " GitLab removes none of them when one is not on the list. Destructive: the events of those types stop, unless the allowlist is left empty, and then the destination is sent every type again, so confirm with the user first."
-	streamDenyAddUsage          = " GitLab adds none of them when one is not a type it defines or is already on either list. Returns the whole denylist, which no other action shows. Destructive: the events of those types stop at once and are never sent later, which leaves a gap in the trail the receiver keeps, so confirm with the user first."
-	streamDenyRemoveUsage       = " GitLab removes none of them when one is not on the list, and no action reads the list alone: the answer that added a type to it is what shows it. Destructive: the destination is sent the events of those types again, unless its allowlist has other types, so confirm with the user first."
-	streamNamespaceCreateUsage  = " A group brings its subgroups and projects, a project itself alone, and an event that belongs to neither is always sent. A destination takes up to 5. Destructive: the first filter stops the events of every other group and project, which are never sent later, so confirm with the user first."
-	streamNamespaceDeleteUsage  = " Destructive: the events of that group or project stop, unless it was the last filter, and then the destination is sent those of every group and project of its scope again, so confirm with the user first."
-	streamGroupDenylistSince    = " Needs GitLab 19.1 or later."
+	streamAllowAddUsage        = " GitLab adds none of them when one is not a type it defines, is already on this list or is on the denylist. Returns the whole allowlist. Destructive: an empty allowlist lets every type through, so the first type added stops all the others, and the events held back are never sent later, so confirm with the user first." + streamFiltersSince
+	streamAllowRemoveUsage     = " GitLab removes none of them when one is not on the list. Destructive: the events of those types stop, unless the allowlist is left empty, and then the destination is sent every type again, so confirm with the user first." + streamFiltersSince
+	streamDenyAddUsage         = " GitLab adds none of them when one is not a type it defines or is already on either list. Returns the whole denylist, which no other action shows. Destructive: the events of those types stop at once and are never sent later, which leaves a gap in the trail the receiver keeps, so confirm with the user first."
+	streamDenyRemoveUsage      = " GitLab removes none of them when one is not on the list, and no action reads the list alone: the answer that added a type to it is what shows it. Destructive: the destination is sent the events of those types again, unless its allowlist has other types, so confirm with the user first."
+	streamNamespaceCreateUsage = " A group brings its subgroups and projects, a project itself alone, and an event that belongs to neither is always sent. A destination takes up to 5. Destructive: the first filter stops the events of every other group and project, which are never sent later, so confirm with the user first." + streamFiltersSince
+	streamNamespaceDeleteUsage = " Destructive: the events of that group or project stop, unless it was the last filter, and then the destination is sent those of every group and project of its scope again, so confirm with the user first." + streamFiltersSince
+	// streamFiltersSince is the release that applies the allowlist and the
+	// namespace filters. An older one stores them and sends every event.
+	streamFiltersSince = " GitLab applies this filter from 18.6. On an older one the call succeeds and no event is held back, unless 18.4 or 18.5 has the audit_events_fix_streaming_filters feature flag on."
+	// streamGroupDenylistSince says the same of the denylist of a group: 19.1
+	// has the mutations, and its flag is off by default until 19.2.
+	streamGroupDenylistSince    = " Needs GitLab 19.1 or later. On 19.1 the call succeeds and no event is held back unless the audit_event_type_denylist feature flag is on, as it is by default from 19.2."
 	streamInstanceDenylistSince = " Needs GitLab 19.6 or later."
 )
 
