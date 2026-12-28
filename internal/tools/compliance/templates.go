@@ -63,7 +63,7 @@ const hintTemplate = "verify template_id with compliance.framework_template_list
 
 // hintCreateFromTemplate is what a caller can check when GitLab refuses to
 // create the framework.
-const hintCreateFromTemplate = "GitLab refuses a name the group already uses, so give another with name, and a template it does not ship (compliance.framework_template_list lists them). " + roleNote
+const hintCreateFromTemplate = "GitLab refuses a name the group already uses, so give another with name, and a template it does not ship (compliance.framework_template_list lists them). GitLab has them from release 19.1. " + roleNote
 
 // ListTemplatesInput selects one template, or none for every one.
 type ListTemplatesInput struct {

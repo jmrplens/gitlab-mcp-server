@@ -1307,11 +1307,11 @@
 			"overview": {
 				"en": [
 					"A security scan profile bundles a scanning configuration, such as secret detection or dependency scanning, that applies to the projects and groups it is attached to. `security_scan_profile.attach` takes the name of one of GitLab's default profiles, or a persisted profile's numeric ID, and attaches it; `security_scan_profile.detach` takes the persisted profile's ID; `security_scan_profile.list_project_statuses` reports each profile's status on a project.",
-					"Scan profiles need GitLab 18.7 or later, and each default profile has its own minimum release, which an attach refusal names. Every target must belong to a group namespace, all of one root namespace."
+					"Attaching and detaching a profile needs GitLab 18.9 or later and reading the statuses 19.0, and each default profile has its own minimum release, which an attach refusal names. Every target must belong to a group namespace, all of one root namespace."
 				],
 				"es": [
 					"Un perfil de análisis de seguridad agrupa una configuración de análisis, como la detección de secretos o el análisis de dependencias, que se aplica a los proyectos y grupos a los que está asociado. `security_scan_profile.attach` recibe el nombre de uno de los perfiles predeterminados de GitLab, o el ID numérico de un perfil guardado, y lo asocia; `security_scan_profile.detach` recibe el ID del perfil guardado; `security_scan_profile.list_project_statuses` informa del estado de cada perfil en un proyecto.",
-					"Los perfiles de análisis necesitan GitLab 18.7 o posterior, y cada perfil predeterminado tiene su propia versión mínima, que nombra el rechazo de una asociación. Todos los destinos tienen que pertenecer a un espacio de nombres de grupo, y todos al mismo espacio de nombres raíz."
+					"Asociar y desasociar un perfil necesita GitLab 18.9 o posterior y leer los estados la 19.0, y cada perfil predeterminado tiene su propia versión mínima, que nombra el rechazo de una asociación. Todos los destinos tienen que pertenecer a un espacio de nombres de grupo, y todos al mismo espacio de nombres raíz."
 				]
 			},
 			"questions": {
