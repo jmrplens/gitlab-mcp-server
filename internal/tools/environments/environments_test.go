@@ -852,13 +852,19 @@ func TestEnvironmentDelete_MissingProjectID(t *testing.T) {
 
 // TestEnvironmentStop_APIError asserts that GitLab's 403 reaches the caller
 // with the advice this handler reserves for that status: the role a stop needs,
-// and force=true for an environment with deployments still running.
+// and what a protected environment and an on_stop job ask besides. It does not
+// advise force, which skips the on_stop jobs and answers no refusal: GitLab
+// checks the permission before it reads the flag.
 func TestEnvironmentStop_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, msgForbiddenBody)
 	}))
 	_, err := Stop(context.Background(), client, StopInput{ProjectID: "1", EnvironmentID: 1})
-	assertGitLabError(t, err, "environmentStop", "use force=true to stop environments with active deployments")
+	assertGitLabError(t, err, "environmentStop",
+		"requires Developer role, access to deploy to it when the environment is protected, and permission to run its on_stop job when it has one")
+	if strings.Contains(err.Error(), "force") {
+		t.Errorf("error %q advises force for a refusal force does not answer", err)
+	}
 }
 
 // TestEnvironmentStop_MissingProjectID asserts that Stop refuses a call with no

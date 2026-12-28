@@ -78,7 +78,7 @@ type DeleteInput struct {
 type StopInput struct {
 	ProjectID     toolutil.StringOrInt `json:"project_id"          jsonschema:"Project ID or URL-encoded path,required"`
 	EnvironmentID int64                `json:"environment_id"      jsonschema:"Environment ID,required"`
-	Force         *bool                `json:"force,omitempty"     jsonschema:"Force stop even if environment has active deployments"`
+	Force         *bool                `json:"force,omitempty"     jsonschema:"Stop the environment without running its on_stop jobs"`
 }
 
 // ---------------------------------------------------------------------------
@@ -356,7 +356,7 @@ func Stop(ctx context.Context, client *gitlabclient.Client, input StopInput) (Ou
 	env, _, err := client.GL().Environments.StopEnvironment(string(input.ProjectID), input.EnvironmentID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("environmentStop", err, http.StatusForbidden,
-			"stopping an environment requires Developer role; use force=true to stop environments with active deployments; verify environment_id")
+			"stopping an environment requires Developer role, access to deploy to it when the environment is protected, and permission to run its on_stop job when it has one")
 	}
 	return toOutput(env), nil
 }
