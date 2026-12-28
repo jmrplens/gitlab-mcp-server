@@ -579,7 +579,7 @@ type MergeInput struct {
 type ApproveInput struct {
 	ProjectID        toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID            int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
-	SHA              string               `json:"sha,omitempty"         jsonschema:"Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)"`
+	SHA              string               `json:"sha,omitempty"         jsonschema:"Head SHA of the merge request. Approve only if HEAD matches (safety check)"`
 	PublishReview    *bool                `json:"publish_review,omitempty" jsonschema:"Publish all of the caller's pending draft notes on the merge request before approving it. Read them first with mr_review.draft_note_list, since publishing cannot be undone. GitLab reads it from 18.6: an older one ignores it, so it approves and leaves the drafts unpublished"`
 	ApprovalPassword string               `json:"approval_password,omitempty" tier:"premium" secret:"true" jsonschema:"The caller's own GitLab password. Pass it only when the project requires approvers to authenticate again and the user supplied it for this approval. It never works where the group or instance forces SAML sign-in. Treat as secret: do not log or store it, and redact it in telemetry/errors"`
 }
@@ -589,7 +589,6 @@ type ApproveInput struct {
 type UnapproveInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
-	SHA       string               `json:"sha,omitempty"         jsonschema:"Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)"`
 }
 
 // ApproveOutput holds the approval state GitLab answers an approve or an

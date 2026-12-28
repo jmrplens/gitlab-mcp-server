@@ -292,6 +292,15 @@ func TestActionSpecs_ReadOptions_AreOfferedByTheReadAlone(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_ApprovalSHA_IsOfferedByTheApproveAlone holds the head SHA
+// guard to merge_request.approve. POST .../unapprove declares no sha, so one
+// sent with a withdrawal looked like a check that nothing made.
+func TestActionSpecs_ApprovalSHA_IsOfferedByTheApproveAlone(t *testing.T) {
+	byTool := mergeRequestSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	assertNotOffered(t, byTool["gitlab_mr_unapprove"], "sha")
+	servedProperty(t, byTool["gitlab_mr_approve"], "sha")
+}
+
 // assertNotOffered holds the served input schema of spec to publishing none of
 // the parameters named, which is what makes a call that sends one be refused.
 func assertNotOffered(t *testing.T, spec toolutil.ActionSpec, names ...string) {
