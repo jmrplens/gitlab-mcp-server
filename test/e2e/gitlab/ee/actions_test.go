@@ -163,9 +163,25 @@ const (
 	actionStorageMoveScheduleAllGroup harness.ActionID = "storage_move.schedule_all_group"
 )
 
-// Security findings, categories, attributes and scan profiles.
+// Security findings.
 const (
-	actionSecurityFindingList            harness.ActionID = "security_finding.list"
+	actionSecurityFindingList                    harness.ActionID = "security_finding.list"
+	actionSecurityFindingGet                     harness.ActionID = "security_finding.get"
+	actionSecurityFindingStateConfirm            harness.ActionID = "security_finding.state_confirm"
+	actionSecurityFindingStateDismiss            harness.ActionID = "security_finding.state_dismiss"
+	actionSecurityFindingStateResolve            harness.ActionID = "security_finding.state_resolve"
+	actionSecurityFindingStateRevert             harness.ActionID = "security_finding.state_revert"
+	actionSecurityFindingDetectedSeverityReplace harness.ActionID = "security_finding.detected_severity_replace"
+
+	actionSecurityFindingIssueCreate         harness.ActionID = "security_finding.issue_create"
+	actionSecurityFindingMergeRequestCreate  harness.ActionID = "security_finding.merge_request_create"
+	actionSecurityFindingExternalIssueCreate harness.ActionID = "security_finding.external_issue_create"
+	actionSecurityFindingSecretValidityCheck harness.ActionID = "security_finding.secret_validity_check"
+	actionSecurityFindingRemediationSchedule harness.ActionID = "security_finding.remediation_schedule"
+)
+
+// Security categories, attributes and scan profiles.
+const (
 	actionSecurityCategoryCreate         harness.ActionID = "security_category.create"
 	actionSecurityCategoryUpdate         harness.ActionID = "security_category.update"
 	actionSecurityCategoryDelete         harness.ActionID = "security_category.delete"

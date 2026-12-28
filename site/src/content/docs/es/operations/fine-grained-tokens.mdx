@@ -8,7 +8,7 @@ faq:
   - q: "¿Qué permisos necesita un token de grano fino para que el servidor arranque?"
     a: "User: Read, Namespace: Read y Personal Access Token: Read en el ámbito del usuario, y Metadata: Read en el de la instancia. Sin Personal Access Token: Read o Metadata: Read el servidor arranca igualmente, pero no puede juzgar la concesión, así que retiene solo lo que ningún token de grano fino alcanza y deja el resto a GitLab. En modo HTTP, un token sin User: Read se rechaza en la puerta con 403."
   - q: "¿Por qué una acción dice que no está disponible para un token de grano fino?"
-    a: "En GitLab 19.7.0, 3 acciones de 1658 se rechazan o se vacían para todo token de grano fino sea cual sea su concesión, todas por GraphQL, porque pasan por tipos o mutaciones que no declaran ningún permiso de grano fino: la lista de hallazgos de seguridad de un pipeline, el resumen de sus informes de seguridad y la actualización en bloque de atributos de seguridad. La respuesta nombra el tipo o la mutación y la versión, y la salida es un token clásico."
+    a: "En GitLab 19.7.0, 10 acciones de 1669 se rechazan o se vacían para todo token de grano fino sea cual sea su concesión, todas por GraphQL, porque pasan por tipos o mutaciones que no declaran ningún permiso de grano fino: listar, leer y cambiar el estado o la gravedad de los hallazgos de seguridad de un pipeline, abrir una issue de Jira desde uno, el resumen de los informes de seguridad de un pipeline y la actualización en bloque de atributos de seguridad. La respuesta nombra el tipo o la mutación y la versión, y la salida es un token clásico."
   - q: "Me falta un permiso. ¿Puedo añadírselo a mi token?"
     a: "No. GitLab fija la concesión de un token de grano fino al crearlo, y rotar un token le da al token nuevo la misma concesión, como documenta la [API de rotación](https://docs.gitlab.com/api/personal_access_tokens/#rotate-a-personal-access-token) de GitLab. Crea un token nuevo que conceda lo que nombra la respuesta."
 ---
@@ -319,15 +319,21 @@ endpoint self, al construirse y en cada revalidación aceptada, como hace el mod
 
 Parte de lo que ofrece este servidor pasa por tipos o mutaciones GraphQL de GitLab que
 no declaran ningún permiso de grano fino en GitLab 19.7.0, y GitLab los rechaza o los
-vacía para todo token de grano fino, sea cual sea su concesión. En 19.7.0 son 3
-acciones de 1658, todas por GraphQL, cada una de una de estas dos formas:
+vacía para todo token de grano fino, sea cual sea su concesión. En 19.7.0 son 10
+acciones de 1669, todas por GraphQL, cada una de una de estas tres formas:
 
-| Cómo responde GitLab                                                                      | Acciones | Cuáles                                                             |
-| ----------------------------------------------------------------------------------------- | -------: | ------------------------------------------------------------------ |
-| Un tipo en el camino de la respuesta no declara nada: null, o una lista vaciada o anulada |        2 | `security_finding.list`, `vulnerability.pipeline_security_summary` |
-| La mutación no declara nada y se rechaza                                                  |        1 | `security_attribute.bulk_update`                                   |
+| Cómo responde GitLab                                                                      | Acciones | Cuáles                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------- | -------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Un tipo en el camino de la respuesta no declara nada: null, o una lista vaciada o anulada |        3 | `security_finding.list`, `security_finding.get`, `vulnerability.pipeline_security_summary`                                                                                                                                    |
+| Lo que devuelve la mutación no declara nada: el cambio se hace y la respuesta es null     |        6 | `security_finding.state_confirm`, `security_finding.state_dismiss`, `security_finding.state_resolve`, `security_finding.state_revert`, `security_finding.detected_severity_replace`, `security_finding.external_issue_create` |
+| La mutación no declara nada y se rechaza                                                  |        1 | `security_attribute.bulk_update`                                                                                                                                                                                              |
 
-Se retienen a toda sesión de grano fino, con el motivo, la versión de GitLab de la que
+La segunda forma es el motivo de que esas escrituras se retengan en lugar de enviarse: un
+asistente que lee null daría el cambio por no hecho y lo repetiría. Un token de grano fino
+sí puede cambiar el estado de un hallazgo que ya es una vulnerabilidad, con
+`vulnerability.confirm` y sus acciones hermanas.
+
+Las diez se retienen a toda sesión de grano fino, con el motivo, la versión de GitLab de la que
 sale el veredicto y la salida, que es un token clásico. Las acciones de emojis
 personalizados salieron de este conjunto con GitLab 19.5, que declara Custom Emoji: Read,
 y también el caso de una épica que GitLab declaraba solo en el ámbito del proyecto, que

@@ -655,6 +655,7 @@ func TestList_ContainerScanningLocation(t *testing.T) {
 
 // findingsHints is the guidance section every populated list closes with.
 const findingsHints = "\n---\n💡 **Next steps:**\n" +
+	"- Use action 'security_finding.get' to read one finding in full, naming the UUID above\n" +
 	"- Use action 'vulnerability.list' to read the project's vulnerabilities, which is what a confirmed finding becomes\n" +
 	"- Use action 'vulnerability.pipeline_security_summary' to see how many findings each scanner reported in this pipeline\n"
 
@@ -688,9 +689,9 @@ func TestFormatListMarkdown_WithItems(t *testing.T) {
 	}
 
 	want := "## Security Report Findings (1)\n\n" +
-		"| Severity | Title | Report Type | Scanner | Location | State |\n" +
-		"| --- | --- | --- | --- | --- | --- |\n" +
-		"| 🟠 HIGH | XSS Vulnerability | SAST | Semgrep | app.js:10 | DETECTED |\n\n" +
+		"| UUID | Severity | Title | Report Type | Scanner | Location | State |\n" +
+		"| --- | --- | --- | --- | --- | --- | --- |\n" +
+		"| `uuid-1` | 🟠 HIGH | XSS Vulnerability | SAST | Semgrep | app.js:10 | DETECTED |\n\n" +
 		"Showing 1 items | no more pages\n" +
 		findingsHints
 
@@ -705,15 +706,15 @@ func TestFormatListMarkdown_WithItems(t *testing.T) {
 // rather than trusted.
 func TestFormatListMarkdown_UnknownSeverity(t *testing.T) {
 	md := FormatListMarkdown(ListOutput{Findings: []FindingItem{
-		{Title: "a", Severity: "UNKNOWN", State: "DETECTED"},
-		{Title: "b", Severity: "NEW|LEVEL", State: "DETECTED"},
+		{UUID: "u-1", Title: "a", Severity: "UNKNOWN", State: "DETECTED"},
+		{UUID: "u-2", Title: "b", Severity: "NEW|LEVEL", State: "DETECTED"},
 	}})
 
 	want := "## Security Report Findings (2)\n\n" +
-		"| Severity | Title | Report Type | Scanner | Location | State |\n" +
-		"| --- | --- | --- | --- | --- | --- |\n" +
-		"| ❓ UNKNOWN | a |  |  |  | DETECTED |\n" +
-		"| NEW&#124;LEVEL | b |  |  |  | DETECTED |\n\n" +
+		"| UUID | Severity | Title | Report Type | Scanner | Location | State |\n" +
+		"| --- | --- | --- | --- | --- | --- | --- |\n" +
+		"| `u-1` | ❓ UNKNOWN | a |  |  |  | DETECTED |\n" +
+		"| `u-2` | NEW&#124;LEVEL | b |  |  |  | DETECTED |\n\n" +
 		"Showing 2 items | no more pages\n" +
 		findingsHints
 
@@ -918,30 +919,6 @@ func TestList_TriageFields_ReachTheOutputWhole(t *testing.T) {
 	}
 }
 
-// TestFormatLocation verifies that formatLocation renders file locations
-// in the expected file:line-line format for various input combinations.
-func TestFormatLocation(t *testing.T) {
-	tests := []struct {
-		name  string
-		input *LocationItem
-		want  string
-	}{
-		{"nil", nil, ""},
-		{"file only", &LocationItem{File: "main.go"}, "main.go"},
-		{"file with line", &LocationItem{File: "main.go", StartLine: 5}, "main.go:5"},
-		{"file with range", &LocationItem{File: "main.go", StartLine: 5, EndLine: 10}, "main.go:5-10"},
-		{"same line range", &LocationItem{File: "main.go", StartLine: 5, EndLine: 5}, "main.go:5"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := formatLocation(tc.input)
-			if got != tc.want {
-				t.Errorf("formatLocation() = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
 // TestList_UnknownFilterValue_RefusedBeforeTheRequest verifies that a severity
 // or report type GitLab's finder does not have is refused here, naming the
 // values it does have, and that nothing is sent.
@@ -1081,11 +1058,21 @@ func sortedEnum(t *testing.T, schema *ast.Schema, typeName string) []string {
 // serves, overrides applied.
 func servedProperty(t *testing.T, name string) map[string]any {
 	t.Helper()
+	return servedActionProperty(t, "list", name)
+}
+
+// servedActionProperty is servedProperty for any action of the domain.
+func servedActionProperty(t *testing.T, action, name string) map[string]any {
+	t.Helper()
 	specs := ActionSpecs(testutil.NewTestClient(t, http.NewServeMux()))
-	properties, _ := specs[0].Route.InputSchema["properties"].(map[string]any)
+	at := slices.IndexFunc(specs, func(spec toolutil.ActionSpec) bool { return spec.Name == action })
+	if at < 0 {
+		t.Fatalf("the domain has no action %q", action)
+	}
+	properties, _ := specs[at].Route.InputSchema["properties"].(map[string]any)
 	property, ok := properties[name].(map[string]any)
 	if !ok {
-		t.Fatalf("the served input schema has no %q property", name)
+		t.Fatalf("the served input schema of %s has no %q property", action, name)
 	}
 	return property
 }
@@ -1185,11 +1172,7 @@ func TestActionSpecs_CallRoute(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `{"data":{"project":{"pipeline":{"securityReportFindings":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":""}}}}}}`)
 	})
 	client := testutil.NewTestClient(t, handler)
-	specs := ActionSpecs(client)
-	if len(specs) != 1 {
-		t.Fatalf("len(ActionSpecs) = %d, want 1", len(specs))
-	}
-	spec := specs[0]
+	spec := ActionSpecs(client)[0]
 	if spec.IndividualTool.Name != "gitlab_list_security_findings" || spec.OwnerPackage != "securityfindings" {
 		t.Fatalf("unexpected ActionSpec: %+v", spec)
 	}

@@ -8,7 +8,7 @@ faq:
   - q: "Which permissions does a fine-grained token need for the server to start?"
     a: "User: Read and Namespace: Read and Personal Access Token: Read at the user boundary, and Metadata: Read at the instance. Without Personal Access Token: Read or Metadata: Read the server still starts, but it cannot judge the grant, so it withholds only what no fine-grained token can reach and leaves the rest to GitLab. In HTTP mode a token without User: Read is refused at the door with 403."
   - q: "Why does an action say it is not available to a fine-grained token?"
-    a: "At GitLab 19.7.0, 3 actions of 1658 are refused or emptied for every fine-grained token whatever its grant, all of them over GraphQL, because they go through types or mutations that declare no fine-grained permission: the list of a pipeline's security findings, the summary of its security reports and the bulk update of security attributes. The answer names the type or the mutation and the release, and the way out is a classic token."
+    a: "At GitLab 19.7.0, 10 actions of 1669 are refused or emptied for every fine-grained token whatever its grant, all of them over GraphQL, because they go through types or mutations that declare no fine-grained permission: listing, reading and changing the state or the severity of a pipeline's security findings, opening a Jira issue from one, the summary of a pipeline's security reports and the bulk update of security attributes. The answer names the type or the mutation and the release, and the way out is a classic token."
   - q: "I am missing a permission. Can I add it to my token?"
     a: "No. GitLab fixes a fine-grained token's grant when the token is created, and rotating a token gives the new token the same grant, as GitLab's [rotation API](https://docs.gitlab.com/api/personal_access_tokens/#rotate-a-personal-access-token) documents. Create a new token that grants what the answer names."
 ---
@@ -306,15 +306,21 @@ and on each accepted revalidation, as legacy mode does.
 
 Some of what this server offers goes through GitLab GraphQL types or mutations that
 declare no fine-grained permission at GitLab 19.7.0, and GitLab refuses or empties those
-for every fine-grained token, whatever its grant. At 19.7.0 that is 3 actions of
-1658, all through GraphQL, each in one of two ways:
+for every fine-grained token, whatever its grant. At 19.7.0 that is 10 actions of
+1669, all through GraphQL, each in one of three ways:
 
-| How GitLab answers                                                              | Actions | Which                                                              |
-| ------------------------------------------------------------------------------- | ------: | ------------------------------------------------------------------ |
-| A type on the answer's path declares nothing: null, or a list emptied or nulled |       2 | `security_finding.list`, `vulnerability.pipeline_security_summary` |
-| The mutation declares nothing and is refused                                    |       1 | `security_attribute.bulk_update`                                   |
+| How GitLab answers                                                              | Actions | Which                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------- | ------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A type on the answer's path declares nothing: null, or a list emptied or nulled |       3 | `security_finding.list`, `security_finding.get`, `vulnerability.pipeline_security_summary`                                                                                                                                    |
+| What the mutation returns declares nothing: the write is made and answers null  |       6 | `security_finding.state_confirm`, `security_finding.state_dismiss`, `security_finding.state_resolve`, `security_finding.state_revert`, `security_finding.detected_severity_replace`, `security_finding.external_issue_create` |
+| The mutation declares nothing and is refused                                    |       1 | `security_attribute.bulk_update`                                                                                                                                                                                              |
 
-These are withheld from every fine-grained session, with the reason, the GitLab release
+The second way is why those writes are withheld rather than sent: an assistant that reads
+null would take the change as not made and repeat it. A fine-grained token can still
+change the state of a finding that is a vulnerability already, through
+`vulnerability.confirm` and its siblings.
+
+All ten are withheld from every fine-grained session, with the reason, the GitLab release
 the verdict comes from and the way out, which is a classic token. The custom emoji
 actions left this set with GitLab 19.5, which declares Custom Emoji: Read, and so did
 the case of an epic GitLab declared at the project boundary only, which 19.5 also

@@ -187,7 +187,7 @@ func TestFormatListMarkdown_IncludedFields_AreUnderTheTable(t *testing.T) {
 			MergeRequest: &toolutil.VulnerabilityReferenceOutput{IID: 8, Title: "Fix", State: "merged", WebURL: "https://gitlab.example.com/g/p/-/merge_requests/8"},
 		},
 	}}
-	want := "| 🟠 HIGH | Leaked &#124; token |  |  |  | DETECTED |\n\n" +
+	want := "| `u-2` | 🟠 HIGH | Leaked &#124; token |  |  |  | DETECTED |\n\n" +
 		"### Finding: Leaked | token\n\n" +
 		"- **UUID**: `u-2`\n" +
 		"- **Unverified**: ✅\n" +

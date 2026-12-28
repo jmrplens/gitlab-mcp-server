@@ -128,6 +128,24 @@ Run the alias audit with:
 go run ./cmd/audit_dynamic_aliases/
 ```
 
+## Words A New Action Takes
+
+A new action can take the first place from an older one in a query that never named it, because the words of its own ID, aliases and tags decide the score. `security_finding.remediation_schedule` was first named `due_date_set`, and it answered "set due date" before `issue.update`. Four things cause this, and each is fixed on the new action, not with tags on the older ones, which move other queries in turn:
+
+- **A name that spells every word of an everyday query** scores each word as part of its ID and loses nothing for specificity. Name the action so that its words are those of its own object.
+- **A name of one word an older action has too**, such as `confirm`, ties with it, and the tie goes to the ID that sorts first.
+- **A tag of one everyday word**, such as `events`, scores nearly as much as an alias. Put the object in the tag (`leaked_secret` rather than `secret`).
+- **An everyday word in an alias or in a parameter's description** is text the fuzzy pass reads, which runs when the lexical scores are low or close.
+
+What is left after that is stopped by the own words of an action (`ownWords`, `internal/tools/dynamic/own_words.go`): the search does not score an action listed there for a query that says none of its words. The words are the object the action takes, such as `finding`, and what only that action does, such as `remediation`. A plural counts, and so does one wrong letter in a word of six letters or more. An entry of several words, such as `external issue create`, is said by a query that says all of them, in any order: it is for a name made of everyday words, where one of them alone would open the action to queries about something else. An entry that starts with `=`, such as `=state resolve`, is said only by a query that says its words and nothing else: it is for a name whose words are all said of older objects too, as "resolve discussion state" says both of these. A long query is also read in windows of its words, and each window has to say one of the entries itself.
+
+- **List a new action whose texts spell everyday words.** Leave out of its words the everyday ones, such as `filter`, `severity` or `validity`: each word opens the action to every query that says it, and "check yaml validity" is about a file. Put such a word beside the object, as in `external issue create`. When an older object has that name too, start the entry with `=`, as in `=token validity`: "registration token validity" is about a runner.
+- **Each alias of a listed action has to say one of its words**, or the alias finds nothing. `TestOwnWords_EveryAlias_SaysOne` checks it, and that each entry of the table names an action of the catalog.
+- **The names of a listed action have to find it**, or a model cannot tell that the server has it. `TestOwnWords_EveryName_FindsItsAction` asks for the words of its ID, for its action name alone and for each alias, and `TestOwnWords_GraphQLName_FindsItsAction` for the words of the query or mutation it sends. Neither expects a name an older action spells whole in its ID, such as `issue create`.
+- **An older action gets no own words with a new one**, because the queries that find it today would stop doing so.
+
+Before a new action is published, run the queries made of its words, with and without the names of other resources, against the base branch and the change, and add to the corpus the ones that have to stay where they are.
+
 ## Schema Signals And Param Repair
 
 The dynamic search document keeps compact schema-derived terms for discovery:

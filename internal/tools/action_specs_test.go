@@ -2176,6 +2176,10 @@ const (
 	probedArchive = "archive.tar.gz"
 )
 
+// probedFinding is a security finding's UUID as GitLab writes one, for a call
+// that takes nothing else for one.
+const probedFinding = "550e8400-e29b-41d4-a716-446655440000"
+
 // call runs the handler with params and returns every request it sent, in
 // order, and the error it answered. The files it finds are the same on every
 // call, whatever a download of the call before left behind.
@@ -2345,6 +2349,9 @@ var presenceInputs = map[string]map[string]any{
 	"group.group_import_file":     {"name": "x", "path": "x", "file": probedFolder + "/" + probedArchive},
 	"group.protected_env_protect": {"group_id": "1", "name": "production", "deploy_access_levels": []any{map[string]any{"access_level": 40}}},
 	"repository.merge_base":       {"project_id": "1", "refs": []any{"main", "x"}},
+	"security_finding.remediation_schedule": {
+		"project_path": "x", "updates": []any{map[string]any{"finding_uuid": probedFinding, "due_date": "2027-01-31"}},
+	},
 }
 
 // presenceBeside are the params one input needs beside those its action

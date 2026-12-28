@@ -125,6 +125,14 @@ func securitySentDeclarations() []sentDeclaration {
 				"published by gitlab_project.",
 		},
 		{
+			Package:    securityFindingsPackage,
+			SchemaType: "SecurityFindingDismissPayload",
+			Field:      "uuid",
+			Category:   categoryPublishedElsewhere,
+			Reason: "The UUID of the finding dismissed, which the caller named and which the finding in the same " +
+				"payload carries, published as finding.uuid.",
+		},
+		{
 			Package:    toolutilDir,
 			SchemaType: "UserCore",
 			Field:      declaredSegment,
@@ -191,6 +199,15 @@ func securitySentDeclarations() []sentDeclaration {
 			Reason: "The token status record's own global id. What a caller needs of it is whether the leaked " +
 				"secret still works and when GitLab last checked, which are published as token_status; no action " +
 				"of this server takes the record's id.",
+		},
+		{
+			Package:    toolutilDir,
+			SchemaType: "SecurityFindingTokenStatus",
+			Field:      "id",
+			Category:   categoryUnusedIdentifier,
+			Reason: "The same record as VulnerabilityFindingTokenStatus, kept for a finding that is no vulnerability " +
+				"yet, and its id is left out for the same reason: security_finding.secret_validity_check takes the " +
+				"finding, and no action of this server takes the record.",
 		},
 	}
 	for _, pkg := range []string{vulnerabilitiesPackage, securityFindingsPackage} {

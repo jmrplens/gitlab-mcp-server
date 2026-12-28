@@ -1213,27 +1213,35 @@
 			"category": "security",
 			"title": { "en": "Security findings", "es": "Hallazgos de seguridad" },
 			"description": {
-				"en": "The security findings one pipeline's scanners reported, through GitLab's GraphQL API.",
-				"es": "Los hallazgos de seguridad que notificaron los analizadores de un pipeline, a través de la API GraphQL de GitLab."
+				"en": "The security findings one pipeline's scanners reported and what you do about each, through GitLab's GraphQL API.",
+				"es": "Los hallazgos de seguridad que notificaron los analizadores de un pipeline y lo que haces con cada uno, a través de la API GraphQL de GitLab."
 			},
 			"overview": {
 				"en": [
-					"A finding is what one scanner reported in one pipeline; a [vulnerability](/gitlab-mcp-server/reference/tools/vulnerability/) is the tracked record GitLab keeps of a finding across pipelines. `security_finding.list` lists the findings of one pipeline, filtered by severity, report type, scanner or state, which is what a pipeline's security report showed."
+					"A finding is what one scanner reported in one pipeline; a [vulnerability](/gitlab-mcp-server/reference/tools/vulnerability/) is the tracked record GitLab keeps of a finding across pipelines. `security_finding.list` lists the findings of one pipeline, filtered by severity, report type, scanner or state, which is what a pipeline's security report showed, and `security_finding.get` reads one in full by its UUID.",
+					"The other actions take that UUID and reach a finding before it is a vulnerability, such as one of a merge request's pipeline. You can confirm, dismiss or resolve it, take it back to detected, change its severity, or open an issue, a Jira issue or a merge request with the patch the scanner proposed. Except for the return to detected, each of these creates the finding's vulnerability when it has none, and opening an issue, a Jira issue or a merge request sets a finding already confirmed, dismissed or resolved back to detected. `security_finding.remediation_schedule` sets the due dates of up to 1000 findings that are vulnerabilities already."
 				],
 				"es": [
-					"Un hallazgo es lo que notificó un analizador en un pipeline; una [vulnerabilidad](/gitlab-mcp-server/es/reference/tools/vulnerability/) es el registro que GitLab mantiene de un hallazgo entre pipelines. `security_finding.list` lista los hallazgos de un pipeline, filtrados por gravedad, tipo de informe, analizador o estado, que es lo que mostró el informe de seguridad de ese pipeline."
+					"Un hallazgo es lo que notificó un analizador en un pipeline; una [vulnerabilidad](/gitlab-mcp-server/es/reference/tools/vulnerability/) es el registro que GitLab mantiene de un hallazgo entre pipelines. `security_finding.list` lista los hallazgos de un pipeline, filtrados por gravedad, tipo de informe, analizador o estado, que es lo que mostró el informe de seguridad de ese pipeline, y `security_finding.get` lee uno completo por su UUID.",
+					"Las demás acciones usan ese UUID y llegan a un hallazgo antes de que sea una vulnerabilidad, como el del pipeline de un merge request. Puedes confirmarlo, descartarlo o resolverlo, devolverlo a detectado, cambiar su gravedad, o abrir una issue, una issue de Jira o un merge request con el parche que propuso el analizador. Salvo la vuelta a detectado, cada una de ellas crea la vulnerabilidad del hallazgo cuando no tiene, y abrir una issue, una issue de Jira o un merge request devuelve a detectado un hallazgo ya confirmado, descartado o resuelto. `security_finding.remediation_schedule` fija la fecha límite de hasta 1000 hallazgos que ya son vulnerabilidades."
 				]
 			},
 			"questions": {
 				"en": [
 					"What did the SAST scan find in pipeline 456?",
 					"List the critical findings of the latest pipeline",
-					"Show the secret detection findings of pipeline 123"
+					"Show the secret detection findings of pipeline 123",
+					"Dismiss that finding as a false positive, with a comment",
+					"Open a merge request with the fix the scanner proposes for this finding",
+					"Give the critical findings a due date of 31 January"
 				],
 				"es": [
 					"¿Qué encontró el análisis SAST en el pipeline 456?",
 					"Lista los hallazgos críticos del último pipeline",
-					"Muestra los hallazgos de detección de secretos del pipeline 123"
+					"Muestra los hallazgos de detección de secretos del pipeline 123",
+					"Descarta ese hallazgo como falso positivo, con un comentario",
+					"Abre un merge request con el arreglo que propone el analizador para este hallazgo",
+					"Pon a los hallazgos críticos el 31 de enero como fecha límite"
 				]
 			}
 		},

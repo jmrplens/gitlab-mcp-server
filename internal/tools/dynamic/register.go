@@ -332,7 +332,10 @@ type actionEntry struct {
 	Document            searchDocument
 	SearchText          string
 	SearchTokens        []string
-	Route               toolutil.ActionRoute
+	// OwnWords holds the words [ownWords] asks of a query before the search
+	// scores the action, and is empty for an action any query may find.
+	OwnWords []string
+	Route    toolutil.ActionRoute
 }
 
 type toolHandler func(context.Context, *mcp.CallToolRequest, toolutil.MetaToolInput) (*mcp.CallToolResult, any, error)
@@ -690,6 +693,7 @@ func buildRegistryShape(catalog *actioncatalog.Catalog, aliases []actionAlias) *
 				Document:            document,
 				SearchText:          document.FlatText,
 				SearchTokens:        buildSearchTokens(document.FlatText),
+				OwnWords:            ownWordsOf(id),
 				Route:               route,
 			}
 			shape.entries = append(shape.entries, entry)
@@ -2323,6 +2327,9 @@ func (r *Registry) scoredMatches(ctx context.Context, terms []searchTerm, scorer
 			continue
 		}
 		entry := r.entries[entryIndex]
+		if !entry.askedForBy(terms) {
+			continue
+		}
 		score, explanation := scorer(entry, terms)
 		if score > 0 {
 			matches = append(matches, scoredActionEntry{entry: entry, score: score, explanation: explanation})

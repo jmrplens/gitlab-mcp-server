@@ -121,6 +121,7 @@ const (
 	actionVulnSeverityCount   = "vulnerability.severity_count"
 	actionVulnPipelineSummary = "vulnerability.pipeline_security_summary"
 	actionSecurityFindingList = "security_finding.list"
+	actionSecurityFindingGet  = "security_finding.get"
 	actionProjectGet          = "project.get"
 	actionIssueGet            = "issue.get"
 	actionGroupGet            = "group.get"
@@ -375,7 +376,7 @@ var vulnerabilityActionMeta = map[string]vulnerabilityActionMetaEntry{
 	"gitlab_pipeline_security_summary": {
 		usage:       "Return the security report summary for one pipeline run, broken down by scan type (SAST, DAST, and others). Use to review the security results produced by a specific pipeline.",
 		aliases:     []string{"pipeline security summary", "security report for pipeline", "pipeline scan results"},
-		related:     []string{actionVulnSeverityCount, actionVulnList, actionProjectGet},
+		related:     []string{actionSecurityFindingList, actionSecurityFindingGet, actionVulnSeverityCount, actionVulnList, actionProjectGet},
 		description: "Summarize a pipeline's security scan results. Returns: per-scanner vulnerability and scanned-resource counts for the pipeline (SAST, DAST, and other report types), the scans that ran with their status, errors and warnings, and the first resources a DAST scan requested. See also: gitlab_vulnerability_severity_count, gitlab_list_vulnerabilities.",
 	},
 	toolVulnIssueLinkList: {

@@ -172,19 +172,7 @@ const (
 
 	getOptionalSelection = optionalSelection + `
     externalIssueLinks @include(if: $withExternalIssueLinks) {
-      nodes {
-        id
-        linkType
-        externalIssue {
-          title
-          relativeReference
-          status
-          externalTracker
-          webUrl
-          createdAt
-          updatedAt
-        }
-      }
+      nodes {` + toolutil.VulnerabilityExternalIssueLinkSelection + `}
     }
     dependencies @include(if: $withDependencies) {
       nodes {
@@ -309,24 +297,8 @@ type gqlListedNode struct {
 
 type gqlReadNode struct {
 	gqlListedNode
-	ExternalIssueLinks *gqlNodes[gqlExternalIssueLink] `json:"externalIssueLinks"`
-	Dependencies       *gqlNodes[gqlDependency]        `json:"dependencies"`
-}
-
-type gqlExternalIssueLink struct {
-	ID            string            `json:"id"`
-	LinkType      string            `json:"linkType"`
-	ExternalIssue *gqlExternalIssue `json:"externalIssue"`
-}
-
-type gqlExternalIssue struct {
-	Title             string `json:"title"`
-	RelativeReference string `json:"relativeReference"`
-	Status            string `json:"status"`
-	ExternalTracker   string `json:"externalTracker"`
-	WebURL            string `json:"webUrl"`
-	CreatedAt         string `json:"createdAt"`
-	UpdatedAt         string `json:"updatedAt"`
+	ExternalIssueLinks *gqlNodes[toolutil.GraphQLVulnerabilityExternalIssueLink] `json:"externalIssueLinks"`
+	Dependencies       *gqlNodes[gqlDependency]                                  `json:"dependencies"`
 }
 
 type gqlDependency struct {
@@ -458,23 +430,11 @@ type AIWorkflowItem struct {
 }
 
 // ExternalIssueLinkItem is one issue in an external tracker linked to the
-// vulnerability.
-type ExternalIssueLinkItem struct {
-	ID       string             `json:"id"`
-	LinkType string             `json:"link_type"`
-	Issue    *ExternalIssueItem `json:"issue,omitempty"`
-}
+// vulnerability, in the shape a finding answers the one created for it.
+type ExternalIssueLinkItem = toolutil.VulnerabilityExternalIssueLinkOutput
 
 // ExternalIssueItem names an issue in an external tracker, Jira for one.
-type ExternalIssueItem struct {
-	Title     string `json:"title,omitempty"`
-	Reference string `json:"reference,omitempty"`
-	Status    string `json:"status,omitempty"`
-	Tracker   string `json:"tracker,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-	UpdatedAt string `json:"updated_at,omitempty"`
-}
+type ExternalIssueItem = toolutil.VulnerabilityExternalIssueOutput
 
 // DependencyItem is a dependency the vulnerability was found in.
 type DependencyItem struct {
@@ -495,7 +455,7 @@ func listedToItem(n gqlListedNode) Item {
 func readToItem(n gqlReadNode) DetailItem {
 	return DetailItem{
 		Item:               listedToItem(n.gqlListedNode),
-		ExternalIssueLinks: convertNodes(n.ExternalIssueLinks, externalIssueLinkToItem),
+		ExternalIssueLinks: convertNodes(n.ExternalIssueLinks, toolutil.GraphQLVulnerabilityExternalIssueLink.Output),
 		Dependencies:       convertNodes(n.Dependencies, dependencyToItem),
 	}
 }
@@ -599,22 +559,6 @@ func aiWorkflowToItem(w gqlAIWorkflow) AIWorkflowItem {
 	item := AIWorkflowItem{Name: w.WorkflowName}
 	if w.Workflow != nil {
 		item.ID, item.Status, item.WebURL = w.Workflow.ID, w.Workflow.HumanStatus, w.Workflow.WebURL
-	}
-	return item
-}
-
-func externalIssueLinkToItem(l gqlExternalIssueLink) ExternalIssueLinkItem {
-	item := ExternalIssueLinkItem{ID: l.ID, LinkType: l.LinkType}
-	if issue := l.ExternalIssue; issue != nil {
-		item.Issue = &ExternalIssueItem{
-			Title:     issue.Title,
-			Reference: issue.RelativeReference,
-			Status:    issue.Status,
-			Tracker:   issue.ExternalTracker,
-			WebURL:    issue.WebURL,
-			CreatedAt: issue.CreatedAt,
-			UpdatedAt: issue.UpdatedAt,
-		}
 	}
 	return item
 }
@@ -747,7 +691,7 @@ func writeRelated(c *toolutil.Card, v DetailItem) {
 			if link.Issue != nil {
 				issue = *link.Issue
 			}
-			table.Row(toolutil.MdTitleLink(strings.TrimSpace(issue.Reference+" "+issue.Title), issue.WebURL), toolutil.EscapeMdTableCell(issue.Status),
+			table.Row(toolutil.MdTitleLink(issue.Label(), issue.WebURL), toolutil.EscapeMdTableCell(issue.Status),
 				toolutil.EscapeMdTableCell(issue.Tracker), toolutil.EscapeMdTableCell(link.LinkType))
 		}
 	}

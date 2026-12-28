@@ -157,15 +157,15 @@ func writeVulnerabilityRows(c *toolutil.Card, v BaseItem) {
 		// can close the label and the URL can close the destination.
 		c.Link("Primary Identifier", v.PrimaryID.Name, v.PrimaryID.URL)
 	}
-	writeLocationRows(c, v.Location)
+	toolutil.WriteVulnerabilityLocation(c, v.Location)
 	c.Time("Detected", v.DetectedAt)
 	c.Time("Updated", v.UpdatedAt)
 	c.Time("Confirmed", v.ConfirmedAt)
-	writeUser(c, "Confirmed By", v.ConfirmedBy)
+	toolutil.WriteUserCoreRef(c, "Confirmed By", v.ConfirmedBy)
 	c.Time("Dismissed", v.DismissedAt)
-	writeUser(c, "Dismissed By", v.DismissedBy)
+	toolutil.WriteUserCoreRef(c, "Dismissed By", v.DismissedBy)
 	c.Time("Resolved", v.ResolvedAt)
-	writeUser(c, "Resolved By", v.ResolvedBy)
+	toolutil.WriteUserCoreRef(c, "Resolved By", v.ResolvedBy)
 	c.Field("Dismissal Reason", v.DismissalReason)
 	c.Bool("Present On Default Branch", v.PresentOnDefaultBranch)
 	// The two signals that the code no longer carries the vulnerability are
@@ -203,39 +203,6 @@ func writeVulnerabilityRows(c *toolutil.Card, v BaseItem) {
 	}
 }
 
-// writeLocationRows writes where the scanner found the vulnerability: the file
-// and line range every scan type that names a file has, then whatever the
-// scan type adds, which for DAST is the request and for dependency and
-// container scanning the package.
-func writeLocationRows(c *toolutil.Card, location *LocationItem) {
-	if location == nil {
-		return
-	}
-	c.Code("Location", formatVulnerabilityLocation(location))
-	c.Code("Vulnerable Class", location.VulnerableClass)
-	c.Code("Vulnerable Method", location.VulnerableMethod)
-	c.Field("Request Method", location.RequestMethod)
-	c.Field("Hostname", location.Hostname)
-	c.Code("Parameter", location.Param)
-	if d := location.Dependency; d != nil {
-		c.Code("Dependency", dependencyLabel(d))
-		c.Code("Dependency Path", d.PackagePath)
-	}
-	c.Field("Operating System", location.OperatingSystem)
-	c.Code("Container Repository", location.ContainerRepositoryURL)
-	if k := location.KubernetesResource; k != nil {
-		workload := c.Sub("Kubernetes Resource")
-		workload.Field("Kind", k.Kind)
-		workload.Field("Namespace", k.Namespace)
-		workload.Field("Name", k.Name)
-		workload.Field("Container", k.ContainerName)
-		workload.Field("Agent", k.AgentName)
-		workload.Code("Cluster ID", k.ClusterID)
-	}
-	c.Field("Crash Type", location.CrashType)
-	c.Code("Crash Address", location.CrashAddress)
-}
-
 // writeRiskRows writes what GitLab knows about how dangerous the vulnerability
 // is beyond its severity: the CVE's exploitation data, and whether a leaked
 // secret still works.
@@ -246,33 +213,7 @@ func writeRiskRows(c *toolutil.Card, v BaseItem) {
 		enrichment.Field("EPSS Score", strconv.FormatFloat(e.EPSSScore, 'f', -1, 64))
 		enrichment.Warn("Known exploited (CISA KEV)", e.IsKnownExploit)
 	}
-	if s := v.TokenStatus; s != nil {
-		token := c.Sub("Token Status")
-		token.Field("Status", s.Status)
-		token.Time("Last Verified", s.LastVerifiedAt)
-	}
-}
-
-// writeUser writes a person GitLab recorded against a state change, linked to
-// their profile, and nothing when GitLab recorded nobody.
-func writeUser(c *toolutil.Card, label string, user *toolutil.UserCoreRefOutput) {
-	if user == nil {
-		return
-	}
-	text := "@" + user.Username
-	if user.Name != "" {
-		text = user.Name + " (@" + user.Username + ")"
-	}
-	c.Link(label, text, user.WebURL)
-}
-
-// dependencyLabel names a vulnerable package the way a lockfile does, with the
-// version after an at sign when the report named one.
-func dependencyLabel(d *toolutil.VulnerableDependencyOutput) string {
-	if d.Version == "" {
-		return d.PackageName
-	}
-	return d.PackageName + "@" + d.Version
+	toolutil.WriteVulnerabilityTokenStatus(c, v.TokenStatus)
 }
 
 // writeVulnerabilityCollections writes the nested collections of the detail
@@ -294,25 +235,11 @@ func writeVulnerabilityCollections(c *toolutil.Card, v BaseItem) {
 			)
 		}
 	}
-	if len(v.Links) > 0 {
-		table := c.Table("Links", "Name", "URL")
-		for _, link := range v.Links {
-			table.Row(toolutil.MdTitleLink(linkName(link), link.URL), toolutil.EscapeMdTableCell(link.URL))
-		}
-	}
+	toolutil.WriteVulnerabilityLinks(c, v.Links)
 	toolutil.WriteVulnerabilityIssueLinks(c, v.IssueLinks)
 	if v.Location != nil {
 		c.Fence("Stack Trace", "", v.Location.StacktraceSnippet)
 	}
-}
-
-// linkName is what a report link is shown as: its name, or its address when
-// the report gave it none.
-func linkName(link toolutil.VulnerabilityLinkOutput) string {
-	if link.Name == "" {
-		return link.URL
-	}
-	return link.Name
 }
 
 // scannerLabel names the scanner and, when GitLab sent one, its vendor.
@@ -333,19 +260,6 @@ func vulnerabilityHeading(title string) string {
 		return "Vulnerability"
 	}
 	return "Vulnerability: " + title
-}
-
-// formatVulnerabilityLocation renders where the scanner found the finding, as
-// the file and the line range the report named.
-func formatVulnerabilityLocation(location *LocationItem) string {
-	loc := location.File
-	if location.StartLine > 0 {
-		loc += fmt.Sprintf(":%d", location.StartLine)
-		if location.EndLine > 0 && location.EndLine != location.StartLine {
-			loc += fmt.Sprintf("-%d", location.EndLine)
-		}
-	}
-	return loc
 }
 
 // writeVulnerabilityIdentifiers renders the report's identifiers as the nested

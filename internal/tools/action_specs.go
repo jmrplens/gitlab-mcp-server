@@ -627,9 +627,12 @@ func buildSecurityCategoryActionSpecs(client *gitlabclient.Client) []ActionSpecG
 }
 
 // buildSecurityFindingActionSpecs contributes the gitlab_security_finding
-// Enterprise catalog group.
+// Enterprise catalog group. The custom group description documents the
+// supported actions in human-readable form for the schema resource.
 func buildSecurityFindingActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
-	return actionSpecGroup("gitlab_security_finding", editionTaggedSpecs(securityfindings.ActionSpecs(client), editionUltimate))
+	return actionSpecGroupWithDescription("gitlab_security_finding",
+		"Read and triage the security findings of a pipeline via GraphQL (Ultimate), those of a branch or a merge request included, which have no vulnerability yet.\nReturns: JSON with one page of findings, or with the finding a read or a change answered. Errors: 404 not found, 403 forbidden, each with actionable hints.\n\nParam conventions: project_path is namespace/project, and project_id is the project's ID, not its path. uuid is the finding's, as list answers it. state_confirm, state_dismiss, state_resolve, detected_severity_replace, issue_create, merge_request_create and external_issue_create create the finding's vulnerability when it has none, and the last three set a finding already confirmed, dismissed or resolved back to detected.\n\n- list: project_path*, pipeline_iid*, severity, scanner, report_type, state (arrays), sort (severity_desc/severity_asc), include, first, after\n- get: project_path*, pipeline_iid*, uuid*, include\n- state_confirm: project_path*, uuid*, comment\n- state_dismiss: project_path*, uuid*, dismissal_reason, comment\n- state_resolve: project_path*, uuid*, comment\n- state_revert: project_path*, uuid*, comment (back to detected)\n- detected_severity_replace: project_path*, uuid*, severity*\n- issue_create: project_id*, uuid*\n- merge_request_create: project_path*, uuid*\n- external_issue_create: project_id*, uuid* (Jira)\n- secret_validity_check: project_path*, uuid* (secret detection: whether the leaked token still works)\n- remediation_schedule: project_path*, updates* (sets due dates: array of finding_uuid* with due_date or clear_due_date)\n\nSee also: gitlab_vulnerability, gitlab_pipeline",
+		editionTaggedSpecs(securityfindings.ActionSpecs(client), editionUltimate))
 }
 
 // buildSecurityScanProfileActionSpecs contributes the

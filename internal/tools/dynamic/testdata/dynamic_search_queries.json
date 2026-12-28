@@ -275,6 +275,294 @@
         "notes": "Directory-based multi-file publish wording should select publish_directory rather than single-file publish."
     },
     {
+        "category": "security_findings_of_a_pipeline",
+        "query": "security findings of a pipeline",
+        "want_top": "security_finding.list",
+        "enterprise": true,
+        "notes": "The findings of a pipeline are listed first: get needs the UUID only the list answers."
+    },
+    {
+        "category": "security_finding_jira_ticket",
+        "query": "open a Jira ticket for a scan finding",
+        "want_top": "security_finding.external_issue_create",
+        "enterprise": true,
+        "notes": "Jira names the tracker, so the action that opens an issue there comes before the one that opens it in GitLab."
+    },
+    {
+        "category": "security_finding_leaked_secret",
+        "query": "verify a leaked secret",
+        "want_top_n": ["security_finding.secret_validity_check"],
+        "limit": 5,
+        "enterprise": true,
+        "notes": "A secret alone is a CI/CD variable, so the leaked one only has to be near the top."
+    },
+    {
+        "category": "security_finding_secret_validity",
+        "query": "check secret validity",
+        "want_top": "security_finding.secret_validity_check",
+        "enterprise": true,
+        "notes": "The query names the secret, and what the action asks of it."
+    },
+    {
+        "category": "security_finding_token_validity",
+        "query": "check token validity",
+        "want_top": "security_finding.secret_validity_check",
+        "enterprise": true,
+        "notes": "A leaked secret is most often a token, and the query names what the action asks of it."
+    },
+    {
+        "category": "security_finding_validity_checks",
+        "query": "validity checks",
+        "want_top": "security_finding.secret_validity_check",
+        "enterprise": true,
+        "notes": "This is GitLab's name for the feature, said alone."
+    },
+    {
+        "category": "registration_token_validity",
+        "query": "verify registration token validity",
+        "want_top": "runner.verify",
+        "enterprise": true,
+        "notes": "A registration token is a runner's, so the check of a leaked token does not answer it."
+    },
+    {
+        "category": "ci_secret_validity",
+        "query": "check CI secret validity",
+        "want_top": "ci_variable.create",
+        "enterprise": true,
+        "notes": "A CI secret is a CI/CD variable, so the check of a leaked secret does not answer it."
+    },
+    {
+        "category": "yaml_validity_checked",
+        "query": "check yaml validity",
+        "want_top": "template.lint",
+        "enterprise": true,
+        "notes": "Validity is said of other things than a secret, so the word alone does not find the action that checks one."
+    },
+    {
+        "category": "security_finding_state_confirmed",
+        "query": "confirm the state",
+        "want_top": "security_finding.state_confirm",
+        "enterprise": true,
+        "notes": "The query says the whole name of the action, without its domain, and nothing else."
+    },
+    {
+        "category": "discussion_state_resolved",
+        "query": "resolve discussion state",
+        "want_top": "group.epic_discussion_resolve",
+        "enterprise": true,
+        "notes": "The query says both words of state_resolve, and names a discussion, so the state changes of a finding do not answer it."
+    },
+    {
+        "category": "external_issue_created",
+        "query": "create external issues",
+        "want_top": "security_finding.external_issue_create",
+        "enterprise": true,
+        "notes": "The query says the whole name of the action, without its domain."
+    },
+    {
+        "category": "external_issue_shown",
+        "query": "show external issue",
+        "want_top": "issue.list_group",
+        "enterprise": true,
+        "notes": "External alone does not ask for the action that creates one, so an issue is still read."
+    },
+    {
+        "category": "due_date_set_without_a_resource",
+        "query": "set due date",
+        "want_top": "issue.update",
+        "enterprise": true,
+        "notes": "A due date with no resource named is an issue's, so the action that sets a security finding's does not spell the three words in its name."
+    },
+    {
+        "category": "due_date_changed_without_a_resource",
+        "query": "change due date",
+        "want_top": "issue.update",
+        "enterprise": true,
+        "notes": "Change is no synonym of set in the search, so it is held on its own."
+    },
+    {
+        "category": "due_date_cleared_without_a_resource",
+        "query": "clear due date",
+        "want_top": "group.epic_update",
+        "enterprise": true,
+        "notes": "Every action with a clear_due_date parameter ties here, the finding's among them, so its name must not add a point to it."
+    },
+    {
+        "category": "due_date_alone",
+        "query": "due date",
+        "want_top": "issue.update",
+        "enterprise": true,
+        "notes": "The bare words ask for an issue's due date before a security finding's."
+    },
+    {
+        "category": "issues_by_due_date",
+        "query": "find issues with due date",
+        "want_top": "issue.list",
+        "enterprise": true,
+        "notes": "Issues in the plural are listed, whatever the field they are asked by."
+    },
+    {
+        "category": "my_issues_by_due_date",
+        "query": "my issues with due date",
+        "want_top": "issue.list",
+        "enterprise": true,
+        "notes": "A list asked for with no verb stays a list, and no update that takes a due date comes before it."
+    },
+    {
+        "category": "issues_due_soon",
+        "query": "issues due this week",
+        "want_top": "group.issues",
+        "enterprise": true,
+        "notes": "What is due is a filter of the issue lists, not a date to write."
+    },
+    {
+        "category": "milestones_by_due_date",
+        "query": "milestones with due date this month",
+        "want_top": "group.issues",
+        "enterprise": true,
+        "notes": "The issue lists take both a milestone and a due date, and no read of one issue nor any update comes before a list."
+    },
+    {
+        "category": "epics_by_due_date",
+        "query": "list epics with due date",
+        "want_top": "group.epic_list",
+        "enterprise": true,
+        "notes": "Epics in the plural are listed, not updated."
+    },
+    {
+        "category": "due_date_of_an_epic",
+        "query": "set the due date of an epic",
+        "want_top": "group.epic_update",
+        "enterprise": true,
+        "notes": "The epic is named, so its own update comes before an issue's."
+    },
+    {
+        "category": "due_date_of_a_milestone",
+        "query": "set the due date of a milestone",
+        "want_top": "project.milestone_update",
+        "enterprise": true,
+        "notes": "The milestone is named, so it comes before the issue and the security finding."
+    },
+    {
+        "category": "due_date_removed_from_a_milestone",
+        "query": "remove the due date of a milestone",
+        "want_top": "project.milestone_update",
+        "enterprise": true,
+        "notes": "The search reads deadline in the word milestone, so no action that sets another date may spell deadline."
+    },
+    {
+        "category": "due_date_of_a_work_item",
+        "query": "set due date of a work item",
+        "want_top": "issue.work_item_update",
+        "enterprise": true,
+        "notes": "A work item is updated by its own action, not by the update of an issue."
+    },
+    {
+        "category": "due_date_of_a_security_finding",
+        "query": "set the due date of a security finding",
+        "want_top": "security_finding.remediation_schedule",
+        "enterprise": true,
+        "notes": "The finding is named, so its own action comes before the update of an issue."
+    },
+    {
+        "category": "due_date_of_a_vulnerability",
+        "query": "set due date of a vulnerability",
+        "want_top": "security_finding.remediation_schedule",
+        "enterprise": true,
+        "notes": "A vulnerability's due date is set through its finding, which the vulnerability domain has no action for."
+    },
+    {
+        "category": "due_date_of_a_vulnerability_changed",
+        "query": "change the due date of a vulnerability",
+        "want_top": "security_finding.remediation_schedule",
+        "enterprise": true,
+        "notes": "Change leads to the same action as set once the vulnerability is named."
+    },
+    {
+        "category": "severity_of_a_vulnerability_changed",
+        "query": "change the severity of a vulnerability",
+        "want_top": "security_finding.detected_severity_replace",
+        "enterprise": true,
+        "notes": "The severity of a vulnerability is changed through its finding, and the list that filters by severity changes nothing."
+    },
+    {
+        "category": "severity_alone",
+        "query": "severity",
+        "want_top": "vulnerability.severity_count",
+        "enterprise": true,
+        "notes": "The bare word is a question about severities, not a change of one."
+    },
+    {
+        "category": "override_alone",
+        "query": "override",
+        "want_top": "group.group_member_override_set",
+        "enterprise": true,
+        "notes": "An override with nothing named is a member's, so the change of a finding's severity does not carry the word in its name."
+    },
+    {
+        "category": "vulnerability_state_verb_confirm",
+        "query": "confirm",
+        "want_top": "vulnerability.confirm",
+        "enterprise": true,
+        "notes": "The verb alone is a vulnerability's: the finding's action has the state in its name so that the two do not tie."
+    },
+    {
+        "category": "vulnerability_state_verb_dismiss",
+        "query": "dismiss",
+        "want_top": "vulnerability.dismiss",
+        "enterprise": true,
+        "notes": "The verb alone is a vulnerability's, as confirm is."
+    },
+    {
+        "category": "vulnerability_state_verb_revert",
+        "query": "revert",
+        "want_top": "vulnerability.revert",
+        "enterprise": true,
+        "notes": "The verb alone is a vulnerability's, as confirm is."
+    },
+    {
+        "category": "security_finding_dismissed",
+        "query": "dismiss a security finding",
+        "want_top": "security_finding.state_dismiss",
+        "enterprise": true,
+        "notes": "The finding is named, so its own action comes before the vulnerability's."
+    },
+    {
+        "category": "security_finding_viewed",
+        "query": "view security finding",
+        "want_top": "security_finding.get",
+        "enterprise": true,
+        "notes": "View is one letter away from new, which led to the action that creates a vulnerability from a finding."
+    },
+    {
+        "category": "refresh_alone",
+        "query": "refresh",
+        "want_top": "admin.license_refresh_billable_users",
+        "enterprise": true,
+        "notes": "The check of a leaked token is named for what it answers, so that the verb stays with the actions it is the point of."
+    },
+    {
+        "category": "leaked_token_identified",
+        "query": "leaked token",
+        "want_top": "admin.token_identify",
+        "enterprise": true,
+        "notes": "A leaked token with no finding named is first of all one to identify."
+    },
+    {
+        "category": "schedules_between_two_dates",
+        "query": "find schedules between two dates",
+        "want_top": "pipeline.schedule_list",
+        "enterprise": true,
+        "notes": "The query names no finding, so the action that sets the due dates of the findings does not answer it."
+    },
+    {
+        "category": "severity_changed_without_a_resource",
+        "query": "change severity",
+        "want_top": "issue.update",
+        "enterprise": true,
+        "notes": "An incident has a severity too, and only a query that names a finding or a vulnerability is about theirs."
+    },
+    {
         "category": "project_protected_environment_deploy_access_phrase",
         "query": "protect environment staging with Maintainer deploy access for the project",
         "want_top": "environment.protected_protect",

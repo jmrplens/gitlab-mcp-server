@@ -2862,26 +2862,6 @@ func TestFormatGetMarkdown_LocationOfEveryScanType(t *testing.T) {
 	}
 }
 
-// TestDependencyLabel_NamesTheVersionOnlyWhenTheReportGaveOne verifies how a
-// vulnerable package is named: the way a lockfile names it, with the version
-// after an at sign, and the package alone when the report named no version.
-func TestDependencyLabel_NamesTheVersionOnlyWhenTheReportGaveOne(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		in   toolutil.VulnerableDependencyOutput
-		want string
-	}{
-		{name: "with a version", in: toolutil.VulnerableDependencyOutput{PackageName: "lodash", Version: "4.17.20"}, want: "lodash@4.17.20"},
-		{name: "without a version", in: toolutil.VulnerableDependencyOutput{PackageName: "lodash"}, want: "lodash"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := dependencyLabel(&tc.in); got != tc.want {
-				t.Errorf("dependencyLabel() = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
 // TestDocuments_ReleasePin_AcceptsEveryDocumentThePackageSends holds the
 // documents of this package to the schema of the GitLab release the REST
 // record is taken from, beside the gitlab.com pin the test transport judges

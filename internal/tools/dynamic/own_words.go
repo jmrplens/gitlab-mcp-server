@@ -1,0 +1,111 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package dynamic
+
+import (
+	"slices"
+	"strings"
+)
+
+// ownWordTypoLen is the length from which an own word is also read with one
+// letter wrong. A shorter one, such as "type", is one letter away from words
+// that say something else.
+const ownWordTypoLen = 6
+
+// ownNameAlone starts an entry of [ownWords] that a query says only when it
+// says nothing else.
+const ownNameAlone = "="
+
+// findingWords are the own words of the actions that take a security finding.
+var findingWords = []string{"finding", "vulnerability", "leaked", "remediation"}
+
+// validityWords are the names of the check of a leaked secret. Each counts only
+// when the query says nothing else, because the secret or the token of another
+// object has a validity too: "registration token validity" is about a runner,
+// and "CI secret validity" about a CI/CD variable.
+var validityWords = []string{
+	ownNameAlone + "secret validity", ownNameAlone + "secret validity check",
+	ownNameAlone + "token validity", ownNameAlone + "token validity check",
+	ownNameAlone + "validity check",
+}
+
+// ownWords names, by the start of their ID, the actions a query finds only
+// when it says one of their own words: the object they act on, or what only
+// they do. The aliases, the parameters and the descriptions of these actions
+// spell everyday words too, such as "dismiss", "schedule" or "severity", and a
+// query of those words alone is about something else. The words are singular,
+// and a query may write them in the plural ([spellsOwnWord]).
+//
+// An entry of several words, such as "external issue create", is said by a
+// query that says all of them, in any order. It is for a name made of everyday
+// words: "external" alone would put an action that creates an issue before the
+// lists of issues.
+//
+// An entry that starts with [ownNameAlone] is said only by a query that says
+// its words and nothing else. It is for a name whose words, all of them, are
+// also said of older objects: "resolve discussion state" says both words of
+// "state resolve", and asks for a discussion.
+var ownWords = map[string][]string{
+	"security_finding.detected_severity_replace": slices.Concat(findingWords, []string{"detected severity replace"}),
+	"security_finding.external_issue_create":     slices.Concat(findingWords, []string{"external issue create"}),
+	"security_finding.get":                       findingWords,
+	"security_finding.issue_create":              findingWords,
+	"security_finding.merge_request_create":      findingWords,
+	"security_finding.remediation_schedule":      findingWords,
+	"security_finding.secret_validity_check":     slices.Concat(findingWords, validityWords),
+	"security_finding.state_confirm":             slices.Concat(findingWords, []string{ownNameAlone + "state confirm"}),
+	"security_finding.state_dismiss":             slices.Concat(findingWords, []string{ownNameAlone + "state dismiss"}),
+	"security_finding.state_resolve":             slices.Concat(findingWords, []string{ownNameAlone + "state resolve"}),
+	"security_finding.state_revert":              slices.Concat(findingWords, []string{ownNameAlone + "state revert"}),
+}
+
+// ownWordsOf returns the own words [ownWords] gives the action id, or nil for
+// an action any query may find.
+func ownWordsOf(id string) []string {
+	for prefix, words := range ownWords {
+		if strings.HasPrefix(id, prefix) {
+			return words
+		}
+	}
+	return nil
+}
+
+// askedForBy reports whether terms may find entry: it has no own words, or
+// terms say one of them. The words are read as the query wrote them and not
+// through their synonyms, which lead to other actions as well.
+func (entry actionEntry) askedForBy(terms []searchTerm) bool {
+	if len(entry.OwnWords) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(entry.OwnWords, func(own string) bool { return saysOwnWords(terms, own) })
+}
+
+// saysOwnWords reports whether terms say every word of own, an entry of
+// [ownWords], and no other word when the entry starts with [ownNameAlone].
+func saysOwnWords(terms []searchTerm, own string) bool {
+	own, alone := strings.CutPrefix(own, ownNameAlone)
+	words := strings.Fields(own)
+	for _, word := range words {
+		if !slices.ContainsFunc(terms, func(term searchTerm) bool { return spellsOwnWord(term.Raw, word) }) {
+			return false
+		}
+	}
+	return !alone || !slices.ContainsFunc(terms, func(term searchTerm) bool {
+		return !slices.ContainsFunc(words, func(word string) bool { return spellsOwnWord(term.Raw, word) })
+	})
+}
+
+// spellsOwnWord reports whether raw is word, its plural, its possessive or,
+// when word is long enough, word with one letter wrong.
+func spellsOwnWord(raw, word string) bool {
+	raw = strings.TrimSuffix(raw, "'s")
+	if raw == word || slices.Contains(singularCandidates(raw), word) {
+		return true
+	}
+	if len(word) < ownWordTypoLen {
+		return false
+	}
+	_, near := boundedLevenshtein(raw, word, 1)
+	return near
+}
