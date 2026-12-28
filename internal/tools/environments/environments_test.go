@@ -280,7 +280,7 @@ func TestEnvironmentCreate_CancelledContext(t *testing.T) {
 func TestEnvironmentUpdate_Success(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == pathEnvironment1 && r.Method == http.MethodPut {
-			testutil.RespondJSON(w, http.StatusOK, `{"id":1,"name":"production-v2","slug":"production-v2","state":"available","tier":"production","external_url":"https://v2.prod.example.com"}`)
+			testutil.RespondJSON(w, http.StatusOK, `{"id":1,"name":"production","slug":"production","state":"available","tier":"production","external_url":"https://v2.prod.example.com"}`)
 			return
 		}
 		testutil.RespondJSON(w, http.StatusNotFound, msgNotFoundBody)
@@ -289,14 +289,13 @@ func TestEnvironmentUpdate_Success(t *testing.T) {
 	out, err := Update(context.Background(), client, UpdateInput{
 		ProjectID:     "42",
 		EnvironmentID: 1,
-		Name:          "production-v2",
 		ExternalURL:   new("https://v2.prod.example.com"),
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	if out.Name != "production-v2" {
-		t.Errorf("expected name 'production-v2', got %q", out.Name)
+	if out.Name != "production" || out.ExternalURL != "https://v2.prod.example.com" {
+		t.Errorf("Update() = %q at %q, want production at https://v2.prod.example.com", out.Name, out.ExternalURL)
 	}
 }
 
@@ -309,7 +308,7 @@ func TestEnvironmentUpdate_ZeroID(t *testing.T) {
 	_, err := Update(context.Background(), client, UpdateInput{
 		ProjectID:     "42",
 		EnvironmentID: 0,
-		Name:          "new-name",
+		Tier:          "staging",
 	})
 	if err == nil {
 		t.Fatal(errExpZeroEnvID)
@@ -323,7 +322,7 @@ func TestEnvironmentUpdate_CancelledContext(t *testing.T) {
 
 	ctx := testutil.CancelledCtx(t)
 
-	_, err := Update(ctx, client, UpdateInput{ProjectID: "42", EnvironmentID: 1, Name: "x"})
+	_, err := Update(ctx, client, UpdateInput{ProjectID: "42", EnvironmentID: 1, Tier: "staging"})
 	if err == nil {
 		t.Fatal(errExpCancelledCtx)
 	}
@@ -741,14 +740,14 @@ func TestEnvironmentUpdate_APIError(t *testing.T) {
 // forbidding mock is what checks.
 func TestEnvironmentUpdate_MissingProjectID(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
-	_, err := Update(context.Background(), client, UpdateInput{EnvironmentID: 1, Name: "x"})
+	_, err := Update(context.Background(), client, UpdateInput{EnvironmentID: 1, Tier: "staging"})
 	if err == nil {
 		t.Fatal(testutil.MsgErrEmptyProjectID)
 	}
 }
 
-// TestEnvironmentUpdate_AllOptionalFields asserts that the new name,
-// description, external URL and tier reach GitLab in the request body: an
+// TestEnvironmentUpdate_AllOptionalFields asserts that the new description,
+// external URL and tier reach GitLab in the request body: an
 // update whose field never left the process answers with the environment
 // unchanged, which reads like success.
 func TestEnvironmentUpdate_AllOptionalFields(t *testing.T) {
@@ -761,7 +760,6 @@ func TestEnvironmentUpdate_AllOptionalFields(t *testing.T) {
 	out, err := Update(context.Background(), client, UpdateInput{
 		ProjectID:     "1",
 		EnvironmentID: 5,
-		Name:          "staging-v2",
 		Description:   new("Updated staging"),
 		ExternalURL:   new("https://staging-v2.example.com"),
 		Tier:          "staging",
@@ -770,7 +768,6 @@ func TestEnvironmentUpdate_AllOptionalFields(t *testing.T) {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 	for _, want := range []string{
-		`"name":"staging-v2"`,
 		`"description":"Updated staging"`,
 		`"external_url":"https://staging-v2.example.com"`,
 		`"tier":"staging"`,
@@ -822,15 +819,20 @@ func TestEnvironmentUpdate_SendsOnlyWhatTheCallerSet(t *testing.T) {
 // ---------------------------------------------------------------------------.
 
 // TestEnvironmentDelete_APIError asserts that GitLab's 403 reaches the caller
-// with the one piece of advice that answers it: an environment has to be
-// stopped before it can be deleted. This is the status this handler's hint is
-// written for, so here the suggestion must be present.
+// with the advice that answers it: an environment has to be stopped before it
+// can be deleted, and the Developer role is enough once it is. This is the
+// status this handler's hint is written for, so here the suggestion must be
+// present, and it must not ask for the Maintainer role GitLab does not need.
 func TestEnvironmentDelete_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, msgForbiddenBody)
 	}))
 	err := Delete(context.Background(), client, DeleteInput{ProjectID: "1", EnvironmentID: 1})
 	assertGitLabError(t, err, "environmentDelete", "environment must be stopped before deletion")
+	assertGitLabError(t, err, "environmentDelete", "Developer role")
+	if strings.Contains(err.Error(), "requires Maintainer role") {
+		t.Errorf("error %q asks for the Maintainer role, which deleting a stopped environment does not need", err)
+	}
 }
 
 // TestEnvironmentDelete_MissingProjectID asserts that Delete refuses a call
@@ -1297,7 +1299,7 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"list", "gitlab_environment_list", map[string]any{"project_id": "1"}},
 		{"get", "gitlab_environment_get", map[string]any{"project_id": "1", "environment_id": 1}},
 		{"create", "gitlab_environment_create", map[string]any{"project_id": "1", "name": "review"}},
-		{"update", "gitlab_environment_update", map[string]any{"project_id": "1", "environment_id": 1, "name": "updated"}},
+		{"update", "gitlab_environment_update", map[string]any{"project_id": "1", "environment_id": 1, "tier": "staging"}},
 		{"delete", "gitlab_environment_delete", map[string]any{"project_id": "1", "environment_id": 1}},
 		{"stop", "gitlab_environment_stop", map[string]any{"project_id": "1", "environment_id": 1}},
 		{"stop_stale", "gitlab_environment_stop_stale", map[string]any{"project_id": "1", "before": "2026-01-01T00:00:00Z"}},
@@ -1921,7 +1923,7 @@ func TestEnvironmentUpdate_NamespaceSetOrLeftAlone_ReadsNothing(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			handler, _ := recordingHandler(t, http.MethodPut, "/api/v4/projects/42/environments/7", http.StatusOK, envFullJSON)
 			if _, err := Update(context.Background(), testutil.NewTestClient(t, handler), UpdateInput{
-				ProjectID: "42", EnvironmentID: 7, KubernetesNamespace: tc.namespace, Name: "env",
+				ProjectID: "42", EnvironmentID: 7, KubernetesNamespace: tc.namespace, Tier: "staging",
 			}); err != nil {
 				t.Fatalf(fmtUnexpErr, err)
 			}

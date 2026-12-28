@@ -48,11 +48,13 @@ type CreateInput struct {
 	AutoStopSetting     string               `json:"auto_stop_setting,omitempty"     jsonschema:"Auto-stop behavior: always or with_action"`
 }
 
-// UpdateInput defines parameters for updating an environment.
+// UpdateInput defines parameters for updating an environment. It takes no name,
+// although gl.EditEnvironmentOptions has one: the PUT of
+// lib/api/environments.rb declares none, so GitLab drops it and answers
+// success with the old name.
 type UpdateInput struct {
 	ProjectID      toolutil.StringOrInt `json:"project_id"             jsonschema:"Project ID or URL-encoded path,required"`
 	EnvironmentID  int64                `json:"environment_id"         jsonschema:"Environment ID,required"`
-	Name           string               `json:"name,omitempty"         jsonschema:"New environment name"`
 	Description    *string              `json:"description,omitempty"  jsonschema:"Updated description. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	ExternalURL    *string              `json:"external_url,omitempty" jsonschema:"Updated external URL. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	Tier           string               `json:"tier,omitempty"         jsonschema:"Updated tier: production, staging, testing, development, other"`
@@ -264,9 +266,6 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return Output{}, err
 	}
 	opts := &gl.EditEnvironmentOptions{}
-	if input.Name != "" {
-		opts.Name = new(input.Name)
-	}
 	// Presence decides, never emptiness: an empty description or URL is the
 	// caller removing it (issue 1306).
 	opts.Description = input.Description
@@ -334,7 +333,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	_, err := client.GL().Environments.DeleteEnvironment(string(input.ProjectID), input.EnvironmentID, gl.WithContext(ctx))
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("environmentDelete", err, http.StatusForbidden,
-			"environment must be stopped before deletion; use environment.stop first; requires Maintainer role")
+			"environment must be stopped before deletion; use environment.stop first; requires Developer role, and access to deploy to it when the environment is protected")
 	}
 	return nil
 }

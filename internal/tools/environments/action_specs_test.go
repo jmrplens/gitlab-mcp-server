@@ -256,7 +256,7 @@ func TestActionSpecs_MutationErrors(t *testing.T) {
 		// %v named them 3.1234567e+07 and 1.2345678e+07.
 		{"gitlab_environment_get", map[string]any{"project_id": float64(12345678), "environment_id": float64(31234567)}, false},
 		{"gitlab_environment_create", map[string]any{"project_id": "42", "name": "staging"}, true},
-		{"gitlab_environment_update", map[string]any{"project_id": "42", "environment_id": 1, "name": "staging-v2"}, true},
+		{"gitlab_environment_update", map[string]any{"project_id": "42", "environment_id": 1, "tier": "staging"}, true},
 		{"gitlab_environment_stop", map[string]any{"project_id": "42", "environment_id": 1}, true},
 		{"gitlab_environment_delete", map[string]any{"project_id": "42", "environment_id": 1}, true},
 	}
@@ -320,5 +320,20 @@ func TestCatalogSurface_DeleteConfirmDeclined(t *testing.T) {
 	}
 	if result == nil {
 		t.Fatal("expected non-nil result for declined confirmation")
+	}
+}
+
+// TestActionSpecs_UpdateWithAName_IsRefused holds the update to refusing a new
+// name: PUT /projects/:id/environments/:environment_id declares none, so
+// GitLab answered success and kept the old one. The usage says so, for a
+// caller who asks to rename one.
+func TestActionSpecs_UpdateWithAName_IsRefused(t *testing.T) {
+	spec := environmentSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))["gitlab_environment_update"]
+	_, err := spec.Route.Handler(t.Context(), map[string]any{"project_id": "42", "environment_id": 1, "name": "renamed"})
+	if err == nil || !strings.Contains(err.Error(), `"name"`) {
+		t.Errorf("Handler() error = %v, want name refused by name", err)
+	}
+	if !strings.Contains(spec.Usage, "cannot be renamed") {
+		t.Errorf("usage = %q, want it to say an environment cannot be renamed", spec.Usage)
 	}
 }
