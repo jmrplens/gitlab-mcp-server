@@ -301,4 +301,10 @@ func init() {
 	toolutil.RegisterMarkdown(FormatRequirementWriteMarkdown)
 	toolutil.RegisterMarkdown(FormatControlWriteMarkdown)
 	toolutil.RegisterMarkdown(FormatControlLibraryMarkdown)
+	toolutil.RegisterMarkdown(FormatViolationListMarkdown)
+	toolutil.RegisterMarkdown(FormatViolationMarkdown)
+	toolutil.RegisterMarkdown(FormatViolationWriteMarkdown)
+	toolutil.RegisterMarkdown(FormatStatusListMarkdown)
+	toolutil.RegisterMarkdown(FormatControlStatusListMarkdown)
+	toolutil.RegisterMarkdown(FormatCoverageMarkdown)
 }

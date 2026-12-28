@@ -654,6 +654,133 @@
         "notes": "Observed Enterprise Dynamic eval wording should prefer group protected environment listing over project protected environments."
     },
     {
+        "category": "compliance_status_of_a_group",
+        "query": "compliance status of a group",
+        "want_top": "compliance.compliance_status_list",
+        "enterprise": true,
+        "notes": "The compliance status of a group is a report of its own, not a field of the group."
+    },
+    {
+        "category": "status_list_alone",
+        "query": "list status",
+        "want_top": "geo.list_status",
+        "enterprise": true,
+        "notes": "The compliance status names what it is of, so a list of statuses with nothing named stays where it was."
+    },
+    {
+        "category": "overview_alone",
+        "query": "overview",
+        "want_top": "geo.list",
+        "enterprise": true,
+        "notes": "The compliance overview is found by both of its words, not by the second alone."
+    },
+    {
+        "category": "overview_of_a_project",
+        "query": "project overview",
+        "want_top": "branch.rule_list",
+        "enterprise": true,
+        "notes": "The compliance overview is read for a group, so a project's does not lead to it."
+    },
+    {
+        "category": "issues_by_compliance",
+        "query": "show issues by compliance",
+        "want_top": "issue.list",
+        "enterprise": true,
+        "notes": "A violation has issues, and the query names compliance and no violation."
+    },
+    {
+        "category": "compliance_violation_notes",
+        "query": "notes of a compliance violation",
+        "want_top": "compliance.violation_get",
+        "enterprise": true,
+        "notes": "A violation is read with its notes, and the word comments stays with the actions of the discussions."
+    },
+    {
+        "category": "comments_with_nothing_named",
+        "query": "get comments",
+        "want_top": "issue.note_get",
+        "enterprise": true,
+        "notes": "A violation filters its notes by ONLY_COMMENTS, a value GitLab names, and the query names no violation."
+    },
+    {
+        "category": "comments_read_with_nothing_named",
+        "query": "read comments",
+        "want_top": "repository.commit_comments",
+        "enterprise": true,
+        "notes": "The action whose name spells comments keeps the query, and a filter of a violation's notes does not tie with it."
+    },
+    {
+        "category": "compliance_violation_unlink_issue",
+        "query": "unlink an issue from a compliance violation",
+        "want_top": "compliance.violation_issue_link_delete",
+        "enterprise": true,
+        "notes": "The action is named for the link it deletes, and its aliases hold the verb."
+    },
+    {
+        "category": "violations_alone",
+        "query": "violations",
+        "want_top": "compliance.violation_list",
+        "enterprise": true,
+        "notes": "GitLab calls only the compliance ones violations, so the word leads to them and no longer to the vulnerabilities."
+    },
+    {
+        "category": "compliance_status_of_a_project",
+        "query": "compliance status of a project",
+        "want_top_n": ["compliance.compliance_status_list_project"],
+        "limit": 5,
+        "enterprise": true,
+        "notes": "Status asks for project.get in any query that names a project, so the report only has to be near the top."
+    },
+    {
+        "category": "compliance_overview_of_a_group",
+        "query": "compliance overview of a group",
+        "want_top": "compliance.framework_coverage_get",
+        "enterprise": true,
+        "notes": "Overview is the name of the page in GitLab, and the action's own name does not spell it."
+    },
+    {
+        "category": "compliance_violations_by_what_broke",
+        "query": "merge requests that broke a compliance control",
+        "want_top": "compliance.violation_list",
+        "enterprise": true,
+        "notes": "What broke a control is a violation, although the query names merge requests."
+    },
+    {
+        "category": "merge_requests_of_a_subgroup",
+        "query": "filter merge requests in a subgroup",
+        "want_top": "merge_request.list",
+        "enterprise": true,
+        "notes": "The violations of a group are those of its subgroups too, and the query names no violation."
+    },
+    {
+        "category": "subgroups_by_status",
+        "query": "filter status of subgroups",
+        "want_top": "group.subgroups",
+        "enterprise": true,
+        "notes": "The compliance status of a group is that of its subgroups too, and the query does not name compliance."
+    },
+    {
+        "category": "compliance_status_of_a_subgroup",
+        "query": "compliance status of a subgroup",
+        "want_top": "compliance.compliance_status_list",
+        "enterprise": true,
+        "notes": "The exact pass still reads that the report covers the subgroups."
+    },
+    {
+        "category": "compliance_violations_of_a_subgroup",
+        "query": "compliance violations of a subgroup",
+        "want_top": "compliance.violation_list",
+        "enterprise": true,
+        "notes": "The exact pass still reads that the list covers the subgroups."
+    },
+    {
+        "category": "violations_of_a_subgroup",
+        "query": "violations of a subgroup",
+        "want_top": "compliance.violation_list",
+        "enterprise": true,
+        "notes": "GitLab calls only the compliance ones violations, in a subgroup too."
+    },
+    {
         "category": "group_protected_environment_get_phrase",
         "query": "group protected environment get staging",
         "want_top": "group.protected_env_get",

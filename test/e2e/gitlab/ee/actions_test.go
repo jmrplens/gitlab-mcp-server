@@ -125,6 +125,19 @@ const (
 	actionComplianceControlDelete         harness.ActionID = "compliance.control_delete"
 )
 
+// The compliance violations and the reports.
+const (
+	actionComplianceViolationList        harness.ActionID = "compliance.violation_list"
+	actionComplianceViolationGet         harness.ActionID = "compliance.violation_get"
+	actionComplianceViolationUpdate      harness.ActionID = "compliance.violation_update"
+	actionComplianceViolationIssueLink   harness.ActionID = "compliance.violation_issue_link_create"
+	actionComplianceViolationIssueUnlink harness.ActionID = "compliance.violation_issue_link_delete"
+	actionComplianceStatusList           harness.ActionID = "compliance.compliance_status_list"
+	actionComplianceStatusListProject    harness.ActionID = "compliance.compliance_status_list_project"
+	actionComplianceControlStatusList    harness.ActionID = "compliance.control_status_list_project"
+	actionComplianceCoverageGet          harness.ActionID = "compliance.framework_coverage_get"
+)
+
 // The compliance policy settings.
 const (
 	actionCompliancePolicyGet    harness.ActionID = "compliance_policy.get"
@@ -473,6 +486,10 @@ const (
 	actionMRCreate harness.ActionID = "merge_request.create"
 	actionMRUpdate harness.ActionID = "merge_request.update"
 )
+
+// The merge any instance serves, called here for the compliance violation a
+// merge nobody approved raises, which only an Ultimate one records.
+const actionMRMerge harness.ActionID = "merge_request.merge"
 
 // The licensed merge request routes R-ROUTE added (issue 1608): one approval
 // rule, a merge request's approval settings, the deprecated approvals write,

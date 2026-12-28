@@ -257,20 +257,22 @@
 			"category": "security",
 			"title": { "en": "Compliance", "es": "Cumplimiento" },
 			"description": {
-				"en": "Compliance frameworks of a group: list, read, create, update and delete them with their requirements and controls, put them on projects, and make one from a template such as SOC 2.",
-				"es": "Los frameworks de cumplimiento de un grupo: listarlos, leerlos, crearlos, actualizarlos y borrarlos con sus requisitos y controles, ponerlos en proyectos y crear uno a partir de una plantilla como SOC 2."
+				"en": "Compliance frameworks of a group: list, read, create, update and delete them with their requirements and controls, put them on projects, make one from a template such as SOC 2, and read how the projects meet them and which changes broke a control.",
+				"es": "Los frameworks de cumplimiento de un grupo: listarlos, leerlos, crearlos, actualizarlos y borrarlos con sus requisitos y controles, ponerlos en proyectos, crear uno a partir de una plantilla como SOC 2 y leer cómo los cumplen los proyectos y qué cambios incumplieron un control."
 			},
 			"overview": {
 				"en": [
 					"A compliance framework labels the projects that have to meet a standard. It belongs to a top-level group, and a subgroup's path reaches the same ones. These actions keep the frameworks of a group and say which projects carry them, through GitLab's GraphQL API.",
 					"A framework holds requirements, and each requirement up to five controls that check it. An internal control is one of the checks GitLab runs itself, which `compliance.control_library_list` lists. An external control has GitLab send every project that carries the framework to a host you name, so creating one asks for confirmation, unless `ping_enabled` is false, and then GitLab sends nothing. An update that replaces the controls of a requirement asks too, because GitLab deletes the ones left out with the status and the violations it recorded for them.",
-					"Frameworks and the projects that carry them need Premium. The templates, the requirements and the controls need Ultimate. Changing frameworks, requirements and controls needs the Owner or Security Manager role in the top-level group. `compliance.project_framework_set` needs that role only in the group the project is in. GitLab marks making a framework from a template, and changing requirements and controls, as experiments.",
+					"GitLab checks every project that carries a framework about every twelve hours, and `compliance.compliance_status_list` and `compliance.control_status_list_project` say which requirements and controls each one passes. A violation is something else: the record of one change that broke a control, such as a merge nobody approved, which you review by changing its status and linking it to an issue. GitLab records violations of a few controls only, so an empty list does not mean that every control passes. The reports of a whole group stop at 100 records, and `compliance.framework_coverage_get` counts them all.",
+					"Frameworks and the projects that carry them need Premium. The templates, the requirements, the controls and the reports need Ultimate. Changing frameworks, requirements and controls needs the Owner or Security Manager role in the top-level group. `compliance.project_framework_set` needs that role only in the group the project is in, and changing a violation in its project or the project's group. An Auditor can read the reports too. GitLab marks as experiments making a framework from a template, changing requirements and controls, and reading the statuses and the coverage.",
 					"Deleting a framework needs confirmation, and so does a call that takes one off a project, because GitLab deletes the compliance status it holds for it. GitLab reports no error for a project it could not change, so the writes answer with `warnings`: read them before taking a call as done."
 				],
 				"es": [
 					"Un framework de cumplimiento etiqueta los proyectos que tienen que cumplir un estándar. Pertenece a un grupo de nivel superior, y la ruta de un subgrupo llega a los mismos. Estas acciones gestionan los frameworks de un grupo y qué proyectos los llevan, a través de la API GraphQL de GitLab.",
 					"Un framework contiene requisitos, y cada requisito hasta cinco controles que lo comprueban. Un control interno es una de las comprobaciones que ejecuta el propio GitLab, y `compliance.control_library_list` las lista. Un control externo hace que GitLab envíe cada proyecto que lleva el framework a un host que indicas tú, así que crear uno pide confirmación, salvo con `ping_enabled` a false, porque entonces GitLab no envía nada. También la pide una actualización que sustituye los controles de un requisito, porque GitLab borra los que quedan fuera junto con el estado y las infracciones que registró para ellos.",
-					"Los frameworks y los proyectos que los llevan necesitan Premium. Las plantillas, los requisitos y los controles necesitan Ultimate. Cambiar frameworks, requisitos y controles necesita el rol Owner o Security Manager en el grupo de nivel superior. A `compliance.project_framework_set` le basta con ese rol en el grupo en el que está el proyecto. GitLab marca como experimentales crear un framework a partir de una plantilla y cambiar requisitos y controles.",
+					"GitLab comprueba cada proyecto que lleva un framework cada doce horas más o menos, y `compliance.compliance_status_list` y `compliance.control_status_list_project` dicen qué requisitos y controles cumple cada uno. Una infracción es otra cosa: el registro de un cambio concreto que incumplió un control, como un merge que nadie aprobó, y la revisas cambiando su estado y enlazándola con una issue. GitLab solo registra infracciones de unos pocos controles, así que una lista vacía no significa que se cumplan todos. Los informes de un grupo entero se cortan en 100 registros, y `compliance.framework_coverage_get` los cuenta todos.",
+					"Los frameworks y los proyectos que los llevan necesitan Premium. Las plantillas, los requisitos, los controles y los informes necesitan Ultimate. Cambiar frameworks, requisitos y controles necesita el rol Owner o Security Manager en el grupo de nivel superior. A `compliance.project_framework_set` le basta con ese rol en el grupo en el que está el proyecto, y para cambiar una infracción basta con tenerlo en su proyecto o en el grupo del proyecto. Un Auditor también puede leer los informes. GitLab marca como experimentales crear un framework a partir de una plantilla, cambiar requisitos y controles, y leer los estados y la cobertura.",
 					"Borrar un framework necesita confirmación, y también una llamada que lo quita de un proyecto, porque GitLab borra el estado de cumplimiento que guarda para él. GitLab no devuelve ningún error por un proyecto que no ha podido cambiar, así que las escrituras responden con `warnings`: léelos antes de dar una llamada por hecha."
 				]
 			},
@@ -280,14 +282,18 @@
 					"Create a SOC 2 framework from GitLab's template in group platform",
 					"Add projects 42 and 43 to the PCI DSS framework",
 					"Add a requirement to the SOC 2 framework that checks SAST and secret detection run",
-					"Which frameworks apply to platform/payments?"
+					"Which frameworks apply to platform/payments?",
+					"Which projects of group platform fail a compliance requirement?",
+					"Dismiss compliance violation 31 and link it to issue 12 of platform/payments"
 				],
 				"es": [
 					"¿Qué frameworks de cumplimiento tiene el grupo platform?",
 					"Crea un framework SOC 2 a partir de la plantilla de GitLab en el grupo platform",
 					"Añade los proyectos 42 y 43 al framework PCI DSS",
 					"Añade al framework SOC 2 un requisito que compruebe que se ejecutan SAST y la detección de secretos",
-					"¿Qué frameworks se aplican a platform/payments?"
+					"¿Qué frameworks se aplican a platform/payments?",
+					"¿Qué proyectos del grupo platform no cumplen un requisito de cumplimiento?",
+					"Descarta la infracción de cumplimiento 31 y enlázala con la issue 12 de platform/payments"
 				]
 			}
 		},

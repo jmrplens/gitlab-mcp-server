@@ -4,6 +4,8 @@
 package compliance
 
 import (
+	"slices"
+
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -48,7 +50,7 @@ var frameworkSorts = []string{"NAME_ASC", "NAME_DESC", "UPDATED_AT_ASC", "UPDATE
 
 // ActionSpecs returns the canonical specs of the compliance actions.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
-	return append([]toolutil.ActionSpec{
+	return slices.Concat([]toolutil.ActionSpec{
 		frameworkListSpec(toolutil.RouteAction(client, ListFrameworks)),
 		frameworkListProjectSpec(toolutil.RouteAction(client, ListProjectFrameworks)),
 		frameworkGetSpec(toolutil.RouteAction(client, GetFramework)),
@@ -58,7 +60,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		projectFrameworkSetSpec(toolutil.RouteAction(client, SetProjectFrameworks)),
 		templateListSpec(toolutil.RouteAction(client, ListTemplates)),
 		frameworkFromTemplateSpec(toolutil.RouteAction(client, CreateFrameworkFromTemplate)),
-	}, requirementSpecs(client)...)
+	}, requirementSpecs(client), reportSpecs(client))
 }
 
 // options returns the metadata every action of the domain shares: its tool

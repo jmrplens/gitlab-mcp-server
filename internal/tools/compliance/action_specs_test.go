@@ -38,6 +38,15 @@ func wantSpecs() map[string]specKind {
 		"control_create":                 {edition: editionUltimate},
 		"control_update":                 {edition: editionUltimate, idempotent: true},
 		"control_delete":                 {edition: editionUltimate, destructive: true, idempotent: true},
+		"violation_list":                 {edition: editionUltimate, readOnly: true, idempotent: true},
+		"violation_get":                  {edition: editionUltimate, readOnly: true, idempotent: true},
+		"violation_update":               {edition: editionUltimate, idempotent: true},
+		"violation_issue_link_create":    {edition: editionUltimate},
+		"violation_issue_link_delete":    {edition: editionUltimate, destructive: true, idempotent: true},
+		"compliance_status_list":         {edition: editionUltimate, readOnly: true, idempotent: true},
+		"compliance_status_list_project": {edition: editionUltimate, readOnly: true, idempotent: true},
+		"control_status_list_project":    {edition: editionUltimate, readOnly: true, idempotent: true},
+		"framework_coverage_get":         {edition: editionUltimate, readOnly: true, idempotent: true},
 	}
 }
 
@@ -165,11 +174,44 @@ func TestActionSpecs_ControlType_OffersGitLabsTypes(t *testing.T) {
 	}
 }
 
-// schemaEnum returns the values an input of an action publishes.
+// TestActionSpecs_Reports_OfferGitLabsValues verifies that every closed input
+// of the violations and the reports publishes GitLab's values and no other,
+// the list of statuses in its items.
+func TestActionSpecs_Reports_OfferGitLabsValues(t *testing.T) {
+	statuses := []any{"DETECTED", "IN_REVIEW", "RESOLVED", "DISMISSED"}
+	orders := []any{"FRAMEWORK", "PROJECT", "REQUIREMENT"}
+	inputs := map[string]struct {
+		input string
+		want  []any
+	}{
+		"violation_list":                 {"status", statuses},
+		"violation_get":                  {"notes_filter", []any{"ALL_NOTES", "ONLY_COMMENTS", "ONLY_ACTIVITY"}},
+		"violation_update":               {"status", statuses},
+		"compliance_status_list":         {"order_by", orders},
+		"compliance_status_list_project": {"order_by", orders},
+	}
+	for _, spec := range ActionSpecs(nil) {
+		closed, ok := inputs[spec.Name]
+		if !ok {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			if got := schemaEnum(t, spec, closed.input); !slices.Equal(got, closed.want) {
+				t.Errorf("%s = %v, want %v", closed.input, got, closed.want)
+			}
+		})
+	}
+}
+
+// schemaEnum returns the values an input of an action publishes, or those of
+// its items for one that takes a list.
 func schemaEnum(t *testing.T, spec toolutil.ActionSpec, input string) []any {
 	t.Helper()
 	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
 	property, _ := properties[input].(map[string]any)
+	if items, list := property["items"].(map[string]any); list {
+		property = items
+	}
 	values, ok := property["enum"].([]any)
 	if !ok {
 		t.Fatalf("%s publishes no enum for %s: %v", spec.Name, input, property)
