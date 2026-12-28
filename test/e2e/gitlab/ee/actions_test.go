@@ -49,6 +49,13 @@ const (
 	actionMergeTrainGet         harness.ActionID = "merge_train.get"
 )
 
+// The merge request read a scheduled train addition waits on, and the cancel
+// that takes the addition back. Any instance serves both.
+const (
+	actionMRGet             harness.ActionID = "merge_request.get"
+	actionMRCancelAutoMerge harness.ActionID = "merge_request.cancel_auto_merge"
+)
+
 // DORA metrics.
 const (
 	actionDORAMetricsProject harness.ActionID = "dora_metrics.project"

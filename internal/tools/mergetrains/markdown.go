@@ -17,6 +17,8 @@ const (
 	actionListBranch  = "merge_train.list_branch"
 	actionGet         = "merge_train.get"
 	actionAdd         = "merge_train.add"
+
+	actionCancelAutoMerge = "merge_request.cancel_auto_merge"
 )
 
 // userName returns the display username for a merge-train user sub-object, or
@@ -79,9 +81,40 @@ func FormatListMarkdown(out ListOutput) string {
 		return toolutil.EmptyMessage("merge trains")
 	}
 	var sb strings.Builder
-	toolutil.WriteListHeading(&sb, "Merge Trains", len(out.Trains), out.Pagination)
+	writeTrainTable(&sb, out.Trains, out.Pagination)
+	toolutil.WriteListFooter(&sb, out.Pagination, true,
+		toolutil.HintAction(actionGet, "read one merge request's position on the train"),
+		toolutil.HintAction(actionAdd, "add another merge request to the train"),
+	)
+	return sb.String()
+}
+
+// FormatAddMarkdown renders what an add answered: the target branch's train
+// when the merge request is on it, and otherwise the sentence that GitLab only
+// scheduled it, over the train as it stands when it has any car.
+func FormatAddMarkdown(out AddOutput) string {
+	if !out.Scheduled {
+		return FormatListMarkdown(ListOutput{Trains: out.Trains, Pagination: out.Pagination})
+	}
+	var sb strings.Builder
+	sb.WriteString("## Merge Request Scheduled for the Merge Train\n\n" +
+		"GitLab adds the merge request to the merge train once its checks pass. It is not on the train yet.\n")
+	if len(out.Trains) > 0 {
+		sb.WriteString("\n")
+		writeTrainTable(&sb, out.Trains, out.Pagination)
+	}
+	toolutil.WriteListFooter(&sb, out.Pagination, len(out.Trains) > 0,
+		toolutil.HintAction(actionGet, "see whether the merge request is on the train; it answers not found until then"),
+		toolutil.HintAction(actionCancelAutoMerge, "cancel the scheduled addition"),
+	)
+	return sb.String()
+}
+
+// writeTrainTable writes the heading and the table of a page of cars.
+func writeTrainTable(sb *strings.Builder, trains []Output, page toolutil.PaginationOutput) {
+	toolutil.WriteListHeading(sb, "Merge Trains", len(trains), page)
 	sb.WriteString(toolutil.MarkdownTableHeader("ID", "MR", "Title", "Target Branch", "Status", "Pipeline", "User", "Duration"))
-	for _, t := range out.Trains {
+	for _, t := range trains {
 		sb.WriteString(toolutil.MarkdownTableRow(
 			strconv.FormatInt(t.ID, 10),
 			toolutil.MdTitleLink(fmt.Sprintf("!%d", t.MergeRequest.IID), t.MergeRequest.WebURL),
@@ -95,11 +128,6 @@ func FormatListMarkdown(out ListOutput) string {
 			durationCell(t.Duration),
 		))
 	}
-	toolutil.WriteListFooter(&sb, out.Pagination, true,
-		toolutil.HintAction(actionGet, "read one merge request's position on the train"),
-		toolutil.HintAction(actionAdd, "add another merge request to the train"),
-	)
-	return sb.String()
 }
 
 // FormatOutputMarkdown renders one merge train car as the card of one object.
@@ -134,4 +162,5 @@ func FormatOutputMarkdown(out Output) string {
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatAddMarkdown)
 }

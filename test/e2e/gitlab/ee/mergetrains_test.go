@@ -14,13 +14,18 @@
 // with no train. Even with trains on, a merge request with no pipeline of
 // its own cannot board: GitLab refuses the add, and the entry read for it
 // is a not-found. Both are the deterministic answers a project without CI
-// gives, and both are asserted as such rather than tolerated.
+// gives, and both are asserted as such rather than tolerated. A request whose
+// pipeline is still pending is the third case: with auto_merge GitLab accepts
+// the add and leaves the boarding for when the checks pass.
 
 package ee
 
 import (
+	"slices"
 	"testing"
+	"time"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/mergerequests"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/mergetrains"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
@@ -84,5 +89,61 @@ func TestMergeTrains_ProjectInGroup_ListsAndRefusesAnUnpipelinedRequest(t *testi
 		notFound := harness.Refused(s, actionMergeTrainGet,
 			map[string]any{"project_id": project, "merge_request_iid": mr.IID}, harness.FailureNotFound)
 		assertMentions(e, "the entry read for a request that never boarded", notFound, "merge train")
+	})
+}
+
+// trainWaitingCIYAML declares one job pinned to a runner tag nothing carries,
+// so the pipeline of the branch's push stays pending and the request's checks
+// have not passed, on an instance with a runner and on one without.
+const trainWaitingCIYAML = `blocked:
+  script:
+    - echo this job waits for a runner that does not exist
+  tags:
+    - e2e-no-runner-carries-this-tag
+`
+
+// The wait for GitLab to make the pushed branch's pipeline the head pipeline
+// of the request, which it does in a background job.
+const (
+	headPipelineInterval = 2 * time.Second
+	headPipelineWait     = 120 * time.Second
+)
+
+// TestMergeTrains_AutoMergeBeforeTheChecksPass_IsOnlyScheduled adds a request
+// whose pipeline cannot finish with auto_merge, on every surface. GitLab
+// answers 202 and adds the request once its checks pass, so the answer has to
+// say it is only scheduled, with no car of its own among the rows, and the
+// entry read is a not-found. The addition is cancelled at the end, so the next
+// surface finds the train as empty as this one did.
+func TestMergeTrains_AutoMergeBeforeTheChecksPass_IsOnlyScheduled(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, buildMergeTrainFixture, func(e *harness.Env, surface harness.Surface, f mergeTrainFixture) {
+		s := e.On(surface)
+		branch := fixture.NewBranch(e, f.project, e.Name("mtwait"))
+		//gitlab:allow-push-pipeline the push's pipeline is the check the request waits for
+		fixture.CommitFile(e, f.project, branch.Name, ".gitlab-ci.yml", trainWaitingCIYAML, "add a job no runner takes")
+		mr := fixture.NewMergeRequest(e, f.project, branch.Name, f.project.DefaultBranch, "merge train waiting fixture")
+		params := map[string]any{"project_id": f.project.IDParam(), "merge_request_iid": mr.IID}
+
+		// With no head pipeline GitLab has no checks to wait for and refuses
+		// the add, as the scenario above shows.
+		ready := harness.Eventually(s, actionMRGet, params, headPipelineInterval, headPipelineWait,
+			func(out mergerequests.Output) bool {
+				return out.HeadPipeline != nil && slices.Contains([]string{"created", "pending"}, out.HeadPipeline.Status)
+			})
+		e.T.Logf("the head pipeline %d of request !%d is %s", ready.HeadPipeline.ID, mr.IID, ready.HeadPipeline.Status)
+
+		added := harness.Do[mergetrains.AddOutput](s, actionMergeTrainAdd, withParams(params, map[string]any{"auto_merge": true}))
+		if !added.Scheduled || len(added.Trains) != 0 {
+			e.T.Errorf("the add answered scheduled=%v with %d car(s), want scheduled and an empty train: %+v", added.Scheduled, len(added.Trains), added.Trains)
+		}
+		notFound := harness.Refused(s, actionMergeTrainGet, params, harness.FailureNotFound)
+		assertMentions(e, "the entry read for a request that is only scheduled", notFound, "merge train")
+
+		cancelled := harness.Do[mergerequests.Output](s, actionMRCancelAutoMerge, params)
+		if cancelled.State != "opened" || cancelled.MergeWhenPipelineSucceeds {
+			e.T.Errorf("cancel_auto_merge answered state %q with a merge scheduled: %v, want it open with none", cancelled.State, cancelled.MergeWhenPipelineSucceeds)
+		}
 	})
 }
