@@ -20,6 +20,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabtools "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -37,13 +38,19 @@ func freeIndex(t *testing.T, surface string) *ToolActions {
 // boardUpdateTool is the individual tool project.board_update is served as.
 func boardUpdateTool(t *testing.T) string {
 	t.Helper()
+	return individualTool(t, "project.board_update")
+}
+
+// individualTool is the individual tool a Free action is served as.
+func individualTool(t *testing.T, id actioncatalog.ActionID) string {
+	t.Helper()
 	catalog, err := gitlabtools.SharedBaseCatalog(false, gitlabtools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("SharedBaseCatalog() error = %v", err)
 	}
-	action, ok := catalog.Action("project.board_update")
+	action, ok := catalog.Action(id)
 	if !ok {
-		t.Fatal("the Free catalog holds no project.board_update")
+		t.Fatalf("the Free catalog holds no %s", id)
 	}
 	return action.IndividualTool.Name
 }
@@ -75,6 +82,18 @@ func TestNarrowedCallMiddleware_TierPrunedParam_IsAnsweredWithItsTier(t *testing
 			name: "meta", surface: config.ToolSurfaceMeta, tool: "gitlab_project",
 			arguments: `{"action":"board_update","params":{"project_id":"42","board_id":7,"assignee_id":5}}`, want: "gitlab_project/board_update: " + sentence,
 			logged: "gitlab_project/board_update",
+		},
+		{
+			name: "meta, below the root", surface: config.ToolSurfaceMeta, tool: "gitlab_issue",
+			arguments: `{"action":"work_item_saved_view_create","params":{"namespace_path":"g","name":"v","filters":{"search":"x","not":{"weight":"3"}}}}`,
+			want:      "gitlab_issue/work_item_saved_view_create: " + strings.Replace(sentence, "assignee_id", "filters.not.weight", 1),
+			logged:    "gitlab_issue/work_item_saved_view_create",
+		},
+		{
+			name: "individual, in the entry of a list and another case", surface: config.ToolSurfaceIndividual, tool: individualTool(t, "branch.protect"),
+			arguments: `{"project_id":"42","branch_name":"main","allowed_to_push":[{"access_level":40},{"Member_Role_ID":5}]}`,
+			want:      individualTool(t, "branch.protect") + `: param "allowed_to_push[1].member_role_id" needs GitLab Ultimate, and `,
+			logged:    individualTool(t, "branch.protect"),
 		},
 	}
 	reached := &mcp.CallToolResult{}
@@ -133,6 +152,7 @@ func TestToolActions_TierPrunedRefusal_LeavesEveryOtherCallAlone(t *testing.T) {
 		arguments string
 	}{
 		{name: "only served params", index: meta, tool: "gitlab_project", arguments: `{"action":"board_update","params":{"project_id":"42","board_id":7}}`},
+		{name: "only served members of an object with pruned ones", index: meta, tool: "gitlab_issue", arguments: `{"action":"work_item_saved_view_create","params":{"filters":{"search":"x","weight":""}}}`},
 		{name: "a pruned name in a value that is no object", index: meta, tool: "gitlab_project", arguments: `{"action":"board_update","params":["assignee_id"]}`},
 		{name: "a pruned name the arguments cannot decode", index: individual, tool: boardUpdateTool(t), arguments: `{"assignee_id":5,}`},
 		{name: "arguments that are no object", index: meta, tool: "gitlab_project", arguments: `"assignee_id"`},
@@ -167,7 +187,7 @@ func TestToolActions_TierPrunedRefusal_LeavesEveryOtherCallAlone(t *testing.T) {
 		if got := paramsMember(json.RawMessage(`["params",{"a":1}]`)); got != nil {
 			t.Errorf("paramsMember() = %s, want nil", got)
 		}
-		if namesAny(json.RawMessage(`["assignee_id",5]`), map[string]string{"assignee_id": "premium"}) {
+		if namesAny(json.RawMessage(`["assignee_id",5]`), []string{"assignee_id"}) {
 			t.Error("namesAny() read an array's string as a member name")
 		}
 	})

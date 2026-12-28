@@ -22,8 +22,12 @@ import (
 // filters of the same name, so one filter is advertised at one tier whichever
 // domain a caller reaches it through: iterations, weight, custom fields and
 // status are Premium and health status is Ultimate. A saved view is itself
-// available on every tier; only these conditions inside one are gated. GitLab
-// documents work item status and custom fields at "Tier: Premium, Ultimate"
+// available on every tier; only these conditions inside one are gated: below
+// their tier the catalog leaves them out of the served input schema, and a
+// call that gives one is refused with the tier it needs, since the schema of
+// a GitLab without Enterprise features has none of these arguments and
+// refuses the whole mutation over one. GitLab documents work item status and
+// custom fields at "Tier: Premium, Ultimate"
 // (https://docs.gitlab.com/user/work_items/status/ and
 // https://docs.gitlab.com/user/work_items/custom_fields/), both read on
 // 2026-09-07.

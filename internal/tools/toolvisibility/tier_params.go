@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/json/jsontext"
+	"slices"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -39,8 +41,8 @@ func (t *ToolActions) ServedAt(tier edition.Tier, pinned bool) *ToolActions {
 //
 // The call's names are read with a streaming decoder first, the params of a
 // meta call being the members of its params object, and the params are
-// decoded whole only when one of those names is a pruned one, so a call
-// sending none costs a scan of its names. It is nil for every other call, a
+// decoded whole only when one of those names is a pruned one, or holds a
+// pruned field below it, so any other call costs a scan of its names. It is nil for every other call, a
 // tool this index runs no route of, and an index nothing told the tier.
 //
 // callName is the name the refusal calls the call by, which a log record of
@@ -51,14 +53,18 @@ func (t *ToolActions) TierPrunedRefusal(name string, arguments json.RawMessage) 
 		return nil, ""
 	}
 	route, callName, params := t.paramsRoute(name, arguments)
-	if !namesAny(params, route.TierPruned) {
+	if !namesAny(params, toolutil.TierPrunedRoots(route)) {
 		return nil, ""
 	}
 	decoded := map[string]any{}
 	if json.Unmarshal(params, &decoded) != nil {
 		return nil, ""
 	}
-	return toolutil.TierPrunedParamsRefusal(callName, route, toolutil.TierPrunedParams(route, decoded), t.tier, t.tierPinned, true), callName
+	pruned := toolutil.TierPrunedParams(route, decoded)
+	if len(pruned) == 0 {
+		return nil, ""
+	}
+	return toolutil.TierPrunedParamsRefusal(callName, route, pruned, t.tier, t.tierPinned, true), callName
 }
 
 // paramsRoute is the route a call to the named tool runs, the name its
@@ -83,15 +89,15 @@ func (t *ToolActions) paramsRoute(name string, arguments json.RawMessage) (route
 }
 
 // namesAny reports whether the JSON object raw has a member named in names,
-// reading the member names with a streaming decoder and decoding no value.
-// Anything that is not such an object reads as naming none.
-func namesAny(raw json.RawMessage, names map[string]string) bool {
+// in any case, reading the member names with a streaming decoder and decoding
+// no value. Anything that is not such an object reads as naming none.
+func namesAny(raw json.RawMessage, names []string) bool {
 	if len(names) == 0 {
 		return false
 	}
 	found := false
 	eachMember(raw, func(name string, decoder *jsontext.Decoder) bool {
-		_, found = names[name]
+		found = slices.ContainsFunc(names, func(wanted string) bool { return strings.EqualFold(wanted, name) })
 		return !found && decoder.SkipValue() == nil
 	})
 	return found

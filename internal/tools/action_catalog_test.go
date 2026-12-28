@@ -389,6 +389,33 @@ func TestPruneSchemaProperties_ShapesTheSchemaCanTake(t *testing.T) {
 		}
 	})
 
+	t.Run("a property below an object and in the entries of a list", func(t *testing.T) {
+		object := func() map[string]any {
+			return map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"secret": map[string]any{"type": "string"}, "kept": map[string]any{"type": "string"}},
+				"required":   []any{"secret", "kept"},
+			}
+		}
+		schema := map[string]any{"properties": map[string]any{
+			"filters": object(), "rows": map[string]any{"type": "array", "items": object()}, "secret": object(),
+		}}
+		pruned := pruneSchemaProperties(schema, map[string]bool{"filters.secret": true, "rows[].secret": true}, false)
+
+		kept := map[string]any{
+			"type": "object", "properties": map[string]any{"kept": map[string]any{"type": "string"}}, "required": []any{"kept"},
+		}
+		want := map[string]any{"properties": map[string]any{
+			"filters": kept, "rows": map[string]any{"type": "array", "items": kept}, "secret": object(),
+		}}
+		if !reflect.DeepEqual(pruned, want) {
+			t.Errorf("pruned = %v, want %v", pruned, want)
+		}
+		if properties := asMap(schema["properties"]); !reflect.DeepEqual(properties["filters"], object()) || !reflect.DeepEqual(asMap(properties["rows"])["items"], object()) {
+			t.Errorf("schema = %v, want the shared schema left as it was", schema)
+		}
+	})
+
 	t.Run("a schema with no properties", func(t *testing.T) {
 		pruned := pruneSchemaProperties(map[string]any{"type": "object"}, drop, true)
 
@@ -3992,6 +4019,143 @@ func assertNestedRequired(t *testing.T, action actioncatalog.Action, field prese
 		t.Run(name, func(t *testing.T) {
 			if got := refusal(params); got != "" {
 				t.Errorf("refusal = %q, want none", got)
+			}
+		})
+	}
+}
+
+// schemaPropertyAt returns the property of schema at path, a field's path as
+// ActionRoute.TierPruned spells it, and whether there is one.
+func schemaPropertyAt(schema map[string]any, path string) (map[string]any, bool) {
+	name, below, nested := strings.Cut(path, ".")
+	property, served := asMap(schema["properties"])[strings.TrimSuffix(name, "[]")].(map[string]any)
+	if !served || !nested {
+		return property, served
+	}
+	return schemaPropertyAt(entrySchema(property), below)
+}
+
+// TestEveryTierPrunedParam_IsNeitherServedNorSent holds every input field of
+// the catalog that asks for a tier, below the root as at it, at every tier
+// below that one: the served schema does not offer it, a call that gives it
+// is refused by its path on both dispatchers with nothing sent, and a call
+// that gives one below the root and says nothing with it is let through, as
+// it is one the handler sends nothing more for. At the highest tier nothing
+// is left out.
+//
+// The actions with a paid field below the root are named, so a tag that stops
+// being read there fails here.
+func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
+	var requests atomic.Int64
+	served := map[string]map[string]any{}
+	for _, catalog := range nestedParamCatalogs(t, edition.Ultimate, &requests) {
+		for _, action := range catalog.Actions() {
+			served[string(action.ID)] = action.Route.InputSchema
+			if pruned := action.Route.TierPruned; len(pruned) > 0 {
+				t.Errorf("%s leaves out %v at the highest tier, want nothing", action.ID, pruned)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		tier   edition.Tier
+		nested []string
+	}{
+		{edition.Free, []string{
+			"branch.protect", "branch.update_protected",
+			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
+			"project.import_from_file", "project.import_from_s3", "project.import_from_url",
+		}},
+		{edition.Premium, []string{
+			"branch.protect", "branch.update_protected", "group.protected_branch_protect", "group.protected_branch_update",
+			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
+		}},
+	} {
+		t.Run(tc.tier.String(), func(t *testing.T) {
+			nested := map[string]bool{}
+			for _, param := range tierPrunedParams(nestedParamCatalogs(t, tc.tier, &requests)) {
+				id := string(param.action.ID)
+				if strings.Contains(param.path, ".") {
+					nested[id] = true
+				}
+				t.Run(id+"/"+param.path, func(t *testing.T) {
+					requests.Store(0)
+					assertTierPruned(t, param.action, served[id], param.path, func(params map[string]any) map[string]string {
+						return dispatchBothWays(t, param.catalog, param.registry, param.action, params)
+					})
+					if got := requests.Load(); got != 0 {
+						t.Errorf("the dispatchers sent %d request(s), want none", got)
+					}
+				})
+			}
+			if got := slices.Sorted(maps.Keys(nested)); !slices.Equal(got, tc.nested) {
+				t.Errorf("the actions with a field pruned below the root are %v, want %v", got, tc.nested)
+			}
+		})
+	}
+}
+
+// tierPrunedParam is one field an action of a catalog left out for its tier,
+// with the dynamic registry of that catalog.
+type tierPrunedParam struct {
+	catalog  *actioncatalog.Catalog
+	registry *dynamictools.Registry
+	action   actioncatalog.Action
+	path     string
+}
+
+// tierPrunedParams returns every field the actions of catalogs leave out for
+// their tier, once each, but for project.update's confirm: it answers a
+// question the server asks at a paid tier, and no dispatcher reads it as a
+// param.
+func tierPrunedParams(catalogs []*actioncatalog.Catalog) []tierPrunedParam {
+	var params []tierPrunedParam
+	seen := map[string]bool{}
+	for _, catalog := range catalogs {
+		registry := dynamictools.NewRegistryFromCatalog(catalog)
+		for _, action := range catalog.Actions() {
+			for path := range action.Route.TierPruned {
+				key := string(action.ID) + " " + path
+				if seen[key] || path == "confirm" {
+					continue
+				}
+				seen[key] = true
+				params = append(params, tierPrunedParam{catalog: catalog, registry: registry, action: action, path: path})
+			}
+		}
+	}
+	return params
+}
+
+// assertTierPruned judges one field an action's tier leaves out, at path,
+// against whole, the schema the highest tier serves.
+func assertTierPruned(t *testing.T, action actioncatalog.Action, whole map[string]any, path string, dispatch func(map[string]any) map[string]string) {
+	t.Helper()
+	property, known := schemaPropertyAt(whole, path)
+	if !known {
+		t.Fatalf("no tier serves %s", path)
+	}
+	if _, offered := schemaPropertyAt(action.Route.InputSchema, path); offered {
+		t.Errorf("the schema of this tier offers %s", path)
+	}
+	names := strings.Split(strings.ReplaceAll(path, "[]", ""), ".")
+	params := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, clearingFill(property, probedFile), true)
+	want := `param "` + strings.ReplaceAll(path, "[]", "[0]") + `" needs GitLab `
+	answers := dispatch(params)
+	for _, dispatcher := range []string{"meta", "dynamic"} {
+		t.Run(dispatcher, func(t *testing.T) {
+			if !strings.Contains(answers[dispatcher], want) {
+				t.Errorf("the dispatcher answered %q, want it to say %q", answers[dispatcher], want)
+			}
+		})
+	}
+	if len(names) == 1 {
+		return
+	}
+	for name, nothing := range map[string]any{"null": nil, "an empty text": "", "an empty list": []any{}} {
+		t.Run(name, func(t *testing.T) {
+			empty := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, nothing, true)
+			if got := toolutil.TierPrunedParams(action.Route, empty); got != nil {
+				t.Errorf("refused for %v, want it let through", got)
 			}
 		})
 	}
