@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 27,567 |
-| Unit test functions                                   | 25,355 |
+| Total test functions                                  | 27,575 |
+| Unit test functions                                   | 25,363 |
 | E2E test functions                                    |  2,212 |
 | cmd test functions                                    |  6,635 |
 | Test files (internal/)                                |  1,062 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,647 | 53.1% |
+| `TestFunc_Scenario` (2-part)           | 14,648 | 53.1% |
 | `TestFunc` (no underscore)             |    959 |  3.5% |
-| `TestFunc_Scenario_Expected` (3+ part) | 11,961 | 43.4% |
+| `TestFunc_Scenario_Expected` (3+ part) | 11,968 | 43.4% |
 
 ## Test Distribution
 
@@ -47,12 +47,12 @@
 
 | Layer                   | Test Functions | Test Files | Description                                                                                     |
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
-| Core packages           |          4,651 |        305 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
+| Core packages           |          4,652 |        305 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            488 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (206) |         13,581 |        740 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (206) |         13,588 |        740 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,212 |        551 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,635 |        566 | server entry point and developer command utilities                                              |
-| **Total**               |     **27,567** |  **2,179** |                                                                                                 |
+| **Total**               |     **27,575** |  **2,179** |                                                                                                 |
 
 ### Core Packages
 
@@ -93,8 +93,8 @@
 | testutil/netfixture      |        12 |   100.0% | Package netfixture gives a test an HTTP address that stops answering without giving its port away.                                                                                                                                                                                                                                  |
 | testutil/serialtypecheck |         6 |   100.0% | Package serialtypecheck makes golang.org/x/tools/go/packages type-check one package at a time in a race build, and does nothing in any other build.                                                                                                                                                                                 |
 | testutil/shardio         |        32 |   100.0% | Package shardio is the shard mechanism the records written by a test process and read back by a command are built on: one shard file per process, one JSON line per record, a directory tree read in one pass, and a line nobody can read reported rather than dropped.                                                             |
-| toolutil                 |     1,647 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
-| **Subtotal**             | **4,651** |          |                                                                                                                                                                                                                                                                                                                                     |
+| toolutil                 |     1,648 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
+| **Subtotal**             | **4,652** |          |                                                                                                                                                                                                                                                                                                                                     |
 
 ### Tool Sub-Packages (Top Domains by Test Count)
 
@@ -108,11 +108,11 @@
 | issues            |   335 |    99.3% |    27 |
 | jobs              |   243 |    99.7% |    18 |
 | search            |   203 |   100.0% |    13 |
-| orbit             |   201 |    97.7% |     3 |
+| orbit             |   202 |    97.7% |     3 |
 | pipelines         |   197 |   100.0% |    14 |
 | packages          |   190 |    99.5% |    12 |
+| vulnerabilities   |   182 |    98.1% |    32 |
 | commits           |   181 |    99.7% |    15 |
-| vulnerabilities   |   181 |    98.1% |    32 |
 | workitems         |   176 |   100.0% |     7 |
 | runners           |   156 |    99.8% |    22 |
 | resourceevents    |   141 |    99.0% |    20 |
@@ -158,7 +158,7 @@
 | branchrules              |         42 |          1 |   100.0% |         1 |
 | broadcastmessages        |         38 |          1 |   100.0% |         5 |
 | bulkimports              |         37 |          2 |    97.8% |        13 |
-| cicatalog                |         79 |          6 |   100.0% |         6 |
+| cicatalog                |         80 |          6 |   100.0% |         6 |
 | cilint                   |         33 |          1 |   100.0% |         2 |
 | civariables              |         55 |          2 |   100.0% |         5 |
 | ciyamltemplates          |         24 |          1 |   100.0% |         2 |
@@ -188,11 +188,11 @@
 | elicitationtools         |         76 |          2 |   100.0% |         4 |
 | enterpriseusers          |         49 |          3 |    99.5% |         5 |
 | environments             |         93 |          3 |    99.7% |         8 |
-| epicdiscussions          |         55 |          3 |    99.6% |         7 |
-| epicissues               |         29 |          2 |   100.0% |         4 |
-| epicnotes                |         38 |          2 |   100.0% |         5 |
+| epicdiscussions          |         56 |          3 |    99.6% |         7 |
+| epicissues               |         30 |          2 |   100.0% |         4 |
+| epicnotes                |         39 |          2 |   100.0% |         5 |
 | epics                    |        121 |          7 |    99.2% |        11 |
-| epicworkitems            |         20 |          2 |   100.0% |         0 |
+| epicworkitems            |         21 |          2 |   100.0% |         0 |
 | errortracking            |         25 |          2 |   100.0% |         6 |
 | events                   |         74 |          2 |   100.0% |         2 |
 | experiments              |          5 |          1 |    93.8% |         5 |
@@ -266,7 +266,7 @@
 | mrnotes                  |         54 |          4 |   100.0% |         5 |
 | namespaces               |         54 |          2 |   100.0% |         4 |
 | notifications            |         46 |          2 |   100.0% |         6 |
-| orbit                    |        201 |         13 |    97.7% |         3 |
+| orbit                    |        202 |         13 |    97.7% |         3 |
 | organizations            |         20 |          4 |    90.6% |        10 |
 | packageformats           |         25 |          7 |    89.2% |        40 |
 | packages                 |        190 |          8 |    99.5% |        12 |
@@ -328,7 +328,7 @@
 | usergpgkeys              |         63 |          3 |    98.8% |        10 |
 | users                    |        373 |         16 |    99.6% |        63 |
 | virtualregistry          |         40 |          9 |   100.0% |        61 |
-| vulnerabilities          |        181 |         13 |    98.1% |        32 |
+| vulnerabilities          |        182 |         13 |    98.1% |        32 |
 | waitpoll                 |         45 |          3 |   100.0% |         0 |
 | wikis                    |         94 |          3 |    98.4% |        11 |
 | workitemchildren         |         15 |          3 |   100.0% |         4 |
@@ -339,7 +339,7 @@
 | workitems                |        176 |          9 |   100.0% |         7 |
 | workitemsavedviews       |         71 |          5 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **13,581** |    **740** |          | **1,697** |
+| **Total**                | **13,588** |    **740** |          | **1,697** |
 
 </details>
 
