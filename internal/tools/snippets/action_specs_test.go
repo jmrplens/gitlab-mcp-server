@@ -37,6 +37,24 @@ func TestDecorateSnippetMeta_UnknownToolIsNoop(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_ListAll_IsOfferedToEverySignedInUser holds the texts of the
+// instance list to its route, which only asks for a signed-in user and answers
+// each one with the snippets that user may read. Calling it administrators
+// only made a model give up on it for everybody else.
+func TestActionSpecs_ListAll_IsOfferedToEverySignedInUser(t *testing.T) {
+	spec := snippetSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())))["gitlab_snippet_list_all"]
+	if want := "Any signed-in user can call it"; !strings.Contains(spec.Usage, want) {
+		t.Errorf("Usage = %q, want it to say %q", spec.Usage, want)
+	}
+	for _, text := range []string{spec.Usage, spec.IndividualTool.Description} {
+		t.Run(text[:20], func(t *testing.T) {
+			if strings.Contains(text, "(admin") {
+				t.Errorf("text = %q, want it not to call the action administrators only", text)
+			}
+		})
+	}
+}
+
 // TestActionSpecs_MetadataPopulated verifies every snippet action spec carries
 // non-generic discovery metadata (R-META): a custom usage, natural-language
 // aliases, related actions, and a "Returns: … See also: …" description.

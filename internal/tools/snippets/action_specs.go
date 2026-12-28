@@ -144,10 +144,10 @@ var snippetActionMeta = map[string]snippetActionMetaEntry{
 		description: "List snippets owned by the authenticated user. Returns: snippets with title, visibility, author, files, and pagination metadata. See also: gitlab_snippet_get, gitlab_snippet_create, gitlab_snippet_explore.",
 	},
 	"gitlab_snippet_list_all": {
-		usage:       "List every snippet on the instance (admin only). Use created_after/created_before and repository_storage filters, plus offset pagination, for cross-instance audits.",
+		usage:       "List every snippet on the instance that the authenticated user may read. Any signed-in user can call it, and an administrator or auditor is answered with all of them. Filter with created_after/created_before, and with repository_storage as an administrator, plus offset pagination.",
 		aliases:     []string{"list all snippets", "admin list snippets", "list snippets across instance"},
 		related:     []string{actionSnippetList, "snippet.explore", actionSnippetGet},
-		description: "List all snippets on the instance (admin). Returns: snippets with author, visibility, repository storage, and pagination metadata. See also: gitlab_snippet_list, gitlab_snippet_explore, gitlab_snippet_get.",
+		description: "List all snippets on the instance that the authenticated user may read. Returns: snippets with author, visibility, repository storage, and pagination metadata. See also: gitlab_snippet_list, gitlab_snippet_explore, gitlab_snippet_get.",
 	},
 	"gitlab_snippet_get": {
 		usage:       "Fetch one personal snippet by its global snippet_id. Use after a snippet list or when the prompt already names a concrete snippet ID. Returns a structured not-found result on 404.",
