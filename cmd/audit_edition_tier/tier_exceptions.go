@@ -52,6 +52,8 @@ const (
 
 	docApprovalSettingsPremium = "the private project approval settings API, on no doc/api page, is mounted only by ee/lib/api/project_approval_settings.rb with route_setting :tier, :premium: 404 on CE"
 
+	docLDAPOverridePremium = "the LDAP override of a group member is mounted only by ee/lib/ee/api/members.rb (404 on CE), and the override applies to a member LDAP group sync added, which ldap_group_sync, a Premium feature, runs"
+
 	docAuditStreamGroup    = "doc/api/graphql/audit_event_streaming_groups.md = Ultimate"
 	docAuditStreamInstance = "doc/api/graphql/audit_event_streaming_instances.md = Ultimate"
 )
@@ -133,6 +135,11 @@ var acceptedTierExceptions = map[string]tierException{
 	"group.group_billable_member_memberships_list": {tierPremium, docBillableMembersPrem},
 	"group.group_billable_member_remove":           {tierPremium, docBillableMembersPrem},
 	"group.list_provisioned_users":                 {tierPremium, "provisioned users = Premium"},
+
+	// The LDAP override of a group member: group_members.md is page-Free and
+	// marks neither section.
+	"group.group_member_override_set":    {tierPremium, docLDAPOverridePremium},
+	"group.group_member_override_remove": {tierPremium, docLDAPOverridePremium},
 
 	// Deployment approval, the same split on deployments.md: the page is Free
 	// and the 'Approve or reject a deployment' section is Premium, Ultimate,

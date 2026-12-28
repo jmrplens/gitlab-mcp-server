@@ -688,7 +688,7 @@ const (
 func TestRunMain_FreePages_GradeTheirPaidActionsRight(t *testing.T) {
 	root := fakeModuleRoot(t)
 	// sequential: each step seeds one page of the cache the one run below reads.
-	for _, area := range []string{"deployments", "emoji_reactions", "projects", "resource_label_events"} {
+	for _, area := range []string{"deployments", "emoji_reactions", "group_members", "projects", "resource_label_events"} {
 		seedDoc(t, apidocs.CacheDir(root), area, freeBadgeDoc)
 	}
 	t.Chdir(root)
@@ -704,6 +704,7 @@ func TestRunMain_FreePages_GradeTheirPaidActionsRight(t *testing.T) {
 		"group.emoji_epic_list", "group.emoji_epic_get", "group.emoji_epic_create", "group.emoji_epic_delete",
 		"group.emoji_epic_note_list", "group.emoji_epic_note_get", "group.emoji_epic_note_create", "group.emoji_epic_note_delete",
 		"group.event_epic_state_list", "group.event_epic_state_get",
+		"group.group_member_override_set", "group.group_member_override_remove",
 		"project.approval_setting_get", "project.approval_setting_rule_create",
 		"project.approval_setting_rule_update", "project.approval_setting_rule_delete",
 	} {
