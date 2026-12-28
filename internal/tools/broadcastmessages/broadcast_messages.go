@@ -127,7 +127,7 @@ type CreateInput struct {
 	Message            string  `json:"message" jsonschema:"Message text. Supports Markdown.,required"`
 	StartsAt           string  `json:"starts_at,omitempty" jsonschema:"Start time in ISO 8601 format"`
 	EndsAt             string  `json:"ends_at,omitempty" jsonschema:"End time in ISO 8601 format"`
-	Font               string  `json:"font,omitempty" jsonschema:"Font for the message"`
+	Font               string  `json:"font,omitempty" jsonschema:"Text color as a hex code such as #FFFFFF, not a typeface. GitLab deprecates it in favor of theme and still accepts it"`
 	TargetAccessLevels []int64 `json:"target_access_levels,omitempty" jsonschema:"Access levels to target (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). A broadcast message cannot target Security Manager"`
 	TargetPath         string  `json:"target_path,omitempty" jsonschema:"Target path to show message on"`
 	BroadcastType      string  `json:"broadcast_type,omitempty" jsonschema:"Type: banner or notification"`
@@ -192,7 +192,7 @@ type UpdateInput struct {
 	// The font and the color are pointers so the empty string that clears
 	// either reaches GitLab: app/models/system/broadcast_message.rb allows a
 	// blank one of each (issue 1306).
-	Font               *string `json:"font,omitempty" jsonschema:"Font for the message. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	Font               *string `json:"font,omitempty" jsonschema:"Text color as a hex code such as #FFFFFF, not a typeface. GitLab deprecates it in favor of theme and still accepts it. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	TargetAccessLevels []int64 `json:"target_access_levels,omitempty" jsonschema:"Access levels to target (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). A broadcast message cannot target Security Manager. Pass [] to show the message to every role. Omit the field to leave them untouched"`
 	TargetPath         *string `json:"target_path,omitempty" jsonschema:"Target path to show message on. Pass an empty string to remove it, so the message shows on every page. Omit the field to leave it untouched"`
 	BroadcastType      string  `json:"broadcast_type,omitempty" jsonschema:"Type: banner or notification"`

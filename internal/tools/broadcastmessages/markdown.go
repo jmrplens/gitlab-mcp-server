@@ -74,7 +74,7 @@ func FormatMessageMarkdown(item MessageItem) *mcp.CallToolResult {
 	c.Time("Ends At", item.EndsAt)
 	c.Field("Theme", item.Theme)
 	// The color and the font are what an administrator typed into the message
-	// form: a hex value and a CSS font name.
+	// form: the hex codes of the background and of the text.
 	c.Field("Color", item.Color)
 	c.Field("Font", item.Font)
 	// A target path is a path glob an administrator types into the message.
