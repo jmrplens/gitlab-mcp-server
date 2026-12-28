@@ -536,6 +536,14 @@ const (
 	actionIssueIterationEventGet  harness.ActionID = "issue.event_issue_iteration_get"
 )
 
+// The issue counts, Free in the catalog and read here because counting the
+// issues of two assignees is licensed.
+const (
+	actionIssueStatisticsGet        harness.ActionID = "issue.statistics_get"
+	actionIssueStatisticsGetGroup   harness.ActionID = "issue.statistics_get_group"
+	actionIssueStatisticsGetProject harness.ActionID = "issue.statistics_get_project"
+)
+
 // The metric images of an incident, which GitLab's Enterprise Edition mounts
 // behind a Premium licensed feature.
 const (

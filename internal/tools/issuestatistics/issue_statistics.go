@@ -57,24 +57,25 @@ func fromGL(s *gl.IssuesStatistics) StatisticsOutput {
 // issue-statistics lookups. It mirrors the common option fields of
 // [gl.GetIssuesStatisticsOptions], [gl.GetGroupIssuesStatisticsOptions], and
 // [gl.GetProjectIssuesStatisticsOptions] so the option-builder helpers stay in
-// lockstep across the three scopes.
+// lockstep across the three scopes. The assignee usernames are not among them:
+// client-go writes that list as a repeated assignee_username, of which GitLab
+// reads the last, so each handler sends it as assignee_username[] itself.
 type statisticsFilters struct {
-	Labels           []string             `json:"labels,omitempty"`
-	Milestone        string               `json:"milestone,omitempty"`
-	Scope            string               `json:"scope,omitempty"`
-	Search           string               `json:"search,omitempty"`
-	AssigneeID       toolutil.StringOrInt `json:"assignee_id,omitempty"`
-	AssigneeUsername []string             `json:"assignee_username,omitempty"`
-	AuthorID         *int64               `json:"author_id,omitempty"`
-	AuthorUsername   string               `json:"author_username,omitempty"`
-	Confidential     *bool                `json:"confidential,omitempty"`
-	CreatedAfter     string               `json:"created_after,omitempty"`
-	CreatedBefore    string               `json:"created_before,omitempty"`
-	UpdatedAfter     string               `json:"updated_after,omitempty"`
-	UpdatedBefore    string               `json:"updated_before,omitempty"`
-	IIDs             []int64              `json:"iids[],omitempty"`
-	In               string               `json:"in,omitempty"`
-	MyReactionEmoji  string               `json:"my_reaction_emoji,omitempty"`
+	Labels          []string             `json:"labels,omitempty"`
+	Milestone       string               `json:"milestone,omitempty"`
+	Scope           string               `json:"scope,omitempty"`
+	Search          string               `json:"search,omitempty"`
+	AssigneeID      toolutil.StringOrInt `json:"assignee_id,omitempty"`
+	AuthorID        *int64               `json:"author_id,omitempty"`
+	AuthorUsername  string               `json:"author_username,omitempty"`
+	Confidential    *bool                `json:"confidential,omitempty"`
+	CreatedAfter    string               `json:"created_after,omitempty"`
+	CreatedBefore   string               `json:"created_before,omitempty"`
+	UpdatedAfter    string               `json:"updated_after,omitempty"`
+	UpdatedBefore   string               `json:"updated_before,omitempty"`
+	IIDs            []int64              `json:"iids[],omitempty"`
+	In              string               `json:"in,omitempty"`
+	MyReactionEmoji string               `json:"my_reaction_emoji,omitempty"`
 }
 
 // labelOptions converts a label-name slice into a [*gl.LabelOptions], or nil
@@ -93,14 +94,6 @@ func optStr(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-// optStrings returns a pointer to a string slice, or nil when empty.
-func optStrings(values []string) *[]string {
-	if len(values) == 0 {
-		return nil
-	}
-	return &values
 }
 
 // optIIDs returns a pointer to the int64 IID slice, or nil when empty.
@@ -122,7 +115,7 @@ type GetInput struct {
 	Search           string               `json:"search,omitempty"            jsonschema:"Search string for title and description"`
 	In               string               `json:"in,omitempty"                jsonschema:"Fields the search query applies to (title, description, or title,description)"`
 	AssigneeID       toolutil.StringOrInt `json:"assignee_id,omitempty"       jsonschema:"Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is"`
-	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Filter by assignee usernames"`
+	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Usernames the issue has to be assigned to, all of them. More than one needs GitLab Premium or Ultimate"`
 	AuthorID         *int64               `json:"author_id,omitempty"         jsonschema:"Filter by author user ID"`
 	AuthorUsername   string               `json:"author_username,omitempty"   jsonschema:"Filter by author username"`
 	Confidential     *bool                `json:"confidential,omitempty"      jsonschema:"Filter by confidential status"`
@@ -166,17 +159,16 @@ func refusesGlobalScopeAll(err error) bool {
 // the result.
 func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (StatisticsOutput, error) {
 	opts := &gl.GetIssuesStatisticsOptions{
-		Labels:           labelOptions(input.Labels),
-		Milestone:        optStr(input.Milestone),
-		Scope:            optStr(input.Scope),
-		Search:           optStr(input.Search),
-		In:               optStr(input.In),
-		AuthorID:         input.AuthorID,
-		AuthorUsername:   optStr(input.AuthorUsername),
-		AssigneeUsername: optStrings(input.AssigneeUsername),
-		MyReactionEmoji:  optStr(input.MyReactionEmoji),
-		IIDs:             optIIDs(input.IIDs),
-		Confidential:     input.Confidential,
+		Labels:          labelOptions(input.Labels),
+		Milestone:       optStr(input.Milestone),
+		Scope:           optStr(input.Scope),
+		Search:          optStr(input.Search),
+		In:              optStr(input.In),
+		AuthorID:        input.AuthorID,
+		AuthorUsername:  optStr(input.AuthorUsername),
+		MyReactionEmoji: optStr(input.MyReactionEmoji),
+		IIDs:            optIIDs(input.IIDs),
+		Confidential:    input.Confidential,
 	}
 	assigneeQuery, err := parseStatisticsFilters(statisticsFilters{
 		AssigneeID:   input.AssigneeID,
@@ -195,7 +187,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Stat
 		return StatisticsOutput{}, err
 	}
 	stats, _, err := client.GL().IssuesStatistics.GetIssuesStatistics(opts, gl.WithContext(ctx), assigneeQuery,
-		toolutil.SendUnmodeledParams(planning.unmodeled()))
+		toolutil.SendUnmodeledParams(planning.unmodeled()), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"assignee_username": input.AssigneeUsername}))
 	if err != nil {
 		if refusesGlobalScopeAll(err) {
 			return StatisticsOutput{}, toolutil.WrapErrWithHint("gitlab_get_issue_statistics", err, hintScopeAllRefused)
@@ -215,7 +207,7 @@ type GetGroupInput struct {
 	Scope            string               `json:"scope,omitempty"             jsonschema:"Scope: created_by_me, assigned_to_me, all"`
 	Search           string               `json:"search,omitempty"            jsonschema:"Search string for title and description"`
 	AssigneeID       toolutil.StringOrInt `json:"assignee_id,omitempty"       jsonschema:"Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is"`
-	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Filter by assignee usernames"`
+	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Usernames the issue has to be assigned to, all of them. More than one needs GitLab Premium or Ultimate"`
 	AuthorID         *int64               `json:"author_id,omitempty"         jsonschema:"Filter by author user ID"`
 	AuthorUsername   string               `json:"author_username,omitempty"   jsonschema:"Filter by author username"`
 	Confidential     *bool                `json:"confidential,omitempty"      jsonschema:"Filter by confidential status"`
@@ -237,8 +229,7 @@ type GetGroupInput struct {
 func GetGroup(ctx context.Context, client *gitlabclient.Client, input GetGroupInput) (StatisticsOutput, error) {
 	opts, assigneeQuery, err := groupIssueStatsOptions(statisticsFilters{
 		Labels: input.Labels, Milestone: input.Milestone, Scope: input.Scope, Search: input.Search,
-		AssigneeID: input.AssigneeID, AssigneeUsername: input.AssigneeUsername,
-		AuthorID: input.AuthorID, AuthorUsername: input.AuthorUsername,
+		AssigneeID: input.AssigneeID, AuthorID: input.AuthorID, AuthorUsername: input.AuthorUsername,
 		Confidential: input.Confidential, CreatedAfter: input.CreatedAfter, CreatedBefore: input.CreatedBefore,
 		UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
 		IIDs: input.IIDs, MyReactionEmoji: input.MyReactionEmoji,
@@ -254,7 +245,7 @@ func GetGroup(ctx context.Context, client *gitlabclient.Client, input GetGroupIn
 		return StatisticsOutput{}, searchErr
 	}
 	stats, _, err := client.GL().IssuesStatistics.GetGroupIssuesStatistics(input.GroupID, opts, gl.WithContext(ctx), assigneeQuery,
-		toolutil.SendUnmodeledParams(planning.unmodeled()), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"in": input.In}))
+		toolutil.SendUnmodeledParams(planning.unmodeled()), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"in": input.In, "assignee_username": input.AssigneeUsername}))
 	if err != nil {
 		return StatisticsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_group_issue_statistics", err, http.StatusNotFound, "verify group_id with group.get")
 	}
@@ -318,16 +309,15 @@ func parseStatisticsDates(filters statisticsFilters, createdAfter, createdBefore
 // carries an assignee_id of None or Any.
 func groupIssueStatsOptions(filters statisticsFilters) (*gl.GetGroupIssuesStatisticsOptions, gl.RequestOptionFunc, error) {
 	opts := &gl.GetGroupIssuesStatisticsOptions{
-		Labels:           labelOptions(filters.Labels),
-		IIDs:             optIIDs(filters.IIDs),
-		Milestone:        optStr(filters.Milestone),
-		Scope:            optStr(filters.Scope),
-		AuthorID:         filters.AuthorID,
-		AuthorUsername:   optStr(filters.AuthorUsername),
-		AssigneeUsername: optStrings(filters.AssigneeUsername),
-		MyReactionEmoji:  optStr(filters.MyReactionEmoji),
-		Search:           optStr(filters.Search),
-		Confidential:     filters.Confidential,
+		Labels:          labelOptions(filters.Labels),
+		IIDs:            optIIDs(filters.IIDs),
+		Milestone:       optStr(filters.Milestone),
+		Scope:           optStr(filters.Scope),
+		AuthorID:        filters.AuthorID,
+		AuthorUsername:  optStr(filters.AuthorUsername),
+		MyReactionEmoji: optStr(filters.MyReactionEmoji),
+		Search:          optStr(filters.Search),
+		Confidential:    filters.Confidential,
 	}
 	assigneeQuery, err := parseStatisticsFilters(filters, statisticsDests{
 		assignee:     &opts.AssigneeID,
@@ -350,7 +340,7 @@ type GetProjectInput struct {
 	Scope            string               `json:"scope,omitempty"             jsonschema:"Scope: created_by_me, assigned_to_me, all"`
 	Search           string               `json:"search,omitempty"            jsonschema:"Search string for title and description"`
 	AssigneeID       toolutil.StringOrInt `json:"assignee_id,omitempty"       jsonschema:"Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is"`
-	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Filter by assignee usernames"`
+	AssigneeUsername []string             `json:"assignee_username,omitempty" jsonschema:"Usernames the issue has to be assigned to, all of them. More than one needs GitLab Premium or Ultimate"`
 	AuthorID         *int64               `json:"author_id,omitempty"         jsonschema:"Filter by author user ID"`
 	AuthorUsername   string               `json:"author_username,omitempty"   jsonschema:"Filter by author username"`
 	Confidential     *bool                `json:"confidential,omitempty"      jsonschema:"Filter by confidential status"`
@@ -372,8 +362,7 @@ type GetProjectInput struct {
 func GetProject(ctx context.Context, client *gitlabclient.Client, input GetProjectInput) (StatisticsOutput, error) {
 	opts, assigneeQuery, err := projectIssueStatsOptions(statisticsFilters{
 		Labels: input.Labels, Milestone: input.Milestone, Scope: input.Scope, Search: input.Search,
-		AssigneeID: input.AssigneeID, AssigneeUsername: input.AssigneeUsername,
-		AuthorID: input.AuthorID, AuthorUsername: input.AuthorUsername,
+		AssigneeID: input.AssigneeID, AuthorID: input.AuthorID, AuthorUsername: input.AuthorUsername,
 		Confidential: input.Confidential, CreatedAfter: input.CreatedAfter, CreatedBefore: input.CreatedBefore,
 		UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
 		IIDs: input.IIDs, MyReactionEmoji: input.MyReactionEmoji,
@@ -389,7 +378,7 @@ func GetProject(ctx context.Context, client *gitlabclient.Client, input GetProje
 		return StatisticsOutput{}, searchErr
 	}
 	stats, _, err := client.GL().IssuesStatistics.GetProjectIssuesStatistics(input.ProjectID, opts, gl.WithContext(ctx), assigneeQuery,
-		toolutil.SendUnmodeledParams(planning.unmodeled()), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"in": input.In}))
+		toolutil.SendUnmodeledParams(planning.unmodeled()), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"in": input.In, "assignee_username": input.AssigneeUsername}))
 	if err != nil {
 		return StatisticsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_project_issue_statistics", err, http.StatusNotFound, "verify project_id with project.get")
 	}
@@ -401,16 +390,15 @@ func GetProject(ctx context.Context, client *gitlabclient.Client, input GetProje
 // carries an assignee_id of None or Any.
 func projectIssueStatsOptions(filters statisticsFilters) (*gl.GetProjectIssuesStatisticsOptions, gl.RequestOptionFunc, error) {
 	opts := &gl.GetProjectIssuesStatisticsOptions{
-		IIDs:             optIIDs(filters.IIDs),
-		Labels:           labelOptions(filters.Labels),
-		Milestone:        optStr(filters.Milestone),
-		Scope:            optStr(filters.Scope),
-		AuthorID:         filters.AuthorID,
-		AuthorUsername:   optStr(filters.AuthorUsername),
-		AssigneeUsername: optStrings(filters.AssigneeUsername),
-		MyReactionEmoji:  optStr(filters.MyReactionEmoji),
-		Search:           optStr(filters.Search),
-		Confidential:     filters.Confidential,
+		IIDs:            optIIDs(filters.IIDs),
+		Labels:          labelOptions(filters.Labels),
+		Milestone:       optStr(filters.Milestone),
+		Scope:           optStr(filters.Scope),
+		AuthorID:        filters.AuthorID,
+		AuthorUsername:  optStr(filters.AuthorUsername),
+		MyReactionEmoji: optStr(filters.MyReactionEmoji),
+		Search:          optStr(filters.Search),
+		Confidential:    filters.Confidential,
 	}
 	assigneeQuery, err := parseStatisticsFilters(filters, statisticsDests{
 		assignee:     &opts.AssigneeID,
