@@ -96,16 +96,29 @@ type deletionAnswer struct {
 
 // read sends a query and returns its data with what GitLab said beside it.
 //
-// newer names the flags of the fields a supported release may not have yet.
-// They are asked for first, and the document is sent again without them when
-// GitLab answers that it has no such field, which it says before it runs
-// anything.
+// newer names the flags of the fields a supported release may not have yet, as
+// [readServed] takes them.
 func read[D any](ctx context.Context, client *gitlabclient.Client, op, document string, vars map[string]any, newer ...string) (D, []toolutil.GraphQLError, error) {
-	got, err := query[D](ctx, client, op, document, vars, newer)
-	if len(newer) > 0 && errors.Is(toolutil.GraphQLTopLevelError(op, got.Errors), toolutil.ErrGraphQLFieldNotServed) {
-		got, err = query[D](ctx, client, op, document, vars, nil)
+	data, said, _, err := readServed[D](ctx, client, op, document, vars, newer)
+	return data, said, err
+}
+
+// readServed is [read] for a caller that has to tell a field this release does
+// not have from one GitLab answered null: it also returns the flags of the
+// document GitLab took.
+//
+// newer goes from the oldest release to the newest. All of them are asked for
+// first, and the document is sent again without the newest one left each time
+// GitLab answers that it has no such field, which it says before it runs
+// anything. A release that has only some of them so keeps those.
+func readServed[D any](ctx context.Context, client *gitlabclient.Client, op, document string, vars map[string]any, newer []string) (data D, said []toolutil.GraphQLError, served []string, err error) {
+	served = newer
+	got, err := query[D](ctx, client, op, document, vars, served)
+	for len(served) > 0 && errors.Is(toolutil.GraphQLTopLevelError(op, got.Errors), toolutil.ErrGraphQLFieldNotServed) {
+		served = served[:len(served)-1]
+		got, err = query[D](ctx, client, op, document, vars, served)
 	}
-	return got.Data, got.Errors, err
+	return got.Data, got.Errors, served, err
 }
 
 // query sends a document once, with the selections the flags name.

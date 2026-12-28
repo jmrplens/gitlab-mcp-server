@@ -6,6 +6,8 @@ package compliance
 import (
 	"strings"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // wantMarkdown fails unless a render opens with want, which leaves out the
@@ -38,7 +40,7 @@ const requirementTable = "\n### Requirements\n\n| ID | Requirement | Description
 // rather than the page's length, the cursors, and what a page answered in part
 // says.
 func TestFormatFrameworkListMarkdown_RendersThePage(t *testing.T) {
-	out := ListFrameworksOutput{Frameworks: []Framework{wantFramework()}, TotalCount: 30, Pagination: wantPage()}
+	out := ListFrameworksOutput{Frameworks: []Framework{wantFramework()}, TotalCount: new(int64(30)), Pagination: wantPage()}
 	const want = "## Compliance Frameworks (30)\n\n| ID | Name | Default | Description | Updated |\n| --- | --- | --- | --- | --- |\n" +
 		"| 7 | SOC 2 | ✅ | Audit | 1 Dec 2026 10:00 UTC |\n\nShowing 1 items | next page cursor: `end` | prev page cursor: `start`\n"
 	wantMarkdown(t, FormatFrameworkListMarkdown(out), want, actionFrameworkGet, actionProjectFrameworkSet)
@@ -47,6 +49,41 @@ func TestFormatFrameworkListMarkdown_RendersThePage(t *testing.T) {
 	if got := FormatFrameworkListMarkdown(ListFrameworksOutput{}); !strings.Contains(got, "No compliance frameworks found") {
 		t.Errorf("an empty page = %q", got)
 	}
+}
+
+// TestFormatFrameworkListMarkdown_UnknownTotal_IsSaid verifies a page of a
+// release that does not count the frameworks: the heading does not give the
+// page's length as the total when there is another page, and a next step says
+// that the total is unknown. The only page there is holds all of them, so it
+// has nothing to say.
+func TestFormatFrameworkListMarkdown_UnknownTotal_IsSaid(t *testing.T) {
+	const unknown = "how many match in all is unknown"
+	for _, tt := range []struct {
+		name    string
+		page    toolutil.GraphQLPaginationOutput
+		heading string
+		said    bool
+	}{
+		{"another page", toolutil.GraphQLPaginationOutput{HasNextPage: true, EndCursor: "end"}, "## Compliance Frameworks (1 shown, more available)\n", true},
+		{"the last of several", toolutil.GraphQLPaginationOutput{HasPreviousPage: true, StartCursor: "start"}, "## Compliance Frameworks (1)\n", true},
+		{"the only one", toolutil.GraphQLPaginationOutput{}, "## Compliance Frameworks (1)\n", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := FormatFrameworkListMarkdown(ListFrameworksOutput{Frameworks: []Framework{wantFramework()}, Pagination: tt.page})
+			if !strings.HasPrefix(got, tt.heading) || strings.Contains(got, unknown) != tt.said {
+				t.Errorf("render = %s\nwant the heading %q and the unknown total said: %v", got, tt.heading, tt.said)
+			}
+		})
+	}
+}
+
+// TestFormatFrameworkMarkdown_UnknownPolicies_AreSaid verifies that a framework
+// of a release that does not answer its security policies says that they are
+// unknown, where silence would read as none.
+func TestFormatFrameworkMarkdown_UnknownPolicies_AreSaid(t *testing.T) {
+	out := GetFrameworkOutput{Framework: wantFramework(), SecurityPoliciesUnknown: true, Projects: []ProjectRef{}}
+	wantMarkdown(t, FormatFrameworkMarkdown(out), frameworkCard+"- **Projects**: 0\n- **Security policies**: unknown before GitLab 19.0\n",
+		actionFrameworkUpdate, actionFrameworkDelete)
 }
 
 // TestFormatFrameworkMarkdown_RendersItsParts verifies the card of a framework
