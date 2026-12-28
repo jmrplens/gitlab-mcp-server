@@ -249,6 +249,34 @@ func projectSettingReason(condition string) string {
 		"the zero of its type, which would read as a setting GitLab answered"
 }
 
+// The conditions the project flags client-go's Project has modeled all along
+// are sent under, each the reason the key is read off the capture once
+// [projectGatedReason] says what the SDK makes of its absence.
+const (
+	projectMergePipelinesFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project that has merge_pipelines, " +
+		"with a license or with registration features on"
+	projectMirrorFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project that has repository_mirrors, " +
+		"with a license or with registration features on"
+	projectMirroredFlag    = "ee/lib/ee/api/entities/project.rb sends the flag only on a project that is a pull mirror"
+	projectEnvironmentFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries " +
+		"protected_environments"
+	projectJiraFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries " +
+		"jira_issue_association_enforcement"
+	projectEditionFlag = "ee/lib/ee/api/entities/project.rb sends the flag on every Enterprise Edition and the Community " +
+		"Edition's entity has no such key"
+	projectSecretFlag = "ee/lib/ee/api/entities/project.rb sends the flag only to a caller holding " +
+		"read_secret_push_protection_info on the project"
+	projectDuoReviewFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose merge requests GitLab Duo " +
+		"can review on its own"
+)
+
+// projectGatedReason is why a flag client-go's Project has modeled all along
+// is read off the capture: condition is when GitLab sends it.
+func projectGatedReason(condition string) string {
+	return condition + ", while client-go's Project decodes the key an answer leaves out as false, which would read as a " +
+		"setting the project has switched off"
+}
+
 // projectFlagCapture declares a flag of the project entity kept for its
 // presence.
 func projectFlagCapture(key, field, reason string) captureDeclaration {
@@ -322,6 +350,19 @@ var presenceCaptures = []captureDeclaration{
 	projectFlagCapture("duo_remote_flows_enabled", "DuoRemoteFlowsEnabled", projectSettingReason(projectFlowsSetting)),
 	projectFlagCapture("spp_repository_pipeline_access", "SPPRepositoryPipelineAccess", projectSettingReason(projectPolicySetting)),
 	projectFlagCapture("web_based_commit_signing_enabled", "WebBasedCommitSigningEnabled", projectSettingReason(projectSaasSetting)),
+	projectFlagCapture("merge_pipelines_enabled", "MergePipelinesEnabled", projectGatedReason(projectMergePipelinesFlag)),
+	projectFlagCapture("merge_trains_enabled", "MergeTrainsEnabled", projectGatedReason(projectMergePipelinesFlag)),
+	projectFlagCapture("merge_trains_skip_train_allowed", "MergeTrainsSkipTrainAllowed", projectGatedReason(projectMergePipelinesFlag)),
+	projectFlagCapture("mirror", "Mirror", projectGatedReason(projectMirrorFlag)),
+	projectFlagCapture("mirror_trigger_builds", "MirrorTriggerBuilds", projectGatedReason(projectMirroredFlag)),
+	projectFlagCapture("only_mirror_protected_branches", "OnlyMirrorProtectedBranches", projectGatedReason(projectMirroredFlag)),
+	projectFlagCapture("mirror_overwrites_diverged_branches", "MirrorOverwritesDivergedBranches", projectGatedReason(projectMirroredFlag)),
+	projectFlagCapture("allow_pipeline_trigger_approve_deployment", "AllowPipelineTriggerApproveDeployment", projectGatedReason(projectEnvironmentFlag)),
+	projectFlagCapture("prevent_merge_without_jira_issue", "PreventMergeWithoutJiraIssue", projectGatedReason(projectJiraFlag)),
+	projectFlagCapture("requirements_enabled", "RequirementsEnabled", projectGatedReason(projectEditionFlag)),
+	projectFlagCapture("security_and_compliance_enabled", "SecurityAndComplianceEnabled", projectGatedReason(projectEditionFlag)),
+	projectFlagCapture("pre_receive_secret_detection_enabled", "PreReceiveSecretDetectionEnabled", projectGatedReason(projectSecretFlag)),
+	projectFlagCapture("auto_duo_code_review_enabled", "AutoDuoCodeReviewEnabled", projectGatedReason(projectDuoReviewFlag)),
 	groupSHACapture("lock_require_sha_for_merge", "LockRequireSHAForMerge"),
 	groupSHACapture("require_sha_for_merge", "RequireSHAForMerge"),
 }

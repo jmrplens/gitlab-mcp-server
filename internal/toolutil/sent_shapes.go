@@ -1599,7 +1599,9 @@ func CapturedIssues(capture *gitlabclient.ResponseCapture, decoded int) ([]Issue
 // flows, the web commit signing and the policy project access from v3.73.0,
 // each as a plain value, which reads the key an answer leaves out as false,
 // zero or empty, so they stay here to keep an absent key apart from a setting
-// switched off.
+// switched off. The merged results, merge train, pull mirror, requirements,
+// security and compliance, secret detection and Duo review flags at the end
+// are modeled by client-go the same way and are here for that reason alone.
 //
 // The tiers here are read from the licensed feature each lambda names rather
 // than from the audit's resolved tier, because gen_api_live captures a
@@ -1647,6 +1649,30 @@ type ProjectExtra struct {
 	// AIGovernanceEnabled is sent from 19.7 on the read of one project alone,
 	// to the Developer role and above or an auditor, whatever the license.
 	AIGovernanceEnabled *bool `json:"ai_governance_enabled"`
+	// The three are sent while the project has merge_pipelines: Premium, or a
+	// self-managed Enterprise Edition on Free with registration features on.
+	MergePipelinesEnabled       *bool `json:"merge_pipelines_enabled"`
+	MergeTrainsEnabled          *bool `json:"merge_trains_enabled"`
+	MergeTrainsSkipTrainAllowed *bool `json:"merge_trains_skip_train_allowed"`
+	// Mirror is sent while the project has repository_mirrors, under the same
+	// two conditions, and the other three only while it is a pull mirror.
+	Mirror                           *bool `json:"mirror"`
+	MirrorTriggerBuilds              *bool `json:"mirror_trigger_builds"`
+	OnlyMirrorProtectedBranches      *bool `json:"only_mirror_protected_branches"`
+	MirrorOverwritesDivergedBranches *bool `json:"mirror_overwrites_diverged_branches"`
+	// Sent with protected_environments (Premium) and with
+	// jira_issue_association_enforcement (Ultimate).
+	AllowPipelineTriggerApproveDeployment *bool `json:"allow_pipeline_trigger_approve_deployment"`
+	PreventMergeWithoutJiraIssue          *bool `json:"prevent_merge_without_jira_issue"`
+	// Sent by every Enterprise Edition, licensed or not, and by no Community
+	// Edition.
+	RequirementsEnabled          *bool `json:"requirements_enabled"`
+	SecurityAndComplianceEnabled *bool `json:"security_and_compliance_enabled"`
+	// PreReceiveSecretDetectionEnabled is the older spelling of
+	// SecretPushProtectionEnabled, sent under the same ability, and
+	// AutoDuoCodeReviewEnabled is sent while Duo can review on its own.
+	PreReceiveSecretDetectionEnabled *bool `json:"pre_receive_secret_detection_enabled"`
+	AutoDuoCodeReviewEnabled         *bool `json:"auto_duo_code_review_enabled"`
 }
 
 // CapturedProject reads, off the captured answer to a request that renders the

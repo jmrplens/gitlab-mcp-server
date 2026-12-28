@@ -312,6 +312,11 @@ type BasicOutput struct {
 // full nested objects on their canonical keys (owner, permissions,
 // forked_from_project, _links, statistics, shared_with_groups,
 // container_expiration_policy).
+//
+// A flag GitLab sends only with a license, an edition, a mirror or a role is a
+// pointer read from the captured response, and left out when GitLab left it
+// out: printed as false it would say the project has the setting and has it
+// switched off.
 type Output struct {
 	BasicOutput
 	Archived                                  bool     `json:"archived"`
@@ -330,8 +335,8 @@ type Output struct {
 	LFSEnabled                                bool     `json:"lfs_enabled"`
 	CIConfigPath                              string   `json:"ci_config_path,omitempty"`
 	AllowMergeOnSkippedPipeline               bool     `json:"allow_merge_on_skipped_pipeline"`
-	MergePipelinesEnabled                     bool     `json:"merge_pipelines_enabled" tier:"premium"`
-	MergeTrainsEnabled                        bool     `json:"merge_trains_enabled" tier:"premium"`
+	MergePipelinesEnabled                     *bool    `json:"merge_pipelines_enabled,omitempty" tier:"premium"`
+	MergeTrainsEnabled                        *bool    `json:"merge_trains_enabled,omitempty" tier:"premium"`
 	ProtectMergeRequestPipelines              *bool    `json:"protect_merge_request_pipelines,omitempty"`
 	MergeCommitTemplate                       string   `json:"merge_commit_template,omitempty"`
 	SquashCommitTemplate                      string   `json:"squash_commit_template,omitempty"`
@@ -371,8 +376,8 @@ type Output struct {
 
 	// CI/CD settings (1:1 SDK parity).
 	CIDisplayPipelineVariables               bool     `json:"ci_display_pipeline_variables"`
-	AllowPipelineTriggerApproveDeployment    bool     `json:"allow_pipeline_trigger_approve_deployment" tier:"premium"`
-	PreventMergeWithoutJiraIssue             bool     `json:"prevent_merge_without_jira_issue" tier:"ultimate"`
+	AllowPipelineTriggerApproveDeployment    *bool    `json:"allow_pipeline_trigger_approve_deployment,omitempty" tier:"premium"`
+	PreventMergeWithoutJiraIssue             *bool    `json:"prevent_merge_without_jira_issue,omitempty" tier:"ultimate"`
 	PrintingMergeRequestLinkEnabled          bool     `json:"printing_merge_request_link_enabled"`
 	CICDCatalogEnabled                       bool     `json:"cicd_catalog_enabled"`
 	CIDefaultGitDepth                        int64    `json:"ci_default_git_depth,omitempty"`
@@ -391,16 +396,16 @@ type Output struct {
 	AutoDevopsDeployStrategy                 string   `json:"auto_devops_deploy_strategy,omitempty"`
 	AutoDevopsEnabled                        bool     `json:"auto_devops_enabled"`
 	KeepLatestArtifact                       bool     `json:"keep_latest_artifact"`
-	MergeTrainsSkipTrainAllowed              bool     `json:"merge_trains_skip_train_allowed" tier:"premium"`
+	MergeTrainsSkipTrainAllowed              *bool    `json:"merge_trains_skip_train_allowed,omitempty" tier:"premium"`
 	PublicJobs                               bool     `json:"public_jobs"`
 	MaxArtifactsSize                         int64    `json:"max_artifacts_size,omitempty"`
 
 	// Mirror settings (1:1 SDK parity).
-	Mirror                           bool  `json:"mirror" tier:"premium"`
+	Mirror                           *bool `json:"mirror,omitempty" tier:"premium"`
 	MirrorUserID                     int64 `json:"mirror_user_id,omitempty" tier:"premium"`
-	MirrorTriggerBuilds              bool  `json:"mirror_trigger_builds" tier:"premium"`
-	OnlyMirrorProtectedBranches      bool  `json:"only_mirror_protected_branches" tier:"premium"`
-	MirrorOverwritesDivergedBranches bool  `json:"mirror_overwrites_diverged_branches" tier:"premium"`
+	MirrorTriggerBuilds              *bool `json:"mirror_trigger_builds,omitempty" tier:"premium"`
+	OnlyMirrorProtectedBranches      *bool `json:"only_mirror_protected_branches,omitempty" tier:"premium"`
+	MirrorOverwritesDivergedBranches *bool `json:"mirror_overwrites_diverged_branches,omitempty" tier:"premium"`
 
 	// Import status (1:1 SDK parity).
 	ImportType   string `json:"import_type,omitempty"`
@@ -411,10 +416,10 @@ type Output struct {
 	ContainerRegistryImagePrefix string `json:"container_registry_image_prefix,omitempty"`
 
 	// Security and compliance (1:1 SDK parity).
-	SecurityAndComplianceEnabled     bool `json:"security_and_compliance_enabled" tier:"ultimate"`
-	EnforceAuthChecksOnUploads       bool `json:"enforce_auth_checks_on_uploads,omitempty"`
-	PreReceiveSecretDetectionEnabled bool `json:"pre_receive_secret_detection_enabled" tier:"ultimate"`
-	AutoDuoCodeReviewEnabled         bool `json:"auto_duo_code_review_enabled"`
+	SecurityAndComplianceEnabled     *bool `json:"security_and_compliance_enabled,omitempty" tier:"ultimate"`
+	EnforceAuthChecksOnUploads       bool  `json:"enforce_auth_checks_on_uploads,omitempty"`
+	PreReceiveSecretDetectionEnabled *bool `json:"pre_receive_secret_detection_enabled,omitempty" tier:"ultimate"`
+	AutoDuoCodeReviewEnabled         *bool `json:"auto_duo_code_review_enabled,omitempty"`
 
 	// Service desk (1:1 SDK parity).
 	ServiceDeskEnabled bool   `json:"service_desk_enabled"`
@@ -425,7 +430,7 @@ type Output struct {
 	MergeRequestsTemplate                    string `json:"merge_requests_template,omitempty" tier:"premium"`
 	IssueBranchTemplate                      string `json:"issue_branch_template,omitempty"`
 	ExternalAuthorizationClassificationLabel string `json:"external_authorization_classification_label,omitempty" tier:"premium"`
-	RequirementsEnabled                      bool   `json:"requirements_enabled" tier:"ultimate"`
+	RequirementsEnabled                      *bool  `json:"requirements_enabled,omitempty" tier:"ultimate"`
 	EmailsEnabled                            bool   `json:"emails_enabled"`
 	GroupRunnersEnabled                      bool   `json:"group_runners_enabled"`
 	ResourceGroupDefaultProcessMode          string `json:"resource_group_default_process_mode,omitempty"`
@@ -861,8 +866,8 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		LFSEnabled:                                p.LFSEnabled,
 		CIConfigPath:                              p.CIConfigPath,
 		AllowMergeOnSkippedPipeline:               p.AllowMergeOnSkippedPipeline,
-		MergePipelinesEnabled:                     p.MergePipelinesEnabled,
-		MergeTrainsEnabled:                        p.MergeTrainsEnabled,
+		MergePipelinesEnabled:                     extra.MergePipelinesEnabled,
+		MergeTrainsEnabled:                        extra.MergeTrainsEnabled,
 		ProtectMergeRequestPipelines:              &p.ProtectMergeRequestPipelines,
 		MergeCommitTemplate:                       p.MergeCommitTemplate,
 		SquashCommitTemplate:                      p.SquashCommitTemplate,
@@ -900,8 +905,8 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		ModelRegistryAccessLevel:         string(p.ModelRegistryAccessLevel),
 
 		CIDisplayPipelineVariables:               p.CIDisplayPipelineVariables,
-		AllowPipelineTriggerApproveDeployment:    p.AllowPipelineTriggerApproveDeployment,
-		PreventMergeWithoutJiraIssue:             p.PreventMergeWithoutJiraIssue,
+		AllowPipelineTriggerApproveDeployment:    extra.AllowPipelineTriggerApproveDeployment,
+		PreventMergeWithoutJiraIssue:             extra.PreventMergeWithoutJiraIssue,
 		PrintingMergeRequestLinkEnabled:          p.PrintingMergeRequestLinkEnabled,
 		CICDCatalogEnabled:                       p.CICDCatalogEnabled,
 		CIDefaultGitDepth:                        p.CIDefaultGitDepth,
@@ -920,15 +925,15 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		AutoDevopsDeployStrategy:                 p.AutoDevopsDeployStrategy,
 		AutoDevopsEnabled:                        p.AutoDevopsEnabled,
 		KeepLatestArtifact:                       p.KeepLatestArtifact,
-		MergeTrainsSkipTrainAllowed:              p.MergeTrainsSkipTrainAllowed,
+		MergeTrainsSkipTrainAllowed:              extra.MergeTrainsSkipTrainAllowed,
 		PublicJobs:                               p.PublicJobs,
 		MaxArtifactsSize:                         p.MaxArtifactsSize,
 
-		Mirror:                           p.Mirror,
+		Mirror:                           extra.Mirror,
 		MirrorUserID:                     p.MirrorUserID,
-		MirrorTriggerBuilds:              p.MirrorTriggerBuilds,
-		OnlyMirrorProtectedBranches:      p.OnlyMirrorProtectedBranches,
-		MirrorOverwritesDivergedBranches: p.MirrorOverwritesDivergedBranches,
+		MirrorTriggerBuilds:              extra.MirrorTriggerBuilds,
+		OnlyMirrorProtectedBranches:      extra.OnlyMirrorProtectedBranches,
+		MirrorOverwritesDivergedBranches: extra.MirrorOverwritesDivergedBranches,
 
 		ImportType:   p.ImportType,
 		ImportStatus: p.ImportStatus,
@@ -936,10 +941,10 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 
 		ContainerRegistryImagePrefix: p.ContainerRegistryImagePrefix,
 
-		SecurityAndComplianceEnabled:     p.SecurityAndComplianceEnabled,
+		SecurityAndComplianceEnabled:     extra.SecurityAndComplianceEnabled,
 		EnforceAuthChecksOnUploads:       p.EnforceAuthChecksOnUploads,
-		PreReceiveSecretDetectionEnabled: p.PreReceiveSecretDetectionEnabled,
-		AutoDuoCodeReviewEnabled:         p.AutoDuoCodeReviewEnabled,
+		PreReceiveSecretDetectionEnabled: extra.PreReceiveSecretDetectionEnabled,
+		AutoDuoCodeReviewEnabled:         extra.AutoDuoCodeReviewEnabled,
 
 		ServiceDeskEnabled: p.ServiceDeskEnabled,
 		ServiceDeskAddress: p.ServiceDeskAddress,
@@ -948,7 +953,7 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		MergeRequestsTemplate:                    p.MergeRequestsTemplate,
 		IssueBranchTemplate:                      p.IssueBranchTemplate,
 		ExternalAuthorizationClassificationLabel: p.ExternalAuthorizationClassificationLabel,
-		RequirementsEnabled:                      p.RequirementsEnabled,
+		RequirementsEnabled:                      extra.RequirementsEnabled,
 		EmailsEnabled:                            p.EmailsEnabled,
 		GroupRunnersEnabled:                      p.GroupRunnersEnabled,
 		ResourceGroupDefaultProcessMode:          string(p.ResourceGroupDefaultProcessMode),

@@ -68,6 +68,19 @@ func TestTargetBranchRules_Lifecycle_CreatesListsAndDeletes(t *testing.T) {
 	})
 }
 
+// flagText spells a project flag GitLab sends only under a condition: on, off,
+// or not sent.
+func flagText(flag *bool) string {
+	switch {
+	case flag == nil:
+		return "not sent"
+	case *flag:
+		return "on"
+	default:
+		return "off"
+	}
+}
+
 // TestPullMirror_Lifecycle_ConfiguresStartsAndDisables reads the mirror of
 // a project that has none, configures one from a public sibling project,
 // reads it back, starts an update and disables it, once per surface. The
@@ -141,16 +154,16 @@ func TestPullMirror_Lifecycle_ConfiguresStartsAndDisables(t *testing.T) {
 		cleared := harness.Do[projects.Output](s, actionProjectUpdate, map[string]any{
 			"project_id": project.IDParam(), "mirror": true, "mirror_overwrites_diverged_branches": false,
 		})
-		if !cleared.Mirror || cleared.MirrorOverwritesDivergedBranches {
-			e.T.Errorf("update answered mirror=%v, mirror_overwrites_diverged_branches=%v after clearing, want the mirror on and the flag off", cleared.Mirror, cleared.MirrorOverwritesDivergedBranches)
+		if mirror, overwrites := flagText(cleared.Mirror), flagText(cleared.MirrorOverwritesDivergedBranches); mirror != "on" || overwrites != "off" {
+			e.T.Errorf("update answered mirror %s, mirror_overwrites_diverged_branches %s after clearing, want the mirror on and the flag off", mirror, overwrites)
 		}
 
 		// Arming the overwrite again through project.update goes through with confirm.
 		updated := harness.Do[projects.Output](s, actionProjectUpdate, map[string]any{
 			"project_id": project.IDParam(), "mirror": true, "mirror_overwrites_diverged_branches": true, "confirm": true,
 		})
-		if !updated.Mirror || !updated.MirrorOverwritesDivergedBranches {
-			e.T.Errorf("update answered mirror=%v, mirror_overwrites_diverged_branches=%v, want both set", updated.Mirror, updated.MirrorOverwritesDivergedBranches)
+		if mirror, overwrites := flagText(updated.Mirror), flagText(updated.MirrorOverwritesDivergedBranches); mirror != "on" || overwrites != "on" {
+			e.T.Errorf("update answered mirror %s, mirror_overwrites_diverged_branches %s, want both on", mirror, overwrites)
 		}
 
 		harness.DoVoid(s, actionStartMirroring, map[string]any{"project_id": project.IDParam()})

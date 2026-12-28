@@ -10,12 +10,14 @@
 package projects
 
 import (
+	"net/http"
 	"reflect"
 	"testing"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -225,6 +227,46 @@ func TestUserGroupNames_NilElements(t *testing.T) {
 	}
 }
 
+// TestProjectGet_GatedFlags_AreLeftOutWhenGitLabDoesNotSendThem holds the
+// flags GitLab sends only with a license, an edition, a mirror or a role to
+// the three answers they have: on and off as GitLab sends them, and nothing
+// when it sends nothing, where client-go decodes a false that reads as a
+// setting the project has switched off.
+func TestProjectGet_GatedFlags_AreLeftOutWhenGitLabDoesNotSendThem(t *testing.T) {
+	flags := []string{
+		"merge_pipelines_enabled", "merge_trains_enabled", "merge_trains_skip_train_allowed",
+		"mirror", "mirror_trigger_builds", "only_mirror_protected_branches", "mirror_overwrites_diverged_branches",
+		"allow_pipeline_trigger_approve_deployment", "prevent_merge_without_jira_issue",
+		"requirements_enabled", "security_and_compliance_enabled",
+		"pre_receive_secret_detection_enabled", "auto_duo_code_review_enabled",
+	}
+	published := func(t *testing.T, answer string) map[string]any {
+		t.Helper()
+		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, answer)
+		}))
+		out, err := Get(t.Context(), client, GetInput{ProjectID: "42"})
+		if err != nil {
+			t.Fatalf(fmtGetUnexpErr, err)
+		}
+		return jsonObject(t, out)
+	}
+	for _, flag := range flags {
+		for value, want := range map[string]any{"true": true, "false": false} {
+			t.Run(flag+"="+value, func(t *testing.T) {
+				if got := published(t, oneKeyJSON(flag, value))[flag]; got != want {
+					t.Errorf("%s = %v, want the %v GitLab sent", flag, got, want)
+				}
+			})
+		}
+		t.Run(flag+" not sent", func(t *testing.T) {
+			if got, sent := published(t, `{"id":42}`)[flag]; sent {
+				t.Errorf("%s = %v, want it left out of an answer that did not carry it", flag, got)
+			}
+		})
+	}
+}
+
 // TestToOutput_NestedObjects verifies ToOutput populates the full nested-object
 // keys from a richly-populated gl.Project, plus the deprecated additive fields.
 func TestToOutput_NestedObjects(t *testing.T) {
@@ -244,7 +286,6 @@ func TestToOutput_NestedObjects(t *testing.T) {
 		ContainerExpirationPolicy: &gl.ContainerExpirationPolicy{Cadence: "1d"},
 		TagList:                   []string{"t1"}, //nolint:staticcheck // deprecated SDK field/API is exposed deliberately: the 1:1 parity policy mirrors the full surface while upstream keeps it
 		IssuesAccessLevel:         gl.EnabledAccessControl,
-		Mirror:                    true,
 		PublicJobs:                true,
 	}
 	out := ToOutput(p, toolutil.ProjectExtra{})
@@ -255,7 +296,7 @@ func TestToOutput_NestedObjects(t *testing.T) {
 	if len(out.TagList) != 1 || out.TagList[0] != "t1" {
 		t.Errorf("TagList = %+v", out.TagList)
 	}
-	if out.IssuesAccessLevel != "enabled" || !out.Mirror || !out.PublicJobs {
+	if out.IssuesAccessLevel != "enabled" || !out.PublicJobs {
 		t.Errorf("scalar mirrors not populated: %+v", out)
 	}
 }
