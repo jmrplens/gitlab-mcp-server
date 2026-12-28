@@ -1469,7 +1469,6 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"environment.protected_update.approval_rules":              clearNotStored(reasonAccessRuleEntries),
 	"environment.protected_update.deploy_access_levels":        clearNotStored(reasonAccessRuleEntries),
 	"environment.protected_update.name":                        clearRequired("a protected environment names an environment"),
-	"environment.update.name":                                  clearRequired("an environment has a name"),
 	"external_status_check.update_project.external_url":        clearRequired("a status check calls its external URL"),
 	"external_status_check.update_project.name":                clearRequired("a status check has a name"),
 	"feature_flags.feature_flag_update.new_name":               clearRequired("a feature flag has a name"),

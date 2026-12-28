@@ -169,6 +169,24 @@ const (
 	// deploymentMergeRequestsInert is the reason three merge request list
 	// options are absent from the deployment merge request input.
 	deploymentMergeRequestsInert = "declared by GET /projects/:id/deployments/:deployment_id/merge_requests through merge_requests_base_params and read by nothing there: lib/api/deployments.rb presents MergeRequestBasic with current_user alone, and only serializer_options_for in lib/api/merge_requests.rb turns the option into a presenter option; exposed on the merge request list inputs, where it takes effect"
+	// deploymentMergeRequestsUndeclared is the reason four more merge request
+	// list options are absent from the deployment merge request input.
+	deploymentMergeRequestsUndeclared = "GitLab discards it: GET /projects/:id/deployments/:deployment_id/merge_requests takes merge_requests_base_params alone (lib/api/deployments.rb:273 at v19.7.0-ee), and the param comes from optional_merge_requests_search_params (ee/lib/ee/api/merge_requests.rb:19-28) or from the group and project lists of lib/api/merge_requests.rb, so Grape drops it and the list came back unfiltered; exposed on the merge request list inputs, whose routes declare it"
+	// environmentNameUndeclared is the reason the environment update offers
+	// no name, which client-go's EditEnvironmentOptions carries.
+	environmentNameUndeclared = "GitLab discards it: PUT /projects/:id/environments/:environment_id declares no name (lib/api/environments.rb at v19.7.0-ee) and doc/ci/environments/_index.md says an environment cannot be renamed, so Grape dropped it and the answer kept the old name"
+	// jiraActiveOverwritten is the reason the Jira integration offers no
+	// active, which client-go's SetJiraServiceOptions carries.
+	jiraActiveOverwritten = "GitLab overwrites it: the PUT merges active: true into the declared params (lib/api/integrations/integratable_operations.rb at v19.7.0-ee), so a false turned Jira on; project.integration_delete turns it off"
+	// jiraTransitionAutomaticUndeclared is the reason the Jira integration
+	// offers no jira_issue_transition_automatic.
+	jiraTransitionAutomaticUndeclared = "GitLab discards it: Integrations::Jira keeps jira_issue_transition_automatic as a data field outside the fields the route declares (app/models/integrations/jira.rb at v19.7.0-ee), so Grape drops it and it is never stored"
+	// ownEmailSkipConfirmationUndeclared is the reason the email a user adds
+	// to their own account offers no skip_confirmation.
+	ownEmailSkipConfirmationUndeclared = "GitLab discards it: POST /user/emails declares email alone (lib/api/users.rb:1817-1823 at v19.7.0-ee), so Grape drops it for an administrator too; user.add_email_for_user offers it, whose route declares it"
+	// groupBadgePreviewNameUndeclared is the reason the group badge preview
+	// offers no name, which client-go's GroupBadgePreviewOptions carries.
+	groupBadgePreviewNameUndeclared = "GitLab discards it: GET /groups/:id/badges/render declares link_url and image_url alone (lib/api/badges.rb at v19.7.0-ee), so Grape drops it"
 	// notificationNewEpicNotProjects is the reason the shared notification
 	// events leave out new_epic, which client-go's options carry for all three
 	// update routes.
@@ -1188,6 +1206,17 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"deploymentmergerequests.ListInput.view":                      deploymentMergeRequestsInert,
 	"deploymentmergerequests.ListInput.with_labels_details":       deploymentMergeRequestsInert,
 	"deploymentmergerequests.ListInput.with_merge_status_recheck": deploymentMergeRequestsInert,
+	// SDK options fields the route does not declare, or overwrites, so a value
+	// offered here did nothing or the opposite of what it said.
+	"deploymentmergerequests.ListInput.approver_ids":            deploymentMergeRequestsUndeclared,
+	"deploymentmergerequests.ListInput.approved_by_ids":         deploymentMergeRequestsUndeclared,
+	"deploymentmergerequests.ListInput.approved_by_usernames":   deploymentMergeRequestsUndeclared,
+	"deploymentmergerequests.ListInput.non_archived":            deploymentMergeRequestsUndeclared,
+	"environments.UpdateInput.name":                             environmentNameUndeclared,
+	"integrations.SetJiraInput.active":                          jiraActiveOverwritten,
+	"integrations.SetJiraInput.jira_issue_transition_automatic": jiraTransitionAutomaticUndeclared,
+	"useremails.AddInput.skip_confirmation":                     ownEmailSkipConfirmationUndeclared,
+	"badges.PreviewGroupInput.name":                             groupBadgePreviewNameUndeclared,
 	// An SDK options field GitLab discards: app/models/user.rb ignores the
 	// users.skype column since 18.4 and lib/api/users.rb declares no skype
 	// param on POST /users or PUT /users/:id, so Grape drops the key.
