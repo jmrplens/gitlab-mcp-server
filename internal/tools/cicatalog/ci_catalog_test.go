@@ -883,24 +883,45 @@ func versionAndComponentNames(t *testing.T, r ResourceDetail) (versions, compone
 	return versions, components
 }
 
-// TestList_NullLatestVersion_NamesNone verifies that a listed resource whose
-// one version GitLab answered as null names no latest version, rather than
-// the empty name of a version of zero values (issue 1103).
-func TestList_NullLatestVersion_NamesNone(t *testing.T) {
-	handler := graphqlMux(map[string]http.HandlerFunc{
-		"ciCatalogResources": func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondGraphQL(w, http.StatusOK, `{"ciCatalogResources": {
-				"nodes": [{"id": "gid://gitlab/Ci::CatalogResource/9", "name": "r", "fullPath": "g/r", "webPath": "/r",
-					"starCount": 0, "last30DayUsageCount": 0, "archived": false, "versions": {"nodes": [null]}}],
-				"pageInfo": {"hasNextPage": false, "hasPreviousPage": false, "endCursor": null, "startCursor": null}}}`)
-		},
-	})
-	out, err := List(context.Background(), testutil.NewTestClient(t, handler), ListInput{})
-	if err != nil {
-		t.Fatalf("List() error = %v", err)
-	}
-	if len(out.Resources) != 1 || out.Resources[0].LatestVersionName != "" || out.HiddenItems != 0 {
-		t.Errorf("List() = %+v, want the one resource naming no latest version and nothing hidden", out)
+// TestList_NullLatestVersion_NamesNoneAndSaysSo verifies that a listed
+// resource whose one version GitLab answered as null, with the list or the
+// connection that holds it or alone, names no latest version rather than the
+// empty name of a version of zero values (issue 1103), and that the page says
+// that the version is there and was not shown. A resource with no version, or
+// with one, has nothing to say, and GitLab's own reason is given when it sent
+// one.
+func TestList_NullLatestVersion_NamesNoneAndSaysSo(t *testing.T) {
+	const (
+		counted = "GitLab answered 1 of the resources' latest versions null with no error"
+		refused = `, "errors": [{"message": "Timeout on versions"}]`
+	)
+	for _, tt := range []struct{ name, versions, errors, latest, want string }{
+		{"the version null", `{"nodes": [null]}`, "", "", counted},
+		{"the list null", `{"nodes": null}`, "", "", counted},
+		{"the connection null", `null`, "", "", counted},
+		{"the connection null beside an error", `null`, refused, "", "GraphQL errors: Timeout on versions"},
+		{"no version", `{"nodes": []}`, "", "", ""},
+		{"a version", `{"nodes": [{"name": "1.0.0"}]}`, "", "1.0.0", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{"data": {"ciCatalogResources": {
+					"nodes": [{"id": "gid://gitlab/Ci::CatalogResource/9", "name": "r", "fullPath": "g/r", "webPath": "/r",
+						"starCount": 0, "last30DayUsageCount": 0, "archived": false, "versions": `+tt.versions+`}],
+					"pageInfo": {"hasNextPage": false, "hasPreviousPage": false, "endCursor": null, "startCursor": null}}}`+tt.errors+`}`)
+			}))
+			out, err := List(t.Context(), client, ListInput{})
+			if err != nil {
+				t.Fatalf("List() error = %v", err)
+			}
+			if len(out.Resources) != 1 || out.Resources[0].LatestVersionName != tt.latest || out.HiddenItems != 0 {
+				t.Errorf("List() = %+v, want the one resource with the latest version %q and nothing hidden", out, tt.latest)
+			}
+			card := FormatListMarkdown(out)
+			if said := strings.Contains(card, "in part"); said != (tt.want != "") || !strings.Contains(card, tt.want) {
+				t.Errorf("card = %s\nwant it to say %q", card, tt.want)
+			}
+		})
 	}
 }
 

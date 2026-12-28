@@ -161,7 +161,7 @@ func GroupList(ctx context.Context, client *gitlabclient.Client, input GroupList
 	if resp.Data.Group == nil {
 		return ListOutput{}, groupNotFound(op, input.GroupPath, resp.Errors)
 	}
-	return acrossProjects(listPage(op, "the group's vulnerabilities", resp.Data.Group.Vulnerabilities, resp.Errors))
+	return acrossProjects(listPage(op, "the group's vulnerabilities", input.Include, resp.Data.Group.Vulnerabilities, resp.Errors))
 }
 
 // acrossProjects marks a page as holding vulnerabilities of more than one
@@ -212,7 +212,7 @@ func InstanceList(ctx context.Context, client *gitlabclient.Client, input Instan
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
-	return acrossProjects(listPage(op, "the vulnerabilities of your instance Security Dashboard", resp.Data.Vulnerabilities, resp.Errors))
+	return acrossProjects(listPage(op, "the vulnerabilities of your instance Security Dashboard", input.Include, resp.Data.Vulnerabilities, resp.Errors))
 }
 
 // GroupSeverityCountInput is the input for counting a group's vulnerabilities

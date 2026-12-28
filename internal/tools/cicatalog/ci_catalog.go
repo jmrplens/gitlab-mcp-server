@@ -433,7 +433,7 @@ type gqlResourceFields struct {
 // gqlResourceListNode is a catalog resource as the listing selects it.
 type gqlResourceListNode struct {
 	gqlResourceFields
-	Versions *gqlVersionNameNodes `json:"versions"`
+	Versions gqlVersionNameNodes `json:"versions"`
 }
 
 // gqlResourceNode is a catalog resource as the get document selects it.
@@ -494,12 +494,16 @@ func (n gqlResourceFields) item(latestVersionName string) ResourceItem {
 // [ResourceItem], naming its latest version when it has one.
 func nodeToResourceItem(n gqlResourceListNode) ResourceItem {
 	var latest string
-	if n.Versions != nil {
-		if newest := firstNode(n.Versions.Nodes); newest != nil {
-			latest = newest.Name
-		}
+	if newest := firstNode(n.Versions.Nodes); newest != nil {
+		latest = newest.Name
 	}
 	return n.item(latest)
+}
+
+// nulledVersions counts the latest version of a listed resource when GitLab
+// answered it null, alone or with the list or the connection that holds it.
+func (n gqlResourceListNode) nulledVersions() int {
+	return toolutil.HiddenNodes(n.Versions.Nodes)
 }
 
 // firstNode returns the first node of a list, or nil when the list is empty or
@@ -673,6 +677,11 @@ type ListOutput struct {
 	Resources   []ResourceItem                   `json:"resources"`
 	HiddenItems int                              `json:"hidden_items,omitempty" jsonschema:"Items of this page GitLab answered as null with no error, which it does for an item the credential may not read. They are left out of resources"`
 	Pagination  toolutil.GraphQLPaginationOutput `json:"pagination"`
+
+	// partial is GitLab's account of the resources shown: its own errors beside
+	// them, and with none how many latest versions it answered null, each of
+	// which its resource leaves out. The card names it.
+	partial string
 }
 
 // List retrieves CI/CD Catalog resources via the GitLab GraphQL API, through
@@ -724,15 +733,19 @@ func listWith(ctx context.Context, client *gitlabclient.Client, document string,
 	if resp.Data.CiCatalogResources.Nodes == nil {
 		return ListOutput{}, toolutil.GraphQLNullList(listOperation, "the catalog's resources", resp.Errors)
 	}
-	if len(resp.Data.CiCatalogResources.Nodes) == 0 {
-		if graphQLErr := toolutil.GraphQLTopLevelError(listOperation, resp.Errors); graphQLErr != nil {
-			return ListOutput{}, graphQLErr
-		}
+	graphQLErr := toolutil.GraphQLTopLevelError(listOperation, resp.Errors)
+	if graphQLErr != nil && len(resp.Data.CiCatalogResources.Nodes) == 0 {
+		return ListOutput{}, graphQLErr
 	}
 
 	out := ListOutput{
 		Resources:  make([]ResourceItem, 0, len(resp.Data.CiCatalogResources.Nodes)),
 		Pagination: toolutil.PageInfoToOutput(resp.Data.CiCatalogResources.PageInfo),
+		partial: toolutil.GraphQLNullEntries(listOperation, "the resources' latest versions",
+			toolutil.SumNodes(resp.Data.CiCatalogResources.Nodes, gqlResourceListNode.nulledVersions)),
+	}
+	if graphQLErr != nil {
+		out.partial = graphQLErr.Error()
 	}
 	for _, n := range resp.Data.CiCatalogResources.Nodes {
 		if n == nil {

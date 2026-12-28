@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -227,44 +228,48 @@ func TestStreamUpdate_SecondReadFails_WritesNothing(t *testing.T) {
 
 // TestStreamLocks_OneAtATime_AndForgottenAfter holds the lock to its three
 // rules: a second holder waits, one whose call ends stops waiting, and a
-// destination nobody is updating takes no memory.
+// destination nobody is updating takes no memory. It runs in a synctest
+// bubble, whose Wait returns once the second caller can go no further, so one
+// the lock admits at once has said so before the test looks.
 func TestStreamLocks_OneAtATime_AndForgottenAfter(t *testing.T) {
-	var locks streamLocks
-	release, err := locks.acquire(t.Context(), "a")
-	if err != nil {
-		t.Fatalf("acquire() error = %v", err)
-	}
-	other, err := locks.acquire(t.Context(), "b")
-	if err != nil {
-		t.Fatalf("acquire() of another destination error = %v", err)
-	}
-	other()
-	ended, end := context.WithCancel(t.Context())
-	end()
-	if _, waitErr := locks.acquire(ended, "a"); !errors.Is(waitErr, context.Canceled) {
-		t.Errorf("acquire() of a held destination error = %v, want the cancellation", waitErr)
-	}
-	next := make(chan error, 1)
-	go func() {
-		again, waitErr := locks.acquire(t.Context(), "a")
-		if waitErr == nil {
-			again()
+	synctest.Test(t, func(t *testing.T) {
+		var locks streamLocks
+		release, err := locks.acquire(t.Context(), "a")
+		if err != nil {
+			t.Fatalf("acquire() error = %v", err)
 		}
-		next <- waitErr
-	}()
-	awaitWaiter(t, &locks, "a")
-	select {
-	case waitErr := <-next:
-		t.Fatalf("acquire() of a held destination returned with error %v, want it to wait", waitErr)
-	default:
-	}
-	release()
-	if waitErr := <-next; waitErr != nil {
-		t.Errorf("acquire() after the release error = %v", waitErr)
-	}
-	if len(locks.held) != 0 {
-		t.Errorf("%d destinations are kept with nobody updating them", len(locks.held))
-	}
+		other, err := locks.acquire(t.Context(), "b")
+		if err != nil {
+			t.Fatalf("acquire() of another destination error = %v", err)
+		}
+		other()
+		ended, end := context.WithCancel(t.Context())
+		end()
+		if _, waitErr := locks.acquire(ended, "a"); !errors.Is(waitErr, context.Canceled) {
+			t.Errorf("acquire() of a held destination error = %v, want the cancellation", waitErr)
+		}
+		next := make(chan error, 1)
+		go func() {
+			again, waitErr := locks.acquire(t.Context(), "a")
+			if waitErr == nil {
+				again()
+			}
+			next <- waitErr
+		}()
+		synctest.Wait()
+		select {
+		case waitErr := <-next:
+			t.Fatalf("acquire() of a held destination returned with error %v, want it to wait", waitErr)
+		default:
+		}
+		release()
+		if waitErr := <-next; waitErr != nil {
+			t.Errorf("acquire() after the release error = %v", waitErr)
+		}
+		if len(locks.held) != 0 {
+			t.Errorf("%d destinations are kept with nobody updating them", len(locks.held))
+		}
+	})
 }
 
 // TestStreamUpdate_WaitingBehindAnother_EndsWithItsCall holds an update that

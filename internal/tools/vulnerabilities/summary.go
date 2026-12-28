@@ -95,12 +95,15 @@ type gqlSeverityCount struct {
 	Unknown  int `json:"unknown"`
 }
 
+// gqlScannerSummary is what GitLab says of one scan type. Every report is asked
+// for both connections, so they are values: one GitLab answered null reads as
+// one whose list is null, and neither as an empty list.
 type gqlScannerSummary struct {
-	VulnerabilitiesCount    int                            `json:"vulnerabilitiesCount"`
-	ScannedResourcesCount   int                            `json:"scannedResourcesCount"`
-	ScannedResourcesCsvPath string                         `json:"scannedResourcesCsvPath"`
-	Scans                   *gqlScanConnection             `json:"scans"`
-	ScannedResources        *gqlScannedResourcesConnection `json:"scannedResources"`
+	VulnerabilitiesCount    int                           `json:"vulnerabilitiesCount"`
+	ScannedResourcesCount   int                           `json:"scannedResourcesCount"`
+	ScannedResourcesCsvPath string                        `json:"scannedResourcesCsvPath"`
+	Scans                   gqlScanConnection             `json:"scans"`
+	ScannedResources        gqlScannedResourcesConnection `json:"scannedResources"`
 }
 
 // gqlScanConnection holds the scans that ran for one scan type. A node is null
@@ -464,20 +467,13 @@ func (p *gqlSecurityProject) report() *gqlSecurityReportSummary {
 
 // nulled counts the scans and the scanned resources GitLab answered null,
 // which the summary of each scan type leaves out, and one for each list of
-// them that is null itself.
+// them that is null itself or whose connection is.
 func (s *gqlSecurityReportSummary) nulled() int {
 	return toolutil.SumNodes([]*gqlScannerSummary{
 		s.Sast, s.Dast, s.DependencyScanning, s.ContainerScanning,
 		s.SecretDetection, s.CoverageFuzzing, s.APIFuzzing, s.ClusterImageScanning,
 	}, func(scanner gqlScannerSummary) int {
-		nulled := 0
-		if scanner.Scans != nil {
-			nulled += toolutil.HiddenNodes(scanner.Scans.Nodes)
-		}
-		if scanner.ScannedResources != nil {
-			nulled += toolutil.HiddenNodes(scanner.ScannedResources.Nodes)
-		}
-		return nulled
+		return toolutil.HiddenNodes(scanner.Scans.Nodes) + toolutil.HiddenNodes(scanner.ScannedResources.Nodes)
 	})
 }
 
@@ -489,18 +485,14 @@ func gqlToScannerSummary(s *gqlScannerSummary) *ScannerSummaryItem {
 		ScannedResourcesCount:   s.ScannedResourcesCount,
 		ScannedResourcesCsvPath: s.ScannedResourcesCsvPath,
 	}
-	if s.Scans != nil {
-		for _, scan := range s.Scans.Nodes {
-			if scan != nil {
-				item.Scans = append(item.Scans, ScanItem(*scan))
-			}
+	for _, scan := range s.Scans.Nodes {
+		if scan != nil {
+			item.Scans = append(item.Scans, ScanItem(*scan))
 		}
 	}
-	if s.ScannedResources != nil {
-		for _, resource := range s.ScannedResources.Nodes {
-			if resource != nil {
-				item.ScannedResources = append(item.ScannedResources, ScannedResourceItem(*resource))
-			}
+	for _, resource := range s.ScannedResources.Nodes {
+		if resource != nil {
+			item.ScannedResources = append(item.ScannedResources, ScannedResourceItem(*resource))
 		}
 	}
 	return item

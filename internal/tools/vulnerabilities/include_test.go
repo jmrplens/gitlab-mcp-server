@@ -367,6 +367,38 @@ func TestFormatGetMarkdown_OptionalFields_RenderAfterTheirKind(t *testing.T) {
 	}
 }
 
+// collectionNode is a vulnerability whose collections GitLab answered empty,
+// all but the one of field, which it answered with answer.
+func collectionNode(field, answer string) string {
+	const empty = `{"nodes": []}`
+	return strings.Replace(`{"id": "gid://gitlab/Vulnerability/42", "title": "t",
+		"stateTransitions": {"nodes": []}, "severityOverrides": {"nodes": []}, "mergeRequests": {"nodes": []},
+		"flags": {"nodes": []}, "aiWorkflows": {"nodes": []}, "externalIssueLinks": {"nodes": []},
+		"dependencies": {"nodes": []}, "issueLinks": {"nodes": []}}`, `"`+field+`": `+empty, `"`+field+`": `+answer, 1)
+}
+
+// TestInclude_NullCollection_IsCountedAsOne verifies that the get counts a
+// collection the call asked for and GitLab answered null, which is not one
+// with nothing in it. The issue links are not among them: every call reads
+// them and the schema types them non-null.
+func TestInclude_NullCollection_IsCountedAsOne(t *testing.T) {
+	for _, field := range []string{"stateTransitions", "severityOverrides", "mergeRequests", "flags", "aiWorkflows", "externalIssueLinks", "dependencies"} {
+		for answer, want := range map[string]bool{`null`: true, `{"nodes": []}`: false} {
+			t.Run(field+" "+answer, func(t *testing.T) {
+				scope := getScope(collectionNode(field, answer))
+				out, _, err := runScope(t, scope, scope.with("include", names(getOptionalFields)))
+				if err != nil {
+					t.Fatalf("get error = %v", err)
+				}
+				card := FormatGetMarkdown(out.(GetOutput))
+				if counted := strings.Contains(card, "GitLab answered 1 of "+nestedEntries+" null with no error"); counted != want {
+					t.Errorf("the card counts the null collection: %t, want %t\n%s", counted, want, card)
+				}
+			})
+		}
+	}
+}
+
 // TestInclude_NullEntriesOfACollection_AreLeftOutAndCounted verifies that an
 // entry GitLab answered null, which its schema allows in every one of these
 // collections, is left out rather than published as an empty record: an
@@ -377,7 +409,6 @@ func TestFormatGetMarkdown_OptionalFields_RenderAfterTheirKind(t *testing.T) {
 // vulnerability has issues.
 func TestInclude_NullEntriesOfACollection_AreLeftOutAndCounted(t *testing.T) {
 	const (
-		around   = `{"id": "gid://gitlab/Vulnerability/42", "title": "t", `
 		nothing  = `{"nodes": [null, null]}`
 		nullList = `{"nodes": null}`
 	)
@@ -397,7 +428,7 @@ func TestInclude_NullEntriesOfACollection_AreLeftOutAndCounted(t *testing.T) {
 	for _, collection := range collections {
 		t.Run(collection.field, func(t *testing.T) {
 			for answer, want := range map[string]int{`{"nodes": [null, ` + collection.entry + `, null]}`: 1, nothing: 0, nullList: 0} {
-				scope := getScope(around + `"` + collection.field + `": ` + answer + `}`)
+				scope := getScope(collectionNode(collection.field, answer))
 				out, _, err := runScope(t, scope, scope.with("include", names(getOptionalFields)))
 				if err != nil {
 					t.Fatalf("get error = %v", err)
@@ -419,6 +450,31 @@ func TestInclude_NullEntriesOfACollection_AreLeftOutAndCounted(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestInclude_NullCollectionInAList_IsCountedWhereItWasAskedFor verifies that
+// each list counts a collection GitLab answered null when the call named it,
+// and says nothing of the ones it did not name, which the answer lacks.
+func TestInclude_NullCollectionInAList_IsCountedWhereItWasAskedFor(t *testing.T) {
+	const page = `{"nodes": [{"id": "gid://gitlab/Vulnerability/42", "title": "t", "mergeRequests": null}], "pageInfo": {}}`
+	for _, scope := range filterScopes() {
+		if !scope.list {
+			continue
+		}
+		scope.answer = strings.Replace(scope.answer, emptyConnection, page, 1)
+		for name, params := range map[string]map[string]any{"asked": scope.with("include", []any{"merge_requests"}), "not asked": scope.base} {
+			t.Run(scope.action+", "+name, func(t *testing.T) {
+				out, _, err := runScope(t, scope, params)
+				if err != nil {
+					t.Fatalf("list error = %v", err)
+				}
+				card := FormatListMarkdown(out.(ListOutput))
+				if counted := strings.Contains(card, "GitLab answered 1 of "+nestedEntries+" null with no error"); counted != (name == "asked") {
+					t.Errorf("the card counts the null collection: %t\n%s", counted, card)
+				}
+			})
+		}
 	}
 }
 
@@ -451,14 +507,14 @@ func TestNullEntries_InsideWhatAnActionAnswered_AreCounted(t *testing.T) {
 			// Every scan type holds one null, so one left out of the count
 			// moves the total.
 			"pipeline report", `{"project": {"pipeline": {"securityReportSummary": {
-				"sast": {"vulnerabilitiesCount": 1, "scans": {"nodes": [NULL{"name": "sast", "status": "SUCCEEDED"}]}},
-				"dast": {"scannedResources": {"nodes": [NULL{"requestMethod": "GET", "url": "https://app.example"}]}},
-				"dependencyScanning": {"scans": {"nodes": [NULL{"name": "dependency_scanning", "status": "SUCCEEDED"}]}},
-				"containerScanning": {"scans": {"nodes": [NULL{"name": "container_scanning", "status": "SUCCEEDED"}]}},
-				"secretDetection": {"scans": {"nodes": [NULL{"name": "secret_detection", "status": "SUCCEEDED"}]}},
-				"coverageFuzzing": {"scans": {"nodes": [NULL{"name": "coverage_fuzzing", "status": "SUCCEEDED"}]}},
-				"apiFuzzing": {"scannedResources": {"nodes": [NULL{"requestMethod": "POST", "url": "https://app.example/api"}]}},
-				"clusterImageScanning": {"scans": {"nodes": [NULL{"name": "cluster_image_scanning", "status": "SUCCEEDED"}]}}}}}}`,
+				"sast": {"vulnerabilitiesCount": 1, "scans": {"nodes": [NULL{"name": "sast", "status": "SUCCEEDED"}]}, "scannedResources": EMPTY},
+				"dast": {"scans": EMPTY, "scannedResources": {"nodes": [NULL{"requestMethod": "GET", "url": "https://app.example"}]}},
+				"dependencyScanning": {"scans": {"nodes": [NULL{"name": "dependency_scanning", "status": "SUCCEEDED"}]}, "scannedResources": EMPTY},
+				"containerScanning": {"scans": {"nodes": [NULL{"name": "container_scanning", "status": "SUCCEEDED"}]}, "scannedResources": EMPTY},
+				"secretDetection": {"scans": {"nodes": [NULL{"name": "secret_detection", "status": "SUCCEEDED"}]}, "scannedResources": EMPTY},
+				"coverageFuzzing": {"scans": {"nodes": [NULL{"name": "coverage_fuzzing", "status": "SUCCEEDED"}]}, "scannedResources": EMPTY},
+				"apiFuzzing": {"scans": EMPTY, "scannedResources": {"nodes": [NULL{"requestMethod": "POST", "url": "https://app.example/api"}]}},
+				"clusterImageScanning": {"scans": {"nodes": [NULL{"name": "cluster_image_scanning", "status": "SUCCEEDED"}]}, "scannedResources": EMPTY}}}}}`,
 			"GitLab answered 8 of the report's scans and scanned resources null with no error",
 			func(ctx context.Context, client *gitlabclient.Client) (string, error) {
 				out, err := PipelineSecuritySummary(ctx, client, PipelineSecuritySummaryInput{ProjectPath: "g/p", PipelineIID: "7"})
@@ -469,7 +525,7 @@ func TestNullEntries_InsideWhatAnActionAnswered_AreCounted(t *testing.T) {
 	for _, tc := range cases {
 		for nulls, want := range map[string]bool{"null, ": true, "": false} {
 			t.Run(fmt.Sprintf("%s, nulls %t", tc.name, want), func(t *testing.T) {
-				answer := strings.NewReplacer("NULLS", nulls+nulls, "NULL{", nulls+"{").Replace(tc.answer)
+				answer := strings.NewReplacer("NULLS", nulls+nulls, "NULL{", nulls+"{", "EMPTY", `{"nodes": []}`).Replace(tc.answer)
 				card, err := tc.card(t.Context(), answering(t, http.StatusOK, `{"data": `+answer+`}`))
 				if err != nil {
 					t.Fatalf("error = %v", err)

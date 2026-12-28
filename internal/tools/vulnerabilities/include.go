@@ -506,24 +506,35 @@ func partialAccount(op string, responseErrors []toolutil.GraphQLError, entries s
 }
 
 // nulled counts the entries inside a listed vulnerability GitLab answered
-// null, which its item leaves out.
-func (n gqlListedNode) nulled() int {
-	return n.IssueLinks.Nulled() + n.SeverityOverrides.Nulled() + n.StateTransitions.nulled() +
-		n.MergeRequests.nulled() + n.Flags.nulled() + n.AIWorkflows.nulled()
+// null, which its item leaves out. include is what the call asked for.
+func (n gqlListedNode) nulled(include []string) int {
+	return n.IssueLinks.Nulled() +
+		includedNulls(include, "severity_overrides", (*gqlNodes[toolutil.GraphQLVulnerabilitySeverityOverride])(n.SeverityOverrides)) +
+		includedNulls(include, "state_transitions", n.StateTransitions) +
+		includedNulls(include, "merge_requests", n.MergeRequests) +
+		includedNulls(include, "flags", n.Flags) +
+		includedNulls(include, "ai_workflows", n.AIWorkflows)
 }
 
 // nulled counts the same of the vulnerability the get reads.
-func (n gqlReadNode) nulled() int {
-	return n.gqlListedNode.nulled() + n.ExternalIssueLinks.nulled() + n.Dependencies.nulled()
+func (n gqlReadNode) nulled(include []string) int {
+	return n.gqlListedNode.nulled(include) +
+		includedNulls(include, "external_issue_links", n.ExternalIssueLinks) +
+		includedNulls(include, "dependencies", n.Dependencies)
 }
 
-// nulled counts the nodes of a connection GitLab answered null, and one for a
-// list that is null itself. No connection is none: the call did not ask for it.
-func (c *gqlNodes[N]) nulled() int {
-	if c == nil {
-		return 0
+// includedNulls counts the nodes of a collection GitLab answered null, and one
+// for a list, or a collection, that is null itself. A collection the call did
+// not name in include is absent from the answer, which decodes as one that is
+// null does, and counts none.
+func includedNulls[N any](include []string, field string, collection *gqlNodes[N]) int {
+	if collection != nil {
+		return toolutil.HiddenNodes(collection.Nodes)
 	}
-	return toolutil.HiddenNodes(c.Nodes)
+	if slices.Contains(include, field) {
+		return 1
+	}
+	return 0
 }
 
 // convertNodes converts the nodes of a connection, leaving out a null one, and
