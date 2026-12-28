@@ -5469,33 +5469,27 @@ func TestChangeIssueSubscription_NotModifiedError_FallsBackToGet(t *testing.T) {
 // fail when one of those keys arrives in a shape the extra cannot hold,
 // instead of answering with the SDK's half alone.
 func TestIssueHandlers_ACaptureThatDoesNotDecode_IsAnError(t *testing.T) {
-	for _, testCase := range []struct {
-		name string
-		body string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{"get", `{"id":1,"iid":2,"epic_iid":"first"}`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := Get(ctx, c, GetInput{ProjectID: "1", IssueIID: 2})
-			return err
-		}},
-		{"list", `[{"id":1,"iid":2,"type":5}]`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := List(ctx, c, ListInput{ProjectID: "1"})
-			return err
-		}},
-		{"list group", `[{"id":1,"iid":2,"type":5}]`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListGroup(ctx, c, ListGroupInput{GroupID: "1"})
-			return err
-		}},
-	} {
-		t.Run(testCase.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, http.StatusOK, testCase.body)
-			}))
-			if err := testCase.call(t.Context(), client); err == nil {
-				t.Error("handler succeeded on a captured answer its extra cannot hold")
-			}
-		})
+	answering := func(body string) *gitlabclient.Client {
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, body)
+		}))
 	}
+	one := answering(`{"id":1,"iid":2,"epic_iid":"first"}`)
+	page := answering(`[{"id":1,"iid":2,"type":5}]`)
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "get", Call: func() error {
+			_, err := Get(t.Context(), one, GetInput{ProjectID: "1", IssueIID: 2})
+			return err
+		}},
+		{Name: "list", Call: func() error {
+			_, err := List(t.Context(), page, ListInput{ProjectID: "1"})
+			return err
+		}},
+		{Name: "list group", Call: func() error {
+			_, err := ListGroup(t.Context(), page, ListGroupInput{GroupID: "1"})
+			return err
+		}},
+	})
 }
 
 // TestToBasicOutputs_PairsEachIssueWithItsCapturedRow verifies the converter
