@@ -3,6 +3,9 @@
 
 package params
 
+// routeMRCreate is the creation of a merge request.
+const routeMRCreate = "POST /projects/:id/merge_requests"
+
 // deliveryDeclarations answers the findings of lot L07 of issue 1599 on the
 // routes of merge requests, CI/CD, the repository, environments and releases
 // that this server answers rather than sends. The GitLab sources the reasons
@@ -64,7 +67,7 @@ func deliveryDeclarations() []paramDeclaration {
 	} {
 		declare(route, categoryOtherCredential, reasonJobToken, "job_token")
 	}
-	declare("POST /projects/:id/merge_requests", categoryDeprecatedAlias, reasonMRCollaboration, "allow_maintainer_to_push")
+	declare(routeMRCreate, categoryDeprecatedAlias, reasonMRCollaboration, "allow_maintainer_to_push")
 	declare("PUT /projects/:id/merge_requests/:merge_request_iid", categoryDeprecatedAlias, reasonMRCollaboration, "allow_maintainer_to_push")
 	declare("POST /runners", categoryDeprecatedAlias,
 		"lib/api/ci/runner.rb declares maintainer_note as 'Deprecated: see maintenance_note', mutually exclusive with it, "+
@@ -91,8 +94,8 @@ func deliveryDeclarations() []paramDeclaration {
 	await("GET /projects/:id/merge_requests", reasonMRLists, "source_project_id")
 	await("GET /projects/:id/deployments/:deployment_id/merge_requests",
 		"ListMergeRequestsOptions, which a deployment's merge request list sends, lacks source_project_id", "source_project_id")
-	await("POST /projects/:id/merge_requests", reasonMRCreate, "add_labels", "approval_rules_attributes", "remove_labels")
-	declare("POST /projects/:id/merge_requests", categoryDeclaredNotApplied, reasonMRCreateRuleID, "approval_rules_attributes[id]")
+	await(routeMRCreate, reasonMRCreate, "add_labels", "approval_rules_attributes", "remove_labels")
+	declare(routeMRCreate, categoryDeclaredNotApplied, reasonMRCreateRuleID, "approval_rules_attributes[id]")
 	await("PUT /projects/:id/merge_requests/:merge_request_iid", reasonMRUpdate, "approval_rules_attributes", "approvals_before_merge")
 	await("POST /projects/:id/merge_requests/:merge_request_iid/approve", reasonMRApprove, "approval_password", "publish_review")
 	await("POST /projects/:id/merge_requests/:merge_request_iid/pipelines",

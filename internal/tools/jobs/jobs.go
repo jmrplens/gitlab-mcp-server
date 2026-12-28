@@ -242,7 +242,8 @@ type TraceInput struct {
 // FailureSearch and leaves Trace empty. A read of a byte range sets
 // NextByteOffset, the byte the text returned ends at, which is where a next
 // read goes on. While the job runs it stops before a line break that ends a
-// timestamped log, since the runner may still continue that line.
+// timestamped log, since the runner may still continue that line, and before a
+// character or a piece of the runner's markup the log breaks off inside.
 type TraceOutput struct {
 	toolutil.HintableOutput
 	JobID          int64               `json:"job_id"`
@@ -268,9 +269,10 @@ type TraceOutput struct {
 // the part of the log the tail is cut from ([tracePart]). With byte_offset or
 // byte_limit it reads the log forward instead ([traceRange]), and a
 // byte_offset the instance is not known to read is refused before the request
-// ([checkOffsetIsRead]). Such a range that ends a timestamped log also reads
-// the job, to know whether its last line can still go on
-// ([jobMayStillWrite]).
+// ([checkOffsetIsRead]). Such a range that reaches the end of the log also
+// reads the job when that end is a line break of a timestamped log, or falls
+// inside a character or a piece of markup, to know whether the job can still
+// write what follows ([jobMayStillWrite]).
 func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (TraceOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TraceOutput{}, err

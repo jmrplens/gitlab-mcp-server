@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"unicode/utf8"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -83,9 +82,16 @@ func checkOffsetIsRead(ctx context.Context, client *gitlabclient.Client, input T
 // next, and NextByteOffset stays where it was.
 //
 // A range that reached the end of the log is answered with the log's last line
-// break only when the runner cannot continue the line after it. mayGrow
-// answers whether the job may still write, and is asked only when the answer
-// changes what the range returns ([endsUndecided]), since it costs a request.
+// break only when the runner cannot continue the line after it, and with a
+// character or a piece of markup the log breaks off inside only when nobody
+// will finish it: the read of a log that is over ends at its last byte.
+// mayGrow answers whether the job may still write, and is asked only when the
+// answer changes what the range returns ([endsUndecided]), since it costs a
+// request.
+//
+// Bytes the range begins with that begin no character are kept. They are the
+// rest of a character only when the caller chose an offset inside one; in a
+// log that is not UTF-8 they are its text, and a line can begin with one.
 func traceRange(r *bytes.Reader, input TraceInput, mayGrow func() bool) (TraceOutput, error) {
 	raw := make([]byte, r.Size())
 	_, _ = r.Read(raw) // a bytes.Reader holding len(raw) bytes fills raw whole
@@ -103,18 +109,22 @@ func traceRange(r *bytes.Reader, input TraceInput, mayGrow func() bool) (TraceOu
 	if cutByLimit {
 		rest = toolutil.LogGoesOn
 	}
+	whole := raw
 	raw = raw[:toolutil.LogPartEnd(string(raw), rest)]
 	if cutByLimit && len(raw) == 0 {
 		return TraceOutput{}, fmt.Errorf("%s: a byte_limit of %d is too short to hold the character, the line break and what follows it, or the runner's color code, section marker or timestamp, at byte %d of the log: send a larger byte_limit", toolJobTrace, limit, offset)
 	}
-	lead := 0
-	for lead < len(raw)-1 && !utf8.RuneStart(raw[lead]) {
-		lead++
-	}
-	part := toolutil.ScanLogMarkup(string(raw[lead:]))
-	if !cutByLimit && len(part.Text) <= maxTraceBytes && endsUndecided(raw, part, offset) && mayGrow() {
-		raw = raw[:toolutil.LogPartEnd(string(raw), toolutil.LogGrowing)]
-		part = toolutil.ScanLogMarkup(string(raw[lead:]))
+	part := toolutil.ScanLogMarkup(string(raw))
+	if !cutByLimit && len(part.Text) <= maxTraceBytes {
+		unfinished, undecided := len(raw) < size, endsUndecided(raw, part, offset)
+		switch grows := (unfinished || undecided) && mayGrow(); {
+		case grows && undecided:
+			raw = raw[:toolutil.LogPartEnd(string(raw), toolutil.LogGrowing)]
+			part = toolutil.ScanLogMarkup(string(raw))
+		case !grows && unfinished:
+			raw = whole
+			part = toolutil.ScanLogMarkup(string(raw))
+		}
 	}
 	text, read := part.Text, len(raw)
 	if len(text) > maxTraceBytes {
@@ -122,7 +132,7 @@ func traceRange(r *bytes.Reader, input TraceInput, mayGrow func() bool) (TraceOu
 		if cut == 0 {
 			cut = len(withoutCutRune([]byte(text[:maxTraceBytes])))
 		}
-		text, read = text[:cut], lead+part.RawOffset(cut)
+		text, read = text[:cut], part.RawOffset(cut)
 	}
 	return TraceOutput{
 		JobID:          input.JobID,
@@ -161,7 +171,7 @@ func endsUndecided(raw []byte, part toolutil.LogText, offset int64) bool {
 // stays in the middle of a line. The read asks for no permission the log did
 // not ask for: GitLab guards both routes with read_job.
 func jobMayStillWrite(ctx context.Context, client *gitlabclient.Client, input TraceInput, readAt string) bool {
-	//gitlab:request optional: the job is read only when a byte range reached the end of a log at a line break the runner may continue the line after
+	//gitlab:request optional: the job is read only when a byte range reached the end of a log at a line break the runner may continue the line after, or inside a character or a piece of markup
 	job, _, err := client.GL().Jobs.GetJob(string(input.ProjectID), input.JobID, gl.WithContext(ctx))
 	if err != nil || job.FinishedAt == nil {
 		return true

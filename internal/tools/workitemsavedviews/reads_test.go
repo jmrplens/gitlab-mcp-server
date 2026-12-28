@@ -221,8 +221,9 @@ func TestListVariables_DocumentWithoutAPage_IsRefused(t *testing.T) {
 }
 
 // TestReads_RefusedDocument_ReportGitLabsReason verifies that the top-level
-// errors GitLab answers with HTTP 200 reach the caller from both reads, and
-// that a view it answers as null is one that was not found.
+// errors GitLab answers with HTTP 200 reach the caller from both reads, that
+// ones beside a view it did answer are named on its card instead, and that a
+// view it answers as null is one that was not found.
 func TestReads_RefusedDocument_ReportGitLabsReason(t *testing.T) {
 	refusing := testutil.NewTestClient(t, testutil.GraphQLHandler(map[string]http.HandlerFunc{
 		"savedViews(": func(w http.ResponseWriter, _ *http.Request) {
@@ -247,8 +248,21 @@ func TestReads_RefusedDocument_ReportGitLabsReason(t *testing.T) {
 				"errors":[{"message":"the filters timed out","path":["namespace","savedViews","nodes",0,"filters"]}]}`)
 		}))
 		out, err := Get(t.Context(), client, GetInput{NamespacePath: "my-group", SavedViewID: 7})
-		if err == nil || !strings.Contains(err.Error(), "the filters timed out") {
-			t.Errorf("Get() = %+v, %v, want GitLab's reason rather than a view that reads as unfiltered", out, err)
+		if err != nil || out.SavedView.ID != 7 {
+			t.Fatalf("Get() = %+v, %v, want the view GitLab answered", out, err)
+		}
+		if card := FormatGetMarkdown(out); !strings.Contains(card, "GitLab answered this saved view in part") || !strings.Contains(card, "the filters timed out") {
+			t.Errorf("the card does not say which field is unknown, so the view reads as unfiltered:\n%s", card)
+		}
+	})
+	t.Run("a view GitLab could not resolve", func(t *testing.T) {
+		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, `{"data":{"namespace":{"savedViews":{"nodes":[null]}}},
+				"errors":[{"message":"the view timed out","path":["namespace","savedViews","nodes",0]}]}`)
+		}))
+		_, err := Get(t.Context(), client, GetInput{NamespacePath: "my-group", SavedViewID: 7})
+		if err == nil || !strings.Contains(err.Error(), "the view timed out") {
+			t.Errorf("Get() error = %v, want GitLab's reason", err)
 		}
 	})
 	t.Run("a view answered as null", func(t *testing.T) {

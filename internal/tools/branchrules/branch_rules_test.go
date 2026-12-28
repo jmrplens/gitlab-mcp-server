@@ -18,6 +18,7 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/parser"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -592,7 +593,7 @@ func TestList_NullEntriesInsideRules_AreCountedOnTheCard(t *testing.T) {
 			rules: `null,{"name":"main","externalStatusChecks":{"nodes":[null]}}`,
 			want: []string{
 				"answered 1 of the page's items null with no error; list_branch_rules: GitLab answered 1 of the grants",
-				"| main | ❌ | ❌ | 0 | - | - | - | - | None | 1 unresolved |",
+				"| main | ❌ | ❌ | 0 | - | - | - | - | Not shown | 1 unresolved |",
 			},
 		},
 		{
@@ -1323,7 +1324,72 @@ func TestList_NullOptionalFields(t *testing.T) {
 			WarnModificationBlockedByPolicy:       new(true),
 			WarnProtectedFromPushBySecurityPolicy: new(false),
 		},
+		approvalRulesHidden: true,
+		statusChecksHidden:  true,
 	})
+}
+
+// TestList_ListsGitLabHides_AreNotRenderedAsNone verifies that a rule whose
+// approval rules or status checks GitLab answered null as a whole, as it does
+// for a credential that may not read them, says so on the card and in its next
+// steps on every Enterprise document, that an empty list still reads as none,
+// and that a page showing every list says none of it. The step gives both
+// reasons GitLab has for such a null, since a list whose field failed is not
+// one the credential may not read.
+func TestList_ListsGitLabHides_AreNotRenderedAsNone(t *testing.T) {
+	const (
+		reasons = " of some of these rules, so do not read them as none: it shows them only to a Maintainer, an Owner or a custom role " +
+			"that manages the merge request settings, and answers the same when it could not resolve them"
+		rulesHidden  = "GitLab did not show the approval rules" + reasons
+		checksHidden = "GitLab did not show the external status checks (Ultimate)" + reasons
+		bothHidden   = "GitLab did not show the approval rules or the external status checks (Ultimate)" + reasons
+	)
+	documents := []struct {
+		name string
+		list func(*gitlabclient.Client) (ListOutput, error)
+	}{
+		{"latest", func(c *gitlabclient.Client) (ListOutput, error) {
+			return listWith[gqlBranchRuleNodeEELatest](t.Context(), c, queryListBranchRulesEELatest, ListInput{ProjectPath: "g/p"})
+		}},
+		{"18.8", func(c *gitlabclient.Client) (ListOutput, error) {
+			return listWith[gqlBranchRuleNode](t.Context(), c, queryListBranchRulesEE, ListInput{ProjectPath: "g/p"})
+		}},
+		{"base", func(c *gitlabclient.Client) (ListOutput, error) {
+			return listWith[gqlBranchRuleNodeEEBase](t.Context(), c, queryListBranchRulesEEBase, ListInput{ProjectPath: "g/p"})
+		}},
+	}
+	tests := []struct{ name, rules, checks, cells, hint string }{
+		{"both", `null`, `null`, "| Not shown | Not shown |", bothHidden},
+		{"the approval rules", `null`, `{"nodes":[]}`, "| Not shown | None |", rulesHidden},
+		{"the status checks", `{"nodes":[]}`, `null`, "| None | Not shown |", checksHidden},
+		{"neither", `{"nodes":[]}`, `{"nodes":[]}`, "| None | None |", ""},
+	}
+	for _, document := range documents {
+		for _, tt := range tests {
+			t.Run(document.name+" "+tt.name, func(t *testing.T) {
+				client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+					"branchRules": func(w http.ResponseWriter, _ *http.Request) {
+						testutil.RespondGraphQL(w, http.StatusOK, `{"project":{"branchRules":{"nodes":[{"name":"main","approvalRules":`+tt.rules+`,"externalStatusChecks":`+tt.checks+`}],"pageInfo":{"hasNextPage":false}}}}`)
+					},
+				}))
+				out, err := document.list(client)
+				if err != nil {
+					t.Fatalf("listWith() error = %v", err)
+				}
+				card := FormatListMarkdown(out)
+				if !strings.Contains(card, tt.cells) {
+					t.Errorf("card =\n%s\nwant the cells %q", card, tt.cells)
+				}
+				if tt.hint == "" {
+					if strings.Contains(card, "did not show") {
+						t.Errorf("card =\n%s\nwant no list named as hidden", card)
+					}
+				} else if !strings.Contains(card, tt.hint) {
+					t.Errorf("card =\n%s\nwant it to say %q", card, tt.hint)
+				}
+			})
+		}
+	}
 }
 
 // TestList_ApprovalRuleType_PublishedAsGitLabSentIt holds an approval rule's

@@ -213,24 +213,30 @@ func readSavedViews[V any](ctx context.Context, client *gitlabclient.Client, ope
 	return resp.Data.Namespace.SavedViews, resp.Errors, nil
 }
 
-// getView reads one view with its filters. An error beside the view is the
-// read's own: a view published without the field GitLab could not resolve would
-// read as one that has none.
-func getView(ctx context.Context, client *gitlabclient.Client, namespacePath string, id int64) (Item, error) {
+// getView reads one view with its filters. Errors beside a view GitLab did
+// answer are about a field it could not resolve, which costs the view that
+// field alone: the card says so, since a view without its filters would
+// otherwise read as one that has none.
+func getView(ctx context.Context, client *gitlabclient.Client, namespacePath string, id int64) (GetOutput, error) {
 	match, said, err := readSavedViews[gqlSavedViewMatch](ctx, client, operationGet, queryGetSavedView, notFoundHint, map[string]any{
 		"fullPath": namespacePath,
 		"id":       toolutil.FormatGID("WorkItems::SavedViews::SavedView", id),
 	})
 	if err != nil {
-		return Item{}, err
+		return GetOutput{}, err
 	}
-	if refused := toolutil.GraphQLTopLevelError(operationGet, said); refused != nil {
-		return Item{}, refused
-	}
+	refused := toolutil.GraphQLTopLevelError(operationGet, said)
 	if match == nil || len(match.Nodes) == 0 || match.Nodes[0] == nil {
-		return Item{}, toolutil.WrapErrWithHint(operationGet, gl.ErrNotFound, notFoundHint)
+		if refused != nil {
+			return GetOutput{}, refused
+		}
+		return GetOutput{}, toolutil.WrapErrWithHint(operationGet, gl.ErrNotFound, notFoundHint)
 	}
-	return match.Nodes[0].item(), nil
+	out := GetOutput{NamespacePath: namespacePath, SavedView: match.Nodes[0].item()}
+	if refused != nil {
+		out.partial = refused.Error()
+	}
+	return out, nil
 }
 
 // listViews reads one page of a namespace's views, less any GitLab answered

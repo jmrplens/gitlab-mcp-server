@@ -292,6 +292,7 @@ func TestPackage_Composite_PublishAndLinkAndPublishDirectory(t *testing.T) {
 		}
 
 		dir := e.T.TempDir()
+		// sequential: the files of the directory the next call publishes
 		for _, name := range []string{"first.txt", "second.txt"} {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte("directory payload "+name), 0o600); err != nil {
 				e.T.Fatalf("writing %s: %v", name, err)

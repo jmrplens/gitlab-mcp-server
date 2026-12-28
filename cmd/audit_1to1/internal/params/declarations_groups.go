@@ -3,6 +3,12 @@
 
 package params
 
+// The creation and the edit of a group.
+const (
+	routeGroupCreate = "POST /groups"
+	routeGroupUpdate = "PUT /groups/:id"
+)
+
 // groupsDeclarations answers the findings of lot L04 of issue 1599 on the
 // group, membership, SAML link and group hook routes: the params client-go
 // does not model that these actions offer and send all the same, each a wait;
@@ -79,7 +85,7 @@ func groupsDeclarations() []paramDeclaration {
 			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: category, Reason: reason})
 		}
 	}
-	for _, route := range []string{"POST /groups", "PUT /groups/:id"} {
+	for _, route := range []string{routeGroupCreate, routeGroupUpdate} {
 		add(route, categoryUpstream, reasonGroupAISettings,
 			"ai_settings_attributes[auto_model_routing_enabled]", "ai_settings_attributes[external_agent_audit_event_content_enabled]")
 	}
@@ -89,11 +95,11 @@ func groupsDeclarations() []paramDeclaration {
 		"duo_scheduled_automations_availability", "lock_resource_access_token_notify_inherited",
 		"resource_access_token_notify_inherited", "tool_approval_for_session_availability",
 	}
-	declared = append(declared, awaiting("POST /groups", reasonGroupCreate, append([]string{"ldap_access", "ldap_cn"}, sharedSettings...)...)...)
-	add("POST /groups", categoryDeclaredNotApplied, reasonGroupCreateAgents, "foundational_agents_statuses")
-	add("POST /groups", categoryDeclaredNotApplied, reasonGroupCreateAmazonQ, "amazon_q_auto_review_enabled")
-	add("POST /groups", categoryDeclaredNotApplied, reasonGroupCreateBeforeSettings, "model_prompt_cache_enabled", "show_diff_preview_in_email")
-	declared = append(declared, awaiting("PUT /groups/:id", reasonGroupUpdate, append([]string{
+	declared = append(declared, awaiting(routeGroupCreate, reasonGroupCreate, append([]string{"ldap_access", "ldap_cn"}, sharedSettings...)...)...)
+	add(routeGroupCreate, categoryDeclaredNotApplied, reasonGroupCreateAgents, "foundational_agents_statuses")
+	add(routeGroupCreate, categoryDeclaredNotApplied, reasonGroupCreateAmazonQ, "amazon_q_auto_review_enabled")
+	add(routeGroupCreate, categoryDeclaredNotApplied, reasonGroupCreateBeforeSettings, "model_prompt_cache_enabled", "show_diff_preview_in_email")
+	declared = append(declared, awaiting(routeGroupUpdate, reasonGroupUpdate, append([]string{
 		"ai_governance_dap_dashboard_enabled", "ai_governance_external_agents_dashboard_enabled",
 		"ai_governance_mcp_auditing_enabled", "amazon_q_auto_review_enabled", "auto_duo_code_review_enabled",
 		"create_code_review_flow_consent", "duo_code_review_decisions_enabled", "duo_code_review_default_level",
@@ -102,9 +108,9 @@ func groupsDeclarations() []paramDeclaration {
 		"lock_ai_governance_dap_dashboard_enabled", "lock_ai_governance_external_agents_dashboard_enabled",
 		"lock_ai_governance_mcp_auditing_enabled", "model_prompt_cache_enabled", "show_diff_preview_in_email",
 	}, sharedSettings...)...)...)
-	add("PUT /groups/:id", categoryDeclaredNotApplied, reasonGroupRuleNames,
+	add(routeGroupUpdate, categoryDeclaredNotApplied, reasonGroupRuleNames,
 		"duo_namespace_access_rules[through_namespace][full_path]", "duo_namespace_access_rules[through_namespace][name]")
-	add("PUT /groups/:id", categoryDeclaredNotApplied, reasonGroupUpdateLDAP, "ldap_access", "ldap_cn")
+	add(routeGroupUpdate, categoryDeclaredNotApplied, reasonGroupUpdateLDAP, "ldap_access", "ldap_cn")
 	for _, route := range []string{"POST /groups/:id/hooks", "PUT /groups/:id/hooks/:hook_id"} {
 		declared = append(declared, awaiting(route, reasonGroupHook,
 			"duo_flow_callback_enabled", "log_failed_deliveries", "log_successful_deliveries")...)

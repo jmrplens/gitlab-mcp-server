@@ -148,6 +148,7 @@ func TestUserEmails_ForUser_PagesOneAddressAtATime(t *testing.T) {
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.User {
 		user := fixture.NewUser(e, "mailpage")
+		// sequential: the fixture the scenario pages, one address after the other
 		for _, address := range []string{uniqueAddress("page-a"), uniqueAddress("page-b")} {
 			if _, _, err := e.Client().GL().Users.AddEmailForUser(user.ID, &gl.AddEmailOptions{
 				Email: new(address), SkipConfirmation: new(true),

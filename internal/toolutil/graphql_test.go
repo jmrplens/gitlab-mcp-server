@@ -299,6 +299,37 @@ func TestGraphQLNullEntries_NestedNulls_AreCounted(t *testing.T) {
 	}
 }
 
+// TestGraphQLNestedNulls_JoinsTheAccount holds how the entries nested in a
+// page's items join the account of the page: beside what it already says,
+// alone when it says nothing, and not at all when GitLab's own errors explain
+// them.
+func TestGraphQLNestedNulls_JoinsTheAccount(t *testing.T) {
+	const nested = "opX: GitLab answered 2 of the entries null with no error"
+	first := new("first")
+	for _, tt := range []struct {
+		name    string
+		errors  []GraphQLError
+		partial string
+		nodes   []*string
+		want    string
+	}{
+		{"none", nil, "", []*string{first}, ""},
+		{"none beside an account", nil, "opX: a", nil, "opX: a"},
+		{"two alone", nil, "", []*string{nil, first, nil}, nested},
+		{"two beside an account", nil, "opX: a", []*string{nil, first, nil}, "opX: a; " + nested},
+		{"two GitLab explained", []GraphQLError{{Message: "why"}}, "opX: why", []*string{nil, nil}, "opX: why"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := GraphQLNestedNulls("opX", tt.errors, tt.partial, "the entries", NullNodes(tt.nodes)); got != tt.want {
+				t.Errorf("GraphQLNestedNulls() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+	if got := SumNodes([]*string{nil, first, first}, func(s string) int { return len(s) }); got != 10 {
+		t.Errorf("SumNodes() = %d, want the 10 of the two nodes answered", got)
+	}
+}
+
 // TestPartialPageHint holds the next step a card of a page answered in part
 // adds: none for a page answered whole, and one naming the account, escaped
 // as the list value it becomes, otherwise.
@@ -309,6 +340,19 @@ func TestPartialPageHint(t *testing.T) {
 	want := "GitLab answered this page in part (opX GraphQL errors: a &#124; b), so an item or a field it could not resolve may be missing from it; list again before reading the page as complete"
 	if got := PartialPageHint("opX GraphQL errors: a | b"); got != want {
 		t.Errorf("PartialPageHint() = %q, want %q", got, want)
+	}
+}
+
+// TestPartialObjectHint_Account_IsEscapedAndNamed holds the next step the card
+// of an object answered beside errors adds: none for one answered whole, and
+// one naming the object and the account, escaped as the list value it becomes.
+func TestPartialObjectHint_Account_IsEscapedAndNamed(t *testing.T) {
+	if got := PartialObjectHint("this state", ""); got != "" {
+		t.Errorf("PartialObjectHint(\"\") = %q, want no hint", got)
+	}
+	want := "GitLab answered this state in part (opX GraphQL errors: a &#124; b), so a field missing from it is unknown rather than empty"
+	if got := PartialObjectHint("this state", "opX GraphQL errors: a | b"); got != want {
+		t.Errorf("PartialObjectHint() = %q, want %q", got, want)
 	}
 }
 

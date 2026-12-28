@@ -109,10 +109,10 @@ func TestListProjectStatuses_Release190_IsAskedAgainWithoutTheSettings(t *testin
 }
 
 // TestListProjectStatuses_Refusals_ExplainOnlyWhatGitLabAnswered verifies that
-// a refused document, an older release and a project GitLab does not answer are
-// each reported with what the path has to be, that a null in place of the
-// statuses is reported as the missing role or license it means, and that a
-// request that failed over HTTP blames none of them.
+// a project GitLab does not answer is reported with what the path has to be,
+// that a null in place of the statuses is reported as the missing role or
+// license it means, and that a refused document, an older release and a request
+// that failed over HTTP blame none of them.
 func TestListProjectStatuses_Refusals_ExplainOnlyWhatGitLabAnswered(t *testing.T) {
 	const pathHint, roleOrLicense = "namespace/project path", "Security Manager role on it, or without an Ultimate license"
 	tests := []struct {
@@ -123,8 +123,8 @@ func TestListProjectStatuses_Refusals_ExplainOnlyWhatGitLabAnswered(t *testing.T
 		unwanted []string
 	}{
 		{"request failed", http.StatusNotFound, `{"message":"404 Not Found"}`, []string{"404"}, []string{pathHint, "role", "Ultimate"}},
-		{"document refused", http.StatusOK, `{"errors":[{"message":"Query is too complex"}]}`, []string{"Query is too complex", pathHint}, []string{"role", "Ultimate"}},
-		{"release with no statuses", http.StatusOK, undefinedFieldBody, []string{"doesn't exist on type", pathHint}, []string{"role", "Ultimate"}},
+		{"document refused", http.StatusOK, `{"errors":[{"message":"Query is too complex"}]}`, []string{"Query is too complex"}, []string{pathHint, "role", "Ultimate"}},
+		{"release with no statuses", http.StatusOK, undefinedFieldBody, []string{"doesn't exist on type"}, []string{pathHint, "role", "Ultimate"}},
 		{"no project", http.StatusOK, `{"data":{"project":null}}`, []string{pathHint}, []string{"role", "Ultimate"}},
 		{"no statuses", http.StatusOK, `{"data":{"project":{"scanProfileStatuses":null}}}`, []string{`"group/project"`, roleOrLicense}, []string{pathHint}},
 	}

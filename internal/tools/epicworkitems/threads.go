@@ -13,10 +13,11 @@ import (
 // NoteConnection is the page of notes GitLab answers a thread with: at most
 // 200 of them (Discussion.notes, app/graphql/types/notes/discussion_type.rb),
 // where a thread may hold 500 (Discussion::MAX_NOTES_LIMIT), both at
-// v19.7.0-ee. N is the note as the document decoded into it selects it.
+// v19.7.0-ee. N is the note as the document decoded into it selects it, and
+// null for one GitLab could not resolve.
 type NoteConnection[N any] struct {
 	PageInfo toolutil.GraphQLRawForwardPageInfo `json:"pageInfo"`
-	Nodes    []N                                `json:"nodes"`
+	Nodes    []*N                               `json:"nodes"`
 }
 
 // ThreadNotes names a thread and points at the notes read of it so far.
@@ -28,6 +29,56 @@ type ThreadNotes[N any] struct {
 // hasMore reports whether GitLab says notes follow the ones read.
 func (t ThreadNotes[N]) hasMore() bool {
 	return t.Notes.PageInfo.HasNextPage
+}
+
+// ThreadsPage is a page of threads GitLab answered when asked for it again:
+// its threads, how many more it answered null, and what it said beside them of
+// what it could not resolve.
+type ThreadsPage[N any] struct {
+	Threads []ThreadNotes[N]
+	Nulled  int
+	Errors  []toolutil.GraphQLError
+}
+
+// missing is the error, under op, of a page that does not hold the thread id
+// it was asked for the rest of. A null names no thread, so it may be this one,
+// and only a page answered whole says that the thread is gone.
+func (p ThreadsPage[N]) missing(op, id string) error {
+	if said := toolutil.GraphQLTopLevelError(op, p.Errors); said != nil {
+		return fmt.Errorf("%w; the rest of thread %s could not be read", said, id)
+	}
+	if p.Nulled > 0 {
+		return fmt.Errorf("%s: GitLab answered %d of the epic's threads null with no error when asked for the rest of thread %s, so it could not be read: ask again", op, p.Nulled, id)
+	}
+	return fmt.Errorf("%s: thread %s is no longer on the epic: it was there when its first notes were read, so ask again", op, id)
+}
+
+// NotRead is the error, under op, of a get whose walk of the epic's threads
+// ended without what it looks for, where missing words that it is not on the
+// epic. GitLab's own errors come first, said across the pages read. With none,
+// a null names nothing, so any of the nulled ones among entries may be what
+// was looked for, and only a walk with no null says that it is not there.
+func NotRead(op string, said []toolutil.GraphQLError, missing error, entries string, nulled int) error {
+	if refusal := toolutil.GraphQLTopLevelError(op, said); refusal != nil {
+		return refusal
+	}
+	if nulled > 0 {
+		return fmt.Errorf("%w, but GitLab answered %d of %s null with no error, so it may be one of those: ask again", missing, nulled, entries)
+	}
+	return missing
+}
+
+// ReadInPartHint is the next step the card of object, "this note" or "this
+// thread", adds when GitLab put errors beside the answers it was read from,
+// and empty for none. An error says nothing of which thread it is about, so
+// unlike [toolutil.PartialObjectHint] it does not say that object is the one
+// answered in part.
+func ReadInPartHint(object, account string) string {
+	if account == "" {
+		return ""
+	}
+	return "GitLab could not resolve part of what was read to find " + object + " (" + toolutil.EscapeMdTableCell(account) +
+		"), so a field missing from it may be unknown rather than empty"
 }
 
 // CompleteThreads reads the rest of every thread whose notes go past one
@@ -43,7 +94,7 @@ func (t ThreadNotes[N]) hasMore() bool {
 //
 // A thread that cannot be read to its end is an error under op, never a
 // shorter thread.
-func CompleteThreads[N any](op string, threads []ThreadNotes[N], reread func(notesAfter string) ([]ThreadNotes[N], error)) error {
+func CompleteThreads[N any](op string, threads []ThreadNotes[N], reread func(notesAfter string) (ThreadsPage[N], error)) error {
 	after := ""
 	for {
 		waiting := slices.IndexFunc(threads, ThreadNotes[N].hasMore)
@@ -58,8 +109,8 @@ func CompleteThreads[N any](op string, threads []ThreadNotes[N], reread func(not
 		if err != nil {
 			return err
 		}
-		pages := make(map[string]*NoteConnection[N], len(answered))
-		for _, thread := range answered {
+		pages := make(map[string]*NoteConnection[N], len(answered.Threads))
+		for _, thread := range answered.Threads {
 			pages[thread.ID] = thread.Notes
 		}
 		for _, thread := range threads {
@@ -68,7 +119,7 @@ func CompleteThreads[N any](op string, threads []ThreadNotes[N], reread func(not
 			}
 			page := pages[thread.ID]
 			if page == nil {
-				return fmt.Errorf("%s: thread %s is no longer on the epic: it was there when its first notes were read, so ask again", op, thread.ID)
+				return answered.missing(op, thread.ID)
 			}
 			thread.Notes.Nodes = append(thread.Notes.Nodes, page.Nodes...)
 			thread.Notes.PageInfo = page.PageInfo

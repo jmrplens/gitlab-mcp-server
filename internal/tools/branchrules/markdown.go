@@ -55,8 +55,8 @@ func FormatListMarkdown(out ListOutput) string {
 			merge,
 			forcePush,
 			codeOwners,
-			withNulled(formatApprovalRulesSummary(r.ApprovalRules), len(r.ApprovalRules), r.approvalRulesNulled),
-			withNulled(formatStatusChecksSummary(r.ExternalStatusChecks), len(r.ExternalStatusChecks), r.statusChecksNulled),
+			unlessHidden(r.approvalRulesHidden, withNulled(formatApprovalRulesSummary(r.ApprovalRules), len(r.ApprovalRules), r.approvalRulesNulled)),
+			unlessHidden(r.statusChecksHidden, withNulled(formatStatusChecksSummary(r.ExternalStatusChecks), len(r.ExternalStatusChecks), r.statusChecksNulled)),
 		))
 	}
 	for _, r := range out.Rules {
@@ -73,6 +73,7 @@ func FormatListMarkdown(out ListOutput) string {
 	// kept only when a section below the table rendered one.
 	hints := []string{
 		toolutil.PartialPageHint(out.partial),
+		hiddenListsHint(out.Rules),
 		toolutil.HintAction(actionBranchGetProtected, "see one rule's protection settings in full"),
 		toolutil.HintAction(actionBranchProtect, "change what a branch pattern requires"),
 	}
@@ -95,6 +96,36 @@ func withNulled(cell string, shown, nulled int) string {
 		return count
 	}
 	return cell + ", " + count
+}
+
+// unlessHidden is the cell of a list, or that GitLab did not show it: "None"
+// would say the rule has no such entry, which GitLab did not.
+func unlessHidden(hidden bool, cell string) string {
+	if hidden {
+		return "Not shown"
+	}
+	return cell
+}
+
+// hiddenListsHint is the next step that says which lists of the rules GitLab
+// did not show, and the two reasons it has for that, and is empty when it
+// showed every one: it answers a list null both to a credential that may not
+// read it and when it could not resolve it, and only an error beside it tells
+// them apart. The structured output carries it too, where a list left out
+// reads the same whether GitLab hid it or it is empty.
+func hiddenListsHint(rules []BranchRuleItem) string {
+	var lists []string
+	if slices.ContainsFunc(rules, func(r BranchRuleItem) bool { return r.approvalRulesHidden }) {
+		lists = append(lists, "approval rules")
+	}
+	if slices.ContainsFunc(rules, func(r BranchRuleItem) bool { return r.statusChecksHidden }) {
+		lists = append(lists, "external status checks (Ultimate)")
+	}
+	if len(lists) == 0 {
+		return ""
+	}
+	return "GitLab did not show the " + strings.Join(lists, " or the ") + " of some of these rules, so do not read them as none: " +
+		"it shows them only to a Maintainer, an Owner or a custom role that manages the merge request settings, and answers the same when it could not resolve them"
 }
 
 // unresolvedGrants names, by kind, how many grants of a protection GitLab

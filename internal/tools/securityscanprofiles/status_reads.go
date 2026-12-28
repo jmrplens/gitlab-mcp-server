@@ -265,8 +265,9 @@ func ListProjectStatuses(ctx context.Context, client *gitlabclient.Client, input
 // selects. A project GitLab does not find, or does not show the caller, is
 // null, which is client-go's not-found too, and a caller who may not read the
 // statuses is answered null in their place, which read as an empty list would
-// say the project carries no profile. A request that failed over HTTP says
-// neither, so it carries no hint.
+// say the project carries no profile. A request that failed over HTTP, and a
+// document GitLab refused with its own reason, say nothing of the path, so
+// neither carries a hint about it.
 func readStatuses[P profileConverter](ctx context.Context, client *gitlabclient.Client, document, fullPath string) ([]ScanProfileStatus, error) {
 	var resp struct {
 		Data struct {
@@ -283,12 +284,11 @@ func readStatuses[P profileConverter](ctx context.Context, client *gitlabclient.
 	if err != nil {
 		return nil, toolutil.WrapErrWithMessage(listOperation, err)
 	}
-	refusal := toolutil.GraphQLTopLevelError(listOperation, resp.Errors)
-	if refusal == nil && resp.Data.Project == nil {
-		refusal = gl.ErrNotFound
+	if refusal := toolutil.GraphQLTopLevelError(listOperation, resp.Errors); refusal != nil {
+		return nil, refusal
 	}
-	if refusal != nil {
-		return nil, toolutil.WrapErrWithHint(listOperation, refusal,
+	if resp.Data.Project == nil {
+		return nil, toolutil.WrapErrWithHint(listOperation, gl.ErrNotFound,
 			fmt.Sprintf("verify project_full_path %q is the full namespace/project path (not a numeric ID)", fullPath))
 	}
 	if resp.Data.Project.ScanProfileStatuses == nil {

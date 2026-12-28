@@ -365,6 +365,28 @@ func TestRespondJSON(t *testing.T) {
 	}
 }
 
+// TestRespondCutShort_Client_LearnsTheStatusAlone verifies that a client gets
+// the status and then an error where the rest of the body would be.
+func TestRespondCutShort_Client_LearnsTheStatusAlone(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		RespondCutShort(w, http.StatusAccepted)
+	}))
+	t.Cleanup(server.Close)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, http.NoBody)
+	if err != nil {
+		t.Fatalf("NewRequest: %v", err)
+	}
+	resp, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatalf("Do: %v", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusAccepted || string(body) != `{"id":` || !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Errorf("answer = %d %q, %v, want 202 and a body cut short", resp.StatusCode, body, err)
+	}
+}
+
 // TestRespondJSONWithPagination verifies that [RespondJSONWithPagination]
 // sets every GitLab pagination header in the supplied [PaginationHeaders]
 // struct.

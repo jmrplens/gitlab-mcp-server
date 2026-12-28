@@ -348,9 +348,29 @@ type PipelineSecuritySummaryOutput struct {
 	APIFuzzing           *ScannerSummaryItem `json:"api_fuzzing,omitempty"`
 	ClusterImageScanning *ScannerSummaryItem `json:"cluster_image_scanning,omitempty"`
 	TotalVulnerabilities int                 `json:"total_vulnerabilities"`
+
+	// partial is GitLab's account of a report it answered beside errors, and
+	// nulledEntries how many scans and scanned resources it answered null,
+	// which the summaries leave out. The card names either, the errors first.
+	partial       string
+	nulledEntries int
 }
 
+// reportWithheld is what GitLab means by a report it answers null with no
+// error: the resolver gives nothing to a caller who may not
+// read_security_resource on the project, and an object with every scan type
+// null for a pipeline that ran no scan (Resolvers::SecurityReportSummaryResolver
+// and Security::ReportSummaryService at v19.7.0-ee). Read as the second, the
+// first told a caller without the role that no security scan had run.
+const reportWithheld = "pipeline_security_summary: GitLab answered the security report of pipeline %q in project %q as null with no error, so what its scans found is unknown" + projectCountRefused
+
 // PipelineSecuritySummary retrieves a pipeline's security report summary via GraphQL.
+//
+// GitLab nulls what it could not resolve where it sits and says why in
+// errors[]: it does so for the scanned resources of a caller it rate limits,
+// or whose report artifacts are too large. A report that still holds a scan
+// type is answered with that account, and one that holds none is the error,
+// since it would read as a pipeline no scan ran in.
 func PipelineSecuritySummary(ctx context.Context, client *gitlabclient.Client, input PipelineSecuritySummaryInput) (PipelineSecuritySummaryOutput, error) {
 	if input.ProjectPath == "" {
 		return PipelineSecuritySummaryOutput{}, toolutil.ErrRequiredString("pipeline_security_summary", "project_path")
@@ -363,6 +383,7 @@ func PipelineSecuritySummary(ctx context.Context, client *gitlabclient.Client, i
 		Data struct {
 			Project *gqlSecurityProject `json:"project"`
 		} `json:"data"`
+		Errors []toolutil.GraphQLError `json:"errors"`
 	}
 
 	_, err := client.GL().GraphQL.Do(gl.GraphQLQuery{
@@ -376,20 +397,23 @@ func PipelineSecuritySummary(ctx context.Context, client *gitlabclient.Client, i
 		return PipelineSecuritySummaryOutput{}, toolutil.WrapErrWithHint("pipeline_security_summary", err, "verify the project fullPath and pipeline_iid are correct")
 	}
 
-	if resp.Data.Project == nil {
+	said := toolutil.GraphQLTopLevelError("pipeline_security_summary", resp.Errors)
+	summary := resp.Data.Project.report()
+	switch {
+	case said != nil && (summary == nil || *summary == gqlSecurityReportSummary{}):
+		return PipelineSecuritySummaryOutput{}, said
+	case resp.Data.Project == nil:
 		return PipelineSecuritySummaryOutput{}, fmt.Errorf("pipeline_security_summary: project %q not found", input.ProjectPath)
-	}
-
-	if resp.Data.Project.Pipeline == nil {
+	case resp.Data.Project.Pipeline == nil:
 		return PipelineSecuritySummaryOutput{}, fmt.Errorf("pipeline_security_summary: pipeline %q not found in project %q", input.PipelineIID, input.ProjectPath)
+	case summary == nil:
+		return PipelineSecuritySummaryOutput{}, fmt.Errorf(reportWithheld, input.PipelineIID, input.ProjectPath)
 	}
 
-	summary := resp.Data.Project.Pipeline.SecurityReportSummary
-	if summary == nil {
-		return PipelineSecuritySummaryOutput{}, nil
+	out := PipelineSecuritySummaryOutput{nulledEntries: summary.nulled()}
+	if said != nil {
+		out.partial = said.Error()
 	}
-
-	out := PipelineSecuritySummaryOutput{}
 	total := 0
 
 	if summary.Sast != nil {
@@ -427,6 +451,33 @@ func PipelineSecuritySummary(ctx context.Context, client *gitlabclient.Client, i
 
 	out.TotalVulnerabilities = total
 	return out, nil
+}
+
+// report is the security report summary of the project's pipeline, and nil
+// when GitLab answered the project, the pipeline or the summary null.
+func (p *gqlSecurityProject) report() *gqlSecurityReportSummary {
+	if p == nil || p.Pipeline == nil {
+		return nil
+	}
+	return p.Pipeline.SecurityReportSummary
+}
+
+// nulled counts the scans and the scanned resources GitLab answered null,
+// which the summary of each scan type leaves out.
+func (s *gqlSecurityReportSummary) nulled() int {
+	return toolutil.SumNodes([]*gqlScannerSummary{
+		s.Sast, s.Dast, s.DependencyScanning, s.ContainerScanning,
+		s.SecretDetection, s.CoverageFuzzing, s.APIFuzzing, s.ClusterImageScanning,
+	}, func(scanner gqlScannerSummary) int {
+		nulled := 0
+		if scanner.Scans != nil {
+			nulled += toolutil.NullNodes(scanner.Scans.Nodes)
+		}
+		if scanner.ScannedResources != nil {
+			nulled += toolutil.NullNodes(scanner.ScannedResources.Nodes)
+		}
+		return nulled
+	})
 }
 
 // gqlToScannerSummary converts a raw GraphQL scanner summary struct into a

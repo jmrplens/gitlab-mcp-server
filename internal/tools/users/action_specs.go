@@ -10,6 +10,9 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// formatDateTime is the JSON Schema format of an input that takes a time.
+const formatDateTime = "date-time"
+
 const (
 	actionUserGet              = "user.get"
 	actionUserModify           = "user.modify"
@@ -510,7 +513,7 @@ func userInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOverr
 				"enum":        []any{"auth", "signing", "auth_and_signing"},
 				"description": "SSH key usage scope: auth (authentication), signing (commit signing), or auth_and_signing (both). Default: auth_and_signing.",
 			}),
-			toolutil.SchemaFormatOverride("expires_at", "date-time"),
+			toolutil.SchemaFormatOverride("expires_at", formatDateTime),
 		}
 	case "gitlab_create_user_runner":
 		// Docs: https://docs.gitlab.com/ee/api/users.html#create-a-runner-linked-to-a-user
@@ -521,8 +524,8 @@ func userInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOverr
 				"description": "Runner scope: instance_type (shared), group_type (requires group_id), or project_type (requires project_id).",
 			}),
 			toolutil.SchemaEnumOverride("access_level", "not_protected", "ref_protected"),
-			toolutil.SchemaFormatOverride("token_expires_at", "date-time"),
-			toolutil.SchemaFormatOverride("token_rotation_deadline", "date-time"),
+			toolutil.SchemaFormatOverride("token_expires_at", formatDateTime),
+			toolutil.SchemaFormatOverride("token_rotation_deadline", formatDateTime),
 		}
 	case "gitlab_modify_user":
 		// The ids of Gitlab::ColorSchemes.available_schemes

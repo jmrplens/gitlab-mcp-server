@@ -138,6 +138,7 @@ func TestImpersonationTokens_List_PagesOneTokenAtATime(t *testing.T) {
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.User {
 		user := fixture.NewUser(e, "imppage")
 		expiry := time.Now().Add(adminMintedTokenLifetime)
+		// sequential: the fixture the scenario pages, one token after the other
 		for _, name := range []string{e.Name("imppage-a"), e.Name("imppage-b")} {
 			if _, _, err := e.Client().GL().Users.CreateImpersonationToken(user.ID, &gl.CreateImpersonationTokenOptions{
 				Name: new(name), Scopes: &[]string{impersonationTokenScope}, ExpiresAt: &expiry,

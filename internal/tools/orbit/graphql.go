@@ -217,8 +217,18 @@ type gqlSchemaNode struct {
 	} `json:"display"`
 	Properties *struct {
 		PageInfo gqlNestedPageInfo `json:"pageInfo"`
-		Nodes    []SchemaProperty  `json:"nodes"`
+		Nodes    []*SchemaProperty `json:"nodes"`
 	} `json:"properties"`
+}
+
+// gqlSchemaEndpoint is one pair of node kinds an edge kind joins.
+type gqlSchemaEndpoint struct {
+	Source struct {
+		Name string `json:"name"`
+	} `json:"source"`
+	Target struct {
+		Name string `json:"name"`
+	} `json:"target"`
 }
 
 // gqlSchemaEdge is one OrbitSchemaEdge as [querySchema] selects it.
@@ -226,15 +236,8 @@ type gqlSchemaEdge struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Variants    struct {
-		PageInfo gqlNestedPageInfo `json:"pageInfo"`
-		Nodes    []struct {
-			Source struct {
-				Name string `json:"name"`
-			} `json:"source"`
-			Target struct {
-				Name string `json:"name"`
-			} `json:"target"`
-		} `json:"nodes"`
+		PageInfo gqlNestedPageInfo    `json:"pageInfo"`
+		Nodes    []*gqlSchemaEndpoint `json:"nodes"`
 	} `json:"variants"`
 }
 
@@ -290,8 +293,8 @@ func schemaStructured(ctx context.Context, client *gitlabclient.Client, expand [
 		return SchemaOutput{}, err
 	}
 	var (
-		nodes []gqlSchemaNode
-		edges []gqlSchemaEdge
+		nodes []*gqlSchemaNode
+		edges []*gqlSchemaEdge
 	)
 	for pages := 1; ; pages++ {
 		nodes = append(nodes, page.Nodes.Nodes...)
@@ -319,15 +322,16 @@ func schemaStructured(ctx context.Context, client *gitlabclient.Client, expand [
 	}
 }
 
-// gqlSchema is Query.orbit.schema as one page of [querySchema] answers it.
+// gqlSchema is Query.orbit.schema as one page of [querySchema] answers it, null
+// in place of an entry GitLab could not resolve.
 type gqlSchema struct {
 	Nodes struct {
 		PageInfo toolutil.GraphQLRawForwardPageInfo `json:"pageInfo"`
-		Nodes    []gqlSchemaNode                    `json:"nodes"`
+		Nodes    []*gqlSchemaNode                   `json:"nodes"`
 	} `json:"nodes"`
 	Edges struct {
 		PageInfo toolutil.GraphQLRawForwardPageInfo `json:"pageInfo"`
-		Nodes    []gqlSchemaEdge                    `json:"nodes"`
+		Nodes    []*gqlSchemaEdge                   `json:"nodes"`
 	} `json:"edges"`
 }
 
@@ -354,11 +358,16 @@ var errSchemaNested = errors.New("holds more entries than one page of the Orbit 
 // convertSchema projects the schema pages into [SchemaOutput]: the nodes with
 // the properties of the expanded ones, the domains grouped from each node's
 // domain in the order GitLab listed the nodes, and the edges with the pair of
-// node kinds each endpoint names.
-func convertSchema(nodes []gqlSchemaNode, edges []gqlSchemaEdge, expand []string) (SchemaOutput, error) {
+// node kinds each endpoint names. An entry GitLab answered null is left out and
+// counted for the card, since the schema would otherwise read as whole.
+func convertSchema(nodes []*gqlSchemaNode, edges []*gqlSchemaEdge, expand []string) (SchemaOutput, error) {
 	out := SchemaOutput{}
+	nulled := toolutil.NullNodes(nodes) + toolutil.NullNodes(edges)
 	domainIndex := map[string]int{}
 	for _, node := range nodes {
+		if node == nil {
+			continue
+		}
 		converted := SchemaNode{
 			Name:        node.Name,
 			Description: node.Description,
@@ -373,7 +382,8 @@ func convertSchema(nodes []gqlSchemaNode, edges []gqlSchemaEdge, expand []string
 			if node.Properties.PageInfo.HasNextPage {
 				return SchemaOutput{}, toolutil.WrapErr(orbitSchemaOp, fmt.Errorf("the properties of node %s %w", node.Name, errSchemaNested))
 			}
-			converted.Properties = node.Properties.Nodes
+			converted.Properties = toolutil.NestedNodes(node.Properties.Nodes, func(property SchemaProperty) SchemaProperty { return property })
+			nulled += toolutil.NullNodes(node.Properties.Nodes)
 		}
 		out.Nodes = append(out.Nodes, converted)
 		index, seen := domainIndex[node.Domain.Name]
@@ -385,16 +395,26 @@ func convertSchema(nodes []gqlSchemaNode, edges []gqlSchemaEdge, expand []string
 		out.Domains[index].NodeNames = append(out.Domains[index].NodeNames, node.Name)
 	}
 	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
 		if edge.Variants.PageInfo.HasNextPage {
 			return SchemaOutput{}, toolutil.WrapErr(orbitSchemaOp, fmt.Errorf("the endpoints of edge %s %w", edge.Name, errSchemaNested))
 		}
-		converted := SchemaEdge{Name: edge.Name, Description: edge.Description}
-		for _, endpoint := range edge.Variants.Nodes {
-			converted.Variants = append(converted.Variants, SchemaEdgeVariant{SourceType: endpoint.Source.Name, TargetType: endpoint.Target.Name})
-		}
-		out.Edges = append(out.Edges, converted)
+		nulled += toolutil.NullNodes(edge.Variants.Nodes)
+		out.Edges = append(out.Edges, SchemaEdge{
+			Name:        edge.Name,
+			Description: edge.Description,
+			Variants:    toolutil.NestedNodes(edge.Variants.Nodes, gqlSchemaEndpoint.variant),
+		})
 	}
+	out.partial = toolutil.GraphQLNullEntries(orbitSchemaOp, "the schema's entries", nulled)
 	return out, nil
+}
+
+// variant converts the pair of node kinds.
+func (e gqlSchemaEndpoint) variant() SchemaEdgeVariant {
+	return SchemaEdgeVariant{SourceType: e.Source.Name, TargetType: e.Target.Name}
 }
 
 // expanded reports whether a node kind is one of those expand names, ignoring
@@ -807,15 +827,16 @@ func graphStatusByProjectID(ctx context.Context, client *gitlabclient.Client, id
 
 // gqlHolderList is the connection groups(ids:) and projects(ids:) answer.
 type gqlHolderList struct {
-	Nodes []gqlOrbitHolder `json:"nodes"`
+	Nodes []*gqlOrbitHolder `json:"nodes"`
 }
 
-// first returns the list's first node, or nil for an absent or empty list.
+// first returns the list's first node, or nil for an absent or empty list and
+// for a node GitLab answered null.
 func (l *gqlHolderList) first() *gqlOrbitHolder {
 	if l == nil || len(l.Nodes) == 0 {
 		return nil
 	}
-	return &l.Nodes[0]
+	return l.Nodes[0]
 }
 
 // graphStatusScope validates that exactly one of namespace_id, project_id, or

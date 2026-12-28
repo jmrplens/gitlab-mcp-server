@@ -42,15 +42,17 @@ func TestDependencyProxyPackages_WithoutAnUpstream_AreRefused(t *testing.T) {
 			{actionDependencyProxyMavenDownload, withParams(scope, map[string]any{"path": "org/e2e/" + absentProxyPackage + "/1.0.0", "file_name": absentProxyPackage + "-1.0.0.jar"})},
 			{actionDependencyProxyNpmDownload, withParams(scope, map[string]any{"package_name": absentProxyPackage, "file_name": absentProxyPackage + "-1.0.0.tgz"})},
 		} {
-			_, err := harness.Try[packageformats.DownloadOutput](s, call.id, call.params)
-			switch {
-			case err == nil:
-				e.T.Errorf("%s answered a file from a proxy with no upstream", call.id)
-			case !harness.RefusedByGitLab(err):
-				e.T.Errorf("%s did not reach the proxy: %s", call.id, firstLine(err.Error()))
-			default:
-				e.T.Logf("%s without an upstream is refused: %s", call.id, firstLine(err.Error()))
-			}
+			e.Run(string(call.id), func(e *harness.Env) {
+				_, err := harness.Try[packageformats.DownloadOutput](s.In(e), call.id, call.params)
+				switch {
+				case err == nil:
+					e.T.Errorf("%s answered a file from a proxy with no upstream", call.id)
+				case !harness.RefusedByGitLab(err):
+					e.T.Errorf("%s did not reach the proxy: %s", call.id, firstLine(err.Error()))
+				default:
+					e.T.Logf("%s without an upstream is refused: %s", call.id, firstLine(err.Error()))
+				}
+			})
 		}
 	})
 }

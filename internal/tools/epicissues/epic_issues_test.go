@@ -11,9 +11,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -630,6 +632,21 @@ func TestList_SkipsWidgetsWithoutChildren(t *testing.T) {
 	}
 }
 
+// TestList_NoHierarchyWidget_IsAnEmptyLastPage verifies that a work item whose
+// answer carries no hierarchy widget lists no children and no further page.
+func TestList_NoHierarchyWidget_IsAnEmptyLastPage(t *testing.T) {
+	client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetHierarchy": func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondGraphQL(w, http.StatusOK, `{"namespace": {"workItem": {"widgets": [{}]}}}`)
+	}}))
+	out, err := List(t.Context(), client, ListInput{FullPath: testFullPath, IID: 1})
+	if err != nil {
+		t.Fatalf("List() unexpected error: %v", err)
+	}
+	if len(out.Issues) != 0 || out.Pagination.HasNextPage {
+		t.Errorf("List() = %+v, want no children and no further page", out)
+	}
+}
+
 // TestList_ChildCarriesWidgetsOtherThanLabels_PublishesOnlyTheLabelWidget
 // verifies that the widgets a child carries which are not the labels widget
 // contribute nothing, while the labels widget among them still arrives.
@@ -673,6 +690,52 @@ func TestList_ChildCarriesWidgetsOtherThanLabels_PublishesOnlyTheLabelWidget(t *
 	if got := out.Issues[0].Labels; len(got) != 1 || got[0] != "bug" {
 		t.Errorf("Labels = %v, want exactly [bug] from the one labels widget", got)
 	}
+}
+
+// TestList_NullChildrenAndLabels_AreLeftOutAndNamed verifies that a child or a
+// label GitLab answered null is left out rather than published as one of empty
+// values, that the card says how many are missing or why, and that a page of
+// nothing but nulls is an error rather than an epic with no children.
+func TestList_NullChildrenAndLabels_AreLeftOutAndNamed(t *testing.T) {
+	const child = `{"id":"gid://gitlab/WorkItem/10","iid":"10","title":"Fix login bug","state":"OPEN","widgets":[{"labels":{"nodes":[%s{"title":"bug"}]}}]}`
+	whole, unlabeled := fmt.Sprintf(child, ""), fmt.Sprintf(child, "null,")
+	tests := []struct {
+		name, nodes, errs string
+		want              []string
+	}{
+		{"a child", "null," + whole, "", []string{"answered 1 of the page's items null"}},
+		{"a child, with GitLab's reason", "null," + whole, `,"errors":[{"message":"Internal server error"}]`, []string{"Internal server error"}},
+		{"a label", unlabeled, "", []string{"answered 1 of the children's labels null"}},
+		{"a child and a label", "null," + unlabeled, "", []string{"1 of the page's items null", "1 of the children's labels null"}},
+	}
+	list := func(t *testing.T, nodes, errs string) (ListOutput, error) {
+		t.Helper()
+		return List(t.Context(), testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetHierarchy": func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, `{"data":{"namespace":{"workItem":{"widgets":[{"children":{"pageInfo":{"hasNextPage":false},"nodes":[`+nodes+`]}}]}}}`+errs+`}`)
+		}})), ListInput{FullPath: testFullPath, IID: 1})
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := list(t, tt.nodes, tt.errs)
+			if err != nil {
+				t.Fatalf("List() unexpected error: %v", err)
+			}
+			if len(out.Issues) != 1 || out.Issues[0].IID != 10 || !slices.Equal(out.Issues[0].Labels, []string{"bug"}) || len(out.Issues[0].LabelDetails) != 1 {
+				t.Errorf("Issues = %+v, want the one child GitLab answered with its one label", out.Issues)
+			}
+			card := FormatListMarkdown(out)
+			for _, want := range tt.want {
+				if !strings.Contains(card, want) {
+					t.Errorf("the card does not carry %q:\n%s", want, card)
+				}
+			}
+		})
+	}
+	t.Run("nothing else", func(t *testing.T) {
+		if out, err := list(t, "null", ""); err == nil || !strings.Contains(err.Error(), "answered 1 of the page's items null") {
+			t.Errorf("List() = %+v, %v, want an error saying the child is unknown", out, err)
+		}
+	})
 }
 
 // TestList_ChildIIDNotANumber_PublishesTheRowWithZeroIID verifies that a child

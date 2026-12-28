@@ -69,6 +69,12 @@ type OptionalItem struct {
 	MergeRequest         *toolutil.VulnerabilityReferenceOutput         `json:"merge_request,omitempty"`
 }
 
+// nulled counts the entries inside a finding GitLab answered null, which its
+// item leaves out.
+func (n gqlFindingNode) nulled() int {
+	return n.SeverityOverrides.Nulled() + n.IssueLinks.Nulled()
+}
+
 // item converts the fields the caller asked for.
 func (f gqlOptionalFields) item() OptionalItem {
 	return OptionalItem{

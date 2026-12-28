@@ -3,13 +3,18 @@
 
 package epicdiscussions
 
-import "github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+import (
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicworkitems"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+)
 
 var markdownRenderer = toolutil.NewDiscussionRenderer("Epic Discussions", "No epic discussions found.\n", "Use `group.epic_discussion_get` to view full discussion details", "Use `group.epic_discussion_add_note` to reply to this discussion", "Use `group.epic_discussion_update_note` to edit this note")
 
 // FormatListMarkdownString renders discussions list as Markdown.
 func FormatListMarkdownString(out ListOutput) string {
-	return markdownRenderer.FormatGraphQLForwardList(toolutil.DiscussionMarkdowns(out.Discussions, toMarkdownDiscussion), out.Pagination)
+	renderer := markdownRenderer
+	renderer.ListHints = append([]string{toolutil.PartialPageHint(out.partial)}, renderer.ListHints...)
+	return renderer.FormatGraphQLForwardList(toolutil.DiscussionMarkdowns(out.Discussions, toMarkdownDiscussion), out.Pagination)
 }
 
 // readThreadsHint is the next step to the epic's thread list, which every
@@ -47,10 +52,27 @@ func FormatMarkdownString(out Output) string {
 	}
 	discussion := toMarkdownDiscussion(out)
 	discussion.QuickActions = out.QuickActionsStatus
+	hints := markdownRenderer.DiscussionHints
 	if resourceEventsOnly(out.Notes) {
-		return toolutil.FormatDiscussionMarkdown(discussion, resourceEventHints...)
+		hints = resourceEventHints
 	}
-	return markdownRenderer.FormatDiscussion(discussion)
+	return toolutil.FormatDiscussionMarkdown(discussion, append([]string{incompleteThreadHint(out)}, hints...)...)
+}
+
+// incompleteThreadHint is what the card says of a thread GitLab answered in
+// part, by its own reason when it gave one and otherwise by the notes it
+// answered null, and empty for a thread answered whole. A reason may be about
+// another thread the read went past, so the card says that this one is
+// answered in part only when a note of it is null.
+func incompleteThreadHint(out Output) string {
+	switch {
+	case out.partial == "":
+		return toolutil.NullEntriesHint(toolutil.GraphQLNullEntries("epicDiscussionGet", "the thread's notes", out.nulledNotes))
+	case out.nulledNotes > 0:
+		return toolutil.PartialObjectHint("this thread", out.partial)
+	default:
+		return epicworkitems.ReadInPartHint("this thread", out.partial)
+	}
 }
 
 // resourceEventsOnly reports whether a thread holds notes and every one of

@@ -10,7 +10,11 @@
 // a single case. The shape that violates the rule is a range over a table
 // (a slice or map literal, inline or bound to a local variable) whose body
 // calls t.Error, t.Errorf, t.Fatal, t.Fatalf, t.Fail or t.FailNow, or hands
-// t to a helper, with no t.Run anywhere inside the loop body.
+// t to a helper, with no t.Run anywhere inside the loop body. An e2e scenario
+// fails through its harness Env instead, so the same calls on e.T, and an Env
+// or its T handed to a helper, count too; the subtest there is e.Run, with the
+// session handed over by Session.In. A loop that fails only through a
+// harness.Session, as a harness.Do that is refused does, is not seen.
 //
 // A loop that walks a sequence of dependent steps rather than independent
 // cases is not a table. Mark it with a comment on the line before the loop
@@ -29,8 +33,8 @@
 // field called name, desc, description, label, title or id, and a
 // map[string]... table after its key. The body is wrapped in
 // t.Run(name, func(t *testing.T) { ... }) and a bare continue becomes
-// return; bodies that break, goto, or use a table without such a name are
-// left for a hand rewrite and stay in the report.
+// return; bodies that break, goto, fail through an Env, or use a table without
+// such a name are left for a hand rewrite and stay in the report.
 //
 // Usage:
 //

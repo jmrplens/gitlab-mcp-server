@@ -27,7 +27,7 @@ type Finding struct {
 	Test  string `json:"test"`
 	Table string `json:"table"` // inline | named
 	// Fix says how -fix would rewrite the site, or why it cannot:
-	// element | field:<name> | key | needs-name | break | goto | blank-var.
+	// element | field:<name> | key | needs-name | break | goto | blank-var | env.
 	Fix string `json:"fix"`
 }
 
@@ -62,6 +62,7 @@ const (
 	fixBlankVar    = "blank-var"  // the loop variable is blank or absent
 	fixBreak       = "break"      // a break aimed at the loop cannot cross a closure
 	fixGoto        = "goto"       // a goto or a label cannot cross a closure
+	fixEnv         = "env"        // the body fails through an e2e Env, whose subtest is e.Run
 )
 
 // nameFields are the struct fields, in order of preference, that name a case.
@@ -215,13 +216,15 @@ type site struct {
 }
 
 // testScan is what classifying a loop needs to know about the test function
-// it sits in: where the file is, and which literals are synctest bubbles.
+// it sits in: where the file is, which literals are synctest bubbles, and
+// which names hold an Env of the e2e harness.
 type testScan struct {
 	fset    *token.FileSet
 	file    *ast.File
 	path    string
 	test    string
 	bubbles []*ast.FuncLit
+	envs    map[string]bool
 }
 
 // scanFile returns every case loop in the file's Test functions.
@@ -233,7 +236,7 @@ func scanFile(fset *token.FileSet, path string, file *ast.File) []site {
 			continue
 		}
 		tables := localTables(fn.Body)
-		scan := &testScan{fset: fset, file: file, path: path, test: fn.Name.Name, bubbles: synctestBubbles(fn.Body)}
+		scan := &testScan{fset: fset, file: file, path: path, test: fn.Name.Name, bubbles: synctestBubbles(fn.Body), envs: envNames(fn.Body)}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			loop, isLoop := n.(*ast.RangeStmt)
 			if !isLoop {
@@ -266,6 +269,8 @@ func (sc *testScan) classify(loop *ast.RangeStmt, lit *ast.CompositeLit, kind st
 		s.synctest = true
 	case hasRun(loop.Body):
 		s.compliant = true
+	case assertsThroughEnv(loop.Body, sc.envs):
+		s.finding.Fix = fixEnv
 	case !asserts(loop.Body):
 		return s, false
 	default:
@@ -409,6 +414,76 @@ func asserts(body *ast.BlockStmt) bool {
 		}
 		for _, arg := range call.Args {
 			if id, isIdent := arg.(*ast.Ident); isIdent && id.Name == "t" {
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
+}
+
+// envNames returns the names that hold an e2e harness Env anywhere in the
+// function: what harness.New answers, and the parameter of a literal handed to
+// an Env's own Run or to harness.SurfacesWith.
+func envNames(body *ast.BlockStmt) map[string]bool {
+	names := map[string]bool{}
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.AssignStmt:
+			if call, ok := v.Rhs[0].(*ast.CallExpr); ok && isSelector(call.Fun, "harness", "New") {
+				if id, isIdent := v.Lhs[0].(*ast.Ident); isIdent {
+					names[id.Name] = true
+				}
+			}
+		case *ast.FuncLit:
+			for _, param := range v.Type.Params.List {
+				star, isPointer := param.Type.(*ast.StarExpr)
+				if !isPointer || !isSelector(star.X, "harness", "Env") {
+					continue
+				}
+				for _, name := range param.Names {
+					names[name.Name] = true
+				}
+			}
+		}
+		return true
+	})
+	return names
+}
+
+// isSelector reports the expression pkg.name.
+func isSelector(e ast.Expr, pkg, name string) bool {
+	sel, ok := e.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != name {
+		return false
+	}
+	id, isIdent := sel.X.(*ast.Ident)
+	return isIdent && id.Name == pkg
+}
+
+// assertsThroughEnv reports whether the body records a failure through one of
+// the Envs, which is what [asserts] looks for on t: a failure method of the
+// Env's T, or the Env or its T handed to a helper that may fail the test.
+func assertsThroughEnv(body *ast.BlockStmt, envs map[string]bool) bool {
+	isEnvT := func(e ast.Expr) bool {
+		sel, ok := e.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "T" {
+			return false
+		}
+		id, isIdent := sel.X.(*ast.Ident)
+		return isIdent && envs[id.Name]
+	}
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return !found
+		}
+		if sel, isSel := call.Fun.(*ast.SelectorExpr); isSel && isEnvT(sel.X) && assertMethods[sel.Sel.Name] {
+			found = true
+		}
+		for _, arg := range call.Args {
+			if id, isIdent := arg.(*ast.Ident); isEnvT(arg) || (isIdent && envs[id.Name]) {
 				found = true
 			}
 		}

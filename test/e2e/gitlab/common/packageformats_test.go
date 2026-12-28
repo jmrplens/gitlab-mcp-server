@@ -141,15 +141,17 @@ func TestPackageFormats_DownloadsOfAnAbsentPackage_AreRefusedByTheRegistry(t *te
 			{actionNugetSymbolFileDownload, withParams(numeric, map[string]any{"file_name": absentPackage + ".pdb", "signature": strings.Repeat("0", 40), "checksum": strings.Repeat("0", 64)})},
 			{actionGroupNugetSymbolDownload, withParams(group, map[string]any{"file_name": absentPackage + ".pdb", "signature": strings.Repeat("0", 40), "checksum": strings.Repeat("0", 64)})},
 		} {
-			_, err := harness.Try[packageformats.DownloadOutput](s, call.id, call.params)
-			switch {
-			case err == nil:
-				e.T.Errorf("%s answered a file for a package the project does not hold", call.id)
-			case !harness.RefusedByGitLab(err):
-				e.T.Errorf("%s did not reach the registry: %s", call.id, firstLine(err.Error()))
-			default:
-				e.T.Logf("%s refused the absent package: %s", call.id, firstLine(err.Error()))
-			}
+			e.Run(string(call.id), func(e *harness.Env) {
+				_, err := harness.Try[packageformats.DownloadOutput](s.In(e), call.id, call.params)
+				switch {
+				case err == nil:
+					e.T.Errorf("%s answered a file for a package the project does not hold", call.id)
+				case !harness.RefusedByGitLab(err):
+					e.T.Errorf("%s did not reach the registry: %s", call.id, firstLine(err.Error()))
+				default:
+					e.T.Logf("%s refused the absent package: %s", call.id, firstLine(err.Error()))
+				}
+			})
 		}
 	})
 }
@@ -182,10 +184,12 @@ func TestPackageFormats_FeedsAndRemotes_AnswerForAnyProject(t *testing.T) {
 			{actionNugetV2Metadata, numeric, "Edmx"},
 			{actionGroupNugetV2Metadata, group, "Edmx"},
 		} {
-			doc := harness.Do[packageformats.DocumentOutput](s, call.id, call.params)
-			if !strings.Contains(doc.Content, call.want) {
-				e.T.Errorf("%s answered %q, want a document holding %q", call.id, firstLine(doc.Content), call.want)
-			}
+			e.Run(string(call.id), func(e *harness.Env) {
+				doc := harness.Do[packageformats.DocumentOutput](s.In(e), call.id, call.params)
+				if !strings.Contains(doc.Content, call.want) {
+					e.T.Errorf("%s answered %q, want a document holding %q", call.id, firstLine(doc.Content), call.want)
+				}
+			})
 		}
 
 		for _, id := range []harness.ActionID{actionNugetV2FindByID, actionNugetV2PackageList} {
@@ -198,9 +202,11 @@ func TestPackageFormats_FeedsAndRemotes_AnswerForAnyProject(t *testing.T) {
 		// all the same, naming that version and the download it would have.
 		entry := harness.Do[packageformats.DocumentOutput](s, actionNugetV2PackageGet, withParams(numeric, map[string]any{"package_name": absentPackage, "package_version": "1.0.0"}))
 		for _, want := range []string{"<entry", absentPackage, "<d:Version>1.0.0</d:Version>"} {
-			if !strings.Contains(entry.Content, want) {
-				e.T.Errorf("%s answered %q, want an OData entry holding %q", actionNugetV2PackageGet, firstLine(entry.Content), want)
-			}
+			e.Run("the entry holds "+want, func(e *harness.Env) {
+				if !strings.Contains(entry.Content, want) {
+					e.T.Errorf("%s answered %q, want an OData entry holding %q", actionNugetV2PackageGet, firstLine(entry.Content), want)
+				}
+			})
 		}
 
 		for _, call := range []struct {
@@ -210,9 +216,11 @@ func TestPackageFormats_FeedsAndRemotes_AnswerForAnyProject(t *testing.T) {
 			{actionConanPing, map[string]any{"project_id": f.project.IDParam()}},
 			{actionInstanceConanPing, map[string]any{}},
 		} {
-			if ping := harness.Do[packageformats.PingOutput](s, call.id, call.params); !ping.Available {
-				e.T.Errorf("%s answered %+v, want the remote available", call.id, ping)
-			}
+			e.Run(string(call.id), func(e *harness.Env) {
+				if ping := harness.Do[packageformats.PingOutput](s.In(e), call.id, call.params); !ping.Available {
+					e.T.Errorf("%s answered %+v, want the remote available", call.id, ping)
+				}
+			})
 		}
 
 		location := harness.Do[packageformats.DownloadOutput](s, actionTerraformModuleDownload, map[string]any{

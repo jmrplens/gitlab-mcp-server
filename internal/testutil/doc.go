@@ -15,7 +15,8 @@
 //     into [gitlabclient.NewClient], and tears the server down on test exit.
 //   - Response writers: [RespondJSON], [RespondJSONWithPagination],
 //     [RespondGraphQL], and [RespondGraphQLError] keep response shapes
-//     consistent across packages.
+//     consistent across packages, and [RespondCutShort] breaks one off after
+//     its status.
 //   - Keyset pagination: [KeysetListing] answers a two-page list the way
 //     GitLab answers one paged by keyset, and [FollowKeyset] holds a handler
 //     to following it through the next_page_token its first page publishes.

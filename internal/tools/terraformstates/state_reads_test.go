@@ -225,6 +225,32 @@ func TestReads_OlderRelease_AreAskedAgainWithTheBaseDocument(t *testing.T) {
 	}
 }
 
+// TestGet_FieldGitLabCouldNotResolve_AnswersTheRestAndNamesIt verifies that a
+// state GitLab answered beside an error is answered with what it holds, that
+// its card names GitLab's reason, and that a latest version lost that way is
+// not said to be missing from the state, whether or not a version of the list
+// came back null as well.
+func TestGet_FieldGitLabCouldNotResolve_AnswersTheRestAndNamesIt(t *testing.T) {
+	for name, versions := range map[string]string{"a null version": "[null]", "no version": "[]"} {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformState":{"name":"production","createdAt":"2026-01-02T03:04:05Z",
+				"updatedAt":"2026-02-03T04:05:06Z","latestVersion":null,"versions":{"nodes":`+versions+`}}}},
+				"errors":[{"message":"Internal server error","path":["project","terraformState","latestVersion"]}]}`))
+			out, err := Get(t.Context(), client, GetInput{ProjectPath: "group/project", Name: "production"})
+			if err != nil || out.Name != "production" {
+				t.Fatalf("Get() = %+v, %v, want the state GitLab answered", out, err)
+			}
+			card := FormatStateMarkdown(out)
+			if !strings.Contains(card, "GitLab answered this state in part") || !strings.Contains(card, "Internal server error") {
+				t.Errorf("the card does not name what GitLab could not resolve:\n%s", card)
+			}
+			if strings.Contains(card, "recorded no versions") || strings.Contains(card, "with no error") {
+				t.Errorf("the card says a state GitLab answered beside an error has no versions, or no error:\n%s", card)
+			}
+		})
+	}
+}
+
 // TestGet_NoState_IsNotFoundWithTheHint verifies that a project or a state
 // GitLab answers as null is not found, and that a refused document is GitLab's
 // refusal rather than a missing state.

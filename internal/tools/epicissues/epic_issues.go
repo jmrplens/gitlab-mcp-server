@@ -268,9 +268,10 @@ type gqlLabel struct {
 	TextColor       string `json:"textColor"`
 }
 
-// gqlLabelsConnection holds the labels of a child.
+// gqlLabelsConnection holds the labels of a child, null for one GitLab could
+// not resolve.
 type gqlLabelsConnection struct {
-	Nodes []gqlLabel `json:"nodes"`
+	Nodes []*gqlLabel `json:"nodes"`
 }
 
 // gqlLabelWidget is a work item widget containing label data.
@@ -278,10 +279,11 @@ type gqlLabelWidget struct {
 	Labels *gqlLabelsConnection `json:"labels"`
 }
 
-// gqlChildrenConnection holds a paginated list of child nodes.
+// gqlChildrenConnection holds a paginated list of child nodes, null for one
+// GitLab could not resolve.
 type gqlChildrenConnection struct {
 	PageInfo toolutil.GraphQLRawPageInfo `json:"pageInfo"`
-	Nodes    []gqlChildNode              `json:"nodes"`
+	Nodes    []*gqlChildNode             `json:"nodes"`
 }
 
 // gqlChildrenWidget is a work item widget containing children data.
@@ -293,6 +295,17 @@ type gqlChildrenWidget struct {
 type gqlListWorkItem struct {
 	ID      string              `json:"id"`
 	Widgets []gqlChildrenWidget `json:"widgets"`
+}
+
+// children is the page of children the hierarchy widget answered with, and an
+// empty last page when the work item has no such widget.
+func (w *gqlListWorkItem) children() gqlChildrenConnection {
+	for _, widget := range w.Widgets {
+		if widget.Children != nil {
+			return *widget.Children
+		}
+	}
+	return gqlChildrenConnection{}
 }
 
 // gqlNamespaceWorkItem wraps a work item inside a namespace.
@@ -402,13 +415,25 @@ func nodeToChildOutput(n gqlChildNode) ChildOutput {
 	}
 	for _, w := range n.Widgets {
 		if w.Labels != nil {
-			for _, l := range w.Labels.Nodes {
-				out.Labels = append(out.Labels, l.Title)
-				out.LabelDetails = append(out.LabelDetails, labelDetails(l))
-			}
+			out.LabelDetails = append(out.LabelDetails, toolutil.NestedNodes(w.Labels.Nodes, labelDetails)...)
 		}
 	}
+	for _, label := range out.LabelDetails {
+		out.Labels = append(out.Labels, label.Name)
+	}
 	return out
+}
+
+// nulledLabels counts the child's labels GitLab answered null, which its
+// output leaves out.
+func (n gqlChildNode) nulledLabels() int {
+	nulled := 0
+	for _, w := range n.Widgets {
+		if w.Labels != nil {
+			nulled += toolutil.NullNodes(w.Labels.Nodes)
+		}
+	}
+	return nulled
 }
 
 // labelDetails converts a label into the shared label details object, the
@@ -507,6 +532,10 @@ type ListOutput struct {
 	toolutil.HintableOutput
 	Issues     []ChildOutput                    `json:"issues"`
 	Pagination toolutil.GraphQLPaginationOutput `json:"pagination"`
+
+	// partial is GitLab's account of a page it answered in part, which the
+	// card names, and empty for a page answered whole.
+	partial string
 }
 
 // AssignOutput represents the result of assigning an issue to an epic.
@@ -569,21 +598,17 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		return ListOutput{}, fmt.Errorf("epicIssueList: epic not found in group %q with IID %d", input.FullPath, input.IID)
 	}
 
-	var children []ChildOutput
-	var pageInfo toolutil.GraphQLRawPageInfo
-	for _, w := range resp.Data.Namespace.WorkItem.Widgets {
-		if w.Children == nil {
-			continue
-		}
-		pageInfo = w.Children.PageInfo
-		for _, n := range w.Children.Nodes {
-			children = append(children, nodeToChildOutput(n))
-		}
+	page := resp.Data.Namespace.WorkItem.children()
+	children, nulled := toolutil.NodesAnswered(page.Nodes, nodeToChildOutput)
+	partial, err := toolutil.GraphQLPartialPage("epicIssueList", resp.Errors, len(children), nulled)
+	if err != nil {
+		return ListOutput{}, err
 	}
-
 	return ListOutput{
 		Issues:     children,
-		Pagination: toolutil.PageInfoToOutput(pageInfo),
+		Pagination: toolutil.PageInfoToOutput(page.PageInfo),
+		partial: toolutil.GraphQLNestedNulls("epicIssueList", resp.Errors, partial, "the children's labels",
+			toolutil.SumNodes(page.Nodes, gqlChildNode.nulledLabels)),
 	}, nil
 }
 

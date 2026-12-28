@@ -65,6 +65,9 @@ type StateItem struct {
 	// versionsNulled counts the versions of the page GitLab answered null,
 	// which Versions leaves out and the card names.
 	versionsNulled int
+	// partial is GitLab's account of a state it answered beside errors, which
+	// the card names, and empty for one answered without any.
+	partial string
 }
 
 // UserRef is a user a state names: who holds its lock, or who wrote a version.

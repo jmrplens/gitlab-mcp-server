@@ -7,9 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
-	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -43,6 +41,15 @@ type BranchRuleItem struct {
 	// null, which the lists above leave out and the card names.
 	approvalRulesNulled int
 	statusChecksNulled  int
+
+	// Whether GitLab answered the whole list null where the document asked for
+	// it, which is how it answers a credential that may not read the list
+	// (update_merge_request_setting for the approval rules,
+	// read_external_status_check for the checks; neither asks for a license)
+	// and a list it could not resolve. The list above is empty for it and the
+	// card says so, since a rule that asks for no approval is another answer.
+	approvalRulesHidden bool
+	statusChecksHidden  bool
 }
 
 // BranchProtection holds protection settings for a branch rule: who may push,
@@ -726,14 +733,13 @@ func (r BranchRuleItem) nulledEntries() int {
 	return nulled
 }
 
-// nestedAccount names how many entries inside the rules GitLab answered null,
-// and is empty for none.
-func nestedAccount(rules []BranchRuleItem) string {
+// nulledEntries counts the entries inside the rules GitLab answered null.
+func nulledEntries(rules []BranchRuleItem) int {
 	nulled := 0
 	for _, rule := range rules {
 		nulled += rule.nulledEntries()
 	}
-	return toolutil.GraphQLNullEntries("list_branch_rules", "the grants, approval rules, approvers and status checks of the rules it lists", nulled)
+	return nulled
 }
 
 // userRef converts a decoded user reference.
@@ -935,6 +941,7 @@ func (n gqlBranchRuleNodeEELatest) item() BranchRuleItem {
 	}
 	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlCoverageApprovalRule.approvalRule)
 	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
+	item.approvalRulesHidden, item.statusChecksHidden = n.ApprovalRules == nil, n.ExternalStatusChecks == nil
 	return item
 }
 
@@ -947,6 +954,7 @@ func (n gqlBranchRuleNodeEEBase) item() BranchRuleItem {
 	}
 	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
 	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheckBase.statusCheck)
+	item.approvalRulesHidden, item.statusChecksHidden = n.ApprovalRules == nil, n.ExternalStatusChecks == nil
 	return item
 }
 
@@ -959,6 +967,7 @@ func (n gqlBranchRuleNode) item() BranchRuleItem {
 	}
 	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
 	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
+	item.approvalRulesHidden, item.statusChecksHidden = n.ApprovalRules == nil, n.ExternalStatusChecks == nil
 	return item
 }
 
@@ -1091,14 +1100,8 @@ func doGraphQLList[N branchRuleConverter](ctx context.Context, client *gitlabcli
 	if err != nil {
 		return ListOutput{}, err
 	}
-	// GitLab's own errors already account for what it could not resolve inside
-	// a rule. Without any, the entries answered null there are named beside the
-	// rules that were.
-	if len(resp.Errors) == 0 {
-		partial = strings.Join(slices.DeleteFunc([]string{partial, nestedAccount(items)}, func(account string) bool {
-			return account == ""
-		}), "; ")
-	}
+	partial = toolutil.GraphQLNestedNulls("list_branch_rules", resp.Errors, partial,
+		"the grants, approval rules, approvers and status checks of the rules it lists", nulledEntries(items))
 
 	return ListOutput{
 		Rules:      items,

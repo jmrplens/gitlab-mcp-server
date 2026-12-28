@@ -726,6 +726,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if err != nil {
 		return ListOutput{}, err
 	}
+	partial = toolutil.GraphQLNestedNulls("list_security_findings", resp.Errors, partial,
+		"the severity changes and issue links of the findings it lists", toolutil.SumNodes(findings.Nodes, gqlFindingNode.nulled))
 
 	return ListOutput{
 		Findings:   items,

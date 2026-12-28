@@ -463,6 +463,27 @@ func TestGetExport(t *testing.T) {
 			},
 		},
 		{
+			name:  "reads a 202 cut short as an unfinished export",
+			input: GetExportInput{ExportID: 2},
+			handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondCutShort(w, http.StatusAccepted)
+			}),
+			validate: func(t *testing.T, out ExportOutput) {
+				t.Helper()
+				if !reflect.DeepEqual(out, ExportOutput{ID: 2}) {
+					t.Errorf("out = %+v, want export 2 unfinished with no status", out)
+				}
+			},
+		},
+		{
+			name:  "returns error for a finished export cut short",
+			input: GetExportInput{ExportID: 2},
+			handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondCutShort(w, http.StatusOK)
+			}),
+			wantErr: true,
+		},
+		{
 			name:    "returns error when export_id is zero",
 			input:   GetExportInput{ExportID: 0},
 			wantErr: true,

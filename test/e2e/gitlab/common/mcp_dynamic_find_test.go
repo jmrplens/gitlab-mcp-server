@@ -61,9 +61,11 @@ func TestDynamic_ExposesFindExecuteOnly(t *testing.T) {
 		extra = append(extra, name)
 	}
 	for name, seen := range want {
-		if !seen {
-			e.T.Errorf("the dynamic surface does not register %s; it served %v", name, tools)
-		}
+		e.Run(name, func(e *harness.Env) {
+			if !seen {
+				e.T.Errorf("the dynamic surface does not register %s; it served %v", name, tools)
+			}
+		})
 	}
 	if len(extra) > 0 {
 		e.T.Errorf("the dynamic surface registered tools beyond find and execute: %v", extra)
@@ -103,7 +105,7 @@ func TestDynamic_FindExecuteReadWorkflow(t *testing.T) {
 	// repository.file_get: the README the project fixture created.
 	fileResult := findAction(e, s, "download repository file content from a project ref", actionRepositoryFileGet)
 	for _, param := range []string{"project_id", "file_path"} {
-		requireFindParam(e, fileResult, param)
+		e.Run(param, func(e *harness.Env) { requireFindParam(e, fileResult, param) })
 	}
 	readme := harness.Do[files.Output](s, actionRepositoryFileGet, map[string]any{
 		"project_id": project.IDParam(), "file_path": "README.md", "ref": got.DefaultBranch,
@@ -153,7 +155,7 @@ func TestDynamic_WriteActionConfirmation(t *testing.T) {
 
 	findResult := findAction(e, s, "create a branch", actionBranchCreate)
 	for _, param := range []string{"project_id", "branch_name", "ref"} {
-		requireFindParam(e, findResult, param)
+		e.Run(param, func(e *harness.Env) { requireFindParam(e, findResult, param) })
 	}
 
 	name := e.Name("dyn-branch")

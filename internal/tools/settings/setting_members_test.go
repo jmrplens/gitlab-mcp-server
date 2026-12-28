@@ -112,6 +112,27 @@ func TestUpdate_MemberAnObjectSettingDoesNotHave_IsRefused(t *testing.T) {
 	}
 }
 
+// TestUpdate_NullInsideAModeledSetting_IsRefused verifies that a null inside a
+// map or a list client-go holds as plain values is refused by its path: the
+// client would send false, 0 or an empty text in its place.
+func TestUpdate_NullInsideAModeledSetting_IsRefused(t *testing.T) {
+	tests := []struct{ name, setting, value, want string }{
+		{"a Kroki format", "kroki_formats", `{"bpmn":true,"mermaid":null}`, "kroki_formats takes no null inside it (kroki_formats.mermaid)"},
+		{"the weights of two storages", "repository_storages_weighted", `{"default":100,"nfs1":null,"nfs2":null}`, "(repository_storages_weighted.nfs1, repository_storages_weighted.nfs2)"},
+		{"an entry of a list", "domain_allowlist", `["example.com",null]`, "(domain_allowlist[1])"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			refusal := refusedUpdate(t, map[string]any{"signup_enabled": false, tt.setting: decodedValue(t, tt.value)})
+			for _, want := range []string{tt.want, "1 of the 2 keys", "Values that cannot be sent", "nothing was sent"} {
+				if !strings.Contains(refusal, want) {
+					t.Errorf("Update() error = %q, want it to contain %q", refusal, want)
+				}
+			}
+		})
+	}
+}
+
 // TestUpdate_MembersAnObjectSettingHas_AreSent verifies that the check takes
 // every member there is: a list of agents as GitLab answers it, a member of
 // default_branch_protection_defaults in the case client-go reads it in, and
@@ -140,6 +161,7 @@ func TestUpdate_MembersAnObjectSettingHas_AreSent(t *testing.T) {
 			name: "the values of a custom marketplace", setting: "vscode_extension_marketplace",
 			value: `{"preset":"custom","custom_values":{"service_url":"https://ext.example.com/api","another":"x"}}`,
 		},
+		{name: "the formats Kroki draws", setting: "kroki_formats", value: `{"bpmn":true,"mermaid":false}`},
 		{name: "a restriction this server does not list", setting: "sign_in_restrictions", value: `{"another":true}`},
 		{name: "the limits of the workers", setting: "resource_usage_limits", value: `{"rules":[]}`},
 	}
@@ -216,6 +238,15 @@ func openObjects(path string, property map[string]any) []string {
 		found = append(found, openObjects(path+"[]", element)...)
 	}
 	return found
+}
+
+// TestSettingSpecSchema_AnObjectOfUnknownMembers_ClaimsNoProperties verifies
+// that an object whose members this server does not know is described with no
+// properties at all, rather than with an empty set that would say it has none.
+func TestSettingSpecSchema_AnObjectOfUnknownMembers_ClaimsNoProperties(t *testing.T) {
+	if schema := (settingSpec{kind: kindObject}).schema(); !reflect.DeepEqual(schema, map[string]any{"type": "object"}) {
+		t.Errorf("schema() = %v, want an object and nothing more", schema)
+	}
 }
 
 // TestUpdateSettingsProperties_AnObject_NamesItsMembers verifies that no

@@ -3,6 +3,9 @@
 
 package params
 
+// routeSearch is the search of the whole instance.
+const routeSearch = "GET /search"
+
 // searchDeclarations answers the findings of lot L11 of issue 1599, on the
 // routes the actions of duo, search, notifications and orbit reach.
 // paramDeclarations appends it after its own rows, in the order
@@ -47,14 +50,14 @@ func searchDeclarations() []paramDeclaration {
 	declared = append(declared, awaiting("PUT /notification_settings", reasonNotificationEvents, withApprover...)...)
 	declared = append(declared, awaiting("PUT /projects/:id/notification_settings", reasonNotificationEvents, withApprover...)...)
 	declared = append(declared, awaiting("PUT /groups/:id/notification_settings", reasonNotificationEvents, sharedEvents...)...)
-	add("GET /search", categoryUpstream, reasonSearchCommon, "confidential", "exclude_forks", "fields", "include_archived", "state")
+	add(routeSearch, categoryUpstream, reasonSearchCommon, "confidential", "exclude_forks", "fields", "include_archived", "state")
 	add("GET /groups/:id/(-/)search", categoryUpstream, reasonSearchCommon, "confidential", "exclude_forks", "fields", "include_archived", "state")
 	add("GET /projects/:id/(-/)search", categoryUpstream, reasonSearchCommon, "confidential", "fields", "state")
-	for _, route := range []string{"GET /search", "GET /groups/:id/(-/)search", "GET /projects/:id/(-/)search"} {
+	for _, route := range []string{routeSearch, "GET /groups/:id/(-/)search", "GET /projects/:id/(-/)search"} {
 		add(route, categoryDeclaredNotApplied, reasonSearchType, "type")
 	}
 	// The negations stand as the one container they sit under.
-	add("GET /search", categoryUpstream, reasonSearchMRFilters, "author_username", "label_name", "not", "source_branch", "target_branch")
+	add(routeSearch, categoryUpstream, reasonSearchMRFilters, "author_username", "label_name", "not", "source_branch", "target_branch")
 	add("POST /orbit/query", categoryDeclaredNotApplied, reasonOrbitSourceType, "source_type")
 	add("POST /orbit/query/:name", categoryDeclaredNotApplied, reasonOrbitSourceType, "source_type")
 	return declared

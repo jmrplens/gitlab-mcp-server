@@ -306,6 +306,17 @@ func RespondJSON(w http.ResponseWriter, status int, body string) {
 	_, _ = w.Write([]byte(body))
 }
 
+// RespondCutShort answers status with the start of a JSON object and announces
+// more than it sends, which makes net/http close the connection when the
+// handler returns: the read of the answer fails, and the status is all a
+// client learns.
+func RespondCutShort(w http.ResponseWriter, status int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Length", "200")
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(`{"id":`))
+}
+
 // PaginationHeaders is the set of GitLab pagination response headers
 // returned with list endpoints. Empty fields are omitted from the response so
 // handlers can populate only the headers a given scenario exercises.

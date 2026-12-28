@@ -512,17 +512,6 @@ func firstNode[T any](nodes []*T) *T {
 	return nodes[0]
 }
 
-// nullNodes counts the nodes of a list GitLab answered as null.
-func nullNodes[T any](nodes []*T) int {
-	nulled := 0
-	for _, node := range nodes {
-		if node == nil {
-			nulled++
-		}
-	}
-	return nulled
-}
-
 // nullEntries is the account of the versions and components GitLab answered
 // null inside the resource read, and empty for none.
 func (r ResourceDetail) nullEntries() string {
@@ -538,14 +527,14 @@ func nodeToResourceDetail(n gqlResourceNode) ResourceDetail {
 	var newest *gqlVersion
 	nulled := 0
 	if n.Versions != nil {
-		nulled = nullNodes(n.Versions.Nodes)
+		nulled = toolutil.NullNodes(n.Versions.Nodes)
 		for _, v := range n.Versions.Nodes {
 			if v == nil {
 				continue
 			}
 			versions = append(versions, versionToItem(*v))
 			if v.Components != nil {
-				nulled += nullNodes(v.Components.Nodes)
+				nulled += toolutil.NullNodes(v.Components.Nodes)
 			}
 		}
 		newest = firstNode(n.Versions.Nodes)

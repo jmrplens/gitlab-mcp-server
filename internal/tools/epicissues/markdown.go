@@ -43,6 +43,7 @@ func FormatListMarkdown(out ListOutput) string {
 	}
 	toolutil.WriteGraphQLPagination(&b, out.Pagination, len(out.Issues))
 	toolutil.WriteHints(&b, toolutil.ListHints(
+		toolutil.PartialPageHint(out.partial),
 		toolutil.HintAction(actionEpicIssueAssign, "add an issue to this epic"),
 		toolutil.HintAction(actionEpicIssueRemove, "unlink an issue from this epic"),
 	)...)

@@ -186,10 +186,11 @@ type gqlDiscussionNoteNodes struct {
 	Notes gqlNoteConnection `json:"notes"`
 }
 
-// gqlDiscussionsConnection holds a paginated list of discussion nodes.
+// gqlDiscussionsConnection holds a paginated list of discussion nodes, null
+// for one GitLab could not resolve.
 type gqlDiscussionsConnection struct {
 	PageInfo toolutil.GraphQLRawForwardPageInfo `json:"pageInfo"`
-	Nodes    []gqlDiscussionNoteNodes           `json:"nodes"`
+	Nodes    []*gqlDiscussionNoteNodes          `json:"nodes"`
 }
 
 // gqlDiscussionsWidget is a work item widget containing discussions.
@@ -230,10 +231,13 @@ type gqlNotesResponse struct {
 // notesRead is how a read of the epic's notes widget reports a failure: under
 // op, a request that failed with hint naming what to verify, and an answer
 // carrying no work item with the epic the caller named by fullPath and iid.
+// said gathers the errors GitLab put beside the answers that did carry it,
+// each about a thread, a note or a field it could not resolve.
 type notesRead struct {
 	op, hint string
 	fullPath string
 	iid      int64
+	said     []toolutil.GraphQLError
 }
 
 // queryNotes sends query, a document reading the epic's notes widget, with
@@ -241,7 +245,7 @@ type notesRead struct {
 // says and an answer carrying no work item as
 // [epicworkitems.EpicNotAnswered] words it. The list and the read both run
 // the notes document through it.
-func queryNotes(ctx context.Context, client *gitlabclient.Client, query string, vars map[string]any, read notesRead) (*gqlNotesWorkItem, error) {
+func queryNotes(ctx context.Context, client *gitlabclient.Client, query string, vars map[string]any, read *notesRead) (*gqlNotesWorkItem, error) {
 	var resp gqlNotesResponse
 	if _, err := client.GL().GraphQL.Do(gl.GraphQLQuery{Query: query, Variables: vars}, &resp, gl.WithContext(ctx)); err != nil {
 		return nil, toolutil.WrapErrWithHint(read.op, err, read.hint)
@@ -249,45 +253,67 @@ func queryNotes(ctx context.Context, client *gitlabclient.Client, query string, 
 	if resp.Data.Namespace == nil || resp.Data.Namespace.WorkItem == nil {
 		return nil, epicworkitems.EpicNotAnswered(read.op, resp.Errors, read.fullPath, read.iid)
 	}
+	read.said = append(read.said, resp.Errors...)
 	return resp.Data.Namespace.WorkItem, nil
 }
 
 // completeThreads reads the notes of threads GitLab did not answer whole, by
 // asking for the page of threads query and vars answered again, from where
 // their notes stopped.
-func completeThreads(ctx context.Context, client *gitlabclient.Client, query string, vars map[string]any, read notesRead, threads []gqlDiscussionNoteNodes) error {
-	return epicworkitems.CompleteThreads(read.op, threadNotes(threads), func(notesAfter string) ([]epicworkitems.ThreadNotes[gqlNoteNode], error) {
+func completeThreads(ctx context.Context, client *gitlabclient.Client, query string, vars map[string]any, read *notesRead, threads []*gqlDiscussionNoteNodes) error {
+	return epicworkitems.CompleteThreads(read.op, threadNotes(threads), func(notesAfter string) (epicworkitems.ThreadsPage[gqlNoteNode], error) {
 		next := maps.Clone(vars)
 		next["notesAfter"] = notesAfter
+		saidBefore := len(read.said)
 		workItem, err := queryNotes(ctx, client, query, next, read)
 		if err != nil {
-			return nil, err
+			return epicworkitems.ThreadsPage[gqlNoteNode]{}, err
 		}
-		return threadNotes(workItem.discussions().Nodes), nil
+		nodes := workItem.discussions().Nodes
+		return epicworkitems.ThreadsPage[gqlNoteNode]{Threads: threadNotes(nodes), Nulled: toolutil.NullNodes(nodes), Errors: read.said[saidBefore:]}, nil
 	})
 }
 
 // threadNotes names each thread and points at its notes, which is how
-// [epicworkitems.CompleteThreads] reads and extends them.
-func threadNotes(threads []gqlDiscussionNoteNodes) []epicworkitems.ThreadNotes[gqlNoteNode] {
-	notes := make([]epicworkitems.ThreadNotes[gqlNoteNode], len(threads))
-	for idx := range threads {
-		notes[idx] = epicworkitems.ThreadNotes[gqlNoteNode]{ID: threads[idx].ID, Notes: &threads[idx].Notes}
+// [epicworkitems.CompleteThreads] reads and extends them. A thread GitLab
+// answered null has none to read.
+func threadNotes(threads []*gqlDiscussionNoteNodes) []epicworkitems.ThreadNotes[gqlNoteNode] {
+	notes := make([]epicworkitems.ThreadNotes[gqlNoteNode], 0, len(threads))
+	for _, thread := range threads {
+		if thread != nil {
+			notes = append(notes, epicworkitems.ThreadNotes[gqlNoteNode]{ID: thread.ID, Notes: &thread.Notes})
+		}
 	}
 	return notes
 }
 
-// findNote is the note gid among the notes read of threads, and false when
-// none of them holds it.
-func findNote(threads []gqlDiscussionNoteNodes, gid string) (gqlNoteNode, bool) {
-	for _, thread := range threads {
+// nulledNotes counts the thread's notes GitLab answered null, any of which may
+// be the note a get looks for.
+func (n gqlDiscussionNoteNodes) nulledNotes() int {
+	return toolutil.NullNodes(n.Notes.Nodes)
+}
+
+// findNote is the note gid among the notes read of threads, and nil when none
+// of them holds it.
+func findNote(threads []*gqlDiscussionNoteNodes, gid string) *gqlNoteNode {
+	for _, thread := range threadNotes(threads) {
 		for _, note := range thread.Notes.Nodes {
-			if note.ID == gid {
-				return note, true
+			if note != nil && note.ID == gid {
+				return note
 			}
 		}
 	}
-	return gqlNoteNode{}, false
+	return nil
+}
+
+// output answers with a note the read found, naming what GitLab said it could
+// not resolve in the answers read to find it, which may be about another note.
+func (r *notesRead) output(note *gqlNoteNode) Output {
+	out := nodeToOutput(*note)
+	if said := toolutil.GraphQLTopLevelError(r.op, r.said); said != nil {
+		out.partial = said.Error()
+	}
+	return out
 }
 
 // nodeToOutput converts a GraphQL note node to the MCP output format. Per the
@@ -428,6 +454,10 @@ type Output struct {
 	ResolvedBy         *NoteUserOutput                    `json:"resolved_by,omitempty"`
 	URL                string                             `json:"url,omitempty"`
 	QuickActionsStatus *toolutil.QuickActionsStatusOutput `json:"quick_actions_status,omitempty"`
+
+	// partial is GitLab's account of what it could not resolve in the answers
+	// the note was read from, which the note's card names. Only a get sets it.
+	partial string
 }
 
 // ListOutput holds a paginated list of epic notes.
@@ -441,6 +471,10 @@ type ListOutput struct {
 	toolutil.HintableOutput
 	Notes      []Output                                `json:"notes"`
 	Pagination toolutil.GraphQLForwardPaginationOutput `json:"pagination"`
+
+	// partial is GitLab's account of a page it answered in part, which the
+	// card names, and empty for a page answered whole.
+	partial string
 }
 
 // List retrieves notes on an epic via the Work Items GraphQL API.
@@ -478,7 +512,7 @@ func listWith(ctx context.Context, client *gitlabclient.Client, query string, in
 	if input.Sort != "" {
 		vars["sort"] = input.Sort
 	}
-	read := notesRead{
+	read := &notesRead{
 		op:       "epicNoteList",
 		hint:     "verify full_path (group path) and iid (epic IID) with group.epic_list; epics are migrated to Work Items. Premium/Ultimate license required",
 		fullPath: input.FullPath,
@@ -493,16 +527,24 @@ func listWith(ctx context.Context, client *gitlabclient.Client, query string, in
 		return ListOutput{}, restErr
 	}
 
+	// A thread answered null counts as one item: how many notes it holds is
+	// what nobody knows.
 	var notes []Output
-	for _, disc := range page.Nodes {
-		for _, n := range disc.Notes.Nodes {
-			notes = append(notes, nodeToOutput(n))
-		}
+	nulled := toolutil.NullNodes(page.Nodes)
+	for _, thread := range threadNotes(page.Nodes) {
+		answered, nulledNotes := toolutil.NodesAnswered(thread.Notes.Nodes, nodeToOutput)
+		notes = append(notes, answered...)
+		nulled += nulledNotes
+	}
+	partial, err := toolutil.GraphQLPartialPage(read.op, read.said, len(notes), nulled)
+	if err != nil {
+		return ListOutput{}, err
 	}
 
 	return ListOutput{
 		Notes:      notes,
 		Pagination: toolutil.ForwardPageInfoToOutput(page.PageInfo),
+		partial:    partial,
 	}, nil
 }
 
@@ -526,7 +568,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	}
 
 	targetGID := toolutil.FormatGID("Note", input.NoteID)
-	read := notesRead{
+	read := &notesRead{
 		op:       "epicNoteGet",
 		hint:     "verify full_path + iid with group.epic_list; verify note_id (numeric) with group.epic_note_list; system-generated notes may have restricted access",
 		fullPath: input.FullPath,
@@ -537,21 +579,23 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		"iid":      strconv.FormatInt(input.IID, 10),
 		"first":    toolutil.GraphQLMaxFirst,
 	}
-	after := ""
+	after, nulled := "", 0
 	workItem, err := queryNotes(ctx, client, queryListWorkItemNotes, vars, read)
 	for ; err == nil; workItem, err = queryNotes(ctx, client, queryListWorkItemNotes, vars, read) {
 		page := workItem.discussions()
-		if note, found := findNote(page.Nodes, targetGID); found {
-			return nodeToOutput(note), nil
+		if note := findNote(page.Nodes, targetGID); note != nil {
+			return read.output(note), nil
 		}
 		if restErr := completeThreads(ctx, client, queryListWorkItemNotes, vars, read, page.Nodes); restErr != nil {
 			return Output{}, restErr
 		}
-		if note, found := findNote(page.Nodes, targetGID); found {
-			return nodeToOutput(note), nil
+		if note := findNote(page.Nodes, targetGID); note != nil {
+			return read.output(note), nil
 		}
+		nulled += toolutil.NullNodes(page.Nodes) + toolutil.SumNodes(page.Nodes, gqlDiscussionNoteNodes.nulledNotes)
 		if !page.PageInfo.HasNextPage {
-			return Output{}, fmt.Errorf("epicNoteGet: note %d not found on epic &%d in group %q", input.NoteID, input.IID, input.FullPath)
+			missing := fmt.Errorf("epicNoteGet: note %d not found on epic &%d in group %q", input.NoteID, input.IID, input.FullPath)
+			return Output{}, epicworkitems.NotRead(read.op, read.said, missing, "the epic's threads and notes", nulled)
 		}
 		if after, err = epicworkitems.NextCursor(read.op, page.PageInfo, after); err != nil {
 			return Output{}, err

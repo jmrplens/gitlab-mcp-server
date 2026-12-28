@@ -7,12 +7,15 @@
 package vulnerabilities
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -364,12 +367,13 @@ func TestFormatGetMarkdown_OptionalFields_RenderAfterTheirKind(t *testing.T) {
 	}
 }
 
-// TestInclude_NullEntriesOfACollection_AreLeftOut verifies that an entry
-// GitLab answered null, which its schema allows in every one of these
+// TestInclude_NullEntriesOfACollection_AreLeftOutAndCounted verifies that an
+// entry GitLab answered null, which its schema allows in every one of these
 // collections, is left out rather than published as an empty record: an
 // override of no severity by nobody, or a dependency with no name. A
-// collection with nothing else in it is left out whole.
-func TestInclude_NullEntriesOfACollection_AreLeftOut(t *testing.T) {
+// collection with nothing else in it is left out whole, and the card counts
+// what was left out, so a missing collection is not read as an empty one.
+func TestInclude_NullEntriesOfACollection_AreLeftOutAndCounted(t *testing.T) {
 	const (
 		around  = `{"id": "gid://gitlab/Vulnerability/42", "title": "t", `
 		nothing = `{"nodes": [null, null]}`
@@ -399,9 +403,125 @@ func TestInclude_NullEntriesOfACollection_AreLeftOut(t *testing.T) {
 				if got := collection.published(vulnerability); got != want {
 					t.Errorf("%s publishes %d entries, want %d", answer, got, want)
 				}
-				if collection.field == "issueLinks" && vulnerability.HasIssues != (want > 0) {
-					t.Errorf("has_issues = %v for %d issues", vulnerability.HasIssues, want)
+				if collection.field == "issueLinks" && !vulnerability.HasIssues {
+					t.Errorf("has_issues = false for %s, whose null entries are issues all the same", answer)
 				}
+				card := FormatGetMarkdown(out.(GetOutput))
+				if account := "GitLab answered 2 of the issue links and the included collections' entries null with no error"; !strings.Contains(card, account) {
+					t.Errorf("the card of %s does not say %q:\n%s", answer, account, card)
+				}
+			}
+		})
+	}
+}
+
+// TestNullEntries_InsideWhatAnActionAnswered_AreCounted verifies that a list,
+// a state change and a pipeline's report count the nested entries GitLab
+// answered null as the get does, and say nothing of an answer that was whole.
+func TestNullEntries_InsideWhatAnActionAnswered_AreCounted(t *testing.T) {
+	const vulnerability = `{"id": "gid://gitlab/Vulnerability/42", "title": "t", "state": "DISMISSED", "issueLinks": {"nodes": [NULLS{"linkType": "CREATED", "issue": null}]}}`
+	cases := []struct {
+		name, answer, account string
+		card                  func(context.Context, *gitlabclient.Client) (string, error)
+	}{
+		{
+			"list", `{"project": {"vulnerabilities": {"nodes": [` + vulnerability + `], "pageInfo": {}}}}`,
+			"GitLab answered 2 of the issue links and the included collections' entries null with no error",
+			func(ctx context.Context, client *gitlabclient.Client) (string, error) {
+				out, err := List(ctx, client, ListInput{ProjectPath: "g/p"})
+				return FormatListMarkdown(out), err
+			},
+		},
+		{
+			"dismiss", `{"vulnerabilityDismiss": {"errors": [], "vulnerability": ` + vulnerability + `}}`,
+			"GitLab answered 2 of the vulnerability's issue links null with no error",
+			func(ctx context.Context, client *gitlabclient.Client) (string, error) {
+				out, err := Dismiss(ctx, client, DismissInput{ID: "gid://gitlab/Vulnerability/42"})
+				return FormatMutationMarkdown(out, "Dismissed"), err
+			},
+		},
+		{
+			// Every scan type holds one null, so one left out of the count
+			// moves the total.
+			"pipeline report", `{"project": {"pipeline": {"securityReportSummary": {
+				"sast": {"vulnerabilitiesCount": 1, "scans": {"nodes": [NULL{"name": "sast", "status": "SUCCEEDED"}]}},
+				"dast": {"scannedResources": {"nodes": [NULL{"requestMethod": "GET", "url": "https://app.example"}]}},
+				"dependencyScanning": {"scans": {"nodes": [NULL{"name": "dependency_scanning", "status": "SUCCEEDED"}]}},
+				"containerScanning": {"scans": {"nodes": [NULL{"name": "container_scanning", "status": "SUCCEEDED"}]}},
+				"secretDetection": {"scans": {"nodes": [NULL{"name": "secret_detection", "status": "SUCCEEDED"}]}},
+				"coverageFuzzing": {"scans": {"nodes": [NULL{"name": "coverage_fuzzing", "status": "SUCCEEDED"}]}},
+				"apiFuzzing": {"scannedResources": {"nodes": [NULL{"requestMethod": "POST", "url": "https://app.example/api"}]}},
+				"clusterImageScanning": {"scans": {"nodes": [NULL{"name": "cluster_image_scanning", "status": "SUCCEEDED"}]}}}}}}`,
+			"GitLab answered 8 of the report's scans and scanned resources null with no error",
+			func(ctx context.Context, client *gitlabclient.Client) (string, error) {
+				out, err := PipelineSecuritySummary(ctx, client, PipelineSecuritySummaryInput{ProjectPath: "g/p", PipelineIID: "7"})
+				return FormatPipelineSecuritySummaryMarkdown(out), err
+			},
+		},
+	}
+	for _, tc := range cases {
+		for nulls, want := range map[string]bool{"null, ": true, "": false} {
+			t.Run(fmt.Sprintf("%s, nulls %t", tc.name, want), func(t *testing.T) {
+				answer := strings.NewReplacer("NULLS", nulls+nulls, "NULL{", nulls+"{").Replace(tc.answer)
+				card, err := tc.card(t.Context(), answering(t, http.StatusOK, `{"data": `+answer+`}`))
+				if err != nil {
+					t.Fatalf("error = %v", err)
+				}
+				if strings.Contains(card, tc.account) != want || strings.Contains(card, "null with no error") != want {
+					t.Errorf("the card counts the null entries: %t, want %t with %q:\n%s", !want, want, tc.account, card)
+				}
+			})
+		}
+	}
+}
+
+// TestNullEntries_BesideAnError_AreExplainedByIt verifies that what an action
+// answered names the reason GitLab gave for what it could not resolve, and
+// never says that GitLab gave none: a state change with a null issue link, and
+// a pipeline's report with a null scan, with a whole scan type null, and with
+// the scanned resources GitLab withholds from a caller it rate limits.
+func TestNullEntries_BesideAnError_AreExplainedByIt(t *testing.T) {
+	dismiss := func(ctx context.Context, client *gitlabclient.Client) (string, error) {
+		out, err := Dismiss(ctx, client, DismissInput{ID: "gid://gitlab/Vulnerability/42"})
+		return FormatMutationMarkdown(out, "Dismissed"), err
+	}
+	report := func(ctx context.Context, client *gitlabclient.Client) (string, error) {
+		out, err := PipelineSecuritySummary(ctx, client, PipelineSecuritySummaryInput{ProjectPath: "g/p", PipelineIID: "7"})
+		return FormatPipelineSecuritySummaryMarkdown(out), err
+	}
+	const sast = `"sast": {"vulnerabilitiesCount": 1, "scans": {"nodes": [{"name": "semgrep-sast", "status": "SUCCEEDED"}]}}`
+	for _, tc := range []struct {
+		name, answer, want string
+		card               func(context.Context, *gitlabclient.Client) (string, error)
+	}{
+		{
+			"dismiss, a null issue link",
+			`{"vulnerabilityDismiss": {"errors": [], "vulnerability": {"id": "gid://gitlab/Vulnerability/42", "title": "t", "state": "DISMISSED", "issueLinks": {"nodes": [null]}}}}`,
+			"GitLab answered this vulnerability in part (dismiss_vulnerability GraphQL errors: Timeout on GitLab)", dismiss,
+		},
+		{
+			"report, a null scan",
+			`{"project": {"pipeline": {"securityReportSummary": {"sast": {"vulnerabilitiesCount": 1, "scans": {"nodes": [null, {"name": "semgrep-sast", "status": "SUCCEEDED"}]}}}}}}`,
+			"GitLab answered this report in part (pipeline_security_summary GraphQL errors: Timeout on GitLab)", report,
+		},
+		{
+			"report, a null scan type",
+			`{"project": {"pipeline": {"securityReportSummary": {` + sast + `, "dast": null}}}}`,
+			"so a scan type missing from it, a count of 0 and the total may leave out what it could not resolve", report,
+		},
+		{
+			"report, scanned resources withheld",
+			`{"project": {"pipeline": {"securityReportSummary": {"dast": {"vulnerabilitiesCount": 0, "scannedResourcesCount": null, "scannedResources": null, "scans": {"nodes": []}}}}}}`,
+			"GitLab answered this report in part (pipeline_security_summary GraphQL errors: Timeout on GitLab)", report,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			card, err := tc.card(t.Context(), answering(t, http.StatusOK, `{"data": `+tc.answer+`, "errors": [{"message": "Timeout on GitLab"}]}`))
+			if err != nil {
+				t.Fatalf("error = %v", err)
+			}
+			if !strings.Contains(card, tc.want) || strings.Contains(card, "with no error") {
+				t.Errorf("the card does not explain the nulls by GitLab's reason alone, want %q:\n%s", tc.want, card)
 			}
 		})
 	}

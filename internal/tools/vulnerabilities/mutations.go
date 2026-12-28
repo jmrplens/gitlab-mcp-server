@@ -62,6 +62,11 @@ mutation($id: VulnerabilityID!, $comment: String) {
 type MutationOutput struct {
 	toolutil.HintableOutput
 	Vulnerability BaseItem `json:"vulnerability"`
+
+	// partial is GitLab's account of a vulnerability it answered in part, as
+	// [GetOutput]'s is: the only entries nested in this one are its issue
+	// links.
+	partial string
 }
 
 // gqlMutationPayload is the shared result shape for all vulnerability state
@@ -123,7 +128,10 @@ func runVulnerabilityMutation(ctx context.Context, client *gitlabclient.Client, 
 		}
 		result.Vulnerability = &gqlVulnerabilityNode{}
 	}
-	return MutationOutput{Vulnerability: nodeToItem(*result.Vulnerability)}, nil
+	return MutationOutput{
+		Vulnerability: nodeToItem(*result.Vulnerability),
+		partial:       partialAccount(operation, resp.Errors, "the vulnerability's issue links", result.Vulnerability.IssueLinks.Nulled()),
+	}, nil
 }
 
 // maxCommentRunes is the longest comment GitLab records on a state change, in

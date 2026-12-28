@@ -137,6 +137,8 @@ func TestUpdate_ValueAnAnswerHid_IsRefused(t *testing.T) {
 		{name: "as a query value after one with a comma", key: "home_page_url", value: "https://h.example/?ids=1,2&token=REDACTED"},
 		{name: "in an address with no scheme", key: "grafana_url", value: publishedSettings(map[string]any{"grafana_url": "/-/grafana?orgId=1"})["grafana_url"]},
 		{name: "as the fragment of an address with no scheme", key: "grafana_url", value: publishedSettings(map[string]any{"grafana_url": "/-/grafana#a"})["grafana_url"]},
+		{name: "as the user of an address with no scheme", key: "grafana_url", value: publishedSettings(map[string]any{"grafana_url": "//user:pw@grafana.example.com/x"})["grafana_url"]},
+		{name: "as the password of an address with no scheme", key: "grafana_url", value: " //user:REDACTED@grafana.example.com "},
 		{name: "as a query value of a Markdown link", key: "help_page_text", value: "See [the guide](https://docs.example/guide?token=REDACTED)"},
 		{name: "as the user of a bracketed link", key: "help_page_text", value: "See <https://REDACTED@docs.example/guide>"},
 	}
@@ -181,6 +183,8 @@ func TestUpdate_TextThatMentionsTheMarker_IsSent(t *testing.T) {
 		"See https://REDACTED.example/guide,or ask",
 		"See https://docs.example/guide, REDACTED, or ask",
 		"INTERNAL,REDACTED,SECRET",
+		"// REDACTED@example.com",
+		"//REDACTED.example.com/guide",
 	} {
 		t.Run(text, func(t *testing.T) {
 			if body := updateBody(t, map[string]any{"help_page_text": text}); body["help_page_text"] != text {
@@ -204,6 +208,7 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		"duo_chat_expiration_column": "created_at",
 		"oauth_access_token_expires_in": 7200,
 		"enabled_git_access_protocol": "",
+		"commit_email_hostname": "users.noreply.gitlab.example.com",
 		"security_scan_stale_after_days": 90,
 		"jira_forge_app_id": "",
 		"max_personal_access_token_lifetime": 90,
@@ -225,6 +230,7 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		"duo_chat_expiration_column":         "created_at",
 		"oauth_access_token_expires_in":      nil,
 		"enabled_git_access_protocol":        "all",
+		"commit_email_hostname":              "",
 		"security_scan_stale_after_days":     nil,
 		"jira_forge_app_id":                  nil,
 		"max_personal_access_token_lifetime": nil,
@@ -247,6 +253,38 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		t.Run(part, func(t *testing.T) {
 			if !strings.Contains(text, part) {
 				t.Errorf("the card is %q, want it to contain %q", text, part)
+			}
+		})
+	}
+}
+
+// TestUnconfirmedSettings_AnswersThatDiffer_AreNamedUnlessTheyCanBeTheSame
+// verifies each way an answer can differ from what was sent: the three settings
+// GitLab writes back as something else are excused only for the value it does
+// that to, nothing where something was sent is a sign of a dropped setting, and
+// a value answered in another kind says nothing.
+func TestUnconfirmedSettings_AnswersThatDiffer_AreNamedUnlessTheyCanBeTheSame(t *testing.T) {
+	for _, tt := range []struct {
+		name, setting  string
+		sent, answered any
+		want           bool
+	}{
+		{"a default asked back by null", "security_scan_stale_after_days", nil, float64(90), false},
+		{"a value on a setting null puts back", "security_scan_stale_after_days", float64(30), float64(90), true},
+		{"an empty hostname answered with the default", "commit_email_hostname", "", "users.noreply.example.com", false},
+		{"a hostname answered empty", "commit_email_hostname", "mail.example.com", "", true},
+		{"every protocol answered empty", "enabled_git_access_protocol", "all", "", false},
+		{"every protocol answered with one, a text on no closed list", "enabled_git_access_protocol", "all", "ssh", false},
+		{"one protocol answered empty", "enabled_git_access_protocol", "ssh", "", true},
+		{"a flag answered null", "auto_duo_code_review_enabled", true, nil, true},
+		{"a flag answered in another kind", "auto_duo_code_review_enabled", true, "yes", false},
+		{"an empty list answered empty", "iframe_rendering_allowlist", []any{}, []any{}, false},
+		{"an empty list answered with entries", "iframe_rendering_allowlist", []any{}, []any{"youtube"}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := unconfirmedSettings(map[string]any{tt.setting: tt.sent}, map[string]any{tt.setting: tt.answered})
+			if named := len(got) == 1; named != tt.want {
+				t.Errorf("unconfirmedSettings(%v answered as %v) = %v, want it named: %t", tt.sent, tt.answered, got, tt.want)
 			}
 		})
 	}
@@ -352,6 +390,27 @@ func TestFormatGetMarkdown_NamedSettings_ShowsEveryOneAsked(t *testing.T) {
 		"- Use action 'admin.settings_update' to change one of these settings\n"
 	if got := markdownText(t, FormatGetMarkdown(out)); got != want {
 		t.Errorf("FormatGetMarkdown() =\n%q\nwant\n%q", got, want)
+	}
+}
+
+// TestFormatNamedSettingsCard_NothingToShow_OpensNoSection verifies that a
+// named read with no value or no description to show leaves out the section it
+// would have filled, since a heading with nothing under it reads as a setting
+// that says nothing.
+func TestFormatNamedSettingsCard_NothingToShow_OpensNoSection(t *testing.T) {
+	for _, tt := range []struct {
+		name          string
+		out           GetOutput
+		has, hasNotIn string
+	}{
+		{"no value", GetOutput{About: map[string]string{"duo_enabled": "Turns Duo on."}}, "### What they do", "### Values"},
+		{"no description", GetOutput{Settings: map[string]any{"duo_enabled": true}}, "### Values", "### What they do"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if card := formatNamedSettingsCard(tt.out, ""); !strings.Contains(card, tt.has) || strings.Contains(card, tt.hasNotIn) {
+				t.Errorf("the card is\n%s\nwant %q and no %q", card, tt.has, tt.hasNotIn)
+			}
+		})
 	}
 }
 

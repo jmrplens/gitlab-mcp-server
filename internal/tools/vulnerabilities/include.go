@@ -529,9 +529,46 @@ func (f gqlOptionalFields) item() OptionalItem {
 	}
 }
 
+// nestedEntries is what the account of an answer calls the entries nulled
+// counts.
+const nestedEntries = "the issue links and the included collections' entries"
+
+// partialAccount is the account of one object GitLab answered, under op: what
+// it said it could not resolve beside the object, and with nothing said how
+// many of the entries nested in it it answered null. GitLab's own errors come
+// first because they are the reason for those nulls, which are not nulls with
+// no error then. It is empty for an object answered whole.
+func partialAccount(op string, responseErrors []toolutil.GraphQLError, entries string, nulled int) string {
+	if said := toolutil.GraphQLTopLevelError(op, responseErrors); said != nil {
+		return said.Error()
+	}
+	return toolutil.GraphQLNullEntries(op, entries, nulled)
+}
+
+// nulled counts the entries inside a listed vulnerability GitLab answered
+// null, which its item leaves out.
+func (n gqlListedNode) nulled() int {
+	return n.IssueLinks.Nulled() + n.SeverityOverrides.Nulled() + n.StateTransitions.nulled() +
+		n.MergeRequests.nulled() + n.Flags.nulled() + n.AIWorkflows.nulled()
+}
+
+// nulled counts the same of the vulnerability the get reads.
+func (n gqlReadNode) nulled() int {
+	return n.gqlListedNode.nulled() + n.ExternalIssueLinks.nulled() + n.Dependencies.nulled()
+}
+
+// nulled counts the nodes of a connection GitLab answered null.
+func (c *gqlNodes[N]) nulled() int {
+	if c == nil {
+		return 0
+	}
+	return toolutil.NullNodes(c.Nodes)
+}
+
 // convertNodes converts the nodes of a connection, leaving out a null one, and
 // answers nil for none so the field is left out rather than written as an
-// empty list.
+// empty list. What it left out is counted by [gqlListedNode.nulled] and
+// [gqlReadNode.nulled], and named by the answer's account.
 func convertNodes[N, I any](connection *gqlNodes[N], convert func(N) I) []I {
 	if connection == nil {
 		return nil

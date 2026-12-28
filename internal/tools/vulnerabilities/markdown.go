@@ -132,22 +132,15 @@ func FormatGetMarkdown(out GetOutput) string {
 	writeVulnerabilityCollections(c, v.BaseItem)
 	writeOptionalCollections(c, v)
 	c.End(append(
-		append([]string{partialVulnerabilityHint(out.partial)}, stateTransitionHints(v.State)...),
+		append([]string{toolutil.PartialObjectHint(thisVulnerability, out.partial)}, stateTransitionHints(v.State)...),
 		toolutil.HintAction(actionVulnList, "see the project's other vulnerabilities"),
 	)...)
 	return b.String()
 }
 
-// partialVulnerabilityHint is what the card says of a vulnerability GitLab
-// answered with a field it could not resolve, and empty for one answered
-// whole. The account carries GitLab's own messages.
-func partialVulnerabilityHint(account string) string {
-	if account == "" {
-		return ""
-	}
-	return "GitLab answered this vulnerability in part (" + toolutil.EscapeMdTableCell(account) +
-		"), so a field missing from it is unknown rather than empty"
-}
+// thisVulnerability is how a card names the vulnerability GitLab answered in
+// part ([toolutil.PartialObjectHint]).
+const thisVulnerability = "this vulnerability"
 
 // writeVulnerabilityRows writes the rows one vulnerability renders with, so
 // the detail view and the mutation confirmation cannot drift apart.
@@ -406,7 +399,7 @@ func FormatMutationMarkdown(out MutationOutput, action string) string {
 	c := toolutil.NewCard(&b, "Vulnerability "+action)
 	writeVulnerabilityRows(c, v)
 	c.End(append(
-		stateTransitionHints(v.State),
+		append([]string{toolutil.PartialObjectHint(thisVulnerability, out.partial)}, stateTransitionHints(v.State)...),
 		toolutil.HintAction(actionVulnList, "see the project's other vulnerabilities"),
 	)...)
 	return b.String()
@@ -496,10 +489,24 @@ func FormatPipelineSecuritySummaryMarkdown(out PipelineSecuritySummaryOutput) st
 	// The table carries no link, so the footer carries no instruction to keep
 	// the links of a table that has none.
 	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
+		incompleteReportHint(out),
 		toolutil.HintAction(actionSecurityFindingList, "read the findings these scanners reported"),
 		toolutil.HintAction(actionVulnSeverityCount, "see the project's counts by severity"),
 	)
 	return b.String()
+}
+
+// incompleteReportHint is what the card says of a report GitLab answered in
+// part, by its own reason when it gave one and otherwise by the entries it
+// answered null, and empty for a report answered whole. The counts are named
+// because one GitLab could not resolve is shown as 0, and the total adds up
+// only the scan types it answered.
+func incompleteReportHint(out PipelineSecuritySummaryOutput) string {
+	if out.partial != "" {
+		return "GitLab answered this report in part (" + toolutil.EscapeMdTableCell(out.partial) +
+			"), so a scan type missing from it, a count of 0 and the total may leave out what it could not resolve"
+	}
+	return toolutil.NullEntriesHint(toolutil.GraphQLNullEntries("pipeline_security_summary", "the report's scans and scanned resources", out.nulledEntries))
 }
 
 // scannerSection is one scan type's section of the summary, under the name the

@@ -637,7 +637,7 @@ func TestSet_ANewerScope_IsSentOnlyToAnInstanceKnownToReadIt(t *testing.T) {
 		{name: "an organization on 19.2", status: http.StatusOK, body: version("19.2.0-ee"), input: SetInput{Organization: "1"}},
 		{name: "an organization and a runner on 19.0", status: http.StatusOK, body: version("19.0.0-ee"), input: SetInput{Organization: "1", Runner: "7"}, says: []string{orgRead + " and runner from 18.9"}},
 		{name: "an endpoint and a runner on 19.0", status: http.StatusOK, body: version("19.0.0-ee"), input: SetInput{Endpoint: endpoint, Runner: "7"}},
-		{name: "a version refused to the token", status: http.StatusForbidden, body: refused, input: SetInput{Runner: "7"}, says: []string{runRead, unread}},
+		{name: "a version refused to the token", status: http.StatusForbidden, body: refused, input: SetInput{Runner: "7"}, says: []string{runRead, "refused this token its version", "Metadata: Read"}},
 		{name: "a version not answered", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, input: SetInput{Organization: "1", Endpoint: endpoint, Runner: "7"}, says: []string{orgRead + " and endpoint from 19.0 and runner from 18.9", unread}},
 		{name: "a version that is not one", status: http.StatusOK, body: version("unknown"), input: SetInput{Endpoint: endpoint}, says: []string{epRead, unread}},
 	} {

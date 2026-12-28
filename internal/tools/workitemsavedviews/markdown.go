@@ -35,6 +35,7 @@ func FormatGetMarkdown(out GetOutput) string {
 		c.Fence("Display Settings", "json", prettyJSON(out.SavedView.DisplaySettings))
 	}
 	c.End(
+		toolutil.PartialObjectHint("this saved view", out.partial),
 		toolutil.HintAction(actionUpdate, "change this view"),
 		toolutil.HintAction(actionSubscribe, "follow it"),
 	)

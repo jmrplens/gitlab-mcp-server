@@ -742,11 +742,31 @@ func (c *Client) RunsRelease(ctx context.Context, major, minor int) (runs bool, 
 	known := c.AtLeast(ctx, major, minor)
 	version := c.Version()
 	if version == "" {
-		return false, "this instance's version could not be read"
+		return false, c.unreadVersion()
 	}
 	_, suffix, _ := strings.Cut(version, "-")
 	released := suffix == "" || suffix == "ee"
 	return known && (released || versionAtLeast(version, major, minor+1)), "this instance reports " + version
+}
+
+// unreadVersion words why [Client.RunsRelease] has no version to report. A
+// refusal of the version endpoint has a way out an instance that did not
+// answer does not, so it is said apart: Metadata: Read is the permission
+// GitLab declares for /api/v4/version (lib/api/metadata.rb), and GitLab's two
+// other sentences say no permission would help.
+func (c *Client) unreadVersion() string {
+	sentence, refused := c.VersionRefusal()
+	if !refused {
+		return "this instance's version could not be read"
+	}
+	switch ParseGranularRefusal(sentence).Kind {
+	case GranularRefusalDisabled:
+		return "this instance has not enabled fine-grained tokens for this token's user, so it did not report its version"
+	case GranularRefusalUnsupported:
+		return "this instance reports its version to no fine-grained token"
+	default:
+		return "this instance refused this token its version, which a fine-grained token reads only when it grants Metadata: Read"
+	}
 }
 
 // versionAtLeast reports whether version, as [validVersion] keeps one, names
@@ -765,9 +785,10 @@ func versionAtLeast(version string, major, minor int) bool {
 }
 
 // versionPattern is the shape of a version GitLab reports: three numbers and
-// an optional suffix (19.4.1-ee, 19.5.0-pre). versionMaxBytes bounds it,
-// since the pattern alone lets a suffix run on.
-var versionPattern = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`)
+// its suffixes, of which a release candidate of the Enterprise Edition carries
+// two (19.4.1-ee, 19.5.0-pre, 19.7.0-rc42-ee). versionMaxBytes bounds it,
+// since the pattern alone lets the suffixes run on.
+var versionPattern = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)*$`)
 
 const versionMaxBytes = 64
 

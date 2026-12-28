@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1602,25 +1601,6 @@ func TestMRCreatePipeline_Async_NoAnswer_IsAnErrorAndNotAQueuedCreation(t *testi
 	}
 }
 
-// cutShortHandler answers status and closes the connection before the body it
-// announced has arrived, so the read of the answer fails and the status is
-// all a client learns.
-func cutShortHandler(t *testing.T, status int) http.HandlerFunc {
-	t.Helper()
-	return func(w http.ResponseWriter, _ *http.Request) {
-		conn, buffered, err := http.NewResponseController(w).Hijack()
-		if err != nil {
-			t.Errorf("hijack the connection: %v", err)
-			http.Error(w, "hijack the connection", http.StatusInternalServerError)
-			return
-		}
-		defer func() { _ = conn.Close() }()
-		_, _ = buffered.WriteString("HTTP/1.1 " + strconv.Itoa(status) + " " + http.StatusText(status) +
-			"\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n{\"id\":")
-		_ = buffered.Flush()
-	}
-}
-
 // TestMRCreatePipeline_AnswerCutShort_IsJudgedByItsStatus holds an answer
 // whose body broke off to the status that did arrive: a 202 queued the
 // creation, and reported as a failure it would have a caller ask for a second
@@ -1636,9 +1616,11 @@ func TestMRCreatePipeline_AnswerCutShort_IsJudgedByItsStatus(t *testing.T) {
 		{"created", http.StatusCreated, CreatePipelineOutput{}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, cutShortHandler(t, tt.status))
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondCutShort(w, tt.status)
+			}))
 			out, err := CreatePipeline(t.Context(), client, CreatePipelineInput{ProjectID: testProjectID, MRIID: 1, Async: new(true)})
-			if failed := err != nil; failed == tt.want.CreationQueued {
+			if (err == nil) != tt.want.CreationQueued {
 				t.Errorf("CreatePipeline() error = %v, want an error only for an answer that queued nothing", err)
 			}
 			if !reflect.DeepEqual(out, tt.want) {
@@ -9262,6 +9244,79 @@ func TestMergeRequest_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
 		{Name: "get", Users: 4, Bots: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{ProjectID: "42", MRIID: 1}) }},
 		{Name: "list", Users: 4, Bots: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{ProjectID: "42"}) }},
 	})
+}
+
+// TestRequestsOfItsOwn_NotBuilt_AreReported verifies that each action whose
+// request the package builds itself reports one that could not be built, and
+// asks GitLab for nothing after it.
+func TestRequestsOfItsOwn_NotBuilt_AreReported(t *testing.T) {
+	for _, tt := range []struct {
+		name, method, path string
+		call               func(context.Context, *gitlabclient.Client) error
+	}{
+		{"blockees", http.MethodGet, blockeesPath, func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListBlockees(ctx, c, BlockeesInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+		{"dependency", http.MethodGet, dependencyPath, func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetDependency(ctx, c, GetDependencyInput{ProjectID: "42", MRIID: 7, BlockID: 5})
+			return err
+		}},
+		{"CI configuration", http.MethodPost, "/api/v4/projects/42/create_ci_config", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateCIConfig(ctx, c, CreateCIConfigInput{ProjectID: "42"})
+			return err
+		}},
+		{"code review analytics", http.MethodGet, "/api/v4/analytics/code_review", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CodeReviewAnalytics(ctx, c, CodeReviewAnalyticsInput{ProjectID: 42})
+			return err
+		}},
+		{"merge ref", http.MethodGet, "/api/v4/projects/42/merge_requests/7/merge_ref", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := MergeRef(ctx, c, MergeRefInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.method, tt.path)
+		})
+	}
+}
+
+// TestReads_AnAnswerTheCaptureCannotHold_IsAnError verifies that a read whose
+// answer client-go decodes and the package's own reading of it does not is
+// refused, naming the key, rather than published without what that key says.
+func TestReads_AnAnswerTheCaptureCannotHold_IsAnError(t *testing.T) {
+	const blocked = `{"id":5,"blocking_merge_request":{"iid":7},"blocked_merge_request":"not a merge request"}`
+	for _, tt := range []struct {
+		name, answer, want string
+		call               func(context.Context, *gitlabclient.Client) error
+	}{
+		{"blockees", `[` + blocked + `]`, "blocked_merge_request", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListBlockees(ctx, c, BlockeesInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+		{"dependency", blocked, "blocked_merge_request", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetDependency(ctx, c, GetDependencyInput{ProjectID: "42", MRIID: 7, BlockID: 5})
+			return err
+		}},
+		{"legacy changes, the merge request", `{"iid":7,"title_html":5}`, "title_html", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := LegacyChanges(ctx, c, LegacyChangesInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+		{"legacy changes, the changes", `{"iid":7,"overflow":"some"}`, "overflow", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := LegacyChanges(ctx, c, LegacyChangesInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.answer)
+			}))
+			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one naming %s", err, tt.want)
+			}
+		})
+	}
 }
 
 // TestMergeRequestIssues_EmbeddedUsers_ArePublishedWhole pins that the author

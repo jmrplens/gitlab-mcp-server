@@ -331,6 +331,10 @@ type SchemaOutput struct {
 	Nodes []SchemaNode `json:"nodes,omitempty"`
 	// Edges are the edge kinds.
 	Edges []SchemaEdge `json:"edges,omitempty"`
+
+	// partial counts the entries GitLab answered null, which the card names,
+	// and is empty for a schema answered whole.
+	partial string
 }
 
 // ToolDefinition describes one tool GitLab's Orbit MCP endpoint serves.

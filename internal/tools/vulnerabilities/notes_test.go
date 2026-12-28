@@ -114,6 +114,8 @@ func TestNotes_Success(t *testing.T) {
 
 // TestNotes_Errors covers the refusals of the five actions.
 func TestNotes_Errors(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "")
+	t.Setenv("AUTOPILOT", "")
 	tests := []struct {
 		name   string
 		call   func(context.Context, *gitlabclient.Client) error
@@ -136,6 +138,18 @@ func TestNotes_Errors(t *testing.T) {
 			_, err := ListNotes(ctx, c, NoteListInput{ProjectID: "42", VulnerabilityID: "7"})
 			return err
 		}, status: http.StatusOK, want: "vulnerability_note_list"},
+		{name: "get without project", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetNote(ctx, c, NoteGetInput{VulnerabilityID: "7", NoteID: 1})
+			return err
+		}, want: "project_id"},
+		{name: "create with a quick action that asks", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateNote(ctx, c, NoteCreateInput{ProjectID: "42", VulnerabilityID: "7", Body: "x\n/merge"})
+			return err
+		}, want: "confirm=true"},
+		{name: "update with a quick action that asks", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := UpdateNote(ctx, c, NoteUpdateInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1, Body: "x\n/merge"})
+			return err
+		}, want: "confirm=true"},
 		{name: "get without note", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := GetNote(ctx, c, NoteGetInput{ProjectID: "42", VulnerabilityID: "7"})
 			return err

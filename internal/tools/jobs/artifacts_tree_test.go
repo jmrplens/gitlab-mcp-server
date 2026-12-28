@@ -197,6 +197,15 @@ func TestArtifactsTree_Request_CarriesTheHandlersContext(t *testing.T) {
 	}
 }
 
+// TestArtifactsTree_RequestNotBuilt_IsReportedAndSendsNothing holds a listing
+// whose request could not be built to that error. No input makes it fail: the
+// path is a number and an escaped segment, and the query two plain values.
+func TestArtifactsTree_RequestNotBuilt_IsReportedAndSendsNothing(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := ArtifactsTree(t.Context(), client, ArtifactsTreeInput{ProjectID: "g/p", JobID: 100})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/g%2Fp/jobs/100/artifacts/tree")
+}
+
 // TestArtifactsTree_CancelledContext_SendsNothing holds the listing to
 // returning the caller's cancellation before it builds a request.
 func TestArtifactsTree_CancelledContext_SendsNothing(t *testing.T) {

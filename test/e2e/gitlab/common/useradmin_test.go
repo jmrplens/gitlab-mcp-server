@@ -82,6 +82,10 @@ const instanceRunnerType = "instance_type"
 func TestUserAdmin_Lifecycle_CreatesChangesStateAndDeletes(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
+	// The safety net is the parent's: on the surface's own Env it would run as
+	// that surface ends, and a delete that did nothing would find its user
+	// removed all the same.
+	parent := e
 	var deleted []int64
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
@@ -91,8 +95,8 @@ func TestUserAdmin_Lifecycle_CreatesChangesStateAndDeletes(t *testing.T) {
 		if created.ID == 0 || created.Username != username {
 			e.T.Fatalf("user create answered %+v, want an account named %q with an ID", created, username)
 		}
-		e.Defer("user "+username, func(ctx context.Context) error {
-			return fixture.DeleteUser(ctx, e.Client(), created.ID)
+		parent.Defer("user "+username, func(ctx context.Context) error {
+			return fixture.DeleteUser(ctx, parent.Client(), created.ID)
 		})
 		id := map[string]any{"user_id": created.ID}
 		if state := userState(e, created.ID); state != userStateActive {
