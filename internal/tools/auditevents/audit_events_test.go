@@ -401,6 +401,48 @@ func TestGetProject_ContextCancelled(t *testing.T) {
 
 // --- API error tests ---
 
+// TestGroupAndProjectReads_Refusals_SayWhoReadsWhichEvents holds the hint of
+// each group and project read to GitLab's policy: a refused list names the
+// roles, and an event not found may be one a Developer did not author.
+func TestGroupAndProjectReads_Refusals_SayWhoReadsWhichEvents(t *testing.T) {
+	const roles = "the Security Manager, Maintainer and Owner roles read every event, the Developer role only its own; requires Premium/Ultimate"
+	const own = "a Developer reads only its own events; requires Premium/Ultimate"
+	tests := []struct {
+		name   string
+		status int
+		want   string
+		call   func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "list group", status: http.StatusForbidden, want: roles, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ListGroup(ctx, client, ListGroupInput{GroupID: "5"})
+			return err
+		}},
+		{name: "get group", status: http.StatusNotFound, want: own, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := GetGroup(ctx, client, GetGroupInput{GroupID: "5", EventID: 999})
+			return err
+		}},
+		{name: "list project", status: http.StatusForbidden, want: roles, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ListProject(ctx, client, ListProjectInput{ProjectID: "42"})
+			return err
+		}},
+		{name: "get project", status: http.StatusNotFound, want: own, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := GetProject(ctx, client, GetProjectInput{ProjectID: "42", EventID: 999})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			}))
+			err := tt.call(t.Context(), client)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want %q in it", err, tt.want)
+			}
+		})
+	}
+}
+
 // TestListInstance_APIError verifies that ListInstance returns a wrapped error when the GitLab API responds with an error status.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that the returned error is wrapped and contains a useful hint.

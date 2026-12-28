@@ -436,7 +436,9 @@ func TestFormatMetricDefinitionsMarkdown_Truncated(t *testing.T) {
 	}
 }
 
-// TestGetMetricDefinitions_Error verifies GetMetricDefinitions when error.
+// TestGetMetricDefinitions_Error verifies that a refused read is an error that
+// does not send the caller to an administrator: GitLab serves the document to
+// anyone.
 func TestGetMetricDefinitions_Error(t *testing.T) {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
@@ -445,6 +447,9 @@ func TestGetMetricDefinitions_Error(t *testing.T) {
 	_, err := GetMetricDefinitions(t.Context(), client, GetMetricDefinitionsInput{})
 	if err == nil {
 		t.Fatal(errExpectedNil)
+	}
+	if strings.Contains(err.Error(), "administrator") {
+		t.Errorf("error = %v, want no administrator in it", err)
 	}
 }
 
@@ -1100,7 +1105,7 @@ func usageDataCalls(t *testing.T, client *gitlabclient.Client) []struct {
 			_, err := GetQueries(t.Context(), client, GetQueriesInput{})
 			return err
 		}},
-		{name: "metric_definitions", forbiddenHint: "returns YAML metric definitions", call: func() error {
+		{name: "metric_definitions", call: func() error {
 			_, err := GetMetricDefinitions(t.Context(), client, GetMetricDefinitionsInput{})
 			return err
 		}},

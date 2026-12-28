@@ -1224,13 +1224,6 @@ var premiumGatingExempt = map[string]string{
 	// which the description says a Premium or Ultimate top-level group grants,
 	// needs a license, and the handler refuses it on the Free tier (issue 1280).
 	"gitlab_access_request_approve_group": "CE feature; only the Minimal access level needs a license.",
-	// Feature flags are available on Free, Premium, and Ultimate per current
-	// GitLab docs (docs.gitlab.com/operations/feature_flags). The
-	// "Requires Premium/Ultimate" wording in the spec is legacy/over-conservative.
-	"gitlab_feature_flag_list":   "Feature flags are a Free-tier feature; the Premium/Ultimate wording is legacy and inaccurate.",
-	"gitlab_feature_flag_create": "Feature flags are a Free-tier feature; the Premium/Ultimate wording is legacy and inaccurate.",
-	"gitlab_feature_flag_update": "Feature flags are a Free-tier feature; the Premium/Ultimate wording is legacy and inaccurate.",
-	"gitlab_feature_flag_delete": "Feature flags are a Free-tier feature; the Premium/Ultimate wording is legacy and inaccurate.",
 	// Group integration management is Free per doc/api/group_integrations.md
 	// (page tier = Free, Premium, Ultimate); only specific integrations need a
 	// paid tier. The wording references that sub-feature nuance, not the API tier.
