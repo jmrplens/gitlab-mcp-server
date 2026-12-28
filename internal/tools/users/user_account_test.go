@@ -390,9 +390,27 @@ func assertCallsHonourCancel(t *testing.T, calls map[string]func(context.Context
 	ctx := testutil.CancelledCtx(t)
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {
-			if err := call(ctx, client); !errors.Is(err, context.Canceled) {
-				t.Errorf("error = %v, want context.Canceled", err)
-			}
+			assertEndedBeforeRequest(t, call(ctx, client))
 		})
+	}
+}
+
+// assertCancelled verifies a handler that leaves the check of the context to
+// client-go answers with the context's error and no other.
+func assertCancelled(t *testing.T, err error) {
+	t.Helper()
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("error = %v, want context.Canceled", err)
+	}
+}
+
+// assertEndedBeforeRequest verifies the error of a call made with an ended
+// context is the context's own and nothing around it. client-go refuses such a
+// request too, later and inside the operation's error, so an assertion that
+// takes any error passes with the handler's own check gone.
+func assertEndedBeforeRequest(t *testing.T, err error) {
+	t.Helper()
+	if err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
 	}
 }

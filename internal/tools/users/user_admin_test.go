@@ -407,9 +407,7 @@ func assertAdminActionCancelledContext(t *testing.T, action struct {
 	t.Helper()
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) }))
 	_, err := action.fn(testutil.CancelledCtx(t), client, AdminActionInput{UserID: 42})
-	if err == nil {
-		t.Fatalf("%s(): expected error for cancelled context, got nil", action.name)
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestFormatAdminActionMarkdownString_Fields verifies the whole card for both

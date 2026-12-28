@@ -110,9 +110,7 @@ func TestCurrent_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := Current(ctx, client, CurrentInput{})
-	if err == nil {
-		t.Fatal("expected error for canceled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // List Users.
@@ -1081,9 +1079,6 @@ func TestGetAssociationsCount_APIError(t *testing.T) {
 // errExpNonNilResult identifies the err exp non nil result constant used by this package.
 const errExpNonNilResult = "expected non-nil result"
 
-// errExpCancelledNil identifies the err exp cancelled nil constant used by this package.
-const errExpCancelledNil = "expected error for canceled context, got nil"
-
 // fmtUnexpErr identifies the fmt unexp err constant used by this package.
 const fmtUnexpErr = "unexpected error: %v"
 
@@ -1216,9 +1211,7 @@ func TestList_UsersCancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := List(ctx, client, ListInput{})
-	if err == nil {
-		t.Fatal(errExpCancelledNil)
-	}
+	assertCancelled(t, err)
 }
 
 // TestList_UsersWithPagination verifies List when users with pagination.
@@ -1331,9 +1324,7 @@ func TestGet_UserCancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := Get(ctx, client, GetInput{UserID: 42})
-	if err == nil {
-		t.Fatal(errExpCancelledNil)
-	}
+	assertCancelled(t, err)
 }
 
 // ---------------------------------------------------------------------------
@@ -1361,9 +1352,7 @@ func TestGet_UserStatusCancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := GetStatus(ctx, client, GetStatusInput{UserID: "42"})
-	if err == nil {
-		t.Fatal(errExpCancelledNil)
-	}
+	assertCancelled(t, err)
 }
 
 // TestGet_UserStatusWithClearAt verifies Get when user status with clear at.
@@ -1407,9 +1396,7 @@ func TestSetUserStatus_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := SetStatus(ctx, client, SetStatusInput{Emoji: new("coffee")})
-	if err == nil {
-		t.Fatal(errExpCancelledNil)
-	}
+	assertCancelled(t, err)
 }
 
 // TestSetUserStatus_WithClearAfter verifies SetUserStatus when with clear after.
@@ -1473,9 +1460,7 @@ func TestListSSHKeys_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := ListSSHKeys(ctx, client, ListSSHKeysInput{})
-	if err == nil {
-		t.Fatal(errExpCancelledNil)
-	}
+	assertCancelled(t, err)
 }
 
 // TestListSSHKeys_WithPagination verifies ListSSHKeys when with pagination.
@@ -1539,9 +1524,7 @@ func TestListEmails_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := ListEmails(ctx, client, ListEmailsInput{})
-	if err == nil {
-		t.Fatal(errExpCancelledNil)
-	}
+	assertCancelled(t, err)
 }
 
 // TestListEmails_Empty verifies ListEmails when empty.
@@ -1576,9 +1559,7 @@ func TestListContributionEvents_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := ListContributionEvents(ctx, client, ListContributionEventsInput{UserID: "42"})
-	if err == nil {
-		t.Fatal(errExpCancelledNil)
-	}
+	assertCancelled(t, err)
 }
 
 // TestListContributionEvents_AllFilters verifies that a request carrying every
@@ -1831,9 +1812,7 @@ func TestGetAssociationsCount_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := GetAssociationsCount(ctx, client, GetAssociationsCountInput{UserID: 42})
-	if err == nil {
-		t.Fatal(errExpCancelledNil)
-	}
+	assertCancelled(t, err)
 }
 
 // ---------------------------------------------------------------------------

@@ -233,9 +233,7 @@ func TestCreateUser_CancelledContext(t *testing.T) {
 	_, err := Create(ctx, client, CreateInput{
 		Email: "a@b.com", Name: "User", Username: "user",
 	})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestModifyUser_AllOptionalFields verifies that a request carrying every
@@ -309,9 +307,7 @@ func TestModifyUser_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := Modify(ctx, client, ModifyInput{UserID: 42})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDeleteUser_InvalidUserID verifies validation for zero user_id.
@@ -390,9 +386,7 @@ func TestDeleteUser_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := Delete(ctx, client, DeleteInput{UserID: 42})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // decodeJSONBody reads an HTTP request's JSON body into a generic map so tests

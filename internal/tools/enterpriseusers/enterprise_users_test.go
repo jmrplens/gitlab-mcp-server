@@ -118,6 +118,17 @@ func TestList_MissingGroupID(t *testing.T) {
 	}
 }
 
+// assertEndedBeforeRequest verifies the error of a call made with an ended
+// context is the context's own and nothing around it. client-go refuses such a
+// request too, later and inside the operation's error, so an assertion that
+// takes any error passes with the handler's own check gone.
+func assertEndedBeforeRequest(t *testing.T, err error) {
+	t.Helper()
+	if err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+	}
+}
+
 // TestList_CancelledContext verifies the List_CancelledContext handler.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that a canceled context aborts the call without contacting GitLab.
@@ -129,9 +140,7 @@ func TestList_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := List(ctx, client, ListInput{GroupID: toolutil.StringOrInt("42")})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestList_APIError verifies that List returns a wrapped error when the GitLab API responds with an error status.
@@ -579,9 +588,7 @@ func TestGet_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := Get(ctx, client, GetInput{GroupID: toolutil.StringOrInt("42"), UserID: 10})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestGet_APIError verifies that Get returns a wrapped error when the GitLab API responds with an error status.
@@ -668,9 +675,7 @@ func TestDisable2FA_CancelledContext(t *testing.T) {
 		GroupID: toolutil.StringOrInt("42"),
 		UserID:  10,
 	})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDisable2FA_APIError verifies that Disable2FA returns a wrapped error when the GitLab API responds with an error status.
@@ -781,9 +786,7 @@ func TestDelete_CancelledContext(t *testing.T) {
 		GroupID: toolutil.StringOrInt("42"),
 		UserID:  10,
 	})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDelete_APIError verifies that Delete returns a wrapped error when the GitLab API responds with an error status.

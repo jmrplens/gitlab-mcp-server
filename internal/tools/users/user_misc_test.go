@@ -392,9 +392,7 @@ func TestCurrentUserStatus_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := CurrentUserStatus(ctx, client, CurrentInput{})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestCreateUserRunner_Success verifies that CreateUserRunner creates a runner
@@ -642,9 +640,7 @@ func TestCreateUserRunner_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := CreateUserRunner(ctx, client, CreateUserRunnerInput{RunnerType: "instance_type"})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDeleteUserIdentity_MissingProvider verifies validation for missing provider.
@@ -692,9 +688,7 @@ func TestDeleteUserIdentity_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := DeleteUserIdentity(ctx, client, DeleteUserIdentityInput{UserID: 42, Provider: "ldap"})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestGetUserActivities_TheFromFilterReachesTheQuery verifies that the
@@ -775,9 +769,7 @@ func TestGetUserActivities_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := GetUserActivities(ctx, client, GetUserActivitiesInput{})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestGetUserMemberships_TheTypeFilterReachesTheQuery verifies that the
@@ -839,9 +831,7 @@ func TestGetUserMemberships_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := GetUserMemberships(ctx, client, GetUserMembershipsInput{UserID: 42})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // --- Markdown formatter tests ---
