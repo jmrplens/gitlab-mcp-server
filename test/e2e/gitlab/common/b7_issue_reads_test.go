@@ -58,8 +58,8 @@ func issueIDsOf(listed []issues.Output) []int64 {
 }
 
 // TestIssueReads_ByIDAndAcrossProjects reads the fixture issue on every
-// surface by its global id, and finds it again in the listing of every
-// issue the caller opened.
+// surface by its global id, finds it again in the listing of every issue the
+// caller opened, and does not find it once the caller's issues are left out.
 //
 // It declares NeedAdmin because GET /issues/:id is guarded by
 // authenticated_as_admin! in lib/api/issues.rb and the API documentation says
@@ -88,6 +88,13 @@ func TestIssueReads_ByIDAndAcrossProjects(t *testing.T) {
 		if !containsID(issueIDsOf(listed.Issues), f.issue.ID) {
 			e.T.Errorf("the issues created by this user and matching %q are %v, want issue %d among them",
 				f.title, issueIDsOf(listed.Issues), f.issue.ID)
+		}
+
+		// The same listing without what this user opened holds nothing.
+		none := harness.Do[issues.ListAllOutput](s, actionIssueListAll,
+			map[string]any{"scope": "created_by_me", "search": f.title, "not_author_id": e.Runtime().UserID})
+		if len(none.Issues) != 0 {
+			e.T.Errorf("the issues matching %q without this user's are %v, want none", f.title, issueIDsOf(none.Issues))
 		}
 	})
 }
