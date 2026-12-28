@@ -517,12 +517,13 @@ func (n gqlReadNode) nulled() int {
 	return n.gqlListedNode.nulled() + n.ExternalIssueLinks.nulled() + n.Dependencies.nulled()
 }
 
-// nulled counts the nodes of a connection GitLab answered null.
+// nulled counts the nodes of a connection GitLab answered null, and one for a
+// list that is null itself. No connection is none: the call did not ask for it.
 func (c *gqlNodes[N]) nulled() int {
 	if c == nil {
 		return 0
 	}
-	return toolutil.NullNodes(c.Nodes)
+	return toolutil.HiddenNodes(c.Nodes)
 }
 
 // convertNodes converts the nodes of a connection, leaving out a null one, and

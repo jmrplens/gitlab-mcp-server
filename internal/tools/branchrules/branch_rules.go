@@ -711,14 +711,28 @@ type branchRuleConverter interface {
 // convertNodes converts the nodes of a connection, leaving out a null one,
 // which would read as a grant or a rule of empty values, and returns how many
 // it left out: without them a rule reads as one that lets nobody push, or that
-// asks for no approval, and GitLab did not say so. It answers nil for a
-// connection GitLab sent as null. An empty connection converts to an empty
-// list, which every list field of the output omits just as it omits nil.
+// asks for no approval, and GitLab did not say so. A list that is null itself
+// counts as one left out. It answers nil for a connection GitLab sent as null.
+// An empty connection converts to an empty list, which every list field of the
+// output omits just as it omits nil.
 func convertNodes[T, R any](connection *gqlNodes[T], convert func(T) R) (items []R, nulled int) {
 	if connection == nil {
 		return nil, 0
 	}
-	return toolutil.NodesAnswered(connection.Nodes, convert)
+	items, _ = toolutil.NodesAnswered(connection.Nodes, convert)
+	return items, toolutil.HiddenNodes(connection.Nodes)
+}
+
+// convertRules converts the approval rules or the status checks of a rule as
+// [convertNodes] does, and reports whether GitLab hid them all, by answering
+// the connection or the list in it as null. The card then says that they are
+// not shown, so the list is not counted among the entries left out as well.
+func convertRules[T, R any](connection *gqlNodes[T], convert func(T) R) (items []R, nulled int, hidden bool) {
+	if connection == nil || connection.Nodes == nil {
+		return nil, 0, true
+	}
+	items, nulled = convertNodes(connection, convert)
+	return items, nulled, false
 }
 
 // nulledEntries counts every entry inside the rule GitLab answered null.
@@ -939,9 +953,8 @@ func (n gqlBranchRuleNodeEELatest) item() BranchRuleItem {
 	if n.BranchProtection != nil {
 		item.BranchProtection = n.BranchProtection.protection()
 	}
-	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlCoverageApprovalRule.approvalRule)
-	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
-	item.approvalRulesHidden, item.statusChecksHidden = n.ApprovalRules == nil, n.ExternalStatusChecks == nil
+	item.ApprovalRules, item.approvalRulesNulled, item.approvalRulesHidden = convertRules(n.ApprovalRules, gqlCoverageApprovalRule.approvalRule)
+	item.ExternalStatusChecks, item.statusChecksNulled, item.statusChecksHidden = convertRules(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
 	return item
 }
 
@@ -952,9 +965,8 @@ func (n gqlBranchRuleNodeEEBase) item() BranchRuleItem {
 	if n.BranchProtection != nil {
 		item.BranchProtection = n.BranchProtection.protection()
 	}
-	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
-	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheckBase.statusCheck)
-	item.approvalRulesHidden, item.statusChecksHidden = n.ApprovalRules == nil, n.ExternalStatusChecks == nil
+	item.ApprovalRules, item.approvalRulesNulled, item.approvalRulesHidden = convertRules(n.ApprovalRules, gqlApprovalRule.approvalRule)
+	item.ExternalStatusChecks, item.statusChecksNulled, item.statusChecksHidden = convertRules(n.ExternalStatusChecks, gqlExternalStatusCheckBase.statusCheck)
 	return item
 }
 
@@ -965,9 +977,8 @@ func (n gqlBranchRuleNode) item() BranchRuleItem {
 	if n.BranchProtection != nil {
 		item.BranchProtection = n.BranchProtection.protection()
 	}
-	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
-	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
-	item.approvalRulesHidden, item.statusChecksHidden = n.ApprovalRules == nil, n.ExternalStatusChecks == nil
+	item.ApprovalRules, item.approvalRulesNulled, item.approvalRulesHidden = convertRules(n.ApprovalRules, gqlApprovalRule.approvalRule)
+	item.ExternalStatusChecks, item.statusChecksNulled, item.statusChecksHidden = convertRules(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
 	return item
 }
 
@@ -1095,6 +1106,11 @@ func doGraphQLList[N branchRuleConverter](ctx context.Context, client *gitlabcli
 		return ListOutput{}, fmt.Errorf("list_branch_rules: project %q not found", projectPath)
 	}
 
+	// A list GitLab answered null, read as a page, would say that the project
+	// protects nothing.
+	if resp.Data.Project.BranchRules.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList("list_branch_rules", "the project's branch rules", resp.Errors)
+	}
 	items, nulled := toolutil.NodesAnswered(resp.Data.Project.BranchRules.Nodes, N.item)
 	partial, err := toolutil.GraphQLPartialPage("list_branch_rules", resp.Errors, len(items), nulled)
 	if err != nil {

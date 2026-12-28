@@ -334,7 +334,12 @@ func TestList_ConnectionNulledByGitLab_IsAnErrorNotAnEmptyPage(t *testing.T) {
 		{
 			name: "without an error",
 			body: `{"data":{"group":{"customEmoji":null}}}`,
-			want: []string{"list_custom_emoji", "customEmoji", "null"},
+			want: []string{"list_custom_emoji", "custom emoji", "null"},
+		},
+		{
+			name: "its list null",
+			body: `{"data":{"group":{"customEmoji":{"nodes":null,"pageInfo":{"hasNextPage":false}}}}}`,
+			want: []string{"list_custom_emoji", "unknown rather than none"},
 		},
 	}
 	for _, tc := range cases {

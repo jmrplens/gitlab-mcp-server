@@ -372,11 +372,14 @@ func TestFormatGetMarkdown_OptionalFields_RenderAfterTheirKind(t *testing.T) {
 // collections, is left out rather than published as an empty record: an
 // override of no severity by nobody, or a dependency with no name. A
 // collection with nothing else in it is left out whole, and the card counts
-// what was left out, so a missing collection is not read as an empty one.
+// what was left out, so a missing collection is not read as an empty one. A
+// list GitLab answered null is counted as one, and says nothing of whether the
+// vulnerability has issues.
 func TestInclude_NullEntriesOfACollection_AreLeftOutAndCounted(t *testing.T) {
 	const (
-		around  = `{"id": "gid://gitlab/Vulnerability/42", "title": "t", `
-		nothing = `{"nodes": [null, null]}`
+		around   = `{"id": "gid://gitlab/Vulnerability/42", "title": "t", `
+		nothing  = `{"nodes": [null, null]}`
+		nullList = `{"nodes": null}`
 	)
 	collections := []struct {
 		field, entry string
@@ -393,7 +396,7 @@ func TestInclude_NullEntriesOfACollection_AreLeftOutAndCounted(t *testing.T) {
 	}
 	for _, collection := range collections {
 		t.Run(collection.field, func(t *testing.T) {
-			for answer, want := range map[string]int{`{"nodes": [null, ` + collection.entry + `, null]}`: 1, nothing: 0} {
+			for answer, want := range map[string]int{`{"nodes": [null, ` + collection.entry + `, null]}`: 1, nothing: 0, nullList: 0} {
 				scope := getScope(around + `"` + collection.field + `": ` + answer + `}`)
 				out, _, err := runScope(t, scope, scope.with("include", names(getOptionalFields)))
 				if err != nil {
@@ -403,11 +406,15 @@ func TestInclude_NullEntriesOfACollection_AreLeftOutAndCounted(t *testing.T) {
 				if got := collection.published(vulnerability); got != want {
 					t.Errorf("%s publishes %d entries, want %d", answer, got, want)
 				}
-				if collection.field == "issueLinks" && !vulnerability.HasIssues {
-					t.Errorf("has_issues = false for %s, whose null entries are issues all the same", answer)
+				counted, linked := 2, collection.field == "issueLinks"
+				if answer == nullList {
+					counted, linked = 1, false
+				}
+				if vulnerability.HasIssues != linked {
+					t.Errorf("has_issues = %t for %s, want %t: a null entry is an issue all the same and a null list is not", vulnerability.HasIssues, answer, linked)
 				}
 				card := FormatGetMarkdown(out.(GetOutput))
-				if account := "GitLab answered 2 of the issue links and the included collections' entries null with no error"; !strings.Contains(card, account) {
+				if account := fmt.Sprintf("GitLab answered %d of the issue links and the included collections' entries null with no error", counted); !strings.Contains(card, account) {
 					t.Errorf("the card of %s does not say %q:\n%s", answer, account, card)
 				}
 			}

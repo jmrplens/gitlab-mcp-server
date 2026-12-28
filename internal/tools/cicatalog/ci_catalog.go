@@ -521,20 +521,21 @@ func (r ResourceDetail) nullEntries() string {
 // nodeToResourceDetail converts a catalog resource the get document read into
 // a [ResourceDetail]: its versions, the latest version's components, and the
 // latest version's README from the alias that reads it. A version GitLab
-// answered as null is left out and counted, as is a component of one it read.
+// answered as null is left out and counted, as is a component of one it read,
+// and a list of either that is null itself counts as one.
 func nodeToResourceDetail(n gqlResourceNode) ResourceDetail {
 	var versions []VersionItem
 	var newest *gqlVersion
 	nulled := 0
 	if n.Versions != nil {
-		nulled = toolutil.NullNodes(n.Versions.Nodes)
+		nulled = toolutil.HiddenNodes(n.Versions.Nodes)
 		for _, v := range n.Versions.Nodes {
 			if v == nil {
 				continue
 			}
 			versions = append(versions, versionToItem(*v))
 			if v.Components != nil {
-				nulled += toolutil.NullNodes(v.Components.Nodes)
+				nulled += toolutil.HiddenNodes(v.Components.Nodes)
 			}
 		}
 		newest = firstNode(n.Versions.Nodes)
@@ -696,6 +697,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 }
 
+// listOperation is how an error of the listing names it.
+const listOperation = "list_catalog_resources"
+
 // listWith sends one listing document with the variables the input sets.
 func listWith(ctx context.Context, client *gitlabclient.Client, document string, input ListInput) (ListOutput, error) {
 	vars, err := input.listVariables(document)
@@ -715,16 +719,20 @@ func listWith(ctx context.Context, client *gitlabclient.Client, document string,
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint("list_catalog_resources", err,
+		return ListOutput{}, toolutil.WrapErrWithHint(listOperation, err,
 			"the listing requires GitLab 18.1+, min_access_level 18.8+, group_ids 19.0+ and exclude_verification_level 19.7+; scope must be one of {ALL, NAMESPACES}; sort one of {NAME_ASC, NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, STAR_COUNT_ASC, STAR_COUNT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC}")
 	}
 
 	// GitLab answers a rejected document with HTTP 200 and a top-level errors
 	// array, which client-go does not turn into an error. This connection has
-	// no container to come back missing, so the empty page is the only sign
+	// no container to come back missing, so the null list is the only sign
 	// anything went wrong, and the errors are what the caller needs instead.
+	// They are too beside a page with nothing on it.
+	if resp.Data.CiCatalogResources.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList(listOperation, "the catalog's resources", resp.Errors)
+	}
 	if len(resp.Data.CiCatalogResources.Nodes) == 0 {
-		if graphQLErr := toolutil.GraphQLTopLevelError("list_catalog_resources", resp.Errors); graphQLErr != nil {
+		if graphQLErr := toolutil.GraphQLTopLevelError(listOperation, resp.Errors); graphQLErr != nil {
 			return ListOutput{}, graphQLErr
 		}
 	}

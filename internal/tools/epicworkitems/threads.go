@@ -93,7 +93,8 @@ func ReadInPartHint(object, account string) string {
 // (Noteable::MAX_NOTES_LIMIT).
 //
 // A thread that cannot be read to its end is an error under op, never a
-// shorter thread.
+// shorter thread. A page whose notes GitLab answered null leaves one null among
+// the thread's notes, which the caller counts as it does any other.
 func CompleteThreads[N any](op string, threads []ThreadNotes[N], reread func(notesAfter string) (ThreadsPage[N], error)) error {
 	after := ""
 	for {
@@ -121,7 +122,7 @@ func CompleteThreads[N any](op string, threads []ThreadNotes[N], reread func(not
 			if page == nil {
 				return answered.missing(op, thread.ID)
 			}
-			thread.Notes.Nodes = append(thread.Notes.Nodes, page.Nodes...)
+			thread.Notes.Nodes = append(toolutil.PageNodes(thread.Notes.Nodes), toolutil.PageNodes(page.Nodes)...)
 			thread.Notes.PageInfo = page.PageInfo
 		}
 	}

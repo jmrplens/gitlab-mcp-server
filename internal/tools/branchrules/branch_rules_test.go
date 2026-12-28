@@ -589,6 +589,18 @@ func TestList_NullEntriesInsideRules_AreCountedOnTheCard(t *testing.T) {
 			},
 		},
 		{
+			name: "every list",
+			rules: `{"name":"main","isProtected":true,
+				"branchProtection":{"pushAccessLevels":{"nodes":null},"mergeAccessLevels":{"nodes":null},"unprotectAccessLevels":{"nodes":null}},
+				"approvalRules":{"nodes":[{"name":"QA","approvalsRequired":1,"eligibleApprovers":{"nodes":null}}]},
+				"externalStatusChecks":{"nodes":null}}`,
+			want: []string{
+				"answered 4 of the grants",
+				"| main | ❌ | ✅ | 0 | 1 unresolved | 1 unresolved | ❌ | ❌ | 1 (QA) | Not shown |",
+				"- **Unresolved grants**: 1 push, 1 merge, 1 unprotect\n",
+			},
+		},
+		{
 			name:  "one inside a rule beside a null rule",
 			rules: `null,{"name":"main","externalStatusChecks":{"nodes":[null]}}`,
 			want: []string{
@@ -629,17 +641,27 @@ func TestList_NullEntriesInsideRules_AreCountedOnTheCard(t *testing.T) {
 }
 
 // TestList_OnlyNullRules_IsAnErrorNotAnEmptyPage verifies that a page whose
-// every rule GitLab answered null is reported, since read as an empty page it
-// says the project protects nothing.
+// every rule, or whose list of rules, GitLab answered null is reported, since
+// read as an empty page it says the project protects nothing.
 func TestList_OnlyNullRules_IsAnErrorNotAnEmptyPage(t *testing.T) {
-	client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
-		"branchRules": func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondJSON(w, http.StatusOK, `{"data":{"project":{"branchRules":{"nodes":[null]}}}}`)
-		},
-	}))
-	out, err := List(t.Context(), client, ListInput{ProjectPath: "my-group/my-project"})
-	if err == nil || !strings.Contains(err.Error(), "list_branch_rules: GitLab answered 1") {
-		t.Errorf("List() = %+v, %v, want an error naming the null rule", out, err)
+	const reason = `,"errors":[{"message":"Internal server error"}]`
+	for _, tt := range []struct{ name, rules, errs, want string }{
+		{"every rule", `{"nodes":[null]}`, "", "list_branch_rules: GitLab answered 1"},
+		{"the list", `{"nodes":null}`, "", "unknown rather than none"},
+		{"the list, with GitLab's reason", `{"nodes":null}`, reason, "list_branch_rules GraphQL errors: Internal server error"},
+		{"the connection", `null`, "", "unknown rather than none"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+				"branchRules": func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusOK, `{"data":{"project":{"branchRules":`+tt.rules+`}}`+tt.errs+`}`)
+				},
+			}))
+			out, err := List(t.Context(), client, ListInput{ProjectPath: "my-group/my-project"})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("List() = %+v, %v, want an error saying %q", out, err, tt.want)
+			}
+		})
 	}
 }
 
@@ -1360,6 +1382,7 @@ func TestList_ListsGitLabHides_AreNotRenderedAsNone(t *testing.T) {
 	}
 	tests := []struct{ name, rules, checks, cells, hint string }{
 		{"both", `null`, `null`, "| Not shown | Not shown |", bothHidden},
+		{"both, their lists null", `{"nodes":null}`, `{"nodes":null}`, "| Not shown | Not shown |", bothHidden},
 		{"the approval rules", `null`, `{"nodes":[]}`, "| Not shown | None |", rulesHidden},
 		{"the status checks", `{"nodes":[]}`, `null`, "| None | Not shown |", checksHidden},
 		{"neither", `{"nodes":[]}`, `{"nodes":[]}`, "| None | None |", ""},

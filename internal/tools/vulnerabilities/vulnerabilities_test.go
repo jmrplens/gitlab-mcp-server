@@ -638,6 +638,16 @@ func TestList_ConnectionNulledByGitLab_IsAnErrorNotAnEmptyPage(t *testing.T) {
 			body: `{"data":{"project":{"vulnerabilities":null}}}`,
 			want: []string{"list_vulnerabilities", "vulnerabilities", "null"},
 		},
+		{
+			name: "its list null, with an error",
+			body: `{"data":{"project":{"vulnerabilities":{"nodes":null,"pageInfo":{"hasNextPage":false}}}},"errors":[{"message":"Timeout on VulnerabilityConnection.nodes"}]}`,
+			want: []string{"list_vulnerabilities", "Timeout on VulnerabilityConnection.nodes"},
+		},
+		{
+			name: "its list null, without an error",
+			body: `{"data":{"project":{"vulnerabilities":{"nodes":null,"pageInfo":{"hasNextPage":false}}}}}`,
+			want: []string{"list_vulnerabilities", "vulnerabilities as null", "unknown rather than none"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

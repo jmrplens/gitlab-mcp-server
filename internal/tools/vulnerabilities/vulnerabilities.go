@@ -417,8 +417,10 @@ func nodeToItem(n gqlVulnerabilityNode) BaseItem {
 		HasMR:                   n.MergeRequest != nil,
 		IssueLinks:              n.IssueLinks.Output(),
 	}
-	// A link GitLab answered null is one it may not show, and still a link.
-	item.HasIssues = len(item.IssueLinks) > 0 || n.IssueLinks.Nulled() > 0
+	// A link GitLab answered null is one it may not show, and still a link. A
+	// list that is null itself names none, and is told apart from an empty one
+	// by the account of what GitLab left out.
+	item.HasIssues = n.IssueLinks != nil && len(n.IssueLinks.Nodes) > 0
 	if n.PrimaryIdentifier != nil {
 		item.PrimaryID = identifierToItem(n.PrimaryIdentifier)
 	}
@@ -610,12 +612,13 @@ func listPage(op, subject string, connection *gqlVulnerabilitiesConnection, resp
 	// The connection is nullable, and GitLab nulls it when its resolver raised
 	// or timed out, with the reason in errors[] under its path. Read as a
 	// value it decoded as an empty page, which reported a failed query, or a
-	// filter GitLab refused, as nothing to triage (issue 1298).
-	if connection == nil {
+	// filter GitLab refused, as nothing to triage (issue 1298). A connection
+	// whose list is null says as little.
+	if connection == nil || connection.Nodes == nil {
 		if graphQLErr := filterRefusal(op, responseErrors); graphQLErr != nil {
 			return ListOutput{}, graphQLErr
 		}
-		return ListOutput{}, fmt.Errorf("%s: GitLab answered %s as null with no error, so they are unknown rather than none", op, subject)
+		return ListOutput{}, toolutil.GraphQLNullList(op, subject, nil)
 	}
 
 	// GitLab nulls a node or a field it could not resolve where it sits and

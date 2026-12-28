@@ -2245,6 +2245,61 @@ func TestLongThread_TheRestCannotBeRead_IsAnError(t *testing.T) {
 	}
 }
 
+// nullThreads is an answer whose list of threads is null, with the page and
+// the errors member of [notesAnswer].
+const nullThreads = "a null list"
+
+// TestReads_NullList_IsUnknownRatherThanEmpty verifies that a list of threads
+// GitLab answered null is not read as an epic with no notes, nor a list of
+// notes as a thread with none, by either read, and that an epic with no notes
+// widget still answers a page with nothing on it.
+func TestReads_NullList_IsUnknownRatherThanEmpty(t *testing.T) {
+	const nullNotes = `{"id":"gid://gitlab/Discussion/e5","notes":{"pageInfo":{"hasNextPage":false},"nodes":null}}`
+	list := func(t *testing.T, answers ...notesAnswer) (ListOutput, error) {
+		t.Helper()
+		return List(t.Context(), notesInTurn(t, answers...), ListInput{FullPath: testFullPath, IID: 1})
+	}
+	for errs, want := range map[string]string{"": "unknown rather than none", nullReason: "Internal server error"} {
+		t.Run("list, the threads, saying "+want, func(t *testing.T) {
+			out, err := list(t, notesAnswer{nodes: nullThreads, errs: errs})
+			if err == nil || !strings.HasPrefix(err.Error(), "epicNoteList") || !strings.Contains(err.Error(), want) {
+				t.Errorf("List() = %+v, %v, want an error saying %q", out, err, want)
+			}
+		})
+	}
+	t.Run("list, the notes of a thread", func(t *testing.T) {
+		out, err := list(t, notesAnswer{nodes: wholeThread + "," + nullNotes})
+		if err != nil || len(out.Notes) != 1 {
+			t.Fatalf("List() = %+v, %v, want the note of the other thread", out, err)
+		}
+		if card := FormatListMarkdown(out); !strings.Contains(card, "answered 1 of the page's items null") {
+			t.Errorf("the card does not count the null list:\n%s", card)
+		}
+	})
+	t.Run("list, no notes widget", func(t *testing.T) {
+		client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondGraphQL(w, http.StatusOK, `{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{}]}}}`)
+		}}))
+		if out, err := List(t.Context(), client, ListInput{FullPath: testFullPath, IID: 1}); err != nil || len(out.Notes) != 0 {
+			t.Errorf("List() = %+v, %v, want an empty page", out, err)
+		}
+	})
+	for name, nodes := range map[string]string{"the threads": nullThreads, "the notes of a thread": nullNotes} {
+		t.Run("get, "+name, func(t *testing.T) {
+			_, err := Get(t.Context(), notesAnswering(t, nodes, ""), GetInput{FullPath: testFullPath, IID: 1, NoteID: 9})
+			if want := "but GitLab answered 1 of the epic's threads and notes null with no error"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Get() error = %v, want one saying %q", err, want)
+			}
+		})
+	}
+	t.Run("get, the threads when read again", func(t *testing.T) {
+		_, err := Get(t.Context(), notesInTurn(t, notesAnswer{nodes: longThread}, notesAnswer{nodes: nullThreads}), GetInput{FullPath: testFullPath, IID: 1, NoteID: 9})
+		if want := "answered 1 of the epic's threads null with no error when asked for the rest"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Get() error = %v, want one saying %q", err, want)
+		}
+	})
+}
+
 // notesAnswering is a client whose epic answers its notes widget with the
 // threads in nodes, and errs, an errors member, beside them.
 func notesAnswering(t *testing.T, nodes, errs string) *gitlabclient.Client {
@@ -2269,8 +2324,12 @@ func notesInTurn(t *testing.T, answers ...notesAnswer) *gitlabclient.Client {
 			read = len(answers)
 		}
 		answer := answers[read-1]
-		testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(`{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{"discussions":{"pageInfo":{"hasNextPage":%t,"endCursor":%q},"nodes":[%s]}}]}}}%s}`,
-			answer.next != "", answer.next, answer.nodes, answer.errs))
+		nodes := "[" + answer.nodes + "]"
+		if answer.nodes == nullThreads {
+			nodes = "null"
+		}
+		testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(`{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{"discussions":{"pageInfo":{"hasNextPage":%t,"endCursor":%q},"nodes":%s}}]}}}%s}`,
+			answer.next != "", answer.next, nodes, answer.errs))
 	}}))
 }
 

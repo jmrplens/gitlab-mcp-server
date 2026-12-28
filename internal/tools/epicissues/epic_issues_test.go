@@ -708,15 +708,9 @@ func TestList_NullChildrenAndLabels_AreLeftOutAndNamed(t *testing.T) {
 		{"a label", unlabeled, "", []string{"answered 1 of the children's labels null"}},
 		{"a child and a label", "null," + unlabeled, "", []string{"1 of the page's items null", "1 of the children's labels null"}},
 	}
-	list := func(t *testing.T, nodes, errs string) (ListOutput, error) {
-		t.Helper()
-		return List(t.Context(), testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetHierarchy": func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondJSON(w, http.StatusOK, `{"data":{"namespace":{"workItem":{"widgets":[{"children":{"pageInfo":{"hasNextPage":false},"nodes":[`+nodes+`]}}]}}}`+errs+`}`)
-		}})), ListInput{FullPath: testFullPath, IID: 1})
-	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out, err := list(t, tt.nodes, tt.errs)
+			out, err := listChildren(t, "["+tt.nodes+"]", tt.errs)
 			if err != nil {
 				t.Fatalf("List() unexpected error: %v", err)
 			}
@@ -732,8 +726,48 @@ func TestList_NullChildrenAndLabels_AreLeftOutAndNamed(t *testing.T) {
 		})
 	}
 	t.Run("nothing else", func(t *testing.T) {
-		if out, err := list(t, "null", ""); err == nil || !strings.Contains(err.Error(), "answered 1 of the page's items null") {
+		if out, err := listChildren(t, "[null]", ""); err == nil || !strings.Contains(err.Error(), "answered 1 of the page's items null") {
 			t.Errorf("List() = %+v, %v, want an error saying the child is unknown", out, err)
+		}
+	})
+}
+
+// listChildren lists the children of an epic whose hierarchy widget answers
+// nodes for its list of them, with errs, an errors member, beside it.
+func listChildren(t *testing.T, nodes, errs string) (ListOutput, error) {
+	t.Helper()
+	return List(t.Context(), testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetHierarchy": func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"data":{"namespace":{"workItem":{"widgets":[{"children":{"pageInfo":{"hasNextPage":false},"nodes":`+nodes+`}}]}}}`+errs+`}`)
+	}})), ListInput{FullPath: testFullPath, IID: 1})
+}
+
+// TestList_NullList_IsUnknownRatherThanEmpty verifies that a list of children
+// GitLab answered null is not read as an epic with none, nor a list of labels
+// as a child with none, and that an epic with no hierarchy widget still answers
+// a page with nothing on it.
+func TestList_NullList_IsUnknownRatherThanEmpty(t *testing.T) {
+	for errs, want := range map[string]string{"": "unknown rather than none", `,"errors":[{"message":"Internal server error"}]`: "Internal server error"} {
+		t.Run("the list of children, saying "+want, func(t *testing.T) {
+			if out, err := listChildren(t, "null", errs); err == nil || !strings.HasPrefix(err.Error(), "epicIssueList") || !strings.Contains(err.Error(), want) {
+				t.Errorf("List() = %+v, %v, want an error saying %q", out, err, want)
+			}
+		})
+	}
+	t.Run("the list of labels", func(t *testing.T) {
+		out, err := listChildren(t, `[{"id":"gid://gitlab/WorkItem/10","iid":"10","widgets":[{"labels":{"nodes":null}}]}]`, "")
+		if err != nil {
+			t.Fatalf("List() unexpected error: %v", err)
+		}
+		if card := FormatListMarkdown(out); !strings.Contains(card, "answered 1 of the children's labels null") {
+			t.Errorf("the card does not count the null list:\n%s", card)
+		}
+	})
+	t.Run("no hierarchy widget", func(t *testing.T) {
+		client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetHierarchy": func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondGraphQL(w, http.StatusOK, `{"namespace":{"workItem":{"widgets":[{}]}}}`)
+		}}))
+		if out, err := List(t.Context(), client, ListInput{FullPath: testFullPath, IID: 1}); err != nil || len(out.Issues) != 0 {
+			t.Errorf("List() = %+v, %v, want an empty page", out, err)
 		}
 	})
 }

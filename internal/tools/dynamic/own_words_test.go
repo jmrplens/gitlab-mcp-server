@@ -45,6 +45,8 @@ func TestSpellsOwnWord_Spellings(t *testing.T) {
 		{name: "a question mark after the plural", raw: "findings?", word: "finding", want: true},
 		{name: "a comma after the possessive", raw: "finding's,", word: "finding", want: true},
 		{name: "a typographic apostrophe", raw: "finding\u2019s", word: "finding", want: true},
+		{name: "possessive of a short word", raw: "kind's", word: "kind", want: true},
+		{name: "possessive of a short word, typographic", raw: "kind\u2019s", word: "kind", want: true},
 		{name: "in quotes", raw: `"finding"`, word: "finding", want: true},
 		{name: "in parentheses", raw: "(soc2)", word: "soc2", want: true},
 		{name: "punctuation alone", raw: "?", word: "s3", want: false},

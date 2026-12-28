@@ -108,11 +108,21 @@ func TestList_NullStates_AreLeftOutAndNamed(t *testing.T) {
 			}
 		})
 	}
+	for errs, want := range map[string]string{"": "unknown rather than none", reason: "Internal server error"} {
+		t.Run("the list null, saying "+want, func(t *testing.T) {
+			client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformStates":{"count":2,"nodes":null}}}`+errs+`}`))
+			out, err := List(t.Context(), client, ListInput{ProjectPath: "group/project"})
+			if err == nil || !strings.HasPrefix(err.Error(), "gitlab_list_terraform_states") || !strings.Contains(err.Error(), want) {
+				t.Errorf("List() = %+v, %v, want an error saying %q", out, err, want)
+			}
+		})
+	}
 }
 
 // TestGet_NullVersions_AreLeftOutAndNamed verifies that a version GitLab
 // answered null is left out of a state and named by its card, whether or not
-// any other is left, and that such a state is not said to have no versions.
+// any other is left, as is a list of versions that is null itself, and that
+// such a state is not said to have no versions.
 func TestGet_NullVersions_AreLeftOutAndNamed(t *testing.T) {
 	const unwritten = `"name":"production","createdAt":"2026-01-02T03:04:05Z","updatedAt":"2026-02-03T04:05:06Z","latestVersion":null`
 	tests := []struct {
@@ -120,15 +130,16 @@ func TestGet_NullVersions_AreLeftOutAndNamed(t *testing.T) {
 		serials            []uint64
 		account            string
 	}{
-		{"one of two", fullStateJSON, `null,` + versionJSON, []uint64{11}, "answered 1 of the state's versions null"},
-		{"every one", fullStateJSON, `null,null`, nil, "answered 2 of the state's versions null"},
-		{"every one, and no latest version", unwritten, `null`, nil, "answered 1 of the state's versions null"},
-		{"none", fullStateJSON, versionJSON, []uint64{11}, ""},
+		{"one of two", fullStateJSON, `[null,` + versionJSON + `]`, []uint64{11}, "answered 1 of the state's versions null"},
+		{"every one", fullStateJSON, `[null,null]`, nil, "answered 2 of the state's versions null"},
+		{"every one, and no latest version", unwritten, `[null]`, nil, "answered 1 of the state's versions null"},
+		{"their list, and no latest version", unwritten, `null`, nil, "answered 1 of the state's versions null"},
+		{"none", fullStateJSON, `[` + versionJSON + `]`, []uint64{11}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformState":{`+tt.state+
-				`,"versions":{"nodes":[`+tt.nodes+`]}}}}}`))
+				`,"versions":{"nodes":`+tt.nodes+`}}}}}`))
 			out, err := Get(t.Context(), client, GetInput{ProjectPath: "group/project", Name: "production"})
 			if err != nil {
 				t.Fatalf(fmtUnexpErr, err)

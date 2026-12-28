@@ -252,15 +252,13 @@ func (n stateNode) item() StateItem {
 }
 
 // item converts a state read on its own, with its page of versions, less any
-// version GitLab answered null, which it counts: a state read without them
-// would otherwise read as one that has no more than are shown.
+// version GitLab answered null, which it counts, as it does a list that is null
+// itself: a state read without them would otherwise read as one that has no
+// more than are shown.
 func (n stateDetailNode) item() StateItem {
 	item := n.stateNode.item()
-	versions, nulled := toolutil.NodesAnswered(n.Versions.Nodes, versionNode.item)
-	if len(versions) > 0 {
-		item.Versions = versions
-	}
-	item.versionsNulled = nulled
+	item.Versions = toolutil.NestedNodes(n.Versions.Nodes, versionNode.item)
+	item.versionsNulled = toolutil.HiddenNodes(n.Versions.Nodes)
 	item.VersionsPagination = new(toolutil.ForwardPageInfoToOutput(n.Versions.PageInfo))
 	return item
 }
@@ -318,7 +316,7 @@ func listPage[N stateConverter](ctx context.Context, client *gitlabclient.Client
 // included, since that is what client-go's list reported it as. A request that
 // failed over HTTP says neither, so it carries no hint. Errors beside a project
 // it did answer are about a state or a field it could not resolve, which costs
-// the page that alone.
+// the page that alone, unless it is the list of states that is null.
 func listOutput[N stateConverter](resp listStatesResponse[N]) (ListOutput, error) {
 	project := resp.Data.Project
 	if project == nil {
@@ -326,6 +324,9 @@ func listOutput[N stateConverter](resp listStatesResponse[N]) (ListOutput, error
 			return ListOutput{}, refusal
 		}
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(listOperation, gl.ErrNotFound, http.StatusNotFound, listNotFoundHint)
+	}
+	if project.TerraformStates.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList(listOperation, "the project's Terraform states", resp.Errors)
 	}
 	items, nulled := toolutil.NodesAnswered(project.TerraformStates.Nodes, N.item)
 	partial, err := toolutil.GraphQLPartialPage(listOperation, resp.Errors, len(items), nulled)

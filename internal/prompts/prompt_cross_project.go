@@ -411,11 +411,8 @@ func listIssuesAssignedToByGraphQL(ctx context.Context, client *gitlabclient.Cli
 	if err != nil {
 		return nil, "", err
 	}
-	if answer.Data.Issues == nil {
-		if graphQLErr := toolutil.GraphQLTopLevelError(myIssuesOperation, answer.Errors); graphQLErr != nil {
-			return nil, "", graphQLErr
-		}
-		return nil, "", fmt.Errorf("%s: GitLab answered the issue list null with no error", myIssuesOperation)
+	if answer.Data.Issues == nil || answer.Data.Issues.Nodes == nil {
+		return nil, "", toolutil.GraphQLNullList(myIssuesOperation, "the user's issues", answer.Errors)
 	}
 	issues, nulled := toolutil.NodesAnswered(answer.Data.Issues.Nodes, assignedIssueNode.issue)
 	partial, err = toolutil.GraphQLPartialPage(myIssuesOperation, answer.Errors, len(issues), nulled)

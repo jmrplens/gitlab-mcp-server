@@ -152,6 +152,8 @@ func TestList_NullEntries_AreLeftOutAndNamed(t *testing.T) {
 		{"nulls alone without a reason", nodes("null,null"), "", "answered 2 of the page's items null"},
 		{"no connection with a reason", "null", reason, "Internal server error"},
 		{"no connection without a reason", "null", "", "unknown rather than none"},
+		{"no list with a reason", `{"nodes":null}`, reason, "Internal server error"},
+		{"no list without a reason", `{"nodes":null}`, "", "unknown rather than none"},
 	}
 	for _, tt := range refused {
 		t.Run(tt.name, func(t *testing.T) {
@@ -273,4 +275,15 @@ func TestReads_RefusedDocument_ReportGitLabsReason(t *testing.T) {
 			t.Errorf("Get() error = %v, want the not-found hint", err)
 		}
 	})
+	for name, savedViews := range map[string]string{"no connection": `null`, "no list": `{"nodes":null}`} {
+		t.Run(name+" is not a view that does not exist", func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{"data":{"namespace":{"savedViews":`+savedViews+`}}}`)
+			}))
+			_, err := Get(t.Context(), client, GetInput{NamespacePath: "my-group", SavedViewID: 7})
+			if err == nil || !strings.HasPrefix(err.Error(), operationGet) || !strings.Contains(err.Error(), "unknown rather than none") || strings.Contains(err.Error(), "saved_view_id") {
+				t.Errorf("Get() error = %v, want one saying the view is unknown", err)
+			}
+		})
+	}
 }

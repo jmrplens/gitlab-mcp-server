@@ -463,7 +463,8 @@ func (p *gqlSecurityProject) report() *gqlSecurityReportSummary {
 }
 
 // nulled counts the scans and the scanned resources GitLab answered null,
-// which the summary of each scan type leaves out.
+// which the summary of each scan type leaves out, and one for each list of
+// them that is null itself.
 func (s *gqlSecurityReportSummary) nulled() int {
 	return toolutil.SumNodes([]*gqlScannerSummary{
 		s.Sast, s.Dast, s.DependencyScanning, s.ContainerScanning,
@@ -471,10 +472,10 @@ func (s *gqlSecurityReportSummary) nulled() int {
 	}, func(scanner gqlScannerSummary) int {
 		nulled := 0
 		if scanner.Scans != nil {
-			nulled += toolutil.NullNodes(scanner.Scans.Nodes)
+			nulled += toolutil.HiddenNodes(scanner.Scans.Nodes)
 		}
 		if scanner.ScannedResources != nil {
-			nulled += toolutil.NullNodes(scanner.ScannedResources.Nodes)
+			nulled += toolutil.HiddenNodes(scanner.ScannedResources.Nodes)
 		}
 		return nulled
 	})

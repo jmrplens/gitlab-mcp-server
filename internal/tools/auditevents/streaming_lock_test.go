@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
@@ -185,21 +186,28 @@ func TestStreamUpdate_ReadsAgainOnlyForTheSettings(t *testing.T) {
 }
 
 // TestStreamUpdate_SecondReadFails_WritesNothing refuses the read that comes
-// right before the write and expects the update to end there.
+// right before the write and expects the update to end there, and to leave the
+// destination to the next update instead of holding it.
 func TestStreamUpdate_SecondReadFails_WritesNothing(t *testing.T) {
 	for _, s := range streamScopes {
 		t.Run(s.name, func(t *testing.T) {
 			var fake streamFake
 			client := fake.client(t, s, func(n int) string {
-				if n == 0 {
-					return data(s.page(s.node(5, nil), ""))
+				if n == 1 {
+					return refused("timed out")
 				}
-				return refused("timed out")
+				return data(s.page(s.node(5, nil), ""))
 			}, payload(s.update, s.node(5, nil)))
-			_, err := s.doUpdate(t.Context(), client, StreamUpdateFields{DestinationID: "5", Headers: []StreamHeaderUpdateInput{{Name: "X-New", Value: new("v")}}})
+			fields := StreamUpdateFields{DestinationID: "5", Headers: []StreamHeaderUpdateInput{{Name: "X-New", Value: new("v")}}}
+			_, err := s.doUpdate(t.Context(), client, fields)
 			assertMentions(t, err, "timed out")
 			if len(fake.write) != 0 {
 				t.Errorf("GitLab was sent %v, want nothing", fake.write)
+			}
+			next, end := context.WithTimeout(t.Context(), 10*time.Second)
+			defer end()
+			if _, err = s.doUpdate(next, client, fields); err != nil || len(fake.write) != 1 {
+				t.Errorf("the next update error = %v after %d writes, want none and 1", err, len(fake.write))
 			}
 		})
 	}

@@ -15,7 +15,7 @@ import (
 // notesPage is one page of a thread's notes: the notes, and the cursor to the
 // next page when one follows.
 func notesPage(next string, notes ...int) *NoteConnection[int] {
-	page := &NoteConnection[int]{PageInfo: toolutil.GraphQLRawForwardPageInfo{HasNextPage: next != "", EndCursor: next}}
+	page := &NoteConnection[int]{PageInfo: toolutil.GraphQLRawForwardPageInfo{HasNextPage: next != "", EndCursor: next}, Nodes: make([]*int, 0, len(notes))}
 	for _, note := range notes {
 		page.Nodes = append(page.Nodes, new(note))
 	}
@@ -62,6 +62,41 @@ func TestCompleteThreads_FollowsEveryThreadToItsLastNote(t *testing.T) {
 			}
 			if thread.Notes.PageInfo.HasNextPage {
 				t.Error("the thread still says more notes follow")
+			}
+		})
+	}
+}
+
+// TestCompleteThreads_NullListOfNotes_StaysCounted verifies that a page of
+// notes GitLab answered null leaves one null among the notes of the thread it
+// is joined to, since the thread would otherwise read as whole.
+func TestCompleteThreads_NullListOfNotes_StaysCounted(t *testing.T) {
+	nullPage := func(next string) *NoteConnection[int] {
+		page := notesPage(next)
+		page.Nodes = nil
+		return page
+	}
+	for _, tt := range []struct {
+		name        string
+		first, rest *NoteConnection[int]
+		want        []int
+		nulled      int
+	}{
+		{"the first page", nullPage("2"), notesPage("", 2), []int{2}, 1},
+		{"the next page", notesPage("2", 1), nullPage(""), []int{1}, 1},
+		{"neither", notesPage("2", 1), notesPage(""), []int{1}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			thread := ThreadNotes[int]{ID: "abc", Notes: tt.first}
+			err := CompleteThreads("op", []ThreadNotes[int]{thread}, func(string) (ThreadsPage[int], error) {
+				return ThreadsPage[int]{Threads: []ThreadNotes[int]{{ID: "abc", Notes: tt.rest}}}, nil
+			})
+			if err != nil {
+				t.Fatalf("CompleteThreads() error = %v", err)
+			}
+			held, nulled := toolutil.NodesAnswered(thread.Notes.Nodes, func(note int) int { return note })
+			if !reflect.DeepEqual(held, tt.want) || nulled != tt.nulled {
+				t.Errorf("the thread holds %v and %d null, want %v and %d", held, nulled, tt.want, tt.nulled)
 			}
 		})
 	}

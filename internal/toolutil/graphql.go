@@ -761,10 +761,28 @@ func NullNodes[N any](nodes []*N) int {
 // an empty list, so a null list says that what it holds is unknown, and it is
 // not read as a connection that holds nothing.
 func HiddenNodes[N any](nodes []*N) int {
+	return NullNodes(PageNodes(nodes))
+}
+
+// PageNodes is the nodes of a page a caller joins to others, with one null node
+// in place of a list that is null itself: joined as it is, such a list would
+// leave no trace of what it did not say. See [HiddenNodes].
+func PageNodes[N any](nodes []*N) []*N {
 	if nodes == nil {
-		return 1
+		return []*N{nil}
 	}
-	return NullNodes(nodes)
+	return nodes
+}
+
+// GraphQLNullList is the error of a list GitLab answered null, where a page of
+// it was asked for: what it holds is unknown, and read as an empty page it
+// would say that there is none. It is GitLab's own reason when errors[] carry
+// one. what names what the list holds, in the plural.
+func GraphQLNullList(operation, what string, responseErrors []GraphQLError) error {
+	if refused := GraphQLTopLevelError(operation, responseErrors); refused != nil {
+		return refused
+	}
+	return fmt.Errorf("%s: GitLab answered %s as null with no error, so they are unknown rather than none", operation, what)
 }
 
 // SumNodes adds up what count answers for each node of a connection GitLab
@@ -783,7 +801,9 @@ func SumNodes[N any](nodes []*N, count func(N) int) int {
 // each node GitLab answered null, and returns how many it left out for
 // [GraphQLPartialPage] to account for (issue 1298). A connection decodes its
 // nodes as pointers for this: decoded as values, a null node read as an item
-// of zero values. No node at all is an empty page, never a nil one.
+// of zero values. No node at all is an empty page, never a nil one, and a null
+// list converts to one too: the caller tells it apart, with [GraphQLNullList]
+// for a page and [HiddenNodes] for a list nested in an object.
 func NodesAnswered[N, I any](nodes []*N, convert func(N) I) (items []I, nulled int) {
 	items = make([]I, 0, len(nodes))
 	for _, node := range nodes {
@@ -800,7 +820,7 @@ func NodesAnswered[N, I any](nodes []*N, convert func(N) I) (items []I, nulled i
 // out each one GitLab answered null, as [NodesAnswered] does for a page. It
 // answers nil when nothing is left, so the field is left out of the object
 // rather than published as an empty list. It says nothing of what it left
-// out: the caller counts it with [NullNodes] and names it with
+// out: the caller counts it with [HiddenNodes] and names it with
 // [GraphQLNestedNulls] or [GraphQLNullEntries], since a list shorter than
 // GitLab's, or missing, is otherwise read as the whole of it.
 func NestedNodes[N, I any](nodes []*N, convert func(N) I) []I {

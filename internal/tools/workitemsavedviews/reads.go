@@ -213,10 +213,14 @@ func readSavedViews[V any](ctx context.Context, client *gitlabclient.Client, ope
 	return resp.Data.Namespace.SavedViews, resp.Errors, nil
 }
 
+// namespaceViews is what either read calls the list it asked for.
+const namespaceViews = "the namespace's saved views"
+
 // getView reads one view with its filters. Errors beside a view GitLab did
 // answer are about a field it could not resolve, which costs the view that
 // field alone: the card says so, since a view without its filters would
-// otherwise read as one that has none.
+// otherwise read as one that has none. A list answered null does not say that
+// the view does not exist, as an empty one does.
 func getView(ctx context.Context, client *gitlabclient.Client, namespacePath string, id int64) (GetOutput, error) {
 	match, said, err := readSavedViews[gqlSavedViewMatch](ctx, client, operationGet, queryGetSavedView, notFoundHint, map[string]any{
 		"fullPath": namespacePath,
@@ -225,8 +229,11 @@ func getView(ctx context.Context, client *gitlabclient.Client, namespacePath str
 	if err != nil {
 		return GetOutput{}, err
 	}
+	if match == nil || match.Nodes == nil {
+		return GetOutput{}, toolutil.GraphQLNullList(operationGet, namespaceViews, said)
+	}
 	refused := toolutil.GraphQLTopLevelError(operationGet, said)
-	if match == nil || len(match.Nodes) == 0 || match.Nodes[0] == nil {
+	if len(match.Nodes) == 0 || match.Nodes[0] == nil {
 		if refused != nil {
 			return GetOutput{}, refused
 		}
@@ -240,8 +247,8 @@ func getView(ctx context.Context, client *gitlabclient.Client, namespacePath str
 }
 
 // listViews reads one page of a namespace's views, less any GitLab answered
-// null, which the card names. A connection answered null is an error: read as a
-// page, it would say the namespace has no views.
+// null, which the card names. A connection answered null, or the list in it, is
+// an error: read as a page, it would say the namespace has no views.
 func listViews(ctx context.Context, client *gitlabclient.Client, namespacePath string, input ListInput) (ListOutput, error) {
 	vars, err := input.listVariables(queryListSavedViews)
 	if err != nil {
@@ -252,11 +259,8 @@ func listViews(ctx context.Context, client *gitlabclient.Client, namespacePath s
 	if err != nil {
 		return ListOutput{}, err
 	}
-	if page == nil {
-		if refused := toolutil.GraphQLTopLevelError(operationList, said); refused != nil {
-			return ListOutput{}, refused
-		}
-		return ListOutput{}, fmt.Errorf("%s: GitLab answered the namespace's savedViews as null with no error, so its views are unknown rather than none", operationList)
+	if page == nil || page.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList(operationList, namespaceViews, said)
 	}
 	views, nulled := toolutil.NodesAnswered(page.Nodes, gqlSavedView.item)
 	partial, err := toolutil.GraphQLPartialPage(operationList, said, len(views), nulled)

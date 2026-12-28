@@ -298,14 +298,15 @@ type gqlListWorkItem struct {
 }
 
 // children is the page of children the hierarchy widget answered with, and an
-// empty last page when the work item has no such widget.
+// empty last page when the work item has no such widget. A page whose list is
+// null is one GitLab did not read, not an empty one.
 func (w *gqlListWorkItem) children() gqlChildrenConnection {
 	for _, widget := range w.Widgets {
 		if widget.Children != nil {
 			return *widget.Children
 		}
 	}
-	return gqlChildrenConnection{}
+	return gqlChildrenConnection{Nodes: []*gqlChildNode{}}
 }
 
 // gqlNamespaceWorkItem wraps a work item inside a namespace.
@@ -425,12 +426,12 @@ func nodeToChildOutput(n gqlChildNode) ChildOutput {
 }
 
 // nulledLabels counts the child's labels GitLab answered null, which its
-// output leaves out.
+// output leaves out, and one for a list of them that is null itself.
 func (n gqlChildNode) nulledLabels() int {
 	nulled := 0
 	for _, w := range n.Widgets {
 		if w.Labels != nil {
-			nulled += toolutil.NullNodes(w.Labels.Nodes)
+			nulled += toolutil.HiddenNodes(w.Labels.Nodes)
 		}
 	}
 	return nulled
@@ -599,6 +600,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 
 	page := resp.Data.Namespace.WorkItem.children()
+	if page.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList("epicIssueList", "the epic's children", resp.Errors)
+	}
 	children, nulled := toolutil.NodesAnswered(page.Nodes, nodeToChildOutput)
 	partial, err := toolutil.GraphQLPartialPage("epicIssueList", resp.Errors, len(children), nulled)
 	if err != nil {

@@ -225,14 +225,15 @@ type gqlDiscWorkItem struct {
 }
 
 // discussions is the page of threads the notes widget answered with, and an
-// empty last page when the work item has no such widget.
+// empty last page when the work item has no such widget. A page whose list is
+// null is one GitLab did not read, not an empty one.
 func (w *gqlDiscWorkItem) discussions() gqlDiscussionsConnection {
 	for _, widget := range w.Widgets {
 		if widget.Discussions != nil {
 			return *widget.Discussions
 		}
 	}
-	return gqlDiscussionsConnection{}
+	return gqlDiscussionsConnection{Nodes: []*gqlDiscussionNode{}}
 }
 
 // gqlNamespaceDiscWorkItem wraps a work item inside a namespace for discussion queries.
@@ -290,7 +291,7 @@ func completeThreads(ctx context.Context, client *gitlabclient.Client, query str
 			return epicworkitems.ThreadsPage[gqlNoteNode]{}, err
 		}
 		nodes := workItem.discussions().Nodes
-		return epicworkitems.ThreadsPage[gqlNoteNode]{Threads: threadNotes(nodes), Nulled: toolutil.NullNodes(nodes), Errors: read.said[saidBefore:]}, nil
+		return epicworkitems.ThreadsPage[gqlNoteNode]{Threads: threadNotes(nodes), Nulled: toolutil.HiddenNodes(nodes), Errors: read.said[saidBefore:]}, nil
 	})
 }
 
@@ -308,9 +309,9 @@ func threadNotes(threads []*gqlDiscussionNode) []epicworkitems.ThreadNotes[gqlNo
 }
 
 // nulledNotes counts the thread's notes GitLab answered null, which its output
-// leaves out.
+// leaves out, and one for a list of them that is null itself.
 func (n gqlDiscussionNode) nulledNotes() int {
-	return toolutil.NullNodes(n.Notes.Nodes)
+	return toolutil.HiddenNodes(n.Notes.Nodes)
 }
 
 // extractDiscussionHex extracts the hex ID from a Discussion GID.
@@ -614,6 +615,9 @@ func listWith(ctx context.Context, client *gitlabclient.Client, query string, in
 		return ListOutput{}, err
 	}
 	page := workItem.discussions()
+	if page.Nodes == nil {
+		return ListOutput{}, toolutil.GraphQLNullList(read.op, "the epic's threads", read.said)
+	}
 	if restErr := completeThreads(ctx, client, query, vars, read, page.Nodes); restErr != nil {
 		return ListOutput{}, restErr
 	}
@@ -667,7 +671,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 			}
 			return read.output(thread[0]), nil
 		}
-		nulled += toolutil.NullNodes(page.Nodes)
+		nulled += toolutil.HiddenNodes(page.Nodes)
 		if !page.PageInfo.HasNextPage {
 			missing := fmt.Errorf("epicDiscussionGet: discussion %q not found on epic &%d in group %q", input.DiscussionID, input.IID, input.FullPath)
 			return Output{}, epicworkitems.NotRead(read.op, read.said, missing, "the epic's threads", nulled)
