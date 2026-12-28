@@ -139,6 +139,10 @@ func GetUserList(ctx context.Context, client *gitlabclient.Client, input GetInpu
 		string(input.ProjectID), input.IID, gl.WithContext(ctx),
 	)
 	if err != nil {
+		if toolutil.IsPermissionRefusal(err) {
+			return Output{}, toolutil.WrapErrWithHint("ff_user_list_get", err,
+				"reading a feature flag user list requires the Developer role or higher"+hintMinimumRole+"; feature flags must also be turned on for the project")
+		}
 		return Output{}, toolutil.WrapErrWithStatusHint("ff_user_list_get", err, http.StatusNotFound,
 			"verify user_list_iid with feature_flags.ff_user_list_list. User lists are scoped per project")
 	}

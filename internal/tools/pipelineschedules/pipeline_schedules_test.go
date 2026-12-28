@@ -1048,6 +1048,10 @@ func TestScheduleHandlers_EachStatus_CarriesItsOwnHint(t *testing.T) {
 			_, err := List(ctx, c, ListInput{ProjectID: "1"})
 			return err
 		}},
+		{"list/403", http.StatusForbidden, "listing pipeline schedules requires the Reporter role or higher, unless the project's pipelines are public", func(c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{ProjectID: "1"})
+			return err
+		}},
 		{"list/500 carries no suggestion", http.StatusInternalServerError, "", func(c *gitlabclient.Client) error {
 			_, err := List(ctx, c, ListInput{ProjectID: "1"})
 			return err

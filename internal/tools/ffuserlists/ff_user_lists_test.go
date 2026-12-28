@@ -340,6 +340,10 @@ func TestUserListHandlers_Refusals_NameNoTier(t *testing.T) {
 			_, err := ListUserLists(t.Context(), client, ListInput{ProjectID: "1"})
 			return err
 		}},
+		{name: "get refused", status: http.StatusForbidden, want: developer + "; feature flags must also be turned on for the project", call: func(client *gitlabclient.Client) error {
+			_, err := GetUserList(t.Context(), client, GetInput{ProjectID: "1", IID: 10})
+			return err
+		}},
 		{name: "get", status: http.StatusNotFound, want: "User lists are scoped per project", call: func(client *gitlabclient.Client) error {
 			_, err := GetUserList(t.Context(), client, GetInput{ProjectID: "1", IID: 10})
 			return err

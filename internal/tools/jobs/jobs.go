@@ -25,6 +25,16 @@ import (
 // hintVerifyJobID is the 404 hint shared by job tools.
 const hintVerifyJobID = "verify job_id with job.list"
 
+// hintReadJobsRole says who may list the jobs of a project. GitLab refuses the
+// others with a 403, and answers a project they cannot see with a 404.
+const hintReadJobsRole = "listing jobs requires the Reporter role or higher, unless the project's pipelines are public"
+
+// hintProtectedRef ends the role of a refused job write: GitLab takes every
+// one of them away on a protected ref from whoever may not run a pipeline
+// there and has no access to the job's protected environment
+// (app/policies/ci/build_policy.rb).
+const hintProtectedRef = "on a protected branch or tag this also takes the right to run pipelines there, or access to the job's protected environment"
+
 // maxTraceBytes limits the trace log returned by [Trace] so a single
 // response cannot exceed roughly 100 KB: a longer log keeps its end.
 const maxTraceBytes = 100 << 10
@@ -183,8 +193,11 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	path := fmt.Sprintf("projects/%s/pipelines/%d/jobs", gl.PathEscape(string(input.ProjectID)), input.PipelineID)
 	jobs, resp, err := rawListJobs(client, path, opts, gl.WithContext(ctx))
 	if err != nil {
+		if toolutil.IsPermissionRefusal(err) {
+			return ListOutput{}, toolutil.WrapErrWithHint("jobList", err, hintReadJobsRole)
+		}
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("jobList", err, http.StatusNotFound,
-			"verify pipeline_id with pipeline.list and that you have Reporter+ role on the project")
+			"verify pipeline_id with pipeline.list; "+hintReadJobsRole)
 	}
 
 	return rawJobsOutput(jobs, resp), nil
@@ -483,7 +496,7 @@ func Cancel(ctx context.Context, client *gitlabclient.Client, input CancelInput)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("jobCancel", err,
-				"canceling jobs requires the Developer role or higher, unless the project restricts who can cancel; force needs the Maintainer role")
+				"canceling jobs requires the Developer role or higher, unless the project restricts who can cancel; force needs the Maintainer role; "+hintProtectedRef)
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("jobCancel", err, http.StatusNotFound,
 			hintVerifyJobID)
@@ -531,7 +544,7 @@ func Retry(ctx context.Context, client *gitlabclient.Client, input RetryInput) (
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("jobRetry", err,
-				"retrying jobs requires the Developer role or higher; a job can be retried once, after it succeeded, failed or started canceling, and not if it is archived or its deployment was rejected")
+				"retrying jobs requires the Developer role or higher; a job can be retried once, after it succeeded, failed or started canceling, and not if it is archived or its deployment was rejected; "+hintProtectedRef)
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("jobRetry", err, http.StatusNotFound,
 			hintVerifyJobID)
@@ -651,8 +664,11 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 	path := fmt.Sprintf("projects/%s/jobs", gl.PathEscape(string(input.ProjectID)))
 	jbs, resp, err := rawListJobs(client, path, opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
+		if toolutil.IsPermissionRefusal(err) {
+			return ListOutput{}, toolutil.WrapErrWithHint("jobListProject", err, hintReadJobsRole)
+		}
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("jobListProject", err, http.StatusNotFound,
-			"verify the project exists with project.get and that you have Reporter+ role")
+			"verify the project exists with project.get; "+hintReadJobsRole)
 	}
 	return rawJobsOutput(jbs, resp), nil
 }
@@ -1156,7 +1172,7 @@ func KeepArtifacts(ctx context.Context, client *gitlabclient.Client, input Actio
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("jobKeepArtifacts", err,
-				"keeping artifacts requires the Developer role or higher; this clears the artifact's expire_at so they are retained indefinitely")
+				"keeping artifacts requires the Developer role or higher; "+hintProtectedRef+"; this clears the artifact's expire_at so they are retained indefinitely")
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("jobKeepArtifacts", err, http.StatusNotFound,
 			"verify job_id; the job must have artifacts that have not yet been expired/erased")

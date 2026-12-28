@@ -157,6 +157,10 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	schedules, resp, err := client.GL().PipelineSchedules.ListPipelineSchedules(string(input.ProjectID), opts, gitlab.WithContext(ctx))
 	if err != nil {
+		if toolutil.IsPermissionRefusal(err) {
+			return ListOutput{}, toolutil.WrapErrWithHint("list pipeline schedules", err,
+				"listing pipeline schedules requires the Reporter role or higher, unless the project's pipelines are public")
+		}
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("list pipeline schedules", err, http.StatusNotFound,
 			"verify the project exists with project.get; its schedules need the Reporter role or higher unless its pipelines are public")
 	}

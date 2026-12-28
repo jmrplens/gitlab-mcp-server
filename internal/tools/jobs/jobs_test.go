@@ -2751,7 +2751,7 @@ func TestJobCancel_APIError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":msgServerError}`)
 	}))
 	_, err := Cancel(context.Background(), client, CancelInput{ProjectID: "42", JobID: 100})
-	assertContains(t, err, "canceling jobs requires the Developer role or higher, unless the project restricts who can cancel; force needs the Maintainer role")
+	assertContains(t, err, "canceling jobs requires the Developer role or higher, unless the project restricts who can cancel; force needs the Maintainer role; on a protected branch or tag this also takes the right to run pipelines there")
 }
 
 // TestJobCancel_NotFoundAPIError verifies JobCancel when GitLab returns not found.
@@ -2857,7 +2857,7 @@ func TestJobRetry_APIError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":msgServerError}`)
 	}))
 	_, err := Retry(context.Background(), client, RetryInput{ProjectID: "42", JobID: 100})
-	assertContains(t, err, "retrying jobs requires the Developer role or higher; a job can be retried once, after it succeeded, failed or started canceling, and not if it is archived or its deployment was rejected")
+	assertContains(t, err, "retrying jobs requires the Developer role or higher; a job can be retried once, after it succeeded, failed or started canceling, and not if it is archived or its deployment was rejected; on a protected branch or tag this also takes the right to run pipelines there")
 }
 
 // TestJobRetry_NotFoundAPIError verifies JobRetry when GitLab returns not found.
@@ -3321,7 +3321,37 @@ func TestKeepArtifacts_APIError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":msgServerError}`)
 	}))
 	_, err := KeepArtifacts(context.Background(), client, ActionInput{ProjectID: "42", JobID: 100})
-	assertContains(t, err, "keeping artifacts requires the Developer role or higher")
+	assertContains(t, err, "keeping artifacts requires the Developer role or higher; on a protected branch or tag this also takes the right to run pipelines there")
+}
+
+// TestJobLists_Refused_NameTheRole verifies that the two lists of jobs say who
+// may read them when GitLab refuses the caller, which it does with a 403, and
+// not only when it does not find what they name.
+func TestJobLists_Refused_NameTheRole(t *testing.T) {
+	lists := map[string]func(*gitlabclient.Client) error{
+		"of a pipeline": func(client *gitlabclient.Client) error {
+			_, err := List(t.Context(), client, ListInput{ProjectID: "42", PipelineID: 7})
+			return err
+		},
+		"of a project": func(client *gitlabclient.Client) error {
+			_, err := ListProject(t.Context(), client, ListProjectInput{ProjectID: "42"})
+			return err
+		},
+	}
+	for name, list := range lists {
+		for _, status := range []int{http.StatusForbidden, http.StatusNotFound} {
+			t.Run(name+"/"+http.StatusText(status), func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, status, `{"message":"refused"}`)
+				}))
+				err := list(client)
+				assertContains(t, err, "listing jobs requires the Reporter role or higher, unless the project's pipelines are public")
+				if names := err != nil && strings.Contains(err.Error(), "verify "); names != (status == http.StatusNotFound) {
+					t.Errorf("error = %v, want it to ask to verify the ID on a 404 alone", err)
+				}
+			})
+		}
+	}
 }
 
 // TestKeepArtifacts_NotFoundAPIError verifies KeepArtifacts when GitLab returns not found.
