@@ -98,6 +98,31 @@ func TestActionSpecs_DiscoveryMetadata(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_GroupAndProjectUsages_SayWhoReadsWhichEvents holds the four
+// group and project usages to GitLab's policy, which answers three roles with
+// every event and a Developer with the ones they authored, rather than
+// refusing everybody below Owner or Maintainer.
+func TestActionSpecs_GroupAndProjectUsages_SayWhoReadsWhichEvents(t *testing.T) {
+	const want = "The Security Manager, Maintainer and Owner roles read every event, the Developer role only its own. Requires Premium/Ultimate."
+	client := testutil.NewTestClient(t, http.NotFoundHandler())
+	usages := make(map[string]string)
+	for _, spec := range ActionSpecs(client) {
+		usages[spec.IndividualTool.Name] = spec.Usage
+	}
+	for _, tool := range []string{
+		"gitlab_list_group_audit_events",
+		"gitlab_get_group_audit_event",
+		"gitlab_list_project_audit_events",
+		"gitlab_get_project_audit_event",
+	} {
+		t.Run(tool, func(t *testing.T) {
+			if usage := usages[tool]; !strings.HasSuffix(usage, want) {
+				t.Errorf("Usage = %q, want it to end with %q", usage, want)
+			}
+		})
+	}
+}
+
 // assertSpecDecorated holds one spec to the metadata its decoration case is
 // there to add, and says for each field what a model loses without it.
 func assertSpecDecorated(t *testing.T, spec toolutil.ActionSpec) {

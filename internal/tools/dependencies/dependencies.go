@@ -234,6 +234,7 @@ type namespaceExportArgs struct {
 	body          exportRequest
 	notFoundHint  string
 	exportTypes   string
+	readerRoles   string
 }
 
 // createNamespaceExport validates the scope, sends the export and words the
@@ -254,7 +255,7 @@ func createNamespaceExport(ctx context.Context, client *gitlabclient.Client, arg
 	}
 	if toolutil.IsPermissionRefusal(err) {
 		return ExportOutput{}, toolutil.WrapErrWithHint(args.operation, err,
-			"exporting a dependency list needs the read_dependency permission (Developer role or higher) and an Ultimate license")
+			"exporting a dependency list needs the read_dependency permission ("+args.readerRoles+") and an Ultimate license")
 	}
 	return ExportOutput{}, toolutil.WrapErrWithStatusHint(args.operation, err, http.StatusBadRequest,
 		"export_type takes "+args.exportTypes+"; "+pollExportHint)
@@ -272,6 +273,7 @@ func CreateProjectExport(ctx context.Context, client *gitlabclient.Client, input
 		},
 		notFoundHint: "verify project_id with project.list; dependency list exports need an Ultimate license",
 		exportTypes:  "dependency_list, csv or cyclonedx_1_6_json, which needs GitLab 17.11",
+		readerRoles:  "the Reporter role or higher",
 	})
 }
 
@@ -289,6 +291,7 @@ func CreateGroupExport(ctx context.Context, client *gitlabclient.Client, input C
 		body:          exportRequest{ExportType: input.ExportType, SendEmail: input.SendEmail},
 		notFoundHint:  "verify group_id with group.list; dependency list exports need an Ultimate license",
 		exportTypes:   "json_array or csv",
+		readerRoles:   "the Security Manager or Developer role, or higher",
 	})
 }
 
@@ -310,7 +313,7 @@ func ListDeps(ctx context.Context, client *gitlabclient.Client, input ListInput)
 	deps, resp, err := client.GL().Dependencies.ListProjectDependencies(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("dependencyList", err, http.StatusForbidden,
-			"requires Developer role + Ultimate license (dependency scanning is Ultimate-only); verify project_id with project.list; package_manager filter values: bundler, yarn, npm, maven, composer, pip, etc.")
+			"requires the Reporter role or higher and an Ultimate license (dependency scanning is Ultimate-only); verify project_id with project.list; package_manager filter values: bundler, yarn, npm, maven, composer, pip, etc.")
 	}
 	extras, err := toolutil.CapturedDependencies(captured, len(deps))
 	if err != nil {
@@ -346,7 +349,7 @@ func CreateExport(ctx context.Context, client *gitlabclient.Client, input Create
 				"verify pipeline_id with pipeline.latest or pipeline.list; dependency list exports require an existing pipeline with dependency scanning or SBOM data and an Ultimate license")
 		}
 		return ExportOutput{}, toolutil.WrapErrWithStatusHint("dependencyCreateExport", err, http.StatusBadRequest,
-			"requires Developer + Ultimate; export_type defaults to sbom; the pipeline must contain dependency scanning or SBOM data; "+pollExportHint)
+			"requires the Reporter role or higher and an Ultimate license; export_type defaults to sbom; the pipeline must contain dependency scanning or SBOM data; "+pollExportHint)
 	}
 	return toExportOutput("dependencyCreateExport", e, captured)
 }

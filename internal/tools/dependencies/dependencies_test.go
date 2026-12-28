@@ -1129,6 +1129,36 @@ func TestCreateNamespaceExport_SendsTheRouteAndBodyItWasAsked(t *testing.T) {
 	}
 }
 
+// TestProjectDependencyReads_Refusals_NameTheReporterRole holds the refused
+// list and pipeline export to the Reporter role, the lowest one GitLab grants
+// read_dependency to in a project.
+func TestProjectDependencyReads_Refusals_NameTheReporterRole(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		call   func(*gitlabclient.Client) error
+	}{
+		{name: "list", status: http.StatusForbidden, call: func(c *gitlabclient.Client) error {
+			_, err := ListDeps(t.Context(), c, ListInput{ProjectID: "42"})
+			return err
+		}},
+		{name: "pipeline export", status: http.StatusBadRequest, call: func(c *gitlabclient.Client) error {
+			_, err := CreateExport(t.Context(), c, CreateExportInput{PipelineID: 7})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.call(testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			})))
+			if want := "requires the Reporter role or higher and an Ultimate license"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %v, want one saying %q", err, want)
+			}
+		})
+	}
+}
+
 // TestCreateNamespaceExport_Refusals holds each refusal to the words that tell
 // the caller what to change: the missing scope by its parameter before any
 // request, a missing project or group by the action that lists them, a
@@ -1171,11 +1201,18 @@ func TestCreateNamespaceExport_Refusals(t *testing.T) {
 			want: []string{"group_id", "group.list", "Ultimate"},
 		},
 		{
-			name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`,
+			name: "forbidden group", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`,
 			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
 				return CreateGroupExport(ctx, c, CreateGroupExportInput{GroupID: "7"})
 			},
-			want: []string{"read_dependency", "Developer", "Ultimate"},
+			want: []string{"read_dependency", "(the Security Manager or Developer role, or higher)", "Ultimate"},
+		},
+		{
+			name: "forbidden project", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`,
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "42"})
+			},
+			want: []string{"read_dependency", "(the Reporter role or higher)", "Ultimate"},
 		},
 		{
 			name: "project export type refused", status: http.StatusBadRequest, body: `{"error":"export_type does not have a valid value"}`,
