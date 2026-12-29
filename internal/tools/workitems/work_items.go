@@ -206,7 +206,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Read
 		return ReadOutput{}, fmt.Errorf("get_work_item: %w", err)
 	}
 	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx),
-		toolutil.WorkItemDocumentForBuild(client), toolutil.SendWorkItemInclude(included))
+		toolutil.WorkItemDocumentForBuild(client), toolutil.SendWorkItemInclude(client, included))
 	if err != nil {
 		if hint := included.Hint(err); hint != "" {
 			return ReadOutput{}, toolutil.WrapErrWithHint("get_work_item", err, hint)

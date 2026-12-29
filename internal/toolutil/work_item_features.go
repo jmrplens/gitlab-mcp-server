@@ -4,8 +4,9 @@
 // work_item_features.go holds what a work item's features carry that
 // client-go does not read. Each type here is at once what a read selects, what
 // the answer is decoded into and what an action publishes, so none of the
-// three can drift from the others: writeGraphQLSelection writes the selection
-// out of the type.
+// three can drift from the others: graphQLSelection writes the selection out of
+// the type. A tier tag on a field inside a feature says that Community
+// Edition's schema lacks it as well, and keeps it out of the selection there.
 
 package toolutil
 

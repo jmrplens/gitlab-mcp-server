@@ -52,6 +52,23 @@ make check-graphql-documents-live
 make check-graphql-documents-live GRAPHQL_LIVE_URL=http://localhost:8929/api/graphql
 ```
 
+**A Community Edition instance cannot be judged this way.** GitLab answers an
+introspection from `public/-/graphql/introspection_result.json`, a file built once and
+shipped in both images, so a `gitlab-ce` 19.7.0 image answers the Enterprise schema's
+4932 types and refuses a query for most of them. Its own schema has 1821, and only the
+application says so. Hand it to the same command as a file:
+
+```bash
+docker exec <container> gitlab-rails runner 'File.write("/tmp/ce.graphql", GitlabSchema.to_definition)'
+docker cp <container>:/tmp/ce.graphql /tmp/ce.graphql
+go run ./cmd/audit_graphql_documents/ -schema /tmp/ce.graphql
+```
+
+It refuses the documents of every paid action as well, which no Community Edition
+session is served, so what to read is the rest. The documents assembled at run time are
+not in it: `go test -overlay` with that file in place of
+`internal/graphqlschema/gitlab-schema.graphql` has the unit suite judge those too.
+
 Two failure modes are kept apart on purpose, because a job that goes red for a boring
 reason is a job nobody reads, and that is how this whole class of defect survived:
 

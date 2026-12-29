@@ -1362,7 +1362,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Read
 	if err != nil {
 		return ReadOutput{}, fmt.Errorf("epicGet: %w", err)
 	}
-	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx), toolutil.SendWorkItemInclude(included))
+	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx), toolutil.SendWorkItemInclude(client, included))
 	if err != nil {
 		if hint := included.Hint(err); hint != "" {
 			return ReadOutput{}, toolutil.WrapErrWithHint("epicGet", err, hint)

@@ -175,7 +175,7 @@ gitlab-mcp-server/
 │   ├── internal/harness/        # The one route from a test to a server: the binary, the session, the fixtures, the ledger, the waits, the surfaces and the coverage shards. Carries `e2e`, so only the packages below can import it
 │   └── gitlab/                  # The suite that drives the real binary against a real GitLab, one package per runtime
 │       ├── common/              # What any instance serves (208 test files)
-│       ├── ce/                  # What only an unlicensed instance does (10)
+│       ├── ce/                  # What only an unlicensed instance does (11)
 │       ├── eebuild/             # What any Enterprise Edition build has and Community Edition has not (7)
 │       └── ee/                  # Premium and Ultimate (82)
 ├── plan/                        # Untracked working area for plans and audit reports: ignored by git and never committed. `make check-plan-untracked` (a CI step beside the em dash check) fails on a file force-added there
