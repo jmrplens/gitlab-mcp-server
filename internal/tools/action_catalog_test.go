@@ -432,6 +432,67 @@ func TestPruneSchemaProperties_ShapesTheSchemaCanTake(t *testing.T) {
 	})
 }
 
+// sharedPrunedInput is the input two actions take, whose schema they share for
+// being of one type.
+type sharedPrunedInput struct {
+	Name     string `json:"name"`
+	Mirror   bool   `json:"mirror,omitempty"`
+	Template string `json:"template,omitempty"`
+}
+
+// TestPruneSpecFieldsByTier_TwoActionsOfOneInputType_EachLosesItsOwnMembers
+// verifies that two actions which take one input type, and so share its schema
+// for the life of the process, are each served that schema without the members
+// their own route declares, whichever is pruned first: what is derived for one
+// is not handed to the other for being of the same type at the same tier.
+func TestPruneSpecFieldsByTier_TwoActionsOfOneInputType_EachLosesItsOwnMembers(t *testing.T) {
+	route := func(needs map[string]string) toolutil.ActionRoute {
+		return toolutil.RouteAction(nil, func(context.Context, *gitlabclient.Client, sharedPrunedInput) (toolutil.DeleteOutput, error) {
+			return toolutil.DeleteOutput{}, nil
+		}).WithMemberNeeds(needs)
+	}
+	// sequential: the second pruning is the one that meets the first one's.
+	for _, tc := range []struct {
+		name  string
+		needs map[string]string
+		want  []string
+	}{
+		{name: "mirror", needs: map[string]string{"mirror": "premium"}, want: []string{"name", "template"}},
+		{name: "template", needs: map[string]string{"template": "premium"}, want: []string{"mirror", "name"}},
+		{name: "both", needs: map[string]string{"mirror": "premium", "template": toolutil.NeedsEnterpriseBuild}, want: []string{"name"}},
+		{name: "none", want: []string{"mirror", "name", "template"}},
+	} {
+		spec := toolutil.NewActionSpec(tc.name, route(tc.needs), toolutil.ActionSpecOptions{})
+		if !toolutil.SchemaShared(spec.Route.InputSchema) {
+			t.Fatalf("%s: the input schema is not shared, so nothing derived from it is kept", tc.name)
+		}
+		pruned := pruneSpecFieldsByTier(spec, edition.Free, edition.BuildCommunity)
+		if got := slices.Sorted(maps.Keys(asMap(pruned.Route.InputSchema["properties"]))); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: the action is served %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// TestPruneSchemaFieldsByTier_OneSchemaOfAnInputAndAnOutput_StaysStrictForTheInput
+// verifies that a shared schema pruned of the same fields leniently, for an
+// output, is not what the strict pruning of an input is answered with: it would
+// let a caller send what the instance does not serve.
+func TestPruneSchemaFieldsByTier_OneSchemaOfAnInputAndAnOutput_StaysStrictForTheInput(t *testing.T) {
+	schema := toolutil.RouteAction(nil, func(context.Context, *gitlabclient.Client, sharedPrunedInput) (toolutil.DeleteOutput, error) {
+		return toolutil.DeleteOutput{}, nil
+	}).InputSchema
+	above := map[string]string{"name": "premium"}
+
+	lenient := pruneSchemaFieldsByTier(schema, above, true)
+	strict := pruneSchemaFieldsByTier(schema, above, false)
+	if lenient["additionalProperties"] != true {
+		t.Errorf("the lenient form takes additional properties = %v, want true", lenient["additionalProperties"])
+	}
+	if strict["additionalProperties"] == true {
+		t.Error("the strict form takes additional properties, as the lenient one does")
+	}
+}
+
 // TestMergeActionSpecGroupOverrides_HandlesBlankOverrideMetadata verifies MergeActionSpecGroupOverrides handles blank override metadata.
 func TestMergeActionSpecGroupOverrides_HandlesBlankOverrideMetadata(t *testing.T) {
 	base := []ActionSpecGroup{{ToolName: "gitlab_project", Actions: []toolutil.ActionSpec{

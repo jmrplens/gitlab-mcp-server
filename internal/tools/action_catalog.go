@@ -6,7 +6,7 @@ package tools
 import (
 	"fmt"
 	"maps"
-	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -265,11 +265,10 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier, build ed
 	// a dispatcher refuses a call sending one of those params with the tier
 	// it needs instead of decoding it into the input type, where the field
 	// still exists, and sending it (issue 1239).
-	level := schemaLevel(tier, build)
 	spec.Route.TierPruned = toolutil.TierPrunedInput(spec.Route, tier, build)
-	spec.Route.InputSchema = pruneSchemaFieldsByTier(spec.Route.InputSchema, spec.Route.InputType, level, spec.Route.TierPruned, false)
+	spec.Route.InputSchema = pruneSchemaFieldsByTier(spec.Route.InputSchema, spec.Route.TierPruned, false)
 	above := toolutil.FieldsAbove(spec.Route.OutputType, tier, build)
-	spec.Route.OutputSchema = pruneSchemaFieldsByTier(spec.Route.OutputSchema, spec.Route.OutputType, level, above, true)
+	spec.Route.OutputSchema = pruneSchemaFieldsByTier(spec.Route.OutputSchema, above, true)
 	// Tier pruning may have removed properties that carried an input-schema
 	// override (e.g. an ultimate-only parameter on a Free instance). Drop those
 	// now-dangling overrides so catalog assembly does not reject them; the
@@ -297,8 +296,8 @@ func pruneOverrideValues(override toolutil.InputSchemaOverride, pruned map[strin
 // schemaLevel names what a schema is pruned by: the tier, and at Free whether
 // the instance is an Enterprise Edition build. A Community Edition build and
 // one nobody read lose the same fields, so they share one name and the schemas
-// derived and compiled under it. Two catalogs whose schemas differ never share
-// one.
+// compiled under it ([IndividualSchemaCacheKey]). Two catalogs whose schemas
+// differ never share one.
 func schemaLevel(tier edition.Tier, build edition.Build) string {
 	if tier == edition.Free && build == edition.BuildEnterprise {
 		return tier.String() + "+" + build.String()
@@ -306,15 +305,16 @@ func schemaLevel(tier edition.Tier, build edition.Build) string {
 	return tier.String()
 }
 
-// pruneSchemaFieldsByTier removes from schema, the schema of rt, the properties
-// above names, which the instance's tier or build does not serve, each by its
-// path as [toolutil.TierPrunedFields] spells it. The schema is returned
-// unchanged when nothing must be dropped, avoiding an allocation and
-// preserving the cached shared map; otherwise the pruned form is derived from
-// it, once per process for a shared schema (see [toolutil.DeriveSchema]), with
-// the level ([schemaLevel]), the leniency and the type in the transform name
-// since all three decide the result.
-func pruneSchemaFieldsByTier(schema map[string]any, rt reflect.Type, level string, above map[string]string, lenientExtra bool) map[string]any {
+// pruneSchemaFieldsByTier removes from schema the properties above names, which
+// the instance's tier or build does not serve, each by its path as
+// [toolutil.TierPrunedFields] spells it. The schema is returned unchanged when
+// nothing must be dropped, avoiding an allocation and preserving the cached
+// shared map; otherwise the pruned form is derived from it, once per process
+// for a shared schema (see [toolutil.DeriveSchema]), with the dropped paths and
+// the leniency in the transform name since the two decide the result. The tier
+// and the type would not name it: two routes of one type share a schema, and
+// each may declare members of its own ([toolutil.ActionRoute.MemberNeeds]).
+func pruneSchemaFieldsByTier(schema map[string]any, above map[string]string, lenientExtra bool) map[string]any {
 	if schema == nil || len(above) == 0 {
 		return schema
 	}
@@ -322,7 +322,7 @@ func pruneSchemaFieldsByTier(schema map[string]any, rt reflect.Type, level strin
 	for path := range above {
 		drop[path] = true
 	}
-	transform := "prune|tier=" + level + "|lenient=" + strconv.FormatBool(lenientExtra) + "|type=" + toolutil.TypeIdentity(rt)
+	transform := "prune|lenient=" + strconv.FormatBool(lenientExtra) + "|drop=" + fmt.Sprintf("%q", slices.Sorted(maps.Keys(above)))
 	derived := toolutil.DeriveSchema(schema, transform, func() any {
 		return pruneSchemaProperties(schema, drop, lenientExtra)
 	})

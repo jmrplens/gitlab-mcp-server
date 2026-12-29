@@ -7,7 +7,6 @@ import (
 	"context"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -703,21 +702,6 @@ func optionalBoolString(value *bool) string {
 		return "true"
 	}
 	return "false"
-}
-
-// TestTypeIdentity_NamesTypesByPackagePath verifies the transform-name
-// component for a type carries the package path, and that a nil type is
-// named by the empty string rather than a panic.
-func TestTypeIdentity_NamesTypesByPackagePath(t *testing.T) {
-	t.Parallel()
-
-	if got := TypeIdentity(nil); got != "" {
-		t.Errorf("TypeIdentity(nil) = %q, want empty", got)
-	}
-	got := TypeIdentity(reflect.TypeFor[testInput]())
-	if !strings.HasPrefix(got, "github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil.") || !strings.HasSuffix(got, "toolutil.testInput") {
-		t.Errorf("TypeIdentity(testInput) = %q, want the package path and the type", got)
-	}
 }
 
 // TestIndividualInputSchema_SharedRouteDerivesOnce verifies the individual

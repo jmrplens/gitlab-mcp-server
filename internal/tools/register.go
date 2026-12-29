@@ -47,9 +47,10 @@ func RegisterAll(server *mcp.Server, client *gitlabclient.Client, tier edition.T
 // The tier identifies the content because the projection reads the catalog
 // action's route and nothing else: the register options choose which actions
 // are registered and what description each carries, never the shape of a
-// schema, and the tier, with the build at Free, is what
-// [pruneSchemaFieldsByTier] narrows a schema by ([schemaLevel]). build is the
-// one the surface was built for ([edition.Build.Serving]).
+// schema, and the tier, with the build at Free, is what decides the fields
+// [pruneSpecFieldsByTier] takes out of the schema of each action
+// ([schemaLevel]). build is the one the surface was built for
+// ([edition.Build.Serving]).
 // The instance class is deliberately not part of it — a GitLab.com catalog
 // carries actions a self-managed one does not, and the tools both carry project
 // the same schemas — and neither is anything about the credential, since the
