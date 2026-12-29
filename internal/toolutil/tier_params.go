@@ -171,15 +171,20 @@ func givenAtPath(object map[string]any, base, path string, whateverItHolds bool)
 // DropEmptyTierPruned removes from params, the params of a call to route as a
 // client sent them, the members below their root that the served input schema
 // left out, for a higher tier or for the Enterprise Edition build, and that say
-// nothing, which are the ones
-// [TierPrunedParams] lets through, and reports whether there was one. The
-// schema refuses every member it does not hold, whatever its value, and the
-// decoder an empty text or list where the member is of another type, so a
-// caller that runs the call drops them before either reads the params.
+// nothing, which are the ones [TierPrunedParams] lets through, and reports
+// whether there was one. The schema refuses every member it does not hold,
+// whatever its value, and the decoder an empty text or list where the member is
+// of another type, so a caller that runs the call drops them before either
+// reads the params. A member [ActionRoute.MemberNeeds] names is never one of
+// them: its null is a value the handler sends, which the check refuses, and
+// taking it out would answer a call that ran without it.
 func DropEmptyTierPruned(route ActionRoute, params map[string]any) bool {
 	dropped := false
 	for path := range route.TierPruned {
 		root, below, nested := strings.Cut(path, ".")
+		if _, sent := route.MemberNeeds[path]; sent {
+			continue
+		}
 		if nested && dropEmptyBelow(params, strings.TrimSuffix(root, listEntries), below) {
 			dropped = true
 		}

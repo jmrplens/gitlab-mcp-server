@@ -95,6 +95,12 @@ func TestNarrowedCallMiddleware_TierPrunedParam_IsAnsweredWithItsTier(t *testing
 			want:      individualTool(t, "branch.protect") + `: param "allowed_to_push[1].member_role_id" needs GitLab Ultimate, and `,
 			logged:    individualTool(t, "branch.protect"),
 		},
+		{
+			name: "individual, a null that would clear a setting", surface: config.ToolSurfaceIndividual, tool: individualTool(t, "admin.settings_update"),
+			arguments: `{"settings":{"signup_enabled":true,"npm_package_requests_forwarding":null}}`,
+			want:      individualTool(t, "admin.settings_update") + ": " + strings.Replace(sentence, "assignee_id", "settings.npm_package_requests_forwarding", 1),
+			logged:    individualTool(t, "admin.settings_update"),
+		},
 	}
 	reached := &mcp.CallToolResult{}
 	next := func(context.Context, string, mcp.Request) (mcp.Result, error) { return reached, nil }

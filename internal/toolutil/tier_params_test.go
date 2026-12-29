@@ -562,3 +562,19 @@ func TestTierPrunedParams_AMemberOfAFreeFormObject_IsRefusedWhateverItHolds(t *t
 		})
 	}
 }
+
+// TestDropEmptyTierPruned_AMemberOfAFreeFormObject_IsLeftInTheCall verifies that
+// a declared member that holds nothing is not taken out as an empty paid field
+// is: the handler would send its null, so the call is refused over it, and must
+// not run as if the caller had not named it.
+func TestDropEmptyTierPruned_AMemberOfAFreeFormObject_IsLeftInTheCall(t *testing.T) {
+	route := memberNeedsRoute(edition.Free, edition.BuildCommunity)
+	for _, value := range []any{nil, "", []any{}} {
+		t.Run(fmt.Sprintf("%#v", value), func(t *testing.T) {
+			params := map[string]any{"settings": map[string]any{"maintenance_mode": value}}
+			if DropEmptyTierPruned(route, params) || !reflect.DeepEqual(params, map[string]any{"settings": map[string]any{"maintenance_mode": value}}) {
+				t.Errorf("DropEmptyTierPruned() left %v, want the call as it was sent", params)
+			}
+		})
+	}
+}
