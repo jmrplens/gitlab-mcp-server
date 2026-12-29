@@ -992,7 +992,7 @@ go run ./cmd/audit_edition_tier/ -offline
 
 #### Output
 
-A JSON report (schema version 3) with per-action tier classification and doc-vs-binary discrepancies, and per domain the parameter findings: `param_findings` lists each request parameter a page marks for a paid tier that the input schema of a lower tier offers and no declaration answers, with the action, the route, the tier the row names, the lowest tier offering it and the page; `param_findings_answered` lists the ones a declaration answers, with its category and reason; and `param_rows_joined` counts the tier-marked rows compared at all, so a domain with no finding still says whether anything was read. The top level lists `stale_param_declarations`, each declaration that answers nothing with why. The summary carries every total. A domain with an open finding needs work whatever its page tier, so `-gaps-only` keeps it. An answered finding makes no work, so `-gaps-only` drops a domain whose findings are all answered unless its classification needs work of its own: an unmapped, `uniform-ee` or `mixed` domain, or a `green` one with an action gated Enterprise.
+A JSON report (schema version 4) with per-action tier classification and doc-vs-binary discrepancies, and per domain the parameter findings: `param_findings` lists each request parameter a page marks for a paid tier that the input schema of a lower tier offers and no declaration answers, with the action, the route, the tier the row names, the lowest tier offering it and the page; `param_findings_answered` lists the ones a declaration answers, with its category and reason; and `param_rows_joined` counts the tier-marked rows compared at all, so a domain with no finding still says whether anything was read. The top level lists `stale_param_declarations`, each declaration that answers nothing with why. The summary carries every total. A domain with an open finding needs work whatever its page tier, so `-gaps-only` keeps it. An answered finding makes no work, so `-gaps-only` drops a domain whose findings are all answered unless its classification needs work of its own: an unmapped, `uniform-ee` or `mixed` domain, or a `green` one with an action gated Enterprise.
 
 #### How a parameter row is joined
 
@@ -1013,6 +1013,16 @@ Each lead is read against GitLab's source and answered in one of two places ([is
 A declaration answers the findings of its action and parameter whose row names its tier, and is stale when it answers nothing. Half of that rule needs no page and is a gate: `TestDeclaredParamAnswers_TheRealTable_HoldsAgainstTheServedSchemas` fails the unit suite on a declaration with no reason, an unknown category, an action that does not offer the parameter below the row's tier (a tag that prunes it there answers the row instead) or a schema that no longer holds for its category, and the report lists the same problems. The other half, a declaration whose action's pages were all read and that answered no finding, is only reported, since it rests on GitLab's pages, which a gate would have to fetch; an action with a page that could not be read, its owner page or the override page it is graded against beside it, is not judged. A stale declaration answers nothing, so the finding it was written for stays open.
 
 The rows a `not-gated` declaration or a removed parameter answers are a page that disagrees with GitLab's source, and they are documentation fixes to offer GitLab.
+
+#### How a build is told from a license
+
+GitLab mounts part of its API from its Enterprise Edition code and asks for no license there, so an unlicensed Enterprise Edition instance serves what Community Edition does not have, and the action is Free with the `EnterpriseBuildOnly` mark ([The build of the instance](tier-gating.md#the-build-of-the-instance)). The exceptions in `cmd/audit_edition_tier/tier_exceptions.go` are held to that mark, since eleven actions were graded Premium for the reason that Community Edition answers them with 404:
+
+- a paid exception whose reason is the Enterprise Edition code or that 404 names what asks for the license in its `license` field;
+- a Free exception with that reason is of an action the mark says it of;
+- an action with the mark is not graded as paid.
+
+The report lists a disagreement under `build_mark_findings`, and `TestAcceptedTierExceptions_TheCatalog_TakesNoBuildForALicense` fails the unit suite on one. `TestCatalogTypes_BuildTags_AreTheOneTheFilterReads` holds the `build:"ee"` tag the same way over every input and output of the catalog: no other value, and no tier beside it. A route, a parameter or a GraphQL field only the Enterprise Edition code declares that no exception and no tag speaks of is not seen, because `docs/development/gitlab-api-live.json` and the pinned GraphQL schemas are recorded from an Enterprise Edition instance and do not say which file declares one.
 
 #### Make targets
 

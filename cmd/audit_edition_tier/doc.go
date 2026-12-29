@@ -71,6 +71,17 @@
 // stale_param_declarations, since it rests on GitLab's pages, which a gate
 // would have to fetch.
 //
+// A license is not the only thing an action may need: GitLab mounts part of
+// its API from ee/, which every Enterprise Edition build has without a license
+// and Community Edition does not (ADR-0028). The exceptions of
+// tier_exceptions.go are held to the actions' EnterpriseBuildOnly marks: a paid
+// one that rests on the mount has to name what asks for the license, a Free one
+// has to be of a marked action, and a marked action may not be graded as paid.
+// A disagreement is reported under build_mark_findings and fails the unit
+// suite. A route or a parameter only ee/ declares that nothing speaks of is not
+// seen, since docs/development/gitlab-api-live.json does not record the file
+// that declares one.
+//
 // Usage:
 //
 //	go run ./cmd/audit_edition_tier/                 # full report to stdout

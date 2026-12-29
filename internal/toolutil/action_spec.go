@@ -431,6 +431,9 @@ func (spec ActionSpec) Validate() error {
 	if spec.GitLabDotComOnly && spec.SelfManagedOnly {
 		return fmt.Errorf("action spec %q cannot be GitLab.com-only and self-managed-only", spec.Name)
 	}
+	if spec.EnterpriseBuildOnly && spec.GitLabDotComOnly {
+		return fmt.Errorf("action spec %q cannot be Enterprise-build-only and GitLab.com-only: GitLab.com runs that build and no other instance serves the action", spec.Name)
+	}
 	if spec.EnterpriseBuildOnly && edition.TierFromEdition(spec.Edition) > edition.Free {
 		return fmt.Errorf("action spec %q cannot be Enterprise-build-only and need the %s tier, which needs that build already", spec.Name, spec.Edition)
 	}

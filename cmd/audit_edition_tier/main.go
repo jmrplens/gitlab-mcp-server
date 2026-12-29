@@ -28,8 +28,8 @@ import (
 // (param_rows_joined and param_findings, issue 1233), and 3 since it reads
 // the answers to them: param_findings keeps the findings no declaration
 // answers, beside param_findings_answered and stale_param_declarations
-// (issue 1240).
-const schemaVersion = 3
+// (issue 1240), and 4 since build_mark_findings.
+const schemaVersion = 4
 
 // tier is the canonical 3-tier licensing level, mirroring internal/edition.Tier
 // but kept local so the auditor has no dependency on runtime config.
@@ -197,7 +197,10 @@ type report struct {
 	Summary                reportSummary           `json:"summary"`
 	UnmappedDomains        []string                `json:"unmapped_domains,omitempty"`
 	StaleParamDeclarations []staleParamDeclaration `json:"stale_param_declarations,omitempty"`
-	Domains                []domainReport          `json:"domains"`
+	// BuildMarkFindings lists the exceptions that take the build of GitLab an
+	// action needs for a license, or the reverse ([checkBuildMarks]).
+	BuildMarkFindings []buildMarkFinding `json:"build_mark_findings,omitempty"`
+	Domains           []domainReport     `json:"domains"`
 }
 
 type reportSummary struct {
@@ -217,6 +220,8 @@ type reportSummary struct {
 	ParamFindings          int `json:"param_findings"`
 	ParamFindingsAnswered  int `json:"param_findings_answered"`
 	StaleParamDeclarations int `json:"stale_param_declarations"`
+	// BuildMarkFindings counts the exceptions that take a build for a license.
+	BuildMarkFindings int `json:"build_mark_findings"`
 }
 
 // domainReport summarizes one owner domain (one doc area).
@@ -451,6 +456,8 @@ func buildReport(ctx context.Context, res *docResolver) (*report, error) {
 	slices.SortFunc(stale, func(a, b staleParamDeclaration) int { return strings.Compare(a.Declaration, b.Declaration) })
 	rep.StaleParamDeclarations = stale
 	rep.Summary.StaleParamDeclarations = len(stale)
+	rep.BuildMarkFindings = checkBuildMarks(eeCatalog.Actions(), acceptedTierExceptions)
+	rep.Summary.BuildMarkFindings = len(rep.BuildMarkFindings)
 	return rep, nil
 }
 
