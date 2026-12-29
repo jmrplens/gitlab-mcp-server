@@ -1601,8 +1601,8 @@ func CapturedIssues(capture *gitlabclient.ResponseCapture, decoded int) ([]Issue
 // zero or empty, so they stay here to keep an absent key apart from a setting
 // switched off. The merged results, merge train, pull mirror, requirements,
 // security and compliance, secret detection, Duo review, administrator CI/CD,
-// fork and CI/CD catalog flags at the end are modeled by client-go the same
-// way and are here for that reason alone.
+// fork, CI/CD catalog and automatic rebase flags at the end are modeled by
+// client-go the same way and are here for that reason alone.
 //
 // The tiers here are read from the licensed feature each lambda names rather
 // than from the audit's resolved tier, because gen_api_live captures a
@@ -1694,6 +1694,9 @@ type ProjectExtra struct {
 	// the update of one project (lib/api/entities/projects/catalog_setting.rb),
 	// and by no list.
 	CICDCatalogEnabled *bool `json:"cicd_catalog_enabled"`
+	// AutomaticRebaseEnabled is sent on every project from 19.4, and by no
+	// older instance (lib/api/entities/project.rb).
+	AutomaticRebaseEnabled *bool `json:"automatic_rebase_enabled"`
 }
 
 // CapturedProject reads, off the captured answer to a request that renders the

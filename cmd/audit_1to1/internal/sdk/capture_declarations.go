@@ -272,6 +272,8 @@ const (
 	projectForkFlag    = "lib/api/entities/project.rb sends the flag only on a project that is a fork"
 	projectCatalogFlag = "lib/api/entities/projects/catalog_setting.rb sends the flag from GitLab 19.3 where one project is " +
 		"read, created or updated, and no list of projects carries it"
+	projectRebaseFlag = "lib/api/entities/project.rb sends the flag on every full project from GitLab 19.4 and an older " +
+		"instance's answer leaves it out"
 )
 
 // projectGatedReason is why a flag client-go's Project has modeled all along
@@ -381,6 +383,7 @@ var presenceCaptures = []captureDeclaration{
 	projectFlagCapture("ci_display_pipeline_variables", "CIDisplayPipelineVariables", projectGatedReason(projectAdminFlag)),
 	projectFlagCapture("mr_default_target_self", "MergeRequestDefaultTargetSelf", projectGatedReason(projectForkFlag)),
 	projectFlagCapture("cicd_catalog_enabled", "CICDCatalogEnabled", projectGatedReason(projectCatalogFlag)),
+	projectFlagCapture("automatic_rebase_enabled", "AutomaticRebaseEnabled", projectGatedReason(projectRebaseFlag)),
 	groupSHACapture("lock_require_sha_for_merge", "LockRequireSHAForMerge"),
 	groupSHACapture("require_sha_for_merge", "RequireSHAForMerge"),
 }

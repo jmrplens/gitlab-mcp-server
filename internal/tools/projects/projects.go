@@ -314,9 +314,10 @@ type BasicOutput struct {
 // container_expiration_policy).
 //
 // A flag GitLab sends only with a license, an edition, a mirror, a fork, a
-// role or on the routes of one project is a pointer read from the captured
-// response, and left out when GitLab left it out: printed as false it would
-// say the project has the setting and has it switched off.
+// role, from a recent release or on the routes of one project is a pointer
+// read from the captured response, and left out when GitLab left it out:
+// printed as false it would say the project has the setting and has it
+// switched off.
 type Output struct {
 	BasicOutput
 	Archived                                  bool     `json:"archived"`
@@ -324,7 +325,7 @@ type Output struct {
 	OpenIssuesCount                           int64    `json:"open_issues_count,omitempty"`
 	MergeMethod                               string   `json:"merge_method,omitempty"`
 	SquashOption                              string   `json:"squash_option,omitempty"`
-	AutomaticRebaseEnabled                    bool     `json:"automatic_rebase_enabled"`
+	AutomaticRebaseEnabled                    *bool    `json:"automatic_rebase_enabled,omitempty"`
 	OnlyAllowMergeIfPipelineSucceeds          bool     `json:"only_allow_merge_if_pipeline_succeeds"`
 	OnlyAllowMergeIfAllDiscussionsAreResolved bool     `json:"only_allow_merge_if_all_discussions_are_resolved"`
 	RemoveSourceBranchAfterMerge              bool     `json:"remove_source_branch_after_merge"`
@@ -857,7 +858,7 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		OpenIssuesCount:                  p.OpenIssuesCount,
 		MergeMethod:                      string(p.MergeMethod),
 		SquashOption:                     string(p.SquashOption),
-		AutomaticRebaseEnabled:           p.AutomaticRebaseEnabled,
+		AutomaticRebaseEnabled:           extra.AutomaticRebaseEnabled,
 		OnlyAllowMergeIfPipelineSucceeds: p.OnlyAllowMergeIfPipelineSucceeds,
 		OnlyAllowMergeIfAllDiscussionsAreResolved: p.OnlyAllowMergeIfAllDiscussionsAreResolved,
 		RemoveSourceBranchAfterMerge:              p.RemoveSourceBranchAfterMerge,

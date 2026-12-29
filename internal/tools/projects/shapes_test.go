@@ -228,10 +228,11 @@ func TestUserGroupNames_NilElements(t *testing.T) {
 }
 
 // TestProjectGet_GatedFlags_AreLeftOutWhenGitLabDoesNotSendThem holds the
-// flags GitLab sends only with a license, an edition, a mirror, a fork, a role
-// or on the routes of one project to the three answers they have: on and off
-// as GitLab sends them, and nothing when it sends nothing, where client-go
-// decodes a false that reads as a setting the project has switched off.
+// flags GitLab sends only with a license, an edition, a mirror, a fork, a
+// role, from 19.4 or on the routes of one project to the three answers they
+// have: on and off as GitLab sends them, and nothing when it sends nothing,
+// where client-go decodes a false that reads as a setting the project has
+// switched off.
 func TestProjectGet_GatedFlags_AreLeftOutWhenGitLabDoesNotSendThem(t *testing.T) {
 	flags := []string{
 		"merge_pipelines_enabled", "merge_trains_enabled", "merge_trains_skip_train_allowed",
@@ -243,7 +244,7 @@ func TestProjectGet_GatedFlags_AreLeftOutWhenGitLabDoesNotSendThem(t *testing.T)
 		"ci_separated_caches", "ci_allow_fork_pipelines_to_run_in_parent_project", "keep_latest_artifact",
 		"restrict_user_defined_variables", "group_runners_enabled", "auto_devops_enabled",
 		"ci_push_repository_for_job_token_allowed", "protect_merge_request_pipelines", "ci_display_pipeline_variables",
-		"mr_default_target_self", "cicd_catalog_enabled",
+		"mr_default_target_self", "cicd_catalog_enabled", "automatic_rebase_enabled",
 	}
 	published := func(t *testing.T, answer string) map[string]any {
 		t.Helper()

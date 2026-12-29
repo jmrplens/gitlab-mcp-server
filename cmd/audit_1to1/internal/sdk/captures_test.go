@@ -1134,6 +1134,7 @@ var witnessDeclared = map[string]string{
 	"toolutil.ProjectExtra.ci_display_pipeline_variables":                     "kept-for-presence 1",
 	"toolutil.ProjectExtra.mr_default_target_self":                            "kept-for-presence 1",
 	"toolutil.ProjectExtra.cicd_catalog_enabled":                              "kept-for-presence 1",
+	"toolutil.ProjectExtra.automatic_rebase_enabled":                          "kept-for-presence 1",
 	"users.serviceAccountExtra.external":                                      "kept-for-presence 1",
 	"toolutil.GroupDetailExtra.lock_require_sha_for_merge":                    "kept-for-presence 1",
 	"toolutil.GroupDetailExtra.require_sha_for_merge":                         "kept-for-presence 1",
