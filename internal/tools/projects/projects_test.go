@@ -5413,17 +5413,18 @@ func TestGet_WithOptions(t *testing.T) {
 // TestGet_CICDCatalogEnabled_MirrorsPayload verifies that the
 // cicd_catalog_enabled field of the GitLab project payload is mirrored into
 // the tool output, so clients can tell whether a project is published as a
-// CI/CD catalog resource. A payload omitting the field must read as false
-// rather than surfacing an unset value.
+// CI/CD catalog resource. A payload omitting the field, which is what every
+// list and an instance before 19.3 sends, must leave it out rather than read
+// as a project that is not in the catalog.
 func TestGet_CICDCatalogEnabled_MirrorsPayload(t *testing.T) {
 	tests := []struct {
 		name    string
 		payload string
-		want    bool
+		want    *bool
 	}{
-		{"enabled in payload", `{"id":42,"name":"test","cicd_catalog_enabled":true}`, true},
-		{"disabled in payload", `{"id":42,"name":"test","cicd_catalog_enabled":false}`, false},
-		{"absent from payload", `{"id":42,"name":"test"}`, false},
+		{"enabled in payload", `{"id":42,"name":"test","cicd_catalog_enabled":true}`, new(true)},
+		{"disabled in payload", `{"id":42,"name":"test","cicd_catalog_enabled":false}`, new(false)},
+		{"absent from payload", `{"id":42,"name":"test"}`, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -5438,7 +5439,7 @@ func TestGet_CICDCatalogEnabled_MirrorsPayload(t *testing.T) {
 			if err != nil {
 				t.Fatalf(fmtUnexpErr, err)
 			}
-			if out.CICDCatalogEnabled != tt.want {
+			if !reflect.DeepEqual(out.CICDCatalogEnabled, tt.want) {
 				t.Errorf("CICDCatalogEnabled = %v, want %v", out.CICDCatalogEnabled, tt.want)
 			}
 		})
@@ -8508,8 +8509,8 @@ func TestToOutput_NilOptionalFields(t *testing.T) {
 	if out.ForkedFromProject != nil {
 		t.Error("expected nil ForkedFromProject")
 	}
-	if out.ProtectMergeRequestPipelines == nil || *out.ProtectMergeRequestPipelines {
-		t.Error("expected ProtectMergeRequestPipelines to be explicit false")
+	if out.ProtectMergeRequestPipelines != nil {
+		t.Errorf("ProtectMergeRequestPipelines = %v, want it left out when GitLab did not send it", *out.ProtectMergeRequestPipelines)
 	}
 }
 
@@ -8601,18 +8602,17 @@ func TestToOutput_WithAllOptionals(t *testing.T) {
 	now := time.Now()
 	delDate := gl.ISOTime(now)
 	p := &gl.Project{
-		ID:                           42,
-		Name:                         "test",
-		PathWithNamespace:            "ns/test",
-		Namespace:                    &gl.ProjectNamespace{FullPath: "ns"},
-		ForkedFromProject:            &gl.ForkParent{PathWithNamespace: "upstream/test"},
-		MarkedForDeletionOn:          &delDate,
-		ProtectMergeRequestPipelines: true,
-		CreatedAt:                    &now,
-		UpdatedAt:                    &now,
-		LastActivityAt:               &now,
+		ID:                  42,
+		Name:                "test",
+		PathWithNamespace:   "ns/test",
+		Namespace:           &gl.ProjectNamespace{FullPath: "ns"},
+		ForkedFromProject:   &gl.ForkParent{PathWithNamespace: "upstream/test"},
+		MarkedForDeletionOn: &delDate,
+		CreatedAt:           &now,
+		UpdatedAt:           &now,
+		LastActivityAt:      &now,
 	}
-	out := ToOutput(p, toolutil.ProjectExtra{})
+	out := ToOutput(p, toolutil.ProjectExtra{ProtectMergeRequestPipelines: new(true)})
 	if out.Namespace == nil || out.Namespace.FullPath != "ns" {
 		t.Errorf("Namespace = %+v, want FullPath %q", out.Namespace, "ns")
 	}

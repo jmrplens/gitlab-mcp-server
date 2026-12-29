@@ -1600,8 +1600,9 @@ func CapturedIssues(capture *gitlabclient.ResponseCapture, decoded int) ([]Issue
 // each as a plain value, which reads the key an answer leaves out as false,
 // zero or empty, so they stay here to keep an absent key apart from a setting
 // switched off. The merged results, merge train, pull mirror, requirements,
-// security and compliance, secret detection and Duo review flags at the end
-// are modeled by client-go the same way and are here for that reason alone.
+// security and compliance, secret detection, Duo review, administrator CI/CD,
+// fork and CI/CD catalog flags at the end are modeled by client-go the same
+// way and are here for that reason alone.
 //
 // The tiers here are read from the licensed feature each lambda names rather
 // than from the audit's resolved tier, because gen_api_live captures a
@@ -1673,6 +1674,26 @@ type ProjectExtra struct {
 	// AutoDuoCodeReviewEnabled is sent while Duo can review on its own.
 	PreReceiveSecretDetectionEnabled *bool `json:"pre_receive_secret_detection_enabled"`
 	AutoDuoCodeReviewEnabled         *bool `json:"auto_duo_code_review_enabled"`
+	// The CI/CD settings lib/api/entities/project.rb sends only to a caller
+	// holding admin_project on the project.
+	CIForwardDeploymentEnabled               *bool `json:"ci_forward_deployment_enabled"`
+	CIForwardDeploymentRollbackAllowed       *bool `json:"ci_forward_deployment_rollback_allowed"`
+	CIJobTokenScopeEnabled                   *bool `json:"ci_job_token_scope_enabled"`
+	CISeparatedCaches                        *bool `json:"ci_separated_caches"`
+	CIAllowForkPipelinesToRunInParentProject *bool `json:"ci_allow_fork_pipelines_to_run_in_parent_project"`
+	KeepLatestArtifact                       *bool `json:"keep_latest_artifact"`
+	RestrictUserDefinedVariables             *bool `json:"restrict_user_defined_variables"`
+	GroupRunnersEnabled                      *bool `json:"group_runners_enabled"`
+	AutoDevopsEnabled                        *bool `json:"auto_devops_enabled"`
+	CIPushRepositoryForJobTokenAllowed       *bool `json:"ci_push_repository_for_job_token_allowed"`
+	ProtectMergeRequestPipelines             *bool `json:"protect_merge_request_pipelines"`
+	CIDisplayPipelineVariables               *bool `json:"ci_display_pipeline_variables"`
+	// MergeRequestDefaultTargetSelf is sent only on a fork.
+	MergeRequestDefaultTargetSelf *bool `json:"mr_default_target_self"`
+	// CICDCatalogEnabled is sent from 19.3 by the read, the two creates and
+	// the update of one project (lib/api/entities/projects/catalog_setting.rb),
+	// and by no list.
+	CICDCatalogEnabled *bool `json:"cicd_catalog_enabled"`
 }
 
 // CapturedProject reads, off the captured answer to a request that renders the

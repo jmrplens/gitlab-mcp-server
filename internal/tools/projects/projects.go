@@ -313,10 +313,10 @@ type BasicOutput struct {
 // forked_from_project, _links, statistics, shared_with_groups,
 // container_expiration_policy).
 //
-// A flag GitLab sends only with a license, an edition, a mirror or a role is a
-// pointer read from the captured response, and left out when GitLab left it
-// out: printed as false it would say the project has the setting and has it
-// switched off.
+// A flag GitLab sends only with a license, an edition, a mirror, a fork, a
+// role or on the routes of one project is a pointer read from the captured
+// response, and left out when GitLab left it out: printed as false it would
+// say the project has the setting and has it switched off.
 type Output struct {
 	BasicOutput
 	Archived                                  bool     `json:"archived"`
@@ -375,27 +375,27 @@ type Output struct {
 	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty"`
 
 	// CI/CD settings (1:1 SDK parity).
-	CIDisplayPipelineVariables               bool     `json:"ci_display_pipeline_variables"`
+	CIDisplayPipelineVariables               *bool    `json:"ci_display_pipeline_variables,omitempty"`
 	AllowPipelineTriggerApproveDeployment    *bool    `json:"allow_pipeline_trigger_approve_deployment,omitempty" tier:"premium"`
 	PreventMergeWithoutJiraIssue             *bool    `json:"prevent_merge_without_jira_issue,omitempty" tier:"ultimate"`
 	PrintingMergeRequestLinkEnabled          bool     `json:"printing_merge_request_link_enabled"`
-	CICDCatalogEnabled                       bool     `json:"cicd_catalog_enabled"`
+	CICDCatalogEnabled                       *bool    `json:"cicd_catalog_enabled,omitempty"`
 	CIDefaultGitDepth                        int64    `json:"ci_default_git_depth,omitempty"`
 	CIDeletePipelinesInSeconds               int64    `json:"ci_delete_pipelines_in_seconds,omitempty"`
-	CIForwardDeploymentEnabled               bool     `json:"ci_forward_deployment_enabled"`
-	CIForwardDeploymentRollbackAllowed       bool     `json:"ci_forward_deployment_rollback_allowed"`
-	CIPushRepositoryForJobTokenAllowed       bool     `json:"ci_push_repository_for_job_token_allowed"`
+	CIForwardDeploymentEnabled               *bool    `json:"ci_forward_deployment_enabled,omitempty"`
+	CIForwardDeploymentRollbackAllowed       *bool    `json:"ci_forward_deployment_rollback_allowed,omitempty"`
+	CIPushRepositoryForJobTokenAllowed       *bool    `json:"ci_push_repository_for_job_token_allowed,omitempty"`
 	CIIDTokenSubClaimComponents              []string `json:"ci_id_token_sub_claim_components,omitempty"`
-	CISeparatedCaches                        bool     `json:"ci_separated_caches"`
-	CIJobTokenScopeEnabled                   bool     `json:"ci_job_token_scope_enabled"`
-	CIAllowForkPipelinesToRunInParentProject bool     `json:"ci_allow_fork_pipelines_to_run_in_parent_project"`
+	CISeparatedCaches                        *bool    `json:"ci_separated_caches,omitempty"`
+	CIJobTokenScopeEnabled                   *bool    `json:"ci_job_token_scope_enabled,omitempty"`
+	CIAllowForkPipelinesToRunInParentProject *bool    `json:"ci_allow_fork_pipelines_to_run_in_parent_project,omitempty"`
 	CIRestrictPipelineCancellationRole       string   `json:"ci_restrict_pipeline_cancellation_role,omitempty" tier:"premium"`
 	CIPipelineVariablesMinimumOverrideRole   string   `json:"ci_pipeline_variables_minimum_override_role,omitempty"`
 	BuildGitStrategy                         string   `json:"build_git_strategy,omitempty"`
 	AutoCancelPendingPipelines               string   `json:"auto_cancel_pending_pipelines,omitempty"`
 	AutoDevopsDeployStrategy                 string   `json:"auto_devops_deploy_strategy,omitempty"`
-	AutoDevopsEnabled                        bool     `json:"auto_devops_enabled"`
-	KeepLatestArtifact                       bool     `json:"keep_latest_artifact"`
+	AutoDevopsEnabled                        *bool    `json:"auto_devops_enabled,omitempty"`
+	KeepLatestArtifact                       *bool    `json:"keep_latest_artifact,omitempty"`
 	MergeTrainsSkipTrainAllowed              *bool    `json:"merge_trains_skip_train_allowed,omitempty" tier:"premium"`
 	PublicJobs                               bool     `json:"public_jobs"`
 	MaxArtifactsSize                         int64    `json:"max_artifacts_size,omitempty"`
@@ -432,12 +432,12 @@ type Output struct {
 	ExternalAuthorizationClassificationLabel string `json:"external_authorization_classification_label,omitempty" tier:"premium"`
 	RequirementsEnabled                      *bool  `json:"requirements_enabled,omitempty" tier:"ultimate"`
 	EmailsEnabled                            bool   `json:"emails_enabled"`
-	GroupRunnersEnabled                      bool   `json:"group_runners_enabled"`
+	GroupRunnersEnabled                      *bool  `json:"group_runners_enabled,omitempty"`
 	ResourceGroupDefaultProcessMode          string `json:"resource_group_default_process_mode,omitempty"`
 	RunnerTokenExpirationInterval            int64  `json:"runner_token_expiration_interval,omitempty"`
 	RunnersToken                             string `json:"runners_token,omitempty"`
 	CanCreateMergeRequestIn                  bool   `json:"can_create_merge_request_in"`
-	MergeRequestDefaultTargetSelf            bool   `json:"mr_default_target_self"`
+	MergeRequestDefaultTargetSelf            *bool  `json:"mr_default_target_self,omitempty"`
 
 	// Nested objects (1:1 SDK parity, full mirrors).
 	Owner                     *OwnerOutput                     `json:"owner,omitempty"`
@@ -458,7 +458,7 @@ type Output struct {
 	PackagesEnabled              bool   `json:"packages_enabled,omitempty"`
 	ApprovalsBeforeMerge         int64  `json:"approvals_before_merge,omitempty" tier:"premium"`
 	MarkedForDeletionAt          string `json:"marked_for_deletion_at,omitempty"`
-	RestrictUserDefinedVariables bool   `json:"restrict_user_defined_variables"`
+	RestrictUserDefinedVariables *bool  `json:"restrict_user_defined_variables,omitempty"`
 	EmailsDisabled               bool   `json:"emails_disabled"`
 
 	// Fields API::Entities::Project sends that client-go's Project does not
@@ -868,7 +868,7 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		AllowMergeOnSkippedPipeline:               p.AllowMergeOnSkippedPipeline,
 		MergePipelinesEnabled:                     extra.MergePipelinesEnabled,
 		MergeTrainsEnabled:                        extra.MergeTrainsEnabled,
-		ProtectMergeRequestPipelines:              &p.ProtectMergeRequestPipelines,
+		ProtectMergeRequestPipelines:              extra.ProtectMergeRequestPipelines,
 		MergeCommitTemplate:                       p.MergeCommitTemplate,
 		SquashCommitTemplate:                      p.SquashCommitTemplate,
 		MRDefaultTitleTemplate:                    p.MRDefaultTitleTemplate,
@@ -904,27 +904,27 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		ModelExperimentsAccessLevel:      string(p.ModelExperimentsAccessLevel),
 		ModelRegistryAccessLevel:         string(p.ModelRegistryAccessLevel),
 
-		CIDisplayPipelineVariables:               p.CIDisplayPipelineVariables,
+		CIDisplayPipelineVariables:               extra.CIDisplayPipelineVariables,
 		AllowPipelineTriggerApproveDeployment:    extra.AllowPipelineTriggerApproveDeployment,
 		PreventMergeWithoutJiraIssue:             extra.PreventMergeWithoutJiraIssue,
 		PrintingMergeRequestLinkEnabled:          p.PrintingMergeRequestLinkEnabled,
-		CICDCatalogEnabled:                       p.CICDCatalogEnabled,
+		CICDCatalogEnabled:                       extra.CICDCatalogEnabled,
 		CIDefaultGitDepth:                        p.CIDefaultGitDepth,
 		CIDeletePipelinesInSeconds:               p.CIDeletePipelinesInSeconds,
-		CIForwardDeploymentEnabled:               p.CIForwardDeploymentEnabled,
-		CIForwardDeploymentRollbackAllowed:       p.CIForwardDeploymentRollbackAllowed,
-		CIPushRepositoryForJobTokenAllowed:       p.CIPushRepositoryForJobTokenAllowed,
+		CIForwardDeploymentEnabled:               extra.CIForwardDeploymentEnabled,
+		CIForwardDeploymentRollbackAllowed:       extra.CIForwardDeploymentRollbackAllowed,
+		CIPushRepositoryForJobTokenAllowed:       extra.CIPushRepositoryForJobTokenAllowed,
 		CIIDTokenSubClaimComponents:              p.CIIdTokenSubClaimComponents,
-		CISeparatedCaches:                        p.CISeparatedCaches,
-		CIJobTokenScopeEnabled:                   p.CIJobTokenScopeEnabled,
-		CIAllowForkPipelinesToRunInParentProject: p.CIAllowForkPipelinesToRunInParentProject,
+		CISeparatedCaches:                        extra.CISeparatedCaches,
+		CIJobTokenScopeEnabled:                   extra.CIJobTokenScopeEnabled,
+		CIAllowForkPipelinesToRunInParentProject: extra.CIAllowForkPipelinesToRunInParentProject,
 		CIRestrictPipelineCancellationRole:       string(p.CIRestrictPipelineCancellationRole),
 		CIPipelineVariablesMinimumOverrideRole:   p.CIPipelineVariablesMinimumOverrideRole,
 		BuildGitStrategy:                         p.BuildGitStrategy,
 		AutoCancelPendingPipelines:               p.AutoCancelPendingPipelines,
 		AutoDevopsDeployStrategy:                 p.AutoDevopsDeployStrategy,
-		AutoDevopsEnabled:                        p.AutoDevopsEnabled,
-		KeepLatestArtifact:                       p.KeepLatestArtifact,
+		AutoDevopsEnabled:                        extra.AutoDevopsEnabled,
+		KeepLatestArtifact:                       extra.KeepLatestArtifact,
 		MergeTrainsSkipTrainAllowed:              extra.MergeTrainsSkipTrainAllowed,
 		PublicJobs:                               p.PublicJobs,
 		MaxArtifactsSize:                         p.MaxArtifactsSize,
@@ -955,12 +955,12 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		ExternalAuthorizationClassificationLabel: p.ExternalAuthorizationClassificationLabel,
 		RequirementsEnabled:                      extra.RequirementsEnabled,
 		EmailsEnabled:                            p.EmailsEnabled,
-		GroupRunnersEnabled:                      p.GroupRunnersEnabled,
+		GroupRunnersEnabled:                      extra.GroupRunnersEnabled,
 		ResourceGroupDefaultProcessMode:          string(p.ResourceGroupDefaultProcessMode),
 		RunnerTokenExpirationInterval:            p.RunnerTokenExpirationInterval,
 		RunnersToken:                             p.RunnersToken,
 		CanCreateMergeRequestIn:                  p.CanCreateMergeRequestIn,
-		MergeRequestDefaultTargetSelf:            p.MergeRequestDefaultTargetSelf,
+		MergeRequestDefaultTargetSelf:            extra.MergeRequestDefaultTargetSelf,
 
 		Owner:                     ownerOutput(p.Owner),
 		Permissions:               permissionsOutput(p.Permissions),
@@ -976,10 +976,10 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		JobsEnabled:                  accessLevelEnabled(p.BuildsAccessLevel),
 		ContainerRegistryEnabled:     accessLevelEnabled(p.ContainerRegistryAccessLevel),
 		SnippetsEnabled:              accessLevelEnabled(p.SnippetsAccessLevel),
-		PackagesEnabled:              p.PackagesEnabled,              //nolint:staticcheck // SA1019: deprecated in client-go, still sent by GitLab, mirrored for 1:1 fidelity; prefer package_registry_access_level.
-		ApprovalsBeforeMerge:         p.ApprovalsBeforeMerge,         //nolint:staticcheck // SA1019: deprecated in client-go, still sent by GitLab, mirrored for 1:1 fidelity; the replacement is the Merge Request Approvals API, not a field.
-		RestrictUserDefinedVariables: p.RestrictUserDefinedVariables, //nolint:staticcheck // 1:1 SDK parity; deprecated, surfaced additively.
-		EmailsDisabled:               p.EmailsDisabled,               //nolint:staticcheck // 1:1 SDK parity; deprecated, surfaced additively.
+		PackagesEnabled:              p.PackagesEnabled,      //nolint:staticcheck // SA1019: deprecated in client-go, still sent by GitLab, mirrored for 1:1 fidelity; prefer package_registry_access_level.
+		ApprovalsBeforeMerge:         p.ApprovalsBeforeMerge, //nolint:staticcheck // SA1019: deprecated in client-go, still sent by GitLab, mirrored for 1:1 fidelity; the replacement is the Merge Request Approvals API, not a field.
+		RestrictUserDefinedVariables: extra.RestrictUserDefinedVariables,
+		EmailsDisabled:               p.EmailsDisabled, //nolint:staticcheck // 1:1 SDK parity; deprecated, surfaced additively.
 
 		DescriptionHTML:                        extra.DescriptionHTML,
 		RepositoryObjectFormat:                 extra.RepositoryObjectFormat,

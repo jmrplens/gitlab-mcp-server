@@ -228,10 +228,10 @@ func TestUserGroupNames_NilElements(t *testing.T) {
 }
 
 // TestProjectGet_GatedFlags_AreLeftOutWhenGitLabDoesNotSendThem holds the
-// flags GitLab sends only with a license, an edition, a mirror or a role to
-// the three answers they have: on and off as GitLab sends them, and nothing
-// when it sends nothing, where client-go decodes a false that reads as a
-// setting the project has switched off.
+// flags GitLab sends only with a license, an edition, a mirror, a fork, a role
+// or on the routes of one project to the three answers they have: on and off
+// as GitLab sends them, and nothing when it sends nothing, where client-go
+// decodes a false that reads as a setting the project has switched off.
 func TestProjectGet_GatedFlags_AreLeftOutWhenGitLabDoesNotSendThem(t *testing.T) {
 	flags := []string{
 		"merge_pipelines_enabled", "merge_trains_enabled", "merge_trains_skip_train_allowed",
@@ -239,6 +239,11 @@ func TestProjectGet_GatedFlags_AreLeftOutWhenGitLabDoesNotSendThem(t *testing.T)
 		"allow_pipeline_trigger_approve_deployment", "prevent_merge_without_jira_issue",
 		"requirements_enabled", "security_and_compliance_enabled",
 		"pre_receive_secret_detection_enabled", "auto_duo_code_review_enabled",
+		"ci_forward_deployment_enabled", "ci_forward_deployment_rollback_allowed", "ci_job_token_scope_enabled",
+		"ci_separated_caches", "ci_allow_fork_pipelines_to_run_in_parent_project", "keep_latest_artifact",
+		"restrict_user_defined_variables", "group_runners_enabled", "auto_devops_enabled",
+		"ci_push_repository_for_job_token_allowed", "protect_merge_request_pipelines", "ci_display_pipeline_variables",
+		"mr_default_target_self", "cicd_catalog_enabled",
 	}
 	published := func(t *testing.T, answer string) map[string]any {
 		t.Helper()

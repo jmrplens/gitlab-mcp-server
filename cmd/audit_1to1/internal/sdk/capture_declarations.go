@@ -268,6 +268,10 @@ const (
 		"read_secret_push_protection_info on the project"
 	projectDuoReviewFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose merge requests GitLab Duo " +
 		"can review on its own"
+	projectAdminFlag   = "lib/api/entities/project.rb sends the flag only to a caller holding admin_project on the project"
+	projectForkFlag    = "lib/api/entities/project.rb sends the flag only on a project that is a fork"
+	projectCatalogFlag = "lib/api/entities/projects/catalog_setting.rb sends the flag from GitLab 19.3 where one project is " +
+		"read, created or updated, and no list of projects carries it"
 )
 
 // projectGatedReason is why a flag client-go's Project has modeled all along
@@ -363,6 +367,20 @@ var presenceCaptures = []captureDeclaration{
 	projectFlagCapture("security_and_compliance_enabled", "SecurityAndComplianceEnabled", projectGatedReason(projectEditionFlag)),
 	projectFlagCapture("pre_receive_secret_detection_enabled", "PreReceiveSecretDetectionEnabled", projectGatedReason(projectSecretFlag)),
 	projectFlagCapture("auto_duo_code_review_enabled", "AutoDuoCodeReviewEnabled", projectGatedReason(projectDuoReviewFlag)),
+	projectFlagCapture("ci_forward_deployment_enabled", "CIForwardDeploymentEnabled", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("ci_forward_deployment_rollback_allowed", "CIForwardDeploymentRollbackAllowed", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("ci_job_token_scope_enabled", "CIJobTokenScopeEnabled", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("ci_separated_caches", "CISeparatedCaches", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("ci_allow_fork_pipelines_to_run_in_parent_project", "CIAllowForkPipelinesToRunInParentProject", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("keep_latest_artifact", "KeepLatestArtifact", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("restrict_user_defined_variables", "RestrictUserDefinedVariables", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("group_runners_enabled", "GroupRunnersEnabled", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("auto_devops_enabled", "AutoDevopsEnabled", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("ci_push_repository_for_job_token_allowed", "CIPushRepositoryForJobTokenAllowed", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("protect_merge_request_pipelines", "ProtectMergeRequestPipelines", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("ci_display_pipeline_variables", "CIDisplayPipelineVariables", projectGatedReason(projectAdminFlag)),
+	projectFlagCapture("mr_default_target_self", "MergeRequestDefaultTargetSelf", projectGatedReason(projectForkFlag)),
+	projectFlagCapture("cicd_catalog_enabled", "CICDCatalogEnabled", projectGatedReason(projectCatalogFlag)),
 	groupSHACapture("lock_require_sha_for_merge", "LockRequireSHAForMerge"),
 	groupSHACapture("require_sha_for_merge", "RequireSHAForMerge"),
 }
