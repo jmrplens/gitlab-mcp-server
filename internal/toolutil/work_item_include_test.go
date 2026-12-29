@@ -100,6 +100,21 @@ func TestWorkItemInclude_EachFeature_SelectsWhatItsTypeDecodes(t *testing.T) {
 	}
 }
 
+// TestWorkItemIncludeNeeds_AreThePaidFeatures names the features a license pays
+// for by the path of each in the include input, so that one a new release adds
+// is looked at against what Community Edition's schema has.
+func TestWorkItemIncludeNeeds_AreThePaidFeatures(t *testing.T) {
+	want := map[string]string{
+		"include[]=agent_plan": "premium", "include[]=ai_session": "premium", "include[]=custom_fields": "premium",
+		"include[]=decision_log": "premium", "include[]=escalation_policy": "premium",
+		"include[]=progress": "ultimate", "include[]=requirement_legacy": "ultimate", "include[]=test_reports": "ultimate",
+		"include[]=verification_status": "ultimate", "include[]=vulnerabilities": "ultimate",
+	}
+	if got := WorkItemIncludeNeeds(); !reflect.DeepEqual(got, want) {
+		t.Errorf("WorkItemIncludeNeeds() = %v, want %v", got, want)
+	}
+}
+
 // selectedField follows path, names as the answer spells them, down a
 // selection, and is nil when the selection does not hold it.
 func selectedField(set ast.SelectionSet, path ...string) *ast.Field {

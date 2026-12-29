@@ -56,6 +56,23 @@ func WorkItemIncludeOverride(offered []string) InputSchemaOverride {
 	return SchemaItemsOverride(workItemIncludeParam, map[string]any{"enum": values})
 }
 
+// WorkItemIncludeNeeds returns what each feature a license pays for needs, by
+// its path in the include input, for [ActionRoute.WithMemberNeeds]. The tier is
+// the one [WorkItemFeatures] tags it with. Those are also the features
+// Community Edition's schema lacks, among the ones a read can name: it refuses
+// the whole read over one, and an Enterprise Edition instance without the
+// license answers null for it
+// (ee/app/graphql/ee/types/work_items/widget_interface.rb at v19.7.0-ee).
+func WorkItemIncludeNeeds() map[string]string {
+	needs := map[string]string{}
+	for field := range reflect.TypeFor[WorkItemFeatures]().Fields() {
+		if tier := field.Tag.Get("tier"); tier != "" {
+			needs[ListValuePath(workItemIncludeParam, jsonName(field))] = tier
+		}
+	}
+	return needs
+}
+
 // IncludeWorkItemFeatures prepares a read that names features, refusing one
 // the action does not offer. The context it returns is the one the read is
 // sent under. A call that names none gets its own context back, and its read

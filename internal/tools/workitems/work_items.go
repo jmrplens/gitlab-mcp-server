@@ -286,7 +286,7 @@ type ListInput struct {
 	// decides which fields of each matching work item come back, and no work
 	// item is included or excluded by it. Naming a subset makes a listing
 	// smaller and cheaper; naming none asks for the per-tier default set.
-	ReturnedFields []string `json:"returned_fields,omitempty" jsonschema:"Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets. A GitLab older than 18.9 refuses the default set and any list that names assignees, hierarchy, labels, linkedItems, milestone, startAndDueDate or one of those five, so name the others alone there"`
+	ReturnedFields []string `json:"returned_fields,omitempty" jsonschema:"Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five paid ones on a Premium or Ultimate instance: color, iteration, status and weight need Premium and healthStatus needs Ultimate. A GitLab older than 18.9 refuses the default set and any list that names assignees, hierarchy, labels, linkedItems, milestone, startAndDueDate or one of those five, so name the others alone there"`
 	FilterInputs
 	toolutil.GraphQLCursorPaginationInput
 }
@@ -461,8 +461,9 @@ func applyTimeFilters(opts *gl.ListWorkItemsOptions, input ListInput) error {
 // An explicit returned_fields wins, because a caller who named a subset asked
 // for a smaller answer than the default and the default would undo that. The
 // names are passed through verbatim: client-go refuses one it does not know
-// before the request is built, and GitLab refuses an Enterprise one against a
-// Community Edition schema, so neither failure needs a second opinion here.
+// before the request is built, and the dispatchers refuse a paid one the
+// instance does not serve before the handler runs ([returnedFieldNeeds]), so
+// neither needs a second opinion here.
 //
 // Until this existed, list asked for the CE default alone, and the five names
 // above were requested by nothing: every listed work item came back with no

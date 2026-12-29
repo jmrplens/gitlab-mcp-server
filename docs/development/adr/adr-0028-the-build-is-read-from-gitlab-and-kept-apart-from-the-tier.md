@@ -92,9 +92,8 @@ GitLab says that build is running.**
 
 - POS-001: An action or a parameter declared as Enterprise Edition's is not offered on a
   Community Edition instance, and a call for one is answered with the build it needs instead of a
-  `404` or an answer to a different question. This holds for what is declared: a parameter nobody
-  marked is still offered, and the values of an enum are not narrowed, so `returned_fields` of
-  `issue.work_item_list` and `include` of `issue.work_item_get` name what the instance may lack
+  `404` or an answer to a different question. This holds for what is declared, a value of a list
+  included: a parameter or a value nobody marked is still offered
   ([Tier Gating](../tier-gating.md#the-build-of-the-instance)).
 - POS-002: An Enterprise Edition instance without a license is served eleven actions it was
   refused, without any setting.

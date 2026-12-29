@@ -63,9 +63,9 @@ const (
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		// gitlab_get_work_item — fetch a single work item by namespace path and IID.
-		workItemReadSpec(specWorkItemGet, toolutil.RouteAction(client, Get), "gitlab_get_work_item"),
+		workItemReadSpec(specWorkItemGet, toolutil.RouteAction(client, Get).WithMemberNeeds(toolutil.WorkItemIncludeNeeds()), "gitlab_get_work_item"),
 		// gitlab_list_work_items — list work items for a project or group with cursor pagination.
-		workItemReadSpec(specWorkItemList, toolutil.RouteAction(client, List), "gitlab_list_work_items"),
+		workItemReadSpec(specWorkItemList, toolutil.RouteAction(client, List).WithMemberNeeds(returnedFieldNeeds()), "gitlab_list_work_items"),
 		// gitlab_create_work_item — create a new work item under a namespace.
 		workItemCreateSpec(specWorkItemCreate, toolutil.RouteAction(client, Create), "gitlab_create_work_item"),
 		// gitlab_update_work_item — update an existing work item's fields, status, or labels.
@@ -233,11 +233,9 @@ func workItemListEnumOverrides() []toolutil.InputSchemaOverride {
 // It is read out of client-go rather than written down here so the published
 // enum tracks the SDK: client-go refuses a name outside its own registry
 // before the request is built, and a hand-copied list would drift into
-// advertising a name that refusal rejects. The five Enterprise names are
-// published alongside the Community Edition ones because the tier this process
-// resolved is not the tier of every instance an HTTP deployment serves, and a
-// name a Community Edition schema cannot answer is refused by GitLab with its
-// own message rather than hidden here.
+// advertising a name that refusal rejects. The five Enterprise names are among
+// them, and the catalog of an instance that does not have one leaves it out
+// ([returnedFieldNeeds]).
 func workItemReturnedFieldValues() []any {
 	names := append(gl.WorkItemDefaultListFields(), toolutil.EnterpriseWorkItemFields()...)
 	slices.Sort(names)
@@ -246,6 +244,24 @@ func workItemReturnedFieldValues() []any {
 		values[i] = name
 	}
 	return values
+}
+
+// paidReturnedFields are the fields of [toolutil.EnterpriseWorkItemFields], each
+// with the license that fills it, which is the one its field of [WorkItemItem]
+// is tagged with. Community Edition refuses the whole list over one, and an
+// Enterprise Edition instance without the license answers it empty.
+var paidReturnedFields = map[string]string{
+	"color": "premium", "healthStatus": "ultimate", "iteration": "premium", "status": "premium", "weight": "premium",
+}
+
+// returnedFieldNeeds says it by the path of each value in returned_fields, for
+// [toolutil.ActionRoute.WithMemberNeeds].
+func returnedFieldNeeds() map[string]string {
+	needs := make(map[string]string, len(paidReturnedFields))
+	for name, tier := range paidReturnedFields {
+		needs[toolutil.ListValuePath("returned_fields", name)] = tier
+	}
+	return needs
 }
 
 // workItemTimeFilterFormatOverrides publishes the date-time format on the four
