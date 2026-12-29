@@ -124,7 +124,10 @@ type assigneeFixture struct {
 }
 
 // buildAssigneeFixture creates the two users as members of the project and
-// the two issues, and checks that GitLab kept every assignee it was given.
+// the two issues, and checks that GitLab kept every assignee it was given. It
+// waits until both users read the project before it names them: a membership
+// grants that through a background job, and until the job has run GitLab drops
+// an assignee as one who cannot read the issue.
 func buildAssigneeFixture(e *harness.Env) assigneeFixture {
 	group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("statassignee"))
 	f := assigneeFixture{
@@ -135,6 +138,8 @@ func buildAssigneeFixture(e *harness.Env) assigneeFixture {
 	}
 	fixture.AddProjectMember(e, f.project, f.first, gl.DeveloperPermissions)
 	fixture.AddProjectMember(e, f.project, f.second, gl.DeveloperPermissions)
+	fixture.AwaitProjectAccess(e, f.first, f.project)
+	fixture.AwaitProjectAccess(e, f.second, f.project)
 	for _, assignees := range [][]int64{{f.first.ID, f.second.ID}, {f.second.ID}} {
 		created, _, err := e.Client().GL().Issues.CreateIssue(f.project.ID, &gl.CreateIssueOptions{
 			Title: new(e.Name("statassignee")), AssigneeIDs: &assignees,

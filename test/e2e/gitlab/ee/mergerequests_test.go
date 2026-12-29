@@ -252,17 +252,23 @@ func assertListedByApproverUsername(e *harness.Env, s *harness.Session, group fi
 		{action: actionMRListGlobal, params: map[string]any{"scope": "all", "source_project_id": f.project.ID}},
 	}
 	filters := []struct {
+		name  string
 		value string
 		want  int
-	}{{value: username, want: 1}, {value: "Any", want: 1}, {value: "None", want: 0}}
-	// sequential: every read is over the one request the caller approved.
+	}{
+		{name: "the approver", value: username, want: 1},
+		{name: "Any", value: "Any", want: 1},
+		{name: "None", value: "None", want: 0},
+	}
 	for _, listing := range listings {
 		for _, filter := range filters {
-			listed := harness.Do[mergerequests.ListOutput](s, listing.action,
-				withParams(listing.params, map[string]any{"approved_by_usernames": []string{filter.value}}))
-			if len(listed.MergeRequests) != filter.want {
-				e.T.Errorf("%s with approved_by_usernames [%s] listed %d request(s), want %d", listing.action, filter.value, len(listed.MergeRequests), filter.want)
-			}
+			e.Run(string(listing.action)+" "+filter.name, func(e *harness.Env) {
+				listed := harness.Do[mergerequests.ListOutput](s.In(e), listing.action,
+					withParams(listing.params, map[string]any{"approved_by_usernames": []string{filter.value}}))
+				if len(listed.MergeRequests) != filter.want {
+					e.T.Errorf("%s with approved_by_usernames [%s] listed %d request(s), want %d", listing.action, filter.value, len(listed.MergeRequests), filter.want)
+				}
+			})
 		}
 	}
 }

@@ -256,11 +256,17 @@ const denyPromotionDocument = `mutation($userId: UserID!) {
 }`
 
 // requirePromotionApproval turns the enable_member_promotion_management
-// application setting on for the length of the test, restoring the value it
-// found, and returns once every GitLab process serves it. GitLab keeps the
-// setting on while a promotion is pending, whatever it is asked, so the
-// restore checks what GitLab answers and each surface denies its own requests
-// first.
+// application setting on for the length of the test and returns once every
+// GitLab process serves it, and turns it off again when the test ends, waiting
+// the same minute before the test gives the instance back: a process still
+// holding the setting would queue the next test's member writes. An instance
+// that already has it on is left as it is. GitLab keeps the setting on while a
+// promotion is pending, whatever it is asked, so the restore checks what
+// GitLab answers and each surface denies its own requests first.
+//
+// The restore is a cleanup of the test rather than of its ledger, as
+// enableZoektIndexing's is: the wait alone outlasts the budget the ledger's
+// undo work shares.
 func requirePromotionApproval(e *harness.Env) {
 	e.T.Helper()
 	settings, _, err := e.Client().GL().Settings.GetSettings(gl.WithContext(e.Ctx))
@@ -280,7 +286,17 @@ func requirePromotionApproval(e *harness.Env) {
 		}
 		return nil
 	}
-	e.Defer("approval of role promotions restored", func(ctx context.Context) error { return set(ctx, false) })
+	e.T.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*settingsCacheSettle)
+		defer cancel()
+		if offErr := set(ctx, false); offErr != nil {
+			e.T.Errorf("turning the approval of role promotions off again: %v", offErr)
+			return
+		}
+		if waitErr := awaitSettingsCache(ctx); waitErr != nil {
+			e.T.Errorf("waiting for the approval of role promotions to be off everywhere: %v", waitErr)
+		}
+	})
 	if err = set(e.Ctx, true); err != nil {
 		e.T.Fatalf("requiring approval of role promotions: %v", err)
 	}
