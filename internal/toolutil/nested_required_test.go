@@ -91,6 +91,11 @@ func TestMissingNestedParamsRefusal_NamesEachMissingMemberByItsPath(t *testing.T
 		{"a null entry of a list", map[string]any{"rows": []any{nil}}, "missing required params: rows[0].key. Nothing was sent."},
 		{"an object sent for a list", map[string]any{"rows": map[string]any{}}, "missing required params: rows[0].key. Nothing was sent."},
 		{"a list below a list", map[string]any{"rows": []any{map[string]any{"key": "a", "windows": []any{map[string]any{"unit": "DAY"}}}}}, "missing required params: rows[0].windows[0].amount. Nothing was sent."},
+		{"the lists of two entries", map[string]any{"rows": []any{
+			map[string]any{"key": "a", "windows": []any{map[string]any{"unit": "DAY"}}},
+			map[string]any{"key": "b", "windows": []any{map[string]any{"amount": 1}}},
+		}}, "missing required params: rows[0].windows[0].amount, rows[1].windows[0].unit. Nothing was sent."},
+		{"an entry of a list beside a text", map[string]any{"rows": []any{"a", map[string]any{}}}, "missing required params: rows[1].key. Nothing was sent."},
 		{"more than a refusal names", map[string]any{"rows": tooMany}, "rows[9].key and more. Nothing was sent."},
 		{"the zeros of both", window(map[string]any{"unit": "", "amount": 0}), ""},
 		{"a null text, which the decoder reads as an empty one", map[string]any{"rows": []any{map[string]any{"key": nil}}}, ""},
@@ -103,6 +108,7 @@ func TestMissingNestedParamsRefusal_NamesEachMissingMemberByItsPath(t *testing.T
 		{"a free-form map", map[string]any{"labels": map[string]any{"unit": "x"}}, ""},
 		{"a text for an object", map[string]any{"filters": `{"closed_after":{}}`}, ""},
 		{"a text for a list", map[string]any{"rows": `[{}]`}, ""},
+		{"a text for the entry of a list", map[string]any{"rows": []any{"a"}}, ""},
 		{"a number that does not decode", map[string]any{"count": "1e400", "rows": []any{map[string]any{}}}, ""},
 		{"a required param of the root, which the dispatchers check", map[string]any{}, ""},
 		{"no params", nil, ""},
@@ -122,6 +128,16 @@ func TestMissingNestedParamsRefusal_NamesEachMissingMemberByItsPath(t *testing.T
 		untyped := ActionRoute{InputSchema: route.InputSchema}
 		if got := refusalText(MissingNestedParamsRefusal("demo", untyped, window(map[string]any{"unit": "DAY"}))); !strings.Contains(got, "filters.closed_after.amount") {
 			t.Errorf("refusal = %q, want the member named", got)
+		}
+	})
+	t.Run("a null for one of a set of values is that member left out", func(t *testing.T) {
+		closed := ActionRoute{InputSchema: map[string]any{"properties": map[string]any{"rule": map[string]any{
+			"required":   []any{"kind", "name"},
+			"properties": map[string]any{"kind": map[string]any{"type": "string", "enum": []any{"regex"}}, "name": map[string]any{"type": "string"}},
+		}}}}
+		got := refusalText(MissingNestedParamsRefusal("demo", closed, map[string]any{"rule": map[string]any{"kind": nil, "name": nil}}))
+		if want := "demo: missing required params: rule.kind. Nothing was sent."; got != want {
+			t.Errorf("refusal = %q, want %q", got, want)
 		}
 	})
 	t.Run("a route with no schema refuses nothing", func(t *testing.T) {

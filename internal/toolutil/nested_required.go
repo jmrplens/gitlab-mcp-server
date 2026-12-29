@@ -293,10 +293,11 @@ func (c *nestedParamCheck) value(path string, schema *nestedSchema, value any) {
 }
 
 // holdsParams reports whether a value is an object or a list, the two that
-// can hold members to judge.
+// can hold members to judge. A list is a slice, whatever its elements: neither
+// a decoded document nor the coercion of the params gives an array.
 func holdsParams(value any) bool {
 	kind := reflect.ValueOf(value).Kind()
-	return kind == reflect.Map || kind == reflect.Slice || kind == reflect.Array
+	return kind == reflect.Map || kind == reflect.Slice
 }
 
 // members judges the object given at path: the members the schema requires of
