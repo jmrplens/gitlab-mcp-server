@@ -179,7 +179,7 @@ GITLAB_MCP_UPLOAD_MAX_FILE_SIZE=2GB
 GITLAB_MCP_LOG_LEVEL=info
 ```
 
-Para GitLab autogestionado, añade `GITLAB_URL=https://gitlab.example.com`. No pongas `GITLAB_MCP_TIER` salvo que quieras fijarlo: si está definido se usa sin comprobar la licencia, así que `free` en una instancia con licencia oculta sus acciones Premium y Ultimate.
+Para GitLab autogestionado, añade `GITLAB_URL=https://gitlab.example.com`. No pongas `GITLAB_MCP_TIER` salvo que quieras fijarlo: si está definido se usa sin comprobar la licencia, así que `free` en una instancia con licencia oculta sus acciones Premium y Ultimate. No puede dar a Community Edition un tier de pago: el servidor lee de GitLab qué edición está instalada y sirve Community Edition como `free` diga lo que diga la variable ([Compatibilidad con ediciones de GitLab](/gitlab-mcp-server/es/compatibility/#compatibilidad-con-ediciones-de-gitlab)).
 
 :::caution
 El archivo contiene el token: no lo subas nunca a un repositorio, y restríngelo a su propietario (`chmod 600 ~/.gitlab-mcp-server.env` en Unix).

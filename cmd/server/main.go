@@ -570,7 +570,8 @@ FLAGS
                             -allow-any-gitlab-url, or a redirect hop that left the instance) to resolve to a
                             private, loopback or CGNAT address (default false). Cloud metadata addresses stay
                             refused
-  -tier string              Force licensing tier: free|ce|premium|ultimate; omit to detect per server entry
+  -tier string              Force licensing tier: free|premium|ultimate (ce is free); omit to detect per server entry.
+                            Community Edition is read from GitLab and served as free whatever is forced
   -ignore-scopes            Skip the scope filter and read_api narrowing; read_api is still the minimum (default false)
   -upload-max-file-size s   Largest local file the upload and file-read tools accept, an import archive
                             included: a byte count, or one with a KB, MB or GB suffix (default 2GB, at most
@@ -691,7 +692,7 @@ ENVIRONMENT VARIABLES (stdio mode)
   GITLAB_MCP_TOOL_SURFACE           Canonical tool surface: dynamic|meta|individual (default dynamic)
   GITLAB_MCP_CAPABILITY_SURFACE     Resource/prompt surface: full|minimal (default full)
   GITLAB_MCP_META_PARAM_SCHEMA      Meta-tool input schema: opaque|compact|full (default opaque)
-  GITLAB_MCP_TIER                   Force licensing tier: free|ce|premium|ultimate; omit to detect it
+  GITLAB_MCP_TIER                   Force licensing tier: free|premium|ultimate (ce is free); omit to detect it
                                     from the license, then the plans of the namespaces the token
                                     administers, then, on GitLab.com, of the groups it is a member of
   GITLAB_MCP_READ_ONLY              Expose only read-only tools: true/false (default false)

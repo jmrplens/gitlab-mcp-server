@@ -59,7 +59,7 @@ head:
             "@type": "DefinedTerm",
             "@id": "https://docs.jmrp.io/gitlab-mcp-server/glossary/#tier-gating",
             "name": "Tier gating",
-            "description": "Registering only the actions and schema fields the connected GitLab licence supports. The tier is taken from GITLAB_MCP_TIER when set, otherwise detected from the plan the instance reports from GitLab 19.6, then the instance licence, then the plans of the namespaces the token administers, then the plans of the groups the token is a member of (on GitLab.com, and on an Enterprise Edition instance from 18.11), falling back to Free. Input schemas are pruned strictly so a lower tier never sees higher-tier fields; output schemas are pruned leniently so data still comes through.",
+            "description": "Registering only the actions and schema fields the connected GitLab licence supports. The tier is taken from GITLAB_MCP_TIER when set, otherwise detected from the plan the instance reports from GitLab 19.6, then the instance licence, then the plans of the namespaces the token administers, then the plans of the groups the token is a member of (on GitLab.com, and on an Enterprise Edition instance from 18.11), falling back to Free. Input schemas are pruned strictly so a lower tier never sees higher-tier fields; output schemas are pruned leniently so data still comes through. Whether the instance is Community Edition or Enterprise Edition is read from GitLab apart from the tier: Community Edition is always served as Free.",
             "inDefinedTermSet": "https://docs.jmrp.io/gitlab-mcp-server/glossary/#termset"
           },
           {
@@ -165,7 +165,7 @@ A **meta-tool** is a domain-level MCP tool that groups related operations behind
 
 ## Tier gating
 
-**Tier gating** registers only the actions and schema fields the connected GitLab licence supports. The tier comes from `GITLAB_MCP_TIER` when set, otherwise it is detected from the plan the instance reports from GitLab 19.6, then the instance licence, then the plans of the namespaces the token administers, then the plans of the groups the token is a member of (on GitLab.com, and on an Enterprise Edition instance from 18.11), falling back to Free. Input schemas are pruned strictly, so a lower tier never sees higher-tier fields; output schemas are pruned leniently, so data still reaches the client.
+**Tier gating** registers only the actions and schema fields the connected GitLab licence supports. The tier comes from `GITLAB_MCP_TIER` when set, otherwise it is detected from the plan the instance reports from GitLab 19.6, then the instance licence, then the plans of the namespaces the token administers, then the plans of the groups the token is a member of (on GitLab.com, and on an Enterprise Edition instance from 18.11), falling back to Free. Input schemas are pruned strictly, so a lower tier never sees higher-tier fields; output schemas are pruned leniently, so data still reaches the client. Whether the instance is Community Edition or Enterprise Edition is read from GitLab apart from the tier: Community Edition is always served as Free, and an Enterprise Edition instance without a license is served what that edition has whatever the license.
 
 ## Safe mode
 
