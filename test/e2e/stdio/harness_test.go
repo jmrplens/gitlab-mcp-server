@@ -697,6 +697,18 @@ type fakeGitLab struct {
 	// 17.0.0, a release no fine-grained table records. Set it before the
 	// server starts.
 	version string
+	// build is the build the version endpoint says the instance runs: "ce"
+	// answers `"enterprise":false`, "ee" answers `"enterprise":true` and the
+	// license read with none installed, and empty says neither, which is a
+	// release or a proxy that leaves the key out. Set it before the server
+	// starts.
+	build string
+	// licenseReads counts the requests that reached the license endpoint.
+	licenseReads atomic.Int32
+	// mergeRequestQueries holds the query of every listing of project 42's
+	// merge requests that reached the instance, so a test can tell a filter
+	// GitLab was sent from one the server refused.
+	mergeRequestQueries chan string
 	// grantScopes, when set, is the granular_scopes array GET
 	// /personal_access_tokens/1 answers with, the grant of the token the self
 	// endpoint describes with id 1; empty leaves the read unanswered. Set it
@@ -730,7 +742,7 @@ func (f *fakeGitLab) awaitInFlightCall(t *testing.T, within time.Duration) {
 func startFakeGitLab(t *testing.T) *fakeGitLab {
 	t.Helper()
 
-	fake := &fakeGitLab{entered: make(chan struct{})}
+	fake := &fakeGitLab{entered: make(chan struct{}), mergeRequestQueries: make(chan string, 16)}
 	blocked := make(chan struct{})
 
 	mux := http.NewServeMux()
@@ -744,6 +756,7 @@ func startFakeGitLab(t *testing.T) *fakeGitLab {
 		writeJSON(w, `[{"id":1,"full_path":"paid-group","plan":"`+fake.namespacePlan+`"}]`)
 	})
 	mux.HandleFunc("/api/v4/license", func(w http.ResponseWriter, _ *http.Request) {
+		fake.licenseReads.Add(1)
 		// A 502 is a step GitLab did not answer, which leaves the tier
 		// provisional; a 404 is a CE instance's whole answer. The default is
 		// the 404 the catch-all handler gave before this route existed.
@@ -751,7 +764,15 @@ func startFakeGitLab(t *testing.T) *fakeGitLab {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
+		if fake.build == "ee" {
+			writeJSON(w, "null")
+			return
+		}
 		w.WriteHeader(http.StatusNotFound)
+	})
+	mux.HandleFunc("GET /api/v4/projects/42/merge_requests", func(w http.ResponseWriter, r *http.Request) {
+		fake.mergeRequestQueries <- r.URL.RawQuery
+		writeJSON(w, "[]")
 	})
 	mux.HandleFunc("/api/v4/user", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, `{"id":7,"username":"someone","name":"Some One"}`)
@@ -872,7 +893,11 @@ func (f *fakeGitLab) serveVersion(w http.ResponseWriter, r *http.Request) {
 	if version == "" {
 		version = "17.0.0"
 	}
-	writeJSON(w, `{"version":"`+version+`","revision":"abcdef"}`)
+	enterprise := ""
+	if f.build != "" {
+		enterprise = `,"enterprise":` + strconv.FormatBool(f.build == "ee")
+	}
+	writeJSON(w, `{"version":"`+version+`","revision":"abcdef"`+enterprise+`}`)
 }
 
 // serveGrant answers the grant read of the token the self endpoint describes
