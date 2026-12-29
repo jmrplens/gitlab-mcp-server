@@ -205,7 +205,7 @@ A hint is left out where it cannot be right:
 - **A request that could not be attributed to a credential** carries no hint: a hint advises about GitLab's state, and GitLab was never asked.
 - **A destination this server refused** gets one suggestion whatever the handler wrote: the `--allow-private-instances` flag, the one thing that changes that outcome.
 - **A refusal of a fine-grained token's grant** drops the handler's hint, since a hint written for GitLab's ordinary refusal names a role, a licence, an owner or an administrator, and none of them is what is missing.
-- **A hint naming a role, a licence or an owner** follows only an answer that can be a permission refusal: a REST `401` or `403` whose body carries no RFC 6750 error code and does not refuse the account itself (blocked, deactivated, pending approval, an internal user, the Terms of Service not accepted, the primary email unconfirmed, the password expired). It never follows the verdict that GitLab refused the token, which it would contradict.
+- **A hint naming a role, a licence or an owner** follows only an answer that can be a permission refusal: a REST `401` or `403` whose body carries no RFC 6750 error code and does not refuse the account itself (blocked, deactivated, pending approval, an internal user, the Terms of Service not accepted, the primary email unconfirmed, the password expired). GraphQL refuses a missing role in a `200`, so creating and deleting an epic go by GitLab's sentence for it instead. The hint never follows the verdict that GitLab refused the token, which it would contradict.
 
 ### Permission hints on a 401
 
