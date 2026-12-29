@@ -132,10 +132,12 @@ func accessLevelLabel(l BranchAccessDescriptionOutput) string {
 	return label
 }
 
-// FormatProtectedMarkdown renders one protected branch rule as a card.
+// FormatProtectedMarkdown renders one protected branch rule as a card. The
+// answer to a write that found the rule to miss a part of what was asked, or
+// that found it there already, says so ahead of the rule.
 func FormatProtectedMarkdown(pb ProtectedOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Protected Branch: "+pb.Name)
+	c := toolutil.ProtectedRefCard(&b, "Protected Branch: "+pb.Name, pb.report)
 	c.Int("ID", pb.ID)
 	c.Field("Push Access Levels", accessLevelsSummary(pb.PushAccessLevels))
 	c.Field("Merge Access Levels", accessLevelsSummary(pb.MergeAccessLevels))
@@ -143,12 +145,19 @@ func FormatProtectedMarkdown(pb ProtectedOutput) string {
 	c.Bool("Allow Force Push", pb.AllowForcePush)
 	c.Bool("Code Owner Approval Required", pb.CodeOwnerApprovalRequired)
 	c.Flag("", "Inherited from the group, not set on the project", pb.Inherited)
-	c.End(
+	c.End(pb.report.Hints(
+		toolutil.HintAction(actionBranchGetProtected, "check the entry this answer does not confirm, with a token that can read it"),
 		toolutil.HintAction(actionBranchGetProtected, "fetch this protection again before updating it"),
 		toolutil.HintAction(actionBranchUpdateProtected, "change protection settings"),
 		toolutil.HintAction(actionBranchUnprotect, "remove branch protection"),
-	)
+	)...)
 	return b.String()
+}
+
+// formatProtectedResult is the result of one protected branch rule, marked as
+// an error when the rule misses a part of what the call asked for.
+func formatProtectedResult(pb ProtectedOutput) *mcp.CallToolResult {
+	return toolutil.ProtectedRefResult(FormatProtectedMarkdown(pb), pb.report)
 }
 
 // FormatProtectedListMarkdown renders a page of protected branch rules as a
@@ -206,6 +215,6 @@ func init() {
 	toolutil.RegisterMarkdownResult(formatBranchNotFound)
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
-	toolutil.RegisterMarkdown(FormatProtectedMarkdown)
+	toolutil.RegisterMarkdownResult(formatProtectedResult)
 	toolutil.RegisterMarkdown(FormatProtectedListMarkdown)
 }

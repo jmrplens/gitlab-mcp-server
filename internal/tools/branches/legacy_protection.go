@@ -40,8 +40,8 @@ const legacyBranchNotFoundHint = "the branch must exist; verify branch_name with
 type LegacyProtectInput struct {
 	ProjectID          toolutil.StringOrInt `json:"project_id"                     jsonschema:"Project ID or URL-encoded path,required"`
 	BranchName         string               `json:"branch_name"                    jsonschema:"Name of an existing branch, not a wildcard (branch.protect takes one),required"`
-	DevelopersCanPush  *bool                `json:"developers_can_push,omitempty"  jsonschema:"When true, Developers and Maintainers may push. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the push access unchanged, and a given value replaces every push access entry the rule had"`
-	DevelopersCanMerge *bool                `json:"developers_can_merge,omitempty" jsonschema:"When true, Developers and Maintainers may merge. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the merge access unchanged, and a given value replaces every merge access entry the rule had"`
+	DevelopersCanPush  *bool                `json:"developers_can_push,omitempty"  jsonschema:"When true, Developers and Maintainers may push. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the push access unchanged, and a given value replaces every push access entry on Community Edition, and only the Developer and Maintainer roles on Enterprise Edition"`
+	DevelopersCanMerge *bool                `json:"developers_can_merge,omitempty" jsonschema:"When true, Developers and Maintainers may merge. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the merge access unchanged, and a given value replaces every merge access entry on Community Edition, and only the Developer and Maintainer roles on Enterprise Edition"`
 }
 
 // legacyProtectBody is the JSON body of the protect route. Each flag is sent

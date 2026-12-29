@@ -1668,9 +1668,13 @@ func TestActionCatalog_GitLabDotComAdministration_IsServedThereAtFree(t *testing
 }
 
 // enterpriseBuildInputs are the params only an Enterprise Edition build takes,
-// with no license needed to send them, by the action that offers them. A
-// Community Edition instance drops every one of them and answers with success.
+// with no license needed to send them, by the action that offers them, one
+// below the root by its path. A Community Edition instance drops every one of
+// them and answers with success.
 var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
+	"branch.protect":            {"allowed_to_push[].access_level", "allowed_to_merge"},
+	"branch.update_protected":   {"allowed_to_push[].access_level", "allowed_to_merge"},
+	"tag.protect":               {"allowed_to_create[].access_level"},
 	"merge_request.list":        {"approved_by_ids", "approved_by_usernames"},
 	"merge_request.list_global": {"approved_by_ids", "approved_by_usernames"},
 	"merge_request.list_group":  {"approved_by_ids", "approved_by_usernames"},
@@ -2440,8 +2444,7 @@ func actionHasInputProp(t *testing.T, catalog *actioncatalog.Catalog, id actionc
 	if !ok {
 		t.Fatalf("%s missing from catalog", id)
 	}
-	props, _ := action.Route.InputSchema["properties"].(map[string]any)
-	_, has := props[prop]
+	_, has := schemaPropertyAt(action.Route.InputSchema, prop)
 	return has
 }
 
@@ -4584,6 +4587,7 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 			"admin.settings_update", "branch.protect", "branch.update_protected",
 			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
 			"project.import_from_file", "project.import_from_s3", "project.import_from_url",
+			"tag.protect",
 		}},
 		{edition.Premium, []string{
 			"admin.settings_update",

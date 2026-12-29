@@ -289,9 +289,7 @@ func TestProtect(t *testing.T) {
 	allowForce := true
 	codeOwner := true
 	accessLvl := 40
-	userID := int64(5)
-	groupID := int64(10)
-	deployKeyID := int64(99)
+	permID := int64(7)
 	destroy := false
 
 	tests := []struct {
@@ -347,10 +345,10 @@ func TestProtect(t *testing.T) {
 				GroupID: "mygroup",
 				Name:    "develop",
 				AllowedToPush: []BranchPermissionInput{
-					{AccessLevel: &accessLvl, UserID: &userID},
+					{AccessLevel: &accessLvl},
 				},
 				AllowedToMerge: []BranchPermissionInput{
-					{GroupID: &groupID, DeployKeyID: &deployKeyID, Destroy: &destroy},
+					{ID: &permID, Destroy: &destroy},
 				},
 				AllowedToUnprotect: []BranchPermissionInput{
 					{AccessLevel: &accessLvl},
@@ -377,6 +375,14 @@ func TestProtect(t *testing.T) {
 			name:    "returns error when name is empty",
 			input:   ProtectInput{GroupID: "mygroup"},
 			handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) }),
+			wantErr: true,
+		},
+		{
+			name:  "returns error on 400 API refusal",
+			input: ProtectInput{GroupID: "mygroup", Name: "main"},
+			handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusBadRequest, `{"error":"push_access_level does not have a valid value"}`)
+			}),
 			wantErr: true,
 		},
 		{
@@ -914,29 +920,23 @@ func TestToBranchPermissions(t *testing.T) {
 
 	t.Run("converts entry with access level", func(t *testing.T) {
 		lvl := 40
-		userID := int64(5)
-		groupID := int64(10)
 		memberRoleID := int64(42)
-		deployKeyID := int64(99)
 		permID := int64(7)
 		destroy := true
 
 		got := toBranchPermissions([]BranchPermissionInput{{
 			ID:           &permID,
 			AccessLevel:  &lvl,
-			UserID:       &userID,
-			GroupID:      &groupID,
 			MemberRoleID: &memberRoleID,
-			DeployKeyID:  &deployKeyID,
 			Destroy:      &destroy,
 		}})
 		assertBranchPermissionWithAccessLevel(t, got)
 	})
 
 	t.Run("converts entry without access level", func(t *testing.T) {
-		userID := int64(3)
+		memberRoleID := int64(3)
 		got := toBranchPermissions([]BranchPermissionInput{
-			{UserID: &userID},
+			{MemberRoleID: &memberRoleID},
 		})
 		if got == nil {
 			t.Fatal("toBranchPermissions returned nil for non-empty input")
@@ -959,10 +959,7 @@ func assertBranchPermissionWithAccessLevel(t *testing.T, got *[]*gl.GroupBranchP
 	}
 	permission := perms[0]
 	assertInt64Pointer(t, "ID", permission.ID, 7)
-	assertInt64Pointer(t, "UserID", permission.UserID, 5)
-	assertInt64Pointer(t, "GroupID", permission.GroupID, 10)
 	assertInt64Pointer(t, "MemberRoleID", permission.MemberRoleID, 42)
-	assertInt64Pointer(t, "DeployKeyID", permission.DeployKeyID, 99)
 	if permission.Destroy == nil || !*permission.Destroy {
 		t.Errorf("Destroy = %v, want true", permission.Destroy)
 	}
@@ -980,7 +977,7 @@ func assertInt64Pointer(t *testing.T, name string, got *int64, want int64) {
 
 // cardHints is the guidance section every protected-branch card closes with.
 const cardHints = "\n---\n\U0001F4A1 **Next steps:**\n" +
-	"- Use action 'group.protected_branch_update' to add or remove an allowed user, group or role\n" +
+	"- Use action 'group.protected_branch_update' to add or remove an allowed role\n" +
 	"- Use action 'group.protected_branch_unprotect' to remove this protection from every subgroup project\n"
 
 // listHints is the guidance section the listing closes with. The table carries

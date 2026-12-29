@@ -230,6 +230,9 @@ const (
 	// offer an option client-go's CreateGroupOptions carries and GitLab's
 	// update route alone takes.
 	groupParamUpdateOnly = "declared by PUT /groups/:id and not by POST /groups (gitlab-api-live.json, 19.6.1-ee): the create declares optional_params alone and sends declared_params(include_missing: false) to Groups::CreateService, while the key is in optional_update_params (lib/api/helpers/groups_helpers.rb) or optional_update_params_ee (ee/lib/ee/api/helpers/groups_helpers.rb) at v19.6.1-ee, so Grape drops it from a create; group.update offers it, and client-go's CreateGroupOptions keeps the field (issue 1670)"
+	// groupRuleEntryRefused is the reason an entry of a group's protected
+	// branch rule offers no user, group or deploy key.
+	groupRuleEntryRefused = "declared by POST and PATCH /groups/:id/protected_branches because the group's routes share their params with the project's, and no group's rule takes it: GitLab describes the param itself with 'Group protected branches accept only `access_level` and `member_role_id`' (ee/lib/ee/api/helpers/protected_branches_helpers.rb at v19.7.0-ee), and the entry's checks ask for a project the rule does not have (ee/app/models/concerns/ee/protected_ref_access.rb, app/models/concerns/protected_ref_deploy_key_access.rb); a project's own rule takes the three through branch.protect"
 	// noteUpdateCreatedAtDropped is the reason a discussion note update
 	// input does not offer the created_at client-go's update options carry.
 	noteUpdateCreatedAtDropped = "PUT /:noteables_type/:noteable_id/discussions/:discussion_id/notes/:note_id declares body and resolved and no created_at (gitlab-api-live.json, 19.6.1-ee, for the issue, merge request, commit and snippet noteables), and update_note reads only body and confidential (lib/api/discussions.rb, lib/api/helpers/notes_helpers.rb at v19.6.1-ee), so a note's date cannot be changed; the create and add note inputs offer created_at, and client-go's update options keep the field (issue 1670)"
@@ -1159,6 +1162,12 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"issuediscussions.UpdateNoteInput.created_at":                          noteUpdateCreatedAtDropped,
 	"mrdiscussions.UpdateNoteInput.created_at":                             noteUpdateCreatedAtDropped,
 	"snippetdiscussions.UpdateNoteInput.created_at":                        noteUpdateCreatedAtDropped,
+
+	// The entries of a group's protected branch rule offer none of the three
+	// keys the route shares with a project's.
+	"groupprotectedbranches.BranchPermissionInput.user_id":       groupRuleEntryRefused,
+	"groupprotectedbranches.BranchPermissionInput.group_id":      groupRuleEntryRefused,
+	"groupprotectedbranches.BranchPermissionInput.deploy_key_id": groupRuleEntryRefused,
 
 	// A file upload offered in the shape every upload here takes rather than
 	// as the SDK's *GraphQLUpload: avatar_filename and avatar_content_type

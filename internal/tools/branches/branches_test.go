@@ -2189,8 +2189,8 @@ func TestBranchProtect_SerializesAllOptions(t *testing.T) {
 		MergeAccessLevel:     new(40),
 		UnprotectAccessLevel: 40,
 		AllowedToPush:        []BranchPermissionInput{{UserID: &uid, AccessLevel: &al}},
-		AllowedToMerge:       []BranchPermissionInput{{AccessLevel: &al}},
-		AllowedToUnprotect:   []BranchPermissionInput{{ID: &uid, Destroy: &destroy}},
+		AllowedToMerge:       []BranchRolePermissionInput{{AccessLevel: &al}},
+		AllowedToUnprotect:   []BranchRolePermissionInput{{ID: &uid, Destroy: &destroy}},
 	})
 	if err != nil {
 		t.Fatalf(fmtProtectErr, err)
@@ -2226,10 +2226,10 @@ func TestProtectedUpdate_SerializesAllOptions(t *testing.T) {
 		ProjectID:      "42",
 		BranchName:     "main",
 		Name:           "main-renamed",
-		AllowedToPush:  []BranchPermissionInput{{GroupID: &gid, AccessLevel: &al}},
-		AllowedToMerge: []BranchPermissionInput{{AccessLevel: &al}},
-		AllowedToUnprotect: []BranchPermissionInput{{
-			DeployKeyID: &gid,
+		AllowedToPush:  []BranchPermissionInput{{GroupID: &gid, AccessLevel: &al}, {DeployKeyID: &gid}},
+		AllowedToMerge: []BranchRolePermissionInput{{AccessLevel: &al}},
+		AllowedToUnprotect: []BranchRolePermissionInput{{
+			UserID: &gid,
 		}},
 	})
 	if err != nil {
@@ -2758,7 +2758,7 @@ func TestProtectedUpdate_UnprotectAccessLevel_IsSentBesideTheEntryItReplaces(t *
 				func(client *gitlabclient.Client) error {
 					_, err := ProtectedUpdate(t.Context(), client, ProtectedUpdateInput{
 						ProjectID: "42", BranchName: "main", UnprotectAccessLevel: tc.level,
-						AllowedToUnprotect: []BranchPermissionInput{{ID: new(int64(31)), Destroy: new(true)}},
+						AllowedToUnprotect: []BranchRolePermissionInput{{ID: new(int64(31)), Destroy: new(true)}},
 					})
 					return err
 				})
@@ -2836,8 +2836,8 @@ func TestBranchProtect_PermissionEntriesReachTheirOwnArrays(t *testing.T) {
 				ProjectID:          "42",
 				BranchName:         testReleaseWildcard,
 				AllowedToPush:      []BranchPermissionInput{{UserID: new(int64(11)), AccessLevel: new(30)}},
-				AllowedToMerge:     []BranchPermissionInput{{GroupID: new(int64(22))}},
-				AllowedToUnprotect: []BranchPermissionInput{{ID: new(int64(33)), Destroy: new(true)}},
+				AllowedToMerge:     []BranchRolePermissionInput{{GroupID: new(int64(22))}},
+				AllowedToUnprotect: []BranchRolePermissionInput{{ID: new(int64(33)), Destroy: new(true)}},
 			})
 			return err
 		})
@@ -2863,8 +2863,8 @@ func TestProtectedUpdate_PermissionEntriesReachTheirOwnArrays(t *testing.T) {
 				BranchName:         "main",
 				Name:               "main-renamed",
 				AllowedToPush:      []BranchPermissionInput{{DeployKeyID: new(int64(44))}},
-				AllowedToMerge:     []BranchPermissionInput{{GroupID: new(int64(55)), AccessLevel: new(40)}},
-				AllowedToUnprotect: []BranchPermissionInput{{MemberRoleID: new(int64(66))}},
+				AllowedToMerge:     []BranchRolePermissionInput{{GroupID: new(int64(55)), AccessLevel: new(40)}},
+				AllowedToUnprotect: []BranchRolePermissionInput{{MemberRoleID: new(int64(66))}},
 			})
 			return err
 		})
