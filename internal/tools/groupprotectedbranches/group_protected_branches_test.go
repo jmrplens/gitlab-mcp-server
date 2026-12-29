@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -471,20 +472,6 @@ func TestUpdate(t *testing.T) {
 			},
 		},
 		{
-			name:  "updates with new branch name",
-			input: UpdateInput{GroupID: "mygroup", Branch: "main", Name: "main-v2"},
-			handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				testutil.AssertRequestMethod(t, r, http.MethodPatch)
-				testutil.RespondJSON(w, http.StatusOK, `{"id":1,"name":"main-v2","push_access_levels":[],"merge_access_levels":[],"unprotect_access_levels":[],"allow_force_push":false}`)
-			}),
-			check: func(t *testing.T, out Output) {
-				t.Helper()
-				if out.Name != "main-v2" {
-					t.Errorf("Name = %q, want %q", out.Name, "main-v2")
-				}
-			},
-		},
-		{
 			name: "updates with allowed_to permissions",
 			input: UpdateInput{
 				GroupID: "mygroup",
@@ -559,62 +546,26 @@ func TestUpdate_ContextCancelled(t *testing.T) {
 	}
 }
 
-// TestUpdate_Rename_SendsNameOnlyWhenTheCallerGaveOne holds both halves of the
-// optional rename: `name` reaches GitLab exactly when the caller supplied one,
-// and the key is absent from the body when they did not.
-//
-// Why it matters: every other rename assertion in this file reads the new name
-// back out of the mock's own response, which the test itself wrote, so both
-// sides of that comparison move together and the guard deciding whether `name`
-// is sent at all can be inverted without failing anything. Inverted, a caller
-// who asked for a rename has it silently dropped and is handed back a rule
-// still carrying its old name, while a caller who asked for no rename has
-// GitLab told to name the rule the empty string, which it refuses. Only the
-// request the handler builds can tell those apart, so this asserts on the body
-// rather than on the output.
-func TestUpdate_Rename_SendsNameOnlyWhenTheCallerGaveOne(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    UpdateInput
-		wantSent bool
-		wantName string
-	}{
-		{
-			name:     "a supplied name reaches GitLab",
-			input:    UpdateInput{GroupID: "mygroup", Branch: "main", Name: "main-v2"},
-			wantSent: true,
-			wantName: "main-v2",
-		},
-		{
-			name:  "no name leaves the key out of the body",
-			input: UpdateInput{GroupID: "mygroup", Branch: "main"},
-		},
+// TestUpdate_ARuleKeepsItsName verifies that the update sends no name in its
+// body, where GitLab reads the one of the path instead, and offers none.
+func TestUpdate_ARuleKeepsItsName(t *testing.T) {
+	var body map[string]any
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode PATCH body: %v", err)
+			http.Error(w, "decode PATCH body", http.StatusInternalServerError)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, branchJSON)
+	}))
+	if _, err := Update(t.Context(), client, UpdateInput{GroupID: "mygroup", Branch: "main", AllowForcePush: new(true)}); err != nil {
+		t.Fatalf("Update() error = %v", err)
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var body map[string]any
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-					t.Errorf("decode PATCH body: %v", err)
-					http.Error(w, "decode PATCH body", http.StatusInternalServerError)
-					return
-				}
-				testutil.RespondJSON(w, http.StatusOK, branchJSON)
-			}))
-
-			if _, err := Update(context.Background(), client, tt.input); err != nil {
-				t.Fatalf("Update() error = %v", err)
-			}
-
-			got, sent := body["name"]
-			if sent != tt.wantSent {
-				t.Fatalf("name sent = %v, want %v; body = %#v", sent, tt.wantSent, body)
-			}
-			if tt.wantSent && got != tt.wantName {
-				t.Errorf("name = %#v, want %q", got, tt.wantName)
-			}
-		})
+	if _, sent := body["name"]; sent || len(body) != 1 {
+		t.Errorf("body = %#v, want the flag alone", body)
+	}
+	if _, offered := reflect.TypeFor[UpdateInput]().FieldByName("Name"); offered {
+		t.Error("the update offers a name, which renames nothing")
 	}
 }
 

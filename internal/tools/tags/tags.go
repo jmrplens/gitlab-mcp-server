@@ -378,13 +378,13 @@ type ProtectTagInput struct {
 	ProjectID         toolutil.StringOrInt `json:"project_id"          jsonschema:"Project ID or URL-encoded path,required"`
 	TagName           string               `json:"tag_name"             jsonschema:"Tag name or wildcard pattern (e.g. 'v*'),required"`
 	CreateAccessLevel *int                 `json:"create_access_level,omitempty" jsonschema:"Role allowed to create the tag (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). Left out: Maintainer, or only the allowed_to_create entries when any is given. Beside an entry the most permissive of the two wins"`
-	AllowedToCreate   []TagPermission      `json:"allowed_to_create,omitempty"  jsonschema:"Who may create the tag, one per entry. Every GitLab takes a deploy key, and an Enterprise Edition one also takes what else the entry offers. The most permissive entry wins, so access level 0 closes nothing beside another entry"`
+	AllowedToCreate   []TagPermission      `json:"allowed_to_create,omitempty"  jsonschema:"Who may create the tag, one per entry. Community Edition takes deploy keys alone, from GitLab 18.11. Enterprise Edition also takes what else the entry offers. The most permissive entry wins, so access level 0 closes nothing beside another entry"`
 }
 
 // TagPermission represents a granular permission option for protected tags.
 //
-// Community Edition declares deploy_key_id alone and drops the rest
-// (lib/api/helpers/protected_tags_helpers.rb). An Enterprise Edition instance
+// Community Edition declares deploy_key_id alone, from 18.11, and drops the
+// rest (lib/api/helpers/protected_tags_helpers.rb). An Enterprise Edition instance
 // takes a role without a license, and refuses a user or a group without
 // Premium (doc/api/protected_tags.md).
 type TagPermission struct {

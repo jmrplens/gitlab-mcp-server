@@ -21,6 +21,11 @@ const (
 	paramAllowedToCreate = "allowed_to_create"
 )
 
+// protectInstead says what tag.protect takes where the instance does not serve
+// an entry of its list: a call that names nobody lets Maintainers create the
+// tag.
+var protectInstead = map[string]string{paramAllowedToCreate: toolutil.ProtectedRefLevelInstead("create the tag", paramCreateLevel)}
+
 // tagAlreadyProtected is how GitLab refuses to protect a name it has a rule
 // for. The route answers the validation's 422 and no 409, which it has for
 // branches alone.
@@ -63,7 +68,7 @@ func (input ProtectTagInput) compare(client *gitlabclient.Client, write toolutil
 		if write == toolutil.ProtectedRefExisting {
 			report.NextStep = toolutil.HintAction(actionTagGetProtected, "read the rule, and ask the user before changing it: GitLab changes no protected tag in place, so another rule means removing this one and protecting the name again, and matching tags are without protection in between")
 		} else if report.Missed(paramAllowedToCreate) && client.Build() == edition.BuildCommunity {
-			report.Reason = "This GitLab is Community Edition, which takes only deploy keys in " + paramAllowedToCreate
+			report.Reason = "This GitLab is Community Edition, which takes only deploy keys in " + paramAllowedToCreate + ", from 18.11"
 		}
 	}
 	out.report = report

@@ -5,6 +5,9 @@ package branches
 
 import (
 	"context"
+	"strings"
+
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -24,10 +27,43 @@ const (
 	paramAllowForcePush     = "allow_force_push"
 )
 
+// Without who may unprotect, or without the approval of the code owners, a rule
+// is written that restricts less than was asked, and no other param says it.
+const (
+	unprotectInstead = "Without it the rule leaves unprotecting to every Maintainer, so ask the user before sending the call without it."
+	codeOwnerInstead = "Without code_owner_approval_required no code owner has to approve, so ask the user before sending the call without it."
+)
+
+// protectInstead says what branch.protect takes where the instance does not
+// serve a param of it. A call without who may push or merge lets Maintainers,
+// so a refusal that only advised to leave the param out would open a branch
+// somebody asked to close.
+var protectInstead = map[string]string{
+	paramAllowedToPush:      toolutil.ProtectedRefLevelInstead("push", paramPushLevel),
+	paramAllowedToMerge:     toolutil.ProtectedRefLevelInstead("merge", paramMergeLevel),
+	paramAllowedToUnprotect: unprotectInstead,
+	paramUnprotectLevel:     unprotectInstead,
+	paramCodeOwnerApproval:  codeOwnerInstead,
+}
+
+// updateInstead says the same of branch.update_protected, which has no param
+// for the role that may push or merge.
+var updateInstead = map[string]string{
+	paramAllowedToPush:      updateRoleInstead,
+	paramAllowedToMerge:     updateRoleInstead,
+	paramAllowedToUnprotect: unprotectInstead,
+	paramUnprotectLevel:     unprotectInstead,
+	paramCodeOwnerApproval:  codeOwnerInstead,
+}
+
+// updateRoleInstead is how the role that may push or merge is changed on an
+// instance whose update takes none.
+const updateRoleInstead = "The rule stays as it is. Where the action's schema gives an entry an access_level, an entry may name a role. Elsewhere " + actionBranchLegacyProtect + " sets Developer or Maintainer as the role that may push or merge, on an existing branch by its exact name, " +
+	"and removes entries the rule has, so read the rule with " + actionBranchGetProtected + " first. For anything else ask the user how to go on: a Maintainer can change the rule in the project's repository settings."
+
 // protectionAsked is what a call asks of a protected branch rule, by the
 // params branch.protect and branch.update_protected share.
 type protectionAsked struct {
-	name                           string
 	push, merge, unprotect         *int
 	pushEntries                    []BranchPermissionInput
 	mergeEntries, unprotectEntries []BranchRolePermissionInput
@@ -47,7 +83,7 @@ func (input ProtectInput) asked() protectionAsked {
 // unprotecting alone.
 func (input ProtectedUpdateInput) asked() protectionAsked {
 	return protectionAsked{
-		name: input.Name, unprotect: levelGiven(input.UnprotectAccessLevel),
+		unprotect:   levelGiven(input.UnprotectAccessLevel),
 		pushEntries: input.AllowedToPush, mergeEntries: input.AllowedToMerge, unprotectEntries: input.AllowedToUnprotect,
 		allowForcePush: input.AllowForcePush, codeOwnerFlag: input.CodeOwnerApprovalRequired,
 	}
@@ -73,32 +109,39 @@ func (a protectionAsked) lists(out ProtectedOutput) []toolutil.ProtectedRefAcces
 	}
 }
 
+// What a caller does where Community Edition drops the id and _destroy of an
+// entry, on each of the two actions.
+const (
+	protectEntryIDWayOut = "A new rule has no entry to name, so leave both out"
+	updateEntryIDWayOut  = "To remove a deploy key there, " + actionBranchLegacyProtect + " with developers_can_push replaces every push entry of the rule of an existing branch, not a wildcard, with one role"
+)
+
 // checkBeforeWrite refuses what GitLab is known to drop, before anything is
 // sent. levelParam is the param of the action that names a role for pushing,
-// empty when it has none.
-func (a protectionAsked) checkBeforeWrite(ctx context.Context, client *gitlabclient.Client, op, levelParam string) error {
+// empty when it has none, and entryIDWayOut what the caller does where an entry
+// cannot be named by its id.
+func (a protectionAsked) checkBeforeWrite(ctx context.Context, client *gitlabclient.Client, op, levelParam, entryIDWayOut string) error {
 	lists := a.lists(ProtectedOutput{})
 	if err := toolutil.CheckProtectedRefEntries(op, lists...); err != nil {
 		return err
 	}
 	push := lists[0]
 	push.LevelParam = levelParam
-	return toolutil.CheckCommunityReadsEntries(ctx, client, op, push)
+	if err := toolutil.CheckCommunityReadsEntries(ctx, client, op, push); err != nil {
+		return err
+	}
+	return toolutil.CheckCommunityReadsEntryIDs(ctx, client, op, entryIDWayOut, push)
 }
 
 // compare returns out with what the comparison of the rule with the call
 // found.
-func (a protectionAsked) compare(client *gitlabclient.Client, write toolutil.ProtectedRefWrite, out ProtectedOutput) ProtectedOutput {
+func (a protectionAsked) compare(ctx context.Context, client *gitlabclient.Client, write toolutil.ProtectedRefWrite, out ProtectedOutput) ProtectedOutput {
 	values := toolutil.ProtectedRefFlag(paramAllowForcePush, a.allowForcePush, out.AllowForcePush)
 	values = append(values, toolutil.ProtectedRefFlag(paramCodeOwnerApproval, a.codeOwnerFlag, out.CodeOwnerApprovalRequired)...)
-	if a.name != "" {
-		values = append(values, toolutil.ProtectedRefValue{Param: "name", Asked: a.name, Answered: out.Name})
-	}
 	report := toolutil.CompareProtectedRef(write, a.lists(out), values...)
 	if report.Contradicted() {
-		community := client.Build() == edition.BuildCommunity
-		report.Reason = missingReason(report, community)
-		report.NextStep = missingNextStep(report, community)
+		report.Reason = missingReason(report, client.Build() == edition.BuildCommunity)
+		report.NextStep = a.missingNextStep(ctx, client, report, out.Name)
 	}
 	out.report = report
 	return out
@@ -112,7 +155,7 @@ func missingReason(report *toolutil.ProtectedRefReport, community bool) string {
 	case report.Write == toolutil.ProtectedRefExisting:
 		return ""
 	case community && report.Missed(paramAllowedToPush, paramAllowedToMerge, paramAllowedToUnprotect, paramUnprotectLevel, paramCodeOwnerApproval):
-		return "This GitLab is Community Edition, which takes only deploy keys in allowed_to_push, and none of allowed_to_merge, allowed_to_unprotect, unprotect_access_level and code_owner_approval_required"
+		return "This GitLab is Community Edition, which takes only deploy keys in allowed_to_push, from 18.11, and the id and _destroy of one from 19.7, and none of allowed_to_merge, allowed_to_unprotect, unprotect_access_level and code_owner_approval_required"
 	case report.Missed(paramCodeOwnerApproval):
 		return "Code owner approval needs GitLab Premium or Ultimate for the project, by the plan of its own namespace"
 	case report.Missed(paramAllowForcePush):
@@ -122,20 +165,43 @@ func missingReason(report *toolutil.ProtectedRefReport, community bool) string {
 	}
 }
 
-// missingNextStep is the one next step of a rule that misses a part. A rule
-// that was already there is changed in place: on Community Edition, whose
-// update takes no role, the branches API changes one. A rule that was just
-// written is read and decided upon, since what GitLab dropped once it drops
-// again.
-func missingNextStep(report *toolutil.ProtectedRefReport, community bool) string {
+// missingNextStep is the one next step of the rule name that misses a part. A
+// rule that was just written is read and decided upon, since what GitLab
+// dropped once it drops again. A rule that was already there is changed in
+// place, by the update where it takes roles. Where it takes none, which is
+// Community Edition and an instance whose build is not known, the branches API
+// sets Developer or Maintainer on a branch by its exact name, and nothing this
+// server has sets another level or changes a wildcard.
+func (a protectionAsked) missingNextStep(ctx context.Context, client *gitlabclient.Client, report *toolutil.ProtectedRefReport, name string) string {
 	switch {
 	case report.Write != toolutil.ProtectedRefExisting:
 		return toolutil.HintAction(actionBranchGetProtected, "read the rule again, and ask the user how to go on. The protection stays as it is meanwhile")
-	case community && report.Missed(paramPushLevel, paramMergeLevel):
-		return toolutil.HintAction(actionBranchLegacyProtect, "let Developers push or merge, or only Maintainers, with the protection kept. It takes the name of an existing branch, not a wildcard")
+	case !report.Missed(paramPushLevel, paramMergeLevel) || updateTakesRoles(client):
+		change := "change the rule that is there. It adds the entries it is given"
+		if !toolutil.CommunityDropsEntryIDs(ctx, client) {
+			change += ", and removes an old one with _destroy and its id, which " + actionBranchGetProtected + " answers"
+		}
+		return toolutil.HintAction(actionBranchUpdateProtected, change)
+	case strings.Contains(name, "*") ||
+		report.Missed(paramPushLevel) && !legacySets(*a.push) || report.Missed(paramMergeLevel) && !legacySets(*a.merge):
+		return "Ask the user how to go on: on this GitLab no action here sets that role on the rule that is there, and a Maintainer can in the project's repository settings. The protection stays as it is meanwhile"
 	default:
-		return toolutil.HintAction(actionBranchUpdateProtected, "change the rule that is there. It adds the entries it is given, and removes an old one with _destroy and its id, which "+actionBranchGetProtected+" answers")
+		return toolutil.HintAction(actionBranchLegacyProtect, "let Developers push or merge, or only Maintainers, with the protection kept. It takes the exact name of an existing branch. Setting who may push also removes every deploy key the rule lets push, so tell the user when it has one")
 	}
+}
+
+// updateTakesRoles reports whether branch.update_protected is served with the
+// entries that name a role, which an Enterprise Edition instance alone takes.
+// An instance whose build is not known is served none.
+func updateTakesRoles(client *gitlabclient.Client) bool {
+	build := client.Build()
+	return build.Serving(build.TierOn(client.Tier()), client.IsGitLabDotCom()) == edition.BuildEnterprise
+}
+
+// legacySets reports whether the branches API can give a push or a merge the
+// role level names: its two flags choose between Developer and Maintainer.
+func legacySets(level int) bool {
+	return level == int(gl.DeveloperPermissions) || level == int(gl.MaintainerPermissions)
 }
 
 // askedEntries converts the entries of a list for the comparison.

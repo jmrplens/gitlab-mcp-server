@@ -81,8 +81,9 @@ func entries(list ...map[string]any) []map[string]any { return list }
 
 // TestProtectedRefs_WhatNeedsALicenseOrTheBuild_IsRefusedBeforeItIsSent asks
 // for a user on a branch and on a tag, which needs Premium on both images, and
-// for a role in a list, which Community Edition drops. Nothing of a refused
-// call reaches GitLab, so the ref has no rule afterwards.
+// for a role in a list, which Community Edition drops and is answered with the
+// param that gives it there. Nothing of a refused call reaches GitLab, so the
+// ref has no rule afterwards.
 func TestProtectedRefs_WhatNeedsALicenseOrTheBuild_IsRefusedBeforeItIsSent(t *testing.T) {
 	e := harness.New(t)
 
@@ -100,15 +101,17 @@ func TestProtectedRefs_WhatNeedsALicenseOrTheBuild_IsRefusedBeforeItIsSent(t *te
 				id    harness.ActionID
 				ref   map[string]any
 				param string
+				// level is the param that gives the role on this image.
+				level string
 			}{
-				{actionBranchProtect, branch, "allowed_to_push"},
-				{actionBranchProtect, branch, "allowed_to_merge"},
-				{actionTagProtect, tag, "allowed_to_create"},
+				{actionBranchProtect, branch, "allowed_to_push", "push_access_level"},
+				{actionBranchProtect, branch, "allowed_to_merge", "merge_access_level"},
+				{actionTagProtect, tag, "allowed_to_create", "create_access_level"},
 			} {
 				e.Run(call.param, func(e *harness.Env) {
 					said := harness.ExpectToolError(s, call.id, with(call.ref, map[string]any{call.param: role}), needsEnterpriseBuild)
-					if !strings.Contains(said, thisIsCommunity) {
-						e.T.Errorf("%s was refused with %q, want it to say that %s", call.id, said, thisIsCommunity)
+					if !strings.Contains(said, thisIsCommunity) || !strings.Contains(said, call.level) {
+						e.T.Errorf("%s was refused with %q, want it to say that %s and to name %s", call.id, said, thisIsCommunity, call.level)
 					}
 				})
 			}

@@ -82,8 +82,14 @@ func TestProtect_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 		{
 			name: "code owner approval that was not taken", gitlab: ruleAnswering(http.StatusCreated, groupRuleJSON),
 			input: ProtectInput{CodeOwnerApprovalRequired: new(true)}, isError: true,
-			says:   []string{"do not repeat", "code_owner_approval_required true (GitLab answers false)", actionGet},
+			says:   []string{"The rule was created without a part", "do not repeat", "code_owner_approval_required true (GitLab answers false)", actionGet},
 			silent: []string{actionUnprotect},
+		},
+		{
+			name: "a merge role that was not taken", gitlab: ruleAnswering(http.StatusCreated, groupRuleJSON),
+			input: ProtectInput{PushAccessLevel: new(40), MergeAccessLevel: new(30)}, isError: true,
+			says:   []string{"**Not there**: merge_access_level Developer\n"},
+			silent: []string{actionUnprotect, "push_access_level Maintainer"},
 		},
 		{
 			name: "already protected as asked", gitlab: ruleAnswering(http.StatusConflict, conflict),
@@ -145,9 +151,9 @@ func TestProtect_TheExistingRuleCannotBeRead(t *testing.T) {
 }
 
 // TestUpdate_TheAnswerSaysWhatGitLabStored verifies the same of the update: an
-// entry that is not there, one that was not removed, an unprotect level and a
-// name GitLab did not take are told, and an update it took whole is the rule
-// alone.
+// entry that is not there, one that was not removed and an unprotect level
+// GitLab did not take are told as parts of an update, and an update it took
+// whole is the rule alone.
 func TestUpdate_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -155,11 +161,10 @@ func TestUpdate_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 		says  []string
 	}{
 		{name: "nothing was named"},
-		{name: "a role that is there", input: UpdateInput{Name: "main", AllowedToPush: []BranchPermissionInput{{AccessLevel: new(40)}}}},
+		{name: "a role that is there", input: UpdateInput{AllowedToPush: []BranchPermissionInput{{AccessLevel: new(40)}}}},
 		{name: "a role that is not there", input: UpdateInput{AllowedToPush: []BranchPermissionInput{{AccessLevel: new(30)}}}, says: []string{"allowed_to_push Developer"}},
 		{name: "an entry that was not removed", input: UpdateInput{AllowedToMerge: []BranchPermissionInput{{ID: new(int64(20)), Destroy: new(true)}}}, says: []string{"allowed_to_merge entry 20 removed (it is still there)"}},
 		{name: "an unprotect level that was not taken", input: UpdateInput{UnprotectAccessLevel: new(40)}, says: []string{"unprotect_access_level Maintainer"}},
-		{name: "a name that was not changed", input: UpdateInput{Name: "stable"}, says: []string{"name stable (GitLab answers main)"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -172,7 +177,7 @@ func TestUpdate_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 				assertAnswer(t, out, false, []string{actionUnprotect}, []string{"Not there"})
 				return
 			}
-			assertAnswer(t, out, true, append([]string{"do not repeat", actionGet}, tc.says...), []string{actionUnprotect})
+			assertAnswer(t, out, true, append([]string{"GitLab answered this update without applying a part of it", "do not repeat", actionGet}, tc.says...), []string{actionUnprotect, "was created"})
 		})
 	}
 }

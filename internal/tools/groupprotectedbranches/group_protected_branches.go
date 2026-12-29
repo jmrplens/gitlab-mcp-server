@@ -131,10 +131,13 @@ type ProtectInput struct {
 }
 
 // UpdateInput defines parameters for the Update action which modifies a group-level protected branch rule.
+//
+// It has no name, although the route declares one for a new name and client-go
+// sends it: the route's path is protected_branches/:name, and Grape gives a
+// param of the path over one of the body, so a name here renames nothing.
 type UpdateInput struct {
 	GroupID                   toolutil.StringOrInt    `json:"group_id"                            jsonschema:"Group ID or URL-encoded path,required"`
 	Branch                    string                  `json:"branch"                              jsonschema:"Branch name or wildcard,required"`
-	Name                      string                  `json:"name,omitempty"                      jsonschema:"New branch name or wildcard"`
 	AllowForcePush            *bool                   `json:"allow_force_push,omitempty"          jsonschema:"Allow force push"`
 	CodeOwnerApprovalRequired *bool                   `json:"code_owner_approval_required,omitempty" jsonschema:"Require code owner approval"`
 	AllowedToPush             []BranchPermissionInput `json:"allowed_to_push,omitempty"           jsonschema:"Roles to add to who may push, entries to change by id, or to remove by id with _destroy. An added role narrows nothing while an older entry is wider"`
@@ -301,9 +304,6 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		AllowedToPush:             toBranchPermissions(input.AllowedToPush),
 		AllowedToMerge:            toBranchPermissions(input.AllowedToMerge),
 		AllowedToUnprotect:        toBranchPermissions(input.AllowedToUnprotect),
-	}
-	if input.Name != "" {
-		opts.Name = new(input.Name)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	b, _, err := client.GL().GroupProtectedBranches.UpdateProtectedBranch(string(input.GroupID), input.Branch, opts, gl.WithContext(ctx),

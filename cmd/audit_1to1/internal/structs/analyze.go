@@ -230,6 +230,9 @@ const (
 	// offer an option client-go's CreateGroupOptions carries and GitLab's
 	// update route alone takes.
 	groupParamUpdateOnly = "declared by PUT /groups/:id and not by POST /groups (gitlab-api-live.json, 19.6.1-ee): the create declares optional_params alone and sends declared_params(include_missing: false) to Groups::CreateService, while the key is in optional_update_params (lib/api/helpers/groups_helpers.rb) or optional_update_params_ee (ee/lib/ee/api/helpers/groups_helpers.rb) at v19.6.1-ee, so Grape drops it from a create; group.update offers it, and client-go's CreateGroupOptions keeps the field (issue 1670)"
+	// ruleNameTakenFromThePath is the reason the update of a protected branch
+	// rule, a project's or a group's, offers no new name.
+	ruleNameTakenFromThePath = "declared by PATCH /projects/:id/protected_branches/:name and its group twin as a new name, and never read from the body: the route's own :name is merged over it (Grape 3.2.1, the version GitLab 19.7.0 locks, run with a route of the same shape: params[:name] is the name in the path for a body and for a query alike), so GitLab answers 200 with the rule under the name it had (lib/api/protected_branches.rb and ee/lib/api/group_protected_branches.rb at v19.7.0-ee); another name takes a new rule, and client-go's options keep the field"
 	// groupRuleEntryRefused is the reason an entry of a group's protected
 	// branch rule offers no user, group or deploy key.
 	groupRuleEntryRefused = "declared by POST and PATCH /groups/:id/protected_branches because the group's routes share their params with the project's, and no group's rule takes it: GitLab describes the param itself with 'Group protected branches accept only `access_level` and `member_role_id`' (ee/lib/ee/api/helpers/protected_branches_helpers.rb at v19.7.0-ee), and the entry's checks ask for a project the rule does not have (ee/app/models/concerns/ee/protected_ref_access.rb, app/models/concerns/protected_ref_deploy_key_access.rb); a project's own rule takes the three through branch.protect"
@@ -1060,6 +1063,10 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"epics.ListInput.include_descendant_groups": "exposed as include_descendants (wired to opts.IncludeDescendantGroups)",
 	"epics.ListInput.labels":                    "exposed as label_name []string (wired to opts.Labels)",
 	"pipelines.ListMineInput.cursor":            "exposed as page_token, the next_page_token a page publishes: a next link is applied whole by toolutil.KeysetContinuation, its cursor included, and a bare cursor is wired to opts.Cursor",
+
+	// Declared by a route whose path carries the same name, which wins.
+	"branches.ProtectedUpdateInput.name":      ruleNameTakenFromThePath,
+	"groupprotectedbranches.UpdateInput.name": ruleNameTakenFromThePath,
 
 	// Modeled by client-go on a route that does not declare it.
 	"mergerequests.ListInput.non_archived":         "not offered: GET /projects/:id/merge_requests declares no non_archived (lib/api/merge_requests.rb declares it on the global and the group list alone), so GitLab drops the one ListProjectMergeRequestsOptions sends",

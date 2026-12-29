@@ -12,10 +12,18 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// defaultRoleInstead says what an entry names where the instance serves no
+// custom role, which is the one thing of these actions a tier withholds.
+const defaultRoleInstead = "Name a default role in the entry with access_level, or ask the user: a rule without the entry restricts something else than was asked."
+
+// roleInstead says it of the three lists, of the protect and of the update.
+var roleInstead = map[string]string{
+	"allowed_to_push": defaultRoleInstead, "allowed_to_merge": defaultRoleInstead, "allowed_to_unprotect": defaultRoleInstead,
+}
+
 // protectionAsked is what a call asks of a group's protected branch rule, by
 // the params the protect and the update share.
 type protectionAsked struct {
-	name                                        string
 	push, merge, unprotect                      *int
 	pushEntries, mergeEntries, unprotectEntries []BranchPermissionInput
 	allowForcePush, codeOwnerFlag               *bool
@@ -34,7 +42,7 @@ func (input ProtectInput) asked() protectionAsked {
 // alone.
 func (input UpdateInput) asked() protectionAsked {
 	return protectionAsked{
-		name: input.Name, unprotect: input.UnprotectAccessLevel,
+		unprotect:   input.UnprotectAccessLevel,
 		pushEntries: input.AllowedToPush, mergeEntries: input.AllowedToMerge, unprotectEntries: input.AllowedToUnprotect,
 		allowForcePush: input.AllowForcePush, codeOwnerFlag: input.CodeOwnerApprovalRequired,
 	}
@@ -55,9 +63,6 @@ func (a protectionAsked) lists(out Output) []toolutil.ProtectedRefAccess {
 func (a protectionAsked) compare(write toolutil.ProtectedRefWrite, out Output) Output {
 	values := toolutil.ProtectedRefFlag("allow_force_push", a.allowForcePush, out.AllowForcePush)
 	values = append(values, toolutil.ProtectedRefFlag("code_owner_approval_required", a.codeOwnerFlag, out.CodeOwnerApprovalRequired)...)
-	if a.name != "" {
-		values = append(values, toolutil.ProtectedRefValue{Param: "name", Asked: a.name, Answered: out.Name})
-	}
 	report := toolutil.CompareProtectedRef(write, a.lists(out), values...)
 	if report.Contradicted() {
 		report.NextStep = toolutil.HintAction(actionGet, "read the rule again, and ask the user how to go on. The protection stays as it is meanwhile")

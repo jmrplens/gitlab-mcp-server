@@ -2204,9 +2204,8 @@ func TestBranchProtect_SerializesAllOptions(t *testing.T) {
 	}
 }
 
-// TestProtectedUpdate_SerializesAllOptions verifies that the new
-// ProtectedUpdateInput fields (name rename and allowed_to_* arrays) are
-// serialized into the PATCH request body.
+// TestProtectedUpdate_SerializesAllOptions verifies that the allowed_to_*
+// arrays of ProtectedUpdateInput are serialized into the PATCH request body.
 func TestProtectedUpdate_SerializesAllOptions(t *testing.T) {
 	var gotBody string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2225,7 +2224,6 @@ func TestProtectedUpdate_SerializesAllOptions(t *testing.T) {
 	_, err := ProtectedUpdate(context.Background(), client, ProtectedUpdateInput{
 		ProjectID:      "42",
 		BranchName:     "main",
-		Name:           "main-renamed",
 		AllowedToPush:  []BranchPermissionInput{{GroupID: &gid, AccessLevel: &al}, {DeployKeyID: &gid}},
 		AllowedToMerge: []BranchRolePermissionInput{{AccessLevel: &al}},
 		AllowedToUnprotect: []BranchRolePermissionInput{{
@@ -2235,7 +2233,7 @@ func TestProtectedUpdate_SerializesAllOptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProtectedUpdate() unexpected error: %v", err)
 	}
-	for _, want := range []string{`"name":"main-renamed"`, `"allowed_to_push"`, `"group_id":3`, `"allowed_to_merge"`, `"allowed_to_unprotect"`, `"deploy_key_id":3`} {
+	for _, want := range []string{`"allowed_to_push"`, `"group_id":3`, `"allowed_to_merge"`, `"allowed_to_unprotect"`, `"deploy_key_id":3`} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotBody, want) {
 				t.Errorf("request body missing %q\nbody=%s", want, gotBody)
@@ -2466,7 +2464,7 @@ func TestProtectedBranches_UnreadableCapturedInherited(t *testing.T) {
 		}},
 		{Name: "protected_update", Call: func() error {
 			client := poisoned(`{"id":1,"name":"main","inherited":"yes"}`)
-			_, err := ProtectedUpdate(context.Background(), client, ProtectedUpdateInput{ProjectID: "42", BranchName: "main", Name: "main-2"})
+			_, err := ProtectedUpdate(context.Background(), client, ProtectedUpdateInput{ProjectID: "42", BranchName: "main"})
 			return err
 		}},
 	})
@@ -2558,7 +2556,7 @@ func TestProtectedBranches_UnreadableCapturedMemberRoleName(t *testing.T) {
 			return err
 		}},
 		{Name: "protected_update", Call: func() error {
-			_, err := ProtectedUpdate(context.Background(), poisoned(branch), ProtectedUpdateInput{ProjectID: "42", BranchName: "main", Name: "main-2"})
+			_, err := ProtectedUpdate(context.Background(), poisoned(branch), ProtectedUpdateInput{ProjectID: "42", BranchName: "main"})
 			return err
 		}},
 	})
@@ -2851,17 +2849,17 @@ func TestBranchProtect_PermissionEntriesReachTheirOwnArrays(t *testing.T) {
 }
 
 // TestProtectedUpdate_PermissionEntriesReachTheirOwnArrays holds the update
-// path to the same contract, and pins the rename beside it. The deploy key and
-// the custom member role are exercised here rather than on the protect path so
-// all five ways of naming a principal are covered once between the two.
+// path to the same contract, and pins that no name is sent beside them, since
+// GitLab reads the one in the path. The deploy key and the custom member role
+// are exercised here rather than on the protect path so all five ways of naming
+// a principal are covered once between the two.
 func TestProtectedUpdate_PermissionEntriesReachTheirOwnArrays(t *testing.T) {
 	got := captureProtectRequest(t, http.MethodPatch, pathProtectedBranches+"/main",
-		`{"id":1,"name":"main-renamed"}`,
+		`{"id":1,"name":"main"}`,
 		func(client *gitlabclient.Client) error {
 			_, err := ProtectedUpdate(context.Background(), client, ProtectedUpdateInput{
 				ProjectID:          "42",
 				BranchName:         "main",
-				Name:               "main-renamed",
 				AllowedToPush:      []BranchPermissionInput{{DeployKeyID: new(int64(44))}},
 				AllowedToMerge:     []BranchRolePermissionInput{{GroupID: new(int64(55)), AccessLevel: new(40)}},
 				AllowedToUnprotect: []BranchRolePermissionInput{{MemberRoleID: new(int64(66))}},
@@ -2869,8 +2867,8 @@ func TestProtectedUpdate_PermissionEntriesReachTheirOwnArrays(t *testing.T) {
 			return err
 		})
 
-	if got.Name != "main-renamed" {
-		t.Errorf("name = %q, want the rename to reach GitLab", got.Name)
+	if got.Name != "" {
+		t.Errorf("name = %q, want none, since GitLab ignores one", got.Name)
 	}
 	assertSingleEntry(t, "allowed_to_push", got.AllowedToPush,
 		permissionRequest{DeployKeyID: new(int64(44))})

@@ -101,6 +101,14 @@ func TestProtectTag_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 			silent:  []string{"tag.unprotect"},
 		},
 		{
+			name:    "a role Community Edition did not give",
+			gitlab:  created(communityVersion, rule),
+			input:   ProtectTagInput{CreateAccessLevel: new(0)},
+			isError: true,
+			says:    []string{"do not repeat", "create_access_level No access", "tag.get_protected"},
+			silent:  []string{"Community Edition", "tag.unprotect"},
+		},
+		{
 			name:    "a group an Enterprise Edition dropped",
 			gitlab:  created(enterpriseVersion, rule),
 			input:   ProtectTagInput{AllowedToCreate: []TagPermission{{GroupID: 9}}},

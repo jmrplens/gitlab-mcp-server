@@ -39,7 +39,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		tagSpec("get_protected", toolutil.RouteAction(client, GetProtectedTag), "gitlab_tag_get_protected", true, true),
 		// gitlab_tag_protect — protect a tag (or wildcard pattern) with create access levels.
 		// Idempotent: a name that has a rule is answered with that rule, unchanged.
-		tagSpec("protect", toolutil.RouteAction(client, ProtectTag), "gitlab_tag_protect", false, true),
+		tagSpec("protect", toolutil.RouteAction(client, ProtectTag).WithInsteadOfPruned(protectInstead), "gitlab_tag_protect", false, true),
 		// gitlab_tag_unprotect — remove protection from a tag (destructive).
 		tagSpec("unprotect", toolutil.DestructiveVoidAction(client, UnprotectTag), "gitlab_tag_unprotect", false, true),
 	}

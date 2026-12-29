@@ -131,8 +131,9 @@ func branchAccessDescriptionsToOutput(in []*gl.BranchAccessDescription, extras [
 // allowed_to_push permission entry. Each entry grants access either by a coarse
 // access level or by a specific user, group, custom member role, or deploy key.
 //
-// Community Edition declares deploy_key_id, id and _destroy alone and drops
-// the rest (lib/api/helpers/protected_branches_helpers.rb). An Enterprise
+// Community Edition declares deploy_key_id from 18.11, id and _destroy from
+// 19.7, and drops the rest (lib/api/helpers/protected_branches_helpers.rb). A
+// new rule has no entry to name, and answers 404 to an id. An Enterprise
 // Edition instance takes a role without a license, and refuses a user or a
 // group without Premium and a custom role without Ultimate
 // (doc/api/protected_branches.md).

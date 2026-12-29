@@ -9,11 +9,13 @@ package branches
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -24,6 +26,10 @@ const (
 	communityVersion    = `{"version":"19.7.0","enterprise":false}`
 	oldCommunityVersion = `{"version":"18.10.8","enterprise":false}`
 	enterpriseVersion   = `{"version":"19.7.0-ee","enterprise":true}`
+
+	// lastWithoutEntryIDs is the last release whose Community Edition drops the
+	// id and _destroy of an entry.
+	lastWithoutEntryIDs = `{"version":"19.6.2","enterprise":false}`
 )
 
 // ruleGitLab is a stand-in GitLab with one protected branch rule on main: it
@@ -184,6 +190,112 @@ func TestProtect_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 	}
 }
 
+// TestProtect_EachListIsJudgedByItsOwnParams verifies that who may push, merge
+// and unprotect are each compared with what the call asked of that list, by the
+// level and by the entries: a part GitLab dropped is named by its own param,
+// and one it stored is not reported, whatever the other lists hold.
+func TestProtect_EachListIsJudgedByItsOwnParams(t *testing.T) {
+	const rule = `{"id":1,"name":"main",` +
+		`"push_access_levels":[{"id":10,"access_level":0,"access_level_description":"No one"}],` +
+		`"merge_access_levels":[{"id":20,"access_level":40,"access_level_description":"Maintainers"},{"id":21,"access_level":40,"access_level_description":"Release role","member_role_id":8}],` +
+		`"unprotect_access_levels":[{"id":30,"access_level":60,"access_level_description":"Instance admins"}]}`
+	role := func(level int) []BranchRolePermissionInput { return []BranchRolePermissionInput{{AccessLevel: &level}} }
+	customRole := func(id int64) []BranchRolePermissionInput {
+		return []BranchRolePermissionInput{{MemberRoleID: &id}}
+	}
+	cases := []struct {
+		name    string
+		input   ProtectInput
+		missing string
+	}{
+		{"every level is stored", ProtectInput{PushAccessLevel: new(0), MergeAccessLevel: new(40), UnprotectAccessLevel: 60}, ""},
+		{"a merge level that was dropped", ProtectInput{PushAccessLevel: new(0), MergeAccessLevel: new(0)}, "merge_access_level No access"},
+		{"an unprotect level that was dropped", ProtectInput{UnprotectAccessLevel: 40}, "unprotect_access_level Maintainer"},
+		{"a merge role that is stored", ProtectInput{AllowedToMerge: role(40)}, ""},
+		{"a merge role that was dropped", ProtectInput{AllowedToMerge: role(30)}, "allowed_to_merge Developer"},
+		{"a custom role that is stored", ProtectInput{AllowedToMerge: customRole(8)}, ""},
+		{"a custom role that was dropped", ProtectInput{AllowedToMerge: customRole(9)}, "allowed_to_merge custom role 9"},
+		{"an unprotect role that is stored", ProtectInput{AllowedToUnprotect: role(60)}, ""},
+		{"an unprotect role that was dropped", ProtectInput{AllowedToUnprotect: role(30)}, "allowed_to_unprotect Developer"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, _ := ruleGitLab{version: enterpriseVersion, writeStatus: http.StatusCreated, rule: rule}.client(t)
+			tc.input.ProjectID, tc.input.BranchName = "42", "main"
+			out, err := Protect(t.Context(), client, tc.input)
+			if err != nil {
+				t.Fatalf(fmtProtectErr, err)
+			}
+			if tc.missing == "" {
+				assertAnswer(t, out, false, nil, []string{"Not there", "Not confirmed"})
+				return
+			}
+			assertAnswer(t, out, true, []string{"**Not there**: " + tc.missing + "\n", "The rule was created without a part"}, nil)
+		})
+	}
+}
+
+// TestProtect_ARuleThatIsThere_TheNextStepCanDoWhatWasAsked verifies the one
+// next step of a rule that was there and does not hold what was asked. Where
+// the update takes roles it is the update. Elsewhere the branches API sets
+// Developer or Maintainer on a branch by its exact name, and removes the deploy
+// keys, which the step says; for any other level and for a wildcard nothing
+// here changes the rule, and the step asks the user instead of naming an action
+// that would keep the branch open or open it further.
+func TestProtect_ARuleThatIsThere_TheNextStepCanDoWhatWasAsked(t *testing.T) {
+	const (
+		legacy = "branch.legacy_protect"
+		update = "branch.update_protected"
+		remove = "_destroy"
+		askNow = "Ask the user how to go on"
+		// A level no case is told of, so that every other one asked for is
+		// missing.
+		noneAskedFor = `"push_access_levels":[{"id":10,"access_level":10}],"merge_access_levels":[{"id":20,"access_level":10}]`
+	)
+	everyStep := []string{legacy, update, remove, askNow, actionBranchUnprotect}
+	cases := []struct {
+		name    string
+		version string
+		tier    edition.Tier
+		branch  string
+		input   ProtectInput
+		says    []string
+	}{
+		{"Developers push on Community Edition", communityVersion, edition.Free, "main", ProtectInput{PushAccessLevel: new(30)}, []string{legacy, "deploy key"}},
+		{"Maintainers push on Community Edition", communityVersion, edition.Free, "main", ProtectInput{PushAccessLevel: new(40)}, []string{legacy}},
+		{"Developers merge on Community Edition", communityVersion, edition.Free, "main", ProtectInput{MergeAccessLevel: new(30)}, []string{legacy}},
+		{"nobody pushes on Community Edition", communityVersion, edition.Free, "main", ProtectInput{PushAccessLevel: new(0)}, []string{askNow, "repository settings"}},
+		{"administrators push on Community Edition", communityVersion, edition.Free, "main", ProtectInput{PushAccessLevel: new(60)}, []string{askNow}},
+		{"nobody merges on Community Edition", communityVersion, edition.Free, "main", ProtectInput{MergeAccessLevel: new(0)}, []string{askNow}},
+		{"one level of two it cannot set", communityVersion, edition.Free, "main", ProtectInput{PushAccessLevel: new(30), MergeAccessLevel: new(0)}, []string{askNow}},
+		{"a level it cannot set that the rule holds", communityVersion, edition.Free, "main", ProtectInput{PushAccessLevel: new(30), MergeAccessLevel: new(10)}, []string{legacy}},
+		{"a wildcard on Community Edition", communityVersion, edition.Free, "release/*", ProtectInput{PushAccessLevel: new(30)}, []string{askNow}},
+		{"force push alone on Community Edition", communityVersion, edition.Free, "release/*", ProtectInput{AllowForcePush: new(true)}, []string{update, remove}},
+		{"force push alone before an entry had an id", lastWithoutEntryIDs, edition.Free, "main", ProtectInput{AllowForcePush: new(true)}, []string{update}},
+		{"Developers push on a build nobody read", "", edition.Free, "main", ProtectInput{PushAccessLevel: new(30)}, []string{legacy, "deploy key"}},
+		{"nobody pushes on a build nobody read", "", edition.Free, "main", ProtectInput{PushAccessLevel: new(0)}, []string{askNow}},
+		{"a paid tier pinned on a build nobody read", "", edition.Premium, "main", ProtectInput{PushAccessLevel: new(30)}, []string{update, remove}},
+		{"a paid tier pinned on Community Edition", communityVersion, edition.Premium, "main", ProtectInput{PushAccessLevel: new(30)}, []string{legacy}},
+		{"nobody pushes on Enterprise Edition", enterpriseVersion, edition.Free, "main", ProtectInput{PushAccessLevel: new(0)}, []string{update, remove}},
+		{"a wildcard on Enterprise Edition", enterpriseVersion, edition.Free, "release/*", ProtectInput{PushAccessLevel: new(30)}, []string{update, remove}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, _ := ruleGitLab{version: tc.version, writeStatus: http.StatusConflict, rule: `{"id":1,"name":"` + tc.branch + `",` + noneAskedFor + `}`}.client(t)
+			if tc.tier != edition.Free {
+				client.PinTier(tc.tier)
+			}
+			tc.input.ProjectID, tc.input.BranchName = "42", tc.branch
+			out, err := Protect(t.Context(), client, tc.input)
+			if err != nil {
+				t.Fatalf(fmtProtectErr, err)
+			}
+			unsaid := slices.DeleteFunc(slices.Clone(everyStep), func(step string) bool { return slices.Contains(tc.says, step) })
+			assertAnswer(t, out, true, tc.says, unsaid)
+		})
+	}
+}
+
 // assertAnswer holds the rendered answer to whether it is an error and to what
 // it says and does not say.
 func assertAnswer(t *testing.T, out ProtectedOutput, isError bool, says, silent []string) {
@@ -205,9 +317,9 @@ func assertAnswer(t *testing.T, out ProtectedOutput, isError bool, says, silent 
 }
 
 // TestProtectedUpdate_TheAnswerSaysWhatGitLabStored verifies the same of
-// branch.update_protected: an entry GitLab dropped, one it left in place, a new
-// value it did not take and a name it did not change are told, and an update
-// it took whole is the rule alone.
+// branch.update_protected: an entry GitLab dropped, one it left in place and a
+// new value it did not take are told as parts of an update, and an update it
+// took whole is the rule alone.
 func TestProtectedUpdate_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 	const rule = `{"id":1,"name":"main","push_access_levels":[{"id":10,"access_level":40,"access_level_description":"Maintainers"}],"merge_access_levels":[]}`
 	cases := []struct {
@@ -217,7 +329,7 @@ func TestProtectedUpdate_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 		says    []string
 	}{
 		{name: "nothing was named", input: ProtectedUpdateInput{}},
-		{name: "the entry holds what was asked", input: ProtectedUpdateInput{Name: "main", AllowedToPush: []BranchPermissionInput{{ID: new(int64(10)), AccessLevel: new(40)}}}},
+		{name: "the entry holds what was asked", input: ProtectedUpdateInput{AllowedToPush: []BranchPermissionInput{{ID: new(int64(10)), AccessLevel: new(40)}}}},
 		{name: "an entry that was asked to stay", input: ProtectedUpdateInput{AllowedToPush: []BranchPermissionInput{{ID: new(int64(10)), Destroy: new(false)}}}},
 		{
 			name: "a user that was dropped", isError: true,
@@ -235,11 +347,6 @@ func TestProtectedUpdate_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 			says:  []string{"allowed_to_push entry 10 as Developer"},
 		},
 		{
-			name: "a name that was not changed", isError: true,
-			input: ProtectedUpdateInput{Name: "release/*"},
-			says:  []string{"name release/"},
-		},
-		{
 			name: "an unprotect level that was dropped", isError: true,
 			input: ProtectedUpdateInput{UnprotectAccessLevel: 40},
 			says:  []string{"unprotect_access_level Maintainer"},
@@ -253,11 +360,11 @@ func TestProtectedUpdate_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ProtectedUpdate() unexpected error: %v", err)
 			}
-			silent := []string{"Not there"}
-			if tc.isError {
-				silent = []string{actionBranchUnprotect}
+			if !tc.isError {
+				assertAnswer(t, out, false, nil, []string{"Not there"})
+				return
 			}
-			assertAnswer(t, out, tc.isError, tc.says, silent)
+			assertAnswer(t, out, true, append(tc.says, "GitLab answered this update without applying a part of it"), []string{actionBranchUnprotect, "was created"})
 		})
 	}
 }
@@ -295,16 +402,22 @@ func TestProtectedUpdate_AnEntryTheRuleHas(t *testing.T) {
 
 // TestProtectedBranchWrites_RefuseWhatGitLabWouldDrop verifies that neither
 // write is sent when what it asks for is known to be dropped: the removal of an
-// entry nobody named, which GitLab ignores, and any entry of allowed_to_push
-// on a Community Edition release that does not read them.
+// entry nobody named, which GitLab ignores, any entry of allowed_to_push on a
+// Community Edition release that does not read them, and an entry named by its
+// id on one that reads no id.
 func TestProtectedBranchWrites_RefuseWhatGitLabWouldDrop(t *testing.T) {
 	key := []BranchPermissionInput{{DeployKeyID: new(int64(3))}}
+	named := []BranchPermissionInput{{ID: new(int64(10)), DeployKeyID: new(int64(3))}}
 	cases := []struct {
 		name    string
 		version string
 		entries []BranchPermissionInput
 		says    []string
 	}{
+		{"an entry named by its id before Community Edition reads one", lastWithoutEntryIDs, named, []string{"allowed_to_push", "_destroy", "19.7", "19.6.2", "nothing was sent"}},
+		{"a deploy key before Community Edition reads an id", lastWithoutEntryIDs, key, nil},
+		{"an entry named by its id on Community Edition", communityVersion, named, nil},
+		{"an entry named by its id on an older Enterprise Edition", `{"version":"19.6.2-ee","enterprise":true}`, named, nil},
 		{"a removal without the entry's id", enterpriseVersion, []BranchPermissionInput{{AccessLevel: new(40), Destroy: new(true)}}, []string{"allowed_to_push", "_destroy", "id"}},
 		{"a deploy key on an older Community Edition", oldCommunityVersion, key, []string{"allowed_to_push", "18.11", "18.10.8", "nothing was sent"}},
 		{"a deploy key on Community Edition", communityVersion, key, nil},
@@ -329,6 +442,42 @@ func TestProtectedBranchWrites_RefuseWhatGitLabWouldDrop(t *testing.T) {
 				for _, want := range tc.says {
 					if err == nil || !strings.Contains(err.Error(), want) {
 						t.Errorf("error = %v, want it to say %q", err, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestProtectedBranchWrites_ARefusedEntry_NamesTheWayOfItsAction verifies that
+// each write names what does the same on that instance: the protect has a param
+// for a role, and the update has none, so a deploy key an older Community
+// Edition cannot remove by its id is removed with the branches API.
+func TestProtectedBranchWrites_ARefusedEntry_NamesTheWayOfItsAction(t *testing.T) {
+	const levelParam, legacy = "push_access_level", "branch.legacy_protect"
+	key := []BranchPermissionInput{{DeployKeyID: new(int64(3))}}
+	removal := []BranchPermissionInput{{ID: new(int64(10)), Destroy: new(true)}}
+	cases := []struct {
+		name            string
+		version         string
+		entries         []BranchPermissionInput
+		protect, update map[string]bool
+	}{
+		{"the entries are not read", oldCommunityVersion, key, map[string]bool{levelParam: true, legacy: false}, map[string]bool{levelParam: false, legacy: false}},
+		{"their ids are not read", lastWithoutEntryIDs, removal, map[string]bool{levelParam: false, legacy: false}, map[string]bool{levelParam: false, legacy: true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, _ := ruleGitLab{version: tc.version, writeStatus: http.StatusCreated, rule: `{"id":1,"name":"main"}`}.client(t)
+			_, protectErr := Protect(t.Context(), client, ProtectInput{ProjectID: "42", BranchName: "main", AllowedToPush: tc.entries})
+			_, updateErr := ProtectedUpdate(t.Context(), client, ProtectedUpdateInput{ProjectID: "42", BranchName: "main", AllowedToPush: tc.entries})
+			for _, answer := range []struct {
+				err   error
+				names map[string]bool
+			}{{protectErr, tc.protect}, {updateErr, tc.update}} {
+				for name, want := range answer.names {
+					if answer.err == nil || strings.Contains(answer.err.Error(), name) != want {
+						t.Errorf("error = %v, want it to name %s = %t", answer.err, name, want)
 					}
 				}
 			}
