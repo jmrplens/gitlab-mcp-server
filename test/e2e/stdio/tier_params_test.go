@@ -75,3 +75,42 @@ func TestTierParams_APremiumMemberOfAnObjectIsAnsweredWithItsTier(t *testing.T) 
 		})
 	}
 }
+
+// TestTierParams_AnEmptyPremiumMemberIsNotSentAndRefusesNothing protects a
+// branch on a pinned Free instance with an entry whose paid member is null, an
+// empty text or an empty list, the way a client fills an object whole, on each
+// surface: nothing would be sent for it, so the call runs. The individual
+// surface's schema does not hold the member, and the SDK refused it as an
+// unexpected property; the decoder behind the other two refused a text and a
+// list given for a number.
+func TestTierParams_AnEmptyPremiumMemberIsNotSentAndRefusesNothing(t *testing.T) {
+	surfaces := []struct {
+		surface string
+		opens   string
+		closes  string
+	}{
+		{surface: "individual", opens: `{"name":"gitlab_branch_protect","arguments":{`, closes: `}}`},
+		{surface: "meta", opens: `{"name":"gitlab_branch","arguments":{"action":"protect","params":{`, closes: `}}}`},
+		{surface: "dynamic", opens: `{"name":"gitlab_execute_action","arguments":{"action":"branch.protect","params":{`, closes: `}}}`},
+	}
+	for _, tc := range surfaces {
+		t.Run(tc.surface, func(t *testing.T) {
+			fake := startFakeGitLab(t)
+			env := baseEnv(fake.URL)
+			env["GITLAB_MCP_TOOL_SURFACE"] = tc.surface
+			env["GITLAB_MCP_TIER"] = "free"
+			s := startSession(t, env)
+
+			for index, empty := range []string{`null`, `""`, `[]`} {
+				t.Run(empty, func(t *testing.T) {
+					fake.branchesProtected.Store(0)
+					protect := `"project_id":"42","branch_name":"main","allowed_to_push":[{"access_level":40,"user_id":null,"member_role_id":` + empty + `}]`
+					text := resultText(t, s.call(t, request(index+1, "tools/call", tc.opens+protect+tc.closes)))
+					if got := fake.branchesProtected.Load(); got != 1 {
+						t.Errorf("GitLab was asked %d times, want once; the answer was %q", got, text)
+					}
+				})
+			}
+		})
+	}
+}

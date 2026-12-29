@@ -137,6 +137,74 @@ func TestNarrowedCallMiddleware_TierPrunedParam_IsAnsweredWithItsTier(t *testing
 	})
 }
 
+// TestNarrowedCallMiddleware_AnEmptyTierPrunedMember_IsTakenOutOfTheCall
+// verifies a paid member below the root that says nothing, which the check
+// lets through, does not reach the SDK, whose schema would refuse it as an
+// unexpected property: the call goes on without it, every other value as it
+// was sent, and the request the client's session holds is not written to. A
+// call with nothing to take out goes on as the same request.
+func TestNarrowedCallMiddleware_AnEmptyTierPrunedMember_IsTakenOutOfTheCall(t *testing.T) {
+	protect := individualTool(t, "branch.protect")
+	view := individualTool(t, "issue.work_item_saved_view_create")
+	for _, tc := range []struct {
+		name      string
+		surface   string
+		tool      string
+		arguments string
+		want      string
+	}{
+		{
+			name: "individual, in the entry of a list", surface: config.ToolSurfaceIndividual, tool: protect,
+			arguments: `{"project_id":9007199254740993,"branch_name":"main","allowed_to_push":[{"access_level":40,"Member_Role_ID":null}]}`,
+			want:      `{"allowed_to_push":[{"access_level":40}],"branch_name":"main","project_id":9007199254740993}`,
+		},
+		{
+			name: "individual, in an object", surface: config.ToolSurfaceIndividual, tool: view,
+			arguments: `{"namespace_path":"g","name":"v","filters":{"search":"x","weight":"","not":{"weight":null}}}`,
+			want:      `{"filters":{"not":{},"search":"x"},"name":"v","namespace_path":"g"}`,
+		},
+		{
+			name: "meta", surface: config.ToolSurfaceMeta, tool: "gitlab_issue",
+			arguments: `{"action":"work_item_saved_view_create","params":{"name":"v","filters":{"weight":""}},"other":1}`,
+			want:      `{"action":"work_item_saved_view_create","other":1,"params":{"filters":{},"name":"v"}}`,
+		},
+		{
+			name: "nothing to take out", surface: config.ToolSurfaceIndividual, tool: view,
+			arguments: `{"namespace_path":"g", "name":"v", "filters":{"search":""}}`,
+		},
+		{
+			name: "arguments that are no JSON, left to the SDK", surface: config.ToolSurfaceIndividual, tool: view,
+			arguments: `{"filters":{"weight":""},}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			index := freeIndex(t, tc.surface)
+			sent := metaCall(tc.tool, tc.arguments)
+			var passed mcp.Request
+			next := func(_ context.Context, _ string, req mcp.Request) (mcp.Result, error) {
+				passed = req
+				return &mcp.CallToolResult{}, nil
+			}
+			if result, err := NarrowedCallMiddleware(func() *ToolActions { return index })(next)(context.Background(), methodToolsCall, sent); err != nil || passed == nil {
+				t.Fatalf("NarrowedCallMiddleware = %+v, %v; want the call passed on", result, err)
+			}
+			if tc.want == "" {
+				if passed != sent {
+					t.Errorf("the call went on as another request, want the one sent")
+				}
+				return
+			}
+			raw, _ := passed.GetParams().(*mcp.CallToolParamsRaw)
+			if raw == nil || raw.Name != tc.tool || string(raw.Arguments) != tc.want {
+				t.Errorf("the call went on as %+v, want %s with %s", raw, tc.tool, tc.want)
+			}
+			if held, _ := sent.GetParams().(*mcp.CallToolParamsRaw); string(held.Arguments) != tc.arguments {
+				t.Errorf("the request sent now holds %s, want it left as %s", held.Arguments, tc.arguments)
+			}
+		})
+	}
+}
+
 // TestToolActions_TierPrunedRefusal_LeavesEveryOtherCallAlone verifies the
 // calls the check does not answer: a call sending only served params, one
 // whose params cannot be read, a tool that runs no route of this index, an

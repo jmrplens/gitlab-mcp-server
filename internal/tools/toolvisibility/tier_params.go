@@ -67,6 +67,37 @@ func (t *ToolActions) TierPrunedRefusal(name string, arguments json.RawMessage) 
 	return toolutil.TierPrunedParamsRefusal(callName, route, pruned, t.tier, t.tierPinned, true), callName
 }
 
+// withoutEmptyPruned returns the arguments of a call [ToolActions.TierPrunedRefusal]
+// lets through without the members below the root of its params that the tier
+// left out of the served schema and that say nothing
+// ([toolutil.DropEmptyTierPruned]), and whether there was one to take out. The
+// handler sends nothing for them, on whichever surface the call comes in, and
+// the SDK would refuse them as unexpected properties where the schema it holds
+// describes the params.
+func (t *ToolActions) withoutEmptyPruned(name string, arguments json.RawMessage) (json.RawMessage, bool) {
+	route, _, params := t.paramsRoute(name, arguments)
+	if !t.tierKnown || !namesAny(params, toolutil.TierPrunedRoots(route)) {
+		return nil, false
+	}
+	// A number is kept as it was written, since an id can be wider than the
+	// float64 it would otherwise be read into.
+	decoder := json.NewDecoder(bytes.NewReader(arguments))
+	decoder.UseNumber()
+	var whole map[string]any
+	if decoder.Decode(&whole) != nil {
+		return nil, false
+	}
+	given := whole
+	if _, grouped := t.groups[name]; grouped {
+		given, _ = whole["params"].(map[string]any)
+	}
+	if !toolutil.DropEmptyTierPruned(route, given) {
+		return nil, false
+	}
+	rest, err := json.Marshal(whole)
+	return rest, err == nil
+}
+
 // paramsRoute is the route a call to the named tool runs, the name its
 // refusals call it by, and the raw JSON of its params: an individual tool's
 // arguments whole, a meta tool's params member under the route its action

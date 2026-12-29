@@ -934,6 +934,11 @@ func (r *Registry) Execute(ctx context.Context, req *mcp.CallToolRequest, input 
 		toolutil.LogToolRefusal(ctx, req, executeCallName(entry.ID), toolutil.RefusalInvalidParams)
 		return toolutil.TierPrunedParamsRefusal(executeCallName(entry.ID), entry.Route, pruned, tier, pinned, known), nil, nil
 	}
+	// One below the root that says nothing is let through, and taken out here
+	// as the middleware of the other surfaces does. The decoder takes neither
+	// an empty text for a number nor an empty list for a text, so it would
+	// refuse the call over a member nothing is sent for.
+	toolutil.DropEmptyTierPruned(entry.Route, params)
 	if result := validateDynamicExecuteParams(entry, params); result != nil {
 		toolutil.LogToolRefusal(ctx, req, executeCallName(entry.ID), toolutil.RefusalInvalidParams)
 		return result, nil, nil
