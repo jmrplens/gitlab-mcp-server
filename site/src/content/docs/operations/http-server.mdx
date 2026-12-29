@@ -483,7 +483,7 @@ Stateless mode accepts `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26` an
 
 Every cacheable result carries [SEP-2549](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2549) hints. Almost everything is `private`, because catalogs and resource content are filtered by the caller's token scopes and licensing tier and must never be served from a shared cache. The prompt catalog is the exception: its {stats.prompts} prompts are compiled into the binary and no tier, token or surface setting alters one, so marking it private would cost every client a round trip for a body that could have been shared.
 
-The freshness window depends on how the licensing tier was resolved. A detected tier can change under a running server, as a [provisional](#a-provisional-tier) one does when it is answered, so the tool catalog gets a shorter window; `--tier` or `GITLAB_MCP_TIER` pins it and lifts that to an hour, once the instance has said which GitLab edition it runs.
+The freshness window depends on how the licensing tier was resolved. A detected tier can change under a running server, as a [provisional](#a-provisional-tier) one does when it is answered, so the tool catalog gets a shorter window; `--tier` or `GITLAB_MCP_TIER` pins it and lifts that to an hour, when the instance has said which GitLab edition it runs by the time the entry is built. An entry built before that keeps the five minutes, even once the edition is read, unless the answer changes what it is served and so replaces it.
 
 | Result                                       | `cacheScope` | `ttlMs`, tier detected | `ttlMs`, tier pinned |
 | -------------------------------------------- | ------------ | ---------------------- | -------------------- |
@@ -576,7 +576,7 @@ The tier is part of the configuration shape a server is built for, so moving it 
 
 ### The GitLab edition of the instance
 
-Whether an instance runs Community Edition or Enterprise Edition is read when an entry is built, whatever `--tier` says, and no flag names it. It is read from `GET /version`, and when that says nothing (a fine-grained token that may not read it, for one) from how the instance answers `GET /license`: only Enterprise Edition has that route, so GitLab's own `404` means Community Edition and any other answer of its API means Enterprise Edition. It decides three things:
+Whether an instance runs Community Edition or Enterprise Edition is read when an entry is built, whatever `--tier` says, and no flag names it. It is read from `GET /version`, and when that says nothing (a fine-grained token that may not read it, for one) from how the instance answers `GET /license`: only Enterprise Edition has that route, so GitLab's own `404` for a route it does not have means Community Edition, and the license, an empty license or a refusal with `401` or `403` means Enterprise Edition. Any other answer, such as a `429`, a server error or a proxy's page, leaves the edition unread. It decides three things:
 
 - **Community Edition is served as `free`.** A `--tier` of `premium` or `ultimate` cannot hold there, because that GitLab takes no license and answers the paid routes with `404`. The entry is logged with `tier` as `free`, beside a `WARN` that names the pinned tier.
 - **An Enterprise Edition instance at `free` is served more than Community Edition**: the actions and parameters the [tool reference](/gitlab-mcp-server/reference/tools/) marks with Enterprise Edition. The two are different configuration shapes, so a deployment that publishes one of each builds a server for each.
