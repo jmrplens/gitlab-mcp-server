@@ -491,8 +491,6 @@ func TestCreate_EachOptionReachesTheRequest(t *testing.T) {
 		{"projects_limit", CreateInput{ProjectsLimit: &five}, map[string]any{"projects_limit": float64(5)}},
 		{"theme_id", CreateInput{ThemeID: &five}, map[string]any{"theme_id": float64(5)}},
 		{"color_scheme_id", CreateInput{ColorSchemeID: &five}, map[string]any{"color_scheme_id": float64(5)}},
-		{"shared_runners_minutes_limit", CreateInput{SharedRunnersMinutesLimit: &five}, map[string]any{"shared_runners_minutes_limit": float64(5)}},
-		{"extra_shared_runners_minutes_limit", CreateInput{ExtraSharedRunnersMinutesLimit: &five}, map[string]any{"extra_shared_runners_minutes_limit": float64(5)}},
 		{"nothing", CreateInput{}, map[string]any{}},
 	}
 

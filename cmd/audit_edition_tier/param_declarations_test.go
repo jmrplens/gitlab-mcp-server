@@ -727,6 +727,19 @@ const (
 	routeReleaseUpdate     = "PUT /projects/:id/releases/:tag_name"
 )
 
+// The compute minutes and LDAP rows of doc/api/users.md, as GitLab's page
+// carries them at v19.7.0-ee, and the routes they document. The page writes
+// the attributes of the two writes without their type, which requestTable has
+// a column for.
+const (
+	rowUserSkipLDAP     = "| `skip_ldap` | boolean | no | Skip LDAP users. Premium and Ultimate only. |"
+	rowUserExtraMinutes = "| `extra_shared_runners_minutes_limit` | integer | no | Can be set by administrators only. Additional compute minutes for this user. Premium and Ultimate only. |"
+	rowUserMinutes      = "| `shared_runners_minutes_limit` | integer | no | Can be set by administrators only. Maximum number of monthly compute minutes for this user. Can be `nil` (default; inherit system default), `0` (unlimited), or `> 0`. Premium and Ultimate only. |"
+	routeUsersList      = "GET /users"
+	routeUserCreate     = "POST /users"
+	routeUserModify     = "PUT /users/:id"
+)
+
 // TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles drives the entry
 // point over a module root whose record names the actions of one page and
 // whose cache holds that page's sections, for each page whose rows issue 1240
@@ -932,6 +945,26 @@ func TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles(t *testing.T) {
 			want: map[string]string{
 				"release.create milestone_ids": categoryValueLevelGate,
 				"release.update milestone_ids": categoryValueLevelGate,
+			},
+		},
+		{
+			// The create's two rows open no finding: the action offers
+			// neither limit, since GitLab drops both there.
+			name:   "users",
+			area:   "users",
+			domain: "users",
+			page: endpointSection("List all users", routeUsersList, rowUserSkipLDAP) +
+				endpointSection("Create a user", routeUserCreate, rowUserExtraMinutes, rowUserMinutes) +
+				endpointSection("Modify a user", routeUserModify, rowUserExtraMinutes, rowUserMinutes),
+			record: []actionrequests.RecordAction{
+				restRecord("user.list", routeUsersList),
+				restRecord("user.create", routeUserCreate),
+				restRecord("user.modify", routeUserModify),
+			},
+			want: map[string]string{
+				"user.list skip_ldap":                            categoryNotGated,
+				"user.modify extra_shared_runners_minutes_limit": categoryNotGated,
+				"user.modify shared_runners_minutes_limit":       categoryNotGated,
 			},
 		},
 	}

@@ -1602,7 +1602,7 @@ var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
 		"jira_status_check_enabled", "jira_allowed_statuses_as_string",
 	},
 	"user.list":   {"skip_ldap"},
-	"user.modify": {"policy_advanced_editor"},
+	"user.modify": {"extra_shared_runners_minutes_limit", "policy_advanced_editor", "shared_runners_minutes_limit"},
 	"user.notification_global_update": {
 		"approver", "service_account_failed_pipeline", "service_account_fixed_pipeline", "service_account_success_pipeline",
 	},
@@ -2023,6 +2023,8 @@ func TestCentralTierFilter_CustomMemberRoles_AreOfferedFromTheTierGitLabHonorsTh
 		{name: "share_with_group", id: "group.share_with_group", field: "member_role_id", from: edition.Ultimate},
 		{name: "project_member_edit", id: "project.member_edit", field: "member_role_id", from: edition.Free},
 		{name: "group_member_edit", id: "group.group_member_edit", field: "member_role_id", from: edition.Free},
+		{name: "user_modify_shared_runners_minutes_limit", id: "user.modify", field: "shared_runners_minutes_limit", from: edition.Free},
+		{name: "user_modify_extra_shared_runners_minutes_limit", id: "user.modify", field: "extra_shared_runners_minutes_limit", from: edition.Free},
 		{name: "user_create_group_id_for_saml", id: "user.create", field: "group_id_for_saml", from: edition.Premium},
 	})
 }

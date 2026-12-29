@@ -52,6 +52,27 @@ func TestActionSpecs_CreateAndModify_OfferNoParamGitLabIgnores(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_Create_OffersNoComputeMinutesLimit verifies that the user
+// create offers neither compute minutes limit and the user modify offers both:
+// POST /users declares them, and Users::BuildService keeps of an
+// administrator's params only the ones admin_create_params lists, which
+// neither is among, so a caller who set one on the create changed nothing.
+func TestActionSpecs_Create_OffersNoComputeMinutesLimit(t *testing.T) {
+	byTool := userSpecsByTool(t, ActionSpecs(newUserActionSpecClient(t)))
+	for tool, want := range map[string]bool{"gitlab_create_user": false, "gitlab_modify_user": true} {
+		t.Run(tool, func(t *testing.T) {
+			props, _ := byTool[tool].Route.InputSchema["properties"].(map[string]any)
+			for _, param := range []string{"shared_runners_minutes_limit", "extra_shared_runners_minutes_limit"} {
+				t.Run(param, func(t *testing.T) {
+					if _, offered := props[param]; offered != want {
+						t.Errorf("%s offers %s = %t, want %t", tool, param, offered, want)
+					}
+				})
+			}
+		})
+	}
+}
+
 // TestActionSpecs_UserIdentifiers_TakeAnIDOrAUsername verifies the schema of
 // user_id on the three actions whose route GitLab resolves by the ID or the
 // username of a user: it takes a string or an integer, stays required, and its
