@@ -868,7 +868,10 @@ func classifyToolError(text string) Failure {
 		// operator withheld. It is logged on the span as unknown_action, so
 		// it is classified as the server counts it and not as a plain
 		// tool error, which is what its wording would otherwise read as.
-		strings.Contains(lowered, "exists but is not available"):
+		strings.Contains(lowered, "exists but is not available"),
+		// The words for an action Community Edition does not have, whatever
+		// the license: nothing exists there to be withheld.
+		strings.Contains(lowered, "is not available: it needs"):
 		return FailureUnknownAction
 	case strings.Contains(lowered, "is required for this action"),
 		strings.Contains(lowered, "missing required params"),

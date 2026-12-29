@@ -23,6 +23,7 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/avatar"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/users"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -90,7 +91,12 @@ func TestUserAccount_ListAndGet_FindTheRunUser(t *testing.T) {
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
 
-		listed := harness.Do[users.ListOutput](s, actionUserList, map[string]any{"username": rt.Username, "skip_ldap": true})
+		filters := map[string]any{"username": rt.Username}
+		if rt.Build == edition.BuildEnterprise {
+			// Community Edition has no such filter, and the server refuses it there.
+			filters["skip_ldap"] = true
+		}
+		listed := harness.Do[users.ListOutput](s, actionUserList, filters)
 		if len(listed.Users) != 1 || listed.Users[0].ID != rt.UserID {
 			e.T.Errorf("user list filtered to %q answered %d user(s) %+v, want exactly the run's user %d", rt.Username, len(listed.Users), listed.Users, rt.UserID)
 		}

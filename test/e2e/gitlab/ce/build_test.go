@@ -37,6 +37,16 @@ const (
 	thisIsCommunity      = "this GitLab is Community Edition"
 )
 
+// wayOutOfTheTier is what the refusal of a paid param says about the instance:
+// that Community Edition takes no license, where no setting can help, and on an
+// Enterprise Edition image the setting the operator corrects a tier with.
+func wayOutOfTheTier(e *harness.Env) string {
+	if e.Runtime().Build == edition.BuildCommunity {
+		return thisIsCommunity + ", which takes no license"
+	}
+	return "GITLAB_MCP_TIER"
+}
+
 // assertNamesTheBuild holds the answer to a withheld action to the reason, on
 // the two surfaces that give one: the individual surface never registered the
 // tool, and the SDK answers it as unknown.
