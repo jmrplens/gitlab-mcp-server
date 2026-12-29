@@ -54,12 +54,16 @@ func groupIDs(listed []groups.Output) []int64 {
 	return ids
 }
 
+// skipUsersNeedsEnterprise is the refusal a Community Edition session gives
+// the skip_users of a members listing with, which that build ignores.
+const skipUsersNeedsEnterprise = `param "skip_users" needs GitLab Enterprise Edition, and this GitLab is Community Edition`
+
 // TestGroupDirectLists_MembersAndSubgroups_LeaveOutWhatIsInherited lists the
 // direct members of the top group and of its subgroup, which inherits the
 // member without holding it, and the direct subgroups of the top group,
 // which leave out the grandchild group.subgroups lists among its
 // descendants. It also lists the top group's direct members with the member
-// skipped, which the edition decides.
+// skipped, which the build decides.
 func TestGroupDirectLists_MembersAndSubgroups_LeaveOutWhatIsInherited(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
@@ -72,12 +76,13 @@ func TestGroupDirectLists_MembersAndSubgroups_LeaveOutWhatIsInherited(t *testing
 			e.T.Errorf("the top group's direct members %v do not hold user %d", groupMemberIDs(direct.Members), f.member.ID)
 		}
 		// Both editions declare skip_users and only the Enterprise one applies
-		// it, licensed or not: a Community instance lists the member still.
+		// it, licensed or not: a Community instance would list the member still,
+		// so its session refuses the param rather than send it.
 		skipping := withParams(top, map[string]any{"skip_users": []int64{f.member.ID}})
-		others := groupMemberIDs(harness.Do[groups.MemberListOutput](s, actionGroupMemberDirectList, skipping).Members)
-		if skipped := !containsID(others, f.member.ID); len(others) == 0 || skipped != e.Runtime().Enterprise {
-			e.T.Errorf("the top group's direct members with user %d skipped are %v on an instance whose Enterprise flag is %t, want its owner listed and the user left out on Enterprise Edition alone",
-				f.member.ID, others, e.Runtime().Enterprise)
+		if !e.Runtime().Enterprise {
+			harness.ExpectToolError(s, actionGroupMemberDirectList, skipping, skipUsersNeedsEnterprise)
+		} else if others := groupMemberIDs(harness.Do[groups.MemberListOutput](s, actionGroupMemberDirectList, skipping).Members); len(others) == 0 || containsID(others, f.member.ID) {
+			e.T.Errorf("the top group's direct members with user %d skipped are %v, want its owner listed and the user left out", f.member.ID, others)
 		}
 		if direct := harness.Do[groups.MemberListOutput](s, actionGroupMemberDirectList, child); containsID(groupMemberIDs(direct.Members), f.member.ID) {
 			e.T.Errorf("the subgroup's direct members %v hold user %d, who is only inherited", groupMemberIDs(direct.Members), f.member.ID)

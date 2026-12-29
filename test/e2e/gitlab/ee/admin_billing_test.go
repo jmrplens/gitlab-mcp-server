@@ -6,9 +6,8 @@
 // admin_billing_test.go covers the admin actions of licensing and namespace
 // billing (issue 1950) and the AI catalog seed of governance (issue 1952)
 // that only an Enterprise Edition instance serves, once per surface: the
-// licenses the instance holds, a throwaway group's subscription, plan
-// settings, compute minutes and add-on purchase, and the storage limit
-// exclusions, which a self-managed instance refuses as GitLab.com only.
+// licenses the instance holds and a throwaway group's subscription, plan
+// settings, compute minutes and add-on purchase.
 
 package ee
 
@@ -152,31 +151,4 @@ func TestAdminNamespaceBilling_SubscriptionMinutesAndAddOns(t *testing.T) {
 			e.T.Errorf("%s answered %+v, want 7 seats", actionAdminAddOnUpdate, changed)
 		}
 	})
-}
-
-// TestAdminStorageLimitExclusions_AnswerGitLabComOnly holds the list, the
-// creation and the removal of a storage limit exclusion to the 403 a
-// self-managed instance answers them with, which names GitLab.com, on every
-// surface.
-func TestAdminStorageLimitExclusions_AnswerGitLabComOnly(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium), harness.NeedAdmin))
-	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
-		return fixture.NewGroup(e, fixture.WithGroupNamePrefix("adm-storage"))
-	}, func(e *harness.Env, surface harness.Surface, group fixture.Group) {
-		s := e.On(surface)
-		namespace := map[string]any{"namespace_id": strconv.FormatInt(group.ID, 10)}
-		assertGitLabComOnly(e, s, actionAdminExclusionList, nil)
-		assertGitLabComOnly(e, s, actionAdminExclusionCreate, withParams(namespace, map[string]any{"reason": "e2e"}))
-		assertGitLabComOnly(e, s, actionAdminExclusionDelete, namespace)
-	})
-}
-
-// assertGitLabComOnly holds one call to the 403 GitLab answers a route it
-// serves on GitLab.com only, which names GitLab.com.
-func assertGitLabComOnly(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) {
-	e.T.Helper()
-	refusal := harness.Refused(s, id, params, harness.FailureForbidden)
-	if !strings.Contains(refusal, "GitLab.com only") {
-		e.T.Errorf("%s was refused with %q, want the refusal that names GitLab.com", id, firstLine(refusal))
-	}
 }

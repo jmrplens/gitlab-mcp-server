@@ -207,6 +207,9 @@ make test-e2e-ce
 # The licensed run: the same shared package plus the Premium and Ultimate one
 make test-e2e-ee
 
+# Enterprise Edition without a license, which has what Community Edition has not
+make test-e2e-ee-free
+
 # A self-hosted instance from .env (GITLAB_URL, GITLAB_TOKEN)
 make test-e2e-gitlab
 
@@ -216,7 +219,7 @@ go test -tags e2e -c -o /dev/null ./test/e2e/gitlab/...  # Linux
 ```
 
 - Requires `GITLAB_URL` and `GITLAB_TOKEN` (the user needs create/delete project permissions); the Docker targets provision both
-- The runtime a test needs is decided by its **package**, not by a build tag or a name: `common` runs anywhere, `ce` holds what only holds without a license, `ee` needs Premium or Ultimate. A package pointed at the wrong runtime refuses before writing anything
+- The runtime a test needs is decided by its **package**, not by a build tag or a name: `common` runs anywhere, `ce` holds what only holds without a license, `eebuild` what any Enterprise Edition build has and Community Edition has not, `ee` needs Premium or Ultimate. A package pointed at the wrong runtime refuses before writing anything
 - Every scenario names its actions by canonical catalog ID as typed `harness.ActionID` constants and runs on the dynamic, meta and individual surfaces as subtests. `make check-e2e-static` fails on a catalog action no scenario names and on an ID written as a bare string
 - The suite records what the server actually dispatched; `make audit-e2e-coverage` reports it and `make audit-e2e-gaps` prints the work list
 - Docker mode also writes `E2E_FIXTURE_URL` and `E2E_GITLAB_INTERNAL_URL` for deterministic webhook, custom emoji, and push mirror tests without public Internet dependencies. Tests that call public URLs are opt-in behind `E2E_EXTERNAL_NETWORK=true`, which `make test-e2e-ce` and `make test-e2e-ee` turn on unless the caller set it (in the environment or `.env`), and refuse to start without

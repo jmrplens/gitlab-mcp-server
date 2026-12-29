@@ -6,9 +6,9 @@
 // actions_admin_governance_billing_test.go names the admin actions of
 // governance (issue 1952) and of licensing and namespace billing (issue
 // 1950) that only an Enterprise Edition instance serves, once each, for the
-// reason actions_test.go gives. The five experiments actions answer GitLab
-// team members only, so their scenario holds each to the 403 an instance
-// answers only because it mounts the route.
+// reason actions_test.go gives. The experiments and the storage limit
+// exclusions are served on GitLab.com alone, which no instance of this suite
+// is and whose catalog holds none of them.
 
 package ee
 
@@ -23,17 +23,8 @@ const (
 	actionAdminLicenseRefreshUsers harness.ActionID = "admin.license_refresh_billable_users"
 )
 
-// The experiments API, which answers GitLab team members only.
-const (
-	actionAdminExperimentList             harness.ActionID = "admin.experiment_list"
-	actionAdminExperimentAssignmentGet    harness.ActionID = "admin.experiment_assignment_get"
-	actionAdminExperimentAssignmentCreate harness.ActionID = "admin.experiment_assignment_create"
-	actionAdminExperimentAssignmentDelete harness.ActionID = "admin.experiment_assignment_delete"
-	actionAdminExperimentCacheDelete      harness.ActionID = "admin.experiment_cache_delete"
-)
-
-// A namespace's subscription, plan settings, compute minutes, add-on
-// purchases and storage limit exclusion.
+// A namespace's subscription, plan settings, compute minutes and add-on
+// purchases.
 const (
 	actionAdminSubscriptionGet    harness.ActionID = "admin.namespace_subscription_get"
 	actionAdminSubscriptionCreate harness.ActionID = "admin.namespace_subscription_create"
@@ -44,7 +35,4 @@ const (
 	actionAdminAddOnGet           harness.ActionID = "admin.namespace_add_on_purchase_get"
 	actionAdminAddOnCreate        harness.ActionID = "admin.namespace_add_on_purchase_create"
 	actionAdminAddOnUpdate        harness.ActionID = "admin.namespace_add_on_purchase_update"
-	actionAdminExclusionList      harness.ActionID = "admin.storage_limit_exclusion_list"
-	actionAdminExclusionCreate    harness.ActionID = "admin.storage_limit_exclusion_create"
-	actionAdminExclusionDelete    harness.ActionID = "admin.storage_limit_exclusion_delete"
 )

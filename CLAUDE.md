@@ -194,7 +194,7 @@ gitlab-mcp-server/
 ├── docs/                             # Contributor documentation only (ADR-0025): a README and development/
 ├── site/                             # The documentation site, the only home of user documentation (English + es/ twin)
 ├── examples/telemetry/               # The worked collector example the telemetry page imports; test/e2e/collector holds it to the server
-├── test/e2e/                         # End-to-end tests: http/, stdio/, collector/, orbit/, docs/, internal/harness/, gitlab/{common,ce,ee}
+├── test/e2e/                         # End-to-end tests: http/, stdio/, collector/, orbit/, docs/, internal/harness/, gitlab/{common,ce,eebuild,ee}
 ├── plan/                             # Untracked working area; make check-plan-untracked fails on a force-added file
 ├── vex/                              # The OpenVEX document every GitHub release attaches, held by make check-vex
 ├── mcpb/                             # Claude Desktop extension manifest, icon and the Linux launcher
@@ -240,7 +240,7 @@ says which files carry them and where.
 9. Next steps need no extra work on any surface: `toolutil.FinishToolResult`, applied by the meta, dynamic, individual and standalone dispatchers alike, copies the hints the Markdown carries (the ones `WriteHints` wrote) onto the typed output's `next_steps` when the output type embeds `toolutil.HintableOutput`. A type that does not embed it carries its hints in the Markdown alone, since the individual surface validates structured output against the schema the type declares
 10. Run `make gen-tool-reference` to regenerate the site's per-domain tool reference (`site/src/content/docs/reference/tools/` and its `es/` twin), which is generated from the catalog and never edited by hand; a new catalog group also needs its overview and sample questions, in English and Spanish, in `cmd/gen_tool_reference/domains.json`, or generation stops. Then run `make gen-site-stats` (the action count in `site/src/data/stats.json`) and `make gen-action-grants` (the fine-grained table holds one row per action), or `make update-all`, which runs all three
 11. After completing a test-focused tool implementation phase, run `go run ./cmd/gen_testing_docs/` or `make gen-testing-docs` to refresh `docs/development/testing/testing.md`, then verify with `go run ./cmd/gen_testing_docs/ --check`
-12. Write an end-to-end scenario for the action under `test/e2e/gitlab/`, and declare its ID as a typed `harness.ActionID` constant in that package's `actions_test.go` — `common` for an action any instance serves, `ce` for one only an unlicensed instance does, `ee` for Premium or Ultimate. **This is a gate, not a suggestion**: `make check-e2e-static` (`cmd/audit_e2e_coverage -static`, run by `make analyze` and by CI's compile job) fails on a catalog action no scenario names. An action nothing on a Docker instance can run is declared in `cmd/audit_e2e_coverage/exemptions.go` with a category and a reason, and a declaration that stops describing the tree is itself a finding. A string literal at the call site is invisible to the gate, which reads typed constants out of the type checker's record
+12. Write an end-to-end scenario for the action under `test/e2e/gitlab/`, and declare its ID as a typed `harness.ActionID` constant in that package's `actions_test.go`: `common` for an action any instance serves, `ce` for one only an unlicensed instance does, `eebuild` for a Free one only an Enterprise Edition build has, `ee` for Premium or Ultimate. **This is a gate, not a suggestion**: `make check-e2e-static` (`cmd/audit_e2e_coverage -static`, run by `make analyze` and by CI's compile job) fails on a catalog action no scenario names. An action nothing on a Docker instance can run is declared in `cmd/audit_e2e_coverage/exemptions.go` with a category and a reason, and a declaration that stops describing the tree is itself a finding. A string literal at the call site is invisible to the gate, which reads typed constants out of the type checker's record
 
 See the [output format reference](https://docs.jmrp.io/gitlab-mcp-server/reference/output-format/) for the complete response format specification.
 
@@ -388,7 +388,8 @@ make golangci-lint                       # Consolidated Go formatting and lintin
 # every target below does that for you through e2e-server-binary.
 make test-e2e                                          # self-hosted GitLab from .env (alias of test-e2e-gitlab)
 make test-e2e-ce                                       # ephemeral GitLab CE + runner + fixtures (Docker; GitLab peaks ~7.5 GiB, capped at 12 GiB)
-make test-e2e-ee                                       # ephemeral GitLab EE, licensed; runs the common and ee packages
+make test-e2e-ee                                       # ephemeral GitLab EE, licensed; runs the common, eebuild and ee packages
+make test-e2e-ee-free                                  # ephemeral GitLab EE without a license; runs the common, ce and eebuild packages
 make test-e2e-harness                                  # the harness library's own tests: no GitLab
 make test-e2e-http                                     # HTTP transport module: no GitLab, no credentials
 make test-e2e-cloudflare-tunnel                        # its Cloudflare Tunnel cases through a real quick tunnel (Docker, Internet; a public address while it runs; never on CI)
@@ -397,7 +398,7 @@ make test-e2e-collector                                # telemetry into a real O
 make test-e2e-docs                                     # the docs' shell blocks marked run or run=background, against ephemeral GitLab CE (Docker; never on CI)
 
 # Compile-only check. The runtime is decided by the package, not a build tag,
-# so all three are compiled together under the one `e2e` tag.
+# so all four are compiled together under the one `e2e` tag.
 go test -tags e2e -c -o NUL ./test/e2e/gitlab/...          # Windows
 go test -tags e2e -c -o /dev/null ./test/e2e/gitlab/...    # Linux
 
@@ -737,12 +738,13 @@ go test ./internal/prompts/ -count=1 -v                    # Prompts
 
 ### Running E2E tests
 
-The suite drives the **real `cmd/server` binary** over stdio against a real GitLab, so a tool call crosses a process boundary and then the network; read `test/e2e/README.md` before changing any of it. **The package decides the runtime, not a build tag**: `test/e2e/gitlab/common` for what any instance serves (208 test files), `ce` for what only an unlicensed one does (9), `ee` for Premium and Ultimate (85), all three compiled together under the one `e2e` tag. Every target stages the binary first, so none of them is a bare `go test`:
+The suite drives the **real `cmd/server` binary** over stdio against a real GitLab, so a tool call crosses a process boundary and then the network; read `test/e2e/README.md` before changing any of it. **The package decides the runtime, not a build tag**: `test/e2e/gitlab/common` for what any instance serves (208 test files), `ce` for what only an unlicensed one does (10), `eebuild` for what any Enterprise Edition build has and Community Edition has not (7, ADR-0028), `ee` for Premium and Ultimate (82), all four compiled together under the one `e2e` tag. Every target stages the binary first, so none of them is a bare `go test`:
 
 ```bash
 make test-e2e        # self-hosted, from .env (GITLAB_URL, GITLAB_TOKEN); a package the instance cannot serve skips
 make test-e2e-ce     # ephemeral GitLab CE + runner + fixtures: common and ce
-make test-e2e-ee     # ephemeral GitLab EE, licensed: common and ee
+make test-e2e-ee     # ephemeral GitLab EE, licensed: common, eebuild and ee
+make test-e2e-ee-free # ephemeral GitLab EE without a license: common, ce and eebuild
 ```
 
-A test is named for what it exercises rather than for a surface, because **one scenario runs on all three surfaces** (`harness.SurfacesWith`). What a run covered is recorded rather than declared, and `make check-e2e-static` fails on a catalog action no scenario names (an action no Docker instance can run is declared in `cmd/audit_e2e_coverage/exemptions.go`). `make test-e2e-ce` and `make test-e2e-ee` are the complete runs: a skip `cmd/audit_e2e_coverage/skip_declarations.go` does not declare fails them, and every Docker run stops before the tests on a GitLab newer than the release the fine-grained action table records. How the images are kept current and what each gate refuses is under A complete run in `test/e2e/README.md`.
+A test is named for what it exercises rather than for a surface, because **one scenario runs on all three surfaces** (`harness.SurfacesWith`). What a run covered is recorded rather than declared, and `make check-e2e-static` fails on a catalog action no scenario names (an action no Docker instance can run is declared in `cmd/audit_e2e_coverage/exemptions.go`). `make test-e2e-ce`, `make test-e2e-ee` and `make test-e2e-ee-free` are the complete runs, and the first two are the ones recorded: a skip `cmd/audit_e2e_coverage/skip_declarations.go` does not declare fails them, and every Docker run stops before the tests on a GitLab newer than the release the fine-grained action table records. How the images are kept current and what each gate refuses is under A complete run in `test/e2e/README.md`.

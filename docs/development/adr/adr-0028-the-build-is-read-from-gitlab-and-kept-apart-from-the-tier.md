@@ -123,7 +123,7 @@ GitLab says that build is running.**
 | `TestWorkItems_TierTags_CoverEveryEnterpriseWidget` and the build tests (`internal/tools/workitems`) | Every widget only Enterprise Edition defines is left out of the document Community Edition is sent            |
 | `make audit-edition-tier` (`cmd/audit_edition_tier`)                                                 | The marks agree with the tiers, the instance class and the exceptions that cite Enterprise Edition code       |
 | `test/e2e/stdio`                                                                                     | The real binary against a stand-in Community Edition, a stand-in Enterprise Edition and one that says neither |
-| `test/e2e/gitlab/common`, on the CE runtime and on the EE runtime without a license                  | The same scenarios on the two Free instances                                                                  |
+| `make test-e2e-ce` and `make test-e2e-ee-free` (`test/e2e/gitlab/common`, `ce` and `eebuild`)        | The same scenarios on the two Free instances, and the eighteen on the one that has them                       |
 
 ## References
 

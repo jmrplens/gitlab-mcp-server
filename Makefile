@@ -31,7 +31,7 @@ NULL_DEVICE := $(if $(filter cmd,$(RECIPE_SHELL)),NUL,/dev/null)
 
 .PHONY: build build-all build-linux-amd64 build-linux-arm64 build-windows-amd64 build-windows-arm64 build-darwin-amd64 build-darwin-arm64 \
 	run brand brand-check brand-rasters ensure-mcp-publisher mcp-publisher-version test test-short test-race coverage-conditions coverage-conditions-tree coverage-mutants test-pkg test-integration test-e2e test-e2e-harness test-e2e-http test-e2e-cloudflare-tunnel test-e2e-stdio test-e2e-collector ensure-gotestsum test-e2e-docker test-e2e-docker-enterprise test-e2e-gitlab-com \
-	e2e-server-binary e2e-docs-server-binary test-e2e-ce test-e2e-ee test-e2e-gitlab test-e2e-docs e2e-clean-orphans \
+	e2e-server-binary e2e-docs-server-binary test-e2e-ce test-e2e-ee test-e2e-ee-free test-e2e-gitlab test-e2e-docs e2e-clean-orphans \
 	orbit-setup-fixtures orbit-wait-indexer orbit-run-live-tests orbit-ensure-token gen-orbit-record check-orbit-record orbit-graphql-documents-live \
 	coverage \
 	modeleval-ce modeleval-ee modeleval-probe \
@@ -122,7 +122,7 @@ E2E_REPORT_DIR=dist/e2e-reports
 
 # Where the e2e suite records what it asked the server to do and what the
 # server dispatched, one shard per test process, under one directory per
-# Docker target (dist/e2e-calls/ce, dist/e2e-calls/ee). The shards are a
+# Docker target (dist/e2e-calls/ce, ee and ee-free). The shards are a
 # byproduct of one run and are never committed; cmd/audit_e2e_coverage reads
 # them back. The e2e targets export it as an absolute path, since the recorder
 # refuses a relative one for the same reason the request inventory does, and
@@ -181,10 +181,10 @@ e2e_cover_env = $(if $(COVER),E2E_COVER_DIR="$(CURDIR)/$(E2E_COVER_ROOT)/$(1)")
 # test/e2e/modeleval, are measured where their code runs (issue 1461): most of
 # it is the part only a GitLab reaches, the fixture builders and the sessions
 # that start the real binary, so their offline tests alone say little about
-# it. The two complete runs, test-e2e-ce and test-e2e-ee, hand the list to
-# the Docker orchestrator as E2E_COVERPKG, which builds every test binary of
-# the run with -coverpkg naming them and writes the statements they reached to
-# <stem>-coverprofile.out in the report directory, and `make
+# it. The two runs whose record is committed, test-e2e-ce and test-e2e-ee, hand
+# the list to the Docker orchestrator as E2E_COVERPKG, which builds every test
+# binary of the run with -coverpkg naming them and writes the statements they
+# reached to <stem>-coverprofile.out in the report directory, and `make
 # e2e-support-coverage` merges those profiles with the one the packages'
 # offline tests write (cmd/merge_coverage).
 #
@@ -626,16 +626,16 @@ E2E_SERVER_BINARY=dist/e2e/$(BINARY_NAME)$(BINARY_EXT)
 # below says what to do then.
 E2E_GITLAB_TIMEOUT ?= 5400s
 
-# What makes the two Docker runs of the rebuilt suite, test-e2e-ce and
-# test-e2e-ee, the complete runs: the ones whose record says what the suite
-# covers, and so the ones nothing may quietly leave out.
+# What makes the Docker runs of the rebuilt suite, test-e2e-ce, test-e2e-ee and
+# test-e2e-ee-free, the complete runs: the ones nothing may quietly leave out.
+# The record of what the suite covers is folded from the first two.
 #
 # E2E_GATE_SKIPS asks the Docker orchestrator for a complete run. It holds the
 # run's skips to the ones cmd/audit_e2e_coverage/skip_declarations.go declares
 # for its runtime, so a run whose tests all passed still fails on a scenario
 # that skipped for a reason nobody declared, and on a declaration no skip of it
 # matched; a green run used to read as full coverage whatever it had skipped
-# (issue 1014). On CE it runs the throttle probe of test/e2e/gitlab/ce, which
+# (issue 1014). Without a license it runs the throttle probe of test/e2e/gitlab/ce, which
 # changes an instance-wide setting, last and alone, in a final pass on the same
 # stack before the one teardown, and the gate holds that pass to having passed
 # it. It also starts the run with E2E_EXTERNAL_NETWORK=true, so the
@@ -682,7 +682,7 @@ test-e2e-ce: ensure-gotestsum e2e-server-binary
 	GOTESTSUM="$(GOTESTSUM)" \
 	$(E2E_DOCKER_RUN) ce -- -timeout $(E2E_GITLAB_TIMEOUT) ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ce/
 
-## test-e2e-ee: start ephemeral GitLab EE with the cached license or the activation code (+ Bitbucket fixture), run the common and ee packages of the rebuilt suite, tear down.
+## test-e2e-ee: start ephemeral GitLab EE with the cached license or the activation code (+ Bitbucket fixture), run the common, eebuild and ee packages of the rebuilt suite, tear down.
 test-e2e-ee: ensure-gotestsum e2e-server-binary
 	$(e2e_complete_run_env) \
 	E2E_SERVER_BINARY="$(CURDIR)/$(E2E_SERVER_BINARY)" \
@@ -691,7 +691,22 @@ test-e2e-ee: ensure-gotestsum e2e-server-binary
 	$(call e2e_cover_env,ee) \
 	E2E_COVERPKG=$(E2E_SUPPORT_COVERPKG) \
 	GOTESTSUM="$(GOTESTSUM)" \
-	$(E2E_DOCKER_RUN) ee -- -timeout $(E2E_DOCKER_ENTERPRISE_TIMEOUT) ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ee/
+	$(E2E_DOCKER_RUN) ee -- -timeout $(E2E_DOCKER_ENTERPRISE_TIMEOUT) ./test/e2e/gitlab/common/ ./test/e2e/gitlab/eebuild/ ./test/e2e/gitlab/ee/
+
+## test-e2e-ee-free: start ephemeral GitLab EE with no license (+ Bitbucket fixture), run the common, ce and eebuild packages of the rebuilt suite, then the throttle probe alone on the same stack, tear down.
+# The instance of whoever installed Enterprise Edition and bought no plan, which
+# has actions and params Community Edition has not (ADR-0028). It is given no
+# license even where one is cached. It measures no support package: the
+# committed figure is the one of the two runs above, and this one drives the
+# same fixtures.
+test-e2e-ee-free: ensure-gotestsum e2e-server-binary
+	$(e2e_complete_run_env) \
+	E2E_SERVER_BINARY="$(CURDIR)/$(E2E_SERVER_BINARY)" \
+	E2E_REPORT_DIR="$(CURDIR)/$(E2E_REPORT_DIR)" \
+	GITLAB_MCP_TEST_E2E_CALLS_DIR="$(CURDIR)/$(E2E_CALLS_DIR)/ee-free" \
+	$(call e2e_cover_env,ee-free) \
+	GOTESTSUM="$(GOTESTSUM)" \
+	$(E2E_DOCKER_RUN) ee-free -- -timeout $(E2E_GITLAB_TIMEOUT) ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ce/ ./test/e2e/gitlab/eebuild/
 
 ## test-e2e-docs: start ephemeral GitLab CE and run the shell blocks the documentation marks with run or run=background, each page in a reader container of its own, tear down (Docker and Internet; never on CI).
 # The runner and its negative controls are test/e2e/docs (issue 1111). It is

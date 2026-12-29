@@ -315,8 +315,9 @@ GITLAB_MCP_SKIP_TLS_VERIFY=true
 | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `test/e2e/internal/harness/` | Starts the real binary over stdio, runs each scenario on all three surfaces, records what it dispatched |
 | `test/e2e/internal/fixture/` | Self-contained GitLab resource builders, each cleaning up after itself                                  |
-| `test/e2e/gitlab/common/`    | Scenarios any instance serves, run on the CE runtime and the licensed one alike                         |
+| `test/e2e/gitlab/common/`    | Scenarios any instance serves, run on CE, on EE without a license and on licensed EE alike              |
 | `test/e2e/gitlab/ce/`        | What holds only on an unlicensed instance                                                               |
+| `test/e2e/gitlab/eebuild/`   | What any Enterprise Edition build has and Community Edition has not, licensed or not                    |
 | `test/e2e/gitlab/ee/`        | Premium and Ultimate scenarios                                                                          |
 
 ## MCP Inspector
