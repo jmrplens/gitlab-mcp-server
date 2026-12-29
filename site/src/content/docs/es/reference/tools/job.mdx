@@ -105,7 +105,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `job.cancel`
 
-> Cancel a CI job. Set force:true to cancel jobs already in a non-cancellable state (requires GitLab v17.2+). Returns: updated job state. See also: [`job.get`](#jobget), [`job.retry`](#jobretry).
+> Cancel a CI job. Set force:true only for a job stuck in the canceling state (Maintainer role, GitLab 17.11 or later). Returns: updated job state. See also: [`job.get`](#jobget), [`job.retry`](#jobretry).
 
 - **Meta-herramienta**: `gitlab_job`, acción `cancel`
 - **Herramienta individual**: `gitlab_job_cancel`
@@ -114,11 +114,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Job: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#job))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro    | Tipo             | Requerido | Descripción                                                        |
-| ------------ | ---------------- | --------- | ------------------------------------------------------------------ |
-| `job_id`     | `integer`        | sí        | Job ID to cancel                                                   |
-| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                     |
-| `force`      | `boolean`        | no        | Force cancel even if the job is already in a non-cancellable state |
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                                                                                                    |
+| ------------ | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `job_id`     | `integer`        | sí        | Job ID to cancel                                                                                                                                                               |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                                 |
+| `force`      | `boolean`        | no        | Force a job stuck in the canceling state to canceled. Needs the Maintainer role and GitLab 17.11 or later. Leave it out for any other job, which GitLab would answer unchanged |
 
 ### `job.delete_artifacts`
 
@@ -335,7 +335,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `job.retry`
 
-> Retry a failed or canceled CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: [`job.get`](#jobget), [`job.trace`](#jobtrace), [`job.cancel`](#jobcancel).
+> Retry a finished CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: [`job.get`](#jobget), [`job.trace`](#jobtrace), [`job.cancel`](#jobcancel).
 
 - **Meta-herramienta**: `gitlab_job`, acción `retry`
 - **Herramienta individual**: `gitlab_job_retry`

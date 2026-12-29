@@ -9,7 +9,7 @@ tableOfContents:
 
 {/*Generado por cmd/gen_tool_reference a partir del catálogo de acciones y de cmd/gen_tool_reference/domains.json. Edita esos y ejecuta make gen-tool-reference.*/}
 
-Los snippets son fragmentos de código o de texto guardados fuera de un repositorio. Los snippets personales son del usuario: listarlos, leerlos, crearlos, actualizarlos y borrarlos, leer su contenido o un archivo de él, listar todos los snippets de la instancia (cosa de un administrador) y explorar los públicos. Los snippets de proyecto son las acciones `snippet.project_*`. Las discusiones en hilo y las notas de un snippet de proyecto, y los emoji de reacción en un snippet y en sus notas, también son acciones de este grupo.
+Los snippets son fragmentos de código o de texto guardados fuera de un repositorio. Los snippets personales son del usuario: listarlos, leerlos, crearlos, actualizarlos y borrarlos, leer su contenido o un archivo de él, listar todos los snippets de la instancia (los que el usuario puede leer) y explorar los públicos. Los snippets de proyecto son las acciones `snippet.project_*`. Las discusiones en hilo y las notas de un snippet de proyecto, y los emoji de reacción en un snippet y en sus notas, también son acciones de este grupo.
 
 ## Preguntas de ejemplo
 
@@ -483,7 +483,7 @@ Además necesita exactamente uno de estos: `file_name` y `content`; `files`.
 
 ### `snippet.list_all`
 
-> List all snippets on the instance (admin). Returns: snippets with author, visibility, repository storage, and pagination metadata. See also: [`snippet.list`](#snippetlist), [`snippet.explore`](#snippetexplore), [`snippet.get`](#snippetget).
+> List all snippets on the instance that the authenticated user may read. Returns: snippets with author, visibility, repository storage, and pagination metadata. See also: [`snippet.list`](#snippetlist), [`snippet.explore`](#snippetexplore), [`snippet.get`](#snippetget).
 
 - **Meta-herramienta**: `gitlab_snippet`, acción `list_all`
 - **Herramienta individual**: `gitlab_snippet_list_all`

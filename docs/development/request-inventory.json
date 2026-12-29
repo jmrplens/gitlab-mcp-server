@@ -1695,6 +1695,20 @@
     {
       "package": "internal/tools",
       "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/releases/:tag_name/assets/links",
+      "body": [
+        "name",
+        "url"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 1
+      }
+    },
+    {
+      "package": "internal/tools",
+      "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/remote_mirrors",
       "identifiers": {
@@ -3779,8 +3793,7 @@
       "path": "/groups/:group_id/badges/render",
       "query": [
         "image_url",
-        "link_url",
-        "name"
+        "link_url"
       ],
       "identifiers": {
         ":group_id": 1
@@ -7031,7 +7044,7 @@
         "database"
       ],
       "identifiers": {
-        ":batched_background_migration_id": 2
+        ":batched_background_migration_id": 3
       }
     },
     {
@@ -7057,7 +7070,7 @@
         "id"
       ],
       "identifiers": {
-        ":batched_background_migration_id": 2
+        ":batched_background_migration_id": 3
       }
     },
     {
@@ -7577,9 +7590,6 @@
       "method": "GET",
       "path": "/projects/:project_id/deployments/:deployment_id/merge_requests",
       "query": [
-        "approved_by_ids[]",
-        "approved_by_usernames",
-        "approver_ids[]",
         "assignee_id",
         "assignee_username[]",
         "author_id",
@@ -7598,7 +7608,6 @@
         "merged_before",
         "milestone",
         "my_reaction_emoji",
-        "non_archived",
         "not[assignee_id]",
         "not[assignee_username][]",
         "not[author_id]",
@@ -8406,7 +8415,6 @@
         "external_url",
         "flux_resource_path",
         "kubernetes_namespace",
-        "name",
         "tier"
       ],
       "identifiers": {
@@ -14859,7 +14867,6 @@
       "method": "PUT",
       "path": "/projects/:project_id/integrations/jira",
       "body": [
-        "active",
         "api_url",
         "comment_on_event_enabled",
         "commit_events",
@@ -14872,7 +14879,6 @@
         "jira_exists_check_enabled",
         "jira_issue_prefix",
         "jira_issue_regex",
-        "jira_issue_transition_automatic",
         "jira_issue_transition_id",
         "jira_status_check_enabled",
         "merge_requests_events",
@@ -15946,11 +15952,8 @@
         "not[assignee_username]",
         "not[author_id]",
         "not[author_username]",
-        "not[in]",
         "not[labels]",
         "not[milestone]",
-        "not[my_reaction_emoji]",
-        "not[search]",
         "order_by",
         "page",
         "per_page",
@@ -15997,11 +16000,8 @@
         "not[assignee_username]",
         "not[author_id]",
         "not[author_username]",
-        "not[in]",
         "not[labels]",
         "not[milestone]",
-        "not[my_reaction_emoji]",
-        "not[search]",
         "order_by",
         "page",
         "per_page",
@@ -16050,11 +16050,9 @@
         "not[assignee_username]",
         "not[author_id]",
         "not[author_username]",
-        "not[in]",
         "not[labels]",
         "not[labels][]",
         "not[milestone]",
-        "not[my_reaction_emoji]",
         "order_by",
         "page",
         "page_token",
@@ -16394,7 +16392,7 @@
       "path": "/groups/:group_id/issues_statistics",
       "query": [
         "assignee_id",
-        "assignee_username",
+        "assignee_username[]",
         "author_id",
         "author_username",
         "confidential",
@@ -16450,7 +16448,7 @@
       "path": "/issues_statistics",
       "query": [
         "assignee_id",
-        "assignee_username",
+        "assignee_username[]",
         "author_id",
         "author_username",
         "confidential",
@@ -16491,7 +16489,7 @@
       "path": "/projects/:project_id/issues_statistics",
       "query": [
         "assignee_id",
-        "assignee_username",
+        "assignee_username[]",
         "author_id",
         "author_username",
         "confidential",
@@ -17050,7 +17048,7 @@
         "scope[]"
       ],
       "identifiers": {
-        ":pipeline_id": 1,
+        ":pipeline_id": 2,
         ":project_id": 1
       }
     },
@@ -17808,6 +17806,7 @@
       "query": [
         "approved_by_ids[]",
         "approved_by_usernames",
+        "approved_by_usernames[]",
         "approver_ids[]",
         "assignee_id",
         "assignee_username[]",
@@ -17868,6 +17867,7 @@
       "query": [
         "approved_by_ids[]",
         "approved_by_usernames",
+        "approved_by_usernames[]",
         "approver_ids[]",
         "assignee_id",
         "assignee_username[]",
@@ -17944,6 +17944,7 @@
         "approved_by_ids",
         "approved_by_ids[]",
         "approved_by_usernames",
+        "approved_by_usernames[]",
         "approver_ids[]",
         "assignee_id",
         "assignee_username[]",
@@ -17964,7 +17965,6 @@
         "merged_before",
         "milestone",
         "my_reaction_emoji",
-        "non_archived",
         "not[assignee_id]",
         "not[assignee_username][]",
         "not[author_id]",
@@ -18568,7 +18568,7 @@
       "method": "DELETE",
       "path": "/projects/:project_id/milestones/:milestone_id",
       "identifiers": {
-        ":milestone_id": 1,
+        ":milestone_id": 2,
         ":project_id": 1
       }
     },
@@ -19067,7 +19067,7 @@
       "method": "DELETE",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/context_commits",
       "query": [
-        "commits"
+        "commits[]"
       ],
       "identifiers": {
         ":merge_request_id": 1,
@@ -19107,7 +19107,7 @@
       "method": "DELETE",
       "path": "/projects/p/merge_requests/:merge_request_id/context_commits",
       "query": [
-        "commits"
+        "commits[]"
       ],
       "identifiers": {
         ":merge_request_id": 1
@@ -28426,8 +28426,7 @@
       "method": "POST",
       "path": "/user/emails",
       "body": [
-        "email",
-        "skip_confirmation"
+        "email"
       ]
     },
     {

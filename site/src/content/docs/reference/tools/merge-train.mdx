@@ -46,7 +46,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `merge_train.add`
 
-> Add a merge request to a merge train. Requires confirmation. Returns: the resulting merge train entries with the merge request, user, pipeline, target branch, status, and duration. See also: [`merge_train.get`](#merge_trainget), [`merge_train.list_branch`](#merge_trainlist_branch), [`merge_train.list_project`](#merge_trainlist_project).
+> Add a merge request to a merge train. Requires confirmation. Returns: the resulting merge train entries with the merge request, user, pipeline, target branch, status, and duration, and scheduled true when the merge request is not on the train yet and GitLab adds it once its checks pass. See also: [`merge_train.get`](#merge_trainget), [`merge_train.list_branch`](#merge_trainlist_branch), [`merge_train.list_project`](#merge_trainlist_project).
 
 - **Meta-tool**: `gitlab_merge_train`, action `add`
 - **Individual tool**: `gitlab_add_merge_request_to_merge_train`
@@ -55,14 +55,14 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Merge Train Merge Request: Add at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#merge_train))
 - **Behavior**: writes, destructive (needs confirmation), not idempotent
 
-| Parameter                | Type             | Mandatory | Description                                                                        |
-| ------------------------ | ---------------- | --------- | ---------------------------------------------------------------------------------- |
-| `merge_request_iid`      | `integer`        | yes       | Merge request internal ID                                                          |
-| `project_id`             | `string/integer` | yes       | Project ID or URL-encoded path                                                     |
-| `auto_merge`             | `boolean`        | no        | Enable auto-merge when pipeline succeeds                                           |
-| `sha`                    | `string`         | no        | Head SHA of the merge request to verify                                            |
-| `squash`                 | `boolean`        | no        | Squash commits when merging                                                        |
-| `when_pipeline_succeeds` | `boolean`        | no        | Deprecated in 17.11. Use auto_merge instead. Merge only when the pipeline succeeds |
+| Parameter                | Type             | Mandatory | Description                                                                     |
+| ------------------------ | ---------------- | --------- | ------------------------------------------------------------------------------- |
+| `merge_request_iid`      | `integer`        | yes       | Merge request internal ID                                                       |
+| `project_id`             | `string/integer` | yes       | Project ID or URL-encoded path                                                  |
+| `auto_merge`             | `boolean`        | no        | Add the merge request to the train once its checks pass, instead of immediately |
+| `sha`                    | `string`         | no        | Head SHA of the merge request to verify                                         |
+| `squash`                 | `boolean`        | no        | Squash commits when merging                                                     |
+| `when_pipeline_succeeds` | `boolean`        | no        | Deprecated in 17.11. Use auto_merge instead, which does the same                |
 
 ### `merge_train.get`
 

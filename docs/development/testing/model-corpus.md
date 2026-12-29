@@ -134,7 +134,7 @@ which is the ground the boundary test sanctions it on.
 | `enterprise_user.disable_2fa`                 | premium  | MT-125                                               |
 | `enterprise_user.get`                         | premium  | MT-124                                               |
 | `enterprise_user.list`                        | premium  | MS-ENT-DYN-3, MT-076                                 |
-| `environment.deployment_approve_or_reject`    | free     | MS-006                                               |
+| `environment.deployment_approve_or_reject`    | premium  | MS-006                                               |
 | `environment.deployment_get`                  | free     | MS-ENV-DEP-2                                         |
 | `environment.deployment_list`                 | free     | MS-006                                               |
 | `environment.get`                             | free     | MS-ENV-DEP-1                                         |
