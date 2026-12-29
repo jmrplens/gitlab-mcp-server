@@ -424,15 +424,19 @@ func TestAdmin_FeatureFlags(t *testing.T) {
 		}
 		e.Run(scope.name, func(e *harness.Env) {
 			session := s.In(e)
-			// Both cases set the one flag, and a gate one leaves on it would
-			// be there for the next, so each case asserts its own delete. The
-			// deferred one is for a case that ends before it gets there.
-			adminDeferDelete(e, session, "feature flag "+name, actionAdminFeatureDelete, map[string]any{"name": name})
-			scoped := harness.Do[features.SetOutput](session, actionAdminFeatureSet, map[string]any{"name": name, "value": true, scope.name: scope.value})
+			// Each case has a flag of its own. GitLab answers 204 to a delete
+			// and keeps the flag when the process that answers read the names
+			// of the flags within the minute before this one was set
+			// (Feature.persisted_name? in lib/feature.rb), so a gate set
+			// before could still be there. The deferred delete is for a case
+			// that ends before its own.
+			own := name + "_" + scope.name
+			adminDeferDelete(e, session, "feature flag "+own, actionAdminFeatureDelete, map[string]any{"name": own})
+			scoped := harness.Do[features.SetOutput](session, actionAdminFeatureSet, map[string]any{"name": own, "value": true, scope.name: scope.value})
 			if scoped.Feature.State != "conditional" {
 				e.T.Errorf("feature_set for one %s answered state %q, want conditional", scope.name, scoped.Feature.State)
 			}
-			harness.DoVoid(session, actionAdminFeatureDelete, map[string]any{"name": name})
+			harness.DoVoid(session, actionAdminFeatureDelete, map[string]any{"name": own})
 		})
 	}
 }
