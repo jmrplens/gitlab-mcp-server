@@ -53,7 +53,8 @@ func ultimateCatalog(t *testing.T) *actioncatalog.Catalog {
 }
 
 // TestProjectWrites_PaidSettings_AreOfferedFromTheirTier holds the settings
-// GitLab takes and ignores without a license to the tier that has them: the
+// GitLab takes and does nothing with until a license brings the feature, the
+// requirements access level stored among them, to the tier that has them: the
 // create, the create for a user and the edit leave each out of what they offer
 // below it and refuse a call that gives one, naming the tier. Merged results
 // pipelines stay on every tier, because an Enterprise Edition without a
