@@ -5,6 +5,7 @@ package toolutil
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -497,6 +498,66 @@ func TestTierPrunedParamsRefusal_ABuildParam_NamesTheBuildAndNoLicense(t *testin
 			result := TierPrunedParamsRefusal("demo/list", route, tc.pruned, tc.served, true)
 			if text := result.Content[0].(*mcp.TextContent).Text; !strings.Contains(text, tc.want) {
 				t.Errorf("TierPrunedParamsRefusal() = %q, want it to contain %q", text, tc.want)
+			}
+		})
+	}
+}
+
+// memberNeedsInput is an input with a free-form object, whose keys no tag can
+// give to a tier or a build.
+type memberNeedsInput struct {
+	Settings map[string]any `json:"settings"`
+	Weight   int64          `json:"weight,omitempty" tier:"premium"`
+}
+
+// memberNeedsRoute is a route over memberNeedsInput with a member of each need,
+// as a catalog at tier, for an instance running build, prunes it.
+func memberNeedsRoute(tier edition.Tier, build edition.Build) ActionRoute {
+	route := RouteAction(nil, func(_ context.Context, _ *gitlabclient.Client, _ memberNeedsInput) (testOutput, error) {
+		return testOutput{}, nil
+	}).WithMemberNeeds(map[string]string{
+		"settings.maintenance_mode": NeedsEnterpriseBuild, "settings.npm_forwarding": "premium", "settings.push_protection": "ultimate",
+	})
+	route.TierPruned = TierPrunedInput(route, tier, build)
+	return route
+}
+
+// TestTierPrunedInput_AMemberOfAFreeFormObject_IsPrunedLikeAField verifies that
+// a declared member is pruned with the fields of the input, by the tier and the
+// build each asks for, and that an instance that has them all prunes nothing.
+func TestTierPrunedInput_AMemberOfAFreeFormObject_IsPrunedLikeAField(t *testing.T) {
+	const build, premium, ultimate = "settings.maintenance_mode", "settings.npm_forwarding", "settings.push_protection"
+	for _, tc := range []struct {
+		name  string
+		tier  edition.Tier
+		build edition.Build
+		want  map[string]string
+	}{
+		{"Community Edition", edition.Free, edition.BuildCommunity, map[string]string{"weight": "premium", build: "ee", premium: "premium", ultimate: "ultimate"}},
+		{"a build nobody read", edition.Free, edition.BuildUnknown, map[string]string{"weight": "premium", build: "ee", premium: "premium", ultimate: "ultimate"}},
+		{"Enterprise Edition without a license", edition.Free, edition.BuildEnterprise, map[string]string{"weight": "premium", premium: "premium", ultimate: "ultimate"}},
+		{"Premium", edition.Premium, edition.BuildUnknown, map[string]string{ultimate: "ultimate"}},
+		{"Ultimate", edition.Ultimate, edition.BuildEnterprise, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := memberNeedsRoute(tc.tier, tc.build).TierPruned; !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("TierPrunedInput() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestTierPrunedParams_AMemberOfAFreeFormObject_IsRefusedWhateverItHolds
+// verifies that a declared member is found under any case and whatever it
+// holds, a null, an empty text and an empty list included, since each is a
+// value the handler sends, and that one nobody declared is not.
+func TestTierPrunedParams_AMemberOfAFreeFormObject_IsRefusedWhateverItHolds(t *testing.T) {
+	route := memberNeedsRoute(edition.Free, edition.BuildCommunity)
+	for _, value := range []any{true, false, nil, "", []any{}, float64(0)} {
+		t.Run(fmt.Sprintf("%#v", value), func(t *testing.T) {
+			params := map[string]any{"settings": map[string]any{"Maintenance_Mode": value, "signup_enabled": value}}
+			if got, want := TierPrunedParams(route, params), []string{"settings.maintenance_mode"}; !slices.Equal(got, want) {
+				t.Errorf("TierPrunedParams() = %v, want %v", got, want)
 			}
 		})
 	}

@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
@@ -303,6 +304,7 @@ func TestGet_Names_NarrowsTheAnswerAndSaysWhatTheSettingsDo(t *testing.T) {
 		"cube_api_key": "s3cr3t"
 	}`
 	client := testutil.NewTestClient(t, answering(answer))
+	client.SetTier(edition.Ultimate)
 
 	out, err := Get(t.Context(), client, GetInput{Names: []string{" Password_Authentication_Enabled_for ", "cube_api_key", "invite_members", ""}})
 	if err != nil {

@@ -3624,38 +3624,96 @@ func TestCreateServer_SettingsUpdateWithNull_AnswersTheSameOnEverySurface(t *tes
 		{name: "null a number client-go models does not take", patch: map[string]any{"signup_enabled": false, "two_factor_grace_period": nil}},
 		{name: "null a list client-go models does not take", patch: map[string]any{"signup_enabled": false, "disabled_oauth_sign_in_sources": nil}},
 	}
-	for _, cfg := range []config.ServerConfig{
-		{ToolSurface: config.ToolSurfaceIndividual},
-		{ToolSurface: config.ToolSurfaceDynamic},
-		{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaOpaque},
-		{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaCompact},
-		{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaFull},
-	} {
+	for _, cfg := range settingsUpdateSurfaces() {
 		t.Run(strings.TrimSpace(cfg.ToolSurface+" "+cfg.MetaParamSchema), func(t *testing.T) {
 			client, bodies := newSettingsRecorder(t, len(calls))
 			cfg.CapabilitySurface, cfg.Tier, cfg.TierExplicit = config.CapabilitySurfaceMinimal, edition.Ultimate, true
 			session := newInMemorySession(t, createServerWithin(t, client, &cfg))
 			for _, call := range calls {
 				t.Run(call.name, func(t *testing.T) {
-					tool, args := confirmedCall{
-						action: "admin.settings_update", metaTool: "gitlab_admin", metaAction: "settings_update",
-						individual: "gitlab_update_settings", params: map[string]any{"settings": call.patch},
-					}.arguments(cfg.ToolSurface, false)
-					result, callErr := session.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args})
-					if callErr != nil {
-						t.Fatalf("CallTool() error = %v", callErr)
-					}
-					var sent map[string]any
-					select {
-					case sent = <-bodies:
-					default:
-					}
+					result, sent := updateSettings(t, session, cfg.ToolSurface, call.patch, bodies)
 					if result.IsError != (call.sent == nil) || !reflect.DeepEqual(sent, call.sent) {
 						t.Errorf("GitLab was sent %v with isError %t (%v), want %v", sent, result.IsError, result.Content, call.sent)
 					}
 				})
 			}
 		})
+	}
+}
+
+// updateSettings sends patch as a settings update through surface, and returns
+// the answer and the body GitLab was sent, nil when it was sent none.
+func updateSettings(t *testing.T, session *mcp.ClientSession, surface string, patch map[string]any, bodies <-chan map[string]any) (*mcp.CallToolResult, map[string]any) {
+	t.Helper()
+	tool, args := confirmedCall{
+		action: "admin.settings_update", metaTool: "gitlab_admin", metaAction: "settings_update",
+		individual: "gitlab_update_settings", params: map[string]any{"settings": patch},
+	}.arguments(surface, false)
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args})
+	if err != nil {
+		t.Fatalf("CallTool() error = %v", err)
+	}
+	select {
+	case sent := <-bodies:
+		return result, sent
+	default:
+		return result, nil
+	}
+}
+
+// settingsUpdateSurfaces are the surfaces and meta parameter-schema modes a
+// settings update is called through.
+func settingsUpdateSurfaces() []config.ServerConfig {
+	return []config.ServerConfig{
+		{ToolSurface: config.ToolSurfaceIndividual},
+		{ToolSurface: config.ToolSurfaceDynamic},
+		{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaOpaque},
+		{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaCompact},
+		{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaFull},
+	}
+}
+
+// TestCreateServer_SettingsUpdateOfASettingTheInstanceDoesNotHave_IsRefusedOnEverySurface
+// sends a settings update to an instance of each build at Free, through every
+// surface: one that names a setting that build or tier does not have is refused
+// with what it needs and nothing is sent, the rest of the patch included,
+// whether the served schema described the setting or not and whatever it is set
+// to, and one the instance has is sent.
+func TestCreateServer_SettingsUpdateOfASettingTheInstanceDoesNotHave_IsRefusedOnEverySurface(t *testing.T) {
+	const noBuild, noLicense = "needs GitLab Enterprise Edition", "needs GitLab Premium or Ultimate"
+	calls := []struct {
+		name  string
+		patch map[string]any
+		// What the answer says on each build, and empty where the patch is
+		// sent.
+		refused map[edition.Build]string
+	}{
+		{name: "one every instance has", patch: map[string]any{"signup_enabled": false}},
+		{name: "one the schema describes", patch: map[string]any{"signup_enabled": false, "duo_availability": "never_on"}, refused: map[edition.Build]string{edition.BuildCommunity: noBuild}},
+		{name: "one the schema does not", patch: map[string]any{"elasticsearch_search": true}, refused: map[edition.Build]string{edition.BuildCommunity: noBuild}},
+		{name: "a null", patch: map[string]any{"maintenance_mode_message": nil}, refused: map[edition.Build]string{edition.BuildCommunity: noBuild}},
+		{name: "one GitLab drops without a license", patch: map[string]any{"npm_package_requests_forwarding": true}, refused: map[edition.Build]string{edition.BuildCommunity: noLicense, edition.BuildEnterprise: noLicense}},
+	}
+	for _, build := range []edition.Build{edition.BuildCommunity, edition.BuildEnterprise} {
+		for _, cfg := range settingsUpdateSurfaces() {
+			t.Run(strings.TrimSpace(build.String()+" "+cfg.ToolSurface+" "+cfg.MetaParamSchema), func(t *testing.T) {
+				client, bodies := newSettingsRecorder(t, len(calls))
+				cfg.CapabilitySurface, cfg.TierExplicit, cfg.Build = config.CapabilitySurfaceMinimal, true, build
+				session := newInMemorySession(t, createServerWithin(t, client, &cfg))
+				for _, call := range calls {
+					t.Run(call.name, func(t *testing.T) {
+						refusal := call.refused[build]
+						result, sent := updateSettings(t, session, cfg.ToolSurface, call.patch, bodies)
+						if (sent == nil) != (refusal != "") {
+							t.Errorf("GitLab was sent %v, want it sent = %t", sent, refusal == "")
+						}
+						if text := answeredText(result, nil); refusal != "" && (!result.IsError || !strings.Contains(text, refusal)) {
+							t.Errorf("answered %q with isError %t, want a refusal saying %q", text, result.IsError, refusal)
+						}
+					})
+				}
+			})
+		}
 	}
 }
 

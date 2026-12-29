@@ -213,7 +213,7 @@ func baseSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		adminUpdateSpec("topic_update", ownerTopics, toolutil.RouteAction(client, topics.Update), "gitlab_update_topic"),
 		adminDeleteSpec("topic_delete", ownerTopics, toolutil.DestructiveVoidAction(client, topics.Delete), "gitlab_delete_topic"),
 		adminSettingsGetSpec(client),
-		adminUpdateSpec("settings_update", ownerSettings, toolutil.RouteAction(client, settings.Update), "gitlab_update_settings"),
+		adminUpdateSpec("settings_update", ownerSettings, toolutil.RouteAction(client, settings.Update).WithMemberNeeds(settings.EditionNeeds()), "gitlab_update_settings"),
 		adminAppearanceGetSpec(client),
 		adminAppearanceUpdateSpec(client),
 		adminReadSpec("broadcast_message_list", ownerBroadcastMessages, toolutil.RouteAction(client, broadcastmessages.List), "gitlab_list_broadcast_messages"),

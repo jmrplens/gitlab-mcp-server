@@ -188,8 +188,10 @@ func wantedNames(names []string) []string {
 // narrowed returns the settings whose name holds one of wanted, what the
 // server knows of every setting so named, one GitLab does not send back
 // included, and the names it has no description of, among them the settings the
-// update takes whether or not GitLab sends them back.
-func narrowed(values map[string]any, wanted []string) (GetOutput, error) {
+// update takes whether or not GitLab sends them back. reasons are the settings
+// this instance does not take, each with why ([notTaken]), which is said of one
+// in front of what it does.
+func narrowed(values map[string]any, wanted []string, reasons map[string]string) (GetOutput, error) {
 	isWanted := func(name string) bool {
 		return slices.ContainsFunc(wanted, func(part string) bool { return strings.Contains(name, part) })
 	}
@@ -215,6 +217,12 @@ func narrowed(values map[string]any, wanted []string) (GetOutput, error) {
 	for name, spec := range known {
 		if isWanted(name) {
 			out.About[name] = spec.describe()
+		}
+	}
+	for name, reason := range reasons {
+		if isWanted(name) {
+			out.About[name] = strings.TrimSpace(reason + " " + out.About[name])
+			delete(undescribed, name)
 		}
 	}
 	out.Undescribed = slices.Sorted(maps.Keys(undescribed))

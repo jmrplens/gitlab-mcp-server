@@ -66,6 +66,35 @@ func collectTierPruned(rt reflect.Type, tier edition.Tier, build edition.Build, 
 	}
 }
 
+// TierPrunedInput returns everything the catalog prunes from the input schema
+// of route for an instance at tier, running build: the fields the tags of its
+// input type give to a higher tier or to the Enterprise Edition build
+// ([TierPrunedFields]), and the members [ActionRoute.MemberNeeds] does. It is
+// nil when there is nothing.
+func TierPrunedInput(route ActionRoute, tier edition.Tier, build edition.Build) map[string]string {
+	pruned := TierPrunedFields(route.InputType, tier, build)
+	for path, needs := range route.MemberNeeds {
+		if ServesNeed(needs, tier, build) {
+			continue
+		}
+		if pruned == nil {
+			pruned = map[string]string{}
+		}
+		pruned[path] = needs
+	}
+	return pruned
+}
+
+// ServesNeed reports whether an instance at tier, running build, serves what
+// asks for needs, spelled as in [ActionRoute.TierPruned]: a tier, or
+// [NeedsEnterpriseBuild].
+func ServesNeed(needs string, tier edition.Tier, build edition.Build) bool {
+	if needs == NeedsEnterpriseBuild {
+		return build.Serving(tier, false) == edition.BuildEnterprise
+	}
+	return edition.TierFromEdition(needs) <= tier
+}
+
 // TierPrunedParams returns, sorted, the params of a call to route that the
 // served input schema left out for a higher tier ([ActionRoute.TierPruned]),
 // each by the path the call gives it at ("allowed_to_push[1].member_role_id").
@@ -81,8 +110,10 @@ func collectTierPruned(rt reflect.Type, tier edition.Tier, build edition.Build, 
 // A param of the root is refused whatever it holds. One below it is let
 // through while it says nothing, as null, "" and an empty list do in an
 // object a client fills whole: the handler sends no more for it than for one
-// left out. A field of a list's entries is returned for the first
-// [nestedParamsNamed] entries that give it.
+// left out. A member [ActionRoute.MemberNeeds] names is refused whatever it
+// holds, since the handler sends the null of one, which clears it. A field of
+// a list's entries is returned for the first [nestedParamsNamed] entries that
+// give it.
 func TierPrunedParams(route ActionRoute, params map[string]any) []string {
 	if len(route.TierPruned) == 0 {
 		return nil
@@ -93,7 +124,8 @@ func TierPrunedParams(route ActionRoute, params map[string]any) []string {
 	}
 	var pruned []string
 	for path := range route.TierPruned {
-		places := givenAtPath(given, "", path)
+		_, whateverItHolds := route.MemberNeeds[path]
+		places := givenAtPath(given, "", path, whateverItHolds)
 		pruned = append(pruned, places[:min(len(places), nestedParamsNamed)]...)
 	}
 	slices.Sort(pruned)
@@ -103,8 +135,9 @@ func TierPrunedParams(route ActionRoute, params map[string]any) []string {
 // givenAtPath returns the places object, itself given at base, holds a value
 // for the field at path, one for each entry of the lists on the way. A key is
 // matched to a field without regard to case, as encoding/json fills the
-// handler's input, and an object sent for a list is its one entry.
-func givenAtPath(object map[string]any, base, path string) []string {
+// handler's input, and an object sent for a list is its one entry. A value
+// below the root that says nothing counts only when whateverItHolds is set.
+func givenAtPath(object map[string]any, base, path string, whateverItHolds bool) []string {
 	field, below, nested := strings.Cut(path, ".")
 	name, isList := strings.CutSuffix(field, listEntries)
 	at := joinParamPath(base, name)
@@ -114,7 +147,7 @@ func givenAtPath(object map[string]any, base, path string) []string {
 			continue
 		}
 		if !nested {
-			if base == "" || !saysNothing(value) {
+			if base == "" || whateverItHolds || !saysNothing(value) {
 				given = append(given, at)
 			}
 			continue
@@ -129,7 +162,7 @@ func givenAtPath(object map[string]any, base, path string) []string {
 			if isList {
 				place += "[" + strconv.Itoa(index) + "]"
 			}
-			given = append(given, givenAtPath(member, place, below)...)
+			given = append(given, givenAtPath(member, place, below, whateverItHolds)...)
 		}
 	}
 	return given

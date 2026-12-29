@@ -30,6 +30,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actiongrants"
 	dynamictools "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dynamic"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/settings"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -1648,11 +1649,57 @@ func TestActionCatalog_EnterpriseBuildInputs_AreOfferedByTheBuildAndNotByTheTier
 		})
 	}
 	for _, action := range community.Actions() {
+		// Its settings are keys of an object rather than fields with a tag,
+		// and the settings package holds that list to GitLab's.
+		if action.ID == "admin.settings_update" {
+			continue
+		}
 		for field, needs := range action.Route.TierPruned {
 			if needs == toolutil.NeedsEnterpriseBuild && !slices.Contains(enterpriseBuildInputs[action.ID], field) {
 				t.Errorf("%s %q is pruned for the build and is not in the table", action.ID, field)
 			}
 		}
+	}
+}
+
+// TestActionCatalog_InstanceSettings_AreOfferedWhereTheInstanceHasThem holds
+// the settings the update's schema describes to the instances that have them
+// (FA-D1): each is offered on exactly the builds and tiers that take it, and one
+// no instance goes without is offered on all of them. The update's settings are
+// the keys of a free-form object, which no tag can give to an edition.
+func TestActionCatalog_InstanceSettings_AreOfferedWhereTheInstanceHasThem(t *testing.T) {
+	needs := settings.EditionNeeds()
+	for _, tc := range []struct {
+		name string
+		opts ActionCatalogOptions
+	}{
+		{name: "Community Edition", opts: ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity}},
+		{name: "a build nobody read", opts: ActionCatalogOptions{Tier: edition.Free}},
+		{name: "Enterprise Edition without a license", opts: ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise}},
+		{name: "Premium", opts: ActionCatalogOptions{Tier: edition.Premium}},
+		{name: "Ultimate", opts: ActionCatalogOptions{Tier: edition.Ultimate}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			action, ok := mustBuildActionCatalog(t, nil, tc.opts).Action("admin.settings_update")
+			if !ok {
+				t.Fatal("admin.settings_update is not in the catalog")
+			}
+			properties, _ := action.Route.InputSchema["properties"].(map[string]any)
+			object, _ := properties["settings"].(map[string]any)
+			offered, _ := object["properties"].(map[string]any)
+			for name := range settings.UpdateSettingsProperties() {
+				need, gated := needs["settings."+name]
+				want := !gated || toolutil.ServesNeed(need, tc.opts.Tier, tc.opts.Build)
+				if _, got := offered[name]; got != want {
+					t.Errorf("%s is offered = %t, want %t", name, got, want)
+				}
+			}
+			for path, need := range needs {
+				if _, pruned := action.Route.TierPruned[path]; pruned == toolutil.ServesNeed(need, tc.opts.Tier, tc.opts.Build) {
+					t.Errorf("a call sending %s is refused = %t, and it needs %s", path, pruned, need)
+				}
+			}
+		})
 	}
 }
 
@@ -4395,8 +4442,10 @@ func schemaPropertyAt(schema map[string]any, path string) (map[string]any, bool)
 // below that one: the served schema does not offer it, a call that gives it
 // is refused by its path on both dispatchers with nothing sent, and a call
 // that gives one below the root and says nothing with it is let through, as
-// it is one the handler sends nothing more for. At the highest tier nothing
-// is left out.
+// it is one the handler sends nothing more for. A setting of the instance is
+// refused whatever it holds, since a null clears it, and the schema that serves
+// it need not describe it ([toolutil.ActionRoute.MemberNeeds]). At the highest
+// tier nothing is left out.
 //
 // The actions with a paid field below the root are named, so a tag that stops
 // being read there fails here.
@@ -4416,11 +4465,12 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 		nested []string
 	}{
 		{edition.Free, []string{
-			"branch.protect", "branch.update_protected",
+			"admin.settings_update", "branch.protect", "branch.update_protected",
 			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
 			"project.import_from_file", "project.import_from_s3", "project.import_from_url",
 		}},
 		{edition.Premium, []string{
+			"admin.settings_update",
 			"branch.protect", "branch.update_protected", "group.protected_branch_protect", "group.protected_branch_update",
 			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
 		}},
@@ -4486,8 +4536,12 @@ func tierPrunedParams(catalogs []*actioncatalog.Catalog) []tierPrunedParam {
 func assertTierPruned(t *testing.T, action actioncatalog.Action, whole map[string]any, path string, dispatch func(map[string]any) map[string]string) {
 	t.Helper()
 	property, known := schemaPropertyAt(whole, path)
-	if !known {
+	_, member := action.Route.MemberNeeds[path]
+	switch {
+	case !known && !member:
 		t.Fatalf("no tier serves %s", path)
+	case !known:
+		property = map[string]any{"type": "boolean"}
 	}
 	if _, offered := schemaPropertyAt(action.Route.InputSchema, path); offered {
 		t.Errorf("the schema of this tier offers %s", path)
@@ -4509,8 +4563,8 @@ func assertTierPruned(t *testing.T, action actioncatalog.Action, whole map[strin
 	for name, nothing := range map[string]any{"null": nil, "an empty text": "", "an empty list": []any{}} {
 		t.Run(name, func(t *testing.T) {
 			empty := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, nothing, true)
-			if got := toolutil.TierPrunedParams(action.Route, empty); got != nil {
-				t.Errorf("refused for %v, want it let through", got)
+			if got := toolutil.TierPrunedParams(action.Route, empty); (got != nil) != member {
+				t.Errorf("refused for %v, want it refused = %t", got, member)
 			}
 		})
 	}

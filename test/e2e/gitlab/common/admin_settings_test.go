@@ -144,7 +144,9 @@ func TestAdmin_SettingsAndAppearance(t *testing.T) {
 // TestAdmin_SettingsBeyondClientGo sets a number, a flag and a text that
 // client-go's options do not model, reads them back, and has an unknown name
 // and a value off a closed list refused without the rest of the patch being
-// applied. The three settings are ones no other test reads.
+// applied. The three settings are ones no other test reads, and every one named
+// here is a setting Community Edition has too: one it lacks is refused for the
+// build before the patch is judged, which the ce package covers.
 func TestAdmin_SettingsBeyondClientGo(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
 	s := e.On(harness.SurfaceMeta)
@@ -179,10 +181,10 @@ func TestAdmin_SettingsBeyondClientGo(t *testing.T) {
 	}
 
 	refused := harness.ExpectToolError(s, actionAdminSettingsUpdate, map[string]any{"settings": map[string]any{
-		"gitea_import_limit": 9, "not_a_setting": true, "duo_availability": "sometimes",
+		"gitea_import_limit": 9, "not_a_setting": true, "logging_field_schema_version": 7,
 	}}, "not_a_setting")
 	assertMentions(e, "the refusal of a value off a closed list", refused,
-		"duo_availability takes one of always_on, default_on, default_off, never_on")
+		"logging_field_schema_version takes one of 0, 1")
 	read = harness.Do[settings.GetOutput](s, actionAdminSettingsGet, nil)
 	if got := read.Settings["gitea_import_limit"]; got != want["gitea_import_limit"] {
 		e.T.Errorf("a refused patch left gitea_import_limit at %v, want %v", got, want["gitea_import_limit"])

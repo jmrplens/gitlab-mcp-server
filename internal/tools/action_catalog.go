@@ -243,10 +243,12 @@ func tierRemovedSpecGroups(groups []ActionSpecGroup, tier edition.Tier, build ed
 // that require a higher tier than the instance tier, or an Enterprise Edition
 // build the instance is not known to run, removed. What a field needs comes
 // from the input/output type's `tier:"premium|ultimate"` and `build:"ee"`
-// struct tags via [toolutil.FieldsAbove]. The cached shared schemas are never
-// mutated: a clone is produced only when at least one field must be dropped, so
-// a Free instance never advertises Premium/Ultimate-only parameters or result
-// fields, nor a Community Edition one the parameters its build does not have.
+// struct tags via [toolutil.FieldsAbove], and for a member of a free-form
+// object from what its route declares ([toolutil.ActionRoute.MemberNeeds]). The
+// cached shared schemas are never mutated: a clone is produced only when at
+// least one field must be dropped, so a Free instance never advertises
+// Premium/Ultimate-only parameters or result fields, nor a Community Edition
+// one the parameters its build does not have.
 func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier, build edition.Build) toolutil.ActionSpec {
 	// Input pruning stays strict (lenientExtra=false): a lower-tier client must
 	// not send Premium/Ultimate parameters. Output pruning is lenient
@@ -264,7 +266,7 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier, build ed
 	// it needs instead of decoding it into the input type, where the field
 	// still exists, and sending it (issue 1239).
 	level := schemaLevel(tier, build)
-	spec.Route.TierPruned = toolutil.TierPrunedFields(spec.Route.InputType, tier, build)
+	spec.Route.TierPruned = toolutil.TierPrunedInput(spec.Route, tier, build)
 	spec.Route.InputSchema = pruneSchemaFieldsByTier(spec.Route.InputSchema, spec.Route.InputType, level, spec.Route.TierPruned, false)
 	above := toolutil.FieldsAbove(spec.Route.OutputType, tier, build)
 	spec.Route.OutputSchema = pruneSchemaFieldsByTier(spec.Route.OutputSchema, spec.Route.OutputType, level, above, true)
@@ -272,8 +274,24 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier, build ed
 	// override (e.g. an ultimate-only parameter on a Free instance). Drop those
 	// now-dangling overrides so catalog assembly does not reject them; the
 	// override's enum/patch was already baked into the property before pruning.
+	// One that stays is applied again when the catalog is assembled, so the
+	// members it describes and the instance does not have leave it too.
 	spec.InputSchemaOverrides = toolutil.FilterOverridesForSchema(spec.Route.InputSchema, spec.InputSchemaOverrides)
+	for i, override := range spec.InputSchemaOverrides {
+		spec.InputSchemaOverrides[i].Values = pruneOverrideValues(override, spec.Route.TierPruned)
+	}
 	return spec
+}
+
+// pruneOverrideValues returns what override writes over its property without
+// the members of it pruned names, and the very map when it names none.
+func pruneOverrideValues(override toolutil.InputSchemaOverride, pruned map[string]string) map[string]any {
+	drop := make(map[string]bool, len(pruned))
+	for path := range pruned {
+		drop[path] = true
+	}
+	values, _ := pruneBelowProperty(override.Values, override.PropertyPath, drop, false).(map[string]any)
+	return values
 }
 
 // schemaLevel names what a schema is pruned by: the tier, and at Free whether

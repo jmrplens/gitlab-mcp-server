@@ -18,13 +18,17 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/mergerequests"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/settings"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
 // The actions the scenarios here call: a listing that takes the approved_by
-// filters, and an action only an Enterprise Edition build has.
+// filters, an action only an Enterprise Edition build has, and the two that
+// read and write the settings of the instance.
 const (
+	actionAdminSettingsGet      harness.ActionID = "admin.settings_get"
+	actionAdminSettingsUpdate   harness.ActionID = "admin.settings_update"
 	actionMergeRequestList      harness.ActionID = "merge_request.list"
 	actionReleaseEvidenceCreate harness.ActionID = "release.evidence_create"
 )
@@ -78,6 +82,44 @@ func TestBuild_EnterpriseOnlyAction_IsWithheldOnCommunityEdition(t *testing.T) {
 			return
 		}
 		harness.Refused(s, actionReleaseEvidenceCreate, params, harness.FailureNotFound)
+	})
+}
+
+// TestBuild_InstanceSettings_AreRefusedOrSaved writes two settings only GitLab's
+// Enterprise Edition code declares, on every surface. GitLab answers 200 to one
+// it does not save, so each is refused before it is sent where it would not be:
+// the one that needs the build alone on Community Edition, and the one a
+// license gates on both. An Enterprise Edition image saves the first, which is
+// sent the value it already holds, so the run leaves the instance as it was.
+func TestBuild_InstanceSettings_AreRefusedOrSaved(t *testing.T) {
+	const ofTheBuild, ofALicense = "elasticsearch_max_bulk_concurrency", "npm_package_requests_forwarding"
+	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		patch := func(name string, value any) map[string]any {
+			return map[string]any{"settings": map[string]any{name: value}}
+		}
+		said := harness.ExpectToolError(s, actionAdminSettingsUpdate, patch(ofALicense, true), "needs GitLab Premium or Ultimate")
+		if !strings.Contains(said, ofALicense) {
+			e.T.Errorf("%s was refused with %q, want the setting named", ofALicense, said)
+		}
+
+		if e.Runtime().Build == edition.BuildCommunity {
+			said = harness.ExpectToolError(s, actionAdminSettingsUpdate, patch(ofTheBuild, 10), needsEnterpriseBuild)
+			if !strings.Contains(said, ofTheBuild) || !strings.Contains(said, thisIsCommunity) {
+				e.T.Errorf("%s was refused with %q, want the setting named and that %s", ofTheBuild, said, thisIsCommunity)
+			}
+			return
+		}
+		held := harness.Do[settings.GetOutput](s, actionAdminSettingsGet, map[string]any{"names": []string{ofTheBuild}}).Settings[ofTheBuild]
+		if held == nil {
+			e.T.Fatalf("settings_get answered no %s, want an Enterprise Edition instance to have one", ofTheBuild)
+		}
+		updated := harness.Do[settings.UpdateOutput](s, actionAdminSettingsUpdate, patch(ofTheBuild, held))
+		if got := updated.Settings[ofTheBuild]; got != held || len(updated.Unconfirmed) != 0 {
+			e.T.Errorf("settings_update answered %s %v with %v unconfirmed, want %v confirmed", ofTheBuild, got, updated.Unconfirmed, held)
+		}
 	})
 }
 
