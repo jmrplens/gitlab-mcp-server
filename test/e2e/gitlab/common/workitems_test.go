@@ -22,6 +22,7 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitems"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
@@ -279,8 +280,9 @@ func TestWorkItems_Update_WidgetsClientGoHasNoFieldFor(t *testing.T) {
 // for. The time tracking of an issue every edition has, and a severity no
 // issue has, are held to what they answer.
 //
-// On a Community image the widgets of a paid tier are left out, since its
-// schema does not define them.
+// The widgets of a tier the instance does not have are left out, since the
+// server refuses them before it asks. TestWorkItemReads_PaidNamesOnTheFreeTier
+// in the ce package holds that refusal.
 func TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut(t *testing.T) {
 	e := harness.New(t)
 
@@ -291,7 +293,7 @@ func TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut(t *testing.T) {
 		issue := fixture.NewIssue(e, project, e.Name("item"))
 		params := map[string]any{"full_path": project.Path, "work_item_iid": issue.IID}
 
-		for _, widget := range workItemWidgetsOf(e.Runtime().Enterprise) {
+		for _, widget := range workItemWidgetsOf(e.Runtime().Tier) {
 			e.Run(widget, func(e *harness.Env) {
 				read := harness.Do[workitems.ReadOutput](s.In(e), actionWorkItemGet, withParams(params, map[string]any{"include": []string{widget}}))
 				if read.WorkItem.IID != issue.IID || read.Features == nil {
@@ -308,18 +310,16 @@ func TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut(t *testing.T) {
 	})
 }
 
-// workItemWidgetsOf are the widgets a read can include on an Enterprise
-// Edition instance, licensed or not, or on a Community Edition one, whose
-// schema defines none of the widgets a paid tier adds.
-func workItemWidgetsOf(enterprise bool) []string {
+// workItemWidgetsOf are the widgets a read can include on an instance of the
+// tier, by the tier each one's field of [toolutil.WorkItemFeatures] is tagged
+// with, which is what the server offers them by.
+func workItemWidgetsOf(tier edition.Tier) []string {
 	names := toolutil.WorkItemFeatureNames()
-	if enterprise {
-		return names
-	}
 	features := reflect.TypeFor[toolutil.WorkItemFeatures]()
 	kept := names[:0]
 	for i, name := range names {
-		if features.Field(i).Tag.Get("tier") == "" {
+		// A field with no tag reads as Free, which every instance has.
+		if needs, _ := edition.ParseTier(features.Field(i).Tag.Get("tier")); tier.AtLeast(needs) {
 			kept = append(kept, name)
 		}
 	}
