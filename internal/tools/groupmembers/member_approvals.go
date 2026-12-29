@@ -265,12 +265,12 @@ func ListPending(ctx context.Context, client *gitlabclient.Client, input Pending
 	}
 	opts := &gl.ListOptions{}
 	toolutil.ApplyListOptions(opts, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(pendingMembersPathFormat, gl.PathEscape(string(input.GroupID))), opts, []gl.RequestOptionFunc{gl.WithContext(ctx)})
-	if err != nil {
-		return PendingMembersOutput{}, toolutil.WrapErr(op, err)
-	}
 	var members []*PendingMemberOutput
-	resp, err := client.GL().Do(req, &members)
+	var resp *gl.Response
+	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(pendingMembersPathFormat, gl.PathEscape(string(input.GroupID))), opts, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err == nil {
+		resp, err = client.GL().Do(req, &members)
+	}
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) || toolutil.IsPermissionRefusal(err) {
 			return PendingMembersOutput{}, toolutil.WrapErrWithHint(op, err, topLevelOwnerHint)
@@ -297,12 +297,12 @@ func ListBillableIndirect(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	opts := &gl.ListOptions{}
 	toolutil.ApplyListOptions(opts, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(billableIndirectPathFormat, gl.PathEscape(string(input.GroupID)), input.UserID), opts, []gl.RequestOptionFunc{gl.WithContext(ctx)})
-	if err != nil {
-		return BillableMembershipsOutput{}, toolutil.WrapErr(op, err)
-	}
 	var memberships []*gl.BillableUserMembership
-	resp, err := client.GL().Do(req, &memberships)
+	var resp *gl.Response
+	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(billableIndirectPathFormat, gl.PathEscape(string(input.GroupID)), input.UserID), opts, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err == nil {
+		resp, err = client.GL().Do(req, &memberships)
+	}
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) || toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) {
 			return BillableMembershipsOutput{}, toolutil.WrapErrWithHint(op, err, billableIndirectHint)

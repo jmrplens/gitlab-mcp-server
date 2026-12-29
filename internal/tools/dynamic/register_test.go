@@ -10557,6 +10557,39 @@ func TestExecute_MissingNestedParam_IsNamedByItsPathBeforeAnythingElse(t *testin
 	}
 }
 
+// TestExecute_ValueOutsideAnUnservableEnum_IsRefusedBeforeTheHandler pins
+// what execute answers a value outside an enum the served schema drops, a
+// numeric one: the values the parameter takes, before a destructive action
+// asks for confirm=true and before the handler runs.
+func TestExecute_ValueOutsideAnUnservableEnum_IsRefusedBeforeTheHandler(t *testing.T) {
+	type input struct {
+		Level int `json:"level" jsonschema:"Level,required"`
+	}
+	ran := 0
+	route := toolutil.RouteAction(nil, func(context.Context, *gitlabclient.Client, input) (map[string]any, error) {
+		ran++
+		return map[string]any{}, nil
+	})
+	route.Destructive = true
+	properties, ok := route.InputSchema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("input schema = %v, want properties", route.InputSchema)
+	}
+	level, ok := properties["level"].(map[string]any)
+	if !ok {
+		t.Fatalf("properties = %v, want level", properties)
+	}
+	level["enum"] = []any{10, 20}
+	registry := newCatalogRegistry(actioncatalog.FromActionMaps(map[string]toolutil.ActionMap{"gitlab_demo": {"run": route}}))
+	result, _, err := registry.Execute(t.Context(), nil, ExecuteInput{Action: "demo.run", Params: map[string]any{"level": 15}})
+	if err != nil || result == nil {
+		t.Fatalf("Execute() = %+v, %v; want a result", result, err)
+	}
+	if text := textContent(result); !result.IsError || !strings.HasPrefix(text, "gitlab_execute_action/demo.run: ") || !strings.Contains(text, "10, 20") || ran != 0 {
+		t.Errorf("Execute() = %q (error %t, ran %d), want the values of level and no run", text, result.IsError, ran)
+	}
+}
+
 // TestExecute_WithheldByCredentialKind_NamesThePersonalAccessToken pins the
 // answer to a call for an action GitLab refuses to an OAuth access token on
 // every way (issue 1238): it exists, the credential in use is an OAuth token,

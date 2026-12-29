@@ -126,11 +126,7 @@ func downloadGoogleCloudScript(ctx context.Context, client *gitlabclient.Client,
 		}
 		return GoogleCloudScriptOutput{}, toolutil.WrapErr(op, err)
 	}
-	data, err := toolutil.ReadDownload(op, &body, hintGoogleCloudScriptTooLarge)
-	if err != nil {
-		return GoogleCloudScriptOutput{}, err
-	}
-	return GoogleCloudScriptOutput{ProjectID: string(project), Script: string(data), SizeBytes: len(data)}, nil
+	return GoogleCloudScriptOutput{ProjectID: string(project), Script: body.String(), SizeBytes: body.Len()}, nil
 }
 
 // FormatGoogleCloudScriptMarkdown renders a setup script in a code block
