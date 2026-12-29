@@ -120,7 +120,25 @@ func TestBuild_InstanceSettings_AreRefusedOrSaved(t *testing.T) {
 		if got := updated.Settings[ofTheBuild]; got != held || len(updated.Unconfirmed) != 0 {
 			e.T.Errorf("settings_update answered %s %v with %v unconfirmed, want %v confirmed", ofTheBuild, got, updated.Unconfirmed, held)
 		}
+		assertSizeLimitSentInMegabytes(e, s)
 	})
+}
+
+// assertSizeLimitSentInMegabytes writes the size limit of a repository, which
+// GitLab takes in megabytes and answers in bytes, and puts back the one the
+// instance had: the update confirms it, where it compared the two numbers and
+// said the setting was not saved.
+func assertSizeLimitSentInMegabytes(e *harness.Env, s *harness.Session) {
+	e.T.Helper()
+	const name, megabyte = "repository_size_limit", 1024 * 1024
+	held, _ := harness.Do[settings.GetOutput](s, actionAdminSettingsGet, map[string]any{"names": []string{name}}).Settings[name].(float64)
+	// sequential: the second write puts back what the first replaced
+	for _, sent := range []float64{4096, held / megabyte} {
+		updated := harness.Do[settings.UpdateOutput](s, actionAdminSettingsUpdate, map[string]any{"settings": map[string]any{name: sent}})
+		if got := updated.Settings[name]; got != sent*megabyte || len(updated.Unconfirmed) != 0 {
+			e.T.Errorf("settings_update answered %s %v with %v unconfirmed after %v megabytes, want %v confirmed", name, got, updated.Unconfirmed, sent, sent*megabyte)
+		}
+	}
 }
 
 // TestBuild_ApprovedByFilters_AreRefusedOrApplied lists a project's merge
