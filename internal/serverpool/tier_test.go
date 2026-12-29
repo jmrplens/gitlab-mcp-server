@@ -653,12 +653,15 @@ func TestRedetectDueTiers_ABuildNobodyRead_IsAskedAgainUnderAPin(t *testing.T) {
 		wantReplaced bool
 		want         edition.Served
 		wantMarked   bool
-		wantWarning  bool
+		spelledCE    bool
+		wantLogs     buildAnswerLogs
 	}{
 		{name: "a pinned Free on Enterprise Edition", then: enterpriseVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildEnterprise}},
 		{name: "a pinned Free on Community Edition", then: communityVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildCommunity}},
-		{name: "a pinned Ultimate on Community Edition", pinned: edition.Ultimate, then: communityVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildCommunity}, wantWarning: true},
-		{name: "a pinned Ultimate on Enterprise Edition", pinned: edition.Ultimate, then: enterpriseVersion, want: edition.Served{Tier: edition.Ultimate, Pinned: true}},
+		{name: "a pinned Ultimate on Community Edition", pinned: edition.Ultimate, then: communityVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildCommunity}, wantLogs: buildAnswerLogs{warning: true}},
+		{name: "a pinned Ultimate on Enterprise Edition", pinned: edition.Ultimate, then: enterpriseVersion, want: edition.Served{Tier: edition.Ultimate, Pinned: true}, wantLogs: buildAnswerLogs{kept: "ee"}},
+		{name: "a tier spelled ce on Enterprise Edition", spelledCE: true, then: enterpriseVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildEnterprise}, wantLogs: buildAnswerLogs{ceLine: true}},
+		{name: "a tier spelled ce on Community Edition", spelledCE: true, then: communityVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildCommunity}},
 		{name: "an instance that still does not say", then: noVersion, want: edition.Served{Pinned: true}, wantMarked: true},
 	}
 	for _, tc := range cases {
@@ -666,7 +669,7 @@ func TestRedetectDueTiers_ABuildNobodyRead_IsAskedAgainUnderAPin(t *testing.T) {
 			g := newTierGitLab(t, licenseAnswer(http.StatusBadGateway, ""), "default")
 			g.says(noVersion)
 			cfg := testConfig(g.url)
-			cfg.Tier, cfg.TierExplicit = tc.pinned, true
+			cfg.Tier, cfg.TierExplicit, cfg.TierSpelledCE = tc.pinned, true, tc.spelledCE
 			pool := New(cfg, (&shapeFactory{}).build)
 			t.Cleanup(pool.Close)
 			entry, key := buildTierEntry(t, pool, g, "glpat-build")
@@ -690,11 +693,36 @@ func TestRedetectDueTiers_ABuildNobodyRead_IsAskedAgainUnderAPin(t *testing.T) {
 			if _, marked := markOf(pool, current); marked != tc.wantMarked {
 				t.Errorf("marked = %t, want %t", marked, tc.wantMarked)
 			}
-			if _, warned := captured.find("the pinned licensing tier is one this instance cannot have: it is GitLab Community Edition, which takes no license, " +
-				"so it is served as Free; unset GITLAB_MCP_TIER (or --tier in HTTP mode), or set it to free"); warned != tc.wantWarning {
-				t.Errorf("warned about the pin = %t, want %t", warned, tc.wantWarning)
-			}
+			assertBuildAnswerLogs(t, captured, tc.wantLogs)
 		})
+	}
+}
+
+// buildAnswerLogs is what the pool logs once an instance says its build: the
+// warning about a pin it cannot hold, the line that says ce names no build, and
+// the build an entry that is kept is logged with, empty when none is.
+type buildAnswerLogs struct {
+	warning, ceLine bool
+	kept            string
+}
+
+// assertBuildAnswerLogs checks what the pool logged once the instance answered.
+func assertBuildAnswerLogs(t *testing.T, captured *capturedRecords, want buildAnswerLogs) {
+	t.Helper()
+	if _, warned := captured.find("the pinned licensing tier is one this instance cannot have: it is GitLab Community Edition, which takes no license, " +
+		"so it is served as Free; unset GITLAB_MCP_TIER (or --tier in HTTP mode), or set it to free"); warned != want.warning {
+		t.Errorf("warned about the pin = %t, want %t", warned, want.warning)
+	}
+	if _, told := captured.find("the tier was set as \"ce\", the older spelling of free: it names the licensing tier and not the build, " +
+		"and this instance runs GitLab Enterprise Edition, so what that build has without a license is served"); told != want.ceLine {
+		t.Errorf("told that ce names no build = %t, want %t", told, want.ceLine)
+	}
+	if want.kept == "" {
+		return
+	}
+	kept, found := captured.find("server pool: a provisional tier was answered whole and is kept")
+	if build, _ := logAttr(kept, "gitlab_build"); !found || build.String() != want.kept {
+		t.Errorf("the entry kept is logged with gitlab_build %q (logged %t), want %q", build, found, want.kept)
 	}
 }
 

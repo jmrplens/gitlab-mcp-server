@@ -63,13 +63,18 @@ func stdioTierRedetectDelay(previous time.Duration) time.Duration {
 // namespace steps by [stdioDetectTimeout], as the start and a pool entry's build
 // bound theirs (issue 1592). The loop ends when a probe answers the tier whole,
 // with its build, or when ctx ends.
-func refreshStdioTier(ctx context.Context, client *gitlabclient.Client, shell *serverShell, serverCfg *config.ServerConfig, unresolved []string) {
+//
+// unread names what the start left unread ([gitlabclient.TierResolution.Unread]),
+// and spelledCE says the tier was written "ce", which is said to name no build
+// once the instance turns out to run Enterprise Edition, as a start that read
+// the build says it.
+func refreshStdioTier(ctx context.Context, client *gitlabclient.Client, shell *serverShell, serverCfg *config.ServerConfig, unread []string, spelledCE bool) {
 	retry := stdioTierRetry
 	if retry <= 0 {
 		retry = tenancy.TierProvisionalRetry
 	}
 	slog.InfoContext(ctx, "the licensing tier and the build of the instance will be asked again until both are read",
-		"tier", serverCfg.Tier.String(), "gitlab_build", serverCfg.Build.String(), "unresolved", unresolved, "first_ask_in", retry)
+		"tier", serverCfg.Tier.String(), "gitlab_build", serverCfg.Build.String(), "unresolved", unread, "first_ask_in", retry)
 
 	wait := retry
 	timer := time.NewTimer(wait)
@@ -90,7 +95,11 @@ func refreshStdioTier(ctx context.Context, client *gitlabclient.Client, shell *s
 			got = resolveStdioTier(client, askCtx, ctx)
 		}
 		cancel()
+		before := serverCfg.Build
 		done, next := settleStdioTier(ctx, client, shell, serverCfg, got, wait)
+		if spelledCE && before == edition.BuildUnknown && serverCfg.Build == edition.BuildEnterprise {
+			gitlabclient.NoteTierSpelledCE(ctx)
+		}
 		if done {
 			return
 		}
@@ -130,6 +139,9 @@ func settleStdioTier(ctx context.Context, client *gitlabclient.Client, shell *se
 		// could not be made and the old tier is kept: ask again later.
 		return false, stdioTierRedetectDelay(wait)
 	}
+	// A build that changes nothing served is kept all the same, so what is
+	// logged from here on names it.
+	serverCfg.SetServed(served)
 	if !got.AskAgain() {
 		slog.InfoContext(ctx, "the licensing tier and the build of the instance were answered whole and what is served is kept",
 			"tier", served.Tier.String(), "gitlab_build", served.Build.String())

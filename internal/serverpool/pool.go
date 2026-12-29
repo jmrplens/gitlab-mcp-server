@@ -2685,11 +2685,21 @@ func (p *ServerPool) EvictServer(srv *mcp.Server) bool {
 // and one assembled without a configuration, as the tests assemble theirs, by
 // an empty instance, rather than by a panic: a log line is not worth one in an
 // eviction path.
+//
+// The build is the one the entry was made with, or, where nobody had read it
+// then, the one its client has learned since: an entry whose build changed
+// nothing it serves is kept as it was made ([ServerPool.keepResolvedTier]).
 func entryLogArgs(entry *Entry, args ...any) []any {
 	if entry == nil {
 		return credentialLogArgs(nil, "", args...)
 	}
-	return credentialLogArgs(entry.serverConfig, entry.credentialHash, args...)
+	cfg := entry.serverConfig
+	if cfg != nil && cfg.Build == edition.BuildUnknown && entry.client != nil {
+		learned := *cfg
+		learned.Build = entry.client.Build()
+		cfg = &learned
+	}
+	return credentialLogArgs(cfg, entry.credentialHash, args...)
 }
 
 // credentialLogArgs returns args followed by the four pairs that name the

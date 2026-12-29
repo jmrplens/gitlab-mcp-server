@@ -1774,21 +1774,36 @@ var detectStdioTier = (*gitlabclient.Client).DetectTier
 //
 // An instance that did not answer the start is asked nothing here. What it is
 // served is what the configuration says with nothing read, which
-// [refreshStdioTier] settles once it answers.
+// [refreshStdioTier] settles once it answers, and the start warns about it in
+// the words of a start whose instance answered without saying the build.
 func stdioStartTier(ctx, detectCtx context.Context, client *gitlabclient.Client, cfg *config.Config) gitlabclient.TierResolution {
 	if !client.IsInitialized() {
-		if cfg.TierExplicit {
-			client.PinTier(cfg.Tier)
-			return gitlabclient.TierResolution{Tier: cfg.Tier, Answered: true, Build: client.Build()}
-		}
-		client.SetTier(cfg.Tier)
-		return gitlabclient.TierResolution{Tier: cfg.Tier, Provisional: true, Build: client.Build()}
+		return unansweredStdioStart(ctx, client, cfg)
 	}
 	if cfg.TierExplicit {
 		return client.DetectPinnedTier(detectCtx, cfg.Tier, cfg.TierSpelledCE)
 	}
 	resolution := detectStdioTier(client, detectCtx, ctx)
 	warnStdioProvisionalTier(ctx, resolution)
+	return resolution
+}
+
+// unansweredStdioStart is [stdioStartTier] for an instance that did not answer
+// the start: the tier the configuration names, pinned or provisional, and the
+// build the client knows, which is none but on GitLab.com.
+func unansweredStdioStart(ctx context.Context, client *gitlabclient.Client, cfg *config.Config) gitlabclient.TierResolution {
+	resolution := gitlabclient.TierResolution{Tier: cfg.Tier, Build: client.Build()}
+	if cfg.TierExplicit {
+		resolution.Answered = true
+		client.PinTier(cfg.Tier)
+	} else {
+		resolution.Provisional, resolution.Unresolved = true, []string{gitlabclient.UnresolvedTier}
+		client.SetTier(cfg.Tier)
+	}
+	warnStdioProvisionalTier(ctx, resolution)
+	if resolution.Build == edition.BuildUnknown {
+		gitlabclient.WarnUnreadBuild(ctx, cfg.Tier)
+	}
 	return resolution
 }
 
@@ -1970,7 +1985,7 @@ func prepareStdioCatalog(
 	// membership step runs on its own clock measured from it, as the start's
 	// did.
 	if tierResolution.AskAgain() {
-		go refreshStdioTier(ctx, client, shell, serverCfg, tierResolution.Unresolved)
+		go refreshStdioTier(ctx, client, shell, serverCfg, tierResolution.Unread(), cfg.TierSpelledCE)
 	}
 	return nil
 }

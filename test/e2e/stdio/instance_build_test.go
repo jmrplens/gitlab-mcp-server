@@ -152,3 +152,52 @@ func TestInstanceBuild_WhatTheInstanceSays_DecidesThePinToo(t *testing.T) {
 		})
 	}
 }
+
+// TestInstanceBuild_AnInstanceThatAnswersLate_SaysWhatItIsServedMeanwhile starts
+// the server against an instance that is not up yet, once with each kind of
+// tier setting, and reads what the start says of the build it could not read.
+// The instance then comes up as Enterprise Edition, and the ask a minute later
+// settles it: a tier written "ce" is served what that build has and told once
+// that it names no build, and a pinned Ultimate is kept. The cases run beside
+// one another, since each waits out that minute.
+func TestInstanceBuild_AnInstanceThatAnswersLate_SaysWhatItIsServedMeanwhile(t *testing.T) {
+	t.Parallel()
+	const (
+		withheld = "the actions and params only an Enterprise Edition build has are withheld until the instance says"
+		asGiven  = "the pinned tier is served as given until the instance says, and as Free if it is Community Edition"
+	)
+	cases := []struct {
+		name    string
+		tier    string
+		warns   string
+		settled string
+	}{
+		{name: "no tier named", warns: withheld, settled: "moved the stdio tool catalog to the tier its re-detection resolved"},
+		{name: "a tier written ce", tier: "ce", warns: withheld, settled: "it names the licensing tier and not the build"},
+		{name: "pinned to Ultimate", tier: "ultimate", warns: asGiven, settled: "answered whole and what is served is kept"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fake := startFakeGitLab(t)
+			fake.build = "ee"
+			fake.down.Store(true)
+			env := baseEnv(fake.URL)
+			if tc.tier != "" {
+				env["GITLAB_MCP_TIER"] = tc.tier
+			}
+			s := startSession(t, env)
+			if _, listed := s.call(t, request(1, "tools/list", ""))["result"]; !listed {
+				t.Fatal("tools/list was not answered on a start the instance did not answer")
+			}
+			s.waitForStderr(t, tc.warns, 30*time.Second)
+
+			fake.down.Store(false)
+			s.waitForStderr(t, tc.settled, 100*time.Second)
+			read := `{"name":"gitlab_execute_action","arguments":{"action":"admin.license_get","params":{}}}`
+			if text := resultText(t, s.call(t, request(2, "tools/call", read))); strings.Contains(text, "is not available") {
+				t.Errorf("admin.license_get was withheld once the instance said it is Enterprise Edition: %q", text)
+			}
+		})
+	}
+}

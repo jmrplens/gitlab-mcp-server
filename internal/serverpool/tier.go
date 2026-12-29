@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"slices"
 	"sync"
 	"time"
 
@@ -52,10 +51,6 @@ type provisionalTier struct {
 	due time.Time
 }
 
-// unresolvedBuild names the build among what an entry's mark says was not
-// read.
-const unresolvedBuild = "build"
-
 // newProvisionalTier returns the mark an entry built on resolution carries,
 // nil when asking again could change nothing. The sweep asks it after
 // [ServerPool.tierRetry] once the entry is inserted ([provisionalTier.askAfter]).
@@ -63,11 +58,7 @@ func newProvisionalTier(resolution gitlabclient.TierResolution) *provisionalTier
 	if !resolution.AskAgain() {
 		return nil
 	}
-	mark := &provisionalTier{tier: resolution.Provisional, unresolved: slices.Clone(resolution.Unresolved)}
-	if resolution.Build == edition.BuildUnknown {
-		mark.unresolved = append(mark.unresolved, unresolvedBuild)
-	}
-	return mark
+	return &provisionalTier{tier: resolution.Provisional, unresolved: resolution.Unread()}
 }
 
 // askAfter schedules the next ask wait from now.
@@ -281,7 +272,10 @@ func (p *ServerPool) settleTier(ctx context.Context, key string, entry *Entry, g
 
 // keepResolvedTier clears entry's provisional mark, if entry is still the one
 // under key: GitLab answered the tier and the build whole and they are the
-// ones served.
+// ones served. The entry stays on the server it was built on, whose shape
+// names the build it was made without, since moving it would end the
+// credential's streams and sessions for nothing that is served; a line about
+// it names the build that was read ([entryLogArgs]).
 func (p *ServerPool) keepResolvedTier(ctx context.Context, key string, entry *Entry) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -414,6 +408,10 @@ func (p *ServerPool) replaceTier(ctx context.Context, key string, old *Entry, go
 	old.client.SetTier(served.Tier)
 	if p.cfg.TierExplicit && served.Tier != old.serverConfig.Tier {
 		gitlabclient.WarnPinOnCommunityEdition(ctx, old.serverConfig.Tier)
+	}
+	// The build an entry was made without is read once, so this is said once.
+	if p.cfg.TierSpelledCE && old.serverConfig.Build == edition.BuildUnknown && served.Build == edition.BuildEnterprise {
+		gitlabclient.NoteTierSpelledCE(ctx)
 	}
 	p.watchUnauthorized(key, next) //nolint:contextcheck // the hook runs on a later 401, on the refused call's goroutine, under no context of this sweep's
 	p.metrics.TierResolvedEvictions.Add(1)

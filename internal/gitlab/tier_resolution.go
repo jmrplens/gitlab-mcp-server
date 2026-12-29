@@ -60,6 +60,25 @@ func (r TierResolution) AskAgain() bool {
 	return r.Provisional || r.Build == edition.BuildUnknown
 }
 
+// UnresolvedBuild names the build among what [TierResolution.Unread] lists, and
+// UnresolvedTier the tier, in [TierResolution.Unresolved], of an instance that
+// was asked none of the probe's steps.
+const (
+	UnresolvedBuild = "build"
+	UnresolvedTier  = "tier"
+)
+
+// Unread names what asking the instance again is for, for the lines that say
+// it will be: the steps of the tier probe GitLab did not answer, and the build
+// when nothing said it. It is nil when there is neither.
+func (r TierResolution) Unread() []string {
+	unread := slices.Clone(r.Unresolved)
+	if r.Build == edition.BuildUnknown {
+		unread = append(unread, UnresolvedBuild)
+	}
+	return unread
+}
+
 // Over returns what a session served as served is served once r has been
 // read, on ADR-0018's asymmetry: a tier too low withholds actions without a
 // word, while one too high is corrected by GitLab's own refusal. A higher tier
@@ -250,7 +269,7 @@ func (c *Client) DetectTier(ctx, membershipBase context.Context) TierResolution 
 		c.warnUnresolvedTier(ctx)
 	}
 	if resolution.Build == edition.BuildUnknown {
-		warnUnreadBuild(ctx)
+		WarnUnreadBuild(ctx, resolution.Tier)
 	}
 	c.SetTier(resolution.Tier)
 	return resolution
@@ -267,20 +286,17 @@ func (c *Client) DetectTier(ctx, membershipBase context.Context) TierResolution 
 // is served as given and corrected once it does. A tier named "ce"
 // (spelledCE) is free by its older spelling and names no build, which is said
 // once where the instance is Enterprise Edition and is served what that build
-// has.
+// has ([NoteTierSpelledCE]), here or, where the build is read later, by
+// whoever asked again.
 func (c *Client) DetectPinnedTier(ctx context.Context, pinned edition.Tier, spelledCE bool) TierResolution {
 	resolution := c.ResolvePinnedTier(ctx, pinned)
 	switch {
 	case resolution.Build == edition.BuildCommunity && pinned.IsEnterprise():
 		WarnPinOnCommunityEdition(ctx, pinned)
 	case resolution.Build == edition.BuildEnterprise && spelledCE:
-		slog.InfoContext(ctx, "the tier was set as \"ce\", the older spelling of free: it names the licensing tier and not the build, "+
-			"and this instance runs GitLab Enterprise Edition, so what that build has without a license is served")
-	case resolution.Build == edition.BuildUnknown && pinned.IsEnterprise():
-		slog.WarnContext(ctx, "could not read whether this GitLab is Community or Enterprise Edition: "+
-			"the pinned tier is served as given until the instance says, and as Free if it is Community Edition", "tier", pinned.String())
+		NoteTierSpelledCE(ctx)
 	case resolution.Build == edition.BuildUnknown:
-		warnUnreadBuild(ctx)
+		WarnUnreadBuild(ctx, pinned)
 	}
 	c.PinTier(resolution.Tier)
 	return resolution
@@ -294,11 +310,25 @@ func WarnPinOnCommunityEdition(ctx context.Context, pinned edition.Tier) {
 		"pinned", pinned.String(), "tier", edition.Free.String())
 }
 
-// warnUnreadBuild says what a session served at Free goes without while the
-// instance has not said which build it is.
-func warnUnreadBuild(ctx context.Context) {
+// WarnUnreadBuild says what a session at tier is served while the instance has
+// not said which build it is: at Free it goes without what only an Enterprise
+// Edition build has, and a paid tier, which only a pin can name there, is
+// served as given.
+func WarnUnreadBuild(ctx context.Context, tier edition.Tier) {
+	if tier.IsEnterprise() {
+		slog.WarnContext(ctx, "could not read whether this GitLab is Community or Enterprise Edition: "+
+			"the pinned tier is served as given until the instance says, and as Free if it is Community Edition", "tier", tier.String())
+		return
+	}
 	slog.WarnContext(ctx, "could not read whether this GitLab is Community or Enterprise Edition: the actions and params only an "+
 		"Enterprise Edition build has are withheld until the instance says; a token that may read its version settles it")
+}
+
+// NoteTierSpelledCE says that a tier written "ce" named no build, on an
+// instance that turned out to run Enterprise Edition.
+func NoteTierSpelledCE(ctx context.Context) {
+	slog.InfoContext(ctx, "the tier was set as \"ce\", the older spelling of free: it names the licensing tier and not the build, "+
+		"and this instance runs GitLab Enterprise Edition, so what that build has without a license is served")
 }
 
 // tierReadUnresolved reports whether err leaves a step of the tier probe

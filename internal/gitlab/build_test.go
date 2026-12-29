@@ -32,6 +32,10 @@ const (
 type buildInstance struct {
 	url string
 
+	// namespaces is what GET /namespaces answers, and empty for the 404 of
+	// every other path. Set it before anything is asked.
+	namespaces string
+
 	mu    sync.Mutex
 	asked []string
 }
@@ -58,6 +62,10 @@ func newBuildInstance(t *testing.T, version, license buildAnswer) *buildInstance
 			answer = version
 		case "/license":
 			answer = license
+		case "/namespaces":
+			if instance.namespaces != "" {
+				answer = buildAnswer{http.StatusOK, instance.namespaces}
+			}
 		}
 		if answer.status == 0 {
 			panic(http.ErrAbortHandler)
@@ -154,6 +162,45 @@ func TestResolveBuild_AnUnansweredVersion_StillAsksTheLicense(t *testing.T) {
 	}
 }
 
+// TestResolveBuild_AVersionThatNamedNoBuild_IsNotAskedAgain verifies that a
+// version already answered without saying the build leaves the license route
+// alone to be asked.
+func TestResolveBuild_AVersionThatNamedNoBuild_IsNotAskedAgain(t *testing.T) {
+	instance := newBuildInstance(t, buildAnswer{http.StatusOK, `{"version":"15.0.0"}`}, buildAnswer{http.StatusNotFound, communityLicenseAnswer})
+	client := instance.client(t)
+	if _, err := client.Initialize(t.Context()); err != nil {
+		t.Fatalf("Initialize() error = %v", err)
+	}
+	if got := client.ResolveBuild(t.Context()); got != edition.BuildCommunity {
+		t.Errorf("ResolveBuild() = %s, want ce", got)
+	}
+	if got := instance.times("/version"); got != 1 {
+		t.Errorf("the version was asked %d times, want once", got)
+	}
+}
+
+// TestTierResolution_Unread_NamesWhatIsAskedAgain verifies the names a line
+// about an answer to ask again gives: the steps left unread, and the build.
+func TestTierResolution_Unread_NamesWhatIsAskedAgain(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		got  TierResolution
+		want []string
+	}{
+		{name: "read whole", got: TierResolution{Answered: true, Build: edition.BuildCommunity}},
+		{name: "a step", got: TierResolution{Provisional: true, Unresolved: []string{tierStepLicense}, Build: edition.BuildEnterprise}, want: []string{"license"}},
+		{name: "a step and the build", got: TierResolution{Provisional: true, Unresolved: []string{tierStepLicense}}, want: []string{"license", "build"}},
+		{name: "nothing asked", got: TierResolution{Provisional: true, Unresolved: []string{UnresolvedTier}}, want: []string{"tier", "build"}},
+		{name: "the build under a pin", got: TierResolution{Answered: true}, want: []string{"build"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.got.Unread(); !slices.Equal(got, tc.want) {
+				t.Errorf("Unread() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestLicenseRouteBuild_ARequestThatCannotBeMadeOrRead_TellsNothing covers the
 // three ways the license read ends before GitLab said anything: an address no
 // request can be built for, one nothing answers, and an answer cut short.
@@ -241,6 +288,18 @@ func TestResolveTier_CarriesTheBuild(t *testing.T) {
 	}
 }
 
+// TestResolveTier_APaidTierNobodyNamedTheBuildOf_IsEnterpriseEdition verifies
+// that a tier read from a namespace's plan answers for the build where neither
+// the version nor the license route did: no Community Edition has it.
+func TestResolveTier_APaidTierNobodyNamedTheBuildOf_IsEnterpriseEdition(t *testing.T) {
+	instance := newBuildInstance(t, buildAnswer{http.StatusForbidden, `{"message":"403 Forbidden"}`}, buildAnswer{http.StatusNotFound, `<html>`})
+	instance.namespaces = `[{"id":1,"full_path":"paid","plan":"premium"}]`
+	got := instance.client(t).ResolveTier(t.Context(), t.Context())
+	if got.Tier != edition.Premium || got.Build != edition.BuildEnterprise {
+		t.Errorf("ResolveTier() = %+v, want premium on ee", got)
+	}
+}
+
 // TestDetectPinnedTier_TheBuildDecidesWhatAPinHolds verifies what a tier the
 // operator named is served as on each build, and the one line said about it: a
 // paid pin is Free on Community Edition, with a warning naming the pin, as given
@@ -325,6 +384,7 @@ func TestTierResolution_Over_IsWhatASessionIsServedAfterAReread(t *testing.T) {
 		{name: "a lower tier still provisional", got: TierResolution{Provisional: true, Build: edition.BuildEnterprise}, from: edition.Served{Tier: edition.Premium, Build: edition.BuildEnterprise}, want: edition.Served{Tier: edition.Premium, Build: edition.BuildEnterprise}, again: true},
 		{name: "a lower tier read whole", got: TierResolution{Build: edition.BuildEnterprise}, from: edition.Served{Tier: edition.Ultimate, Build: edition.BuildEnterprise}, want: edition.Served{Build: edition.BuildEnterprise}},
 		{name: "a pin on Community Edition", got: TierResolution{Tier: edition.Free, Answered: true, Build: edition.BuildCommunity}, from: edition.Served{Tier: edition.Ultimate, Pinned: true}, want: edition.Served{Pinned: true, Build: edition.BuildCommunity}},
+		{name: "a build read before and not this time", got: TierResolution{Tier: edition.Free, Answered: true}, from: edition.Served{Pinned: true, Build: edition.BuildEnterprise}, want: edition.Served{Pinned: true, Build: edition.BuildEnterprise}, again: true},
 		{name: "a build that stays unread", got: TierResolution{Tier: edition.Free, Answered: true}, from: edition.Served{Pinned: true}, want: edition.Served{Pinned: true}, again: true},
 	}
 	for _, tc := range cases {
