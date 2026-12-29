@@ -180,6 +180,7 @@ func TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
 		"deactivation_email_additional_text":                         {"only while user_deactivation_emails_enabled is on"},
 		"delete_merged_branches_limit":                               {"delete_merged_branches_rate_limit feature flag"},
 		"dependency_firewall_policies_per_configuration_limit":       {"dependency_firewall_access feature flag"},
+		"disabled_direct_code_suggestions":                           {"Needs a GitLab Duo add-on."},
 		"display_gitlab_credits_user_data":                           {perGroup},
 		"duo_agent_platform_concurrent_sessions_limit":               {readNowhere},
 		"duo_agent_platform_enabled":                                 {perGroup},

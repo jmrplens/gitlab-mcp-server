@@ -33,11 +33,22 @@ const (
 // license: filter_attributes_using_license in ee/lib/ee/api/settings.rb drops
 // it, or, for max_personal_access_token_lifetime, max_ssh_key_lifetime and the
 // two of unconfirmed users, everything that reads the value asks the license
-// first. A setting GitLab saves whatever the license says needs the build
-// alone, and its description names the license of what it governs. So does one
-// whose feature Registration Features give an instance without a license, such
-// as maintenance_mode and the settings of advanced search, and the GitLab Duo
-// ones that call does not drop, which an instance may hold credits for.
+// first. Every other one needs the build alone, and its description names the
+// license of what it governs. One whose feature Registration Features give an
+// instance without a license is among them, such as maintenance_mode and the
+// settings of advanced search, and so are the GitLab Duo ones the license does
+// not decide, which an instance may hold credits for.
+//
+// Needing the build alone does not say that GitLab saves it. That call and
+// ee/app/services/ee/application_settings/update_service.rb drop some of them
+// for a reason that is neither the build nor the license, and that this server
+// does not read: enforce_pipl_compliance anywhere but on GitLab.com,
+// disabled_direct_code_suggestions without a GitLab Duo add-on, the two of CI
+// job telemetry and the sub-settings of AI Governance, with their locks, while
+// the feature flag of their page is off, and those of GitLab Duo Code Review
+// where the instance is not offered them. The description of each says what it
+// takes, and an update names in unconfirmed_settings one the answer does not
+// hold as it was sent.
 //
 // Three settings described with a license are not here, because Community
 // Edition declares them and saves them: dependency_management_settings,
