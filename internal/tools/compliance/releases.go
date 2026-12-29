@@ -10,6 +10,13 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// The releases that several operations need.
+const (
+	needs182 = "Needs GitLab 18.2 or later."
+	needs183 = "Needs GitLab 18.3 or later."
+	needs185 = "Needs GitLab 18.5 or later."
+)
+
 // releases says which GitLab an operation needs, for the ones a release after
 // 18.0 brought. Each figure is the oldest release whose GraphQL reference has
 // everything the operation's document names once the selections [readServed]
@@ -22,22 +29,22 @@ var releases = map[string]string{
 	opFrameworkList:        "Needs GitLab 18.3 or later, and 18.6 for the total count.",
 	opFrameworkListProject: "Needs GitLab 18.3 or later, and 18.6 for the total count.",
 	opFrameworkGet:         "Needs GitLab 18.5 or later, and 19.0 for the security policies.",
-	opFrameworkCreate:      "Needs GitLab 18.3 or later.",
-	opFrameworkUpdate:      "Needs GitLab 18.3 or later.",
+	opFrameworkCreate:      needs183,
+	opFrameworkUpdate:      needs183,
 	opTemplateList:         "Needs GitLab 19.1 or later.",
 	opCreateFromTemplate:   "Needs GitLab 19.1 or later.",
-	opRequirementCreate:    "Needs GitLab 18.5 or later.",
-	opRequirementUpdate:    "Needs GitLab 18.5 or later.",
-	opControlCreate:        "Needs GitLab 18.5 or later.",
-	opControlUpdate:        "Needs GitLab 18.5 or later.",
+	opRequirementCreate:    needs185,
+	opRequirementUpdate:    needs185,
+	opControlCreate:        needs185,
+	opControlUpdate:        needs185,
 	opViolationList:        "Needs GitLab 18.2 or later, and 18.7 to filter.",
-	opViolationGet:         "Needs GitLab 18.2 or later.",
-	opViolationUpdate:      "Needs GitLab 18.2 or later.",
-	opIssueLink:            "Needs GitLab 18.3 or later.",
-	opIssueUnlink:          "Needs GitLab 18.3 or later.",
+	opViolationGet:         needs182,
+	opViolationUpdate:      needs182,
+	opIssueLink:            needs183,
+	opIssueUnlink:          needs183,
 	opStatusListProject:    "Needs GitLab 18.0 or later, and 18.1 to filter or order.",
-	opControlStatusList:    "Needs GitLab 18.2 or later.",
-	opCoverageGet:          "Needs GitLab 18.2 or later.",
+	opControlStatusList:    needs182,
+	opCoverageGet:          needs182,
 }
 
 // oldestRelease is what an operation [releases] does not hold needs.

@@ -3346,7 +3346,7 @@ func TestJobLists_Refused_NameTheRole(t *testing.T) {
 				}))
 				err := list(client)
 				assertContains(t, err, "listing jobs requires the Reporter role or higher, unless the project's pipelines are public")
-				if names := err != nil && strings.Contains(err.Error(), "verify "); names != (status == http.StatusNotFound) {
+				if (err != nil && strings.Contains(err.Error(), "verify ")) != (status == http.StatusNotFound) {
 					t.Errorf("error = %v, want it to ask to verify the ID on a 404 alone", err)
 				}
 			})
