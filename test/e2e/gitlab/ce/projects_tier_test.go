@@ -38,7 +38,7 @@ func TestProjectUpdate_PaidSettingsOnTheFreeTier_AreRefusedWithTheirTier(t *test
 		refusal := harness.ExpectToolError(s, actionProjectUpdate, map[string]any{
 			"project_id": project.IDParam(), "merge_trains_enabled": true, "requirements_access_level": "private",
 		}, "nothing was sent")
-		for _, want := range []string{`"merge_trains_enabled"`, `"requirements_access_level"`, "GITLAB_MCP_TIER"} {
+		for _, want := range []string{`"merge_trains_enabled"`, `"requirements_access_level"`, wayOutOfTheTier(e)} {
 			e.T.Run(want, func(t *testing.T) {
 				if !strings.Contains(refusal, want) {
 					t.Errorf("the refusal does not say %q: %s", want, refusal)
