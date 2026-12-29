@@ -27,15 +27,16 @@ import (
 const fakeHarnessPath = "example.com/e2efake/test/e2e/internal/harness"
 
 // fakeCatalog is the catalog the fixture's planted tests are judged against.
-var fakeCatalog = map[string]edition.Tier{
-	"issue.list":         edition.Free,
-	"issue.get":          edition.Free,
-	"project.get":        edition.Free,
-	"project.list":       edition.Free,
-	"server.status":      edition.Free,
-	"merge_train.list":   edition.Premium,
-	"vulnerability.list": edition.Ultimate,
-	"vulnerability.get":  edition.Ultimate,
+var fakeCatalog = map[string]actionNeed{
+	"issue.list":              {tier: edition.Free},
+	"issue.get":               {tier: edition.Free},
+	"project.get":             {tier: edition.Free},
+	"project.list":            {tier: edition.Free},
+	"server.status":           {tier: edition.Free},
+	"release.evidence_create": {tier: edition.Free, enterpriseBuild: true},
+	"merge_train.list":        {tier: edition.Premium},
+	"vulnerability.list":      {tier: edition.Ultimate},
+	"vulnerability.get":       {tier: edition.Ultimate},
 }
 
 // fakeModuleDir is the fixture module the static gate runs against.
@@ -115,6 +116,7 @@ func TestRunStatic_PlantedDefects_EachReported(t *testing.T) {
 		}},
 		{kind: findingTierPlacement, want: []string{
 			"test/e2e/gitlab/common/planted_test.go merge_train.list is premium and common runs on every runtime",
+			"test/e2e/gitlab/eebuild/planted_test.go merge_train.list is premium and eebuild runs without a license",
 		}},
 		{kind: findingDiscardedResult, want: []string{
 			// Once through a helper's parameter, once through a multi-value
@@ -139,7 +141,7 @@ func TestRunStatic_PlantedDefects_EachReported(t *testing.T) {
 		{kind: findingUnexercised, want: nil},
 		{kind: findingStaleExemption, want: nil},
 		{kind: findingPlacement, want: []string{
-			"package example.com/e2efake/test/e2e/gitlab/legacy is under test/e2e/gitlab and is not common, ce or ee",
+			"package example.com/e2efake/test/e2e/gitlab/legacy is under test/e2e/gitlab and is not common, ce, eebuild or ee",
 		}},
 	}
 	for _, tc := range cases {
@@ -195,7 +197,7 @@ func TestRunStatic_Sites_ReadThroughHelpersAndTables(t *testing.T) {
 	for _, site := range result.Sites {
 		placements[site.Placement] = true
 	}
-	if want := []string{"ce", "common", "ee", "legacy"}; !reflect.DeepEqual(sortedKeys(placements), want) {
+	if want := []string{"ce", "common", "ee", "eebuild", "legacy"}; !reflect.DeepEqual(sortedKeys(placements), want) {
 		t.Errorf("placements = %q, want %q", sortedKeys(placements), want)
 	}
 }
@@ -529,20 +531,23 @@ func TestRunStatic_Ratchet_UnexercisedAndStaleExemptions(t *testing.T) {
 // TestRunStatic_Ratchet_UnexercisedAction_Reported verifies the finding the
 // ratchet exists for: an action the catalog has that no scenario names, with
 // no exemption, fails the gate; and the Premium action common names does not
-// count as exercised, since common cannot run it.
+// count as exercised, since common cannot run it, nor does the one there only
+// an Enterprise Edition build has.
 func TestRunStatic_Ratchet_UnexercisedAction_Reported(t *testing.T) {
 	cfg := fakeStaticConfig(t)
 	cfg.ratchet = true
-	cfg.catalog = map[string]edition.Tier{
-		"project.list":     edition.Free,
-		"merge_train.list": edition.Premium,
-		"merge_train.get":  edition.Premium,
-		"issue.list":       edition.Free,
+	cfg.catalog = map[string]actionNeed{
+		"project.list":     {tier: edition.Free},
+		"merge_train.list": {tier: edition.Premium},
+		"merge_train.get":  {tier: edition.Premium},
+		"issue.list":       {tier: edition.Free},
+		"project.get":      {tier: edition.Free, enterpriseBuild: true},
 	}
 	result := runFakeStatic(t, cfg)
 
 	want := []string{
 		"merge_train.get has no scenario in a package that can run it and no entry in exemptions.go",
+		"project.get has no scenario in a package that can run it and no entry in exemptions.go",
 		"project.list has no scenario in a package that can run it and no entry in exemptions.go",
 	}
 	if got := findingLines(result, findingUnexercised); !reflect.DeepEqual(got, want) {
@@ -633,7 +638,7 @@ func TestRunStatic_UnloadableTree_IsAnError(t *testing.T) {
 }
 
 // TestPlacementOf_Paths_Classified verifies how a package path maps onto the
-// three runtime packages, external test packages included.
+// runtime packages, external test packages included.
 func TestPlacementOf_Paths_Classified(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -662,21 +667,26 @@ func TestPlacementOf_Paths_Classified(t *testing.T) {
 func TestCanRun_TiersAndPlacements_Decided(t *testing.T) {
 	cases := []struct {
 		name       string
-		tier       edition.Tier
+		need       actionNeed
 		placements map[string]bool
 		want       bool
 	}{
-		{name: "free in common", tier: edition.Free, placements: map[string]bool{placementCommon: true}, want: true},
-		{name: "free in ce", tier: edition.Free, placements: map[string]bool{placementCE: true}, want: true},
-		{name: "free in ee", tier: edition.Free, placements: map[string]bool{placementEE: true}, want: true},
-		{name: "free nowhere", tier: edition.Free, placements: nil, want: false},
-		{name: "premium in common only", tier: edition.Premium, placements: map[string]bool{placementCommon: true}, want: false},
-		{name: "ultimate in ee", tier: edition.Ultimate, placements: map[string]bool{placementEE: true}, want: true},
+		{name: "free in common", placements: map[string]bool{placementCommon: true}, want: true},
+		{name: "free in ce", placements: map[string]bool{placementCE: true}, want: true},
+		{name: "free in eebuild", placements: map[string]bool{placementEEBuild: true}, want: true},
+		{name: "free in ee", placements: map[string]bool{placementEE: true}, want: true},
+		{name: "free nowhere", placements: nil, want: false},
+		{name: "an enterprise build's in common and ce", need: actionNeed{enterpriseBuild: true}, placements: map[string]bool{placementCommon: true, placementCE: true}, want: false},
+		{name: "an enterprise build's in eebuild", need: actionNeed{enterpriseBuild: true}, placements: map[string]bool{placementEEBuild: true}, want: true},
+		{name: "an enterprise build's in ee", need: actionNeed{enterpriseBuild: true}, placements: map[string]bool{placementEE: true}, want: true},
+		{name: "premium in common only", need: actionNeed{tier: edition.Premium}, placements: map[string]bool{placementCommon: true}, want: false},
+		{name: "premium in eebuild only", need: actionNeed{tier: edition.Premium}, placements: map[string]bool{placementEEBuild: true}, want: false},
+		{name: "ultimate in ee", need: actionNeed{tier: edition.Ultimate}, placements: map[string]bool{placementEE: true}, want: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := canRun(tc.tier, tc.placements); got != tc.want {
-				t.Errorf("canRun(%s, %v) = %t, want %t", tc.tier, tc.placements, got, tc.want)
+			if got := canRun(tc.need, tc.placements); got != tc.want {
+				t.Errorf("canRun(%+v, %v) = %t, want %t", tc.need, tc.placements, got, tc.want)
 			}
 		})
 	}

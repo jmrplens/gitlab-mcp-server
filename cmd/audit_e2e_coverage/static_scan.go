@@ -24,7 +24,7 @@ type idSite struct {
 	ID string `json:"id"`
 	// Pos is file:line, relative to the module root.
 	Pos string `json:"pos"`
-	// Placement is the runtime package: common, ce or ee.
+	// Placement is the runtime package: common, ce, eebuild or ee.
 	Placement string `json:"placement"`
 	// Func is the function the site is in, empty at package level.
 	Func string `json:"func,omitempty"`

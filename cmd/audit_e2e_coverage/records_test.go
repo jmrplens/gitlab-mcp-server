@@ -381,6 +381,10 @@ func TestMatchesRuntime_Selectors_Matched(t *testing.T) {
 		// catalog its instance cannot back, and is no licensed runtime.
 		{name: "ee does not match a community build at a paid tier", key: "community/premium", selector: "ee", want: false},
 		{name: "ee does not match community", key: "community/free", selector: "ee", want: false},
+		{name: "ee-free matches an enterprise build without a license", key: "enterprise/free", selector: "ee-free", want: true},
+		{name: "ee-free does not match a licensed one", key: "enterprise/premium", selector: "ee-free", want: false},
+		{name: "ee-free does not match community", key: "community/free", selector: "ee-free", want: false},
+		{name: "ee-free does not match a tier the server cannot parse", key: "enterprise/platinum", selector: "ee-free", want: false},
 		{name: "a key matches itself", key: "enterprise/free", selector: "enterprise/free", want: true},
 		{name: "selectors are trimmed and case-insensitive", key: "community/free", selector: " CE ", want: true},
 		{name: "a key without a slash matches nothing", key: "community", selector: "ce", want: false},

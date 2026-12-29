@@ -33,14 +33,15 @@ type finalPass struct {
 	Switch  string
 }
 
-// finalPasses are the scenarios complete runs run last, by runtime. On ce
-// that is the throttle probe of issue 954, which turns GitLab's
-// unauthenticated API throttle on for the whole instance: run beside the
-// other packages, a probe cut short before its cleanup would leave the
-// throttle on for every one after it. So the main pass skips it with the
-// switch off, and the run makes it alone, with the switch on, in a final pass
-// on the stack the main pass ran on and before the one teardown: nothing runs
-// after it on the instance it changed, and no second stack is booted for it.
+// finalPasses are the scenarios complete runs run last, by runtime. On ce and
+// on ee-free, the two that run the ce package, that is the throttle probe of
+// issue 954, which turns GitLab's unauthenticated API throttle on for the
+// whole instance: run beside the other packages, a probe cut short before its
+// cleanup would leave the throttle on for every one after it. So the main pass
+// skips it with the switch off, and the run makes it alone, with the switch
+// on, in a final pass on the stack the main pass ran on and before the one
+// teardown: nothing runs after it on the instance it changed, and no second
+// stack is booted for it.
 //
 // Each entry answers a runs-last declaration of
 // cmd/audit_e2e_coverage/skip_declarations.go, and that table's test reads
@@ -48,6 +49,11 @@ type finalPass struct {
 // fields with string values.
 var finalPasses = map[string]finalPass{
 	"ce": {
+		Package: "ce",
+		Test:    "TestAuthThrottle_InvalidTokens_SpendTheAddressUnauthenticatedAllowance",
+		Switch:  throttleProbeSwitch,
+	},
+	"ee-free": {
 		Package: "ce",
 		Test:    "TestAuthThrottle_InvalidTokens_SpendTheAddressUnauthenticatedAllowance",
 		Switch:  throttleProbeSwitch,

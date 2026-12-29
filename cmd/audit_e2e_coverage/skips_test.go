@@ -593,11 +593,11 @@ func TestRunCheckSkips_Outcomes(t *testing.T) {
 		},
 		{
 			name: "no runtime is a usage error", results: covered, want: exitUsage,
-			wantStderr: "audit_e2e_coverage: -check-skips needs -runtime ce or ee, the run whose skips it judges, and was given \"\"\n",
+			wantStderr: "audit_e2e_coverage: -check-skips needs -runtime ce, ee or ee-free, the run whose skips it judges, and was given \"\"\n",
 		},
 		{
 			name: "a runtime selector of the coverage report is not a run", results: covered, runtime: "community/free", want: exitUsage,
-			wantStderr: "audit_e2e_coverage: -check-skips needs -runtime ce or ee, the run whose skips it judges, and was given \"community/free\"\n",
+			wantStderr: "audit_e2e_coverage: -check-skips needs -runtime ce, ee or ee-free, the run whose skips it judges, and was given \"community/free\"\n",
 		},
 		{
 			name: "no results is a usage error", runtime: "ce", want: exitUsage,

@@ -8,15 +8,18 @@
 //
 // Usage:
 //
-//	go run -tags e2e ./test/e2e/internal/dockerrun <ce|ee> [--] <go test arguments>
+//	go run -tags e2e ./test/e2e/internal/dockerrun <ce|ee|ee-free> [--] <go test arguments>
 //
 // ce starts gitlab/gitlab-ce with the CI runner, the fixture service and the
 // Bitbucket import fixture, and runs the arguments as an unlicensed runtime.
 // ee starts gitlab/gitlab-ee with the same, activates it with the cached
 // license or the activation code the repository .env carries, and runs the
-// arguments as a licensed runtime. The Bitbucket fixture starts on both: the
-// import is a Free action the common package drives on either runtime, and a
-// complete run of either leaves nothing out.
+// arguments as a licensed runtime. ee-free starts gitlab/gitlab-ee as well and
+// gives it no license, whatever the settings carry: the instance of a team that
+// installed Enterprise Edition and never bought a plan, which has actions and
+// params Community Edition has not (ADR-0028). The Bitbucket fixture starts on
+// each: the import is a Free action the common package drives on every runtime,
+// and a complete run of any of them leaves nothing out.
 //
 // Everything after the runtime, with an optional -- in front of it, is handed
 // to go test through gotestsum: the packages, the -run filter, the timeout.
@@ -53,8 +56,8 @@
 // every run (images.go). A run asked to be complete (E2E_GATE_SKIPS=true) is
 // started with the external network on unless the caller said otherwise, is
 // refused before anything starts when it cannot be complete, holds its skips
-// to the declared ones after the tests, and on ce runs the throttle probe last
-// in a final pass of its own on the same stack (settings.go and gates.go). A
+// to the declared ones after the tests, and on ce and ee-free runs the throttle
+// probe last in a final pass of its own on the same stack (settings.go and gates.go). A
 // GitLab newer than the release the fine-grained action table records stops
 // every run before the tests. A complete run is held to more on both counts
 // (issue 2144): an image the registry could not confirm as the one its tag
@@ -90,7 +93,8 @@
 //	                               binaries measure into <stem>-coverprofile.out and, on a final
 //	                               pass, <stem>-final-coverprofile.out; a complete run stamps
 //	                               each beside it as <...>.complete
-//	GITLAB_IMAGE                   the image for the runtime: gitlab/gitlab-<runtime>:latest; a tag
+//	GITLAB_IMAGE                   the image for the runtime: gitlab/gitlab-ce:latest on ce and
+//	                               gitlab/gitlab-ee:latest on ee and ee-free; a tag
 //	                               is held to the registry, which a complete run stops on when it
 //	                               cannot answer, and a digest is never asked
 //	GITLAB_RUNNER_IMAGE            the CI runner's image, held the same way; gitlab/gitlab-runner:latest
@@ -129,12 +133,33 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 )
+
+// The runtimes a run is started as: a Community Edition image, a licensed
+// Enterprise Edition one, and an Enterprise Edition one without a license.
+const (
+	runtimeCE     = "ce"
+	runtimeEE     = "ee"
+	runtimeEEFree = "ee-free"
+)
+
+// usageLine is how the command is called.
+const usageLine = "usage: dockerrun <ce|ee|ee-free> [--] <go test arguments>"
+
+// imageEdition is the edition of the GitLab image a runtime is, as the image
+// repositories and tags spell it.
+func imageEdition(runtime string) string {
+	if runtime == runtimeCE {
+		return "ce"
+	}
+	return "ee"
+}
 
 // usageStatus is what a run that was not asked for properly exits with, and
 // what a run refused before it starts exits with.
@@ -292,8 +317,8 @@ func (o *orchestrator) composeFile() string {
 // resolve reads the arguments and the environment into the run's
 // configuration, or returns the status a run asked for wrongly ends with.
 func (o *orchestrator) resolve(args []string) (resolved *runConfig, status int) {
-	if len(args) == 0 || (args[0] != "ce" && args[0] != "ee") {
-		fmt.Fprintln(o.stderr, "usage: dockerrun <ce|ee> [--] <go test arguments>")
+	if len(args) == 0 || !slices.Contains([]string{runtimeCE, runtimeEE, runtimeEEFree}, args[0]) {
+		fmt.Fprintln(o.stderr, usageLine)
 		return nil, usageStatus
 	}
 	cfg := &runConfig{runtime: args[0], goTestArgs: args[1:]}
@@ -302,7 +327,7 @@ func (o *orchestrator) resolve(args []string) (resolved *runConfig, status int) 
 	}
 	if len(cfg.goTestArgs) == 0 {
 		fmt.Fprintln(o.stderr, "dockerrun: no go test arguments; name at least one package")
-		fmt.Fprintln(o.stderr, "usage: dockerrun <ce|ee> [--] <go test arguments>")
+		fmt.Fprintln(o.stderr, usageLine)
 		return nil, usageStatus
 	}
 
@@ -333,8 +358,11 @@ func (o *orchestrator) resolve(args []string) (resolved *runConfig, status int) 
 	cfg.gotestsum = o.getOr("GOTESTSUM", "gotestsum")
 	cfg.coverPkg = o.get("E2E_COVERPKG")
 	cfg.compose = []string{"compose", "-f", o.composeFile()}
-	cfg.edition = strings.ToUpper(cfg.runtime)
-	cfg.gitlabImage = o.getOr("GITLAB_IMAGE", "gitlab/gitlab-"+cfg.runtime+":latest")
+	cfg.edition = strings.ToUpper(imageEdition(cfg.runtime))
+	if cfg.runtime == runtimeEEFree {
+		cfg.edition += " without a license"
+	}
+	cfg.gitlabImage = o.getOr("GITLAB_IMAGE", "gitlab/gitlab-"+imageEdition(cfg.runtime)+":latest")
 	cfg.runnerImage = o.getOr("GITLAB_RUNNER_IMAGE", "gitlab/gitlab-runner:latest")
 	cfg.licenseCache = o.licenseCacheFile()
 	return cfg, 0
@@ -599,7 +627,7 @@ func (o *orchestrator) startStack(ctx context.Context, cfg *runConfig) int {
 	up = append(up, "up", "-d")
 	fmt.Fprintf(o.stdout, "=== Starting %s ===\n", starting)
 	code := o.activationCode(cfg.runtime)
-	if cfg.runtime == "ee" {
+	if cfg.runtime == runtimeEE {
 		switch {
 		case code != "":
 			fmt.Fprintln(o.stdout, "    Passing Enterprise activation code to GitLab EE container")
@@ -607,7 +635,7 @@ func (o *orchestrator) startStack(ctx context.Context, cfg *runConfig) int {
 			fmt.Fprintln(o.stdout, "    Reusing cached Enterprise license during setup")
 		}
 	}
-	// The compose file hands an empty activation code to CE, as it always has.
+	// The compose file hands an empty activation code to every other runtime.
 	env := environOf(withVar(o.vars, "GITLAB_ACTIVATION_CODE", code))
 	status, err := o.exec.run(ctx, command{name: "docker", args: up, env: env, stdout: o.stdout, stderr: o.stderr})
 	if err != nil {

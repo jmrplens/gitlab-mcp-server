@@ -258,6 +258,7 @@ func TestRun_Arguments_AreRefusedWithUsage(t *testing.T) {
 		{name: "unknown runtime", args: []string{"xe", "./x/"}},
 		{name: "no packages", args: []string{"ce"}},
 		{name: "separator alone", args: []string{"ee", "--"}},
+		{name: "a runtime alone", args: []string{"ee-free"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -268,7 +269,7 @@ func TestRun_Arguments_AreRefusedWithUsage(t *testing.T) {
 			if len(to.runner.calls) != 0 {
 				t.Fatalf("calls = %q, want none", to.runner.lines())
 			}
-			if !strings.Contains(to.errOut.String(), "usage: dockerrun <ce|ee>") {
+			if !strings.Contains(to.errOut.String(), "usage: dockerrun <ce|ee|ee-free>") {
 				t.Fatalf("stderr = %q, want the usage", to.errOut.String())
 			}
 		})
@@ -731,7 +732,8 @@ func TestRun_ProbeSwitch_IsOffForEveryChildOfACompleteRun(t *testing.T) {
 // TestStartStack_EE_HandsTheActivationCodeOnlyWithoutACachedLicense holds
 // compose up to carrying the Bitbucket profile, a fresh admin password for
 // the fixture, and on ee the activation code, which a cached license makes
-// unnecessary.
+// unnecessary, and to handing none to an ee-free run, whatever the settings
+// carry.
 func TestStartStack_EE_HandsTheActivationCodeOnlyWithoutACachedLicense(t *testing.T) {
 	code := strings.Repeat("A1", 12)
 	cases := []struct {
@@ -739,6 +741,7 @@ func TestStartStack_EE_HandsTheActivationCodeOnlyWithoutACachedLicense(t *testin
 		line                        string
 	}{
 		{name: "ce", runtime: "ce", want: ""},
+		{name: "ee-free beside a code", runtime: "ee-free", want: "", line: "Starting ephemeral GitLab EE without a license"},
 		{name: "ee with a code", runtime: "ee", want: code, line: "Passing Enterprise activation code"},
 		{name: "ee with a cached license", runtime: "ee", cached: "a license", want: "", line: "Reusing cached Enterprise license"},
 	}
@@ -796,6 +799,23 @@ func TestResolve_Settings_AreReadIntoTheRunsConfiguration(t *testing.T) {
 	}
 	if !strings.Contains(to.errOut.String(), "dockerrun: WARN") {
 		t.Fatalf("stderr = %q, want the address warning", to.errOut.String())
+	}
+}
+
+// TestResolve_EEFree_IsTheEnterpriseImageWithoutALicense holds the runtime of
+// an Enterprise Edition build without a license to that image, to reports of
+// its own, so they never stand for the licensed run's, and to the final pass
+// the ce package needs, on a complete run.
+func TestResolve_EEFree_IsTheEnterpriseImageWithoutALicense(t *testing.T) {
+	to := newTestOrchestrator(t, nil)
+	to.set("E2E_GATE_SKIPS", "true")
+	cfg, status := to.resolve([]string{"ee-free", "./p/"})
+	if status != 0 {
+		t.Fatalf("resolve = %d, want 0; stderr:\n%s", status, to.errOut)
+	}
+	if cfg.runtime != "ee-free" || cfg.edition != "EE without a license" || cfg.gitlabImage != "gitlab/gitlab-ee:latest" ||
+		cfg.reportName != "e2e-ee-free" || cfg.final == nil || *cfg.final != finalPasses["ce"] {
+		t.Fatalf("ee-free = %+v", cfg)
 	}
 }
 

@@ -31,9 +31,9 @@ func TestSkipDeclarations_EveryEntry_WellFormed(t *testing.T) {
 	for index, declaration := range declaredSkips {
 		switch {
 		case !skipRuntimes[declaration.Runtime]:
-			t.Errorf("declaration %d names the run %q, want ce or ee", index, declaration.Runtime)
+			t.Errorf("declaration %d names the run %q, want ce, ee or ee-free", index, declaration.Runtime)
 		case !skipPackages[declaration.Package]:
-			t.Errorf("declaration %d names the package %q, want common, ce or ee", index, declaration.Package)
+			t.Errorf("declaration %d names the package %q, want common, ce, eebuild or ee", index, declaration.Package)
 		case !strings.HasPrefix(declaration.Test, "Test") || strings.HasSuffix(declaration.Test, "/"):
 			t.Errorf("declaration %d names the test %q, want a Test function or a subtest of one", index, declaration.Test)
 		case strings.TrimSpace(declaration.Because) == "":
