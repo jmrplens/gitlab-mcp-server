@@ -237,7 +237,7 @@ var english = language{
 	requirementIntro:    "The token lines say what GitLab %s requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.",
 	destructiveNote:     "A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).",
 	paramTierNote:       "A parameter followed by a tier in parentheses is served only from that tier on.",
-	paramEnterpriseNote: "A parameter followed by Enterprise Edition in parentheses is served by every Enterprise Edition instance and by GitLab.com, with or without a license, and not on Community Edition, which ignores it.",
+	paramEnterpriseNote: "A parameter followed by Enterprise Edition in parentheses is served by every Enterprise Edition instance and by GitLab.com, with or without a license, and not on Community Edition, where it has no effect.",
 
 	columnAction:     "Action",
 	columnTier:       "Tier",
@@ -325,7 +325,7 @@ var spanish = language{
 	requirementIntro:    "Las líneas de token dicen lo que exige GitLab %s a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.",
 	destructiveNote:     "Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).",
 	paramTierNote:       "Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.",
-	paramEnterpriseNote: "Un parámetro seguido de Enterprise Edition entre paréntesis se sirve en toda instancia Enterprise Edition y en GitLab.com, con licencia o sin ella, y no en Community Edition, que lo ignora.",
+	paramEnterpriseNote: "Un parámetro seguido de Enterprise Edition entre paréntesis se sirve en toda instancia Enterprise Edition y en GitLab.com, con licencia o sin ella, y no en Community Edition, donde no tiene efecto.",
 
 	columnAction:     "Acción",
 	columnTier:       "Nivel",

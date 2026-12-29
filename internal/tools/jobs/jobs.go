@@ -509,7 +509,7 @@ func Cancel(ctx context.Context, client *gitlabclient.Client, input CancelInput)
 type RetryInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	JobID     int64                `json:"job_id"     jsonschema:"Job ID to retry,required"`
-	Inputs    map[string]any       `json:"inputs,omitempty" jsonschema:"Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare. Needs GitLab 18.10 or later: 18.6 to 18.9 refuse it with 403, and an older one ignores it and retries the job as it was" secret:"names"`
+	Inputs    map[string]any       `json:"inputs,omitempty" jsonschema:"Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare, unless the job declares no inputs at all: then it runs as it is and ignores them. Needs GitLab 18.10 or later: 18.6 to 18.9 refuse it with 403, and an older one ignores it and retries the job as it was" secret:"names"`
 }
 
 // Retry retries a finished CI/CD job, a successful one included, via the
@@ -1185,7 +1185,7 @@ type PlayInput struct {
 	ProjectID              toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	JobID                  int64                `json:"job_id"     jsonschema:"Job ID to run,required"`
 	JobVariablesAttributes []JobVariableInput   `json:"job_variables_attributes,omitempty" jsonschema:"Job variables to inject into the manual job run"`
-	JobInputs              map[string]any       `json:"job_inputs,omitempty" jsonschema:"Job input parameters keyed by input name. Values may be string, number, boolean, or array of strings, matching the inputs declared in .gitlab-ci.yml spec:inputs." secret:"names"`
+	JobInputs              map[string]any       `json:"job_inputs,omitempty" jsonschema:"Job input parameters keyed by input name. Values may be string, number, boolean, or array of strings, matching the inputs the job declares under its own inputs keyword in .gitlab-ci.yml. A job that declares none runs and ignores them." secret:"names"`
 }
 
 // JobVariableInput represents a variable to pass when playing a job. It mirrors

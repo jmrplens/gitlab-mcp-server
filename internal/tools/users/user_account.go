@@ -71,7 +71,7 @@ type PreferencesUpdateInput struct {
 	ViewDiffsFileByFile            *bool    `json:"view_diffs_file_by_file,omitempty"             jsonschema:"If true, the user sees only one file diff per page"`
 	ShowWhitespaceInDiffs          *bool    `json:"show_whitespace_in_diffs,omitempty"            jsonschema:"If true, the user sees whitespace changes in diffs"`
 	PassUserIdentitiesToCIJWT      *bool    `json:"pass_user_identities_to_ci_jwt,omitempty"      jsonschema:"If true, passes the user's external identities to CI jobs as part of a JSON web token"`
-	PolicyAdvancedEditor           *bool    `json:"policy_advanced_editor,omitempty"              build:"ee" jsonschema:"If true, enables the advanced editor of security policies. Needs GitLab Enterprise Edition"`
+	PolicyAdvancedEditor           *bool    `json:"policy_advanced_editor,omitempty"              build:"ee" jsonschema:"If true, enables the advanced editor of security policies. Needs GitLab Enterprise Edition, which alone has that editor"`
 	EmojiSkinTone                  *string  `json:"emoji_skin_tone,omitempty"                     jsonschema:"Default skin tone for emoji that have skin tone variants: default, light, medium_light, medium, medium_dark or dark"`
 	MobilePushWorkingHoursEnabled  *bool    `json:"mobile_push_working_hours_enabled,omitempty"   jsonschema:"If true, mobile push notifications are sent only during the working hours. Requires a start, an end that differs from it, a time zone and at least one working day, in the same request or set before"`
 	MobilePushWorkingHoursStart    *int64   `json:"mobile_push_working_hours_start,omitempty"     jsonschema:"Start of the working hours as minutes after midnight, 0 to 1439 (540 is 09:00)"`
