@@ -228,10 +228,10 @@ func assertWorkItemCleared(e *harness.Env, action string, item workitems.WorkIte
 	}
 }
 
-// TestWorkItems_Update_WidgetsClientGoHasNoFieldFor sends one update with
-// inputs this server adds to the mutation client-go builds, on every surface:
-// confidentiality, the lock on comments, a reaction, an estimate and time
-// spent. The answer selects none but the first, so the rest are read back
+// TestWorkItems_Update_WidgetsClientGoHasNoFieldFor sends the inputs this
+// server adds to the mutation client-go builds, on every surface: one update
+// with confidentiality, the lock on comments, an estimate and time spent, and
+// one with a reaction. The answer selects none but the first, so the rest are read back
 // through the REST API, which shows the issue the work item is.
 func TestWorkItems_Update_WidgetsClientGoHasNoFieldFor(t *testing.T) {
 	e := harness.New(t)
@@ -244,13 +244,21 @@ func TestWorkItems_Update_WidgetsClientGoHasNoFieldFor(t *testing.T) {
 		params := map[string]any{
 			"full_path": project.Path, "work_item_iid": issue.IID,
 			"confidential": true, "discussion_locked": true, "subscribed": true,
-			"award_emoji":   map[string]any{"action": "ADD", "name": "thumbsup"},
 			"time_estimate": "3h", "timelog": map[string]any{"time_spent": "1h 30m", "summary": "first pass"},
 		}
 
 		updated := harness.Do[workitems.GetOutput](s, actionWorkItemUpdate, params)
 		if !updated.WorkItem.Confidential {
 			e.T.Errorf("work_item_update answered %+v, want a confidential work item", updated.WorkItem)
+		}
+		// GitLab 19.7.0 answers 500 to a thumbs up sent with a change to the
+		// item's own fields, so it goes alone, as the input says.
+		reacted := harness.Do[workitems.GetOutput](s, actionWorkItemUpdate, map[string]any{
+			"full_path": project.Path, "work_item_iid": issue.IID,
+			"award_emoji": map[string]any{"action": "ADD", "name": "thumbsup"},
+		})
+		if reacted.WorkItem.IID != issue.IID || !reacted.WorkItem.Confidential {
+			e.T.Errorf("the reaction answered %+v, want work item #%d still confidential", reacted.WorkItem, issue.IID)
 		}
 		read, _, err := e.Client().GL().Issues.GetIssue(project.ID, issue.IID, gl.WithContext(e.Ctx))
 		if err != nil {

@@ -801,6 +801,13 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 				return GetOutput{}, refused
 			}
 		}
+		// Counting a thumbs up locks the row of the item, and Rails raises when
+		// the call has changed that row already (Issue#update_upvotes_count in
+		// app/models/issue.rb at v19.7.0-ee).
+		if input.AwardEmoji != nil && toolutil.IsHTTPStatus(err, http.StatusInternalServerError) {
+			return GetOutput{}, toolutil.WrapErrWithHint("update_work_item", err,
+				"GitLab 19.7 fails this way, and saves nothing, when a thumbs up changes in the same call as a field of the item: send award_emoji in a call of its own")
+		}
 		return GetOutput{}, toolutil.WrapErrWithStatusHint("update_work_item", err, http.StatusBadRequest,
 			"verify full_path + iid with issue.work_item_list; only widget-supported fields can be updated for the type; state_event values: close|reopen")
 	}

@@ -1889,6 +1889,33 @@ func TestUpdate_Error(t *testing.T) {
 	}
 }
 
+// TestUpdate_ReactionBesideAField_ServerErrorSaysToSendItAlone verifies that
+// the 500 GitLab gives a thumbs up sent with a change to the item names the
+// reaction as what to send apart, and that a 500 without a reaction does not.
+func TestUpdate_ReactionBesideAField_ServerErrorSaysToSendItAlone(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		reaction *toolutil.WorkItemAwardEmoji
+		explains bool
+	}{
+		{"with a reaction", &toolutil.WorkItemAwardEmoji{Action: "ADD", Name: "thumbsup"}, true},
+		{"without one", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusInternalServerError, `{"errors":[{"message":"Internal server error"}]}`)
+			}))
+			_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 42, Title: "x", AwardEmoji: tc.reaction})
+			if err == nil {
+				t.Fatal(errExpectedNil)
+			}
+			if got := strings.Contains(err.Error(), "send award_emoji in a call of its own"); got != tc.explains {
+				t.Errorf("the error says to send the reaction alone = %t, want %t: %v", got, tc.explains, err)
+			}
+		})
+	}
+}
+
 // TestUpdate_MalformedDate_RefusesBeforeAnyRequest verifies that update stops
 // on a start_date or due_date it cannot read, a negative reference, or an
 // assignee or contact id of 0 or below, naming the one at fault, and
