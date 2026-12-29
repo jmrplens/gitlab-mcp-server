@@ -131,11 +131,25 @@ func unconfirmedSettings(patch, answer map[string]any) []string {
 		putBack := spec.resets && patch[key] == nil ||
 			name == "commit_email_hostname" && isUnset(patch[key]) ||
 			name == "enabled_git_access_protocol" && patch[key] == "all" && isUnset(answered)
-		if !present || !putBack && !confirms(patch[key], answered, len(spec.values) > 0) {
+		if !present || !putBack && !confirms(asAnswered(name, patch[key]), answered, len(spec.values) > 0) {
 			unconfirmed = append(unconfirmed, name)
 		}
 	}
 	return unconfirmed
+}
+
+// bytesPerMegabyte is what GitLab multiplies repository_size_limit by.
+const bytesPerMegabyte = 1024 * 1024
+
+// asAnswered is a value sent for a setting in the unit GitLab answers it in.
+// repository_size_limit alone has two: it is sent in megabytes and saved, and
+// answered, in bytes (ee/app/services/ee/application_settings/update_service.rb
+// at v19.7.0-ee).
+func asAnswered(name string, sent any) any {
+	if number, isNumber := asNumber(sent); isNumber && name == "repository_size_limit" {
+		return number * bytesPerMegabyte
+	}
+	return sent
 }
 
 // confirms reports whether answered can be what GitLab says of a setting it

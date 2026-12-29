@@ -33,7 +33,9 @@ const (
 // license: filter_attributes_using_license in ee/lib/ee/api/settings.rb drops
 // it, or, for max_personal_access_token_lifetime, max_ssh_key_lifetime and the
 // two of unconfirmed users, everything that reads the value asks the license
-// first. Every other one needs the build alone, and its description names the
+// first, or, for enable_member_promotion_management, update_service.rb saves
+// false whatever was sent (it keeps true, too, while a promotion waits for its
+// approval). Every other one needs the build alone, and its description names the
 // license of what it governs. One whose feature Registration Features give an
 // instance without a license is among them, such as maintenance_mode and the
 // settings of advanced search, and so are the GitLab Duo ones the license does
@@ -161,7 +163,6 @@ var enterpriseSettings = map[string][]string{
 		"elasticsearch_username",
 		"elasticsearch_worker_number_of_shards",
 		"email_additional_text",
-		"enable_member_promotion_management",
 		"enabled_expanded_logging",
 		"enforce_namespace_storage_limit",
 		"enforce_pipl_compliance",
@@ -312,6 +313,7 @@ var enterpriseSettings = map[string][]string{
 		"auto_ban_user_on_excessive_projects_download",
 		"dependency_scanning_sbom_scan_api_download_limit",
 		"dependency_scanning_sbom_scan_api_upload_limit",
+		"enable_member_promotion_management",
 		"git_rate_limit_users_alertlist",
 		"git_rate_limit_users_allowlist",
 		"max_number_of_repository_downloads",

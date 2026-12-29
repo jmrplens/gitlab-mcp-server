@@ -123,10 +123,18 @@ var guardedUnmodeledSettings = []string{
 	"sign_in_restrictions",
 }
 
+// misreadSettings are settings client-go models whose answer reads as what it
+// is not. The served schema leaves them out; a read of the setting describes
+// them.
+var misreadSettings = map[string]settingSpec{
+	"repository_size_limit": whole("Size limit of each repository. It is sent in megabytes and answered in bytes, so the number read here is not the one to send. 0 sets no limit.").premium(),
+}
+
 // knownSettings are the settings the server can describe, by name.
 func knownSettings() map[string]settingSpec {
 	known := maps.Clone(unmodeledSettings)
 	maps.Copy(known, guardedSettings)
+	maps.Copy(known, misreadSettings)
 	return known
 }
 
