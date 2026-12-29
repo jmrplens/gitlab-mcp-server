@@ -156,7 +156,17 @@ func TestProtect_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 			input:   ProtectInput{PushAccessLevel: new(40), AllowForcePush: new(true)},
 			isError: true,
 			says:    []string{"nothing was changed", "allow_force_push true (GitLab answers false)", "branch.update_protected"},
-			silent:  []string{"branch.legacy_protect", "branch.unprotect"},
+			silent:  []string{"branch.legacy_protect", "branch.unprotect", "**Why**"},
+		},
+		{
+			// GitLab dropped nothing here: the rule never held the key, which
+			// this instance takes.
+			name:    "already protected without the deploy key on Community Edition",
+			gitlab:  ruleGitLab{version: communityVersion, writeStatus: http.StatusConflict, rule: rule(maintainers)},
+			input:   ProtectInput{AllowedToPush: []BranchPermissionInput{{DeployKeyID: new(int64(3))}}},
+			isError: true,
+			says:    []string{"nothing was changed", "allowed_to_push deploy key 3", "branch.update_protected"},
+			silent:  []string{"**Why**", "Community Edition", "branch.unprotect"},
 		},
 		{
 			name: "already protected with one more role than asked",

@@ -30,7 +30,7 @@ const (
 // Without who may unprotect, or without the approval of the code owners, a rule
 // is written that restricts less than was asked, and no other param says it.
 const (
-	unprotectInstead = "Without it the rule leaves unprotecting to every Maintainer, so ask the user before sending the call without it."
+	unprotectInstead = "Without it the rule does not limit who may unprotect the branch as asked, so ask the user before sending the call without it."
 	codeOwnerInstead = "Without code_owner_approval_required no code owner has to approve, so ask the user before sending the call without it."
 )
 

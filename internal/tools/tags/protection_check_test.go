@@ -136,6 +136,16 @@ func TestProtectTag_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 			says:    []string{"nothing was changed", "create_access_level Developer", "tag.get_protected", "ask the user", "without protection"},
 		},
 		{
+			// GitLab dropped nothing here: the rule never held the key, which
+			// this instance takes.
+			name:    "already protected without the deploy key on Community Edition",
+			gitlab:  tagRuleGitLab{version: communityVersion, writeStatus: http.StatusUnprocessableEntity, writeBody: taken, readStatus: http.StatusOK, rule: rule},
+			input:   ProtectTagInput{AllowedToCreate: []TagPermission{{DeployKeyID: 3}}},
+			isError: true,
+			says:    []string{"nothing was changed", "allowed_to_create deploy key 3", "tag.get_protected"},
+			silent:  []string{"**Why**", "Community Edition"},
+		},
+		{
 			name:   "a deploy key the token cannot read",
 			gitlab: created(enterpriseVersion, `{"name":"v*","create_access_levels":[{"id":10,"access_level":40,"access_level_description":"Deploy key","deploy_key_id":null}]}`),
 			input:  ProtectTagInput{AllowedToCreate: []TagPermission{{DeployKeyID: 3}}},

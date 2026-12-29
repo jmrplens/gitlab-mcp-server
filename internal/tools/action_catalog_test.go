@@ -4673,6 +4673,11 @@ func assertAnotherWay(t *testing.T, action actioncatalog.Action, path string, se
 	if want := levelParams[string(action.ID)+" "+root]; !strings.Contains(text.Text, want) {
 		t.Errorf("the refusal does not name %s:\n%s", want, text.Text)
 	}
+	// Who may unprotect without the param is not for the refusal to say: the
+	// rule there may already limit it, and the call may limit it another way.
+	if strings.Contains(root, "unprotect") && strings.Contains(text.Text, "every Maintainer") {
+		t.Errorf("the refusal says who may unprotect without the param:\n%s", text.Text)
+	}
 }
 
 // tierPrunedParam is one field an action of a catalog left out for its tier,
