@@ -4001,8 +4001,11 @@ func assertNestedRequired(t *testing.T, action actioncatalog.Action, field prese
 		t.Errorf("null: refusal = %q, want %q", got, wantNull)
 	}
 	if !exempt {
-		if answers := dispatch(leftOut); len(answers) != 2 {
-			t.Errorf("the dispatchers refused %v, want both to refuse", answers)
+		answers := dispatch(leftOut)
+		for _, name := range []string{"meta", "dynamic"} {
+			if said := strings.TrimPrefix(want, "call: "); !strings.Contains(answers[name], said) {
+				t.Errorf("%s: refusal = %q, want it to contain %q", name, answers[name], said)
+			}
 		}
 	}
 
