@@ -76,26 +76,48 @@ func TestTierParams_APremiumMemberOfAnObjectIsAnsweredWithItsTier(t *testing.T) 
 	}
 }
 
+// protectBranchSurfaces is how each surface spells a call of branch.protect
+// around its params.
+var protectBranchSurfaces = []struct {
+	surface string
+	opens   string
+	closes  string
+}{
+	{surface: "individual", opens: `{"name":"gitlab_branch_protect","arguments":{`, closes: `}}`},
+	{surface: "meta", opens: `{"name":"gitlab_branch","arguments":{"action":"protect","params":{`, closes: `}}}`},
+	{surface: "dynamic", opens: `{"name":"gitlab_execute_action","arguments":{"action":"branch.protect","params":{`, closes: `}}}`},
+}
+
 // TestTierParams_AnEmptyPremiumMemberIsNotSentAndRefusesNothing protects a
-// branch on a pinned Free instance with an entry whose paid member is null, an
-// empty text or an empty list, the way a client fills an object whole, on each
-// surface: nothing would be sent for it, so the call runs. The individual
-// surface's schema does not hold the member, and the SDK refused it as an
-// unexpected property; the decoder behind the other two refused a text and a
-// list given for a number.
+// branch on an Enterprise Edition instance pinned to Free, which takes a role in
+// an entry, with an entry whose paid member is null, an empty text or an empty
+// list, the way a client fills an object whole, on each surface: nothing would
+// be sent for it, so the call runs. The individual surface's schema does not
+// hold the member, and the SDK refused it as an unexpected property; the
+// decoder behind the other two refused a text and a list given for a number.
 func TestTierParams_AnEmptyPremiumMemberIsNotSentAndRefusesNothing(t *testing.T) {
-	surfaces := []struct {
-		surface string
-		opens   string
-		closes  string
-	}{
-		{surface: "individual", opens: `{"name":"gitlab_branch_protect","arguments":{`, closes: `}}`},
-		{surface: "meta", opens: `{"name":"gitlab_branch","arguments":{"action":"protect","params":{`, closes: `}}}`},
-		{surface: "dynamic", opens: `{"name":"gitlab_execute_action","arguments":{"action":"branch.protect","params":{`, closes: `}}}`},
-	}
-	for _, tc := range surfaces {
+	assertEmptyMemberLetsProtectRun(t, "ee", `"access_level":40,"user_id":null,"member_role_id":`)
+}
+
+// TestTierParams_AnEmptyMemberOfTheBuildIsNotSentAndRefusesNothing is the same
+// call on a Community Edition instance, for the member only the Enterprise
+// Edition build takes: an entry for a deploy key, which Community Edition does
+// take, with an empty role beside it.
+func TestTierParams_AnEmptyMemberOfTheBuildIsNotSentAndRefusesNothing(t *testing.T) {
+	assertEmptyMemberLetsProtectRun(t, "ce", `"deploy_key_id":5,"access_level":`)
+}
+
+// assertEmptyMemberLetsProtectRun protects a branch on each surface of a
+// pinned Free instance of the build given with one push entry, whose last
+// member is left open in entry and filled with each empty value, and holds
+// GitLab to being asked once for each. The instance reports a release whose
+// Community Edition reads the list, which one before 18.11 does not.
+func assertEmptyMemberLetsProtectRun(t *testing.T, build, entry string) {
+	t.Helper()
+	for _, tc := range protectBranchSurfaces {
 		t.Run(tc.surface, func(t *testing.T) {
 			fake := startFakeGitLab(t)
+			fake.build, fake.version = build, "19.7.0"
 			env := baseEnv(fake.URL)
 			env["GITLAB_MCP_TOOL_SURFACE"] = tc.surface
 			env["GITLAB_MCP_TIER"] = "free"
@@ -104,7 +126,7 @@ func TestTierParams_AnEmptyPremiumMemberIsNotSentAndRefusesNothing(t *testing.T)
 			for index, empty := range []string{`null`, `""`, `[]`} {
 				t.Run(empty, func(t *testing.T) {
 					fake.branchesProtected.Store(0)
-					protect := `"project_id":"42","branch_name":"main","allowed_to_push":[{"access_level":40,"user_id":null,"member_role_id":` + empty + `}]`
+					protect := `"project_id":"42","branch_name":"main","allowed_to_push":[{` + entry + empty + `}]`
 					text := resultText(t, s.call(t, request(index+1, "tools/call", tc.opens+protect+tc.closes)))
 					if got := fake.branchesProtected.Load(); got != 1 {
 						t.Errorf("GitLab was asked %d times, want once; the answer was %q", got, text)
