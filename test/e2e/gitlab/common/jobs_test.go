@@ -70,19 +70,34 @@ const jobLifecycleCIYAML = `stages:
     expire_in: 1 day
   tags: []
 
+` + jobLifecycleBridgeJob + `:
+  stage: downstream
+  trigger:
+    include:
+      - local: ` + jobLifecycleChildCIPath + `
+
 ` + jobLifecycleManualJob + `:
   stage: test
   script:
     - sleep 300
   when: manual
   tags: []
-
-` + jobLifecycleBridgeJob + `:
-  stage: downstream
-  trigger:
-    include:
-      - local: ` + jobLifecycleChildCIPath + `
 `
+
+// jobLifecycleInputsYAML is what a GitLab whose retry takes inputs adds to the
+// last job of jobLifecycleCIYAML, the manual one: GitLab refuses an input a job
+// does not declare only when it declares some.
+const (
+	jobLifecycleInput      = "e2e_target"
+	jobLifecycleInputsYAML = `  inputs:
+    ` + jobLifecycleInput + `:
+      default: staging
+`
+)
+
+// retryTakesInputs reports whether the instance lets the retry of a job give
+// its inputs new values, and an older one refuses the keyword.
+func retryTakesInputs(e *harness.Env) bool { return e.GitLabAtLeast(18, 10) }
 
 // The waits of the manual job's lifecycle: for the runner to start the
 // played job, for the cancel to settle, and for the retried job to be
@@ -108,15 +123,27 @@ func isJobConflict(err error) bool {
 	return strings.Contains(lowered, "409") || strings.Contains(lowered, "resource lock") || strings.Contains(lowered, "conflict")
 }
 
-// assertRetryReadsInputs retries a job that declares no inputs with one, which
-// GitLab refuses by its name and retries nothing: the proof it read them.
-func assertRetryReadsInputs(e *harness.Env, s *harness.Session, byJob map[string]any) {
+// jobLifecycleConfiguration is the configuration of the project's pipelines, on
+// this instance.
+func jobLifecycleConfiguration(e *harness.Env) string {
+	if retryTakesInputs(e) {
+		return jobLifecycleCIYAML + jobLifecycleInputsYAML
+	}
+	return jobLifecycleCIYAML
+}
+
+// retryParams are the params that retry the manual job, with a new value for
+// the input it declares. Before it answers them it retries the job with an
+// input it does not declare, which GitLab refuses by its name and retries
+// nothing: the proof it reads them.
+func retryParams(e *harness.Env, s *harness.Session, byJob map[string]any) map[string]any {
 	e.T.Helper()
-	if !e.GitLabAtLeast(18, 10) {
-		return
+	if !retryTakesInputs(e) {
+		return byJob
 	}
 	unknown := harness.ExpectToolError(s, actionJobRetry, withParams(byJob, map[string]any{"inputs": map[string]any{"e2e_unknown": "1"}}), "e2e_unknown")
 	e.T.Logf("a retry with an input the job does not declare is refused: %s", firstLine(unknown))
+	return withParams(byJob, map[string]any{"inputs": map[string]any{jobLifecycleInput: "production"}})
 }
 
 // cancelRunningJob cancels a job the runner is executing, trying again
@@ -262,7 +289,7 @@ func TestJob_Lifecycle_ArtifactsManualPlayCancelRetryAndErase(t *testing.T) {
 		// configuration runs, and its bridge is the one that triggers a
 		// child.
 		fixture.CommitFile(e, project, project.DefaultBranch, jobLifecycleChildCIPath, jobLifecycleChildCIYAML, "ci: add the child pipeline configuration")
-		fixture.CommitFile(e, project, project.DefaultBranch, fixture.CIFilePath, jobLifecycleCIYAML, "ci: add the job lifecycle configuration "+fixture.SkipCIMarker)
+		fixture.CommitFile(e, project, project.DefaultBranch, fixture.CIFilePath, jobLifecycleConfiguration(e), "ci: add the job lifecycle configuration "+fixture.SkipCIMarker)
 		return project
 	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
 		s := e.On(surface)
@@ -329,8 +356,7 @@ func TestJob_Lifecycle_ArtifactsManualPlayCancelRetryAndErase(t *testing.T) {
 		settled := harness.Eventually(s, actionJobGet, byManual, jobStatusPollInterval, jobSettledWait, jobStatusIn("canceled"))
 		e.T.Logf("the manual job %d is %s", settled.ID, settled.Status)
 
-		assertRetryReadsInputs(e, s, byManual)
-		retried := harness.Do[jobs.Output](s, actionJobRetry, byManual)
+		retried := harness.Do[jobs.Output](s, actionJobRetry, retryParams(e, s, byManual))
 		if retried.ID == 0 || retried.ID == manual.ID {
 			e.T.Fatalf("retry answered %+v, want a new job in place of %d", retried, manual.ID)
 		}

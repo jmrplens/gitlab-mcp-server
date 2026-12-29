@@ -193,12 +193,12 @@ func assertHookCustomHeaderRoundTrips(e *harness.Env, s *harness.Session, hook m
 }
 
 // assertHookURLVariablesRoundTrip shows the two refusals GitLab makes of a
-// URL variable, a key carrying a digit and a delete of a variable never
-// set, then sets a legal one, sees its key on the read, deletes it and
+// URL variable, a key with a letter after a digit and a delete of a variable
+// never set, then sets a legal one, sees its key on the read, deletes it and
 // sees it gone.
 //
-// The illegal key is the old suite's own e2e_var, whose digit is what
-// GitLab refuses: the old test read that refusal as the hook's URL
+// The illegal key is the old suite's own e2e_var, whose digit between two
+// letters is what GitLab refuses: the old test read that refusal as the hook's URL
 // carrying no {template} and said so in a comment, and the group hook
 // scenario the EE port already drives shows a key with no digit accepted
 // on a hook whose URL templates nothing. The old comment was wrong about
@@ -212,8 +212,8 @@ func assertHookURLVariablesRoundTrip(e *harness.Env, s *harness.Session, hook ma
 	)
 
 	refused := harness.ExpectToolError(s, actionProjectHookSetURLVariable,
-		withParams(hook, map[string]any{"key": illegalKey, "value": "value"}), "letters and underscores")
-	e.T.Logf("a URL variable key with a digit is refused: %s", firstLine(refused))
+		withParams(hook, map[string]any{"key": illegalKey, "value": "value"}), "letters, digits after them")
+	e.T.Logf("a URL variable key with a letter after a digit is refused: %s", firstLine(refused))
 	refused = harness.Refused(s, actionProjectHookDeleteURLVariable, withParams(hook, map[string]any{"key": illegalKey}), harness.FailureNotFound)
 	assertMentions(e, "the delete of a URL variable never set", refused, "not currently set")
 

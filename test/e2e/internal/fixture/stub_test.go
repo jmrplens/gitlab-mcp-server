@@ -1495,7 +1495,14 @@ var builderFatalCases = map[string]func(t *testing.T){
 	},
 	"terraform push refused": runTerraform(http.StatusUnprocessableEntity, func(e *harness.Env) { PushTerraformState(e, Project{ID: 2}, "e2e-state", 1) }),
 	"terraform lock refused": runTerraform(http.StatusForbidden, func(e *harness.Env) { LockTerraformState(e, Project{ID: 2}, "e2e-state") }),
-	"rest probe":             runUnansweredProbe,
+	"terraform unlock refused": func(t *testing.T) {
+		t.Helper()
+		stub, e := configuredStub(t, map[string]string{SettingGitLabToken: "glpat-tf"}, false)
+		stub.answersUnder(http.MethodPost, "/api/v4/projects/2/terraform/state/", stubOK(map[string]any{}))
+		stub.answersUnder(http.MethodDelete, "/api/v4/projects/2/terraform/state/", stubRefusal(http.StatusConflict, "held by another lock"))
+		PushTerraformStateUnderLock(e, Project{ID: 2}, "e2e-state", 1)
+	},
+	"rest probe": runUnansweredProbe,
 	"graphql probe": func(t *testing.T) {
 		t.Helper()
 		stub, e := detachedStub(t)
@@ -1901,10 +1908,11 @@ func TestBuilders_Refused_FailTheirTestNamingWhatTheyWereMaking(t *testing.T) {
 		{name: "branch", want: []string{`creating branch "feature" from "trunk" in project 2: `, "403"}},
 		{name: "fine-grained token", want: []string{"minting a fine-grained token for user 21: ", "403"}},
 		{name: "shared world", want: []string{errWorldAborted.Error(), "(built by TestBuilderFatalCase_NamedByTheParent_RunsInAChildProcess/first_ask)"}},
-		{name: "terraform push token", want: []string{SettingGitLabToken + " is required to push Terraform state through the raw backend"}},
+		{name: "terraform push token", want: []string{SettingGitLabToken + " is required to reach the Terraform state backend"}},
 		{name: "terraform lock token", want: []string{SettingGitLabToken + " is required to reach the Terraform state backend"}},
 		{name: "terraform push refused", want: []string{"pushing Terraform state serial 1: HTTP 422"}},
 		{name: "terraform lock refused", want: []string{`locking Terraform state "e2e-state" of project 2: HTTP 403`}},
+		{name: "terraform unlock refused", want: []string{`unlocking Terraform state "e2e-state" of project 2: HTTP 409`}},
 		{name: "rest probe", want: []string{"probing GET projects/2: no answer: "}},
 		{name: "graphql probe", want: []string{"the GraphQL probe failed: "}},
 	}

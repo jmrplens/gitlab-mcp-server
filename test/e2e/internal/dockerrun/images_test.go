@@ -154,7 +154,7 @@ func TestRegistryDigest_Answers_OnlyADigestCounts(t *testing.T) {
 			if got != tc.want || ok != tc.ok {
 				t.Fatalf("registryDigest = (%q, %v), want (%q, %v)", got, ok, tc.want, tc.ok)
 			}
-			want := "docker buildx imagetools inspect --format {{.Manifest.Digest}} " + ceReference
+			want := "docker buildx imagetools inspect --format {{print .Manifest.Digest}} " + ceReference
 			if lines := to.runner.lines(); len(lines) != 1 || lines[0] != want {
 				t.Fatalf("calls = %q, want [%q]", lines, want)
 			}

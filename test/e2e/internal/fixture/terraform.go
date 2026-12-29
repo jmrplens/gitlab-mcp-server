@@ -41,36 +41,31 @@ const terraformPushTimeout = 30 * time.Second
 // since every scenario built on the state depends on it.
 func PushTerraformState(e *harness.Env, project Project, name string, serial int) {
 	e.T.Helper()
+	pushTerraformState(e, project, serial, terraformStateURL(e.Runtime().URL, project.ID, name))
+}
 
-	token := e.Setting(SettingGitLabToken)
-	if token == "" {
-		e.T.Fatalf("%s is required to push Terraform state through the raw backend", SettingGitLabToken)
-	}
+// PushTerraformStateUnderLock pushes one version the way terraform apply does:
+// it takes the state's lock, pushes under it and releases it. The lock is what
+// gives a version its author, since GitLab writes the user that holds it and
+// not the one that pushes (app/models/terraform/state.rb).
+func PushTerraformStateUnderLock(e *harness.Env, project Project, name string, serial int) {
+	e.T.Helper()
+
 	stateURL := terraformStateURL(e.Runtime().URL, project.ID, name)
-	requireConfidentialTransport(e, stateURL, "the Terraform state backend")
-	body := terraformStateBody(project.ID, serial)
+	LockTerraformState(e, project, name)
+	pushTerraformState(e, project, serial, stateURL+"?ID="+terraformLockID)
+	if status, payload := terraformBackendRequest(e, http.MethodDelete, stateURL+"/lock?ID="+terraformLockID, ""); status != http.StatusOK {
+		e.T.Fatalf("unlocking Terraform state %q of project %d: HTTP %d, body %s", name, project.ID, status, payload)
+	}
+}
 
-	ctx, cancel := context.WithTimeout(e.Ctx, terraformPushTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, stateURL, bytes.NewReader([]byte(body)))
-	if err != nil {
-		e.T.Fatalf("building the Terraform state push request: %v", err)
-	}
-	req.Header.Set("Authorization", terraformBasicAuth(e.Runtime().Username, token))
-	req.Header.Set("Content-Type", "application/json")
-
-	client := &http.Client{
-		Transport: gitlabclient.HTTPTransport(strings.EqualFold(e.Setting(SettingSkipTLSVerify), "true")),
-		Timeout:   terraformPushTimeout,
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		e.T.Fatalf("pushing Terraform state serial %d to %s: %v", serial, name, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	payload, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK {
-		e.T.Fatalf("pushing Terraform state serial %d: HTTP %d, body %s", serial, resp.StatusCode, payload)
+// pushTerraformState posts one version to the backend URL of a state, whose
+// query names the lock the push is under when it is under one.
+func pushTerraformState(e *harness.Env, project Project, serial int, pushURL string) {
+	e.T.Helper()
+	status, payload := terraformBackendRequest(e, http.MethodPost, pushURL, terraformStateBody(project.ID, serial))
+	if status != http.StatusOK {
+		e.T.Fatalf("pushing Terraform state serial %d: HTTP %d, body %s", serial, status, payload)
 	}
 }
 

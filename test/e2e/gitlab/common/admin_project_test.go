@@ -154,7 +154,7 @@ func TestAdmin_TerraformStates(t *testing.T) {
 	project := fixture.NewProject(e, fixture.WithNamePrefix("adm-tfstate"))
 	stateName := e.Name("tfstate")
 	fixture.PushTerraformState(e, project, stateName, 1)
-	fixture.PushTerraformState(e, project, stateName, 2)
+	fixture.PushTerraformStateUnderLock(e, project, stateName, 2)
 
 	list := harness.Do[terraformstates.ListOutput](s, actionAdminTerraformStateList, map[string]any{"project_path": project.Path})
 	if len(list.States) != 1 || list.States[0].Name != stateName {
@@ -165,8 +165,8 @@ func TestAdmin_TerraformStates(t *testing.T) {
 	if got.Name != stateName || got.LatestSerial != 2 {
 		e.T.Errorf("terraform_state_get answered %+v, want %q at serial 2", got, stateName)
 	}
-	// The fixture pushes without taking a lock and nothing has deleted the
-	// state yet, so GitLab sends a creation and an update time and a null for
+	// The fixture releases the lock the second push took and nothing has
+	// deleted the state yet, so GitLab sends a creation and an update time and a null for
 	// the other two, which the item leaves out rather than writing the year one.
 	if got.CreatedAt == "" || got.UpdatedAt == "" || got.LockedAt != "" || got.DeletedAt != "" {
 		e.T.Errorf("terraform_state_get answered created %q, updated %q, locked %q, deleted %q; want the first two set and the others empty for an unlocked live state",
@@ -201,8 +201,8 @@ func TestAdmin_TerraformStates(t *testing.T) {
 	}
 }
 
-// assertTerraformStateVersions holds a state written twice to the author of
-// its latest version and, from GitLab 19.5, to its version history: the two
+// assertTerraformStateVersions holds a state written twice, the second time
+// under a lock, to the author of its latest version and, from GitLab 19.5, to its version history: the two
 // serials newest first, and the same two one page at a time.
 func assertTerraformStateVersions(e *harness.Env, s *harness.Session, project fixture.Project, got terraformstates.StateItem) {
 	e.T.Helper()
@@ -214,6 +214,9 @@ func assertTerraformStateVersions(e *harness.Env, s *harness.Session, project fi
 	}
 	if serials := terraformSerials(got.Versions); !slices.Equal(serials, []uint64{2, 1}) {
 		e.T.Errorf("terraform_state_get answered the versions %v, want 2 and 1", serials)
+	} else if got.Versions[0].CreatedBy == nil || got.Versions[1].CreatedBy != nil {
+		e.T.Errorf("terraform_state_get answered %+v as the authors of versions 2 and 1, want the one that held the lock and none for the push without one",
+			[]any{got.Versions[0].CreatedBy, got.Versions[1].CreatedBy})
 	}
 	page := map[string]any{"project_path": project.Path, "name": got.Name, "versions_first": 1}
 	first := harness.Do[terraformstates.StateItem](s, actionAdminTerraformStateGet, page)
