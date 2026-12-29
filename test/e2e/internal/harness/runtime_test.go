@@ -92,13 +92,14 @@ func TestCheckRelease_EachVerdict_RefusesOnlyWhatTheRunStopsOn(t *testing.T) {
 }
 
 // TestGuardMessage_EveryRuntime_RefusesOnlyTheWrongOnes is the table the guard
-// exists for: three requirements against the three runtimes this suite runs
+// exists for: four requirements against the three runtimes this suite runs
 // on.
 //
 // The unlicensed EE image is the row worth having. It reports Enterprise
 // Edition on its version endpoint and has no license, so a rule written on the
 // edition flag would send the licensed package at it and the Free package away
-// from it, both wrong. The tier is what decides, and this pins that.
+// from it, both wrong. The tier is what decides, and this pins that. Only the
+// package of the Free actions Community Edition does not have goes by the flag.
 func TestGuardMessage_EveryRuntime_RefusesOnlyTheWrongOnes(t *testing.T) {
 	ce := runtimeFacts{URL: "http://gitlab.test", Version: "18.0.0", Tier: edition.Free}
 	eeUnlicensed := runtimeFacts{URL: "http://gitlab.test", Version: "18.0.0-ee", Enterprise: true, Tier: edition.Free}
@@ -122,6 +123,9 @@ func TestGuardMessage_EveryRuntime_RefusesOnlyTheWrongOnes(t *testing.T) {
 		{name: "licensed on a CE image", facts: ce, req: Licensed, refused: true},
 		{name: "licensed on an unlicensed EE image", facts: eeUnlicensed, req: Licensed, refused: true},
 		{name: "licensed on a licensed instance", facts: eeLicensed, req: Licensed},
+		{name: "an enterprise build on a CE image", facts: ce, req: EnterpriseBuild, refused: true},
+		{name: "an enterprise build on an unlicensed EE image", facts: eeUnlicensed, req: EnterpriseBuild},
+		{name: "an enterprise build on a licensed instance", facts: eeLicensed, req: EnterpriseBuild},
 	}
 
 	for _, testCase := range cases {
@@ -183,19 +187,41 @@ func TestGuardMessage_FreeRefusal_PointsAtTheUnlicensedTarget(t *testing.T) {
 	}
 }
 
-// TestRequirementString_EveryValue_NamesItself checks that a requirement reads
-// as itself in the refusal block, including the value nothing should produce.
-func TestRequirementString_EveryValue_NamesItself(t *testing.T) {
-	cases := map[Requirement]string{
-		Any:             "any runtime",
-		Free:            "free",
-		Licensed:        "licensed",
-		Requirement(99): "unknown",
-	}
-	for req, want := range cases {
+// TestGuardMessage_EnterpriseBuildRefusal_PointsAtTheTargetWithoutALicense
+// checks that a Community Edition instance handed the package of the Free
+// actions it does not have is told the target that needs no license for them.
+func TestGuardMessage_EnterpriseBuildRefusal_PointsAtTheTargetWithoutALicense(t *testing.T) {
+	message := guardMessage(runtimeFacts{URL: "http://gitlab.test", Version: "19.7.0", Tier: edition.Free}, EnterpriseBuild, "eebuild")
+	for _, want := range []string{"      make test-e2e-ee-free\n", "an Enterprise Edition build, licensed or not", "Community Edition"} {
 		t.Run(want, func(t *testing.T) {
-			if got := req.String(); !strings.Contains(got, want) {
-				t.Fatalf("Requirement(%d).String() = %q, want it to contain %q", req, got, want)
+			if !strings.Contains(message, want) {
+				t.Errorf("the refusal does not say %q:\n%s", want, message)
+			}
+		})
+	}
+}
+
+// TestRequirementString_EveryValue_NamesItself checks that a requirement reads
+// as itself in the refusal block and in a record, including the value nothing
+// should produce.
+func TestRequirementString_EveryValue_NamesItself(t *testing.T) {
+	cases := []struct {
+		req         Requirement
+		says, token string
+	}{
+		{Any, "any runtime", "any"},
+		{Free, "free", "free"},
+		{Licensed, "licensed", "licensed"},
+		{EnterpriseBuild, "an Enterprise Edition build", "enterprise-build"},
+		{Requirement(99), "unknown", "unknown"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.token, func(t *testing.T) {
+			if got := tc.req.String(); !strings.Contains(got, tc.says) {
+				t.Errorf("Requirement(%d).String() = %q, want it to contain %q", tc.req, got, tc.says)
+			}
+			if got := tc.req.token(); got != tc.token {
+				t.Errorf("Requirement(%d).token() = %q, want %q", tc.req, got, tc.token)
 			}
 		})
 	}
@@ -545,11 +571,13 @@ func TestProbe_AnInstancePlan_ConfirmsTheTierFreeIncluded(t *testing.T) {
 		name      string
 		version   string
 		want      edition.Tier
+		build     edition.Build
 		confirmed bool
 	}{
-		{name: "a free plan", version: `{"version":"19.6.1","enterprise":false,"plan":"free"}`, want: edition.Free, confirmed: true},
-		{name: "an ultimate plan", version: `{"version":"19.6.1-ee","enterprise":true,"plan":"ultimate"}`, want: edition.Ultimate, confirmed: true},
-		{name: "a release before the plan", version: `{"version":"19.5.5","enterprise":false}`, want: edition.Free},
+		{name: "a free plan", version: `{"version":"19.6.1","enterprise":false,"plan":"free"}`, want: edition.Free, build: edition.BuildCommunity, confirmed: true},
+		{name: "a free plan without a license", version: `{"version":"19.6.1-ee","enterprise":true,"plan":"free"}`, want: edition.Free, build: edition.BuildEnterprise, confirmed: true},
+		{name: "an ultimate plan", version: `{"version":"19.6.1-ee","enterprise":true,"plan":"ultimate"}`, want: edition.Ultimate, build: edition.BuildEnterprise, confirmed: true},
+		{name: "a release before the plan", version: `{"version":"19.5.5","enterprise":false}`, want: edition.Free, build: edition.BuildCommunity},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -575,6 +603,9 @@ func TestProbe_AnInstancePlan_ConfirmsTheTierFreeIncluded(t *testing.T) {
 			}
 			if facts.Tier != tc.want || facts.TierConfirmed != tc.confirmed {
 				t.Errorf("probe() tier = %s (confirmed=%t), want %s (confirmed=%t)", facts.Tier, facts.TierConfirmed, tc.want, tc.confirmed)
+			}
+			if facts.Build != tc.build {
+				t.Errorf("probe() build = %s, want %s", facts.Build, tc.build)
 			}
 		})
 	}

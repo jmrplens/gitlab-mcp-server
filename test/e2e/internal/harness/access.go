@@ -45,6 +45,9 @@ type Runtime struct {
 	// true whether or not a license is installed, which is why it is kept
 	// apart from Tier.
 	Enterprise bool
+	// Build is the build the server under test narrows its catalog by, as the
+	// run's own token read it.
+	Build edition.Build
 	// Tier is what the license resolves to, Free when there is none.
 	Tier edition.Tier
 	// TierConfirmed says the tier came from a license rather than from the

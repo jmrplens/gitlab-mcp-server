@@ -471,6 +471,7 @@ func TestServerConfig_ResolvedTier_PrefersThePinOverDetection(t *testing.T) {
 		name     string
 		pin      TierPin
 		detected edition.Tier
+		build    edition.Build
 		want     edition.Tier
 	}{
 		{name: "no pin keeps detection", pin: TierDetect, detected: edition.Ultimate, want: edition.Ultimate},
@@ -478,11 +479,13 @@ func TestServerConfig_ResolvedTier_PrefersThePinOverDetection(t *testing.T) {
 		{name: "free pins below detection", pin: TierFree, detected: edition.Ultimate, want: edition.Free},
 		{name: "premium pins above detection", pin: TierPremium, detected: edition.Free, want: edition.Premium},
 		{name: "ultimate pins above detection", pin: TierUltimate, detected: edition.Free, want: edition.Ultimate},
+		{name: "ultimate pins on an Enterprise Edition build", pin: TierUltimate, build: edition.BuildEnterprise, want: edition.Ultimate},
+		{name: "a paid pin is Free on Community Edition", pin: TierUltimate, build: edition.BuildCommunity, want: edition.Free},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			cfg := ServerConfig{Tier: testCase.pin}.normalized()
-			if tier := cfg.resolvedTier(testCase.detected); tier != testCase.want {
+			if tier := cfg.resolvedTier(credentialFacts{tier: testCase.detected, build: testCase.build}); tier != testCase.want {
 				t.Errorf("resolvedTier(%s) = %s, want %s", testCase.detected, tier, testCase.want)
 			}
 		})

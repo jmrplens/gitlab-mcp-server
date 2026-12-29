@@ -48,6 +48,9 @@ const (
 	Free
 	// Licensed needs a Premium or Ultimate instance.
 	Licensed
+	// EnterpriseBuild needs an Enterprise Edition build, licensed or not, for
+	// the Free actions Community Edition does not have.
+	EnterpriseBuild
 )
 
 // String names the requirement in a message.
@@ -59,6 +62,8 @@ func (r Requirement) String() string {
 		return "licensed (Premium or Ultimate)"
 	case Any:
 		return "any runtime"
+	case EnterpriseBuild:
+		return "an Enterprise Edition build, licensed or not"
 	default:
 		return "unknown"
 	}
@@ -74,19 +79,26 @@ func (r Requirement) token() string {
 		return "licensed"
 	case Any:
 		return "any"
+	case EnterpriseBuild:
+		return "enterprise-build"
 	default:
 		return "unknown"
 	}
 }
 
 // target names the Makefile target that provides this requirement, which is
-// what a refusal tells the reader to run instead: the two Docker targets that
-// run the rebuilt packages on the runtime each needs.
+// what a refusal tells the reader to run instead: the Docker targets that run
+// the rebuilt packages on the runtime each needs. An Enterprise Edition build
+// is named by the one that needs no license.
 func (r Requirement) target() string {
-	if r == Licensed {
+	switch r {
+	case Licensed:
 		return "make test-e2e-ee"
+	case EnterpriseBuild:
+		return "make test-e2e-ee-free"
+	default:
+		return "make test-e2e-ce"
 	}
-	return "make test-e2e-ce"
 }
 
 // runtimeFacts is what the probe learned about the instance under test.
@@ -99,6 +111,9 @@ type runtimeFacts struct {
 	// true whether or not a license is installed, which is why it is kept
 	// apart from Tier.
 	Enterprise bool
+	// Build is the build the tier probe read, the one the binary narrows its
+	// catalog by: [edition.BuildUnknown] when nothing said which it is.
+	Build edition.Build
 	// Tier is what the tier probe resolved, Free when nothing answered.
 	Tier edition.Tier
 	// TierConfirmed says a step of the probe answered for the tier (the
@@ -237,7 +252,7 @@ func probe(ctx context.Context, client *gitlabclient.Client, url string, skipTLS
 	facts.Enterprise = instanceIsEnterprise(ctx, url, token, skipTLSVerify)
 
 	resolution, err := settledResolution(ctx, client)
-	facts.Tier = resolution.Tier
+	facts.Tier, facts.Build = resolution.Tier, resolution.Build
 	if err != nil {
 		return facts, err
 	}
@@ -312,6 +327,8 @@ func (r Requirement) satisfies(facts runtimeFacts) bool {
 		return facts.Tier.IsEnterprise()
 	case Any:
 		return true
+	case EnterpriseBuild:
+		return facts.Enterprise
 	default:
 		return false
 	}
