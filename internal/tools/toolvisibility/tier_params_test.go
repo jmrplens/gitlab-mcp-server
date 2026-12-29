@@ -28,11 +28,11 @@ import (
 // served at a pinned Free tier.
 func freeIndex(t *testing.T, surface string) *ToolActions {
 	t.Helper()
-	catalog, err := gitlabtools.SharedBaseCatalog(false, gitlabtools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	catalog, err := gitlabtools.SharedBaseCatalog(false, gitlabtools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("SharedBaseCatalog() error = %v", err)
 	}
-	return NewToolActions(surface, catalog).ServedAt(edition.Free, true)
+	return NewToolActions(surface, catalog).ServedAt(edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise})
 }
 
 // boardUpdateTool is the individual tool project.board_update is served as.
@@ -44,7 +44,7 @@ func boardUpdateTool(t *testing.T) string {
 // individualTool is the individual tool a Free action is served as.
 func individualTool(t *testing.T, id actioncatalog.ActionID) string {
 	t.Helper()
-	catalog, err := gitlabtools.SharedBaseCatalog(false, gitlabtools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	catalog, err := gitlabtools.SharedBaseCatalog(false, gitlabtools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("SharedBaseCatalog() error = %v", err)
 	}
@@ -227,7 +227,7 @@ func TestToolActions_TierPrunedRefusal_LeavesEveryOtherCallAlone(t *testing.T) {
 		{name: "a tool this index runs no route of", index: meta, tool: "gitlab_nothing", arguments: `{"assignee_id":5}`},
 		{name: "an action its group does not route", index: meta, tool: "gitlab_project", arguments: `{"action":"nope","params":{"assignee_id":5}}`},
 		{name: "an index nothing told the tier", index: untold, tool: "gitlab_demo", arguments: `{"action":"allowed","params":{"assignee_id":5}}`},
-		{name: "a route nothing was pruned from", index: NewToolActions(config.ToolSurfaceMeta, demoCatalog(t)).ServedAt(edition.Free, true), tool: "gitlab_demo", arguments: `{"action":"allowed","params":{"assignee_id":5}}`},
+		{name: "a route nothing was pruned from", index: NewToolActions(config.ToolSurfaceMeta, demoCatalog(t)).ServedAt(edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise}), tool: "gitlab_demo", arguments: `{"action":"allowed","params":{"assignee_id":5}}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -261,7 +261,7 @@ func TestToolActions_TierPrunedRefusal_LeavesEveryOtherCallAlone(t *testing.T) {
 	})
 	t.Run("a nil index", func(t *testing.T) {
 		var none *ToolActions
-		if none.ServedAt(edition.Free, true) != nil {
+		if none.ServedAt(edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise}) != nil {
 			t.Error("ServedAt() on a nil index returned one")
 		}
 	})

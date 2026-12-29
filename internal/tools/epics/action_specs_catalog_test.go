@@ -44,7 +44,7 @@ func TestEpicCreate_LinkedItems_StartAtPremium(t *testing.T) {
 		{edition.Ultimate, true},
 	} {
 		t.Run(tc.tier.String(), func(t *testing.T) {
-			catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tc.tier})
+			catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tc.tier, Build: edition.BuildEnterprise})
 			if err != nil {
 				t.Fatalf("BuildActionCatalog() error = %v", err)
 			}

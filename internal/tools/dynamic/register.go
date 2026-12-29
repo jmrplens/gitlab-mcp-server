@@ -376,9 +376,9 @@ func WithWithheldActions(byTokenScope []actioncatalog.ScopeWithheld, byOperator 
 }
 
 // WithTierWithheld tells the registry which action keys the instance's
-// licensing tier removed, each with the lowest tier that serves its action,
-// together with the tier the session was built for and whether an operator
-// pinned it rather than the server detecting it.
+// licensing tier or its build removed, each with the lowest tier that serves
+// its action, together with what the session was built for: the tier, whether
+// an operator pinned it rather than the server detecting it, and the build.
 //
 // The tier filter runs before the catalog this registry is handed exists, so
 // without this a call for one of those actions was answered "unknown action"
@@ -388,9 +388,9 @@ func WithWithheldActions(byTokenScope []actioncatalog.ScopeWithheld, byOperator 
 // [Registry.publishedRelatedActions] publishes the links. An action the
 // operator excluded by name must not be among them (AUT-004), and TierWithheld
 // in internal/tools, which builds the list, leaves them out.
-func WithTierWithheld(byTier []actioncatalog.TierWithheld, tier edition.Tier, pinned bool) RegistryOption {
+func WithTierWithheld(byTier []actioncatalog.TierWithheld, served edition.Served) RegistryOption {
 	return func(r *Registry) {
-		r.withheld.RecordTier(byTier, tier, pinned)
+		r.withheld.RecordTier(byTier, served)
 	}
 }
 
@@ -930,9 +930,9 @@ func (r *Registry) Execute(ctx context.Context, req *mcp.CallToolRequest, input 
 	// params are listed with their near misses, which read as a typo of a
 	// param this session can never send (issue 1239).
 	if pruned := toolutil.TierPrunedParams(entry.Route, params); len(pruned) > 0 {
-		tier, pinned, known := r.withheld.SessionTier()
+		served, known := r.withheld.SessionTier()
 		toolutil.LogToolRefusal(ctx, req, executeCallName(entry.ID), toolutil.RefusalInvalidParams)
-		return toolutil.TierPrunedParamsRefusal(executeCallName(entry.ID), entry.Route, pruned, tier, pinned, known), nil, nil
+		return toolutil.TierPrunedParamsRefusal(executeCallName(entry.ID), entry.Route, pruned, served, known), nil, nil
 	}
 	// One below the root that says nothing is let through, and taken out here
 	// as the middleware of the other surfaces does. The decoder takes neither

@@ -209,7 +209,7 @@ func TestUnboundClient_AnswersTheInstanceClassAndRefusesRequests(t *testing.T) {
 func TestCatalogKeys_NameEverythingThatShapesTheCatalog(t *testing.T) {
 	t.Parallel()
 
-	if got := BaseCatalogKey(edition.Premium, true, false); got != "tier=premium|dotcom=true|mcp=false" {
+	if got := BaseCatalogKey(edition.Premium, edition.BuildEnterprise, true, false); got != "tier=premium|build=ee|dotcom=true|mcp=false" {
 		t.Errorf("BaseCatalogKey() = %q", got)
 	}
 	cases := []struct {
@@ -329,8 +329,8 @@ func TestCatalogFilterKey_FineGrainedTokenIsKeyedAsUnknownScopes(t *testing.T) {
 // kind is served.
 func TestCatalogFilterKey_OAuthCredentialIsOneComponent(t *testing.T) {
 	t.Parallel()
-	classic := config.ServerConfig{Tier: edition.Free}
-	oauth := config.ServerConfig{Tier: edition.Free, OAuthCredential: true}
+	classic := config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise}
+	oauth := config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, OAuthCredential: true}
 	got, other := CatalogFilterKey(&oauth), CatalogFilterKey(&classic)
 	if got == other || strings.Replace(got, "|oauth=true|", "|oauth=false|", 1) != other {
 		t.Errorf("CatalogFilterKey(oauth) = %q and (classic) = %q, want them to differ in the oauth component alone", got, other)
@@ -358,9 +358,9 @@ func TestCatalogFilterKey_OAuthCredentialIsOneComponent(t *testing.T) {
 // admin_mode-gated scope gets its own.
 func TestSharedMetaCatalog_ScopeSubsetsDoNotEachPinACatalog(t *testing.T) {
 	client := testutil.NewTestClient(t, healthyGitLab())
-	admin := &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"scopes-" + t.Name()}, TokenScopes: []string{"api", "admin_mode"}}
-	adminPlusNoise := &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"scopes-" + t.Name()}, TokenScopes: []string{"read_api", "k8s_proxy", "admin_mode", "ai_features"}}
-	plain := &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"scopes-" + t.Name()}, TokenScopes: []string{"api"}}
+	admin := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"scopes-" + t.Name()}, TokenScopes: []string{"api", "admin_mode"}}
+	adminPlusNoise := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"scopes-" + t.Name()}, TokenScopes: []string{"read_api", "k8s_proxy", "admin_mode", "ai_features"}}
+	plain := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"scopes-" + t.Name()}, TokenScopes: []string{"api"}}
 
 	first, _, err := SharedMetaCatalog(client, admin)
 	if err != nil {
@@ -403,7 +403,7 @@ func TestSharedMetaCatalog_ScopeSubsetsDoNotEachPinACatalog(t *testing.T) {
 func TestSharedIndividualCatalog_ScopesNarrowTheCatalogAndKeyIt(t *testing.T) {
 	client := testutil.NewTestClient(t, healthyGitLab())
 	withScopes := func(scopes ...string) *config.ServerConfig {
-		return &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"scopes-" + t.Name()}, TokenScopes: scopes}
+		return &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"scopes-" + t.Name()}, TokenScopes: scopes}
 	}
 	build := func(t *testing.T, cfg *config.ServerConfig) *actioncatalog.Catalog {
 		t.Helper()
@@ -489,7 +489,7 @@ func TestSharedIndividualCatalog_ReadAPI_KeepsWhatReadAPIReachesAndKeysIt(t *tes
 func TestSharedMetaCatalog_TwoClientsShareOneCatalogBoundToEach(t *testing.T) {
 	clientA := testutil.NewTestClient(t, healthyGitLab())
 	clientB := testutil.NewTestClient(t, healthyGitLab())
-	cfg := &config.ServerConfig{Tier: edition.Free, ReadOnly: true}
+	cfg := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ReadOnly: true}
 
 	catalogA, withheldA, err := SharedMetaCatalog(clientA, cfg)
 	if err != nil {
@@ -529,7 +529,7 @@ func TestSharedMetaCatalog_TwoClientsShareOneCatalogBoundToEach(t *testing.T) {
 func TestSharedIndividualCatalog_TwoServersListOneCatalogUnchanged(t *testing.T) {
 	clientA := testutil.NewTestClient(t, healthyGitLab())
 	clientB := testutil.NewTestClient(t, healthyGitLab())
-	cfg := &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"gitlab_issue_delete"}}
+	cfg := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"gitlab_issue_delete"}}
 
 	catalogA, excludedA, err := SharedIndividualCatalog(clientA, cfg)
 	if err != nil {
@@ -675,7 +675,7 @@ func TestSharedMetaCatalog_ConcurrentEntriesBuildSafely(t *testing.T) {
 // one entry previewing and another executing would be invisible to a test that
 // builds one server.
 func TestSharedMetaCatalog_SafeModePreviewsOnEveryServerOfOneKey(t *testing.T) {
-	cfg := &config.ServerConfig{Tier: edition.Free, SafeMode: true, ExcludeTools: []string{"safe-" + t.Name()}}
+	cfg := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, SafeMode: true, ExcludeTools: []string{"safe-" + t.Name()}}
 	var requests [2]atomic.Int32
 	catalogs := make([]*actioncatalog.Catalog, len(requests))
 	clients := make([]*gitlabclient.Client, len(requests))
@@ -726,7 +726,7 @@ func TestSharedCatalogs_BuildFailuresAreReportedWithTheirStep(t *testing.T) {
 	forced := errors.New("forced catalog failure")
 	client := testutil.NewTestClient(t, healthyGitLab())
 	fresh := func(suffix string) *config.ServerConfig {
-		return &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"fail-" + t.Name() + "-" + suffix}}
+		return &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"fail-" + t.Name() + "-" + suffix}}
 	}
 	failBase := func(t *testing.T) {
 		t.Helper()
@@ -778,7 +778,7 @@ func TestSharedCatalogs_BuildFailuresAreReportedWithTheirStep(t *testing.T) {
 				t.Helper()
 				original := sharedTierRemoved
 				t.Cleanup(func() { sharedTierRemoved = original })
-				sharedTierRemoved = func(bool, edition.Tier) (*actioncatalog.Catalog, error) { return nil, forced }
+				sharedTierRemoved = func(bool, edition.Tier, edition.Build) (*actioncatalog.Catalog, error) { return nil, forced }
 			},
 			run:  func() error { _, _, err := SharedMetaCatalog(client, fresh("meta-tier")); return err },
 			want: "record what the tier withheld from the meta catalog",
@@ -1196,7 +1196,7 @@ func TestSharedCatalogSchemas_CloneOwnsEverythingItCopies(t *testing.T) {
 		t.Run(tier.String(), func(t *testing.T) {
 			t.Parallel()
 			client := testutil.NewTestClient(t, healthyGitLab())
-			catalog, _, err := SharedIndividualCatalog(client, &config.ServerConfig{Tier: tier})
+			catalog, _, err := SharedIndividualCatalog(client, &config.ServerConfig{Tier: tier, Build: edition.BuildEnterprise})
 			if err != nil {
 				t.Fatalf("SharedIndividualCatalog() error = %v", err)
 			}
@@ -1410,7 +1410,7 @@ func TestSharedCatalog_EveryReaderRunsAtOnceOverOneCatalog(t *testing.T) {
 		t.Run(tier.String(), func(t *testing.T) {
 			t.Parallel()
 			client := testutil.NewTestClient(t, healthyGitLab())
-			cfg := &config.ServerConfig{Tier: tier}
+			cfg := &config.ServerConfig{Tier: tier, Build: edition.BuildEnterprise}
 			individual, _, err := SharedIndividualCatalog(client, cfg)
 			if err != nil {
 				t.Fatalf("SharedIndividualCatalog() error = %v", err)

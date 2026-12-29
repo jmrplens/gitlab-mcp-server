@@ -809,6 +809,24 @@ func TestActionSpecValidate_RejectsReadOnlyDestructive(t *testing.T) {
 	}
 }
 
+// TestActionSpecValidate_EnterpriseBuildOnly_NamesNoTier verifies that a spec
+// of the Enterprise Edition build alone needs no tier beside it, which a paid
+// one already implies, and that NewActionSpec and the options a spec is
+// rebuilt from carry the mark.
+func TestActionSpecValidate_EnterpriseBuildOnly_NamesNoTier(t *testing.T) {
+	paid := NewActionSpec("collect", ActionRoute{}, ActionSpecOptions{EnterpriseBuildOnly: true, Edition: "premium"})
+	if err := paid.Validate(); err == nil || !strings.Contains(err.Error(), "cannot be Enterprise-build-only and need the premium tier") {
+		t.Errorf("Validate() error = %v, want the mark refused beside a paid tier", err)
+	}
+	marked := NewActionSpec("collect", ActionRoute{}, ActionSpecOptions{EnterpriseBuildOnly: true})
+	if err := marked.Validate(); err != nil {
+		t.Errorf("Validate() of a marked Free spec = %v, want nil", err)
+	}
+	if !marked.EnterpriseBuildOnly || !actionSpecOptionsFromSpec(marked).EnterpriseBuildOnly {
+		t.Error("the mark is lost where a spec is built or rebuilt")
+	}
+}
+
 // TestActionSpecValidate_RejectsBothInstanceClasses verifies that a spec
 // declaring itself both GitLab.com-only and self-managed-only, which no
 // catalog would ever serve, is refused, and that NewActionSpec and the

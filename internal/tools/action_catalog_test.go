@@ -907,7 +907,7 @@ func mustBuildWholeCatalog(t *testing.T) *actioncatalog.Catalog {
 			selfManagedOnly = append(selfManagedOnly, group)
 		}
 	}
-	groups := filterActionSpecGroupsByTier(mergeActionSpecGroupOverrides(CollectActionSpecs(dotcom), selfManagedOnly), edition.Ultimate)
+	groups := filterActionSpecGroupsByTier(mergeActionSpecGroupOverrides(CollectActionSpecs(dotcom), selfManagedOnly), edition.Ultimate, edition.BuildEnterprise)
 	catalog := actioncatalog.NewCatalog()
 	for _, specGroup := range groups {
 		group, err := groupFromActionSpecGroup(specGroup)
@@ -950,7 +950,7 @@ func TestBuildActionCatalog_OrbitActions_FollowTheInstanceClass(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			catalog := mustBuildActionCatalog(t, tt.client, ActionCatalogOptions{Tier: tt.tier})
+			catalog := mustBuildActionCatalog(t, tt.client, ActionCatalogOptions{Tier: tt.tier, Build: edition.BuildEnterprise})
 			var ids []string
 			if group, ok := catalog.Group("gitlab_orbit"); ok {
 				for _, action := range group.ActionsInOrder() {
@@ -1455,7 +1455,7 @@ func TestActionCatalog_BaselineCountsDoNotRegress(t *testing.T) {
 // gates Ultimate-only groups out of a Premium instance while keeping Premium
 // groups. A Premium catalog must sit strictly between Free and Ultimate.
 func TestActionCatalog_PremiumTierHidesUltimate(t *testing.T) {
-	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	premium := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Premium, IncludeMCP: true})
 	ultimate := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
 
@@ -1484,7 +1484,7 @@ func TestActionCatalog_PremiumTierHidesUltimate(t *testing.T) {
 // action carrying a paid Edition, a Premium instance exposes no Ultimate-only
 // action, and a curated set of landmark actions land in exactly the right tiers.
 func TestCentralTierFilter_Invariants(t *testing.T) {
-	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	premium := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Premium, IncludeMCP: true})
 	ultimate := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
 
@@ -1570,7 +1570,7 @@ func TestCentralTierFilter_Invariants(t *testing.T) {
 // every tier takes stay on the Free schema, which is what tells a tag on the
 // right fields from a tag on the whole input.
 func TestCentralTierFilter_BoardScopeInputsArePremium(t *testing.T) {
-	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	premium := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Premium, IncludeMCP: true})
 	const (
 		projectBoardUpdate = actioncatalog.ActionID("project.board_update")
@@ -1631,7 +1631,7 @@ func TestCentralTierFilter_BoardScopeInputsArePremium(t *testing.T) {
 // the top level, the only place the output prune reaches; the position beside
 // the three is sent on every tier and stays on the Free schema.
 func TestCentralTierFilter_BoardColumnLimitsArePremium(t *testing.T) {
-	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	premium := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Premium, IncludeMCP: true})
 	columnAnswers := []actioncatalog.ActionID{
 		"project.board_list_get",
@@ -1681,7 +1681,7 @@ func assertInputsOfferedFrom(t *testing.T, cases []tieredInput) {
 	tiers := []edition.Tier{edition.Free, edition.Premium, edition.Ultimate}
 	catalogs := make(map[edition.Tier]*actioncatalog.Catalog, len(tiers))
 	for _, tier := range tiers {
-		catalogs[tier] = mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+		catalogs[tier] = mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1801,7 +1801,7 @@ func assertInputsOfferedOnNoTier(t *testing.T, cases []tieredInput) {
 	tiers := []edition.Tier{edition.Free, edition.Premium, edition.Ultimate}
 	catalogs := make(map[edition.Tier]*actioncatalog.Catalog, len(tiers))
 	for _, tier := range tiers {
-		catalogs[tier] = mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+		catalogs[tier] = mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1943,7 +1943,7 @@ func TestCentralTierFilter_ProjectChecksumFilters_AreOfferedOnNoTier(t *testing.
 func TestCentralTierFilter_OutputSchemasArePrunedLenientlyPerTier(t *testing.T) {
 	const id = actioncatalog.ActionID("issue.get")
 	catalogs := map[edition.Tier]*actioncatalog.Catalog{
-		edition.Free:     mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true}),
+		edition.Free:     mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true}),
 		edition.Premium:  mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Premium, IncludeMCP: true}),
 		edition.Ultimate: mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true}),
 	}
@@ -2004,7 +2004,7 @@ func TestCentralTierFilter_SearchCodeContextBound_SurvivesEveryTier(t *testing.T
 	const id = actioncatalog.ActionID("search.code")
 	for _, tier := range []edition.Tier{edition.Free, edition.Premium, edition.Ultimate} {
 		t.Run(tier.String(), func(t *testing.T) {
-			catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+			catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 			properties, _ := actionInputSchema(t, catalog, id)["properties"].(map[string]any)
 			contextLines, _ := properties["num_context_lines"].(map[string]any)
 			if contextLines["minimum"] != float64(0) || contextLines["maximum"] != float64(20) {
@@ -2473,11 +2473,11 @@ func offersToggle(schema any) bool {
 // origin, and that a call carrying spec-group overrides, which the cache
 // cannot key, builds a private catalog with no origin.
 func TestBuildActionCatalog_ReturnsABoundCopyOfTheSharedCatalog(t *testing.T) {
-	first, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	first, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog(first) error = %v", err)
 	}
-	second, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	second, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog(second) error = %v", err)
 	}
@@ -2488,7 +2488,7 @@ func TestBuildActionCatalog_ReturnsABoundCopyOfTheSharedCatalog(t *testing.T) {
 		t.Fatal("BuildActionCatalog() handed out the shared origin itself, want a bound copy")
 	}
 
-	overridden, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, SpecGroups: []ActionSpecGroup{{
+	overridden, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, SpecGroups: []ActionSpecGroup{{
 		ToolName:     "gitlab_test_override",
 		OwnerPackage: "tests",
 		Actions:      []toolutil.ActionSpec{toolutil.NewReadActionSpec("list", toolutil.RouteAction(nil, testListAction), toolutil.ActionSpecOptions{OwnerPackage: "tests"})},
@@ -2509,6 +2509,7 @@ func testListAction(context.Context, *gitlabclient.Client, struct{}) (struct{}, 
 // sharedCatalogKey identifies one cacheable nil-client catalog projection.
 type sharedCatalogKey struct {
 	tier       edition.Tier
+	build      edition.Build
 	enterprise bool
 	includeMCP bool
 }
@@ -2528,7 +2529,7 @@ func cacheableCatalogOptions(opts ActionCatalogOptions) bool {
 // sharedActionCatalog returns a clone of the memoized nil-client catalog for
 // opts, building it on first use.
 func sharedActionCatalog(opts ActionCatalogOptions) (*actioncatalog.Catalog, error) {
-	key := sharedCatalogKey{tier: opts.Tier, enterprise: opts.Enterprise, includeMCP: opts.IncludeMCP}
+	key := sharedCatalogKey{tier: opts.Tier, build: opts.Build, enterprise: opts.Enterprise, includeMCP: opts.IncludeMCP}
 	testCatalogsMu.Lock()
 	defer testCatalogsMu.Unlock()
 	if cached, ok := testCatalogs[key]; ok {
@@ -3858,7 +3859,7 @@ func TestBuildActionCatalog_TierPrunedParam_IsRefusedWithItsTierAndNeverSent(t *
 	call := func(t *testing.T, tier edition.Tier, params map[string]any) (string, []string) {
 		t.Helper()
 		recorder := &boardUpdateRecorder{}
-		catalog, err := BuildActionCatalog(testutil.NewTestClient(t, recorder.handler(t)), ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+		catalog, err := BuildActionCatalog(testutil.NewTestClient(t, recorder.handler(t)), ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 		if err != nil {
 			t.Fatalf("BuildActionCatalog(%s) error = %v", tier, err)
 		}
@@ -3867,7 +3868,7 @@ func TestBuildActionCatalog_TierPrunedParam_IsRefusedWithItsTierAndNeverSent(t *
 			t.Fatal("the catalog holds no gitlab_project group")
 		}
 		handler := toolutil.MakeMetaHandler("gitlab_project", group.ActionMap(), nil)
-		ctx := toolutil.WithSessionTier(t.Context(), edition.Free, true)
+		ctx := toolutil.WithSessionTier(t.Context(), edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise})
 		result, _, callErr := handler(ctx, &mcp.CallToolRequest{}, toolutil.MetaToolInput{Action: "board_update", Params: params})
 		if callErr != nil || result == nil || len(result.Content) == 0 {
 			t.Fatalf("board_update = %+v, %v", result, callErr)
@@ -3947,8 +3948,8 @@ func nestedParamCatalogs(t *testing.T, tier edition.Tier, requests *atomic.Int64
 	dotCom := newGitLabDotComClient(t)
 	dotCom.GL().HTTPClient().Transport = refusingTransport{requests: requests}
 	return []*actioncatalog.Catalog{
-		mustBuildActionCatalog(t, selfManaged, ActionCatalogOptions{Tier: tier, IncludeMCP: true}),
-		mustBuildActionCatalog(t, dotCom, ActionCatalogOptions{Tier: tier, IncludeMCP: true}),
+		mustBuildActionCatalog(t, selfManaged, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true}),
+		mustBuildActionCatalog(t, dotCom, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true}),
 	}
 }
 
@@ -4041,7 +4042,7 @@ func TestReleaseLinkCreateBatch_AnIncompleteLink_CreatesTheOthersOnBothDispatche
 		created.Add(1)
 		testutil.RespondJSON(w, http.StatusCreated, `{"id":10,"name":"docs","url":"https://example.com/docs","link_type":"other"}`)
 	}))
-	catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	registry := dynamictools.NewRegistryFromCatalog(catalog)
 	group, ok := catalog.Group("gitlab_release")
 	if !ok {
@@ -4309,7 +4310,7 @@ func TestBuildActionCatalog_TierPruned_CarriesWhatTheTierLeftOut(t *testing.T) {
 		{tier: edition.Ultimate, want: ""},
 	} {
 		t.Run(tc.tier.String(), func(t *testing.T) {
-			catalog, err := SharedBaseCatalog(false, ActionCatalogOptions{Tier: tc.tier, IncludeMCP: true})
+			catalog, err := SharedBaseCatalog(false, ActionCatalogOptions{Tier: tc.tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 			if err != nil {
 				t.Fatalf("SharedBaseCatalog() error = %v", err)
 			}

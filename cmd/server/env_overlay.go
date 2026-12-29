@@ -187,5 +187,8 @@ func applyOverlayTier(hcfg *httpConfig, o *config.HTTPEnvOverlay) {
 		return
 	}
 	hcfg.tier = o.Tier.String()
+	if o.TierSpelledCE {
+		hcfg.tier = "ce"
+	}
 	hcfg.tierSet = true
 }

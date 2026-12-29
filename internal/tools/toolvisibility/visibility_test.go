@@ -566,7 +566,7 @@ func TestApply_ReadAPIOnlyUnderSafeMode_PreviewsTheWritesOnTheIndividualSurface(
 		reached.Add(1)
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
 	}))
-	cfg := &config.ServerConfig{Tier: edition.Free, SafeMode: true, ReadAPIOnly: true, TokenScopes: []string{"read_api"}}
+	cfg := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, SafeMode: true, ReadAPIOnly: true, TokenScopes: []string{"read_api"}}
 	catalog, _, err := gitlabtools.SharedIndividualCatalog(client, cfg)
 	if err != nil {
 		t.Fatalf("SharedIndividualCatalog() error = %v", err)
@@ -574,7 +574,7 @@ func TestApply_ReadAPIOnlyUnderSafeMode_PreviewsTheWritesOnTheIndividualSurface(
 	server := newServer()
 	gitlabtools.RegisterIndividualCatalogTools(server, catalog, gitlabtools.IndividualCatalogRegisterOptions{
 		IncludeStandaloneUtilities: true,
-		SchemaCacheKey:             gitlabtools.IndividualSchemaCacheKey(cfg.Tier),
+		SchemaCacheKey:             gitlabtools.IndividualSchemaCacheKey(cfg.Tier, edition.BuildEnterprise),
 	})
 	gitlabtools.RegisterMetaStandaloneTools(server, client)
 
@@ -617,7 +617,7 @@ func TestApply_SafeModeOnTheIndividualSurface_RedactsThePreviewsSecrets(t *testi
 		reached.Add(1)
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
 	}))
-	cfg := &config.ServerConfig{Tier: edition.Free, SafeMode: true}
+	cfg := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, SafeMode: true}
 	catalog, _, err := gitlabtools.SharedIndividualCatalog(client, cfg)
 	if err != nil {
 		t.Fatalf("SharedIndividualCatalog() error = %v", err)
@@ -625,7 +625,7 @@ func TestApply_SafeModeOnTheIndividualSurface_RedactsThePreviewsSecrets(t *testi
 	server := newServer()
 	gitlabtools.RegisterIndividualCatalogTools(server, catalog, gitlabtools.IndividualCatalogRegisterOptions{
 		IncludeStandaloneUtilities: true,
-		SchemaCacheKey:             gitlabtools.IndividualSchemaCacheKey(cfg.Tier),
+		SchemaCacheKey:             gitlabtools.IndividualSchemaCacheKey(cfg.Tier, edition.BuildEnterprise),
 	})
 
 	Apply(t.Context(), server, cfg, config.ToolSurfaceIndividual, catalog)

@@ -56,6 +56,7 @@ func ActionsFromSpecs(specs []toolutil.ActionSpec) ([]Action, error) {
 			Edition:                spec.Edition,
 			GitLabDotComOnly:       spec.GitLabDotComOnly,
 			SelfManagedOnly:        spec.SelfManagedOnly,
+			EnterpriseBuildOnly:    spec.EnterpriseBuildOnly,
 			OwnerPackage:           spec.OwnerPackage,
 			IndividualTool:         toolutil.CloneIndividualToolSpec(spec.IndividualTool),
 			ContentKind:            kind,

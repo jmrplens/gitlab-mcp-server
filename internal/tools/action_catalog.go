@@ -26,11 +26,16 @@ import (
 // back-compat selector retained for callers and tests that predate the 3-tier
 // model: when Tier is the zero value ([edition.Free]) and Enterprise is true,
 // the effective tier is [edition.Ultimate] (all tools), preserving the historical
-// "enterprise = show everything" behavior. IncludeMCP adds the gitlab_server
-// maintenance group; SpecGroups injects additional [ActionSpecGroup] overrides
-// that merge on top of the collected domain specs.
+// "enterprise = show everything" behavior. Build is the build the instance was
+// read to run; at the Free tier of a self-managed instance it decides whether
+// what only an Enterprise Edition build has is included, and everywhere else
+// the build is Enterprise Edition ([edition.Build.Serving]). Its zero value is
+// a build nobody read, for which none of it is. IncludeMCP adds the
+// gitlab_server maintenance group; SpecGroups injects additional
+// [ActionSpecGroup] overrides that merge on top of the collected domain specs.
 type ActionCatalogOptions struct {
 	Tier       edition.Tier
+	Build      edition.Build
 	Enterprise bool
 	IncludeMCP bool
 	SpecGroups []ActionSpecGroup
@@ -66,8 +71,8 @@ func (opts ActionCatalogOptions) effectiveTier() edition.Tier {
 // validation failure so callers can present a clear "build catalog
 // group" / "add catalog group" / "validate action catalog" message.
 //
-// The catalog is built once per tier and instance class for the process and
-// shared (see [SharedBaseCatalog]); what this returns is that shared catalog
+// The catalog is built once per tier, build and instance class for the process
+// and shared (see [SharedBaseCatalog]); what this returns is that shared catalog
 // bound to client, so its handlers run under client's credential and its
 // metadata is the same the next caller gets. Only a call carrying
 // opts.SpecGroups, which is a test override with no cheap identity, builds a
@@ -90,7 +95,7 @@ func buildActionCatalog(client *gitlabclient.Client, opts ActionCatalogOptions) 
 	tier := opts.effectiveTier()
 	specGroups := mergeActionSpecGroupOverrides(CollectActionSpecs(client), opts.SpecGroups)
 	specGroups = forInstanceClass(specGroups, client.IsGitLabDotCom())
-	specGroups = filterActionSpecGroupsByTier(specGroups, tier)
+	specGroups = filterActionSpecGroupsByTier(specGroups, tier, opts.Build.Serving(tier, client.IsGitLabDotCom()))
 	catalog := actioncatalog.NewCatalog()
 	for _, specGroup := range specGroups {
 		group, groupErr := groupFromActionSpecGroup(specGroup)
@@ -116,10 +121,11 @@ func buildActionCatalog(client *gitlabclient.Client, opts ActionCatalogOptions) 
 // (from [toolutil.ActionSpec.Edition] via [edition.TierFromEdition]) exceeds the
 // instance tier, and drops any group left with no actions. This is the single
 // central tier gate: an instance at a given tier sees exactly the actions
-// available at that tier or below (Free ⊂ Premium ⊂ Ultimate). Input groups are
-// cloned so the shared spec slices returned by [CollectActionSpecs] are not
-// mutated.
-func filterActionSpecGroupsByTier(groups []ActionSpecGroup, tier edition.Tier) []ActionSpecGroup {
+// available at that tier or below (Free ⊂ Premium ⊂ Ultimate), and at Free only
+// an Enterprise Edition build sees the ones that build alone has
+// ([toolutil.ActionSpec.EnterpriseBuildOnly]). Input groups are cloned so the
+// shared spec slices returned by [CollectActionSpecs] are not mutated.
+func filterActionSpecGroupsByTier(groups []ActionSpecGroup, tier edition.Tier, build edition.Build) []ActionSpecGroup {
 	out := make([]ActionSpecGroup, 0, len(groups))
 	for _, group := range groups {
 		// Pass through groups that were already empty so catalog validation can
@@ -131,8 +137,8 @@ func filterActionSpecGroupsByTier(groups []ActionSpecGroup, tier edition.Tier) [
 		}
 		kept := make([]toolutil.ActionSpec, 0, len(group.Actions))
 		for _, spec := range group.Actions {
-			if tierServes(tier, spec) {
-				pruned := pruneSpecFieldsByTier(spec, tier)
+			if tierServes(tier, build, spec) {
+				pruned := pruneSpecFieldsByTier(spec, tier, build)
 				// Apply the default scope-parameter guidance after tier pruning
 				// so the guidance set never references a field that the tier
 				// filter has stripped from the input schema.
@@ -195,27 +201,31 @@ func servedOnInstanceClass(spec toolutil.ActionSpec, dotcom bool) bool {
 	return !spec.GitLabDotComOnly
 }
 
-// tierServes reports whether an instance at tier serves the action spec
-// declares: its minimum tier, from [toolutil.ActionSpec.Edition] via
-// [edition.TierFromEdition], is at most tier. It is the one rule the tier
-// filter and the record of what it removed share, so the two cannot disagree
-// about an action.
-func tierServes(tier edition.Tier, spec toolutil.ActionSpec) bool {
+// tierServes reports whether an instance at tier, running build, serves the
+// action spec declares: its minimum tier, from [toolutil.ActionSpec.Edition]
+// via [edition.TierFromEdition], is at most tier, and an action only an
+// Enterprise Edition build has is served by that build alone. It is the one
+// rule the tier filter and the record of what it removed share, so the two
+// cannot disagree about an action.
+func tierServes(tier edition.Tier, build edition.Build, spec toolutil.ActionSpec) bool {
+	if spec.EnterpriseBuildOnly && build != edition.BuildEnterprise {
+		return false
+	}
 	return edition.TierFromEdition(spec.Edition) <= tier
 }
 
 // tierRemovedSpecGroups returns, group by group, the actions
-// [filterActionSpecGroupsByTier] drops at tier, unpruned, and leaves out a
-// group that loses none. It is the other half of that filter: what a session
-// at tier is not served, which issue 956 records so a call for one of them is
-// answered with the tier it needs (see [TierWithheld]). Input groups are cloned
-// for the filter's reason.
-func tierRemovedSpecGroups(groups []ActionSpecGroup, tier edition.Tier) []ActionSpecGroup {
+// [filterActionSpecGroupsByTier] drops at tier and build, unpruned, and leaves
+// out a group that loses none. It is the other half of that filter: what a
+// session at tier is not served, which issue 956 records so a call for one of
+// them is answered with what it needs (see [TierWithheld]). Input groups are
+// cloned for the filter's reason.
+func tierRemovedSpecGroups(groups []ActionSpecGroup, tier edition.Tier, build edition.Build) []ActionSpecGroup {
 	var out []ActionSpecGroup
 	for _, group := range groups {
 		var removed []toolutil.ActionSpec
 		for _, spec := range group.Actions {
-			if !tierServes(tier, spec) {
+			if !tierServes(tier, build, spec) {
 				removed = append(removed, spec)
 			}
 		}
@@ -230,12 +240,14 @@ func tierRemovedSpecGroups(groups []ActionSpecGroup, tier edition.Tier) []Action
 }
 
 // pruneSpecFieldsByTier returns spec with input- and output-schema properties
-// that require a higher tier than the instance tier removed. Field tiers come
-// from the input/output type's `tier:"premium|ultimate"` struct tags via
-// [toolutil.FieldTiers]. The cached shared schemas are never mutated: a clone is
-// produced only when at least one field must be dropped, so a Free instance
-// never advertises Premium/Ultimate-only parameters or result fields.
-func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier) toolutil.ActionSpec {
+// that require a higher tier than the instance tier, or an Enterprise Edition
+// build the instance is not known to run, removed. What a field needs comes
+// from the input/output type's `tier:"premium|ultimate"` and `build:"ee"`
+// struct tags via [toolutil.FieldsAbove]. The cached shared schemas are never
+// mutated: a clone is produced only when at least one field must be dropped, so
+// a Free instance never advertises Premium/Ultimate-only parameters or result
+// fields, nor a Community Edition one the parameters its build does not have.
+func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier, build edition.Build) toolutil.ActionSpec {
 	// Input pruning stays strict (lenientExtra=false): a lower-tier client must
 	// not send Premium/Ultimate parameters. Output pruning is lenient
 	// (lenientExtra=true): the model-facing output schema omits the higher-tier
@@ -251,11 +263,11 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier) toolutil
 	// a dispatcher refuses a call sending one of those params with the tier
 	// it needs instead of decoding it into the input type, where the field
 	// still exists, and sending it (issue 1239).
-	spec.Route.TierPruned = toolutil.TierPrunedFields(spec.Route.InputType, tier)
-	spec.Route.InputSchema = pruneSchemaFieldsByTier(spec.Route.InputSchema, spec.Route.InputType, tier, spec.Route.TierPruned, false)
-	above := maps.Clone(toolutil.FieldTiers(spec.Route.OutputType))
-	maps.DeleteFunc(above, func(_, needs string) bool { return edition.TierFromEdition(needs) <= tier })
-	spec.Route.OutputSchema = pruneSchemaFieldsByTier(spec.Route.OutputSchema, spec.Route.OutputType, tier, above, true)
+	level := schemaLevel(tier, build)
+	spec.Route.TierPruned = toolutil.TierPrunedFields(spec.Route.InputType, tier, build)
+	spec.Route.InputSchema = pruneSchemaFieldsByTier(spec.Route.InputSchema, spec.Route.InputType, level, spec.Route.TierPruned, false)
+	above := toolutil.FieldsAbove(spec.Route.OutputType, tier, build)
+	spec.Route.OutputSchema = pruneSchemaFieldsByTier(spec.Route.OutputSchema, spec.Route.OutputType, level, above, true)
 	// Tier pruning may have removed properties that carried an input-schema
 	// override (e.g. an ultimate-only parameter on a Free instance). Drop those
 	// now-dangling overrides so catalog assembly does not reject them; the
@@ -264,15 +276,27 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier) toolutil
 	return spec
 }
 
+// schemaLevel names what a schema is pruned by: the tier, and at Free whether
+// the instance is an Enterprise Edition build. A Community Edition build and
+// one nobody read lose the same fields, so they share one name and the schemas
+// derived and compiled under it. Two catalogs whose schemas differ never share
+// one.
+func schemaLevel(tier edition.Tier, build edition.Build) string {
+	if tier == edition.Free && build == edition.BuildEnterprise {
+		return tier.String() + "+" + build.String()
+	}
+	return tier.String()
+}
+
 // pruneSchemaFieldsByTier removes from schema, the schema of rt, the properties
-// above names, whose `tier:` struct tag exceeds the instance tier, each by its
+// above names, which the instance's tier or build does not serve, each by its
 // path as [toolutil.TierPrunedFields] spells it. The schema is returned
 // unchanged when nothing must be dropped, avoiding an allocation and
 // preserving the cached shared map; otherwise the pruned form is derived from
 // it, once per process for a shared schema (see [toolutil.DeriveSchema]), with
-// the tier, the leniency and the type in the transform name since all three
-// decide the result.
-func pruneSchemaFieldsByTier(schema map[string]any, rt reflect.Type, tier edition.Tier, above map[string]string, lenientExtra bool) map[string]any {
+// the level ([schemaLevel]), the leniency and the type in the transform name
+// since all three decide the result.
+func pruneSchemaFieldsByTier(schema map[string]any, rt reflect.Type, level string, above map[string]string, lenientExtra bool) map[string]any {
 	if schema == nil || len(above) == 0 {
 		return schema
 	}
@@ -280,7 +304,7 @@ func pruneSchemaFieldsByTier(schema map[string]any, rt reflect.Type, tier editio
 	for path := range above {
 		drop[path] = true
 	}
-	transform := "prune|tier=" + tier.String() + "|lenient=" + strconv.FormatBool(lenientExtra) + "|type=" + toolutil.TypeIdentity(rt)
+	transform := "prune|tier=" + level + "|lenient=" + strconv.FormatBool(lenientExtra) + "|type=" + toolutil.TypeIdentity(rt)
 	derived := toolutil.DeriveSchema(schema, transform, func() any {
 		return pruneSchemaProperties(schema, drop, lenientExtra)
 	})

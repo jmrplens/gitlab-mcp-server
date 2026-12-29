@@ -54,13 +54,12 @@ type ToolActions struct {
 	withheld     *actioncatalog.Withheld
 	// singleRoutes are the routes of the individual surface's tools, by tool
 	// name, which a call's params are held to the served schema of before the
-	// SDK validates them (issue 1239); tier and tierPinned are the tier the
-	// server was built for and whether an operator pinned it, which
-	// [ToolActions.ServedAt] records, tierKnown false until it does.
+	// SDK validates them (issue 1239); served is what the server was built
+	// for, the tier, whether an operator pinned it and the build, which
+	// [ToolActions.ServedAt] records, servedKnown false until it does.
 	singleRoutes map[string]toolutil.ActionRoute
-	tier         edition.Tier
-	tierPinned   bool
-	tierKnown    bool
+	served       edition.Served
+	servedKnown  bool
 }
 
 // toolGroup is one meta tool: the routes its action argument names, and the

@@ -41,8 +41,9 @@ type HTTPEnvOverlay struct {
 	CapabilitySurface *string
 	MetaParamSchema   *string
 
-	Tier         *edition.Tier
-	TierExplicit bool
+	Tier          *edition.Tier
+	TierExplicit  bool
+	TierSpelledCE bool
 
 	ReadOnly          *bool
 	SafeMode          *bool
@@ -171,7 +172,7 @@ func loadOverlaySurface(o *HTTPEnvOverlay) error {
 		if err != nil {
 			return err
 		}
-		o.Tier, o.TierExplicit = &tier, explicit
+		o.Tier, o.TierExplicit, o.TierSpelledCE = &tier, explicit, TierSpelledCE(Getenv("TIER"))
 	}
 	if envPresent("EXCLUDE_TOOLS") {
 		value := Getenv("EXCLUDE_TOOLS")

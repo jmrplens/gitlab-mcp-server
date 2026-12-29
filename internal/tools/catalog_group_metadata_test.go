@@ -92,7 +92,7 @@ func catalogBuildsAtEveryTier(t *testing.T) []catalogBuild {
 	builds := make([]catalogBuild, 0, len(instances)*3)
 	for _, instance := range instances {
 		for _, tier := range []edition.Tier{edition.Free, edition.Premium, edition.Ultimate} {
-			catalog := mustBuildActionCatalog(t, instance.client, ActionCatalogOptions{Tier: tier})
+			catalog := mustBuildActionCatalog(t, instance.client, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise})
 			builds = append(builds, catalogBuild{name: instance.name + "_" + tier.String(), groups: catalog.Groups()})
 		}
 	}

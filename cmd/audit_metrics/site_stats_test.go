@@ -245,14 +245,14 @@ func TestGenerateSiteStats_RealSurfaces_MeasuresEveryFieldFromItsOwnSource(t *te
 	client := newAuditMetricsClient(t)
 	gitLabCom := newGitLabComClient(t)
 	groups := func(tier edition.Tier) int {
-		catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+		catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 		if err != nil {
 			t.Fatalf("BuildActionCatalog(%v): %v", tier, err)
 		}
 		return catalog.CountGroups()
 	}
 	routes := func(c *gitlabclient.Client, tier edition.Tier) int {
-		catalog, err := tools.BuildActionCatalog(c, tools.ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+		catalog, err := tools.BuildActionCatalog(c, tools.ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 		if err != nil {
 			t.Fatalf("BuildActionCatalog(%v): %v", tier, err)
 		}

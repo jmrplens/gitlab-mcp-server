@@ -59,7 +59,7 @@ func buildServedCatalog(t *testing.T, served exampleCatalog) *actioncatalog.Cata
 			t.Fatalf("NewClientWithToken(gitlab.com) error = %v", err)
 		}
 	}
-	catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: served.tier, IncludeMCP: true})
+	catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: served.tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog(%s) error = %v", served.name, err)
 	}

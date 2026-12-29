@@ -46,5 +46,5 @@ func TestTierReask_AProvisionalStart_AsksAgainWithoutTellingTheClientToRestart(t
 
 	// The re-ask loop announces that it will ask the tier again, which is the
 	// wiring issue 1822 adds to the real binary.
-	s.waitForStderr(t, "the stdio provisional licensing tier will be asked again until a probe resolves it", 20*time.Second)
+	s.waitForStderr(t, "the licensing tier and the build of the instance will be asked again until both are read", 20*time.Second)
 }

@@ -347,7 +347,7 @@ var buildCatalog = tools.BuildActionCatalog
 func buildReport(ctx context.Context, res *docResolver) (*report, error) {
 	// Mechanical current-state: diff the CE and EE catalogs to learn each
 	// action's current binary gate.
-	ceCatalog, err := buildCatalog(nil, tools.ActionCatalogOptions{Enterprise: false, IncludeMCP: true})
+	ceCatalog, err := buildCatalog(nil, tools.ActionCatalogOptions{Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		return nil, fmt.Errorf("build CE catalog: %w", err)
 	}

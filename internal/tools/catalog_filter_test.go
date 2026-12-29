@@ -208,7 +208,7 @@ func TestFilterActionCatalog_OAuthCredential_WithholdsWhatNoWayRunsByItsKind(t *
 		"access.token_group_rotate_self", "access.token_personal_revoke_self", "access.token_personal_rotate_self",
 		"access.token_project_rotate_self", "model_registry.download",
 	}
-	filtered, withheld := mustFilterCatalog(t, freeCatalogWithMCP(t), &config.ServerConfig{Tier: edition.Free, OAuthCredential: true})
+	filtered, withheld := mustFilterCatalog(t, freeCatalogWithMCP(t), &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, OAuthCredential: true})
 	for _, id := range refused {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
@@ -224,12 +224,12 @@ func TestFilterActionCatalog_OAuthCredential_WithholdsWhatNoWayRunsByItsKind(t *
 		t.Error("an OAuth session lost access.token_personal_get, whose call by id GitLab serves it")
 	}
 
-	unknown, unknownWithheld := mustFilterCatalog(t, freeCatalogWithMCP(t), &config.ServerConfig{Tier: edition.Free})
+	unknown, unknownWithheld := mustFilterCatalog(t, freeCatalogWithMCP(t), &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise})
 	if _, served := unknown.Action("access.token_personal_rotate_self"); !served || len(unknownWithheld.ByCredentialKind) != 0 {
 		t.Errorf("a credential of unknown kind was narrowed: served %t, withheld %v", served, unknownWithheld.ByCredentialKind)
 	}
 
-	_, readOnly := mustFilterCatalog(t, freeCatalogWithMCP(t), &config.ServerConfig{Tier: edition.Free, OAuthCredential: true, ReadOnly: true})
+	_, readOnly := mustFilterCatalog(t, freeCatalogWithMCP(t), &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, OAuthCredential: true, ReadOnly: true})
 	if slices.Contains(scopeWithheldIDs(readOnly.ByCredentialKind), "access.token_personal_rotate_self") || !slices.Contains(readOnly.ByOperator, "access.token_personal_rotate_self") {
 		t.Errorf("a read-only deployment filed a self rotation under the credential's kind %v rather than the operator", readOnly.ByCredentialKind)
 	}
@@ -376,7 +376,7 @@ func TestFilterActionCatalog_ReadAPIUnderSafeMode_PreviewsTheWritesReadAPIReache
 	}{{name: "self-managed"}, {name: "GitLab.com", dotcom: true}} {
 		t.Run(instance.name, func(t *testing.T) {
 			t.Parallel()
-			base, err := SharedBaseCatalog(instance.dotcom, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+			base, err := SharedBaseCatalog(instance.dotcom, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 			if err != nil {
 				t.Fatalf("SharedBaseCatalog() error = %v", err)
 			}
@@ -414,7 +414,7 @@ func assertPreviewedWrite(t *testing.T, catalog *actioncatalog.Catalog, id actio
 // the read_api narrowing tests filter.
 func freeCatalogWithMCP(t *testing.T) *actioncatalog.Catalog {
 	t.Helper()
-	catalog, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	catalog, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}
@@ -432,7 +432,7 @@ func freeCatalogWithMCP(t *testing.T) *actioncatalog.Catalog {
 // token.
 func TestFilterActionCatalog_AdminMode_NamesEveryScopeTheTokenLacks(t *testing.T) {
 	t.Parallel()
-	catalog, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	catalog, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}
@@ -772,7 +772,7 @@ func tierRemovedKeys(t *testing.T, dotcom bool, tier edition.Tier, skip func(act
 	if err != nil {
 		t.Fatalf("SharedBaseCatalog(Ultimate) error = %v", err)
 	}
-	tiered, err := SharedBaseCatalog(dotcom, ActionCatalogOptions{Tier: tier})
+	tiered, err := SharedBaseCatalog(dotcom, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise})
 	if err != nil {
 		t.Fatalf("SharedBaseCatalog(%s) error = %v", tier, err)
 	}
@@ -820,7 +820,7 @@ func TestTierWithheld_IsEveryNameOfWhatTheTierRemoved(t *testing.T) {
 		for _, tier := range []edition.Tier{edition.Free, edition.Premium} {
 			t.Run(instance.name+" at "+tier.String(), func(t *testing.T) {
 				t.Parallel()
-				got, err := TierWithheld(instance.dotcom, &config.ServerConfig{Tier: tier})
+				got, err := TierWithheld(instance.dotcom, &config.ServerConfig{Tier: tier, Build: edition.BuildEnterprise})
 				if err != nil {
 					t.Fatalf("TierWithheld() error = %v", err)
 				}
@@ -857,7 +857,7 @@ func TestTierWithheld_SelfManaged_NamesNoGitLabDotComOnlyAction(t *testing.T) {
 	for _, tier := range []edition.Tier{edition.Free, edition.Premium} {
 		t.Run(tier.String(), func(t *testing.T) {
 			t.Parallel()
-			got, err := TierWithheld(false, &config.ServerConfig{Tier: tier})
+			got, err := TierWithheld(false, &config.ServerConfig{Tier: tier, Build: edition.BuildEnterprise})
 			if err != nil {
 				t.Fatalf("TierWithheld() error = %v", err)
 			}
@@ -917,7 +917,7 @@ func TestTierWithheld_NamesNoActionTheOperatorExcluded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SharedBaseCatalog(Ultimate) error = %v", err)
 	}
-	free, err := SharedBaseCatalog(false, ActionCatalogOptions{Tier: edition.Free})
+	free, err := SharedBaseCatalog(false, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise})
 	if err != nil {
 		t.Fatalf("SharedBaseCatalog(Free) error = %v", err)
 	}
@@ -944,7 +944,7 @@ func TestTierWithheld_NamesNoActionTheOperatorExcluded(t *testing.T) {
 	excluded := func(action actioncatalog.Action) bool {
 		return action.ToolName == group || action.IndividualTool.Name == tool || string(action.ID) == id
 	}
-	got, err := TierWithheld(false, &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{group, tool, id}})
+	got, err := TierWithheld(false, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{group, tool, id}})
 	if err != nil {
 		t.Fatalf("TierWithheld() error = %v", err)
 	}
@@ -965,12 +965,12 @@ func TestTierWithheld_NamesNoActionTheOperatorExcluded(t *testing.T) {
 // tier removed is returned, and nothing is recorded.
 func TestTierWithheld_TheRemovedActionsCannotBeRead_ReturnsTheError(t *testing.T) {
 	original := sharedTierRemoved
-	sharedTierRemoved = func(bool, edition.Tier) (*actioncatalog.Catalog, error) {
+	sharedTierRemoved = func(bool, edition.Tier, edition.Build) (*actioncatalog.Catalog, error) {
 		return nil, errors.New("catalog refused")
 	}
 	t.Cleanup(func() { sharedTierRemoved = original })
 
-	got, err := TierWithheld(false, &config.ServerConfig{Tier: edition.Free})
+	got, err := TierWithheld(false, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise})
 	if err == nil || !strings.Contains(err.Error(), "catalog refused") || got != nil {
 		t.Errorf("TierWithheld() = %v, %v; want nothing and the error", got, err)
 	}
@@ -983,7 +983,7 @@ func TestTierWithheld_TheRemovedActionsCannotBeRead_ReturnsTheError(t *testing.T
 func TestTierWithheld_AtUltimate_ReadsNothing(t *testing.T) {
 	original := sharedTierRemoved
 	reads := 0
-	sharedTierRemoved = func(bool, edition.Tier) (*actioncatalog.Catalog, error) {
+	sharedTierRemoved = func(bool, edition.Tier, edition.Build) (*actioncatalog.Catalog, error) {
 		reads++
 		return actioncatalog.NewCatalog(), nil
 	}
@@ -1042,37 +1042,37 @@ func TestTierWithheld_SaysWhatElseWouldWithholdIt(t *testing.T) {
 	}{
 		{
 			name: "a write on a read-only deployment",
-			cfg:  &config.ServerConfig{Tier: edition.Free, ReadOnly: true},
+			cfg:  &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ReadOnly: true},
 			id:   "merge_train.add",
 			want: actioncatalog.TierWithheld{ID: "merge_train.add", Edition: "premium", ReadOnlyMode: true},
 		},
 		{
 			name: "a read on a read-only deployment",
-			cfg:  &config.ServerConfig{Tier: edition.Free, ReadOnly: true},
+			cfg:  &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ReadOnly: true},
 			id:   "merge_train.list_project",
 			want: actioncatalog.TierWithheld{ID: "merge_train.list_project", Edition: "premium"},
 		},
 		{
 			name: "a write on a credential carrying read_api and not api",
-			cfg:  &config.ServerConfig{Tier: edition.Free, TokenScopes: []string{"read_api"}, ReadAPIOnly: true},
+			cfg:  &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, TokenScopes: []string{"read_api"}, ReadAPIOnly: true},
 			id:   "merge_train.add",
 			want: actioncatalog.TierWithheld{ID: "merge_train.add", Edition: "premium", ByGitLab: []string{"api"}},
 		},
 		{
 			name: "a read on a credential carrying read_api and not api",
-			cfg:  &config.ServerConfig{Tier: edition.Free, TokenScopes: []string{"read_api"}, ReadAPIOnly: true},
+			cfg:  &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, TokenScopes: []string{"read_api"}, ReadAPIOnly: true},
 			id:   "merge_train.list_project",
 			want: actioncatalog.TierWithheld{ID: "merge_train.list_project", Edition: "premium"},
 		},
 		{
 			name: "an action of a group served only with admin_mode",
-			cfg:  &config.ServerConfig{Tier: edition.Free, TokenScopes: []string{"api"}},
+			cfg:  &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, TokenScopes: []string{"api"}},
 			id:   "enterprise_user.list",
 			want: actioncatalog.TierWithheld{ID: "enterprise_user.list", Edition: "premium", ByServer: []string{"admin_mode"}},
 		},
 		{
 			name: "a write on a read-only deployment and a narrowed credential",
-			cfg:  &config.ServerConfig{Tier: edition.Free, ReadOnly: true, TokenScopes: []string{"read_api"}, ReadAPIOnly: true},
+			cfg:  &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ReadOnly: true, TokenScopes: []string{"read_api"}, ReadAPIOnly: true},
 			id:   "merge_train.add",
 			want: actioncatalog.TierWithheld{ID: "merge_train.add", Edition: "premium", ReadOnlyMode: true},
 		},
@@ -1099,7 +1099,7 @@ func TestTierRemovedCatalog_AGroupThatCannotBeBuilt_NamesIt(t *testing.T) {
 			return actioncatalog.Group{}, errors.New("spec refused")
 		}
 		t.Cleanup(func() { tierRemovedGroup = original })
-		catalog, err := tierRemovedCatalog(UnboundClient(false), edition.Free)
+		catalog, err := tierRemovedCatalog(UnboundClient(false), edition.Free, edition.BuildEnterprise)
 		if catalog != nil || err == nil || !strings.Contains(err.Error(), "build tier-removed group") || !strings.Contains(err.Error(), "spec refused") {
 			t.Errorf("tierRemovedCatalog() = %v, %v; want no catalog and the build failure", catalog, err)
 		}
@@ -1107,7 +1107,7 @@ func TestTierRemovedCatalog_AGroupThatCannotBeBuilt_NamesIt(t *testing.T) {
 	t.Run("a group the catalog refuses", func(t *testing.T) {
 		restore := failAddFilteredGroup(t)
 		t.Cleanup(restore)
-		catalog, err := tierRemovedCatalog(UnboundClient(false), edition.Free)
+		catalog, err := tierRemovedCatalog(UnboundClient(false), edition.Free, edition.BuildEnterprise)
 		if catalog != nil || err == nil || !strings.Contains(err.Error(), "add tier-removed group") || !strings.Contains(err.Error(), "group refused") {
 			t.Errorf("tierRemovedCatalog() = %v, %v; want no catalog and the refusal", catalog, err)
 		}

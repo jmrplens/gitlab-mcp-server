@@ -181,7 +181,7 @@ func newMCPSession(t *testing.T, handler http.Handler, enterprise ...bool) *mcp.
 		}
 
 		server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: testSchemaCache})
-		RegisterAll(server, client, edition.TierForEnterprise(ent))
+		RegisterAll(server, client, edition.TierForEnterprise(ent), edition.BuildEnterprise)
 		toolutil.LockdownInputSchemas(server)
 
 		st, ct := mcp.NewInMemoryTransports()
@@ -226,7 +226,7 @@ func newMCPSession(t *testing.T, handler http.Handler, enterprise ...bool) *mcp.
 // cmd/internal/mcpsurface both make, so what these tests drive is what a
 // client receives.
 func registerMetaSurface(server *mcp.Server, client *gitlabclient.Client, tier edition.Tier) error {
-	catalog, err := BuildActionCatalog(client, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+	catalog, err := BuildActionCatalog(client, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		return fmt.Errorf("build meta action catalog: %w", err)
 	}
@@ -540,7 +540,7 @@ func TestRegisterAll_OrbitToolsRequireGitLabDotComEnterprise(t *testing.T) {
 				t.Fatalf("NewClientWithToken() error: %v", err)
 			}
 			server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: testSchemaCache})
-			RegisterAll(server, client, edition.TierForEnterprise(tt.enterprise))
+			RegisterAll(server, client, edition.TierForEnterprise(tt.enterprise), edition.BuildEnterprise)
 			names := toolNamesFromServer(t, server)
 			if gotOrbit := slices.Contains(names, "gitlab_orbit_status"); gotOrbit != tt.wantOrbit {
 				t.Fatalf("RegisterAll() Orbit registration = %t, want %t", gotOrbit, tt.wantOrbit)
@@ -6490,7 +6490,7 @@ func BenchmarkRegisterAll_Ultimate(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		server := mcp.NewServer(&mcp.Implementation{Name: "bench", Version: "0"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: testSchemaCache})
-		RegisterAll(server, client, edition.Ultimate)
+		RegisterAll(server, client, edition.Ultimate, edition.BuildEnterprise)
 	}
 }
 
@@ -6502,11 +6502,11 @@ func BenchmarkRegisterAll_Ultimate_Cached(b *testing.B) {
 	cache := mcp.NewSchemaCache()
 	// warm-up: first registration pays the one-time schema compilation
 	warm := mcp.NewServer(&mcp.Implementation{Name: "bench", Version: "0"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: cache})
-	RegisterAll(warm, client, edition.Ultimate)
+	RegisterAll(warm, client, edition.Ultimate, edition.BuildEnterprise)
 	b.ResetTimer()
 	for range b.N {
 		server := mcp.NewServer(&mcp.Implementation{Name: "bench", Version: "0"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: cache})
-		RegisterAll(server, client, edition.Ultimate)
+		RegisterAll(server, client, edition.Ultimate, edition.BuildEnterprise)
 	}
 }
 
@@ -6527,7 +6527,7 @@ func TestRegisterAll_PanicsWhenTheCatalogCannotBeBuilt(t *testing.T) {
 			t.Fatalf("RegisterAll() panic = %v, want the forced failure named as the individual catalog's", recovered)
 		}
 	}()
-	RegisterAll(mcp.NewServer(&mcp.Implementation{Name: "failing", Version: "0"}, nil), nil, edition.Free)
+	RegisterAll(mcp.NewServer(&mcp.Implementation{Name: "failing", Version: "0"}, nil), nil, edition.Free, edition.BuildEnterprise)
 }
 
 // TestCatalog_EveryActionsZeroOutput_ValidatesAgainstItsOwnOutputSchema

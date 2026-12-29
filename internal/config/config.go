@@ -227,9 +227,13 @@ type Config struct {
 	Tier edition.Tier
 	// TierExplicit reports whether the tier was set explicitly via GITLAB_MCP_TIER
 	// (stdio) or --tier (HTTP). When true, no instance license check is
-	// performed and Tier is used verbatim. When false, the tier is detected
-	// per instance, falling back to edition.Free.
+	// performed and Tier is used as given, except on an instance GitLab
+	// reports as Community Edition, which is served as Free whatever was named
+	// (ADR-0028). When false, the tier is detected per instance, falling back
+	// to edition.Free.
 	TierExplicit bool
+	// TierSpelledCE records that the tier was named "ce" ([TierSpelledCE]).
+	TierSpelledCE bool
 
 	ReadOnly bool
 	SafeMode bool
@@ -418,9 +422,14 @@ type ServerConfig struct {
 	// owning Config did not set the tier explicitly, the pool detects it per
 	// instance before building the server.
 	Tier edition.Tier
-	// TierExplicit mirrors Config.TierExplicit: when true the tier is used
-	// verbatim and the pool performs no per-instance license detection.
+	// TierExplicit mirrors Config.TierExplicit: when true the operator named
+	// the tier and no license detection is performed.
 	TierExplicit bool
+	// Build is the build of the instance, as it was read from GitLab: no
+	// setting names it, since a tier says nothing about it. At the Free tier
+	// it decides whether what only an Enterprise Edition build has is served,
+	// and a snapshot whose build nobody read withholds it (ADR-0028).
+	Build edition.Build
 	// ReadOnly is the operator's read-only switch and nothing else: every
 	// action the catalog does not classify as a read is withheld, whatever
 	// the credential carries.
@@ -493,6 +502,23 @@ func (c *Config) ServerConfig() *ServerConfig {
 		Stateless:             c.Stateless,
 		Language:              c.Language,
 	}
+}
+
+// Served is what this server is built for, the tier, whether an operator
+// pinned it and the build, which every refusal of something either withholds
+// is worded with.
+func (s *ServerConfig) Served() edition.Served {
+	if s == nil {
+		return edition.Served{}
+	}
+	return edition.Served{Tier: s.Tier, Pinned: s.TierExplicit, Build: s.Build}
+}
+
+// SetServed records the tier and the build a server is built for, as they
+// were resolved for its instance. Whether the tier was pinned is the
+// configuration's and is not changed.
+func (s *ServerConfig) SetServed(served edition.Served) {
+	s.Tier, s.Build = served.Tier, served.Build
 }
 
 // Enterprise reports whether this server's resolved tier is an Enterprise
@@ -575,6 +601,7 @@ func Load() (*Config, error) {
 		CapabilitySurface:  capabilitySurface,
 		Tier:               tier,
 		TierExplicit:       tierExplicit,
+		TierSpelledCE:      TierSpelledCE(Getenv("TIER")),
 		ReadOnly:           bools.readOnly,
 		SafeMode:           bools.safeMode,
 		EmbeddedResources:  bools.embeddedResources,
@@ -656,6 +683,14 @@ func parseTierEnv(value string) (tier edition.Tier, explicit bool, err error) {
 // handling.
 func ParseTierFlag(value string) (tier edition.Tier, explicit bool, err error) {
 	return parseTierEnv(value)
+}
+
+// TierSpelledCE reports whether a tier setting was written "ce", the older
+// spelling of free. It names the tier and never the build, which is read from
+// GitLab, and the server says so once when the instance turns out to be an
+// Enterprise Edition build.
+func TierSpelledCE(value string) bool {
+	return strings.EqualFold(strings.TrimSpace(value), "ce")
 }
 
 // TierFromEnv resolves the tier the way [Load] does, from GITLAB_MCP_TIER, and

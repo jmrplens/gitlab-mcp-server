@@ -179,9 +179,17 @@ func requireCompleteListing(listing, nextCursor string, count int) {
 // means the committed catalog is malformed, which no generator run can fix and
 // every caller would only print.
 func DynamicCatalog(client *gitlabclient.Client, enterprise bool) *actioncatalog.Catalog {
-	catalog, _, err := dynamiccatalog.Build(client, &config.ServerConfig{Tier: edition.TierForEnterprise(enterprise)})
+	catalog, _, err := dynamiccatalog.Build(client, describedConfig(edition.TierForEnterprise(enterprise)))
 	cmdutil.MustDo(err)
 	return catalog
+}
+
+// describedConfig is an unconfigured deployment at tier, on the build a catalog
+// of that tier is described at ([edition.DescribedBuild]): a build left out
+// would mean nobody read it, which withholds what only Enterprise Edition has
+// and words it as unread.
+func describedConfig(tier edition.Tier) *config.ServerConfig {
+	return &config.ServerConfig{Tier: tier, Build: edition.DescribedBuild(tier)}
 }
 
 // DynamicTools returns the visible two-tool dynamic catalog from a real MCP
@@ -263,11 +271,11 @@ type listKey struct {
 func IndividualTools(client *gitlabclient.Client, tier edition.Tier) []*mcp.Tool {
 	return listSurface(listKey{dotcom: client.IsGitLabDotCom(), surface: config.ToolSurfaceIndividual, tier: tier, schemaMode: tools.MetaParamSchema()},
 		func(server *mcp.Server) {
-			catalog, _, err := tools.SharedIndividualCatalog(client, &config.ServerConfig{Tier: tier})
+			catalog, _, err := tools.SharedIndividualCatalog(client, describedConfig(tier))
 			cmdutil.MustDo(err)
 			tools.RegisterIndividualCatalogTools(server, catalog, tools.IndividualCatalogRegisterOptions{
 				IncludeStandaloneUtilities: true,
-				SchemaCacheKey:             tools.IndividualSchemaCacheKey(tier),
+				SchemaCacheKey:             tools.IndividualSchemaCacheKey(tier, edition.DescribedBuild(tier)),
 			})
 			tools.RegisterMetaStandaloneTools(server, client)
 		})
@@ -286,7 +294,7 @@ func IndividualTools(client *gitlabclient.Client, tier edition.Tier) []*mcp.Tool
 func MetaTools(client *gitlabclient.Client, tier edition.Tier) []*mcp.Tool {
 	return listSurface(listKey{dotcom: client.IsGitLabDotCom(), surface: config.ToolSurfaceMeta, tier: tier, schemaMode: tools.MetaParamSchema()},
 		func(server *mcp.Server) {
-			catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, IncludeMCP: true}))
+			catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, Build: edition.DescribedBuild(tier), IncludeMCP: true}))
 			tools.RegisterMetaCatalog(server, catalog)
 			tools.RegisterMetaStandaloneTools(server, client)
 		})

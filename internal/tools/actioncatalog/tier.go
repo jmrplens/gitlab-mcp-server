@@ -22,6 +22,10 @@ package actioncatalog
 type TierWithheld struct {
 	ID      string
 	Edition string
+	// EnterpriseBuildOnly says the build withheld the action and no tier did:
+	// only an Enterprise Edition build has it, and no license is needed for it
+	// there ([toolutil.ActionSpec.EnterpriseBuildOnly]). Edition is empty then.
+	EnterpriseBuildOnly bool
 	// ReadOnlyMode says the deployment's read-only mode withholds the action
 	// too, since it writes. Where it is set the scopes below are empty, as the
 	// filters file such a write under the operator whatever scope the

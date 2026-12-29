@@ -11,12 +11,13 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 )
 
-// MetaActionKeys returns, for every meta tool the catalog of a tier and
+// MetaActionKeys returns, for every meta tool the catalog of a tier, build and
 // instance class can register, each action argument one of its actions
 // answers to, lowercased, mapped to that action's canonical ID: the route
 // name and every historical spelling the dispatcher resolves
 // ([toolutil.NormalizeActionAlias]), for the actions the meta surface starts
-// from and the ones the tier removed before that catalog was built.
+// from and the ones the tier or the build removed before that catalog was
+// built.
 //
 // It is how a meta call naming a withheld action is matched to the record
 // that explains it (issue 1282). Those records are keyed by canonical ID, as
@@ -25,16 +26,16 @@ import (
 // is gone from its tool's enum, which is why the call needs answering at all.
 // The index is read from the catalogs the narrowing started from, so it holds
 // every action a narrowing can have removed, and depends on nothing about
-// the credential or the deployment but the tier and the instance class, the
-// first two components of every shape key.
-func MetaActionKeys(dotcom bool, tier edition.Tier) (map[string]map[string]string, error) {
-	base, err := sharedBaseCatalog(dotcom, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+// the credential or the deployment but the tier, the build and the instance
+// class, the first three components of every shape key.
+func MetaActionKeys(dotcom bool, tier edition.Tier, build edition.Build) (map[string]map[string]string, error) {
+	base, err := sharedBaseCatalog(dotcom, ActionCatalogOptions{Tier: tier, Build: build, IncludeMCP: true})
 	if err != nil {
 		return nil, fmt.Errorf("index the meta action names: %w", err)
 	}
 	catalogs := []*actioncatalog.Catalog{base}
 	if tier < edition.Ultimate {
-		removed, removedErr := sharedTierRemoved(dotcom, tier)
+		removed, removedErr := sharedTierRemoved(dotcom, tier, build)
 		if removedErr != nil {
 			return nil, fmt.Errorf("index the meta action names the tier removed: %w", removedErr)
 		}

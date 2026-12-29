@@ -39,7 +39,7 @@ import (
 // copy is built with, and bound with everything else.
 func Build(client *gitlabclient.Client, cfg *config.ServerConfig) (*actioncatalog.Catalog, gitlabtools.WithheldActions, error) {
 	dotcom := client.IsGitLabDotCom()
-	key := "dynamic|" + gitlabtools.BaseCatalogKey(cfg.Tier, dotcom, true) + "|" + gitlabtools.CatalogFilterKey(cfg)
+	key := "dynamic|" + gitlabtools.BaseCatalogKey(cfg.Tier, cfg.Build, dotcom, true) + "|" + gitlabtools.CatalogFilterKey(cfg)
 	catalog, withheld, err := gitlabtools.ShareCatalog(key, func() (*actioncatalog.Catalog, gitlabtools.WithheldActions, error) {
 		return build(gitlabtools.UnboundClient(dotcom), dotcom, cfg)
 	})
@@ -66,6 +66,7 @@ var (
 func build(client *gitlabclient.Client, dotcom bool, cfg *config.ServerConfig) (*actioncatalog.Catalog, gitlabtools.WithheldActions, error) {
 	catalog, err := sharedBaseCatalog(dotcom, gitlabtools.ActionCatalogOptions{
 		Tier:       cfg.Tier,
+		Build:      cfg.Build,
 		IncludeMCP: true,
 	})
 	if err != nil {

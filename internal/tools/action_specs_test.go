@@ -52,7 +52,7 @@ func TestCollectedActionSpecs_ProjectIntoActionCatalog(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			catalog, catalogErr := BuildActionCatalog(tc.client, ActionCatalogOptions{Enterprise: tc.enterprise})
+			catalog, catalogErr := BuildActionCatalog(tc.client, ActionCatalogOptions{Enterprise: tc.enterprise, Build: edition.BuildEnterprise})
 			if catalogErr != nil {
 				t.Fatalf("BuildActionCatalog() error = %v", catalogErr)
 			}
@@ -61,7 +61,7 @@ func TestCollectedActionSpecs_ProjectIntoActionCatalog(t *testing.T) {
 			// specs to the same effective tier so route parity is comparable.
 			tier := edition.TierForEnterprise(tc.enterprise)
 			collected := forInstanceClass(CollectActionSpecs(tc.client), tc.client.IsGitLabDotCom())
-			for _, specGroup := range filterActionSpecGroupsByTier(collected, tier) {
+			for _, specGroup := range filterActionSpecGroupsByTier(collected, tier, edition.BuildEnterprise) {
 				t.Run(specGroup.ToolName, func(t *testing.T) {
 					catalogGroup, ok := catalog.Group(specGroup.ToolName)
 					if !ok {

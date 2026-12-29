@@ -545,7 +545,7 @@ func dynamicActionCatalog(client *gitlabclient.Client, enterprise bool) *actionc
 // for the figures that need Premium, which the base/enterprise split of the
 // text report has no way to name.
 func dynamicActionCatalogForTier(client *gitlabclient.Client, tier edition.Tier) *actioncatalog.Catalog {
-	catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, IncludeMCP: true}))
+	catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, Build: edition.DescribedBuild(tier), IncludeMCP: true}))
 	return cmdutil.Must(dynamictools.AddStandaloneCatalog(catalog, client, dynamictools.StandaloneOptions{}))
 }
 

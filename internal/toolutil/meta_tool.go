@@ -24,6 +24,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/i18n"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/mcpotel"
@@ -135,9 +136,11 @@ type ActionRoute struct {
 	// TierPruned are the input fields, by their path in JSON names
 	// ("weight", "filters.not.weight", "allowed_to_push[].member_role_id"),
 	// the catalog pruned from InputSchema because their `tier:` tag asks for a
-	// tier above the one the catalog was built at, each with that tier
+	// tier above the one the catalog was built at, each with that tier, or
+	// because their `build:` tag asks for an Enterprise Edition build the
+	// catalog was not built for, each with [NeedsEnterpriseBuild]
 	// ([TierPrunedFields]). The catalog sets it once, when it prunes, so a
-	// dispatcher refuses a call sending one with the tier it needs before
+	// dispatcher refuses a call sending one with what it needs before
 	// anything is sent, rather than decode it into InputType, where the field
 	// still exists, and send it (issue 1239). It is frozen and shared like the
 	// schemas.
@@ -591,6 +594,51 @@ func buildInputSchemaForType(rt reflect.Type) map[string]any {
 // per-instance-tier schema pruning so Free/Premium instances never see fields
 // that require a higher tier, an input's at every depth ([TierPrunedFields]).
 func FieldTiers(rt reflect.Type) map[string]string {
+	return fieldTags(rt, "tier")
+}
+
+// FieldBuilds returns a map from top-level JSON field name to the build of
+// GitLab declared via the `build:"ee"` struct tag on the input/output type rt,
+// read as [FieldTiers] reads its own tag. The tag marks a field only an
+// Enterprise Edition build has and no license is needed for, so it is not one
+// a tier can express: a Community Edition instance and an Enterprise Edition
+// one without a license are both served at Free, and only the second takes it
+// (ADR-0028).
+func FieldBuilds(rt reflect.Type) map[string]string {
+	return fieldTags(rt, "build")
+}
+
+// NeedsEnterpriseBuild is what [TierPrunedFields] and [ActionRoute.TierPruned]
+// hold for a field only an Enterprise Edition build has, beside the tiers they
+// hold for the others, and the one value the `build:` tag takes.
+const NeedsEnterpriseBuild = "ee"
+
+// FieldsAbove returns the top-level JSON fields of rt an instance at tier,
+// running build, does not serve, each with what it needs: the tier its `tier:`
+// tag asks for, or [NeedsEnterpriseBuild] for its `build:` tag. It is empty
+// when the instance serves them all.
+func FieldsAbove(rt reflect.Type, tier edition.Tier, build edition.Build) map[string]string {
+	above := map[string]string{}
+	for name, needs := range FieldTiers(rt) {
+		if edition.TierFromEdition(needs) > tier {
+			above[name] = needs
+		}
+	}
+	if build.Serving(tier, false) == edition.BuildEnterprise {
+		return above
+	}
+	for name, needs := range FieldBuilds(rt) {
+		if needs == NeedsEnterpriseBuild {
+			above[name] = needs
+		}
+	}
+	return above
+}
+
+// fieldTags returns, lowercased, the struct tag called key of every top-level
+// JSON field of rt that carries it, and nil when none does. Anonymous embedded
+// structs are flattened, mirroring the field promotion encoding/json applies.
+func fieldTags(rt reflect.Type, key string) map[string]string {
 	if rt == nil {
 		return nil
 	}
@@ -600,7 +648,7 @@ func FieldTiers(rt reflect.Type) map[string]string {
 	if rt.Kind() != reflect.Struct {
 		return nil
 	}
-	tiers := map[string]string{}
+	tags := map[string]string{}
 	for field := range rt.Fields() {
 		if field.PkgPath != "" && !field.Anonymous {
 			continue
@@ -610,17 +658,17 @@ func FieldTiers(rt reflect.Type) map[string]string {
 			continue
 		}
 		if field.Anonymous && jsonName == "" {
-			maps.Copy(tiers, FieldTiers(field.Type))
+			maps.Copy(tags, fieldTags(field.Type, key))
 			continue
 		}
-		if tier := strings.TrimSpace(field.Tag.Get("tier")); tier != "" {
-			tiers[jsonName] = strings.ToLower(tier)
+		if tag := strings.TrimSpace(field.Tag.Get(key)); tag != "" {
+			tags[jsonName] = strings.ToLower(tag)
 		}
 	}
-	if len(tiers) == 0 {
+	if len(tags) == 0 {
 		return nil
 	}
-	return tiers
+	return tags
 }
 
 func requiredJSONFieldNames(rt reflect.Type) []string {
@@ -2668,8 +2716,8 @@ func metaTierRefusal(ctx context.Context, toolName string, route ActionRoute, in
 	if len(pruned) == 0 {
 		return nil
 	}
-	tier, pinned, known := sessionTierFrom(ctx)
-	return TierPrunedParamsRefusal(metaCallName(toolName, input.Action), route, pruned, tier, pinned, known)
+	served, known := sessionTierFrom(ctx)
+	return TierPrunedParamsRefusal(metaCallName(toolName, input.Action), route, pruned, served, known)
 }
 
 // metaCallName is how a meta-tool action is named in a log record.

@@ -1012,7 +1012,7 @@ func TestNewCallIdentifier_AmbiguousIndividualNamesResolveToTheirOwner(t *testin
 // declared owner, and returns the names it found declared more than once.
 func checkAmbiguousIndividualOwners(t *testing.T, tier edition.Tier) []string {
 	t.Helper()
-	catalog, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+	catalog, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog(%s) error = %v", tier, err)
 	}

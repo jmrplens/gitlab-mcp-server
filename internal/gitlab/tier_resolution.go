@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -45,6 +46,36 @@ type TierResolution struct {
 	// asks them, for the line that reports the result: "plan", "license",
 	// "namespaces" and "membership".
 	Unresolved []string
+	// Build is the build of the instance, [edition.BuildUnknown] when nothing
+	// said which it is. A detected Premium or Ultimate names Enterprise
+	// Edition, since no other build takes the license it was read from.
+	Build edition.Build
+}
+
+// AskAgain reports whether asking the instance again could change what a
+// session is served: a step that could raise the tier was not read, or nothing
+// said which build the instance runs, which decides what is served at Free and
+// whether a pinned Premium or Ultimate can hold.
+func (r TierResolution) AskAgain() bool {
+	return r.Provisional || r.Build == edition.BuildUnknown
+}
+
+// Over returns what a session served as served is served once r has been
+// read, on ADR-0018's asymmetry: a tier too low withholds actions without a
+// word, while one too high is corrected by GitLab's own refusal. A higher tier
+// is taken, provisional or not, and a different one read whole as well, a
+// lower one included; a provisional tier no higher than the one served proves
+// nothing lower. A build that was read is taken, and Community Edition is
+// served as Free whatever the tier was.
+func (r TierResolution) Over(served edition.Served) edition.Served {
+	if r.Tier > served.Tier || (!r.Provisional && r.Tier != served.Tier) {
+		served.Tier = r.Tier
+	}
+	if r.Build != edition.BuildUnknown {
+		served.Build = r.Build
+	}
+	served.Tier = served.Build.TierOn(served.Tier)
+	return served
 }
 
 // membershipContext is the context the membership step runs under: its own
@@ -64,15 +95,16 @@ type tierStep struct {
 	unresolved bool
 }
 
-// merge folds one step's outcome into the resolution: the highest tier
-// answered wins, on ADR-0018's asymmetry, and a step not read is named.
-func (r *TierResolution) merge(name string, step tierStep) {
+// merge returns the resolution with one step's outcome folded in: the highest
+// tier answered wins, on ADR-0018's asymmetry, and a step not read is named.
+func (r TierResolution) merge(name string, step tierStep) TierResolution {
 	if step.answered {
 		r.Tier, r.Answered = max(r.Tier, step.tier), true
 	}
 	if step.unresolved {
 		r.Unresolved = append(r.Unresolved, name)
 	}
+	return r
 }
 
 // ResolveTier asks the tier probe's questions and returns what they
@@ -134,28 +166,59 @@ func (r *TierResolution) merge(name string, step tierStep) {
 // membershipBase ends it when it ends. The pool passes its lifetime and stdio
 // its process context, both of which end at shutdown. A caller with no base of
 // its own passes ctx, which then bounds the step as well.
+//
+// The build is resolved with the tier ([Client.ResolveBuild]), from the
+// answers to the questions above wherever one says it. An instance that says
+// it is Community Edition is Free whatever a step left unread, since that
+// build takes no license, so its answer is never provisional.
 func (c *Client) ResolveTier(ctx, membershipBase context.Context) TierResolution {
+	resolution, licenseAsked := c.resolveTier(ctx, membershipBase)
+	resolution.Build = edition.BuildEnterprise
+	if !resolution.Tier.IsEnterprise() {
+		// What a step just asked is not asked again for the build: an answer
+		// told it already, and the next round asks both again.
+		resolution.Build = c.resolveBuild(ctx, slices.Contains(resolution.Unresolved, tierStepPlan), licenseAsked)
+	}
+	if resolution.Build == edition.BuildCommunity {
+		resolution.Tier, resolution.Provisional, resolution.Unresolved = edition.Free, false, nil
+	}
+	return resolution
+}
+
+// ResolvePinnedTier is [Client.ResolveTier] for a tier the operator named: no
+// license is asked about, and the build alone is read. The tier is the one
+// named, except on an instance that says it is Community Edition, where it is
+// Free ([edition.Build.TierOn]). Like it, it stores no tier and warns about
+// nothing.
+func (c *Client) ResolvePinnedTier(ctx context.Context, pinned edition.Tier) TierResolution {
+	build := c.ResolveBuild(ctx)
+	return TierResolution{Tier: build.TierOn(pinned), Answered: true, Build: build}
+}
+
+// resolveTier asks the questions of [Client.ResolveTier] about the tier, and
+// reports whether the license was one of them.
+func (c *Client) resolveTier(ctx, membershipBase context.Context) (resolution TierResolution, licenseAsked bool) {
 	plan := c.tierFromInstancePlan(ctx)
 	if plan.kind == instancePlanRecognized {
-		return TierResolution{Tier: plan.tier, Answered: true}
+		return TierResolution{Tier: plan.tier, Answered: true}, false
 	}
-	var resolution TierResolution
-	resolution.merge(tierStepPlan, tierStep{unresolved: plan.kind == instancePlanUnread})
-	if plan.kind != instancePlanPerNamespace {
+	resolution = resolution.merge(tierStepPlan, tierStep{unresolved: plan.kind == instancePlanUnread})
+	licenseAsked = plan.kind != instancePlanPerNamespace
+	if licenseAsked {
 		license := c.tierFromLicense(ctx)
 		if license.answered {
-			return TierResolution{Tier: license.tier, Answered: true}
+			return TierResolution{Tier: license.tier, Answered: true}, true
 		}
-		resolution.merge(tierStepLicense, license)
+		resolution = resolution.merge(tierStepLicense, license)
 	}
-	resolution.merge(tierStepNamespaces, c.tierFromNamespaces(ctx))
+	resolution = resolution.merge(tierStepNamespaces, c.tierFromNamespaces(ctx))
 	if resolution.Tier < edition.Ultimate && c.membershipStepApplies(ctx, plan) {
 		memberCtx, cancel := membershipContext(membershipBase)
-		resolution.merge(tierStepMembership, c.tierFromMembership(memberCtx))
+		resolution = resolution.merge(tierStepMembership, c.tierFromMembership(memberCtx))
 		cancel()
 	}
 	resolution.Provisional = len(resolution.Unresolved) > 0 && resolution.Tier < edition.Ultimate
-	return resolution
+	return resolution, licenseAsked
 }
 
 // DetectTier is [Client.ResolveTier] and what a build does with its answer:
@@ -186,8 +249,56 @@ func (c *Client) DetectTier(ctx, membershipBase context.Context) TierResolution 
 	case !resolution.Answered:
 		c.warnUnresolvedTier(ctx)
 	}
+	if resolution.Build == edition.BuildUnknown {
+		warnUnreadBuild(ctx)
+	}
 	c.SetTier(resolution.Tier)
 	return resolution
+}
+
+// DetectPinnedTier is [Client.ResolvePinnedTier] and what a build does with
+// its answer: it stores the tier served on the client as the operator's
+// ([Client.PinTier]), and says in the log what the build makes of the name the
+// operator gave.
+//
+// A Premium or Ultimate pinned on a Community Edition instance is served as
+// Free and warned about, since serving the name would offer what that GitLab
+// answers with 404. On an instance that did not say which build it is, the pin
+// is served as given and corrected once it does. A tier named "ce"
+// (spelledCE) is free by its older spelling and names no build, which is said
+// once where the instance is Enterprise Edition and is served what that build
+// has.
+func (c *Client) DetectPinnedTier(ctx context.Context, pinned edition.Tier, spelledCE bool) TierResolution {
+	resolution := c.ResolvePinnedTier(ctx, pinned)
+	switch {
+	case resolution.Build == edition.BuildCommunity && pinned.IsEnterprise():
+		WarnPinOnCommunityEdition(ctx, pinned)
+	case resolution.Build == edition.BuildEnterprise && spelledCE:
+		slog.InfoContext(ctx, "the tier was set as \"ce\", the older spelling of free: it names the licensing tier and not the build, "+
+			"and this instance runs GitLab Enterprise Edition, so what that build has without a license is served")
+	case resolution.Build == edition.BuildUnknown && pinned.IsEnterprise():
+		slog.WarnContext(ctx, "could not read whether this GitLab is Community or Enterprise Edition: "+
+			"the pinned tier is served as given until the instance says, and as Free if it is Community Edition", "tier", pinned.String())
+	case resolution.Build == edition.BuildUnknown:
+		warnUnreadBuild(ctx)
+	}
+	c.PinTier(resolution.Tier)
+	return resolution
+}
+
+// WarnPinOnCommunityEdition says that the tier the operator pinned is one the
+// instance cannot have, and what is served instead.
+func WarnPinOnCommunityEdition(ctx context.Context, pinned edition.Tier) {
+	slog.WarnContext(ctx, "the pinned licensing tier is one this instance cannot have: it is GitLab Community Edition, which takes no license, "+
+		"so it is served as Free; unset GITLAB_MCP_TIER (or --tier in HTTP mode), or set it to free",
+		"pinned", pinned.String(), "tier", edition.Free.String())
+}
+
+// warnUnreadBuild says what a session served at Free goes without while the
+// instance has not said which build it is.
+func warnUnreadBuild(ctx context.Context) {
+	slog.WarnContext(ctx, "could not read whether this GitLab is Community or Enterprise Edition: the actions and params only an "+
+		"Enterprise Edition build has are withheld until the instance says; a token that may read its version settles it")
 }
 
 // tierReadUnresolved reports whether err leaves a step of the tier probe

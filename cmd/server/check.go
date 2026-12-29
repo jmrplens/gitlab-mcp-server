@@ -96,6 +96,11 @@ type checkReport struct {
 	// whether GITLAB_MCP_TIER named it rather than the instance being asked.
 	tier       edition.Tier
 	tierPinned bool
+	// pinned is the tier GITLAB_MCP_TIER named, which a Community Edition
+	// instance is not served.
+	pinned edition.Tier
+	// build is the build of the instance, unknown when nothing said it.
+	build edition.Build
 	// surface is the tool surface the configuration serves.
 	surface string
 	// tools is how many tools a client's tools/list is answered with.
@@ -108,14 +113,30 @@ func (r *checkReport) write(out io.Writer) {
 	tierSource := "detected from the instance"
 	if r.tierPinned {
 		tierSource = "pinned by GITLAB_MCP_TIER"
+		if r.tier != r.pinned {
+			tierSource = fmt.Sprintf("since GitLab Community Edition takes no license; GITLAB_MCP_TIER named %s", r.pinned)
+		}
 	}
 	fmt.Fprintf(out, "gitlab-mcp-server %s: the stdio configuration reaches GitLab and serves tools\n\n", version)
 	fmt.Fprintf(out, "  instance  %s\n", r.instance)
 	fmt.Fprintf(out, "  version   %s\n", orUnreadable(r.version, "not readable with this token"))
+	fmt.Fprintf(out, "  build     %s\n", checkBuildLine(r.build))
 	fmt.Fprintf(out, "  user      %s\n", orUnreadable(r.user, "not readable with this token"))
 	fmt.Fprintf(out, "  tier      %s, %s\n", r.tier, tierSource)
 	fmt.Fprintf(out, "  surface   %s\n", r.surface)
 	fmt.Fprintf(out, "  tools     %d\n", r.tools)
+}
+
+// checkBuildLine words the build of the instance for the report.
+func checkBuildLine(build edition.Build) string {
+	switch build {
+	case edition.BuildCommunity:
+		return "Community Edition"
+	case edition.BuildEnterprise:
+		return "Enterprise Edition"
+	default:
+		return "not readable with this token, so what only Enterprise Edition has is withheld at Free"
+	}
 }
 
 // orUnreadable returns value, or fallback when value is empty.
@@ -254,6 +275,8 @@ func runCheck(ctx context.Context) (*checkReport, error) {
 		version:    client.Version(),
 		tier:       serverCfg.Tier,
 		tierPinned: cfg.TierExplicit,
+		pinned:     cfg.Tier,
+		build:      serverCfg.Build,
 		surface:    config.EffectiveToolSurface(serverCfg.ToolSurface),
 		tools:      tools,
 	}

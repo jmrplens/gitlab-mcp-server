@@ -3221,7 +3221,9 @@ func resolveTierOf(t *testing.T, pool *ServerPool, key string) {
 	}
 	entry.provisional = &provisionalTier{wait: time.Minute}
 	pool.mu.Unlock()
-	pool.replaceTier(t.Context(), key, entry, gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true})
+	pool.replaceTier(t.Context(), key, entry,
+		gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true, Build: edition.BuildEnterprise},
+		edition.Served{Tier: edition.Ultimate, Build: edition.BuildEnterprise})
 }
 
 // TestOnEvict_EachRemovalPathNamesItsOwnCause pins the vocabulary the callback
@@ -6367,12 +6369,12 @@ func TestEntryLogArgs_TolerateAPartiallyBuiltEntry(t *testing.T) {
 		{
 			name:  "no entry at all",
 			entry: nil,
-			want:  []any{"pool_size", 1, "gitlab_url", "", "enterprise", false, telemetry.LogFieldCredentialHash, ""},
+			want:  []any{"pool_size", 1, "gitlab_url", "", "enterprise", false, "gitlab_build", "unknown", telemetry.LogFieldCredentialHash, ""},
 		},
 		{
 			name:  "an entry with no configuration yet",
 			entry: &Entry{credentialHash: handle},
-			want:  []any{"pool_size", 1, "gitlab_url", "", "enterprise", false, telemetry.LogFieldCredentialHash, handle},
+			want:  []any{"pool_size", 1, "gitlab_url", "", "enterprise", false, "gitlab_build", "unknown", telemetry.LogFieldCredentialHash, handle},
 		},
 		{
 			name: "a fully built entry",
@@ -6380,21 +6382,21 @@ func TestEntryLogArgs_TolerateAPartiallyBuiltEntry(t *testing.T) {
 				serverConfig:   &config.ServerConfig{GitLabURL: "https://gitlab.example.com", Tier: edition.Free},
 				credentialHash: handle,
 			},
-			want: []any{"pool_size", 1, "gitlab_url", "https://gitlab.example.com", "enterprise", false, telemetry.LogFieldCredentialHash, handle},
+			want: []any{"pool_size", 1, "gitlab_url", "https://gitlab.example.com", "enterprise", false, "gitlab_build", "unknown", telemetry.LogFieldCredentialHash, handle},
 		},
 		{
 			name: "an entry on a licensed instance",
 			entry: &Entry{
-				serverConfig:   &config.ServerConfig{GitLabURL: "https://gitlab.example.com", Tier: edition.Premium},
+				serverConfig:   &config.ServerConfig{GitLabURL: "https://gitlab.example.com", Tier: edition.Premium, Build: edition.BuildEnterprise},
 				credentialHash: handle,
 			},
-			want: []any{"pool_size", 1, "gitlab_url", "https://gitlab.example.com", "enterprise", true, telemetry.LogFieldCredentialHash, handle},
+			want: []any{"pool_size", 1, "gitlab_url", "https://gitlab.example.com", "enterprise", true, "gitlab_build", "ee", telemetry.LogFieldCredentialHash, handle},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			backing := make([]any, 8)
+			backing := make([]any, 10)
 			own := backing[:2]
 			own[0], own[1] = "pool_size", 1
 			got := entryLogArgs(tt.entry, own...)
@@ -6951,8 +6953,10 @@ func TestGetOrCreate_FineGrainedTokenThatMayReadItsGrant_IsServedWhatItReaches(t
 	if authority.Lists("issue.create") {
 		t.Error("issue.create is listed for a grant of Project: Read alone")
 	}
-	if g.self.Load() != 1 || g.grants.Load() != 1 || g.versions.Load() != 1 {
-		t.Errorf("requests: self %d, grant %d, version %d; want one each", g.self.Load(), g.grants.Load(), g.versions.Load())
+	// The second entry above read the version too, for the build of its
+	// instance, which every entry is built with.
+	if g.self.Load() != 1 || g.grants.Load() != 1 || g.versions.Load() != 2 {
+		t.Errorf("requests: self %d, grant %d, version %d; want one each and the second entry's version", g.self.Load(), g.grants.Load(), g.versions.Load())
 	}
 	if facts := entry.tokenFacts(); facts.ID != fineGrainedTokenID || !facts.GrantReadable {
 		t.Errorf("entry token facts = %+v", facts)
@@ -6975,17 +6979,21 @@ func TestGetOrCreate_AFineGrainedEntry_WritesOneStartLineNamingWhatItsGrantDecid
 	cases := []struct {
 		name, version string
 		// line is the start line as its level, its message and its pairs,
-		// every pair it carries and in order up to the three that name the
+		// every pair it carries and in order up to the four that name the
 		// entry, which leaves no room for the token's id.
 		line []string
+		// build is the build the version names, by the -ee it ends with.
+		build string
 	}{
 		{
 			name: "the recorded release", version: recordedRelease,
-			line: []string{"INFO", phaseBEntryLog, "phase=B", "reason=", "bucket=" + recorded, "recorded_bucket=" + recorded, "listing_only=false"},
+			line:  []string{"INFO", phaseBEntryLog, "phase=B", "reason=", "bucket=" + recorded, "recorded_bucket=" + recorded, "listing_only=false"},
+			build: "ee",
 		},
 		{
 			name: "the prerelease past the table", version: next,
-			line: []string{"INFO", listingOnlyEntryLog, "phase=B", "reason=", "bucket=" + finegrained.Bucket(next), "recorded_bucket=" + recorded, "listing_only=true"},
+			line:  []string{"INFO", listingOnlyEntryLog, "phase=B", "reason=", "bucket=" + finegrained.Bucket(next), "recorded_bucket=" + recorded, "listing_only=true"},
+			build: "unknown",
 		},
 		{
 			name: "a release outside the record", version: releaseOutsideTheTable,
@@ -6993,6 +7001,7 @@ func TestGetOrCreate_AFineGrainedEntry_WritesOneStartLineNamingWhatItsGrantDecid
 				"INFO", phaseAEntryLog, "phase=A", "reason=" + string(finegrained.FallbackVersionOutside),
 				"bucket=" + finegrained.Bucket(releaseOutsideTheTable), "recorded_bucket=" + recorded,
 			},
+			build: "ee",
 		},
 	}
 	for _, tc := range cases {
@@ -7007,10 +7016,10 @@ func TestGetOrCreate_AFineGrainedEntry_WritesOneStartLineNamingWhatItsGrantDecid
 				t.Fatalf("the build and two revalidations read the version %d times, want three", g.versions.Load())
 			}
 			// Every line about the entry ends naming it, this one before the
-			// entry exists: the instance, whether it is licensed, and the
-			// handle of the credential, never the credential.
+			// entry exists: the instance, whether it is licensed, its build,
+			// and the handle of the credential, never the credential.
 			want := append(slices.Clone(tc.line),
-				"gitlab_url="+g.server.URL, "enterprise=false",
+				"gitlab_url="+g.server.URL, "enterprise=false", "gitlab_build="+tc.build,
 				telemetry.LogFieldCredentialHash+"="+CredentialHash("glpat-fine-grained"))
 			starts, rereads := fineGrainedEntryLines(logs)
 			if len(starts) != 1 || !slices.Equal(starts[0], want) {
@@ -7472,10 +7481,13 @@ func TestRevalidateAll_AClassicEntry_RereadsNothing(t *testing.T) {
 	if _, err := pool.GetOrCreateEntryWithFacts("glpat-classic", g.server.URL, &facts); err != nil {
 		t.Fatalf("GetOrCreateEntryWithFacts() error: %v", err)
 	}
+	if g.versions.Load() != 1 {
+		t.Errorf("a classic entry's build read the version %d times, want once, for the build of its instance", g.versions.Load())
+	}
 	logs := captureLogs(t)
 	pool.revalidateAll(context.Background())
-	if g.grants.Load()+g.versions.Load() != 0 {
-		t.Errorf("a classic entry's build and revalidation read %d grants and %d versions", g.grants.Load(), g.versions.Load())
+	if g.grants.Load() != 0 || g.versions.Load() != 1 {
+		t.Errorf("a classic entry's build and revalidation read %d grants and %d versions, want none and the build's", g.grants.Load(), g.versions.Load())
 	}
 	if _, logged := logs.find(rereadKeptLog); logged {
 		t.Error("a classic entry's revalidation was logged as a fine-grained re-read that kept its authority")

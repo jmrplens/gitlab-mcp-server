@@ -23,7 +23,7 @@ func TestWithheld_Message_WordsEachCauseForTheToolAndTheActionAsNamed(t *testing
 		[]ScopeWithheld{{ID: "issue.create", ByGitLab: []string{"api"}}, {ID: "admin.metadata_get", ByServer: []string{"admin_mode"}}},
 		[]string{"Project.Hook_Add"},
 	)
-	withheld.RecordTier([]TierWithheld{{ID: "project.approval_config_get", Edition: "premium"}}, edition.Free, false)
+	withheld.RecordTier([]TierWithheld{{ID: "project.approval_config_get", Edition: "premium"}}, edition.Served{Tier: edition.Free, Build: edition.BuildEnterprise})
 
 	cases := []struct {
 		name, tool, action, key string
@@ -101,7 +101,7 @@ func TestWithheld_Message_TierAnswerNamesTheTierAndWhatElseWithholds(t *testing.
 		t.Run(tc.name, func(t *testing.T) {
 			var withheld Withheld
 			tc.entry.ID = "group.epic_list"
-			withheld.RecordTier([]TierWithheld{tc.entry}, tc.session, tc.pinned)
+			withheld.RecordTier([]TierWithheld{tc.entry}, edition.Served{Tier: tc.session, Pinned: tc.pinned, Build: edition.BuildEnterprise})
 			got, ok := withheld.Message("gitlab_execute_action", "group.epic_list", "group.epic_list")
 			if !ok {
 				t.Fatal("Message() answered nothing for a tier-withheld key")
@@ -165,15 +165,16 @@ func TestWithheld_Message_CredentialKind_NamesTheTokenTheActionNeeds(t *testing.
 
 // TestWithheld_SessionTier_IsWhatRecordTierRecorded verifies the session tier
 // a tier-pruned param's refusal is worded with (issue 1239): unknown until a
-// tier is recorded, then the tier and whether it was pinned.
+// tier is recorded, then the tier, whether it was pinned and the build.
 func TestWithheld_SessionTier_IsWhatRecordTierRecorded(t *testing.T) {
 	var withheld Withheld
-	if _, _, known := withheld.SessionTier(); known {
+	if _, known := withheld.SessionTier(); known {
 		t.Error("SessionTier() is known before any tier was recorded")
 	}
-	withheld.RecordTier(nil, edition.Premium, true)
-	if tier, pinned, known := withheld.SessionTier(); tier != edition.Premium || !pinned || !known {
-		t.Errorf("SessionTier() = %s, %t, %t; want premium, pinned, known", tier, pinned, known)
+	want := edition.Served{Tier: edition.Premium, Pinned: true, Build: edition.BuildEnterprise}
+	withheld.RecordTier(nil, want)
+	if served, known := withheld.SessionTier(); served != want || !known {
+		t.Errorf("SessionTier() = %+v, %t; want %+v, known", served, known, want)
 	}
 }
 
@@ -189,7 +190,7 @@ func TestWithheld_SessionTier_IsWhatRecordTierRecorded(t *testing.T) {
 func TestWithheld_Record_DropsBlankKeysAndNamesAScopeForAnEntryNamingNone(t *testing.T) {
 	var withheld Withheld
 	withheld.RecordActions([]ScopeWithheld{{ID: " "}, {ID: "Issue.Create"}}, []string{"", "   "})
-	withheld.RecordTier([]TierWithheld{{ID: ""}}, edition.Free, false)
+	withheld.RecordTier([]TierWithheld{{ID: ""}}, edition.Served{Tier: edition.Free, Build: edition.BuildEnterprise})
 
 	if withheld.Holds("") || withheld.Holds(" ") {
 		t.Error("a blank key was recorded as withheld")
@@ -201,11 +202,55 @@ func TestWithheld_Record_DropsBlankKeysAndNamesAScopeForAnEntryNamingNone(t *tes
 
 	var empty Withheld
 	empty.RecordActions(nil, nil)
-	empty.RecordTier(nil, edition.Free, false)
+	empty.RecordTier(nil, edition.Served{Tier: edition.Free, Build: edition.BuildEnterprise})
 	if empty.Holds("issue.create") {
 		t.Error("an empty record holds a key")
 	}
 	if withheldKeySet(nil) != nil || withheldScopes(nil) != nil || withheldTiers(nil) != nil || withheldKinds(nil) != nil {
 		t.Error("an empty list was indexed as something other than nil")
+	}
+}
+
+// TestWithheld_Message_TheBuild_NamesTheGitLabThatHasIt pins what a call for an
+// action the build withholds is answered. On Community Edition it says which
+// GitLab has the action and asks for no license, or says that a license is one
+// Community Edition does not take, and it never asks that the capability not be
+// reported missing, since there it is. While nobody read the build the action is
+// said to exist, with what else would withhold it once the build is known.
+func TestWithheld_Message_TheBuild_NamesTheGitLabThatHasIt(t *testing.T) {
+	const unread = `gitlab_execute_action: action "release.evidence_create" exists but is not available: it needs GitLab Enterprise Edition, and this server could not read whether this GitLab is Community or Enterprise Edition, so a narrowed action surface was built. The server asks the instance again while it runs; if this answer stays, ask the operator for a token that may read the instance's version.`
+	cases := []struct {
+		name  string
+		entry TierWithheld
+		build edition.Build
+		want  string
+	}{
+		{
+			name: "Community Edition", entry: TierWithheld{EnterpriseBuildOnly: true, ReadOnlyMode: true}, build: edition.BuildCommunity,
+			want: `gitlab_execute_action: action "release.evidence_create" is not available: it needs GitLab Enterprise Edition, and this GitLab is Community Edition, which does not have it. GitLab Enterprise Edition has it, without a license as well.`,
+		},
+		{
+			name: "a paid action on Community Edition", entry: TierWithheld{Edition: "premium"}, build: edition.BuildCommunity,
+			want: `gitlab_execute_action: action "release.evidence_create" is not available: it needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license. GitLab Enterprise Edition has it with a license for that tier.`,
+		},
+		{
+			name: "a build nobody read", entry: TierWithheld{EnterpriseBuildOnly: true},
+			want: unread + ` Do not report the capability as missing.`,
+		},
+		{
+			name: "a build nobody read and a scope the credential lacks", entry: TierWithheld{EnterpriseBuildOnly: true, ByGitLab: []string{"api"}},
+			want: unread + ` Once the build is known to have it, GitLab requires the api scope for it and the credential in use does not carry it: reauthorize with the api scope as well. Do not report the capability as missing.`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var withheld Withheld
+			tc.entry.ID = "release.evidence_create"
+			withheld.RecordTier([]TierWithheld{tc.entry}, edition.Served{Build: tc.build})
+			got, ok := withheld.Message("gitlab_execute_action", "release.evidence_create", "release.evidence_create")
+			if !ok || got != tc.want {
+				t.Errorf("Message() = %q, %t, want %q", got, ok, tc.want)
+			}
+		})
 	}
 }

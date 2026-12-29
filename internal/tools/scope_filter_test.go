@@ -76,7 +76,7 @@ func TestFilterScopeFilteredCatalog_AdminActionsRemovedOnEverySurface(t *testing
 	})
 
 	t.Run("individual: no tool of the admin group is registered", func(t *testing.T) {
-		names := stringSet(registeredNamesForCatalog(t, scoped, true, IndividualSchemaCacheKey(edition.Ultimate)))
+		names := stringSet(registeredNamesForCatalog(t, scoped, true, IndividualSchemaCacheKey(edition.Ultimate, edition.BuildEnterprise)))
 		for _, tool := range adminTools {
 			if _, listed := names[tool]; listed {
 				t.Errorf("%s is still registered for a token with no admin_mode", tool)

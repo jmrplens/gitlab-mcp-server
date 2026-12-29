@@ -141,7 +141,7 @@ func TestMetaCatalog_GroupBoardListAsksForTheIssueBoardsOnEveryTier(t *testing.T
 				asked.Store(r.URL.Path)
 				testutil.RespondJSON(w, http.StatusOK, `[]`)
 			}))
-			catalog, err := BuildActionCatalog(client, ActionCatalogOptions{Tier: tier})
+			catalog, err := BuildActionCatalog(client, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise})
 			if err != nil {
 				t.Fatalf("BuildActionCatalog(%s) error = %v", tier, err)
 			}
@@ -184,7 +184,7 @@ var sameHandlerActionAliases = map[string]string{
 func TestActionAliases_SpellNoActionOfTheirOwn(t *testing.T) {
 	for _, tier := range []edition.Tier{edition.Free, edition.Premium, edition.Ultimate} {
 		t.Run(tier.String(), func(t *testing.T) {
-			catalog, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+			catalog, err := BuildActionCatalog(nil, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 			if err != nil {
 				t.Fatalf("BuildActionCatalog(%s) error = %v", tier, err)
 			}
