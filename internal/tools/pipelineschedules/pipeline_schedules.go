@@ -237,7 +237,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 			return Output{}, toolutil.WrapErrWithHint(opCreatePipelineSchedule, err,
 				"check cron expression format (5-field standard cron, e.g. '0 4 * * *') and that ref refers to an existing branch or tag")
 		}
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint(opCreatePipelineSchedule, err,
 				"creating pipeline schedules requires Developer+ role on the project")
 		}
@@ -282,7 +282,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	s, _, err := client.GL().PipelineSchedules.EditPipelineSchedule(string(input.ProjectID), int64(input.ScheduleID), opts, gitlab.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint(opUpdatePipelineSchedule, err,
 				"only the schedule owner can edit. Use pipeline.schedule_take_ownership first (requires Maintainer+) to become the owner")
 		}
@@ -307,7 +307,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 
 	_, err := client.GL().PipelineSchedules.DeletePipelineSchedule(string(input.ProjectID), int64(input.ScheduleID), gitlab.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint("delete pipeline schedule", err,
 				"only the schedule owner or a Maintainer+ can delete a pipeline schedule")
 		}
@@ -331,7 +331,7 @@ func Run(ctx context.Context, client *gitlabclient.Client, input RunInput) (Outp
 
 	_, err := client.GL().PipelineSchedules.RunPipelineSchedule(string(input.ProjectID), int64(input.ScheduleID), gitlab.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint(opRunPipelineSchedule, err,
 				"running a schedule requires the Developer role or higher and, when its ref is protected, the right to run pipelines on that ref; it does not take the schedule's ownership")
 		}
@@ -376,7 +376,7 @@ func TakeOwnership(ctx context.Context, client *gitlabclient.Client, input TakeO
 		string(input.ProjectID), int64(input.ScheduleID), gitlab.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("take_ownership_pipeline_schedule", err,
 				"taking ownership of a pipeline schedule requires Maintainer+ role on the project")
 		}
@@ -448,7 +448,7 @@ func CreateVariable(ctx context.Context, client *gitlabclient.Client, input Crea
 			return VariableOutput{}, toolutil.WrapErrWithHint("create_pipeline_schedule_variable", err,
 				"variable key must match /^[A-Za-z_][A-Za-z0-9_]*$/ and may already exist on this schedule. Use pipeline.schedule_edit_variable to update existing keys")
 		}
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return VariableOutput{}, toolutil.WrapErrWithHint("create_pipeline_schedule_variable", err,
 				hintScheduleVariableWriteRefused)
 		}
@@ -498,7 +498,7 @@ func EditVariable(ctx context.Context, client *gitlabclient.Client, input EditVa
 		string(input.ProjectID), int64(input.ScheduleID), toolutil.EscapePathSegment(input.Key), opts, gitlab.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return VariableOutput{}, toolutil.WrapErrWithHint("edit_pipeline_schedule_variable", err,
 				hintScheduleVariableWriteRefused)
 		}
@@ -598,7 +598,7 @@ func DeleteVariable(ctx context.Context, client *gitlabclient.Client, input Dele
 		string(input.ProjectID), int64(input.ScheduleID), toolutil.EscapePathSegment(input.Key), gitlab.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint("delete_pipeline_schedule_variable", err,
 				"only the schedule owner or a Maintainer can delete a schedule variable, and the project may also limit who can set pipeline variables")
 		}

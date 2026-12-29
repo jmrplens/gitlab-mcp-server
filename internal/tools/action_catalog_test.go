@@ -2757,17 +2757,31 @@ func permission401Routes() []permission401Route {
 // action hands a model.
 func permission401Answer(t *testing.T, route permission401Route, status int, body string) string {
 	t.Helper()
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	return refusedActionAnswer(t, route.action, route.params, "", status, body)
+}
+
+// refusedActionAnswer runs id's action with params in the Ultimate catalog
+// against a GitLab that refuses every request with status and body, and
+// returns the text of the error the action hands a model. lookup, when it is
+// not empty, is what GitLab answers a GET, for an action that resolves what it
+// writes to before the write it is refused.
+func refusedActionAnswer(t *testing.T, id actioncatalog.ActionID, params map[string]any, lookup string, status int, body string) string {
+	t.Helper()
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if lookup != "" && r.Method == http.MethodGet {
+			testutil.RespondJSON(w, http.StatusOK, lookup)
+			return
+		}
 		testutil.RespondJSON(w, status, body)
 	}))
 	catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate})
-	action, ok := catalog.Action(route.action)
+	action, ok := catalog.Action(id)
 	if !ok {
-		t.Fatalf("the Ultimate catalog serves no %s, which %s refuses with 401: drop the row or restore the action", route.action, route.site)
+		t.Fatalf("the Ultimate catalog serves no %s: drop the row or restore the action", id)
 	}
-	_, err := action.Route.Handler(context.Background(), route.params)
+	_, err := action.Route.Handler(context.Background(), params)
 	if err == nil {
-		t.Fatalf("%s answered %d with no error", route.action, status)
+		t.Fatalf("%s answered %d with no error", id, status)
 	}
 	return err.Error()
 }
@@ -2800,6 +2814,122 @@ func TestPermissionRefusedWith401_EveryServedUnauthorizedRoute_CarriesAHint(t *t
 			rejected := permission401Answer(t, route, http.StatusUnauthorized, revokedToken)
 			if strings.Contains(rejected, "Suggestion:") {
 				t.Errorf("%s (%s) after a revoked token = %q, want no permission suggestion", route.action, route.site, rejected)
+			}
+		})
+	}
+}
+
+// roleHintRoute is one served action whose handler answers a permission
+// refusal with the role, the license or the owner the action needs.
+type roleHintRoute struct {
+	action actioncatalog.ActionID
+	params map[string]any
+	lookup string // what GitLab answers the read the action makes before its write
+	hint   string // a part of the hint only a permission refusal carries
+}
+
+// roleHintRoutes are the actions of the domains whose role hints were
+// corrected against GitLab's policies for 3.11.0. It is a list kept by hand:
+// another handler that names a role belongs here when its hint is keyed on
+// toolutil.IsPermissionRefusal alone.
+func roleHintRoutes() []roleHintRoute {
+	with := func(base, more map[string]any) map[string]any {
+		out := make(map[string]any, len(base)+len(more))
+		maps.Copy(out, base)
+		maps.Copy(out, more)
+		return out
+	}
+	project := map[string]any{"project_id": "42"}
+	group := map[string]any{"group_id": "10"}
+	job := with(project, map[string]any{"job_id": 7})
+	schedule := with(project, map[string]any{"schedule_id": 7})
+	variable := with(schedule, map[string]any{"key": "K"})
+	flag := with(project, map[string]any{"name": "dark_mode"})
+	userList := with(project, map[string]any{"user_list_iid": 1})
+	snippet := with(project, map[string]any{"snippet_id": 7})
+	const milestones = `[{"id":7,"iid":1,"title":"v1.0"}]`
+	return []roleHintRoute{
+		{action: "audit_event.list_instance", params: map[string]any{}, hint: "administrator access"},
+		{action: "audit_event.list_group", params: group, hint: "role"},
+		{action: "audit_event.list_project", params: project, hint: "role"},
+		{action: "dependency.list", params: project, hint: "Reporter role"},
+		{action: "environment.delete", params: with(project, map[string]any{"environment_id": 7}), hint: "Developer role"},
+		{action: "environment.stop", params: with(project, map[string]any{"environment_id": 7}), hint: "Developer role"},
+		{action: "feature_flags.feature_flag_list", params: project, hint: "Developer role"},
+		{action: "feature_flags.feature_flag_create", params: flag, hint: "Developer role"},
+		{action: "feature_flags.feature_flag_update", params: flag, hint: "Developer role"},
+		{action: "feature_flags.feature_flag_delete", params: flag, hint: "Developer role"},
+		{action: "feature_flags.ff_user_list_list", params: project, hint: "Developer role"},
+		{action: "feature_flags.ff_user_list_get", params: userList, hint: "Developer role"},
+		{action: "feature_flags.ff_user_list_create", params: with(flag, map[string]any{"user_xids": "u1"}), hint: "Developer role"},
+		{action: "feature_flags.ff_user_list_update", params: with(userList, map[string]any{"name": "beta"}), hint: "Developer role"},
+		{action: "feature_flags.ff_user_list_delete", params: userList, hint: "Developer role"},
+		{action: "group.group_member_add", params: with(group, map[string]any{"user_id": 5, "access_level": 30}), hint: "Owner role"},
+		{action: "group.group_member_edit", params: with(group, map[string]any{"user_id": 5, "access_level": 30}), hint: "Owner role"},
+		{action: "group.group_member_remove", params: with(group, map[string]any{"user_id": 5}), hint: "Owner role"},
+		{action: "group.group_billable_member_remove", params: with(group, map[string]any{"user_id": 5}), hint: "Owner role"},
+		{action: "group.group_milestone_delete", params: with(group, map[string]any{"milestone_iid": 1}), lookup: milestones, hint: "Planner role"},
+		{action: "group.wiki_delete", params: with(group, map[string]any{"slug": "home"}), hint: "Planner role"},
+		{action: "job.list", params: with(project, map[string]any{"pipeline_id": 9}), hint: "role"},
+		{action: "job.list_project", params: project, hint: "role"},
+		{action: "job.cancel", params: job, hint: "Developer role"},
+		{action: "job.retry", params: job, hint: "Developer role"},
+		{action: "job.erase", params: job, hint: "Maintainer role"},
+		{action: "job.keep_artifacts", params: job, hint: "Developer role"},
+		{action: "job.play", params: job, hint: "Developer+ role"},
+		{action: "job.delete_artifacts", params: job, hint: "Maintainer+ role"},
+		{action: "job.delete_project_artifacts", params: project, hint: "Maintainer+ role"},
+		{action: "pipeline.schedule_list", params: project, hint: "Reporter role"},
+		{action: "pipeline.schedule_create", params: with(project, map[string]any{"description": "nightly", "ref": "main", "cron": "0 1 * * *"}), hint: "Developer+ role"},
+		{action: "pipeline.schedule_update", params: with(schedule, map[string]any{"description": "nightly"}), hint: "Maintainer+"},
+		{action: "pipeline.schedule_delete", params: schedule, hint: "Maintainer+"},
+		{action: "pipeline.schedule_run", params: schedule, hint: "Developer role"},
+		{action: "pipeline.schedule_take_ownership", params: schedule, hint: "Maintainer+ role"},
+		{action: "pipeline.schedule_create_variable", params: with(variable, map[string]any{"value": "v"}), hint: "schedule"},
+		{action: "pipeline.schedule_get_variable", params: variable, hint: "Maintainer role"},
+		{action: "pipeline.schedule_edit_variable", params: with(variable, map[string]any{"value": "v"}), hint: "schedule"},
+		{action: "pipeline.schedule_delete_variable", params: variable, hint: "Maintainer"},
+		{action: "project.member_edit", params: with(project, map[string]any{"user_id": 5, "access_level": 30}), hint: "access level"},
+		{action: "project.member_delete", params: with(project, map[string]any{"user_id": 5}), hint: "Maintainer role"},
+		{action: "project.milestone_delete", params: with(project, map[string]any{"milestone_iid": 1}), lookup: milestones, hint: "Planner role"},
+		{action: "snippet.update", params: map[string]any{"snippet_id": 7, "title": "t"}, hint: "being the author"},
+		{action: "snippet.delete", params: map[string]any{"snippet_id": 7}, hint: "being the author"},
+		{action: "snippet.project_update", params: with(snippet, map[string]any{"title": "t"}), hint: "Maintainer role"},
+		{action: "snippet.project_delete", params: snippet, hint: "Maintainer role"},
+		{action: "wiki.delete", params: with(project, map[string]any{"slug": "home"}), hint: "Planner role"},
+	}
+}
+
+// TestRoleHint_EveryCorrectedRoute_FollowsAPermissionRefusalAndNothingElse
+// drives every action of [roleHintRoutes] against the five shapes of a GitLab
+// refusal. A plain 403 and a plain 401 may be the role, so both carry the
+// hint. A 403 that refuses the account itself, a 403 for the token's scope and
+// a 401 for a revoked token are settled before any role is read, and a role
+// named after one of them sends the reader to fix what is not wrong. A hint
+// keyed on the 403 alone fails three of the five.
+func TestRoleHint_EveryCorrectedRoute_FollowsAPermissionRefusalAndNothingElse(t *testing.T) {
+	refusals := []struct {
+		name     string
+		status   int
+		body     string
+		wantHint bool
+	}{
+		{name: "a plain 403", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantHint: true},
+		{name: "a plain 401", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, wantHint: true},
+		{name: "a blocked account", status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked"}`},
+		{name: "a scope the token lacks", status: http.StatusForbidden, body: `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`},
+		{name: "a revoked token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`},
+	}
+	for _, route := range roleHintRoutes() {
+		t.Run(string(route.action), func(t *testing.T) {
+			for _, refusal := range refusals {
+				t.Run(refusal.name, func(t *testing.T) {
+					answer := refusedActionAnswer(t, route.action, route.params, route.lookup, refusal.status, refusal.body)
+					_, suggestion, _ := strings.Cut(answer, "Suggestion:")
+					if got := strings.Contains(suggestion, route.hint); got != refusal.wantHint {
+						t.Errorf("%s = %q, names %q in its suggestion: %t, want %t", route.action, answer, route.hint, got, refusal.wantHint)
+					}
+				})
 			}
 		})
 	}

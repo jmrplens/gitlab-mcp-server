@@ -447,8 +447,11 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 
 	_, err = client.GL().GroupMilestones.DeleteGroupMilestone(string(input.GroupID), globalID, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithStatusHint("groupMilestoneDelete", err, http.StatusForbidden,
-			"deleting group milestones requires the Planner role or higher")
+		if toolutil.IsPermissionRefusal(err) {
+			return toolutil.WrapErrWithHint("groupMilestoneDelete", err,
+				"deleting group milestones requires the Planner role or higher")
+		}
+		return toolutil.WrapErrWithMessage("groupMilestoneDelete", err)
 	}
 	return nil
 }

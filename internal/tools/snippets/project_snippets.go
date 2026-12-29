@@ -238,8 +238,11 @@ func ProjectUpdate(ctx context.Context, client *gitlabclient.Client, input Proje
 		string(input.ProjectID), input.SnippetID, opts, gl.WithContext(ctx),
 	)
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("project_snippet_update", err, http.StatusForbidden,
-			"updating a project snippet requires being the author or Maintainer role; verify snippet_id with snippet.project_list")
+		if toolutil.IsPermissionRefusal(err) {
+			return Output{}, toolutil.WrapErrWithHint("project_snippet_update", err,
+				"updating a project snippet requires being the author or Maintainer role; verify snippet_id with snippet.project_list")
+		}
+		return Output{}, toolutil.WrapErrWithMessage("project_snippet_update", err)
 	}
 	out := convertSnippet(snippet)
 	toolutil.FillEmbeddedUsers(captured, &out)
@@ -264,8 +267,11 @@ func ProjectDelete(ctx context.Context, client *gitlabclient.Client, input Proje
 		string(input.ProjectID), input.SnippetID, gl.WithContext(ctx),
 	)
 	if err != nil {
-		return toolutil.WrapErrWithStatusHint("project_snippet_delete", err, http.StatusForbidden,
-			"deleting a project snippet requires being its author with the Reporter role or higher, or the Maintainer role")
+		if toolutil.IsPermissionRefusal(err) {
+			return toolutil.WrapErrWithHint("project_snippet_delete", err,
+				"deleting a project snippet requires being its author with the Reporter role or higher, or the Maintainer role")
+		}
+		return toolutil.WrapErrWithMessage("project_snippet_delete", err)
 	}
 	return nil
 }

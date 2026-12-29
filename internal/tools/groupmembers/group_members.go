@@ -362,7 +362,7 @@ func AddMember(ctx context.Context, client *gitlabclient.Client, input AddInput)
 			return WriteOutput{}, toolutil.WrapErrWithHint("group_member_add", err,
 				"the user is already a direct member of this group. Use group.group_member_edit to change their access level instead")
 		}
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return WriteOutput{}, toolutil.WrapErrWithHint("group_member_add", err,
 				"adding members requires Owner role on the group; cannot grant access higher than your own role")
 		}
@@ -405,7 +405,7 @@ func EditMember(ctx context.Context, client *gitlabclient.Client, input EditInpu
 		string(input.GroupID), input.UserID, opts, gl.WithContext(ctx), toolutil.EditJSONBody(nulls),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return WriteOutput{}, toolutil.WrapErrWithHint("group_member_edit", err,
 				"editing members requires Owner role; cannot edit inherited members (only direct members) and cannot grant access higher than your own role")
 		}
@@ -444,7 +444,7 @@ func RemoveMember(ctx context.Context, client *gitlabclient.Client, input Remove
 		string(input.GroupID), input.UserID, opts, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint("group_member_remove", err,
 				"inherited members cannot be removed from this group. They must be removed from the ancestor group where they were added directly. Removing direct members requires Owner role")
 		}
@@ -660,7 +660,7 @@ func RemoveBillableMember(ctx context.Context, client *gitlabclient.Client, inpu
 		string(input.GroupID), input.UserID, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint("group_billable_member_remove", err,
 				"removing billable members requires Owner role on the group; the last owner cannot be removed (is_last_owner)")
 		}

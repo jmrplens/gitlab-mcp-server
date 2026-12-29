@@ -541,8 +541,11 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippet, _, err := client.GL().Snippets.UpdateSnippet(input.SnippetID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("snippet_update", err, http.StatusForbidden,
-			"updating a snippet requires being the author or having admin privileges; verify snippet_id with snippet.list")
+		if toolutil.IsPermissionRefusal(err) {
+			return Output{}, toolutil.WrapErrWithHint("snippet_update", err,
+				"updating a snippet requires being the author or having admin privileges; verify snippet_id with snippet.list")
+		}
+		return Output{}, toolutil.WrapErrWithMessage("snippet_update", err)
 	}
 	out := convertSnippet(snippet)
 	toolutil.FillEmbeddedUsers(captured, &out)
@@ -602,8 +605,11 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	}
 	_, err := client.GL().Snippets.DeleteSnippet(input.SnippetID, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithStatusHint("snippet_delete", err, http.StatusForbidden,
-			"deleting a snippet requires being the author or having admin privileges")
+		if toolutil.IsPermissionRefusal(err) {
+			return toolutil.WrapErrWithHint("snippet_delete", err,
+				"deleting a snippet requires being the author or having admin privileges")
+		}
+		return toolutil.WrapErrWithMessage("snippet_delete", err)
 	}
 	return nil
 }

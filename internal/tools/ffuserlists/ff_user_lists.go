@@ -105,7 +105,7 @@ func ListUserLists(ctx context.Context, client *gitlabclient.Client, input ListI
 		string(input.ProjectID), opts, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return ListOutput{}, toolutil.WrapErrWithHint("ff_user_list_list", err,
 				"reading feature flag user lists requires the Developer role or higher"+hintMinimumRole+"; feature flags must also be turned on for the project")
 		}
@@ -170,7 +170,7 @@ func CreateUserList(ctx context.Context, client *gitlabclient.Client, input Crea
 		string(input.ProjectID), opts, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("ff_user_list_create", err,
 				"creating feature flag user lists requires the Developer role or higher"+hintMinimumRole)
 		}
@@ -211,7 +211,7 @@ func UpdateUserList(ctx context.Context, client *gitlabclient.Client, input Upda
 		string(input.ProjectID), input.IID, opts, gl.WithContext(ctx), toolutil.EditJSONBody(emptied),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("ff_user_list_update", err,
 				"updating feature flag user lists requires the Developer role or higher"+hintMinimumRole)
 		}
@@ -237,7 +237,7 @@ func DeleteUserList(ctx context.Context, client *gitlabclient.Client, input Dele
 		string(input.ProjectID), input.IID, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint("ff_user_list_delete", err,
 				"deleting feature flag user lists requires the Developer role or higher"+hintMinimumRole+"; a list that a feature flag strategy uses cannot be deleted")
 		}

@@ -332,8 +332,11 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	}
 	_, err := client.GL().Environments.DeleteEnvironment(string(input.ProjectID), input.EnvironmentID, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithStatusHint("environmentDelete", err, http.StatusForbidden,
-			"environment must be stopped before deletion; use environment.stop first; requires Developer role, and access to deploy to it when the environment is protected")
+		if toolutil.IsPermissionRefusal(err) {
+			return toolutil.WrapErrWithHint("environmentDelete", err,
+				"environment must be stopped before deletion; use environment.stop first; requires Developer role, and access to deploy to it when the environment is protected")
+		}
+		return toolutil.WrapErrWithMessage("environmentDelete", err)
 	}
 	return nil
 }
@@ -355,8 +358,11 @@ func Stop(ctx context.Context, client *gitlabclient.Client, input StopInput) (Ou
 	}
 	env, _, err := client.GL().Environments.StopEnvironment(string(input.ProjectID), input.EnvironmentID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("environmentStop", err, http.StatusForbidden,
-			"stopping an environment requires Developer role, access to deploy to it when the environment is protected, and permission to run its on_stop job when it has one")
+		if toolutil.IsPermissionRefusal(err) {
+			return Output{}, toolutil.WrapErrWithHint("environmentStop", err,
+				"stopping an environment requires Developer role, access to deploy to it when the environment is protected, and permission to run its on_stop job when it has one")
+		}
+		return Output{}, toolutil.WrapErrWithMessage("environmentStop", err)
 	}
 	return toOutput(env), nil
 }

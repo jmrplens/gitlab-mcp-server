@@ -494,7 +494,7 @@ func Cancel(ctx context.Context, client *gitlabclient.Client, input CancelInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	j, _, err := client.GL().Jobs.CancelJobWithOptions(string(input.ProjectID), input.JobID, opts, gl.WithContext(ctx)) //nolint:staticcheck // SA1019: the only binding that carries force until client-go v4 folds it into CancelJob, and a non-nil value keeps a call without force from sending null.
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("jobCancel", err,
 				"canceling jobs requires the Developer role or higher, unless the project restricts who can cancel; force needs the Maintainer role; "+hintProtectedRef)
 		}
@@ -542,7 +542,7 @@ func Retry(ctx context.Context, client *gitlabclient.Client, input RetryInput) (
 	j, _, err := client.GL().Jobs.RetryJob(string(input.ProjectID), input.JobID, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"inputs": inputs}))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("jobRetry", err,
 				"retrying jobs requires the Developer role or higher; a job can be retried once, after it succeeded, failed or started canceling, and not if it is archived or its deployment was rejected; "+hintProtectedRef)
 		}
@@ -1140,7 +1140,7 @@ func Erase(ctx context.Context, client *gitlabclient.Client, input ActionInput) 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	j, _, err := client.GL().Jobs.EraseJob(string(input.ProjectID), input.JobID, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("jobErase", err,
 				"erasing jobs requires the Maintainer role or higher, or the Developer role for whoever started the job on an unprotected branch or tag; the job must be finished (success/failed/canceled). Erase wipes the trace log and artifacts")
 		}
@@ -1170,7 +1170,7 @@ func KeepArtifacts(ctx context.Context, client *gitlabclient.Client, input Actio
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	j, _, err := client.GL().Jobs.KeepArtifacts(string(input.ProjectID), input.JobID, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("jobKeepArtifacts", err,
 				"keeping artifacts requires the Developer role or higher; "+hintProtectedRef+"; this clears the artifact's expire_at so they are retained indefinitely")
 		}
@@ -1241,7 +1241,7 @@ func Play(ctx context.Context, client *gitlabclient.Client, input PlayInput) (Ou
 			return Output{}, toolutil.WrapErrWithHint("jobPlay", err,
 				"job is not in a playable state. Only manual jobs (rules: when: manual) that have not yet run can be played; use job.retry for finished jobs")
 		}
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("jobPlay", err,
 				"playing manual jobs requires Developer+ role; protected branches/environments may require Maintainer+")
 		}
@@ -1269,7 +1269,7 @@ func DeleteArtifacts(ctx context.Context, client *gitlabclient.Client, input Del
 	}
 	_, err := client.GL().Jobs.DeleteArtifacts(string(input.ProjectID), input.JobID, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint("jobDeleteArtifacts", err,
 				"deleting artifacts requires Maintainer+ role; the job must be in a finished state")
 		}
@@ -1293,7 +1293,7 @@ func DeleteProjectArtifacts(ctx context.Context, client *gitlabclient.Client, in
 	}
 	_, err := client.GL().Jobs.DeleteProjectArtifacts(string(input.ProjectID), gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint("jobDeleteProjectArtifacts", err,
 				"bulk-deleting all project artifacts requires Maintainer+ role. This is irreversible across all jobs in the project")
 		}

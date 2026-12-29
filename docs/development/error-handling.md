@@ -482,7 +482,15 @@ Terms of Service not accepted and the like) is refused with a plain 403 whose
 message is one of the fixed reasons in GitLab's
 `lib/gitlab/auth/user_access_denied_reason.rb`. The rule is
 `RefusalMayBePermission` in `internal/gitlab/credential_refusal.go`, beside
-the rule that decides the description, so the two cannot drift apart.
+the rule that decides the description, so the two cannot drift apart. The
+actions `roleHintRoutes` lists in `internal/tools/action_catalog_test.go` are
+driven against each of those answers, and an action whose handler names a role
+belongs there.
+
+A GraphQL mutation refuses a missing role in a 200, with the top-level error
+`The resource that you are attempting to access does not exist or you don't have
+permission to perform this action`, so its role hint is keyed on that sentence
+and on no status, as `mutationRefusal` in `internal/tools/epics` does.
 
 ```go
 if toolutil.IsPermissionRefusal(err) {

@@ -191,7 +191,7 @@ func ListFeatureFlags(ctx context.Context, client *gitlabclient.Client, input Li
 		string(input.ProjectID), opts, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return ListOutput{}, toolutil.WrapErrWithHint("feature_flag_list", err,
 				"reading feature flags requires the Developer role or higher and feature flags turned on for the project")
 		}
@@ -256,7 +256,7 @@ func CreateFeatureFlag(ctx context.Context, client *gitlabclient.Client, input C
 		string(input.ProjectID), opts, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("feature_flag_create", err,
 				"creating feature flags requires the Developer role or higher"+hintMinimumRole)
 		}
@@ -297,7 +297,7 @@ func UpdateFeatureFlag(ctx context.Context, client *gitlabclient.Client, input U
 		string(input.ProjectID), input.Name, opts, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return Output{}, toolutil.WrapErrWithHint("feature_flag_update", err,
 				"updating feature flags requires the Developer role or higher"+hintMinimumRole)
 		}
@@ -319,7 +319,7 @@ func DeleteFeatureFlag(ctx context.Context, client *gitlabclient.Client, input D
 		string(input.ProjectID), input.Name, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint("feature_flag_delete", err,
 				"deleting feature flags requires the Developer role or higher"+hintMinimumRole)
 		}
