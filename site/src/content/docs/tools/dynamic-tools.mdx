@@ -239,7 +239,7 @@ Then it checks `params` against the action's schema. An unknown parameter, inclu
 gitlab_execute_action/<action>: invalid params. Unknown params: ... Did you mean ...? Missing required params: ... Missing one of ... Valid params: ...
 ```
 
-A required member left out of an object, or of an entry of a list, is refused the same way and named by its path, as in `missing required params: relative_date_filters.closed_after.amount. Nothing was sent.`
+A required member left out of an object, or of an entry of a list, is refused the same way and named by its path, as in `missing required params: relative_date_filters.closed_after.amount. Nothing was sent.` The few members the action or GitLab answers for are let through instead, and `release.link_create_batch` is the one call that can then be done in part: it creates the links that are complete and lists each incomplete one among the failed ([Argument errors](/gitlab-mcp-server/operations/error-handling/#argument-errors)).
 
 A parameter the instance's tier leaves out of the action's schema is not listed among the unknown ones. It is refused before them, with the tier it needs and nothing sent, as `assignee_id` is on `project.board_update` at the Free tier ([Argument errors](/gitlab-mcp-server/operations/error-handling/#argument-errors)).
 
