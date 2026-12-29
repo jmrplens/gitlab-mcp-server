@@ -57,8 +57,8 @@ func ultimateCatalog(t *testing.T) *actioncatalog.Catalog {
 // requirements access level stored among them, to the tier that has them: the
 // create, the create for a user and the edit leave each out of what they offer
 // below it and refuse a call that gives one, naming the tier. Merged results
-// pipelines stay on every tier, because an Enterprise Edition without a
-// license keeps them too while its registration features are on.
+// pipelines need the Enterprise Edition build and no tier, because one without
+// a license keeps them too while its registration features are on.
 func TestProjectWrites_PaidSettings_AreOfferedFromTheirTier(t *testing.T) {
 	shared := map[string]string{
 		"merge_request_title_regex":             "premium",
@@ -68,34 +68,55 @@ func TestProjectWrites_PaidSettings_AreOfferedFromTheirTier(t *testing.T) {
 	updateOnly := map[string]string{
 		"merge_trains_enabled":            "premium",
 		"merge_trains_skip_train_allowed": "premium",
-		"merge_pipelines_enabled":         "",
 	}
-	free, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: edition.Free})
-	if err != nil {
-		t.Fatalf("BuildActionCatalog() error = %v", err)
-	}
-	for id, params := range map[actioncatalog.ActionID][]map[string]string{
+	offers := map[actioncatalog.ActionID][]map[string]string{
 		"project.create":          {shared},
 		"project.create_for_user": {shared},
 		"project.update":          {shared, updateOnly},
+	}
+	for _, instance := range []struct {
+		name  string
+		build edition.Build
+		// mergedResults is what merge_pipelines_enabled needs there.
+		mergedResults string
+	}{
+		{name: "Community Edition", build: edition.BuildCommunity, mergedResults: "ee"},
+		{name: "Enterprise Edition without a license", build: edition.BuildEnterprise},
 	} {
-		action, held := free.Action(id)
-		if !held {
-			t.Fatalf("the Free catalog holds no %s", id)
-		}
-		served, _ := action.Route.InputSchema["properties"].(map[string]any)
-		for _, group := range params {
-			for param, tier := range group {
-				t.Run(string(id)+" "+param, func(t *testing.T) {
-					if got := action.Route.TierPruned[param]; got != tier {
-						t.Errorf("%s of %s is left to tier %q, want %q", param, id, got, tier)
-					}
-					if _, offered := served[param]; offered != (tier == "") {
-						t.Errorf("%s of %s offered on Free = %v, want %v", param, id, offered, tier == "")
-					}
-				})
+		t.Run(instance.name, func(t *testing.T) {
+			free, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: edition.Free, Build: instance.build})
+			if err != nil {
+				t.Fatalf("BuildActionCatalog() error = %v", err)
 			}
-		}
+			for id, params := range offers {
+				for _, group := range params {
+					assertOfferedFrom(t, free, id, group)
+				}
+			}
+			assertOfferedFrom(t, free, "project.update", map[string]string{"merge_pipelines_enabled": instance.mergedResults})
+		})
+	}
+}
+
+// assertOfferedFrom holds each param of the action to what the catalog leaves
+// it to: a tier or the build, where it is out of the served schema, or nothing,
+// where it is in it.
+func assertOfferedFrom(t *testing.T, catalog *actioncatalog.Catalog, id actioncatalog.ActionID, params map[string]string) {
+	t.Helper()
+	action, held := catalog.Action(id)
+	if !held {
+		t.Fatalf("the catalog holds no %s", id)
+	}
+	served, _ := action.Route.InputSchema["properties"].(map[string]any)
+	for param, needs := range params {
+		t.Run(string(id)+" "+param, func(t *testing.T) {
+			if got := action.Route.TierPruned[param]; got != needs {
+				t.Errorf("%s of %s is left to %q, want %q", param, id, got, needs)
+			}
+			if _, offered := served[param]; offered != (needs == "") {
+				t.Errorf("%s of %s offered = %v, want %v", param, id, offered, needs == "")
+			}
+		})
 	}
 }
 
