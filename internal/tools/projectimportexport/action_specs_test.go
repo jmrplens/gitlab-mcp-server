@@ -80,8 +80,9 @@ func TestActionSpecs_OverrideParams_PublishTheirValuesOnEveryImport(t *testing.T
 }
 
 // TestImports_OverrideParams_SayWhichOnesTheArchiveUndoes holds the three
-// imports to telling a caller that the feature settings they override are put
-// back by the archive, and what sets them instead.
+// imports to telling a caller that the feature and Auto DevOps settings they
+// override are put back by an archive that carries its own, and what sets them
+// instead.
 func TestImports_OverrideParams_SayWhichOnesTheArchiveUndoes(t *testing.T) {
 	catalog, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: edition.Free})
 	if err != nil {
@@ -96,7 +97,11 @@ func TestImports_OverrideParams_SayWhichOnesTheArchiveUndoes(t *testing.T) {
 			properties, _ := action.Route.InputSchema["properties"].(map[string]any)
 			param, _ := properties["override_params"].(map[string]any)
 			text, _ := param["description"].(string)
-			for _, want := range []string{"does not stick", "project.update", "project.import_status"} {
+			for _, want := range []string{
+				"an access level", "issues, merge requests, wiki, snippets or container registry toggle",
+				"auto_devops_enabled", "auto_devops_deploy_strategy", "does not stick where the archive carries its own value",
+				"project.update", "project.import_status",
+			} {
 				if !strings.Contains(text, want) {
 					t.Errorf("override_params of %s reads %q, want it to say %q", id, text, want)
 				}
@@ -106,9 +111,9 @@ func TestImports_OverrideParams_SayWhichOnesTheArchiveUndoes(t *testing.T) {
 }
 
 // TestImports_PaidOverrides_AreOfferedFromTheirTier holds the overrides of the
-// three imports to the tier of the feature behind each: GitLab drops the first
-// two from an import without the license, and turns the third into a level of a
-// feature the project does not have.
+// three imports to the tier of the feature behind each. Without the license
+// GitLab drops the authorization label, and stores the number of approvals and
+// the requirements level for features the project does not have.
 func TestImports_PaidOverrides_AreOfferedFromTheirTier(t *testing.T) {
 	free, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: edition.Free})
 	if err != nil {

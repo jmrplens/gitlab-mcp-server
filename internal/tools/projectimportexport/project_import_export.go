@@ -228,15 +228,19 @@ func ExportDownload(ctx context.Context, client *gitlabclient.Client, input Expo
 // restore and the import with it. builds_access_level sets what jobs_enabled
 // would.
 //
-// The access levels, and the toggles of the five features GitLab still keeps
-// one for (issues, merge requests, wiki, snippets, container registry), are
-// here because GitLab declares and accepts them, and an ordinary archive
-// defeats them all: the restorer merges the overrides into the project first
-// and restores the archive's own project_feature relation over them after,
-// in every edition and whatever the license (Gitlab::ImportExport::Group::
-// RelationTreeRestorer#restore, update_params! before create_relations!).
-// The description each import gives override_params says so and names the
-// way that works, project.update once the import has finished.
+// The access levels, the toggles of the five features GitLab still keeps one
+// for (issues, merge requests, wiki, snippets, container registry) and the two
+// Auto DevOps settings are here because GitLab declares and accepts them, and
+// an archive that carries its own value defeats each: the restorer merges the
+// overrides into the project first and restores the archive's project_feature
+// and auto_devops relations over them after, in every edition and whatever the
+// license (Gitlab::ImportExport::Group::RelationTreeRestorer#restore,
+// update_params! before create_relations!). Every ordinary archive carries
+// project_feature, though a Community Edition one has no requirements level in
+// it, and one carries auto_devops when the exported project had Auto DevOps
+// settings of its own. The description each import gives override_params says
+// so and names the way that works, project.update once the import has
+// finished.
 type ImportOverrideParamsInput struct {
 	Description                  string `json:"description,omitempty" jsonschema:"Override the imported project's description"`
 	Visibility                   string `json:"visibility,omitempty" jsonschema:"Override visibility level (private, internal, public)"`
@@ -310,7 +314,7 @@ type ImportFromFileInput struct {
 	Name           string                     `json:"name,omitempty" jsonschema:"Name for the imported project"`
 	Path           string                     `json:"path,omitempty" jsonschema:"URL path for the imported project,required"`
 	Overwrite      *bool                      `json:"overwrite,omitempty" jsonschema:"If true, overwrite an existing project with the same path, which replaces it whole. Needs the user's approval: confirm=true once they approve, or an elicitation prompt"`
-	OverrideParams *ImportOverrideParamsInput `json:"override_params,omitempty" jsonschema:"Optional project attributes to override on the imported project. GitLab restores the archive's own feature settings after applying these, so an access level or an issues, merge requests, wiki, snippets or container registry toggle given here does not stick: set those with project.update once project.import_status says finished"`
+	OverrideParams *ImportOverrideParamsInput `json:"override_params,omitempty" jsonschema:"Optional project attributes to override on the imported project. GitLab restores the archive's own feature and Auto DevOps settings after applying these, so an access level, an issues, merge requests, wiki, snippets or container registry toggle, auto_devops_enabled or auto_devops_deploy_strategy given here does not stick where the archive carries its own value: set those with project.update once project.import_status says finished"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
