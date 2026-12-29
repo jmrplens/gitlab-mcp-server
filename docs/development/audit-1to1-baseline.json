@@ -501,6 +501,8 @@
       "internal/tools/repository | GET /projects/:project_id/repository/archive.zip"
     ],
     "paths.always_sent_but_optional": [
+      "internal/tools | POST /groups/:group_id/members | AddGroupMemberOptions | ExpiresAt",
+      "internal/tools | PUT /projects/:project_id/pipeline_schedules/:pipeline_schedule_id/variables/:key | EditPipelineScheduleVariableOptions | Value",
       "internal/tools/dependencies | POST /pipelines/:pipeline_id/dependency_list_exports | CreateDependencyListExportOptions | ExportType",
       "internal/tools/groupmembers | POST /groups/:group_id/members | AddGroupMemberOptions | ExpiresAt",
       "internal/tools/issuelinks | POST /projects/:project_id/issues/:issue_id/links | CreateIssueLinkOptions | LinkType",
