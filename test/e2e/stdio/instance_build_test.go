@@ -156,10 +156,12 @@ func TestInstanceBuild_WhatTheInstanceSays_DecidesThePinToo(t *testing.T) {
 // TestInstanceBuild_AnInstanceThatAnswersLate_SaysWhatItIsServedMeanwhile starts
 // the server against an instance that is not up yet, once with each kind of
 // tier setting, and reads what the start says of the build it could not read.
-// The instance then comes up as Enterprise Edition, and the ask a minute later
-// settles it: a tier written "ce" is served what that build has and told once
-// that it names no build, and a pinned Ultimate is kept. The cases run beside
-// one another, since each waits out that minute.
+// The instance then comes up, and the ask a minute later settles it. On
+// Enterprise Edition a tier written "ce" is served what that build has and told
+// once that it names no build, and a pinned Ultimate is kept; on Community
+// Edition a pinned Ultimate is lost, which is said, and what it was served
+// meanwhile is withheld. The cases run beside one another, since each waits out
+// that minute.
 func TestInstanceBuild_AnInstanceThatAnswersLate_SaysWhatItIsServedMeanwhile(t *testing.T) {
 	t.Parallel()
 	const (
@@ -168,19 +170,24 @@ func TestInstanceBuild_AnInstanceThatAnswersLate_SaysWhatItIsServedMeanwhile(t *
 	)
 	cases := []struct {
 		name    string
+		build   string
 		tier    string
 		warns   string
 		settled string
+		// license is what the answer to the read of the license holds when it is
+		// withheld, and empty when it is served.
+		license string
 	}{
-		{name: "no tier named", warns: withheld, settled: "moved the stdio tool catalog to the tier its re-detection resolved"},
-		{name: "a tier written ce", tier: "ce", warns: withheld, settled: "it names the licensing tier and not the build"},
-		{name: "pinned to Ultimate", tier: "ultimate", warns: asGiven, settled: "answered whole and what is served is kept"},
+		{name: "no tier named", build: "ee", warns: withheld, settled: "moved the stdio tool catalog to the tier its re-detection resolved"},
+		{name: "a tier written ce", build: "ee", tier: "ce", warns: withheld, settled: "it names the licensing tier and not the build"},
+		{name: "pinned to Ultimate", build: "ee", tier: "ultimate", warns: asGiven, settled: "answered whole and what is served is kept"},
+		{name: "pinned to Ultimate on Community Edition", build: "ce", tier: "ultimate", warns: asGiven, settled: "the pinned licensing tier is one this instance cannot have", license: isCommunity},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			fake := startFakeGitLab(t)
-			fake.build = "ee"
+			fake.build = tc.build
 			fake.down.Store(true)
 			env := baseEnv(fake.URL)
 			if tc.tier != "" {
@@ -195,8 +202,9 @@ func TestInstanceBuild_AnInstanceThatAnswersLate_SaysWhatItIsServedMeanwhile(t *
 			fake.down.Store(false)
 			s.waitForStderr(t, tc.settled, 100*time.Second)
 			read := `{"name":"gitlab_execute_action","arguments":{"action":"admin.license_get","params":{}}}`
-			if text := resultText(t, s.call(t, request(2, "tools/call", read))); strings.Contains(text, "is not available") {
-				t.Errorf("admin.license_get was withheld once the instance said it is Enterprise Edition: %q", text)
+			text := resultText(t, s.call(t, request(2, "tools/call", read)))
+			if withheldNow := strings.Contains(text, "is not available"); withheldNow != (tc.license != "") || !strings.Contains(text, tc.license) {
+				t.Errorf("admin.license_get was answered %q once the instance said which build it is, want it withheld = %t with %q", text, tc.license != "", tc.license)
 			}
 		})
 	}

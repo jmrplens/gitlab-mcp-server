@@ -1790,7 +1790,10 @@ func stdioStartTier(ctx, detectCtx context.Context, client *gitlabclient.Client,
 
 // unansweredStdioStart is [stdioStartTier] for an instance that did not answer
 // the start: the tier the configuration names, pinned or provisional, and the
-// build the client knows, which is none but on GitLab.com.
+// build the client knows, which is none but on GitLab.com. A tier written "ce"
+// is told there that it names no build, since a pinned tier on a build already
+// known leaves nothing to ask again; elsewhere the loop tells it once the build
+// is read ([refreshStdioTier]).
 func unansweredStdioStart(ctx context.Context, client *gitlabclient.Client, cfg *config.Config) gitlabclient.TierResolution {
 	resolution := gitlabclient.TierResolution{Tier: cfg.Tier, Build: client.Build()}
 	if cfg.TierExplicit {
@@ -1803,6 +1806,9 @@ func unansweredStdioStart(ctx context.Context, client *gitlabclient.Client, cfg 
 	warnStdioProvisionalTier(ctx, resolution)
 	if resolution.Build == edition.BuildUnknown {
 		gitlabclient.WarnUnreadBuild(ctx, cfg.Tier)
+	}
+	if resolution.Build == edition.BuildEnterprise && cfg.TierSpelledCE {
+		gitlabclient.NoteTierSpelledCE(ctx)
 	}
 	return resolution
 }

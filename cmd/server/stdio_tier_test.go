@@ -881,8 +881,10 @@ func newUnreadBuildShell(t *testing.T, tier edition.Tier, pinned bool) (*gitlabc
 // catalog gains what an Enterprise Edition build has, a pinned Ultimate becomes
 // Free on Community Edition and keeps being served on Enterprise Edition, each
 // of which ends the loop, and an answer that still names no build moves nothing
-// and is asked again.
+// and is asked again. The pin that is lost is the only one the log speaks of,
+// once and by the tier that was pinned.
 func TestSettleStdioTier_ABuildReadLater_ServesWhatTheInstanceHas(t *testing.T) {
+	const pinLost = "the pinned licensing tier is one this instance cannot have"
 	cases := []struct {
 		name     string
 		tier     edition.Tier
@@ -891,11 +893,13 @@ func TestSettleStdioTier_ABuildReadLater_ServesWhatTheInstanceHas(t *testing.T) 
 		wantTier edition.Tier
 		wantDone bool
 		licensed bool
+		warns    int
 	}{
 		{name: "a pinned Ultimate on Enterprise Edition asked with another step unread", tier: edition.Ultimate, pinned: true, got: gitlabclient.TierResolution{Tier: edition.Ultimate, Provisional: true, Build: edition.BuildEnterprise}, wantTier: edition.Ultimate, licensed: true},
 		{name: "Free on Enterprise Edition", got: gitlabclient.TierResolution{Build: edition.BuildEnterprise}, wantDone: true, licensed: true},
 		{name: "Free on Community Edition", got: gitlabclient.TierResolution{Build: edition.BuildCommunity}, wantDone: true},
-		{name: "a pinned Ultimate on Community Edition", tier: edition.Ultimate, pinned: true, got: gitlabclient.TierResolution{Answered: true, Build: edition.BuildCommunity}, wantDone: true},
+		{name: "a pinned Ultimate on Community Edition", tier: edition.Ultimate, pinned: true, got: gitlabclient.TierResolution{Answered: true, Build: edition.BuildCommunity}, wantDone: true, warns: 1},
+		{name: "a detected Ultimate on Community Edition", tier: edition.Ultimate, got: gitlabclient.TierResolution{Answered: true, Build: edition.BuildCommunity}, wantDone: true},
 		{name: "a pinned Ultimate on Enterprise Edition", tier: edition.Ultimate, pinned: true, got: gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true, Build: edition.BuildEnterprise}, wantTier: edition.Ultimate, wantDone: true, licensed: true},
 		{name: "a pinned Free on a build still unread", pinned: true, got: gitlabclient.TierResolution{Answered: true}},
 	}
@@ -905,6 +909,7 @@ func TestSettleStdioTier_ABuildReadLater_ServesWhatTheInstanceHas(t *testing.T) 
 			if before := registeredToolNames(t, shell)[licenseTool]; before != (tc.tier == edition.Ultimate) {
 				t.Fatalf("%s served before the build was read = %t", licenseTool, before)
 			}
+			logged := captureJSONLog(t)
 			done, _ := settleStdioTier(t.Context(), client, shell, serverCfg, tc.got, stdioTierRetry)
 			if done != tc.wantDone {
 				t.Errorf("done = %t, want %t", done, tc.wantDone)
@@ -917,6 +922,12 @@ func TestSettleStdioTier_ABuildReadLater_ServesWhatTheInstanceHas(t *testing.T) 
 			}
 			if after := registeredToolNames(t, shell)[licenseTool]; after != tc.licensed {
 				t.Errorf("%s served after it = %t, want %t", licenseTool, after, tc.licensed)
+			}
+			if got := strings.Count(logged.String(), pinLost); got != tc.warns {
+				t.Errorf("a lost pin was logged %d times, want %d: %s", got, tc.warns, logged)
+			}
+			if named := strings.Contains(logged.String(), `"pinned":"ultimate"`); named != (tc.warns > 0) {
+				t.Errorf("the pinned tier is named = %t, want %t: %s", named, tc.warns > 0, logged)
 			}
 		})
 	}
@@ -1003,9 +1014,14 @@ func TestRefreshStdioTier_ATierSpelledCE_IsToldItNamesNoBuildOnce(t *testing.T) 
 
 // TestStdioStartTier_AnUnansweredStart_WarnsLikeAnAnsweredOne verifies that a
 // start GitLab did not answer says what it goes without, in the words of one
-// whose build was not read, and names what is still to be asked.
+// whose build was not read, and names what is still to be asked. A tier written
+// "ce" is told that it names no build on GitLab.com, whose build is known
+// without its answer and so never asked for again, and nowhere else, since the
+// loop tells it where the build is read later.
 func TestStdioStartTier_AnUnansweredStart_WarnsLikeAnAnsweredOne(t *testing.T) {
 	const (
+		noBuildNamed = "it names the licensing tier and not the build"
+
 		withheld    = "the actions and params only an Enterprise Edition build has are withheld until the instance says"
 		asGiven     = "the pinned tier is served as given until the instance says, and as Free if it is Community Edition"
 		provisional = "the stdio process serves this provisional licensing tier and asks it again"
@@ -1019,7 +1035,9 @@ func TestStdioStartTier_AnUnansweredStart_WarnsLikeAnAnsweredOne(t *testing.T) {
 		{name: "no tier named", says: []string{withheld, provisional, `"unresolved":["tier"]`}, not: []string{asGiven}},
 		{name: "pinned to Free", cfg: config.Config{TierExplicit: true}, says: []string{withheld}, not: []string{asGiven, provisional}},
 		{name: "pinned to Ultimate", cfg: config.Config{Tier: edition.Ultimate, TierExplicit: true}, says: []string{asGiven, `"tier":"ultimate"`}, not: []string{withheld, provisional}},
-		{name: "pinned to Free on GitLab.com", cfg: config.Config{GitLabURL: "https://gitlab.com", TierExplicit: true}, not: []string{withheld, asGiven, provisional}},
+		{name: "pinned to Free on GitLab.com", cfg: config.Config{GitLabURL: "https://gitlab.com", TierExplicit: true}, not: []string{withheld, asGiven, provisional, noBuildNamed}},
+		{name: "a tier written ce", cfg: config.Config{TierExplicit: true, TierSpelledCE: true}, says: []string{withheld}, not: []string{asGiven, provisional, noBuildNamed}},
+		{name: "a tier written ce on GitLab.com", cfg: config.Config{GitLabURL: "https://gitlab.com", TierExplicit: true, TierSpelledCE: true}, says: []string{noBuildNamed}, not: []string{withheld, asGiven, provisional}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.cfg.GitLabURL, tc.cfg.GitLabToken = cmp.Or(tc.cfg.GitLabURL, "https://gitlab.example.com"), testToken
