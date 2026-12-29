@@ -5589,7 +5589,7 @@ func matchCatalogActions(actions []actioncatalog.Action, terms []string, surface
 		matches = append(matches, toolSearchMatch{
 			action:      string(action.ID),
 			tool:        toolSearchCallForm(surface, action, standalone[action.ToolName]),
-			description: truncateDescription(actionSearchDescription(action)),
+			description: toolSearchDescription(action),
 		})
 	}
 	slices.SortFunc(matches, func(a, b toolSearchMatch) int { return strings.Compare(a.action, b.action) })
@@ -5687,6 +5687,19 @@ func toolSearchCallHint(surface string) string {
 	}
 }
 
+// toolSearchEnterpriseMark opens the row of an action Community Edition does
+// not have.
+const toolSearchEnterpriseMark = "[Enterprise Edition build only] "
+
+// toolSearchDescription is what a row says of an action, on one line.
+func toolSearchDescription(action actioncatalog.Action) string {
+	description := truncateDescription(actionSearchDescription(action))
+	if action.EnterpriseBuildOnly {
+		return toolSearchEnterpriseMark + description
+	}
+	return description
+}
+
 // truncateDescription keeps the table one line per action.
 func truncateDescription(description string) string {
 	const maxWidth = 80
@@ -5740,9 +5753,13 @@ func toolSearchSettings(hcfg *httpConfig) (surface string, tier edition.Tier, er
 	return surface, tier, nil
 }
 
+// buildToolSearchCatalog builds the catalog a search reads. It asks no
+// instance which build it runs, so it holds what only Enterprise Edition has
+// and the rows of those actions say so ([toolSearchEnterpriseMark]).
 func buildToolSearchCatalog(tier edition.Tier) (*actioncatalog.Catalog, error) {
 	catalog, err := buildActionCatalog(nil, gitlabtools.ActionCatalogOptions{
 		Tier:       tier,
+		Build:      edition.BuildEnterprise,
 		IncludeMCP: true,
 	})
 	if err != nil {

@@ -5,6 +5,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -147,6 +148,7 @@ func testBuilds(t *testing.T) []build {
 	}
 	return []build{
 		{dotcom: false, tier: edition.Free, catalog: free()},
+		{unlicensed: true, tier: edition.Free, catalog: free()},
 		{dotcom: true, tier: edition.Free, catalog: free()},
 		{dotcom: false, tier: edition.Premium, catalog: premium(false, false)},
 		{dotcom: true, tier: edition.Premium, catalog: premium(true, false)},
@@ -231,6 +233,9 @@ func TestAssemble_SyntheticBuilds_CountsWhatEachBuildServes(t *testing.T) {
 	}
 	if wantTotal := [2][3]int{{2, 3, 3}, {2, 4, 4}}; ref.served != wantTotal {
 		t.Errorf("reference served = %v, want %v", ref.served, wantTotal)
+	}
+	if widget.unlicensed != 1 || ref.unlicensed != 2 {
+		t.Errorf("unlicensed Enterprise Edition served %d of the widgets and %d in all, want 1 and 2", widget.unlicensed, ref.unlicensed)
 	}
 }
 
@@ -395,12 +400,108 @@ func TestClassIndex_EachInstanceClass_HasItsOwnIndex(t *testing.T) {
 func TestDefaultBuilds_CatalogFails_NamesTheBuild(t *testing.T) {
 	original := buildCatalog
 	t.Cleanup(func() { buildCatalog = original })
-	buildCatalog = func(*gitlabclient.Client, *config.ServerConfig) (*actioncatalog.Catalog, gitlabtools.WithheldActions, error) {
-		return nil, gitlabtools.WithheldActions{}, errors.New("boom")
+	for name, tc := range map[string]struct {
+		fails edition.Build
+		want  string
+	}{
+		"the first":                         {edition.BuildCommunity, "build the free catalog (GitLab.com false): boom"},
+		"the unlicensed Enterprise Edition": {edition.BuildEnterprise, "build the free catalog of an unlicensed Enterprise Edition: boom"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			buildCatalog = func(_ *gitlabclient.Client, cfg *config.ServerConfig) (*actioncatalog.Catalog, gitlabtools.WithheldActions, error) {
+				if cfg.Build == tc.fails {
+					return nil, gitlabtools.WithheldActions{}, errors.New("boom")
+				}
+				return actioncatalog.NewCatalog(), gitlabtools.WithheldActions{}, nil
+			}
+			_, err := defaultBuilds()
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("defaultBuilds() error = %v, want %q", err, tc.want)
+			}
+		})
 	}
-	_, err := defaultBuilds()
-	if err == nil || !strings.Contains(err.Error(), "build the free catalog (GitLab.com false): boom") {
-		t.Errorf("defaultBuilds() error = %v, want the failing build named", err)
+}
+
+// TestAssemble_WhatCommunityEditionLacks_IsMarkedWithTheBuild verifies an
+// action and a parameter an unlicensed Enterprise Edition serves and Community
+// Edition does not are marked with the build in each language, that GitLab.com
+// serving them too changes nothing, and that a parameter of such an action
+// carries no mark of its own.
+func TestAssemble_WhatCommunityEditionLacks_IsMarkedWithTheBuild(t *testing.T) {
+	widened := testAction("list", "gitlab_widget_list", func(action *actioncatalog.Action) {
+		action.Route.InputSchema = schemaOf(nil, "project_id", "approver")
+	})
+	narrow := testAction("list", "gitlab_widget_list", func(action *actioncatalog.Action) {
+		action.Route.InputSchema = schemaOf(nil, "project_id")
+	})
+	collect := testAction("graph", "gitlab_widget_graph", func(action *actioncatalog.Action) {
+		action.Route.InputSchema = schemaOf(nil, "tag")
+	})
+	catalog := func(actions ...actioncatalog.Action) *actioncatalog.Catalog {
+		return testCatalog(t, testGroup("gitlab_widget", actioncatalog.SurfaceKindMetaGroup, nil, actions...))
+	}
+	builds := []build{
+		{tier: edition.Free, catalog: catalog(narrow)},
+		{unlicensed: true, tier: edition.Free, catalog: catalog(widened, collect)},
+		{dotcom: true, tier: edition.Free, catalog: catalog(widened, collect)},
+	}
+	ref, err := assemble(builds, testSurfaces(), nil, testGrants())
+	if err != nil {
+		t.Fatalf("assemble() error = %v", err)
+	}
+	graph, list := actionByID(t, ref, "widget.graph"), actionByID(t, ref, "widget.list")
+	if !graph.enterpriseOnly || graph.dotcomOnly || graph.selfManagedOnly || tierLabel(graph) != "Free (Enterprise Edition)" {
+		t.Errorf("widget.graph is labeled %q with enterpriseOnly %t, want the build alone", tierLabel(graph), graph.enterpriseOnly)
+	}
+	if list.enterpriseOnly || tierLabel(list) != "Free" {
+		t.Errorf("widget.list is labeled %q, want Free", tierLabel(list))
+	}
+	if table := parameterTable(list, english); !strings.Contains(table, "`approver` (Enterprise Edition)") || strings.Contains(table, "`project_id` (") {
+		t.Errorf("the parameters of widget.list read %s, want the approver alone marked", table)
+	}
+	if table := parameterTable(graph, english); strings.Contains(table, "(") {
+		t.Errorf("the parameters of widget.graph read %s, want no mark beside the action's own", table)
+	}
+	for _, lang := range []language{english, spanish} {
+		t.Run(lang.code, func(t *testing.T) {
+			blocks := strings.Join(availability(ref.groups[0], lang), "\n")
+			if want := fmt.Sprintf(lang.servedBuilds, "Free", 1, 2, 2); !strings.Contains(blocks, want) {
+				t.Errorf("the availability reads %q, want %q in it", blocks, want)
+			}
+			if intro := actionsIntro(ref.groups[0], lang, "19.7"); !strings.HasSuffix(intro, lang.paramEnterpriseNote) {
+				t.Errorf("the intro reads %q, want the note on the marked parameter", intro)
+			}
+			var section strings.Builder
+			writeAction(&section, graph, lang, func(string) string { return "" })
+			if want := fmt.Sprintf(lang.factTier, fmt.Sprintf(lang.factEnterpriseOnly, "Free")); !strings.Contains(section.String(), want) {
+				t.Errorf("the action reads %q, want %q in it", section.String(), want)
+			}
+		})
+	}
+}
+
+// TestAssemble_RealCatalog_EnterpriseBuildActions_AreLabeled verifies the
+// labels of the actions only an Enterprise Edition build has in the catalog
+// this binary builds, and of an input only that build reads.
+func TestAssemble_RealCatalog_EnterpriseBuildActions_AreLabeled(t *testing.T) {
+	ref := mustRealReference(t)
+	for id, want := range map[string]string{
+		"admin.license_get":            "Free (Self-Managed, Enterprise Edition)",
+		"release.evidence_create":      "Free (Enterprise Edition)",
+		"admin.experiment_list":        "Free (GitLab.com)",
+		"merge_request.list":           "Free",
+		"merge_request.approval_state": "Premium",
+	} {
+		t.Run(id, func(t *testing.T) {
+			if got := tierLabel(actionByID(t, ref, id)); got != want {
+				t.Errorf("tierLabel() = %q, want %q", got, want)
+			}
+		})
+	}
+	for _, p := range actionByID(t, ref, "merge_request.list").params {
+		if want := strings.HasPrefix(p.name, "approved_by_"); p.enterprise != want {
+			t.Errorf("merge_request.list %s is marked with the build: %t, want %t", p.name, p.enterprise, want)
+		}
 	}
 }
 
@@ -486,14 +587,19 @@ func TestDefaultBuilds_RealCatalog_BuildsEachClassAtEachTierInOrder(t *testing.T
 	}
 	var shape []string
 	for _, b := range builds {
-		shape = append(shape, tierNames[b.tier]+map[bool]string{false: "/self-managed", true: "/gitlab.com"}[b.dotcom])
+		shape = append(shape, tierNames[b.tier]+map[bool]string{false: "/self-managed", true: "/gitlab.com"}[b.dotcom]+map[bool]string{true: "/unlicensed"}[b.unlicensed])
 	}
-	want := []string{"Free/self-managed", "Free/gitlab.com", "Premium/self-managed", "Premium/gitlab.com", "Ultimate/self-managed", "Ultimate/gitlab.com"}
+	want := []string{"Free/self-managed", "Free/self-managed/unlicensed", "Free/gitlab.com", "Premium/self-managed", "Premium/gitlab.com", "Ultimate/self-managed", "Ultimate/gitlab.com"}
 	if !slices.Equal(shape, want) {
 		t.Errorf("builds = %v, want %v", shape, want)
 	}
-	_, selfManaged := builds[4].catalog.Action("orbit.status")
-	_, dotcom := builds[5].catalog.Action("orbit.status")
+	_, onCommunity := builds[0].catalog.Action("release.evidence_create")
+	_, onEnterprise := builds[1].catalog.Action("release.evidence_create")
+	if onCommunity || !onEnterprise {
+		t.Errorf("release.evidence_create served on Community Edition %t, on an unlicensed Enterprise Edition %t, want the second only", onCommunity, onEnterprise)
+	}
+	_, selfManaged := builds[5].catalog.Action("orbit.status")
+	_, dotcom := builds[6].catalog.Action("orbit.status")
 	if selfManaged || !dotcom {
 		t.Errorf("orbit.status served self-managed %t, GitLab.com %t, want GitLab.com only", selfManaged, dotcom)
 	}

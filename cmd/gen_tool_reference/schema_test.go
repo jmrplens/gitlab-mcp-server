@@ -82,7 +82,7 @@ func TestParameters_Schema_RequiredFirstThenByName(t *testing.T) {
 		"required": []any{"zeta", "mid"},
 		"anyOf":    []any{map[string]any{"required": []any{"alpha"}}, map[string]any{"required": []any{"beta", "zeta"}}},
 	}
-	params, oneOf, _ := parameters(schema, map[string]edition.Tier{"beta": edition.Premium})
+	params, oneOf, _ := parameters(schema, map[string]edition.Tier{"beta": edition.Premium}, nil)
 	var order []string
 	for _, p := range params {
 		order = append(order, p.name)
@@ -140,7 +140,7 @@ func TestParameters_Alternatives_ReadAsFindAndTheManifestReadThem(t *testing.T) 
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			_, oneOf, exclusive := parameters(tc.schema, nil)
+			_, oneOf, exclusive := parameters(tc.schema, nil, nil)
 			if !slices.EqualFunc(oneOf, tc.want, slices.Equal[[]string]) {
 				t.Errorf("oneOf = %v, want %v", oneOf, tc.want)
 			}
@@ -152,7 +152,7 @@ func TestParameters_Alternatives_ReadAsFindAndTheManifestReadThem(t *testing.T) 
 }
 
 func TestParameters_NoAlternatives_HasNoOneOf(t *testing.T) {
-	_, oneOf, exclusive := parameters(schemaOf(nil, "a"), nil)
+	_, oneOf, exclusive := parameters(schemaOf(nil, "a"), nil, nil)
 	if oneOf != nil || exclusive {
 		t.Errorf("oneOf = %v, exclusive = %t, want nil and false", oneOf, exclusive)
 	}

@@ -7836,6 +7836,31 @@ func TestMatchCatalogActions_EachColumnCarriesItsOwnValue(t *testing.T) {
 	}
 }
 
+// TestToolSearchDescription_AnActionCommunityEditionLacks_SaysTheBuild covers
+// the mark of the rows a search lists without knowing which build an instance
+// runs, over the catalog a search reads and at a length the table cuts.
+func TestToolSearchDescription_AnActionCommunityEditionLacks_SaysTheBuild(t *testing.T) {
+	catalog, err := buildToolSearchCatalog(edition.Free)
+	if err != nil {
+		t.Fatalf("buildToolSearchCatalog: %v", err)
+	}
+	for id, marked := range map[actioncatalog.ActionID]bool{"admin.license_get": true, "release.evidence_create": true, "release.get": false} {
+		t.Run(string(id), func(t *testing.T) {
+			action, ok := catalog.Action(id)
+			if !ok {
+				t.Fatalf("a search at Free does not list %s", id)
+			}
+			got := toolSearchDescription(action)
+			if strings.HasPrefix(got, toolSearchEnterpriseMark) != marked {
+				t.Errorf("the row reads %q, want the build named: %t", got, marked)
+			}
+			if !strings.HasSuffix(got, truncateDescription(actionSearchDescription(action))) {
+				t.Errorf("the row reads %q, want it to end with the action's own description", got)
+			}
+		})
+	}
+}
+
 // TestActionSearchDescription_FallsBackToUsage covers an action with no
 // individual tool description, which the meta-only ones have.
 func TestActionSearchDescription_FallsBackToUsage(t *testing.T) {

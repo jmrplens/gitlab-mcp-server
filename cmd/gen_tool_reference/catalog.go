@@ -32,9 +32,13 @@ var tierNames = [...]string{edition.Free: "Free", edition.Premium: "Premium", ed
 // build is one catalog as the server assembles it for an instance class and a
 // tier.
 type build struct {
-	dotcom  bool
-	tier    edition.Tier
-	catalog *actioncatalog.Catalog
+	dotcom bool
+	// unlicensed is a self-managed Enterprise Edition instance without a
+	// license, which is Free and has more than the Community Edition one the
+	// other Free build of that class describes (ADR-0028).
+	unlicensed bool
+	tier       edition.Tier
+	catalog    *actioncatalog.Catalog
 }
 
 // buildCatalog is dynamiccatalog.Build behind a variable. It assembles the
@@ -45,7 +49,9 @@ var buildCatalog = dynamiccatalog.Build
 // defaultBuilds builds the catalog the default dynamic surface serves, for a
 // self-managed instance and for GitLab.com at each tier, in ascending tier
 // order: a later build of an action is the wider one, which is what its
-// parameters are read from.
+// parameters are read from. A self-managed instance is built twice at Free,
+// as Community Edition and then as an Enterprise Edition without a license,
+// so that what only the second serves is told from what every instance does.
 func defaultBuilds() ([]build, error) {
 	selfManaged, cleanup := mcpsurface.NewStubClient()
 	defer cleanup()
@@ -53,11 +59,19 @@ func defaultBuilds() ([]build, error) {
 	var builds []build
 	for _, tier := range tiers {
 		for _, client := range clients {
-			catalog, _, err := buildCatalog(client, &config.ServerConfig{Tier: tier})
+			catalog, _, err := buildCatalog(client, &config.ServerConfig{Tier: tier, Build: edition.DescribedBuild(tier)})
 			if err != nil {
 				return nil, fmt.Errorf("build the %s catalog (GitLab.com %t): %w", tier, client.IsGitLabDotCom(), err)
 			}
 			builds = append(builds, build{dotcom: client.IsGitLabDotCom(), tier: tier, catalog: catalog})
+			if tier != edition.Free || client.IsGitLabDotCom() {
+				continue
+			}
+			catalog, _, err = buildCatalog(client, &config.ServerConfig{Tier: tier, Build: edition.BuildEnterprise})
+			if err != nil {
+				return nil, fmt.Errorf("build the %s catalog of an unlicensed Enterprise Edition: %w", tier, err)
+			}
+			builds = append(builds, build{unlicensed: true, tier: tier, catalog: catalog})
 		}
 	}
 	return builds, nil
@@ -94,8 +108,9 @@ func addNames(into map[string]bool, listed []*mcp.Tool) {
 type reference struct {
 	groups []*refGroup
 	// served counts every action each build serves, indexed like
-	// refGroup.served.
-	served [2][3]int
+	// refGroup.served, and unlicensed what refGroup.unlicensed counts.
+	served     [2][3]int
+	unlicensed int
 	// version is the GitLab release the token requirements were recorded
 	// from, as the fine-grained table names it.
 	version string
@@ -122,9 +137,12 @@ type refGroup struct {
 	scopes       []string
 	capabilities []string
 	// served is how many of the group's actions each build serves, indexed by
-	// instance class (self-managed, GitLab.com) and tier.
-	served  [2][3]int
-	actions []*refAction
+	// instance class (self-managed, GitLab.com) and tier. The self-managed
+	// Free count is Community Edition's, and unlicensed is an Enterprise
+	// Edition instance's without a license.
+	served     [2][3]int
+	unlicensed int
+	actions    []*refAction
 }
 
 // refAction is one action as a page describes it.
@@ -141,11 +159,14 @@ type refAction struct {
 	// selfManagedOnly is an action no GitLab.com build serves, which GitLab
 	// offers only on a self-managed or Dedicated instance.
 	selfManagedOnly bool
-	readOnly        bool
-	destructive     bool
-	idempotent      bool
-	description     string
-	params          []param
+	// enterpriseOnly is a Free action Community Edition does not have, which
+	// every Enterprise Edition instance serves without a license.
+	enterpriseOnly bool
+	readOnly       bool
+	destructive    bool
+	idempotent     bool
+	description    string
+	params         []param
 	// oneOf lists the alternative parameter sets of which the schema requires
 	// at least one, beside the parameters it always requires, each holding
 	// what it adds to them (actioncatalog.RequiredParamAlternatives), and
@@ -170,10 +191,12 @@ type refAction struct {
 	fineGrained *finegrained.Description
 
 	// latest is the widest build's copy of the action, and paramTiers the
-	// lowest tier at which each of its parameters is served. Both are read
-	// once every build has been seen.
-	latest     actioncatalog.Action
-	paramTiers map[string]edition.Tier
+	// lowest tier at which each of its parameters is served, with
+	// paramEnterprise naming the ones Community Edition alone lacks at Free.
+	// All are read once every build has been seen.
+	latest          actioncatalog.Action
+	paramTiers      map[string]edition.Tier
+	paramEnterprise map[string]bool
 }
 
 // classIndex is the index of an instance class in the served counts.
@@ -234,12 +257,20 @@ func (a *assembly) fold(b build, group actioncatalog.Group) {
 		a.groups[group.ToolName] = rg
 		a.ref.groups = append(a.ref.groups, rg)
 	}
-	rg.served[classIndex(b.dotcom)][b.tier] += len(group.Actions)
-	a.ref.served[classIndex(b.dotcom)][b.tier] += len(group.Actions)
+	if b.unlicensed {
+		rg.unlicensed += len(group.Actions)
+		a.ref.unlicensed += len(group.Actions)
+	} else {
+		rg.served[classIndex(b.dotcom)][b.tier] += len(group.Actions)
+		a.ref.served[classIndex(b.dotcom)][b.tier] += len(group.Actions)
+	}
 	for _, action := range group.ActionsInOrder() {
 		ra := a.actions[string(action.ID)]
 		if ra == nil {
-			ra = &refAction{id: string(action.ID), tier: b.tier, dotcomOnly: true, selfManagedOnly: true, paramTiers: map[string]edition.Tier{}}
+			ra = &refAction{
+				id: string(action.ID), tier: b.tier, dotcomOnly: true, selfManagedOnly: true, enterpriseOnly: b.unlicensed,
+				paramTiers: map[string]edition.Tier{}, paramEnterprise: map[string]bool{},
+			}
 			a.actions[ra.id] = ra
 			rg.actions = append(rg.actions, ra)
 		}
@@ -249,6 +280,7 @@ func (a *assembly) fold(b build, group actioncatalog.Group) {
 		for name := range properties(action.Route.InputSchema) {
 			if _, seen := ra.paramTiers[name]; !seen {
 				ra.paramTiers[name] = b.tier
+				ra.paramEnterprise[name] = b.unlicensed && !ra.enterpriseOnly
 			}
 		}
 	}
@@ -286,6 +318,6 @@ func (ra *refAction) finish(group *refGroup, surfaces surfaceNames, index map[st
 		return fmt.Errorf("%s: the individual surface registers no tool %q", ra.id, ra.individual)
 	}
 	ra.description = servedDescription(action, index)
-	ra.params, ra.oneOf, ra.exclusive = parameters(action.Route.InputSchema, ra.paramTiers)
+	ra.params, ra.oneOf, ra.exclusive = parameters(action.Route.InputSchema, ra.paramTiers, ra.paramEnterprise)
 	return nil
 }

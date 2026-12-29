@@ -53,10 +53,13 @@ type language struct {
 	servedIntro      string
 	servedTier       string
 	servedSplit      string
-	scope            string
-	scopeJoin        string
-	capabilities     map[string]string
-	readOnlyCount    string
+	// servedBuilds is servedSplit for the Free tier of a group Community
+	// Edition serves less of than an Enterprise Edition without a license.
+	servedBuilds  string
+	scope         string
+	scopeJoin     string
+	capabilities  map[string]string
+	readOnlyCount string
 	// readOnlyCountSplit is readOnlyCount for a group whose instance
 	// classes serve different actions, counted per class.
 	readOnlyCountSplit string
@@ -65,6 +68,9 @@ type language struct {
 	requirementIntro string
 	destructiveNote  string
 	paramTierNote    string
+	// paramEnterpriseNote is paramTierNote for the parameters marked with the
+	// build that reads them.
+	paramEnterpriseNote string
 
 	columnAction     string
 	columnTier       string
@@ -86,7 +92,10 @@ type language struct {
 	// serves, which GitLab offers only on a self-managed or Dedicated
 	// instance.
 	factSelfManagedOnly string
-	factBehavior        string
+	// factEnterpriseOnly is the same for a Free action Community Edition does
+	// not have.
+	factEnterpriseOnly string
+	factBehavior       string
 
 	// factClassic is the line of the scope a classic or OAuth token needs:
 	// classicReadAPI or classicAPI, then classicGroupScopes naming the scopes
@@ -199,7 +208,7 @@ var english = language{
 	indexLabel:       "Overview",
 	indexDescription: "Every action of GitLab MCP Server by domain: its canonical ID, its meta-tool and individual tool, its tier, the token it needs, its annotations and its parameters.",
 	indexIntro:       "One page per catalog group, each listing every action of the group with its canonical ID, the tools that reach it on each surface, the tier that serves it, the scope a classic or OAuth token needs for it and what a fine-grained token needs, its annotations and its parameters. The pages are generated from the catalog the server builds and from the requests each action sends, so what they say about an action is what the server serves; only the overview and the sample questions of a page are written by hand.",
-	indexTotals:      "On GitLab.com at Ultimate the catalog holds %d actions; a self-managed Ultimate instance serves %d, a Premium one %d and a Free one %d.",
+	indexTotals:      "On GitLab.com at Ultimate the catalog holds %d actions; a self-managed Ultimate instance serves %d, a Premium one %d, an Enterprise Edition one without a license %d and a Community Edition one %d.",
 
 	headingQuestions:    "Sample questions",
 	headingCall:         "How to call it",
@@ -215,6 +224,7 @@ var english = language{
 	servedIntro:      "How many of these actions an instance serves at each tier, out of a total of %d:",
 	servedTier:       "- **%s**: %d",
 	servedSplit:      "- **%s**: %d on a self-managed instance, %d on GitLab.com",
+	servedBuilds:     "- **%s**: %d on Community Edition, %d on an Enterprise Edition instance without a license, %d on GitLab.com",
 	scope:            "Listed only for a token that carries %s: the server removes the group from every surface for a token whose scopes it knows and that lacks it.",
 	scopeJoin:        " and ",
 	capabilities: map[string]string{
@@ -223,10 +233,11 @@ var english = language{
 	readOnlyCount:      "Read-only actions: %d of %d, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served %d of the %d.",
 	readOnlyCountSplit: "Read-only actions, the ones a deployment in read-only mode keeps: %d of the %d a self-managed instance serves, and %d of the %d GitLab.com serves. A token with `read_api` and not `api` is served %d of the %d on a self-managed instance, and %d of the %d on GitLab.com.",
 
-	actionsIntro:     "The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served.",
-	requirementIntro: "The token lines say what GitLab %s requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.",
-	destructiveNote:  "A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).",
-	paramTierNote:    "A parameter followed by a tier in parentheses is served only from that tier on.",
+	actionsIntro:        "The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served.",
+	requirementIntro:    "The token lines say what GitLab %s requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.",
+	destructiveNote:     "A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).",
+	paramTierNote:       "A parameter followed by a tier in parentheses is served only from that tier on.",
+	paramEnterpriseNote: "A parameter followed by Enterprise Edition in parentheses is served by every Enterprise Edition instance and by GitLab.com, with or without a license, and not on Community Edition, which ignores it.",
 
 	columnAction:     "Action",
 	columnTier:       "Tier",
@@ -245,6 +256,7 @@ var english = language{
 	factTier:            "- **Tier**: %s",
 	factDotcomOnly:      "%s, GitLab.com only",
 	factSelfManagedOnly: "%s, self-managed and Dedicated only",
+	factEnterpriseOnly:  "%s, Enterprise Edition build only, with or without a license",
 	factBehavior:        "- **Behavior**: %s",
 
 	factClassic:                "- **Classic or OAuth token**: %s",
@@ -284,7 +296,7 @@ var spanish = language{
 	indexLabel:       "Descripción general",
 	indexDescription: "Cada acción de GitLab MCP Server por dominio: su ID canónico, su meta-herramienta y su herramienta individual, su nivel, el token que necesita, sus anotaciones y sus parámetros.",
 	indexIntro:       "Una página por grupo del catálogo, cada una con todas las acciones del grupo: su ID canónico, las herramientas que la alcanzan en cada superficie, el nivel que la sirve, el scope que necesita para ella un token clásico u OAuth y lo que necesita un token de grano fino, sus anotaciones y sus parámetros. Las páginas se generan a partir del catálogo que construye el servidor y de las peticiones que envía cada acción, así que lo que dicen de una acción es lo que sirve el servidor; solo la descripción general y las preguntas de ejemplo de cada página están escritas a mano.",
-	indexTotals:      "En GitLab.com con Ultimate el catálogo tiene %d acciones; una instancia autogestionada sirve %d con Ultimate, %d con Premium y %d con Free.",
+	indexTotals:      "En GitLab.com con Ultimate el catálogo tiene %d acciones; una instancia autogestionada sirve %d con Ultimate, %d con Premium, %d si es una Enterprise Edition sin licencia y %d si es una Community Edition.",
 
 	headingQuestions:    "Preguntas de ejemplo",
 	headingCall:         "Cómo llamarlo",
@@ -300,6 +312,7 @@ var spanish = language{
 	servedIntro:      "Cuántas de estas acciones sirve una instancia en cada nivel, de un total de %d:",
 	servedTier:       "- **%s**: %d",
 	servedSplit:      "- **%s**: %d en una instancia autogestionada, %d en GitLab.com",
+	servedBuilds:     "- **%s**: %d en Community Edition, %d en una instancia Enterprise Edition sin licencia, %d en GitLab.com",
 	scope:            "Solo se lista para un token que tenga %s: el servidor quita el grupo de todas las superficies a un token cuyos ámbitos conoce y que no lo tiene.",
 	scopeJoin:        " y ",
 	capabilities: map[string]string{
@@ -308,10 +321,11 @@ var spanish = language{
 	readOnlyCount:      "Acciones de solo lectura: %d de %d, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven %d de las %d.",
 	readOnlyCountSplit: "Acciones de solo lectura, las que conserva un despliegue en modo de solo lectura: %d de las %d que sirve una instancia autogestionada, y %d de las %d que sirve GitLab.com. A un token con `read_api` y sin `api` se le sirven %d de las %d en una instancia autogestionada, y %d de las %d en GitLab.com.",
 
-	actionsIntro:     "La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés.",
-	requirementIntro: "Las líneas de token dicen lo que exige GitLab %s a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.",
-	destructiveNote:  "Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).",
-	paramTierNote:    "Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.",
+	actionsIntro:        "La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés.",
+	requirementIntro:    "Las líneas de token dicen lo que exige GitLab %s a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.",
+	destructiveNote:     "Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).",
+	paramTierNote:       "Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.",
+	paramEnterpriseNote: "Un parámetro seguido de Enterprise Edition entre paréntesis se sirve en toda instancia Enterprise Edition y en GitLab.com, con licencia o sin ella, y no en Community Edition, que lo ignora.",
 
 	columnAction:     "Acción",
 	columnTier:       "Nivel",
@@ -330,6 +344,7 @@ var spanish = language{
 	factTier:            "- **Nivel**: %s",
 	factDotcomOnly:      "%s, solo GitLab.com",
 	factSelfManagedOnly: "%s, solo autogestionada y Dedicated",
+	factEnterpriseOnly:  "%s, solo Enterprise Edition, con licencia o sin ella",
 	factBehavior:        "- **Comportamiento**: %s",
 
 	factClassic:                "- **Token clásico u OAuth**: %s",
