@@ -50,7 +50,7 @@ type QueueMetadata struct {
 	GlRootNamespaceID            string `json:"gl_root_namespace_id,omitempty"            url:"gl_root_namespace_id,omitempty"            jsonschema:"ID of the root namespace"`
 	GlUserID                     string `json:"gl_user_id,omitempty"                      url:"gl_user_id,omitempty"                      jsonschema:"ID of the GitLab user in the job's context"`
 	OrganizationID               string `json:"organization_id,omitempty"                 url:"organization_id,omitempty"                 jsonschema:"ID of the organization"`
-	SubscriptionPlan             string `json:"subscription_plan,omitempty"               url:"subscription_plan,omitempty"               jsonschema:"Subscription plan of the root namespace, GitLab.com only"`
+	SubscriptionPlan             string `json:"subscription_plan,omitempty"               url:"subscription_plan,omitempty"               build:"ee" jsonschema:"Subscription plan of the root namespace, GitLab.com only"`
 	CallerID                     string `json:"caller_id,omitempty"                       url:"caller_id,omitempty"                       jsonschema:"Endpoint or background job that scheduled the jobs, such as ProjectsController#create or PostReceive"`
 	RootCallerID                 string `json:"root_caller_id,omitempty"                  url:"root_caller_id,omitempty"                  jsonschema:"Endpoint or background job at the root of the chain that scheduled the jobs"`
 	FeatureCategory              string `json:"feature_category,omitempty"                url:"feature_category,omitempty"                jsonschema:"Feature category of the jobs, such as team_planning or code_review"`
@@ -66,7 +66,7 @@ type QueueMetadata struct {
 	MergeActionStatus            string `json:"merge_action_status,omitempty"             url:"merge_action_status,omitempty"             jsonschema:"Merge action status in the jobs' context"`
 	BulkImportEntityID           string `json:"bulk_import_entity_id,omitempty"           url:"bulk_import_entity_id,omitempty"           jsonschema:"ID of the bulk import entity in the jobs' context"`
 	KubernetesAgentID            string `json:"kubernetes_agent_id,omitempty"             url:"kubernetes_agent_id,omitempty"             jsonschema:"ID of the agent for Kubernetes in the jobs' context"`
-	AIResource                   string `json:"ai_resource,omitempty"                     url:"ai_resource,omitempty"                     jsonschema:"AI resource in the jobs' context"`
+	AIResource                   string `json:"ai_resource,omitempty"                     url:"ai_resource,omitempty"                     build:"ee" jsonschema:"AI resource in the jobs' context. Needs GitLab Enterprise Edition"`
 	ArtifactSize                 string `json:"artifact_size,omitempty"                   url:"artifact_size,omitempty"                   jsonschema:"Artifact size in the jobs' context"`
 	ArtifactUsedCDN              string `json:"artifact_used_cdn,omitempty"               url:"artifact_used_cdn,omitempty"               jsonschema:"Whether the artifact was served from a CDN, in the jobs' context"`
 	ArtifactsDependenciesCount   string `json:"artifacts_dependencies_count,omitempty"    url:"artifacts_dependencies_count,omitempty"    jsonschema:"Number of artifact dependencies in the jobs' context"`

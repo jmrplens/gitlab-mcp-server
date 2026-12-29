@@ -452,12 +452,13 @@ func TestBuildReport_EveryFindingAnswered_TheDomainNeedsNoWork(t *testing.T) {
 }
 
 // realTierCatalogs builds the three catalogs the report reads, the way
-// buildReport builds them.
+// buildReport builds them, with Free on an Enterprise Edition build, whose
+// schemas hold every parameter Free is offered anywhere.
 func realTierCatalogs(t *testing.T) tierCatalogs {
 	t.Helper()
 	var catalogs tierCatalogs
 	for level, opts := range []tools.ActionCatalogOptions{
-		{Enterprise: false, IncludeMCP: true},
+		{Build: edition.BuildEnterprise, IncludeMCP: true},
 		{Tier: edition.Premium, IncludeMCP: true},
 		{Enterprise: true, IncludeMCP: true},
 	} {

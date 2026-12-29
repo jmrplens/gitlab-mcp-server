@@ -24,8 +24,8 @@ type DirectListInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id"               jsonschema:"Project ID or URL-encoded path,required"`
 	Query        string               `json:"query,omitempty"          jsonschema:"Filter members by name, email or username"`
 	UserIDs      []int64              `json:"user_ids,omitempty"       jsonschema:"Filter the results to only the listed user IDs"`
-	SkipUsers    []int64              `json:"skip_users,omitempty"     jsonschema:"Leave these user IDs out of the results. GitLab Community Edition ignores it"`
-	ShowSeatInfo bool                 `json:"show_seat_info,omitempty" jsonschema:"Include seat usage information (is_using_seat) for each member"`
+	SkipUsers    []int64              `json:"skip_users,omitempty"     build:"ee" jsonschema:"Leave these user IDs out of the results. Needs GitLab Enterprise Edition"`
+	ShowSeatInfo bool                 `json:"show_seat_info,omitempty" build:"ee" jsonschema:"Include seat usage information (is_using_seat) for each member. Needs GitLab Enterprise Edition"`
 	toolutil.PaginationInput
 }
 

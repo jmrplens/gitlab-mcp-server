@@ -1560,6 +1560,102 @@ func TestActionCatalog_GitLabDotComAdministration_IsServedThereAtFree(t *testing
 	}
 }
 
+// enterpriseBuildInputs are the params only an Enterprise Edition build takes,
+// with no license needed to send them, by the action that offers them. A
+// Community Edition instance drops every one of them and answers with success.
+var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
+	"merge_request.list":        {"approved_by_ids", "approved_by_usernames"},
+	"merge_request.list_global": {"approved_by_ids", "approved_by_usernames"},
+	"merge_request.list_group":  {"approved_by_ids", "approved_by_usernames"},
+	"group.create": append([]string{
+		"membership_lock", "shared_runners_minutes_limit", "extra_shared_runners_minutes_limit",
+	}, groupDuoInputs...),
+	"group.update": append([]string{
+		"membership_lock", "shared_runners_minutes_limit", "extra_shared_runners_minutes_limit",
+		"duo_features_enabled", "lock_duo_features_enabled", "web_based_commit_signing_enabled",
+		"amazon_q_auto_review_enabled", "auto_duo_code_review_enabled", "duo_code_review_decisions_enabled",
+		"duo_code_review_level_allowed", "duo_code_review_default_level", "duo_core_features_enabled",
+		"model_prompt_cache_enabled", "duo_template_project_id", "enabled_foundational_flows",
+		"create_code_review_flow_consent", "foundational_agents_statuses", "duo_namespace_access_rules",
+	}, groupDuoInputs...),
+	"group.group_member_edit":    {"member_role_id"},
+	"group.member_direct_list":   {"skip_users", "show_seat_info"},
+	"group.members":              {"show_seat_info"},
+	"project.member_edit":        {"member_role_id"},
+	"project.member_direct_list": {"skip_users", "show_seat_info"},
+	"project.members":            {"show_seat_info"},
+	"project.create":             {"auto_duo_code_review_enabled"},
+	"project.create_for_user":    {"auto_duo_code_review_enabled"},
+	"project.update": {
+		"auto_duo_code_review_enabled", "duo_code_review_decisions_enabled", "duo_code_review_level_allowed",
+		"duo_code_review_default_level", "web_based_commit_signing_enabled", "merge_pipelines_enabled",
+	},
+	"project.list":               {"include_hidden"},
+	"project.list_forks":         {"include_hidden"},
+	"project.list_user_projects": {"include_hidden"},
+	"project.list_user_starred":  {"include_hidden"},
+	"project.mirror_add":         {"mirror_branch_regex"},
+	"project.mirror_edit":        {"mirror_branch_regex"},
+	"project.integration_set_jira": {
+		"jira_check_enabled", "jira_exists_check_enabled", "jira_assignee_check_enabled",
+		"jira_status_check_enabled", "jira_allowed_statuses_as_string",
+	},
+	"user.list":   {"skip_ldap"},
+	"user.modify": {"policy_advanced_editor"},
+	"user.notification_global_update": {
+		"approver", "service_account_failed_pipeline", "service_account_fixed_pipeline", "service_account_success_pipeline",
+	},
+	"user.notification_project_update": {
+		"approver", "service_account_failed_pipeline", "service_account_fixed_pipeline", "service_account_success_pipeline",
+	},
+	"user.notification_group_update": {
+		"service_account_failed_pipeline", "service_account_fixed_pipeline", "service_account_success_pipeline",
+	},
+	"user.preferences_update":    {"policy_advanced_editor"},
+	"admin.sidekiq_queue_delete": {"ai_resource", "subscription_plan"},
+}
+
+// groupDuoInputs are the GitLab Duo settings a group create and a group update
+// both take.
+var groupDuoInputs = []string{
+	"ai_settings_attributes", "duo_availability", "experiment_features_enabled", "duo_auto_mode_availability",
+	"duo_code_suggestions_availability", "duo_custom_agents_availability", "duo_custom_flows_availability",
+	"duo_external_agents_availability", "duo_foundational_flows_availability", "duo_scheduled_automations_availability",
+	"tool_approval_for_session_availability",
+}
+
+// TestActionCatalog_EnterpriseBuildInputs_AreOfferedByTheBuildAndNotByTheTier
+// holds every param only an Enterprise Edition build takes to the schemas of
+// the instances that take it: offered at Free on that build and on GitLab.com,
+// and left out on Community Edition and where nobody read the build, whose
+// schemas name it as pruned with the build it needs. The table is held to the
+// tags both ways: a param pruned for the build and missing here fails too.
+func TestActionCatalog_EnterpriseBuildInputs_AreOfferedByTheBuildAndNotByTheTier(t *testing.T) {
+	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity})
+	unread := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free})
+	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise})
+	hosted := mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Tier: edition.Free})
+	for id, fields := range enterpriseBuildInputs {
+		t.Run(string(id), func(t *testing.T) {
+			for _, field := range fields {
+				if actionHasInputProp(t, community, id, field) || actionHasInputProp(t, unread, id, field) {
+					t.Errorf("%q is offered on Community Edition or where nobody read the build", field)
+				}
+				if !actionHasInputProp(t, free, id, field) || !actionHasInputProp(t, hosted, id, field) {
+					t.Errorf("%q is not offered on an Enterprise Edition build at Free", field)
+				}
+			}
+		})
+	}
+	for _, action := range community.Actions() {
+		for field, needs := range action.Route.TierPruned {
+			if needs == toolutil.NeedsEnterpriseBuild && !slices.Contains(enterpriseBuildInputs[action.ID], field) {
+				t.Errorf("%s %q is pruned for the build and is not in the table", action.ID, field)
+			}
+		}
+	}
+}
+
 // TestActionCatalog_PremiumTierHidesUltimate verifies the central tier filter
 // gates Ultimate-only groups out of a Premium instance while keeping Premium
 // groups. A Premium catalog must sit strictly between Free and Ultimate.
@@ -1849,6 +1945,7 @@ func TestCentralTierFilter_GroupSettingsAndFilters_AreOfferedFromTheTierGitLabHo
 		{name: "update_duo_features_enabled", id: "group.update", field: "duo_features_enabled", from: edition.Free},
 		{name: "update_lock_duo_features_enabled", id: "group.update", field: "lock_duo_features_enabled", from: edition.Free},
 		{name: "update_ai_settings_attributes", id: "group.update", field: "ai_settings_attributes", from: edition.Free},
+		{name: "update_allow_personal_snippets", id: "group.update", field: "allow_personal_snippets", from: edition.Premium},
 		{name: "list_repository_storage", id: "group.list", field: "repository_storage", from: edition.Premium},
 		{name: "list_marked_for_deletion_on", id: "group.list", field: "marked_for_deletion_on", from: edition.Free},
 		{name: "subgroups_repository_storage", id: "group.subgroups", field: "repository_storage", from: edition.Premium},
@@ -1879,6 +1976,7 @@ func TestCentralTierFilter_CustomMemberRoles_AreOfferedFromTheTierGitLabHonorsTh
 		{name: "share_with_group", id: "group.share_with_group", field: "member_role_id", from: edition.Ultimate},
 		{name: "project_member_edit", id: "project.member_edit", field: "member_role_id", from: edition.Free},
 		{name: "group_member_edit", id: "group.group_member_edit", field: "member_role_id", from: edition.Free},
+		{name: "user_create_group_id_for_saml", id: "user.create", field: "group_id_for_saml", from: edition.Premium},
 	})
 }
 
@@ -1978,6 +2076,11 @@ func TestCentralTierFilter_EpicNotification_IsOfferedWhereGitLabTakesIt(t *testi
 // Free group with GitLab Credits keeps them on GitLab.com.
 func TestCentralTierFilter_ProjectSettings_AreOfferedFromTheTierGitLabHonorsThem(t *testing.T) {
 	cases := []tieredInput{
+		{name: "update_merge_pipelines_enabled", id: "project.update", field: "merge_pipelines_enabled", from: edition.Free},
+		{name: "jira_vulnerabilities_enabled", id: "project.integration_set_jira", field: "vulnerabilities_enabled", from: edition.Ultimate},
+		{name: "jira_vulnerabilities_issuetype", id: "project.integration_set_jira", field: "vulnerabilities_issuetype", from: edition.Ultimate},
+		{name: "jira_project_key", id: "project.integration_set_jira", field: "project_key", from: edition.Ultimate},
+		{name: "jira_customize_jira_issue_enabled", id: "project.integration_set_jira", field: "customize_jira_issue_enabled", from: edition.Ultimate},
 		{name: "list_include_hidden", id: "project.list", field: "include_hidden", from: edition.Free},
 		{name: "update_allow_pipeline_trigger_approve_deployment", id: "project.update", field: "allow_pipeline_trigger_approve_deployment", from: edition.Premium},
 		{name: "update_ci_restrict_pipeline_cancellation_role", id: "project.update", field: "ci_restrict_pipeline_cancellation_role", from: edition.Premium},
@@ -2105,13 +2208,19 @@ func TestCentralTierFilter_OutputSchemasArePrunedLenientlyPerTier(t *testing.T) 
 // TestCentralTierFilter_SearchCodeContextBound_SurvivesEveryTier verifies that
 // the bound the code search input publishes for num_context_lines, the 0 to 20
 // GitLab Enterprise accepts, reaches the catalog every surface projects from,
-// at each tier. The input schema is pruned per tier, and a pruning that
+// at each tier that offers it: the advanced and exact code search that honor
+// it are Premium. The input schema is pruned per tier, and a pruning that
 // rebuilt the property would lose the bound: a client would then send 21,
 // which the handler refuses only once it is called and the individual tool's
 // schema no longer refuses at all.
 func TestCentralTierFilter_SearchCodeContextBound_SurvivesEveryTier(t *testing.T) {
 	const id = actioncatalog.ActionID("search.code")
-	for _, tier := range []edition.Tier{edition.Free, edition.Premium, edition.Ultimate} {
+	assertInputsOfferedFrom(t, []tieredInput{
+		{name: "num_context_lines", id: id, field: "num_context_lines", from: edition.Premium},
+		{name: "regex", id: id, field: "regex", from: edition.Premium},
+		{name: "search_type", id: id, field: "search_type", from: edition.Free},
+	})
+	for _, tier := range []edition.Tier{edition.Premium, edition.Ultimate} {
 		t.Run(tier.String(), func(t *testing.T) {
 			catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 			properties, _ := actionInputSchema(t, catalog, id)["properties"].(map[string]any)

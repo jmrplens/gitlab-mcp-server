@@ -62,9 +62,9 @@ type eventFields struct {
 
 	ChangeReviewerMergeRequest    *bool `json:"change_reviewer_merge_request,omitempty" jsonschema:"Notify when the reviewers of an MR change"`
 	NewRelease                    *bool `json:"new_release,omitempty" jsonschema:"Notify on new release"`
-	ServiceAccountFailedPipeline  *bool `json:"service_account_failed_pipeline,omitempty" jsonschema:"Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it"`
-	ServiceAccountFixedPipeline   *bool `json:"service_account_fixed_pipeline,omitempty" jsonschema:"Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it"`
-	ServiceAccountSuccessPipeline *bool `json:"service_account_success_pipeline,omitempty" jsonschema:"Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it"`
+	ServiceAccountFailedPipeline  *bool `json:"service_account_failed_pipeline,omitempty" build:"ee" jsonschema:"Notify when a pipeline a service account started fails. Needs GitLab Enterprise Edition"`
+	ServiceAccountFixedPipeline   *bool `json:"service_account_fixed_pipeline,omitempty" build:"ee" jsonschema:"Notify when a pipeline a service account started passes after the last one failed. Needs GitLab Enterprise Edition"`
+	ServiceAccountSuccessPipeline *bool `json:"service_account_success_pipeline,omitempty" build:"ee" jsonschema:"Notify when a pipeline a service account started succeeds. Needs GitLab Enterprise Edition"`
 }
 
 // unmodeled are the shared events client-go's NotificationSettingsOptions has
@@ -85,7 +85,7 @@ func (e eventFields) unmodeled() toolutil.UnmodeledParams {
 // v19.7.0-ee). An Enterprise Edition build stores it on every tier, so it
 // carries no tier.
 type approverEvent struct {
-	Approver *bool `json:"approver,omitempty" jsonschema:"Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it"`
+	Approver *bool `json:"approver,omitempty" build:"ee" jsonschema:"Notify when an MR the user is eligible to approve is created. Needs GitLab Enterprise Edition"`
 }
 
 // epicEvent holds the one event flag the account-wide and the group settings

@@ -169,7 +169,7 @@ type ListInput struct {
 	ExcludeExternal      *bool             `json:"exclude_external,omitempty" jsonschema:"Exclude external users from the result"`
 	ExcludeHumans        *bool             `json:"exclude_humans,omitempty" jsonschema:"Exclude human users from the result"`
 	ExcludeInternal      *bool             `json:"exclude_internal,omitempty" jsonschema:"Exclude internal (bot/system) users from the result"`
-	SkipLDAP             *bool             `json:"skip_ldap,omitempty" jsonschema:"Exclude users who sign in through LDAP from the result (default false). An instance running GitLab Community Edition ignores it"`
+	SkipLDAP             *bool             `json:"skip_ldap,omitempty" build:"ee" jsonschema:"Exclude users who sign in through LDAP from the result (default false). Needs GitLab Enterprise Edition"`
 	Auditors             *bool             `json:"auditors,omitempty" tier:"premium" jsonschema:"Filter for auditors only (default false). Takes effect only for a caller who may read every resource, an administrator or an auditor. For anybody else, or without the license, GitLab ignores it and lists every user it would have listed (Premium/Ultimate)"`
 	WithoutProjects      *bool             `json:"without_projects,omitempty" jsonschema:"Filter for users without any projects"`
 	WithoutProjectBots   *bool             `json:"without_project_bots,omitempty" jsonschema:"Exclude project bot users from the result"`

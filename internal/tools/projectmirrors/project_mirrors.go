@@ -65,7 +65,7 @@ type AddInput struct {
 	Enabled               *bool                `json:"enabled,omitempty"                 jsonschema:"Whether the mirror is enabled"`
 	KeepDivergentRefs     *bool                `json:"keep_divergent_refs,omitempty"     jsonschema:"Keep divergent refs on the remote"`
 	OnlyProtectedBranches *bool                `json:"only_protected_branches,omitempty" jsonschema:"Mirror only protected branches"`
-	MirrorBranchRegex     string               `json:"mirror_branch_regex,omitempty"     jsonschema:"Regex pattern for branches to mirror"`
+	MirrorBranchRegex     string               `json:"mirror_branch_regex,omitempty"     build:"ee" jsonschema:"Regex pattern for branches to mirror. Needs GitLab Enterprise Edition"`
 	AuthMethod            string               `json:"auth_method,omitempty"             jsonschema:"Authentication method (password or ssh_public_key)"`
 	HostKeys              []string             `json:"host_keys,omitempty"               jsonschema:"SSH host keys for the remote mirror"`
 }
@@ -77,7 +77,7 @@ type EditInput struct {
 	Enabled               *bool                `json:"enabled,omitempty"                 jsonschema:"Whether the mirror is enabled"`
 	KeepDivergentRefs     *bool                `json:"keep_divergent_refs,omitempty"     jsonschema:"Keep divergent refs on the remote"`
 	OnlyProtectedBranches *bool                `json:"only_protected_branches,omitempty" jsonschema:"Mirror only protected branches"`
-	MirrorBranchRegex     *string              `json:"mirror_branch_regex,omitempty"     jsonschema:"Regex pattern for branches to mirror. Pass an empty string to remove it, so every branch is mirrored. Omit the field to leave it untouched"`
+	MirrorBranchRegex     *string              `json:"mirror_branch_regex,omitempty"     build:"ee" jsonschema:"Regex pattern for branches to mirror. Pass an empty string to remove it, so every branch is mirrored. Needs GitLab Enterprise Edition. Omit the field to leave it untouched"`
 	AuthMethod            string               `json:"auth_method,omitempty"             jsonschema:"Authentication method (password or ssh_public_key)"`
 	HostKeys              []string             `json:"host_keys,omitempty"               jsonschema:"SSH host keys for the remote mirror. Pass [] to remove every host key. Omit the field to leave them untouched"`
 }

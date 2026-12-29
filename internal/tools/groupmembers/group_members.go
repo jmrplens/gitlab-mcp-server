@@ -111,8 +111,8 @@ type SharedWithGroupOutput struct {
 	MemberRoleID     int64  `json:"member_role_id,omitempty" tier:"ultimate"`
 }
 
-// BillableMemberOutput mirrors gl.BillableGroupMember 1:1 (Enterprise
-// Premium/Ultimate). A billable member is a user who counts toward the group's
+// BillableMemberOutput mirrors gl.BillableGroupMember 1:1, on an
+// Enterprise Edition instance. A billable member is a user who counts toward the group's
 // seat usage, including members inherited from subgroups and shared projects.
 //
 // Beside what the SDK decodes it carries the two keys
@@ -205,7 +205,7 @@ type EditInput struct {
 	UserID       int64                `json:"user_id" jsonschema:"User ID,required"`
 	AccessLevel  int                  `json:"access_level,omitempty" jsonschema:"New access level (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A group grants no other level,required"`
 	ExpiresAt    *string              `json:"expires_at,omitempty" jsonschema:"New membership expiration date (YYYY-MM-DD). Pass an empty string to remove the expiration, so the membership never expires. Omit the field to leave it untouched"`
-	MemberRoleID *int64               `json:"member_role_id,omitempty" jsonschema:"Custom member role ID to assign, which needs Ultimate: a lower tier ignores it. The role's base access level must match access_level. Pass 0 to remove the custom role, which every tier does and Ultimate requires before it changes the access level of a member that holds one. Omit the field to leave it untouched"`
+	MemberRoleID *int64               `json:"member_role_id,omitempty" build:"ee" jsonschema:"Custom member role ID to assign, which needs Ultimate: a lower tier ignores it. The role's base access level must match access_level. Pass 0 to remove the custom role, which every tier does and Ultimate requires before it changes the access level of a member that holds one. Omit the field to leave it untouched"`
 }
 
 // RemoveInput contains parameters for removing a group member.
@@ -238,7 +238,7 @@ type UnshareInput struct {
 }
 
 // ListBillableMembersInput contains parameters for listing billable group
-// members (Enterprise Premium/Ultimate).
+// members (Enterprise Edition).
 type ListBillableMembersInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Search  string               `json:"search,omitempty" jsonschema:"Filter billable members by name or username"`
@@ -247,7 +247,7 @@ type ListBillableMembersInput struct {
 }
 
 // ListBillableMemberMembershipsInput contains parameters for listing the
-// memberships of a single billable group member (Enterprise Premium/Ultimate).
+// memberships of a single billable group member (Enterprise Edition).
 type ListBillableMemberMembershipsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	UserID  int64                `json:"user_id" jsonschema:"User ID of the billable member,required"`
@@ -255,7 +255,7 @@ type ListBillableMemberMembershipsInput struct {
 }
 
 // RemoveBillableMemberInput contains parameters for removing a billable member
-// from a group (Enterprise Premium/Ultimate).
+// from a group (Enterprise Edition).
 type RemoveBillableMemberInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	UserID  int64                `json:"user_id" jsonschema:"User ID of the billable member to remove,required"`
@@ -583,7 +583,7 @@ func unshareGroupOutput(ctx context.Context, client *gitlabclient.Client, input 
 }
 
 // ListBillableMembers lists the billable members of a group (Enterprise
-// Premium/Ultimate). The list includes members inherited from subgroups and
+// Edition). The list includes members inherited from subgroups and
 // shared projects.
 func ListBillableMembers(ctx context.Context, client *gitlabclient.Client, input ListBillableMembersInput) (BillableMembersOutput, error) {
 	if input.GroupID == "" {
@@ -603,7 +603,7 @@ func ListBillableMembers(ctx context.Context, client *gitlabclient.Client, input
 	)
 	if err != nil {
 		return BillableMembersOutput{}, toolutil.WrapErrWithStatusHint("group_billable_members_list", err, http.StatusNotFound,
-			"verify group_id with group.get. Billable members are a Premium/Ultimate feature and require Owner access on the group")
+			"verify group_id with group.get. This needs a top-level group and Owner access on it")
 	}
 	extras, err := toolutil.CapturedBillableMembers(captured, len(members))
 	if err != nil {
@@ -620,7 +620,7 @@ func ListBillableMembers(ctx context.Context, client *gitlabclient.Client, input
 }
 
 // ListBillableMemberMemberships lists the memberships of a single billable
-// member of a group (Enterprise Premium/Ultimate).
+// member of a group (Enterprise Edition).
 func ListBillableMemberMemberships(ctx context.Context, client *gitlabclient.Client, input ListBillableMemberMembershipsInput) (BillableMembershipsOutput, error) {
 	if input.GroupID == "" {
 		return BillableMembershipsOutput{}, toolutil.WrapErrWithMessage("group_billable_member_memberships_list", toolutil.ErrFieldRequired("group_id"))
@@ -635,7 +635,7 @@ func ListBillableMemberMemberships(ctx context.Context, client *gitlabclient.Cli
 	)
 	if err != nil {
 		return BillableMembershipsOutput{}, toolutil.WrapErrWithStatusHint("group_billable_member_memberships_list", err, http.StatusNotFound,
-			"verify group_id with group.get and user_id with group.group_billable_members_list. The user must be a billable member of the group (Premium/Ultimate)")
+			"verify group_id with group.get and user_id with group.group_billable_members_list. The user must be a billable member of the group")
 	}
 	out := BillableMembershipsOutput{
 		Memberships: make([]BillableMembershipOutput, len(memberships)),
@@ -648,7 +648,7 @@ func ListBillableMemberMemberships(ctx context.Context, client *gitlabclient.Cli
 }
 
 // RemoveBillableMember removes a billable member from a group (Enterprise
-// Premium/Ultimate).
+// Edition).
 func RemoveBillableMember(ctx context.Context, client *gitlabclient.Client, input RemoveBillableMemberInput) error {
 	if input.GroupID == "" {
 		return toolutil.WrapErrWithMessage("group_billable_member_remove", toolutil.ErrFieldRequired("group_id"))
