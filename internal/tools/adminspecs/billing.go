@@ -62,11 +62,12 @@ const (
 // minutes, storage limit exclusion and add-on purchases, and the record of a
 // user's credit card validation.
 //
-// The four license actions are Free like the license actions before them:
-// they read and refresh the license that makes an instance paid. The
-// namespace billing routes are mounted only by the Enterprise Edition
-// codebase, so they are served from Premium. The card validation is the
-// Community Edition's own route.
+// The four license actions are Free like the license actions before them, on
+// an Enterprise Edition instance ([licenseSpec]): they read and refresh the
+// license that makes an instance paid. The namespace billing routes are served
+// from Premium ([premiumEnterpriseCodeSpec]), except the three of the storage
+// limit exclusions, which GitLab answers on GitLab.com alone ([dotComSpec]).
+// The card validation is the Community Edition's own route.
 //
 // The usage export is sent as a GET and still classified as a write: when the
 // current license is an offline cloud license, GitLab's after hook on the
@@ -76,22 +77,22 @@ const (
 // safe mode keep that change off a session that asked for none.
 func billingSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
-		adminReadSpec("license_list", ownerLicense, toolutil.RouteAction(client, license.List), toolLicenseList),
-		adminReadSpec("license_get_by_id", ownerLicense, toolutil.RouteAction(client, license.GetByID), toolLicenseGetByID),
-		adminUpdateSpec("license_usage_export", ownerLicense, toolutil.RouteAction(client, license.UsageExport), toolLicenseUsageExport),
-		adminUpdateSpec("license_refresh_billable_users", ownerLicense, toolutil.RouteAction(client, license.RefreshBillableUsers), toolLicenseRefresh),
-		enterpriseCodeSpec(adminReadSpec("namespace_subscription_get", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.SubscriptionGet), toolSubscriptionGet)),
-		enterpriseCodeSpec(adminCreateSpec("namespace_subscription_create", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.SubscriptionCreate), toolSubscriptionCreate)),
-		enterpriseCodeSpec(adminUpdateSpec("namespace_subscription_update", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.SubscriptionUpdate), toolSubscriptionUpdate)),
-		enterpriseCodeSpec(adminUpdateSpec("namespace_update", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.NamespaceUpdate), toolNamespaceUpdate)),
-		enterpriseCodeSpec(adminCreateSpec("namespace_compute_minutes_create", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.MinutesCreate), toolMinutesCreate)),
-		enterpriseCodeSpec(effectConfirmedUpdateSpec("namespace_compute_minutes_move", ownerBillingAdmin, toolutil.DestructiveAction(client, billingadmin.MinutesMove), toolMinutesMove)),
-		enterpriseCodeSpec(adminReadSpec("storage_limit_exclusion_list", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.ExclusionList), toolExclusionList)),
-		enterpriseCodeSpec(adminCreateSpec("storage_limit_exclusion_create", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.ExclusionCreate), toolExclusionCreate)),
-		enterpriseCodeSpec(adminDeleteSpec("storage_limit_exclusion_delete", ownerBillingAdmin, toolutil.DestructiveVoidAction(client, billingadmin.ExclusionDelete), toolExclusionDelete)),
-		enterpriseCodeSpec(adminReadSpec("namespace_add_on_purchase_get", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.AddOnGet), toolAddOnGet)),
-		enterpriseCodeSpec(adminCreateSpec("namespace_add_on_purchase_create", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.AddOnCreate), toolAddOnCreate)),
-		enterpriseCodeSpec(adminUpdateSpec("namespace_add_on_purchase_update", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.AddOnUpdate), toolAddOnUpdate)),
+		licenseSpec(adminReadSpec("license_list", ownerLicense, toolutil.RouteAction(client, license.List), toolLicenseList)),
+		licenseSpec(adminReadSpec("license_get_by_id", ownerLicense, toolutil.RouteAction(client, license.GetByID), toolLicenseGetByID)),
+		licenseSpec(adminUpdateSpec("license_usage_export", ownerLicense, toolutil.RouteAction(client, license.UsageExport), toolLicenseUsageExport)),
+		licenseSpec(adminUpdateSpec("license_refresh_billable_users", ownerLicense, toolutil.RouteAction(client, license.RefreshBillableUsers), toolLicenseRefresh)),
+		premiumEnterpriseCodeSpec(adminReadSpec("namespace_subscription_get", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.SubscriptionGet), toolSubscriptionGet)),
+		premiumEnterpriseCodeSpec(adminCreateSpec("namespace_subscription_create", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.SubscriptionCreate), toolSubscriptionCreate)),
+		premiumEnterpriseCodeSpec(adminUpdateSpec("namespace_subscription_update", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.SubscriptionUpdate), toolSubscriptionUpdate)),
+		premiumEnterpriseCodeSpec(adminUpdateSpec("namespace_update", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.NamespaceUpdate), toolNamespaceUpdate)),
+		premiumEnterpriseCodeSpec(adminCreateSpec("namespace_compute_minutes_create", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.MinutesCreate), toolMinutesCreate)),
+		premiumEnterpriseCodeSpec(effectConfirmedUpdateSpec("namespace_compute_minutes_move", ownerBillingAdmin, toolutil.DestructiveAction(client, billingadmin.MinutesMove), toolMinutesMove)),
+		dotComSpec(adminReadSpec("storage_limit_exclusion_list", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.ExclusionList), toolExclusionList)),
+		dotComSpec(adminCreateSpec("storage_limit_exclusion_create", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.ExclusionCreate), toolExclusionCreate)),
+		dotComSpec(adminDeleteSpec("storage_limit_exclusion_delete", ownerBillingAdmin, toolutil.DestructiveVoidAction(client, billingadmin.ExclusionDelete), toolExclusionDelete)),
+		premiumEnterpriseCodeSpec(adminReadSpec("namespace_add_on_purchase_get", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.AddOnGet), toolAddOnGet)),
+		premiumEnterpriseCodeSpec(adminCreateSpec("namespace_add_on_purchase_create", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.AddOnCreate), toolAddOnCreate)),
+		premiumEnterpriseCodeSpec(adminUpdateSpec("namespace_add_on_purchase_update", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.AddOnUpdate), toolAddOnUpdate)),
 		adminUpdateSpec("credit_card_validation_update", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.CreditCardUpdate), toolCreditCardValidation),
 	}
 }

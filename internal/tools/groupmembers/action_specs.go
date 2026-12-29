@@ -99,8 +99,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		billableMemberReadSpec(specPendingMembers, toolutil.RouteAction(client, ListPending), toolPendingMembers),
 		premiumMemberWriteSpec(specMemberOverrideSet, toolutil.RouteAction(client, SetOverride), toolMemberOverrideSet),
 		premiumMemberRemoveSpec(specMemberOverrideRemove, toolutil.DestructiveAction(client, RemoveOverride), toolMemberOverrideRemove),
-		premiumMemberWriteSpec(specMemberApprove, toolutil.RouteAction(client, Approve), toolMemberApprove),
-		premiumMemberConfirmedWriteSpec(specMemberApproveAll, toolutil.RouteAction(client, ApproveAll), toolMemberApproveAll),
+		enterpriseBuildMemberWriteSpec(specMemberApprove, toolutil.RouteAction(client, Approve), toolMemberApprove),
+		enterpriseBuildMemberConfirmedWriteSpec(specMemberApproveAll, toolutil.RouteAction(client, ApproveAll), toolMemberApproveAll),
 		memberStateUpdateSpec(client),
 	}
 }
@@ -123,21 +123,32 @@ func premiumMemberRemoveSpec(name string, route toolutil.ActionRoute, individual
 	return toolutil.NewDeleteActionSpec(name, route, options)
 }
 
-// premiumMemberConfirmedWriteSpec is premiumMemberWriteSpec for an update that
-// asks for confirmation. Only the destructive bit changes: the constructor,
+// enterpriseBuildMemberWriteSpec builds an idempotent write over a member route
+// GitLab mounts only in its Enterprise Edition and asks no license for, so it
+// is served at every tier of that build and on no Community Edition instance
+// ([toolutil.ActionSpec.EnterpriseBuildOnly]).
+func enterpriseBuildMemberWriteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	options := groupMemberOptions(individualTool)
+	options.EnterpriseBuildOnly = true
+	decorateGroupMemberMeta(&options, individualTool)
+	return toolutil.NewUpdateActionSpec(name, route, options)
+}
+
+// enterpriseBuildMemberConfirmedWriteSpec is enterpriseBuildMemberWriteSpec for
+// an update that asks for confirmation. Only the destructive bit changes: the constructor,
 // and with it the idempotency hint, stays the update's. group_member_approve_all
 // takes it, because one call admits every membership awaiting approval in the
 // top-level group's hierarchy, users nobody reviewed one by one, and each one
 // takes a billable seat that reverting the membership does not give back.
-func premiumMemberConfirmedWriteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+func enterpriseBuildMemberConfirmedWriteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := groupMemberOptions(individualTool)
-	options.Edition = "premium"
+	options.EnterpriseBuildOnly = true
 	options.Destructive = true
 	decorateGroupMemberMeta(&options, individualTool)
 	return toolutil.NewUpdateActionSpec(name, route, options)
 }
 
-// memberStateUpdateSpec is premiumMemberConfirmedWriteSpec with state held to
+// memberStateUpdateSpec is enterpriseBuildMemberConfirmedWriteSpec with state held to
 // the two values ee/lib/ee/api/members.rb accepts. It asks for confirmation
 // because state=awaiting runs Members::AwaitService, which holds every
 // membership of the user in the top-level group's hierarchy and so takes the
@@ -145,15 +156,15 @@ func premiumMemberConfirmedWriteSpec(name string, route toolutil.ActionRoute, in
 // effect users.block and users.deactivate are destructive for.
 func memberStateUpdateSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := groupMemberOptions(toolMemberStateUpdate)
-	options.Edition = "premium"
+	options.EnterpriseBuildOnly = true
 	options.Destructive = true
 	decorateGroupMemberMeta(&options, toolMemberStateUpdate)
 	options.InputSchemaOverrides = append(options.InputSchemaOverrides, toolutil.SchemaEnumOverride("state", "awaiting", "active"))
 	return toolutil.NewUpdateActionSpec(specMemberStateUpdate, toolutil.RouteAction(client, UpdateState), options)
 }
 
-// billableMemberReadSpec builds a read-only, Premium/Ultimate-gated canonical
-// spec for a billable-member action.
+// billableMemberReadSpec builds a read-only canonical spec for a
+// billable-member action, on the build billableMemberOptions gates it to.
 func billableMemberReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	return toolutil.NewReadActionSpec(name, route, billableMemberOptions(individualTool))
 }
@@ -183,23 +194,26 @@ func billableMembersListSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	return toolutil.NewReadActionSpec(specBillableMembers, toolutil.RouteAction(client, ListBillableMembers), options)
 }
 
-// billableMemberDeleteSpec builds a destructive, Premium/Ultimate-gated
-// canonical spec for a billable-member action.
+// billableMemberDeleteSpec builds a destructive canonical spec for a
+// billable-member action, on the build billableMemberOptions gates it to.
 func billableMemberDeleteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	return toolutil.NewDeleteActionSpec(name, route, billableMemberOptions(individualTool))
 }
 
 // billableMemberOptions returns the base options for a billable-member action,
-// gated to Enterprise Premium/Ultimate (Edition "premium") and decorated with
-// the action-specific discovery metadata from groupMemberActionMeta.
+// decorated with the action-specific discovery metadata from
+// groupMemberActionMeta. GitLab documents the routes for Premium and Ultimate
+// and checks no license on them: an Enterprise Edition instance without one
+// answers them all, and only a Community Edition instance does not mount them
+// ([toolutil.ActionSpec.EnterpriseBuildOnly]).
 func billableMemberOptions(individualTool string) toolutil.ActionSpecOptions {
 	options := toolutil.ActionSpecOptions{
 		Aliases: []string{individualTool}, Usage: "Use to execute groupmembers domain action.", Tags: []string{"group", "member", "billable"},
-		RelatedActions: []string{actionGroupGet, actionGroupMembers},
-		OpenWorld:      true,
-		Edition:        "premium",
-		OwnerPackage:   "groupmembers",
-		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
+		RelatedActions:      []string{actionGroupGet, actionGroupMembers},
+		OpenWorld:           true,
+		EnterpriseBuildOnly: true,
+		OwnerPackage:        "groupmembers",
+		IndividualTool:      toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
 	}
 	decorateGroupMemberMeta(&options, individualTool)
 	return options
@@ -479,7 +493,7 @@ var groupMemberActionMeta = map[string]groupMemberActionMetaEntry{
 		description: "Revoke an existing group-to-group share (destructive, requires confirmation). Returns: a delete confirmation. See also: gitlab_group_share, gitlab_group_get, gitlab_group_members_list.",
 	},
 	"gitlab_list_billable_group_members": {
-		usage:   "List the billable members of a group: the users who count toward the group's seat usage, including members inherited from subgroups and shared projects. Use this to audit license/seat consumption (Premium/Ultimate). Filter with search and order with sort.",
+		usage:   "List the billable members of a group: the users who count toward the group's seat usage, including members inherited from subgroups and shared projects. Use this to audit license/seat consumption (GitLab Enterprise Edition). Filter with search and order with sort.",
 		aliases: []string{"list billable group members", "show seats used in group", "audit billable members", "list licensed users in group"},
 		related: []string{actionBillableMemberships, actionBillableMemberRemove, actionGroupMembers},
 		guidance: map[string]toolutil.ParameterGuidance{
@@ -497,37 +511,37 @@ var groupMemberActionMeta = map[string]groupMemberActionMetaEntry{
 				CommonConfusions: []string{"sort is a combined field_direction token, not a separate order_by/direction pair."},
 			},
 		},
-		description: "List the billable members of a group (Premium/Ultimate). Returns: each member's id, username, name, state, email, membership type, removable flag, is_last_owner, last activity, and last login, plus pagination. See also: gitlab_list_billable_member_memberships, gitlab_remove_billable_group_member, gitlab_group_members_list.",
+		description: "List the billable members of a group (GitLab Enterprise Edition). Returns: each member's id, username, name, state, email, membership type, removable flag, is_last_owner, last activity, and last login, plus pagination. See also: gitlab_list_billable_member_memberships, gitlab_remove_billable_group_member, gitlab_group_members_list.",
 	},
 	"gitlab_list_billable_member_memberships": {
-		usage:   "List the memberships through which a single billable member counts toward a group's seats: the source groups/projects and their access levels. Use this to understand why a user is billable before removing them (Premium/Ultimate). Supply group_id plus the billable member's user_id.",
+		usage:   "List the memberships through which a single billable member counts toward a group's seats: the source groups/projects and their access levels. Use this to understand why a user is billable before removing them (GitLab Enterprise Edition). Supply group_id plus the billable member's user_id.",
 		aliases: []string{"list billable member memberships", "why is user billable", "show member seat sources", "list user memberships in group"},
 		related: []string{actionBillableMembers, actionBillableMemberRemove, actionGroupMembers},
 		guidance: map[string]toolutil.ParameterGuidance{
 			"group_id": groupIDGuidance(),
 			"user_id":  userIDGuidance("Numeric user ID of the billable member whose memberships to list. From group.group_billable_members_list."),
 		},
-		description: "List the memberships of a billable group member (Premium/Ultimate). Returns: each membership's source id, source full name, source members URL, access level (numeric + string), created/expiry dates, plus pagination. See also: gitlab_list_billable_group_members, gitlab_remove_billable_group_member, gitlab_group_members_list.",
+		description: "List the memberships of a billable group member (GitLab Enterprise Edition). Returns: each membership's source id, source full name, source members URL, access level (numeric + string), created/expiry dates, plus pagination. See also: gitlab_list_billable_group_members, gitlab_remove_billable_group_member, gitlab_group_members_list.",
 	},
 	"gitlab_remove_billable_group_member": {
-		usage:   "Remove a billable member from a group to free a seat (Premium/Ultimate). Destructive: requires confirmation. Only members whose 'removable' flag is true can be removed here. The last owner cannot be removed. Supply group_id plus the billable member's user_id.",
+		usage:   "Remove a billable member from a group to free a seat (GitLab Enterprise Edition). Destructive: requires confirmation. Only members whose 'removable' flag is true can be removed here. The last owner cannot be removed. Supply group_id plus the billable member's user_id.",
 		aliases: []string{"remove billable group member", "free a group seat", "revoke billable member", "remove licensed user from group"},
 		related: []string{actionBillableMembers, actionBillableMemberships, actionGroupMembers},
 		guidance: map[string]toolutil.ParameterGuidance{
 			"group_id": groupIDGuidance(),
 			"user_id":  userIDGuidance("Numeric user ID of the removable billable member. Check the 'removable' flag from group.group_billable_members_list first."),
 		},
-		description: "Remove a billable member from a group, freeing a seat (Premium/Ultimate, destructive, requires confirmation). Returns: a removal confirmation. See also: gitlab_list_billable_group_members, gitlab_list_billable_member_memberships, gitlab_group_members_list.",
+		description: "Remove a billable member from a group, freeing a seat (GitLab Enterprise Edition, destructive, requires confirmation). Returns: a removal confirmation. See also: gitlab_list_billable_group_members, gitlab_list_billable_member_memberships, gitlab_group_members_list.",
 	},
 	toolBillableMemberIndirect: {
-		usage:   "List the memberships a billable member of a top-level group holds through a group invited to it or to one of its projects, the indirect seat sources (Premium/Ultimate). group.group_billable_member_memberships_list lists the direct ones. Supply group_id plus the billable member's user_id.",
+		usage:   "List the memberships a billable member of a top-level group holds through a group invited to it or to one of its projects, the indirect seat sources (GitLab Enterprise Edition). group.group_billable_member_memberships_list lists the direct ones. Supply group_id plus the billable member's user_id.",
 		aliases: []string{"list billable member indirect memberships", "seat through invited group", "indirect seat sources"},
 		related: []string{actionBillableMemberships, actionBillableMembers, actionGroupMembers},
 		guidance: map[string]toolutil.ParameterGuidance{
 			"group_id": groupIDGuidance(),
 			"user_id":  userIDGuidance("Numeric user ID of the billable member. From group.group_billable_members_list."),
 		},
-		description: "List the indirect memberships of a billable group member, those held through an invited group (Premium/Ultimate). Returns: each membership's source, access level, dates, plus pagination. See also: gitlab_list_billable_member_memberships, gitlab_list_billable_group_members.",
+		description: "List the indirect memberships of a billable group member, those held through an invited group (GitLab Enterprise Edition). Returns: each membership's source, access level, dates, plus pagination. See also: gitlab_list_billable_member_memberships, gitlab_list_billable_group_members.",
 	},
 	toolMemberOverrideSet: {
 		usage:   "Let an LDAP-synced member's access level differ from the one LDAP group sync gives (Premium/Ultimate), by group_id plus user_id. GitLab refuses it for a member who is not LDAP-synced.",
@@ -550,40 +564,40 @@ var groupMemberActionMeta = map[string]groupMemberActionMetaEntry{
 		description: "Remove the LDAP access level override of a group member (Premium/Ultimate). Returns: the member with its access level and override flag. See also: gitlab_group_member_override_set, gitlab_group_member_get.",
 	},
 	toolMemberApprove: {
-		usage:   "Approve one membership awaiting approval in a top-level group, which also activates the user's other memberships in its hierarchy (Premium/Ultimate, Owner role). member_id is the id group.group_pending_member_list answers.",
+		usage:   "Approve one membership awaiting approval in a top-level group, which also activates the user's other memberships in its hierarchy (GitLab Enterprise Edition, Owner role). member_id is the id group.group_pending_member_list answers.",
 		aliases: []string{"approve pending member", "activate awaiting member", "approve group member"},
 		related: []string{actionPendingMembers, actionMemberApproveAll, actionMemberStateUpdate},
 		guidance: map[string]toolutil.ParameterGuidance{
 			"group_id": groupIDGuidance(),
 		},
-		description: "Approve a group membership awaiting approval (Premium/Ultimate). Returns: a confirmation naming the membership. See also: gitlab_group_pending_member_list, gitlab_group_member_approve_all.",
+		description: "Approve a group membership awaiting approval (GitLab Enterprise Edition). Returns: a confirmation naming the membership. See also: gitlab_group_pending_member_list, gitlab_group_member_approve_all.",
 	},
 	toolMemberApproveAll: {
-		usage:   "Approve every membership awaiting approval in a top-level group and its hierarchy at once (Premium/Ultimate, Owner role). Destructive: requires confirmation, since it admits users nobody reviewed one by one and each one approved takes a billable seat. To approve a single membership instead, use group.group_member_approve.",
+		usage:   "Approve every membership awaiting approval in a top-level group and its hierarchy at once (GitLab Enterprise Edition, Owner role). Destructive: requires confirmation, since it admits users nobody reviewed one by one and each one approved takes a billable seat. To approve a single membership instead, use group.group_member_approve.",
 		aliases: []string{"approve all pending members", "activate all awaiting members", "bulk approve group members", "approve every awaiting membership"},
 		related: []string{actionPendingMembers, actionMemberApprove},
 		guidance: map[string]toolutil.ParameterGuidance{
 			"group_id": groupIDGuidance(),
 		},
-		description: "Approve every pending membership of a top-level group (Premium/Ultimate). Returns: a confirmation naming the group. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.",
+		description: "Approve every pending membership of a top-level group (GitLab Enterprise Edition). Returns: a confirmation naming the group. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.",
 	},
 	toolPendingMembers: {
-		usage:   "List the members awaiting approval and the email invitations without an account of a top-level group and its hierarchy (Premium/Ultimate, Owner role).",
+		usage:   "List the members awaiting approval and the email invitations without an account of a top-level group and its hierarchy (GitLab Enterprise Edition, Owner role).",
 		aliases: []string{"list pending members", "members awaiting approval", "show awaiting group members"},
 		related: []string{actionMemberApprove, actionMemberApproveAll, actionMemberStateUpdate},
 		guidance: map[string]toolutil.ParameterGuidance{
 			"group_id": groupIDGuidance(),
 		},
-		description: "List the pending members of a top-level group (Premium/Ultimate). Returns: each membership's id, the user's name, username and web URL or the invited email, and the invited and approved flags, plus pagination. See also: gitlab_group_member_approve, gitlab_group_member_approve_all.",
+		description: "List the pending members of a top-level group (GitLab Enterprise Edition). Returns: each membership's id, the user's name, username and web URL or the invited email, and the invited and approved flags, plus pagination. See also: gitlab_group_member_approve, gitlab_group_member_approve_all.",
 	},
 	toolMemberStateUpdate: {
-		usage:   "Set every membership of a user in a top-level group's hierarchy to awaiting (held for approval, no seat) or active (Premium/Ultimate, Owner role), by group_id, user_id and state. Destructive: requires confirmation, since awaiting takes the user's access to every group and project of the hierarchy away at once.",
+		usage:   "Set every membership of a user in a top-level group's hierarchy to awaiting (held for approval, no seat) or active (GitLab Enterprise Edition, Owner role), by group_id, user_id and state. Destructive: requires confirmation, since awaiting takes the user's access to every group and project of the hierarchy away at once.",
 		aliases: []string{"set member state", "put member awaiting", "activate member state", "deactivate group member seat"},
 		related: []string{actionPendingMembers, actionMemberApprove, actionMemberGet},
 		guidance: map[string]toolutil.ParameterGuidance{
 			"group_id": groupIDGuidance(),
 			"user_id":  userIDGuidance("Numeric user ID whose memberships change state."),
 		},
-		description: "Update the membership state of a user in a top-level group (Premium/Ultimate). Returns: a confirmation naming the user and the state. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.",
+		description: "Update the membership state of a user in a top-level group (GitLab Enterprise Edition). Returns: a confirmation naming the user and the state. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.",
 	},
 }

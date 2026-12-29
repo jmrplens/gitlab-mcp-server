@@ -79,7 +79,8 @@ func personalSelfAssociationsSpec(client *gitlabclient.Client) toolutil.ActionSp
 
 // tokenExchangeSpec builds the exchange of the request's credential for a
 // short-lived JWT of one modular service. It mints a new credential, so it is
-// a create, and it needs GitLab's EE codebase, which alone mounts the route.
+// a create, and it needs an Enterprise Edition instance, which alone mounts the
+// route and asks no license for it.
 func tokenExchangeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	const individualTool = "gitlab_token_exchange"
 	options := toolutil.ActionSpecOptions{
@@ -88,11 +89,11 @@ func tokenExchangeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 		Aliases: []string{
 			individualTool, "exchange token", "mint artifact registry token", "get short-lived jwt", "token exchange",
 		},
-		Tags:           []string{"access", "token", "token_exchange"},
-		RelatedActions: []string{"access.token_personal_self_associations", "access.token_personal_list"},
-		OpenWorld:      true,
-		Edition:        "premium",
-		OwnerPackage:   "accesstokens",
+		Tags:                []string{"access", "token", "token_exchange"},
+		RelatedActions:      []string{"access.token_personal_self_associations", "access.token_personal_list"},
+		OpenWorld:           true,
+		EnterpriseBuildOnly: true,
+		OwnerPackage:        "accesstokens",
 		IndividualTool: toolutil.IndividualToolSpec{
 			Name:  individualTool,
 			Title: toolutil.TitleFromName(individualTool),

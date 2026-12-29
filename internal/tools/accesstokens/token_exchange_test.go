@@ -196,20 +196,20 @@ func TestFormatTokenExchangeMarkdown(t *testing.T) {
 	}
 }
 
-// TestTokenExchangeSpec_IsAPremiumCreate holds the spec to the tier the route
-// needs, since only GitLab's EE codebase mounts it, and to a create that is
-// neither read-only nor destructive.
-func TestTokenExchangeSpec_IsAPremiumCreate(t *testing.T) {
+// TestTokenExchangeSpec_IsACreateOfTheEnterpriseBuild holds the spec to what
+// the route needs, the Enterprise Edition build alone since GitLab checks no
+// license on it, and to a create that is neither read-only nor destructive.
+func TestTokenExchangeSpec_IsACreateOfTheEnterpriseBuild(t *testing.T) {
 	byTool := accessTokenSpecsByTool(t, ActionSpecs(nil))
 	spec, ok := byTool["gitlab_token_exchange"]
 	if !ok {
 		t.Fatal("no spec projects gitlab_token_exchange")
 	}
-	if spec.Name != "token_exchange" || spec.Edition != "premium" || spec.ReadOnly || spec.Destructive {
-		t.Errorf("spec = %s edition %q read-only %t destructive %t, want token_exchange, premium, neither", spec.Name, spec.Edition, spec.ReadOnly, spec.Destructive)
+	if spec.Name != "token_exchange" || spec.Edition != "" || !spec.EnterpriseBuildOnly || spec.ReadOnly || spec.Destructive {
+		t.Errorf("spec = %s edition %q enterprise build %t read-only %t destructive %t, want token_exchange, Free, that build, neither", spec.Name, spec.Edition, spec.EnterpriseBuildOnly, spec.ReadOnly, spec.Destructive)
 	}
 	associations := byTool["gitlab_personal_access_token_self_associations"]
-	if associations.Name != "token_personal_self_associations" || associations.Edition != "" || !associations.ReadOnly {
+	if associations.Name != "token_personal_self_associations" || associations.Edition != "" || associations.EnterpriseBuildOnly || !associations.ReadOnly {
 		t.Errorf("associations spec = %s edition %q read-only %t, want a Free read", associations.Name, associations.Edition, associations.ReadOnly)
 	}
 }

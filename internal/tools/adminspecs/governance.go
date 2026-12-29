@@ -16,12 +16,6 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// editionEnterpriseCode is the tier of an action whose route only GitLab's
-// Enterprise Edition codebase mounts: a CE instance answers it with Grape's
-// catch-all 404, so the catalog serves it from Premium, as it does every
-// other EE-only route.
-const editionEnterpriseCode = "premium"
-
 // The owner packages of the governance actions that have no other admin
 // action.
 const (
@@ -89,7 +83,7 @@ const (
 // offline transfer.
 func governanceSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
-		enterpriseCodeSpec(adminCreateSpec("ai_catalog_seed_external_agents", ownerAICatalog, toolutil.RouteAction(client, aicatalog.SeedExternalAgents), toolAICatalogSeed)),
+		premiumEnterpriseCodeSpec(adminCreateSpec("ai_catalog_seed_external_agents", ownerAICatalog, toolutil.RouteAction(client, aicatalog.SeedExternalAgents), toolAICatalogSeed)),
 		adminReadSpec("ssh_cert_list", ownerInstanceSSHCerts, toolutil.RouteAction(client, instancesshcerts.List), toolSSHCertList),
 		adminConfirmedCreateSpec("ssh_cert_create", ownerInstanceSSHCerts, toolutil.RouteAction(client, instancesshcerts.Create), toolSSHCertCreate),
 		adminDeleteSpec("ssh_cert_delete", ownerInstanceSSHCerts, toolutil.DestructiveVoidAction(client, instancesshcerts.Delete), toolSSHCertDelete),
@@ -100,11 +94,11 @@ func governanceSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		effectConfirmedUpdateSpec("topic_merge", ownerTopics, toolutil.DestructiveAction(client, topics.Merge), toolTopicMerge),
 		adminCreateSpec("usage_data_increment_counter", ownerUsageData, toolutil.RouteAction(client, usagedata.IncrementCounter), toolUsageIncrement),
 		adminCreateSpec("usage_data_increment_unique_users", ownerUsageData, toolutil.RouteAction(client, usagedata.IncrementUniqueUsers), toolUsageIncrementUsers),
-		enterpriseCodeSpec(adminReadSpec("experiment_list", ownerExperiments, toolutil.RouteAction(client, experiments.List), toolExperimentList)),
-		enterpriseCodeSpec(adminReadSpec("experiment_assignment_get", ownerExperiments, toolutil.RouteAction(client, experiments.AssignmentGet), toolExperimentGet)),
-		enterpriseCodeSpec(adminCreateSpec("experiment_assignment_create", ownerExperiments, toolutil.RouteAction(client, experiments.AssignmentCreate), toolExperimentCreate)),
-		enterpriseCodeSpec(adminDeleteSpec("experiment_assignment_delete", ownerExperiments, toolutil.DestructiveVoidAction(client, experiments.AssignmentDelete), toolExperimentDelete)),
-		enterpriseCodeSpec(adminDeleteSpec("experiment_cache_delete", ownerExperiments, toolutil.DestructiveVoidAction(client, experiments.CacheDelete), toolExperimentCache)),
+		dotComSpec(adminReadSpec("experiment_list", ownerExperiments, toolutil.RouteAction(client, experiments.List), toolExperimentList)),
+		dotComSpec(adminReadSpec("experiment_assignment_get", ownerExperiments, toolutil.RouteAction(client, experiments.AssignmentGet), toolExperimentGet)),
+		dotComSpec(adminCreateSpec("experiment_assignment_create", ownerExperiments, toolutil.RouteAction(client, experiments.AssignmentCreate), toolExperimentCreate)),
+		dotComSpec(adminDeleteSpec("experiment_assignment_delete", ownerExperiments, toolutil.DestructiveVoidAction(client, experiments.AssignmentDelete), toolExperimentDelete)),
+		dotComSpec(adminDeleteSpec("experiment_cache_delete", ownerExperiments, toolutil.DestructiveVoidAction(client, experiments.CacheDelete), toolExperimentCache)),
 		adminReadSpec("offline_export_list", ownerBulkImports, toolutil.RouteAction(client, bulkimports.OfflineExportList), toolOfflineExportList),
 		adminReadSpec("offline_export_get", ownerBulkImports, toolutil.RouteAction(client, bulkimports.OfflineExportGet), toolOfflineExportGet),
 		effectConfirmedCreateSpec("offline_export_create", ownerBulkImports, toolutil.DestructiveAction(client, bulkimports.OfflineExportCreate), toolOfflineExportCreate),
@@ -114,10 +108,33 @@ func governanceSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	}
 }
 
-// enterpriseCodeSpec marks spec as one only GitLab's Enterprise Edition
-// codebase serves.
-func enterpriseCodeSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
-	spec.Edition = editionEnterpriseCode
+// premiumEnterpriseCodeSpec marks spec as an action over a route only GitLab's
+// Enterprise Edition codebase mounts and that GitLab documents for a paid tier
+// or that has nothing to act on without one, so it is served from Premium. That
+// a route is in that codebase is not by itself a reason for the tier: an
+// instance of the build without a license mounts it too, and one GitLab answers
+// there is marked EnterpriseBuildOnly instead ([licenseSpec]).
+func premiumEnterpriseCodeSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
+	spec.Edition = editionPremium
+	return spec
+}
+
+// licenseSpec marks spec as one of the license actions. GitLab mounts the
+// routes only in its Enterprise Edition and answers them there with or without
+// a license, which is what installing one needs. On GitLab.com they are for its
+// own administrators, whose license no caller of this server manages.
+func licenseSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
+	spec.EnterpriseBuildOnly = true
+	spec.SelfManagedOnly = true
+	return spec
+}
+
+// dotComSpec marks spec as an action GitLab answers on GitLab.com alone,
+// whatever license a self-managed instance has: the experiments API refuses
+// every caller who is not a member of GitLab's own group there, and the storage
+// limit exclusions exist only where namespace storage limits are enforced.
+func dotComSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
+	spec.GitLabDotComOnly = true
 	return spec
 }
 

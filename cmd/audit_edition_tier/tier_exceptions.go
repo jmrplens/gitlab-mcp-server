@@ -33,7 +33,6 @@ const (
 	docGrpPushRulesPremium  = "group_push_rules.md = Premium"
 	docTargetBranchPremium  = "target branch rules = Premium"
 	docPullMirrorPremium    = "project_pull_mirroring.md = Premium"
-	docBillableMembersPrem  = "billable members = Premium"
 
 	docMRApprovalRulesPremium = "merge_request_approvals.md per-MR approval-rule sections = Premium override"
 
@@ -129,12 +128,9 @@ var acceptedTierExceptions = map[string]tierException{
 	"group.push_rule_edit":   {tierPremium, docGrpPushRulesPremium},
 	"group.push_rule_delete": {tierPremium, docGrpPushRulesPremium},
 
-	// Group billable members & provisioned users — Premium/Ultimate billing
-	// endpoints documented under members/billing, not on groups.md.
-	"group.group_billable_members_list":            {tierPremium, docBillableMembersPrem},
-	"group.group_billable_member_memberships_list": {tierPremium, docBillableMembersPrem},
-	"group.group_billable_member_remove":           {tierPremium, docBillableMembersPrem},
-	"group.list_provisioned_users":                 {tierPremium, "provisioned users = Premium"},
+	// Group provisioned users, documented beside the group's members rather
+	// than on groups.md.
+	"group.list_provisioned_users": {tierPremium, "provisioned users = Premium"},
 
 	// The LDAP override of a group member: group_members.md is page-Free and
 	// marks neither section.
@@ -159,10 +155,10 @@ var acceptedTierExceptions = map[string]tierException{
 	// Project milestone burndown events, the same split on milestones.md: the
 	// page is Free and the burndown chart events section is Premium, Ultimate.
 	"project.milestone_burndown": {tierPremium, "milestones.md 'burndown chart events' section = Premium override"},
-	// Release evidence collection, the same split on releases/_index.md: the
-	// page is Free and the 'Collect release evidence' section is Premium,
-	// Ultimate, the route GitLab mounts only from ee/lib/ee/api/releases.rb.
-	"release.evidence_create": {tierPremium, "releases/_index.md 'Collect release evidence' section = Premium override"},
+	// Release evidence collection: the 'Collect release evidence' section of
+	// releases/_index.md is badged Premium, Ultimate up to the 19.7 release and
+	// Free after it, when GitLab corrected it for the reason this entry has.
+	"release.evidence_create": {tierFree, "ee/lib/ee/api/releases.rb asks no license for it and an unlicensed Enterprise Edition collects the evidence: what it needs is that build, which its EnterpriseBuildOnly mark says"},
 
 	// Epic resource label events — owned via resourceevents (resource_label_events.md
 	// = Free) but epic-scoped events are Premium (epics are Premium).
@@ -222,19 +218,6 @@ var acceptedTierExceptions = map[string]tierException{
 	// GitlabSubscriptions::Features lists under PREMIUM_FEATURES.
 	"package.dependency_proxy_maven_download": {tierPremium, docDependencyProxyPackagesPremium},
 	"package.dependency_proxy_npm_download":   {tierPremium, docDependencyProxyPackagesPremium},
-
-	// The token exchange is owned by accesstokens (project_access_tokens.md =
-	// Free) and documented on no doc/api page: GitLab marks the route an
-	// experiment and mounts it only from ee/lib/ee/api/api.rb, so a CE
-	// instance answers 404. The route the CE build does not mount is labeled
-	// Premium, as merge_request.approval_state is.
-	"access.token_exchange": {tierPremium, "POST /token_exchange is mounted only by ee/lib/ee/api/api.rb (API::Authn::TokenExchange, an experiment no doc/api page documents): 404 on CE"},
-	// The CI configuration merge request is owned by mergerequests
-	// (merge_requests.md = Free) and documented on no doc/api page: GitLab
-	// mounts the route only from ee/lib/ee/api/merge_requests.rb, with no
-	// licensed feature behind it, so a CE instance answers 404 and the action
-	// is labeled Premium on the same terms as the token exchange.
-	"merge_request.create_ci_config": {tierPremium, "POST /projects/:id/create_ci_config is mounted only by ee/lib/ee/api/merge_requests.rb (ComplianceManagement::Projects::CreateCiConfigService, no doc/api page documents it): 404 on CE"},
 
 	// Semantic code search: search.md is page-Free but its 'Semantic search'
 	// section carries a Premium, Ultimate badge with a GitLab Duo add-on.

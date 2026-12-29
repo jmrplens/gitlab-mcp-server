@@ -1292,8 +1292,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 
 // TestActionSpecs_AssetDownloadAndEvidence_Metadata asserts the asset
 // download is a read every tier serves, with guidance for its asset path,
-// and the evidence collection a write GitLab documents for Premium and
-// Ultimate, each with an individual tool description.
+// and the evidence collection a write of the Enterprise Edition build, which
+// answers it with no license, each with an individual tool description.
 func TestActionSpecs_AssetDownloadAndEvidence_Metadata(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	byTool := releaseSpecsByTool(t, ActionSpecs(client))
@@ -1304,8 +1304,8 @@ func TestActionSpecs_AssetDownloadAndEvidence_Metadata(t *testing.T) {
 		t.Errorf("gitlab_release_asset_download = %+v, want a Free read with direct_asset_path guidance and a description", download)
 	}
 	evidence := byTool["gitlab_release_evidence_create"]
-	if evidence.Name != "evidence_create" || evidence.ReadOnly || evidence.Edition != "premium" || evidence.IndividualTool.Description == "" {
-		t.Errorf("gitlab_release_evidence_create = %+v, want a Premium write with a description", evidence)
+	if evidence.Name != "evidence_create" || evidence.ReadOnly || evidence.Edition != "" || !evidence.EnterpriseBuildOnly || evidence.IndividualTool.Description == "" {
+		t.Errorf("gitlab_release_evidence_create = %+v, want a Free write of the Enterprise Edition build with a description", evidence)
 	}
 }
 

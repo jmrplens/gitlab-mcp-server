@@ -358,7 +358,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1682 = 1669 + the thirteen audit event actions
+		// 1674 = 1682 −8 storage limit exclusions and experiments, which
+		// GitLab.com alone serves. 1682 = 1669 + the thirteen audit event actions
 		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1669 = 1661 + the eight audit event streaming actions
 		// expectedEnterpriseDynamicCatalogActions names. The
@@ -446,7 +447,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1682
+		const expectedTools = 1674
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -455,13 +456,16 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		}
 	})
 
-	t.Run("CE", func(t *testing.T) {
+	t.Run("Free on an Enterprise Edition build", func(t *testing.T) {
 		session := newMCPSession(t, handler, false)
 		result, err := session.ListTools(context.Background(), nil)
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		t.Logf("CE tool count: %d", len(result.Tools))
+		t.Logf("tool count: %d", len(result.Tools))
+		// 1162 = 1151 + the eleven actions of [enterpriseBuildActions] that
+		// were Premium before the build was read: the other seven, the
+		// license actions, were among the 1151.
 		// 1151 = 1152 −1 environment.deployment_approve_or_reject, which only
 		// the Enterprise Edition mounts and a Premium license opens.
 		// 1152 = 1147 + the five actions of GitLab 19.7
@@ -507,7 +511,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1151
+		const expectedTools = 1162
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -515,6 +519,36 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools checks a
+// Community Edition instance is served what an unlicensed Enterprise Edition
+// one is without the eighteen actions of [enterpriseBuildActions], and that
+// an instance nobody could read is served no more than that.
+func TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools(t *testing.T) {
+	client := newTestClient(t, auditHandler())
+	registered := func(build edition.Build) []string {
+		server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: testSchemaCache})
+		RegisterAll(server, client, edition.Free, build)
+		return toolNamesFromServer(t, server)
+	}
+	onEnterprise := registered(edition.BuildEnterprise)
+	for _, build := range []edition.Build{edition.BuildCommunity, edition.BuildUnknown} {
+		t.Run(build.String(), func(t *testing.T) {
+			names := registered(build)
+			// 1144 = 1162 of the Free tier on Enterprise Edition −18.
+			const expectedTools = 1144
+			if len(names) != expectedTools {
+				t.Errorf("tool count = %d, want %d", len(names), expectedTools)
+			}
+			for _, absent := range []string{"gitlab_get_license", "gitlab_release_evidence_create"} {
+				if slices.Contains(names, absent) || !slices.Contains(onEnterprise, absent) {
+					t.Errorf("%s is registered here, %t, and on an Enterprise Edition build, %t: want it on the second alone",
+						absent, slices.Contains(names, absent), slices.Contains(onEnterprise, absent))
+				}
+			}
+		})
+	}
 }
 
 // TestRegisterAll_OrbitToolsRequireGitLabDotComEnterprise verifies that the

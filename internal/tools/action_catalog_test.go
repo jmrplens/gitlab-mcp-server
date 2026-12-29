@@ -1070,8 +1070,14 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 }
 
 const (
-	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1155 = 1156 −1
+	// expectedFreeEnterpriseBuildCatalogActions is what the same tier serves on
+	// an Enterprise Edition build: the base and the eighteen actions
+	// [enterpriseBuildActions] names.
+	expectedFreeEnterpriseBuildCatalogActions = expectedBaseDynamicCatalogActions + 18
+	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier
+	// on Community Edition)
+	// dynamic catalog actions. 1148 = 1155 −7 admin.license_*, which only an
+	// Enterprise Edition build has. 1155 = 1156 −1
 	// environment.deployment_approve_or_reject, which only the Enterprise
 	// Edition mounts and a Premium license opens. 1156 = 1151 +
 	// ci_catalog.bundled_component_list,
@@ -1190,9 +1196,10 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1155
+	expectedBaseDynamicCatalogActions = 1148
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1686 = 1673 + audit_event.kind_catalog_list (Premium) and the twelve
+	// 1678 = 1686 −8 storage limit exclusions and experiments, which GitLab.com
+	// alone serves. 1686 = 1673 + audit_event.kind_catalog_list (Premium) and the twelve
 	// audit_event.stream_* actions over the event and namespace filters of a
 	// streaming destination (Ultimate). The
 	// 1673 = 1665 + the eight audit_event.stream_* actions that list, create,
@@ -1350,8 +1357,9 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1686
+	expectedEnterpriseDynamicCatalogActions = 1678
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
+	// 1705 = 1712 −7 admin.license_*, which self-managed instances alone serve.
 	// 1712 = 1699 + the thirteen audit event actions the enterprise count
 	// names. The
 	// 1699 = 1691 + the eight audit event streaming actions the enterprise
@@ -1425,7 +1433,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1712
+	expectedGitLabComEnterpriseCatalogActions = 1705
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
@@ -1446,6 +1454,107 @@ func TestActionCatalog_BaselineCountsDoNotRegress(t *testing.T) {
 			catalog := mustBuildDynamicActionCatalogForTest(t, tc.client, tc.enterprise)
 			if got := catalog.CountActions(); got != tc.want {
 				t.Fatalf("dynamic catalog action count = %d, want %d", got, tc.want)
+			}
+		})
+	}
+
+	t.Run("free on an enterprise edition build", func(t *testing.T) {
+		catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
+		catalog, err := dynamictools.AddStandaloneCatalog(catalog, nil, dynamictools.StandaloneOptions{})
+		if err != nil {
+			t.Fatalf("AddStandaloneCatalog() error = %v", err)
+		}
+		if got := catalog.CountActions(); got != expectedFreeEnterpriseBuildCatalogActions {
+			t.Errorf("dynamic catalog action count = %d, want %d", got, expectedFreeEnterpriseBuildCatalogActions)
+		}
+	})
+}
+
+// enterpriseBuildActions are the actions only an Enterprise Edition build has
+// and no license is needed for (ADR-0028), with whether GitLab.com serves them.
+// Community Edition mounts none of their routes and answers each with a 404.
+var enterpriseBuildActions = map[actioncatalog.ActionID]bool{
+	"access.token_exchange":                        true,
+	"admin.license_add":                            false,
+	"admin.license_delete":                         false,
+	"admin.license_get":                            false,
+	"admin.license_get_by_id":                      false,
+	"admin.license_list":                           false,
+	"admin.license_refresh_billable_users":         false,
+	"admin.license_usage_export":                   false,
+	"group.group_billable_member_indirect_list":    true,
+	"group.group_billable_member_memberships_list": true,
+	"group.group_billable_member_remove":           true,
+	"group.group_billable_members_list":            true,
+	"group.group_member_approve":                   true,
+	"group.group_member_approve_all":               true,
+	"group.group_member_state_update":              true,
+	"group.group_pending_member_list":              true,
+	"merge_request.create_ci_config":               true,
+	"release.evidence_create":                      true,
+}
+
+// TestActionCatalog_EnterpriseBuildOnly_IsServedByTheBuildAndNotByTheTier holds
+// the actions only an Enterprise Edition build has to the instances that have
+// them: absent at Free from a Community Edition instance and from one whose
+// build nobody read, present at every tier on an Enterprise Edition build, and
+// GitLab.com's only where GitLab documents them there. No other action moves
+// with the build.
+func TestActionCatalog_EnterpriseBuildOnly_IsServedByTheBuildAndNotByTheTier(t *testing.T) {
+	dotcom := newGitLabDotComClient(t)
+	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity})
+	unread := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free})
+	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise})
+	ultimate := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate})
+	hosted := mustBuildActionCatalog(t, dotcom, ActionCatalogOptions{Tier: edition.Free})
+	for id, onDotCom := range enterpriseBuildActions {
+		t.Run(string(id), func(t *testing.T) {
+			for _, tc := range []struct {
+				name    string
+				catalog *actioncatalog.Catalog
+				want    bool
+			}{
+				{name: "Community Edition", catalog: community},
+				{name: "a build nobody read", catalog: unread},
+				{name: "Enterprise Edition without a license", catalog: free, want: true},
+				{name: "Ultimate", catalog: ultimate, want: true},
+				{name: "GitLab.com Free", catalog: hosted, want: onDotCom},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					if _, served := tc.catalog.Action(id); served != tc.want {
+						t.Errorf("served = %t, want %t", served, tc.want)
+					}
+				})
+			}
+		})
+	}
+	for _, action := range free.Actions() {
+		_, onCommunity := community.Action(action.ID)
+		_, onUnread := unread.Action(action.ID)
+		if _, marked := enterpriseBuildActions[action.ID]; !marked && (!onCommunity || !onUnread) {
+			t.Errorf("%s is withheld by the build (Community Edition %t, unread %t) and is not among the actions that build alone has", action.ID, onCommunity, onUnread)
+		}
+	}
+}
+
+// TestActionCatalog_GitLabDotComAdministration_IsServedThereAtFree holds the
+// storage limit exclusions and the experiments to GitLab.com, whose operators
+// alone GitLab's API pages offer them to, on every tier: GitLab checks no
+// license for them, and a self-managed instance is refused them all.
+func TestActionCatalog_GitLabDotComAdministration_IsServedThereAtFree(t *testing.T) {
+	hosted := mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Tier: edition.Free})
+	ultimate := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate})
+	for _, id := range []actioncatalog.ActionID{
+		"admin.storage_limit_exclusion_list", "admin.storage_limit_exclusion_create", "admin.storage_limit_exclusion_delete",
+		"admin.experiment_list", "admin.experiment_assignment_get", "admin.experiment_assignment_create",
+		"admin.experiment_assignment_delete", "admin.experiment_cache_delete",
+	} {
+		t.Run(string(id), func(t *testing.T) {
+			if _, served := hosted.Action(id); !served {
+				t.Error("not served on GitLab.com at Free")
+			}
+			if _, served := ultimate.Action(id); served {
+				t.Error("served on a self-managed instance, where GitLab refuses it")
 			}
 		})
 	}
