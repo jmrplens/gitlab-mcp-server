@@ -105,9 +105,9 @@ const nestedParamsNamed = 10
 // null for anything else is a member left out. An object or a list that is
 // null or absent has no members to ask for, and a free-form map names none.
 //
-// Every key of the params is read once, however many the schema names, since
-// every call of every action comes through here and a request body has room
-// for hundreds of thousands of them.
+// Every key and every entry of the params is met once, however many keys the
+// schema names or fill one field, since every call of every action comes
+// through here and a request body has room for hundreds of thousands of them.
 //
 // Each dispatcher asks it where it asks [UnservableEnumRefusal]: before a
 // person is asked to confirm the call, and before a safe-mode preview says it
@@ -121,7 +121,7 @@ func MissingNestedParamsRefusal(callName string, route ActionRoute, params map[s
 		return nil
 	}
 	var check nestedParamCheck
-	check.members("", newNestedSchema(route.ActionID, "", route.InputSchema), decoded)
+	check.members("", newNestedSchema(route.ActionID, "", route.InputSchema), []map[string]any{decoded})
 	if len(check.missing) == 0 {
 		return nil
 	}
@@ -239,6 +239,14 @@ func (s *nestedSchema) takesNull(name string) bool {
 	return property["type"] == "string" && !closed
 }
 
+// emptiedByNull reports whether a null takes away what another key of the same
+// object gave the property called name: it does from a list and from a pointer,
+// whose type the schema gives with a null beside it, and the decoder leaves
+// any other field as it was.
+func (s *nestedSchema) emptiedByNull(name string) bool {
+	return schemaPropertyHasType(s.properties[name], "array") || schemaPropertyHasType(s.properties[name], "null")
+}
+
 // property returns the schema of the property called name.
 func (s *nestedSchema) property(name string) *nestedSchema {
 	return s.prepared(name, joinParamPath(s.path, name), s.properties[name])
@@ -269,27 +277,61 @@ type nestedParamCheck struct {
 	missing, unknown []string
 }
 
-// value judges the value given at path by the schema of what it is: the
-// members of an object, and each entry of a list. A null entry decodes to an
-// object with every member at its zero, so it is judged as an empty one.
-func (c *nestedParamCheck) value(path string, schema *nestedSchema, value any) {
-	if object, isObject := value.(map[string]any); isObject {
-		c.members(path, schema, object)
+// value judges what is given at path by the schema of what it is: the members
+// of an object, and each entry of a list. There is more than one value when
+// keys that differ in case alone fill one field, which the decoder does one
+// after the other into the same place: two objects are then one object with
+// the members of both, and the last of two lists says how many entries there
+// are, each of them filled over the entry at its index in the lists before,
+// back to the last empty one, which leaves nothing to fill over.
+//
+// A list is let go once it has no entry at the index, so every entry is met
+// once however many keys fill the field.
+func (c *nestedParamCheck) value(path string, schema *nestedSchema, values []any) {
+	var objects []map[string]any
+	var lists [][]any
+	for _, value := range values {
+		if object, isObject := value.(map[string]any); isObject {
+			objects = append(objects, object)
+			continue
+		}
+		list, _ := listValues(value)
+		if len(list) == 0 {
+			lists = nil
+		}
+		lists = append(lists, list)
+	}
+	if len(objects) > 0 {
+		c.members(path, schema, objects)
 		return
 	}
 	entries := schema.entries()
-	list, _ := listValues(value)
-	for index, item := range list {
+	for index := range lists[len(lists)-1] {
 		if len(c.missing) > nestedParamsNamed {
 			return
 		}
+		lists = slices.DeleteFunc(lists, func(list []any) bool { return index >= len(list) })
+		if items := entriesAt(lists, index); len(items) > 0 {
+			c.value(path+"["+strconv.Itoa(index)+"]", entries, items)
+		}
+	}
+}
+
+// entriesAt returns the entries at index, which every list has, that hold
+// params. A null entry decodes to an object with every member at its zero, so
+// it is judged as an empty one.
+func entriesAt(lists [][]any, index int) []any {
+	var items []any
+	for _, list := range lists {
+		item := list[index]
 		if item == nil {
 			item = map[string]any{}
 		}
 		if holdsParams(item) {
-			c.value(path+"["+strconv.Itoa(index)+"]", entries, item)
+			items = append(items, item)
 		}
 	}
+	return items
 }
 
 // holdsParams reports whether a value is an object or a list, the two that
@@ -300,33 +342,46 @@ func holdsParams(value any) bool {
 	return kind == reflect.Map || kind == reflect.Slice
 }
 
-// members judges the object given at path: the members the schema requires of
-// it, except at the root, whose required params the dispatchers check, and
-// then the value of each.
-func (c *nestedParamCheck) members(path string, schema *nestedSchema, object map[string]any) {
+// members judges the object given at path, as the objects that fill it one
+// after the other: the members the schema requires of it, except at the root,
+// whose required params the dispatchers check, and then the value of each.
+func (c *nestedParamCheck) members(path string, schema *nestedSchema, objects []map[string]any) {
 	given := make(map[string]bool, len(schema.required))
 	held := map[string][]any{}
 	var unknown []string
-	for key, value := range object {
-		name, known := schema.propertyNamed(key)
-		if !known {
-			unknown = firstNames(unknown, key)
-			continue
+	for _, object := range objects {
+		var filling []string
+		for key := range object {
+			if _, known := schema.propertyNamed(key); known {
+				filling = append(filling, key)
+			} else {
+				unknown = firstNames(unknown, key)
+			}
 		}
-		if value != nil || schema.takesNull(name) {
-			given[name] = true
-		}
-		if holdsParams(value) {
-			held[name] = append(held[name], value)
+		// The params are written with their keys sorted before they are
+		// decoded, so that is the order they fill one field in.
+		slices.Sort(filling)
+		for _, key := range filling {
+			name, _ := schema.propertyNamed(key)
+			value := object[key]
+			if value == nil && schema.emptiedByNull(name) {
+				delete(given, name)
+				delete(held, name)
+				continue
+			}
+			if value != nil || schema.takesNull(name) {
+				given[name] = true
+			}
+			if holdsParams(value) {
+				held[name] = append(held[name], value)
+			}
 		}
 	}
 	if path != "" {
 		c.required(path, schema, given, unknown)
 	}
 	for _, name := range slices.Sorted(maps.Keys(held)) {
-		for _, value := range held[name] {
-			c.value(joinParamPath(path, name), schema.property(name), value)
-		}
+		c.value(joinParamPath(path, name), schema.property(name), held[name])
 	}
 }
 
@@ -346,11 +401,12 @@ func (c *nestedParamCheck) required(path string, schema *nestedSchema, given map
 	}
 }
 
-// firstNames adds name to names, which are sorted, and returns the first of
-// them: one more than a refusal names, which is what says there are more.
+// firstNames adds name to names, which are sorted and hold each once, and
+// returns the first of them: one more than a refusal names, which is what says
+// there are more.
 func firstNames(names []string, name string) []string {
-	at, _ := slices.BinarySearch(names, name)
-	if at > nestedParamsNamed {
+	at, held := slices.BinarySearch(names, name)
+	if held || at > nestedParamsNamed {
 		return names
 	}
 	names = slices.Insert(names, at, name)

@@ -5,11 +5,14 @@ package toolutil
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -41,6 +44,7 @@ type nestedInput struct {
 	ProjectID string            `json:"project_id"        jsonschema:"Project,required"`
 	Filters   *nestedFilters    `json:"filters,omitempty"`
 	Rows      []nestedRow       `json:"rows,omitempty"`
+	Span      nestedWindow      `json:"span,omitzero"`
 	Labels    map[string]string `json:"labels,omitempty"`
 	Count     *int              `json:"count,omitempty"`
 }
@@ -147,6 +151,135 @@ func TestMissingNestedParamsRefusal_NamesEachMissingMemberByItsPath(t *testing.T
 	})
 }
 
+// TestMissingNestedParamsRefusal_KeysThatDifferInCase_AreJudgedAsOneValue
+// verifies that the check asks for a member when, and only when, the handler's
+// decoder is left without it: the keys of an object that fill one field are
+// filled one over the other in the order of their names, so two objects are
+// one with the members of both, and of two lists the last one says how many
+// entries there are, each filled over the entry at its place before. A null
+// takes away what a list or a pointer was given before it, an empty list the
+// entries before it, and a null for any other field changes nothing. What the
+// decoder makes of each case is asserted beside what the check says of it.
+func TestMissingNestedParamsRefusal_KeysThatDifferInCase_AreJudgedAsOneValue(t *testing.T) {
+	ran := 0
+	route := nestedRoute(&ran)
+	day := map[string]any{"unit": "DAY", "amount": 3}
+	complete := &nestedFilters{ClosedAfter: &nestedWindow{Unit: "DAY", Amount: 3}}
+	cases := []struct {
+		name    string
+		params  map[string]any
+		decoded nestedInput
+		want    string
+	}{
+		{
+			"the last object has the members",
+			map[string]any{"filters": map[string]any{"Closed_After": map[string]any{}, "closed_after": day}},
+			nestedInput{Filters: complete},
+			"",
+		},
+		{
+			"the first object has the members",
+			map[string]any{"filters": map[string]any{"Closed_After": day, "closed_after": map[string]any{}}},
+			nestedInput{Filters: complete},
+			"",
+		},
+		{
+			"each object has one of them",
+			map[string]any{"Filters": map[string]any{"closed_after": map[string]any{"unit": "DAY"}}, "filters": map[string]any{"closed_after": map[string]any{"amount": 3}}},
+			nestedInput{Filters: complete},
+			"",
+		},
+		{
+			"neither object has one",
+			map[string]any{"Filters": map[string]any{"closed_after": map[string]any{"unit": "DAY", "x": 1}}, "filters": map[string]any{"closed_after": map[string]any{"x": 1}}},
+			nestedInput{Filters: &nestedFilters{ClosedAfter: &nestedWindow{Unit: "DAY"}}},
+			"missing required params: filters.closed_after.amount. Unknown params beside them: filters.closed_after.x. Nothing was sent.",
+		},
+		{
+			"the last list is empty",
+			map[string]any{"Rows": []any{map[string]any{}}, "rows": []any{}},
+			nestedInput{Rows: []nestedRow{}},
+			"",
+		},
+		{
+			"the last list has more entries",
+			map[string]any{"Rows": []any{map[string]any{"key": "a"}}, "rows": []any{map[string]any{}, map[string]any{}}},
+			nestedInput{Rows: []nestedRow{{Key: "a"}, {}}},
+			"missing required params: rows[1].key. Nothing was sent.",
+		},
+		{
+			"the last list has fewer entries",
+			map[string]any{"ROWS": []any{map[string]any{"key": "a"}, map[string]any{}}, "rows": []any{nil}},
+			nestedInput{Rows: []nestedRow{{Key: "a"}}},
+			"",
+		},
+		{
+			"an entry of the first list lies past a shorter one",
+			map[string]any{"ROWS": []any{map[string]any{"key": "a"}, map[string]any{"key": "b"}}, "ROws": []any{map[string]any{}}, "rows": []any{map[string]any{}, map[string]any{}, map[string]any{}}},
+			nestedInput{Rows: []nestedRow{{Key: "a"}, {Key: "b"}, {}}},
+			"missing required params: rows[2].key. Nothing was sent.",
+		},
+		{
+			"an empty list comes between two",
+			map[string]any{"ROWS": []any{map[string]any{"key": "a"}}, "ROws": []any{}, "rows": []any{map[string]any{}}},
+			nestedInput{Rows: []nestedRow{{}}},
+			"missing required params: rows[0].key. Nothing was sent.",
+		},
+		{
+			"a null comes between two lists",
+			map[string]any{"ROWS": []any{map[string]any{"key": "a"}}, "ROws": nil, "rows": []any{map[string]any{}}},
+			nestedInput{Rows: []nestedRow{{}}},
+			"missing required params: rows[0].key. Nothing was sent.",
+		},
+		{
+			"the last list is null",
+			map[string]any{"Rows": []any{map[string]any{}}, "rows": nil},
+			nestedInput{},
+			"",
+		},
+		{
+			"the last object is null",
+			map[string]any{"filters": map[string]any{"Closed_After": map[string]any{"unit": "DAY"}, "closed_after": nil}},
+			nestedInput{Filters: &nestedFilters{}},
+			"",
+		},
+		{
+			"a null comes between two objects",
+			map[string]any{"filters": map[string]any{"CLOSED_AFTER": day, "Closed_After": nil, "closed_after": map[string]any{"unit": "DAY"}}},
+			nestedInput{Filters: &nestedFilters{ClosedAfter: &nestedWindow{Unit: "DAY"}}},
+			"missing required params: filters.closed_after.amount. Nothing was sent.",
+		},
+		{
+			"a null number leaves the one before it",
+			map[string]any{"filters": map[string]any{"closed_after": map[string]any{"unit": "DAY", "Amount": 3, "amount": nil}}},
+			nestedInput{Filters: complete},
+			"",
+		},
+		{
+			"a null leaves an object that is no pointer",
+			map[string]any{"Span": map[string]any{"unit": "DAY"}, "span": nil},
+			nestedInput{Span: nestedWindow{Unit: "DAY"}},
+			"missing required params: span.amount. Nothing was sent.",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := json.Marshal(tc.params)
+			if err != nil {
+				t.Fatalf("write the params: %v", err)
+			}
+			var decoded nestedInput
+			if err = json.Unmarshal(data, &decoded); err != nil || !reflect.DeepEqual(decoded, tc.decoded) {
+				t.Fatalf("the params decode to %+v, %v, want %+v", decoded, err, tc.decoded)
+			}
+			got := refusalText(MissingNestedParamsRefusal("demo", route, tc.params))
+			if tc.want == "" && got != "" || !strings.Contains(got, tc.want) {
+				t.Errorf("refusal = %q, want it to contain %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestMissingNestedParamsRefusal_AMemberGitLabTakesMissing_IsLetThrough
 // verifies the exemptions: the member an entry of [nestedRequiredExemptions]
 // names for the action is not asked for, its siblings are, and no other action
@@ -213,6 +346,63 @@ func TestMissingNestedParamsRefusal_ManyUnknownMembers_NamesTheFirstTen(t *testi
 				t.Errorf("refusal = %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// caseVariants returns the first count spellings of name that differ from it in
+// the case of a letter.
+func caseVariants(name string, count int) []string {
+	variants := make([]string, 0, count)
+	for number := 1; number <= count; number++ {
+		letters := []byte(name)
+		bit := 0
+		for at, letter := range letters {
+			if letter == '_' {
+				continue
+			}
+			if number&(1<<bit) != 0 {
+				letters[at] = letter - 'a' + 'A'
+			}
+			bit++
+		}
+		variants = append(variants, string(letters))
+	}
+	return variants
+}
+
+// manyKeysInput is an action's input with a list whose name has letters enough
+// for tens of thousands of keys that fill it.
+type manyKeysInput struct {
+	Rows []nestedRow `json:"rows_of_the_upload,omitempty"`
+}
+
+// manyKeysParams returns params that fill the list of [manyKeysInput] from
+// many keys, each a list of one entry, and then from its own, a long one of
+// numbers, which no refusal cuts short.
+func manyKeysParams(keys, entries int) map[string]any {
+	params := make(map[string]any, keys+1)
+	for _, key := range caseVariants("rows_of_the_upload", keys) {
+		params[key] = []any{1}
+	}
+	params["rows_of_the_upload"] = slices.Repeat([]any{1}, entries)
+	return params
+}
+
+// TestMissingNestedParamsRefusal_ManyKeysOfOneList_MeetEachEntryOnce verifies
+// the cost of the check grows with what a call gives and not with its keys
+// times its entries: with this many of both, meeting every list for every
+// entry takes minutes, and meeting each entry once a fraction of a second.
+func TestMissingNestedParamsRefusal_ManyKeysOfOneList_MeetEachEntryOnce(t *testing.T) {
+	route := RouteAction(nil, func(context.Context, *gitlabclient.Client, manyKeysInput) (testOutput, error) {
+		return testOutput{}, errors.New("not called")
+	})
+	params := manyKeysParams(60_000, 2_000_000)
+	start := time.Now()
+	if got := MissingNestedParamsRefusal("demo", route, params); got != nil {
+		t.Errorf("refusal = %q, want none", refusalText(got))
+	}
+	if elapsed := time.Since(start); elapsed > 20*time.Second {
+		t.Errorf("the check took %s, want the time of one pass over the params", elapsed)
 	}
 }
 
