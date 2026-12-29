@@ -73,13 +73,16 @@ type ProtectedRefRow struct {
 
 // ProtectedRefAccess is one access list of a rule: what the call asked for, by
 // the param of one level and by the entries of the list, and what GitLab
-// answers.
+// answers. EmptyLimitsNobody is set for the list of who may unprotect, whose
+// absence leaves it to every Maintainer: a push, merge or create list with no
+// entry left lets nobody.
 type ProtectedRefAccess struct {
-	Param      string
-	LevelParam string
-	Level      *int
-	Entries    []ProtectedRefEntry
-	Rows       []ProtectedRefRow
+	Param             string
+	LevelParam        string
+	Level             *int
+	Entries           []ProtectedRefEntry
+	Rows              []ProtectedRefRow
+	EmptyLimitsNobody bool
 }
 
 // ProtectedRefValue is one single value of a rule, such as a flag, as asked for
@@ -118,8 +121,10 @@ type ProtectedRefReport struct {
 	// removes the protection.
 	NextStep string
 
-	// missed are the params the missing parts belong to.
-	missed []string
+	// missed are the params the missing parts belong to, and extraIDs the ids
+	// of the entries Extra words, by the param of their list.
+	missed   []string
+	extraIDs map[string][]int64
 }
 
 // The descriptions GitLab gives an entry of a role
@@ -133,12 +138,18 @@ const (
 	hiddenDeployKeyDescription = "Deploy key"
 )
 
+// ProtectedRefNobody is what a list of who may push or merge with no entry says
+// of the rule. GitLab asks whether any entry admits the user
+// (app/models/concerns/protected_ref.rb), so a rule without one admits nobody,
+// and an empty cell would read as nothing known.
+const ProtectedRefNobody = "No one (the rule has no entry)"
+
 // CompareProtectedRef compares a rule with the call that asked for it. It is
 // nil when the rule was created or updated and holds everything; a rule that
 // was already there always has a report, since its answer has to say that
 // nothing was changed.
 func CompareProtectedRef(write ProtectedRefWrite, lists []ProtectedRefAccess, values ...ProtectedRefValue) *ProtectedRefReport {
-	report := &ProtectedRefReport{Write: write}
+	report := &ProtectedRefReport{Write: write, extraIDs: map[string][]int64{}}
 	for _, list := range lists {
 		report.compareList(list)
 	}
@@ -163,6 +174,12 @@ func (r *ProtectedRefReport) Missed(params ...string) bool {
 	return r != nil && slices.ContainsFunc(params, func(param string) bool { return slices.Contains(r.missed, param) })
 }
 
+// ExtraIDs are the ids of the entries a rule that was already there holds in
+// the list param beside what was asked for.
+func (r *ProtectedRefReport) ExtraIDs(param string) []int64 {
+	return r.extraIDs[param]
+}
+
 // miss records a part that is not in the rule and the param it belongs to.
 func (r *ProtectedRefReport) miss(param, part string) {
 	r.Missing = append(r.Missing, part)
@@ -173,9 +190,17 @@ func (r *ProtectedRefReport) miss(param, part string) {
 // answer to an asked one and who was found there, so that one asked for twice
 // is not missed in a rule that holds it once.
 type refRows struct {
-	rows  []ProtectedRefRow
-	taken []bool
-	found map[string]bool
+	rows              []ProtectedRefRow
+	taken             []bool
+	found             map[string]bool
+	emptyLimitsNobody bool
+}
+
+// letsNobodyElse reports whether the list lets nobody but the ones already
+// found in it, so that it holds a No access that has no entry of its own:
+// GitLab lets nobody push through a rule whose last push entry was removed.
+func (s *refRows) letsNobodyElse() bool {
+	return !s.emptyLimitsNobody && !slices.Contains(s.taken, false)
 }
 
 // take returns the first free entry match accepts and marks it as taken.
@@ -193,7 +218,7 @@ func (s *refRows) take(match func(ProtectedRefRow) bool) (ProtectedRefRow, bool)
 // since each has one stored entry and no choice, then the ones that name a
 // user, a group, a deploy key or a custom role, and the roles last.
 func (r *ProtectedRefReport) compareList(list ProtectedRefAccess) {
-	stored := &refRows{rows: list.Rows, taken: make([]bool, len(list.Rows)), found: map[string]bool{}}
+	stored := &refRows{rows: list.Rows, taken: make([]bool, len(list.Rows)), found: map[string]bool{}, emptyLimitsNobody: list.EmptyLimitsNobody}
 	var roles []ProtectedRefEntry
 	for _, entry := range list.Entries {
 		if entry.ID != nil {
@@ -221,6 +246,7 @@ func (r *ProtectedRefReport) compareList(list ProtectedRefAccess) {
 	for i, row := range stored.rows {
 		if !stored.taken[i] {
 			r.Extra = append(r.Extra, list.Param+" "+row.grantee())
+			r.extraIDs[list.Param] = append(r.extraIDs[list.Param], row.ID)
 		}
 	}
 }
@@ -271,13 +297,17 @@ func (r *ProtectedRefReport) judgeGrantee(param, part string, there, hidden bool
 
 // compareRole judges a role asked for by its level. A stored entry with no ID
 // and a description no release of GitLab is known to give is not taken as the
-// role, nor its absence as proved.
+// role, nor its absence as proved. No access is also held by a list that lets
+// nobody else, whatever it lacks an entry for.
 func (r *ProtectedRefReport) compareRole(param string, level int, stored *refRows) {
 	who := roleName(level)
 	part := param + " " + who
 	atLevel := func(row ProtectedRefRow) bool { return row.AccessLevel == level && !row.namesGrantee() }
 	if _, there := stored.take(func(row ProtectedRefRow) bool { return atLevel(row) && row.isRole() }); there || stored.found[who] {
 		stored.found[who] = true
+		return
+	}
+	if level == int(gl.NoPermissions) && stored.letsNobodyElse() {
 		return
 	}
 	if _, unclear := stored.take(func(row ProtectedRefRow) bool { return atLevel(row) && !row.isHidden() }); unclear {
@@ -454,6 +484,31 @@ func CheckProtectedRefEntries(op string, lists ...ProtectedRefAccess) error {
 		}
 	}
 	return nil
+}
+
+// NewProtectedRefEntryHint says what an id or a _destroy given in an entry of a
+// rule that does not exist yet is for, as an input that has neither field
+// answers one ([UnknownFieldHinter]). updateAction is the action that changes a
+// rule that is there. It is empty for any other field.
+func NewProtectedRefEntryHint(field, updateAction string) string {
+	if field != "id" && field != "_destroy" {
+		return ""
+	}
+	return "An id and _destroy name an entry the rule already has, and a new rule has none. Leave both out, or change a rule that is there with " + updateAction
+}
+
+// ProtectedRefNotFoundHint explains the 404 of an update of a protected branch
+// rule. GitLab answers the same for a rule that is not there and for an entry
+// id the rule does not have, so a call that named one is told of both. The
+// actions are the ones that read a rule and create one.
+func ProtectedRefNotFoundHint(getAction, protectAction string, lists ...ProtectedRefAccess) string {
+	for _, list := range lists {
+		if slices.ContainsFunc(list.Entries, func(entry ProtectedRefEntry) bool { return entry.ID != nil }) {
+			return "nothing was changed: either there is no rule of that name, or the rule has no entry with an id the call gives. Read the rule with " + getAction +
+				" and take the ids from it. Only when it is not there either, create it with " + protectAction
+		}
+	}
+	return "there may be no rule of that name. Create one with " + protectAction
 }
 
 // IsProtectedRefEntryTaken reports whether GitLab refused an update because the

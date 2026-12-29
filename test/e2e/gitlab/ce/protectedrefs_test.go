@@ -174,6 +174,14 @@ func TestProtectedRefs_ADeployKey_IsAddedAndRemoved(t *testing.T) {
 		if len(removed.PushAccessLevels) != 0 {
 			e.T.Errorf("the rule grants push to %+v after its one entry was removed, want nobody", removed.PushAccessLevels)
 		}
+		closed := harness.Do[branches.ProtectedOutput](s, actionBranchProtect, with(branch, map[string]any{"push_access_level": levelNoOne}))
+		if closed.ID != protected.ID || len(closed.PushAccessLevels) != 0 {
+			e.T.Errorf("a protect that asks for no one to push answered rule %d with push %+v, want rule %d, which nobody pushes to",
+				closed.ID, closed.PushAccessLevels, protected.ID)
+		}
+		harness.ExpectToolError(s, actionBranchUpdateProtected, with(branch, map[string]any{
+			"allowed_to_push": entries(map[string]any{"id": protected.PushAccessLevels[0].ID, "_destroy": true}),
+		}), "the rule has no entry with an id the call gives")
 
 		tag := map[string]any{"project_id": project.IDParam(), "tag_name": e.Name("key")}
 		protectedTag := harness.Do[tags.ProtectedTagOutput](s, actionTagProtect, with(tag, map[string]any{"allowed_to_create": key}))

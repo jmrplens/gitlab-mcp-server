@@ -994,6 +994,45 @@ func TestUnmarshalParams_RejectsUnknownField(t *testing.T) {
 	}
 }
 
+// hintingInput is an input that explains one field it does not have.
+type hintingInput struct {
+	Name string `json:"name"`
+}
+
+// UnknownFieldHint implements [UnknownFieldHinter].
+func (hintingInput) UnknownFieldHint(field string) string {
+	if field != "title" {
+		return ""
+	}
+	return "Give the title as name"
+}
+
+// TestUnmarshalParams_UnknownField_IsExplainedByTheInputThatKnowsIt verifies
+// that an input that knows what a field it does not have is for says so beside
+// the refusal, and that any other field and any other failure keep the message
+// they had.
+func TestUnmarshalParams_UnknownField_IsExplainedByTheInputThatKnowsIt(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		params map[string]any
+		want   string
+	}{
+		{"a field it knows", map[string]any{"title": "x"}, `unknown field "title". Give the title as name`},
+		{"a field it does not know", map[string]any{"label": "x"}, `unknown field "label"`},
+		{"a value of the wrong type", map[string]any{"name": map[string]any{}}, "cannot unmarshal object"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := UnmarshalParams[hintingInput](tc.params)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want it to say %q", err, tc.want)
+			}
+			if tc.name != "a field it knows" && strings.Contains(err.Error(), "Give the title") {
+				t.Errorf("error = %v, want no hint", err)
+			}
+		})
+	}
+}
+
 // TestCoerceNumericStrings verifies the coercion helper directly.
 func TestCoerceNumericStrings(t *testing.T) {
 	params := map[string]any{
@@ -1628,6 +1667,19 @@ func TestMakeMetaHandler_ParamValidationErrorIsToolError(t *testing.T) {
 	}
 	if got := metaErrorText(t, result); !strings.Contains(got, `test_tool/create: invalid params for this action`) {
 		t.Fatalf("error text = %q, want validation tool error", got)
+	}
+
+	// The dynamic surface runs its actions through this handler and serves no
+	// meta-tool, so its own name for the call is the one a refusal carries.
+	result, _, err = handler(WithCallName(t.Context(), "execute/test.create"), &mcp.CallToolRequest{}, MetaToolInput{
+		Action: "create",
+		Params: map[string]any{"id": "not-an-int"},
+	})
+	if err != nil {
+		t.Fatalf("unexpected protocol error: %v", err)
+	}
+	if got := metaErrorText(t, result); !strings.Contains(got, "execute/test.create: invalid params for this action") || strings.Contains(got, "test_tool") {
+		t.Fatalf("error text = %q, want it under the name the caller called", got)
 	}
 }
 

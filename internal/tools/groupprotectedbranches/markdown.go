@@ -25,6 +25,12 @@ func FormatOutputMarkdown(out Output) string {
 	c.Int("ID", out.ID)
 	c.Bool("Allow Force Push", out.AllowForcePush)
 	c.Bool("Code Owner Approval Required", out.CodeOwnerApprovalRequired)
+	if len(out.PushAccessLevels) == 0 {
+		c.Field("Push Access Levels", toolutil.ProtectedRefNobody)
+	}
+	if len(out.MergeAccessLevels) == 0 {
+		c.Field("Merge Access Levels", toolutil.ProtectedRefNobody)
+	}
 	writeAccessLevels(c, "Push Access Levels", out.PushAccessLevels)
 	writeAccessLevels(c, "Merge Access Levels", out.MergeAccessLevels)
 	writeAccessLevels(c, "Unprotect Access Levels", out.UnprotectAccessLevels)

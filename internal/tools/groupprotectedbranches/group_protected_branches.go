@@ -86,8 +86,17 @@ func toOutput(b *gl.GroupProtectedBranch, extra toolutil.GroupProtectedBranchExt
 	}
 }
 
-// BranchPermissionInput represents a permission entry for protect/update
-// operations. A custom member role needs an Ultimate license
+// NewBranchPermissionInput is a permission entry of the protect operation: what
+// [BranchPermissionInput] is without the id and _destroy, which name an entry a
+// rule already has. The route declares both for a new rule too, answers a bare
+// 404 to the id, and drops the entry _destroy marks.
+type NewBranchPermissionInput struct {
+	MemberRoleID *int64 `json:"member_role_id,omitempty" jsonschema:"Custom member role ID (Ultimate only)" tier:"ultimate"`
+	AccessLevel  *int   `json:"access_level,omitempty"   jsonschema:"Role granted the access"`
+}
+
+// BranchPermissionInput represents a permission entry of the update operation.
+// A custom member role needs an Ultimate license
 // (doc/api/group_protected_branches.md).
 //
 // The route declares user_id, group_id and deploy_key_id too, since it shares
@@ -118,16 +127,21 @@ type GetInput struct {
 
 // ProtectInput defines parameters for the Protect action which creates a group-level protected branch rule.
 type ProtectInput struct {
-	GroupID                   toolutil.StringOrInt    `json:"group_id"                            jsonschema:"Group ID or URL-encoded path,required"`
-	Name                      string                  `json:"name"                                jsonschema:"Branch name or wildcard to protect,required"`
-	PushAccessLevel           *int                    `json:"push_access_level,omitempty"         jsonschema:"Role allowed to push"`
-	MergeAccessLevel          *int                    `json:"merge_access_level,omitempty"        jsonschema:"Role allowed to merge"`
-	UnprotectAccessLevel      *int                    `json:"unprotect_access_level,omitempty"    jsonschema:"Role allowed to unprotect. GitLab stores and answers it, and it restricts nobody on a group's rule"`
-	AllowForcePush            *bool                   `json:"allow_force_push,omitempty"          jsonschema:"Allow force push"`
-	CodeOwnerApprovalRequired *bool                   `json:"code_owner_approval_required,omitempty" jsonschema:"Require code owner approval"`
-	AllowedToPush             []BranchPermissionInput `json:"allowed_to_push,omitempty"           jsonschema:"Who may push, one role per entry. The most permissive entry wins, so access level 0 closes nothing beside another entry"`
-	AllowedToMerge            []BranchPermissionInput `json:"allowed_to_merge,omitempty"          jsonschema:"Who may merge, one role per entry. The most permissive entry wins, so access level 0 closes nothing beside another entry"`
-	AllowedToUnprotect        []BranchPermissionInput `json:"allowed_to_unprotect,omitempty"      jsonschema:"Who may unprotect, one role per entry. GitLab stores and answers them, and they restrict nobody on a group's rule"`
+	GroupID                   toolutil.StringOrInt       `json:"group_id"                            jsonschema:"Group ID or URL-encoded path,required"`
+	Name                      string                     `json:"name"                                jsonschema:"Branch name or wildcard to protect,required"`
+	PushAccessLevel           *int                       `json:"push_access_level,omitempty"         jsonschema:"Role allowed to push"`
+	MergeAccessLevel          *int                       `json:"merge_access_level,omitempty"        jsonschema:"Role allowed to merge"`
+	UnprotectAccessLevel      *int                       `json:"unprotect_access_level,omitempty"    jsonschema:"Role allowed to unprotect. GitLab stores and answers it, and it restricts nobody on a group's rule"`
+	AllowForcePush            *bool                      `json:"allow_force_push,omitempty"          jsonschema:"Allow force push"`
+	CodeOwnerApprovalRequired *bool                      `json:"code_owner_approval_required,omitempty" jsonschema:"Require code owner approval"`
+	AllowedToPush             []NewBranchPermissionInput `json:"allowed_to_push,omitempty"           jsonschema:"Who may push, one role per entry. The most permissive entry wins, so access level 0 closes nothing beside another entry"`
+	AllowedToMerge            []NewBranchPermissionInput `json:"allowed_to_merge,omitempty"          jsonschema:"Who may merge, one role per entry. The most permissive entry wins, so access level 0 closes nothing beside another entry"`
+	AllowedToUnprotect        []NewBranchPermissionInput `json:"allowed_to_unprotect,omitempty"      jsonschema:"Who may unprotect, one role per entry. GitLab stores and answers them, and they restrict nobody on a group's rule"`
+}
+
+// UnknownFieldHint implements [toolutil.UnknownFieldHinter].
+func (ProtectInput) UnknownFieldHint(field string) string {
+	return toolutil.NewProtectedRefEntryHint(field, actionUpdate)
 }
 
 // UpdateInput defines parameters for the Update action which modifies a group-level protected branch rule.
@@ -243,16 +257,13 @@ func Protect(ctx context.Context, client *gitlabclient.Client, input ProtectInpu
 		return Output{}, toolutil.ErrFieldRequired("name")
 	}
 	asked := input.asked()
-	if err := toolutil.CheckProtectedRefEntries("protectGroupBranch", asked.lists(Output{})...); err != nil {
-		return Output{}, err
-	}
 	opts := &gl.ProtectGroupRepositoryBranchesOptions{
 		Name:                      new(input.Name),
 		AllowForcePush:            input.AllowForcePush,
 		CodeOwnerApprovalRequired: input.CodeOwnerApprovalRequired,
-		AllowedToPush:             toBranchPermissions(input.AllowedToPush),
-		AllowedToMerge:            toBranchPermissions(input.AllowedToMerge),
-		AllowedToUnprotect:        toBranchPermissions(input.AllowedToUnprotect),
+		AllowedToPush:             toBranchPermissions(asked.pushEntries),
+		AllowedToMerge:            toBranchPermissions(asked.mergeEntries),
+		AllowedToUnprotect:        toBranchPermissions(asked.unprotectEntries),
 	}
 	if input.PushAccessLevel != nil {
 		v := gl.AccessLevelValue(*input.PushAccessLevel)
@@ -311,6 +322,10 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if err != nil {
 		if toolutil.IsProtectedRefEntryTaken(err) {
 			return Output{}, toolutil.WrapErrWithHint("updateGroupProtectedBranch", err, toolutil.ProtectedRefEntryTakenHint(actionGet))
+		}
+		if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+			return Output{}, toolutil.WrapErrWithHint("updateGroupProtectedBranch", err,
+				toolutil.ProtectedRefNotFoundHint(actionGet, actionProtect, asked.lists(Output{})...))
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("updateGroupProtectedBranch", err, http.StatusBadRequest,
 			"verify name with group.protected_branch_list; partial updates merge with existing config. Unset fields keep current values; provide _destroy=true to remove access level entries")

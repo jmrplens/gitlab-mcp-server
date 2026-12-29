@@ -61,6 +61,8 @@ func TestCompareProtectedRef_AList_FindsWhatIsNotThereAndNothingElse(t *testing.
 		rows        []ProtectedRefRow
 		missing     []string
 		unconfirmed []string
+		// emptyLimitsNobody is the list of who may unprotect.
+		emptyLimitsNobody bool
 	}{
 		{name: "nothing was asked", rows: rows(rowMaintainer)},
 		{name: "an entry that names nothing", entries: entries(ProtectedRefEntry{}), rows: rows(rowMaintainer)},
@@ -77,7 +79,12 @@ func TestCompareProtectedRef_AList_FindsWhatIsNotThereAndNothingElse(t *testing.
 			missing: []string{"list user 5", "list group 6", "list deploy key 7", "list custom role 8"},
 		},
 		{name: "a level is dropped", level: new(0), rows: rows(rowMaintainer), missing: []string{"level No access"}},
-		{name: "no one is dropped beside a deploy key", level: new(0), entries: entries(askDeployKey), rows: rows(rowDeployKey), missing: []string{"level No access"}},
+		{name: "no one is let by a list with no entry", level: new(0)},
+		{name: "no one asked for by an entry is let by a list with no entry", entries: entries(askNoOne)},
+		{name: "a list with no entry limits nobody where Maintainers are the default", level: new(0), emptyLimitsNobody: true, missing: []string{"level No access"}},
+		{name: "no one but the deploy key asked for", level: new(0), entries: entries(askDeployKey), rows: rows(rowDeployKey)},
+		{name: "no one is dropped beside a role nobody asked for", level: new(0), entries: entries(askDeployKey), rows: rows(rowDeployKey, rowMaintainer), missing: []string{"level No access"}},
+		{name: "a role is not held by a list with no entry", level: new(40), missing: []string{"level Maintainer"}},
 		{name: "no one beside another role is there", entries: entries(askNoOne, askMaintainer), rows: rows(rowNoOne, rowMaintainer)},
 		{name: "a deploy key at the level of a role is not the role", entries: entries(askMaintainer), rows: rows(rowDeployKey), missing: []string{"list Maintainer"}},
 		{name: "a role has no description", entries: entries(askMaintainer), rows: rows(ProtectedRefRow{AccessLevel: 40})},
@@ -113,7 +120,7 @@ func TestCompareProtectedRef_AList_FindsWhatIsNotThereAndNothingElse(t *testing.
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			report := CompareProtectedRef(ProtectedRefUpdated, []ProtectedRefAccess{
-				{Param: "list", LevelParam: "level", Level: tc.level, Entries: tc.entries, Rows: tc.rows},
+				{Param: "list", LevelParam: "level", Level: tc.level, Entries: tc.entries, Rows: tc.rows, EmptyLimitsNobody: tc.emptyLimitsNobody},
 			})
 			if tc.missing == nil && tc.unconfirmed == nil {
 				if report != nil {
@@ -152,6 +159,12 @@ func TestCompareProtectedRef_ARuleThatWasThere_SaysWhatElseItHolds(t *testing.T)
 	want := []string{"allowed_to_push user 5", "allowed_to_push custom role 8", "allowed_to_push Group", "allowed_to_push No access", "allowed_to_create Developer"}
 	if !slices.Equal(report.Extra, want) {
 		t.Errorf("extra = %q, want %q", report.Extra, want)
+	}
+	if ids := report.ExtraIDs("allowed_to_push"); !slices.Equal(ids, []int64{4, 7, 8, 3}) {
+		t.Errorf("the ids of the other push entries are %v, want those of the four", ids)
+	}
+	if ids := report.ExtraIDs("allowed_to_merge"); len(ids) != 0 {
+		t.Errorf("a list the call named nothing in has the ids %v, want none", ids)
 	}
 }
 
@@ -260,6 +273,49 @@ func TestCheckProtectedRefEntries_ARemovalNeedsItsID(t *testing.T) {
 	err := CheckProtectedRefEntries("op", push, merge)
 	if err == nil || !strings.Contains(err.Error(), "nothing was sent") || !strings.Contains(err.Error(), "allowed_to_merge") {
 		t.Errorf("error = %v, want one that names allowed_to_merge and says nothing was sent", err)
+	}
+}
+
+// TestNewProtectedRefEntryHint_TheTwoFieldsOfAStoredEntry verifies that the
+// two fields a new rule's entry does not have are explained, with the action
+// that takes them, and no other field is.
+func TestNewProtectedRefEntryHint_TheTwoFieldsOfAStoredEntry(t *testing.T) {
+	for field, explained := range map[string]bool{"id": true, "_destroy": true, "deploy_key_id": false, "": false} {
+		t.Run(field, func(t *testing.T) {
+			hint := NewProtectedRefEntryHint(field, "branch.update_protected")
+			if got := strings.Contains(hint, "a new rule has none") && strings.HasSuffix(hint, "branch.update_protected"); got != explained || (hint != "") != explained {
+				t.Errorf("hint = %q, explained = %t, want %t", hint, got, explained)
+			}
+		})
+	}
+}
+
+// TestProtectedRefNotFoundHint_AnEntryIDIsTheOtherReason verifies that the 404
+// of an update is told as a missing rule, and as a missing entry too when the
+// call named one by its id: creating the rule would answer 409 then.
+func TestProtectedRefNotFoundHint_AnEntryIDIsTheOtherReason(t *testing.T) {
+	list := func(entries ...ProtectedRefEntry) ProtectedRefAccess {
+		return ProtectedRefAccess{Param: "allowed_to_push", Entries: entries}
+	}
+	tests := []struct {
+		name  string
+		lists []ProtectedRefAccess
+		entry bool
+	}{
+		{"no list", nil, false},
+		{"entries without an id", []ProtectedRefAccess{list(askUser), list(askGroup)}, false},
+		{"an entry with an id in the second list", []ProtectedRefAccess{list(askUser), list(askGroup, removed(4))}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			hint := ProtectedRefNotFoundHint("get", "protect", tc.lists...)
+			if got := strings.Contains(hint, "no entry with an id") && strings.Contains(hint, "Read the rule with get"); got != tc.entry {
+				t.Errorf("the entry is named as a reason = %t, want %t: %s", got, tc.entry, hint)
+			}
+			if !strings.Contains(hint, "no rule of that name") || !strings.HasSuffix(hint, "with protect") {
+				t.Errorf("hint = %q, want it to name the missing rule and the action that creates one", hint)
+			}
+		})
 	}
 }
 

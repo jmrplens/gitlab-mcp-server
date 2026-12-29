@@ -33,9 +33,20 @@ type protectionAsked struct {
 func (input ProtectInput) asked() protectionAsked {
 	return protectionAsked{
 		push: input.PushAccessLevel, merge: input.MergeAccessLevel, unprotect: input.UnprotectAccessLevel,
-		pushEntries: input.AllowedToPush, mergeEntries: input.AllowedToMerge, unprotectEntries: input.AllowedToUnprotect,
+		pushEntries: newEntries(input.AllowedToPush), mergeEntries: newEntries(input.AllowedToMerge), unprotectEntries: newEntries(input.AllowedToUnprotect),
 		allowForcePush: input.AllowForcePush, codeOwnerFlag: input.CodeOwnerApprovalRequired,
 	}
+}
+
+// newEntries returns the entries of a new rule as the ones an update takes,
+// none of them naming one that is there, so both are sent and compared by the
+// same code.
+func newEntries(in []NewBranchPermissionInput) []BranchPermissionInput {
+	out := make([]BranchPermissionInput, 0, len(in))
+	for _, p := range in {
+		out = append(out, BranchPermissionInput{MemberRoleID: p.MemberRoleID, AccessLevel: p.AccessLevel})
+	}
+	return out
 }
 
 // asked reads the input of the update, which has a level for unprotecting
@@ -54,7 +65,7 @@ func (a protectionAsked) lists(out Output) []toolutil.ProtectedRefAccess {
 	return []toolutil.ProtectedRefAccess{
 		{Param: "allowed_to_push", LevelParam: "push_access_level", Level: a.push, Entries: askedEntries(a.pushEntries), Rows: storedRows(out.PushAccessLevels)},
 		{Param: "allowed_to_merge", LevelParam: "merge_access_level", Level: a.merge, Entries: askedEntries(a.mergeEntries), Rows: storedRows(out.MergeAccessLevels)},
-		{Param: "allowed_to_unprotect", LevelParam: "unprotect_access_level", Level: a.unprotect, Entries: askedEntries(a.unprotectEntries), Rows: storedRows(out.UnprotectAccessLevels)},
+		{Param: "allowed_to_unprotect", LevelParam: "unprotect_access_level", Level: a.unprotect, Entries: askedEntries(a.unprotectEntries), Rows: storedRows(out.UnprotectAccessLevels), EmptyLimitsNobody: true},
 	}
 }
 

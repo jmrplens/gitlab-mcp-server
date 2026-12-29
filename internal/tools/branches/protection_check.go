@@ -5,6 +5,7 @@ package branches
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -58,23 +59,22 @@ var updateInstead = map[string]string{
 
 // updateRoleInstead is how the role that may push or merge is changed on an
 // instance whose update takes none.
-const updateRoleInstead = "The rule stays as it is. Where the action's schema gives an entry an access_level, an entry may name a role. Elsewhere " + actionBranchLegacyProtect + " sets Developer or Maintainer as the role that may push or merge, on an existing branch by its exact name, " +
+const updateRoleInstead = "The rule stays as it is. To let nobody push, remove every push entry of the rule by its id with _destroy, where the action takes them. Where the action's schema gives an entry an access_level, an entry may name a role. Elsewhere " + actionBranchLegacyProtect + " sets Developer or Maintainer as the role that may push or merge, on an existing branch by its exact name, " +
 	"and removes entries the rule has, so read the rule with " + actionBranchGetProtected + " first. For anything else ask the user how to go on: a Maintainer can change the rule in the project's repository settings."
 
 // protectionAsked is what a call asks of a protected branch rule, by the
 // params branch.protect and branch.update_protected share.
 type protectionAsked struct {
-	push, merge, unprotect         *int
-	pushEntries                    []BranchPermissionInput
-	mergeEntries, unprotectEntries []BranchRolePermissionInput
-	allowForcePush, codeOwnerFlag  *bool
+	push, merge, unprotect                      *int
+	pushEntries, mergeEntries, unprotectEntries []BranchPermissionInput
+	allowForcePush, codeOwnerFlag               *bool
 }
 
 // asked reads the input of branch.protect.
 func (input ProtectInput) asked() protectionAsked {
 	return protectionAsked{
 		push: input.PushAccessLevel, merge: input.MergeAccessLevel, unprotect: levelGiven(input.UnprotectAccessLevel),
-		pushEntries: input.AllowedToPush, mergeEntries: input.AllowedToMerge, unprotectEntries: input.AllowedToUnprotect,
+		pushEntries: newPushEntries(input.AllowedToPush), mergeEntries: newRoleEntries(input.AllowedToMerge), unprotectEntries: newRoleEntries(input.AllowedToUnprotect),
 		allowForcePush: input.AllowForcePush, codeOwnerFlag: input.CodeOwnerApprovalRequired,
 	}
 }
@@ -84,7 +84,7 @@ func (input ProtectInput) asked() protectionAsked {
 func (input ProtectedUpdateInput) asked() protectionAsked {
 	return protectionAsked{
 		unprotect:   levelGiven(input.UnprotectAccessLevel),
-		pushEntries: input.AllowedToPush, mergeEntries: input.AllowedToMerge, unprotectEntries: input.AllowedToUnprotect,
+		pushEntries: input.AllowedToPush, mergeEntries: withDeployKey(input.AllowedToMerge), unprotectEntries: withDeployKey(input.AllowedToUnprotect),
 		allowForcePush: input.AllowForcePush, codeOwnerFlag: input.CodeOwnerApprovalRequired,
 	}
 }
@@ -104,33 +104,29 @@ func levelGiven(level int) *int {
 func (a protectionAsked) lists(out ProtectedOutput) []toolutil.ProtectedRefAccess {
 	return []toolutil.ProtectedRefAccess{
 		{Param: paramAllowedToPush, LevelParam: paramPushLevel, Level: a.push, Entries: askedEntries(a.pushEntries), Rows: storedRows(out.PushAccessLevels)},
-		{Param: paramAllowedToMerge, LevelParam: paramMergeLevel, Level: a.merge, Entries: askedEntries(withDeployKey(a.mergeEntries)), Rows: storedRows(out.MergeAccessLevels)},
-		{Param: paramAllowedToUnprotect, LevelParam: paramUnprotectLevel, Level: a.unprotect, Entries: askedEntries(withDeployKey(a.unprotectEntries)), Rows: storedRows(out.UnprotectAccessLevels)},
+		{Param: paramAllowedToMerge, LevelParam: paramMergeLevel, Level: a.merge, Entries: askedEntries(a.mergeEntries), Rows: storedRows(out.MergeAccessLevels)},
+		{Param: paramAllowedToUnprotect, LevelParam: paramUnprotectLevel, Level: a.unprotect, Entries: askedEntries(a.unprotectEntries), Rows: storedRows(out.UnprotectAccessLevels), EmptyLimitsNobody: true},
 	}
 }
 
-// What a caller does where Community Edition drops the id and _destroy of an
-// entry, on each of the two actions.
-const (
-	protectEntryIDWayOut = "A new rule has no entry to name, so leave both out"
-	updateEntryIDWayOut  = "To remove a deploy key there, " + actionBranchLegacyProtect + " with developers_can_push replaces every push entry of the rule of an existing branch, not a wildcard, with one role"
-)
+// updateEntryIDWayOut is what a caller does where Community Edition drops the
+// id and _destroy of an entry.
+const updateEntryIDWayOut = "To remove a deploy key there, " + actionBranchLegacyProtect + " with developers_can_push replaces every push entry of the rule of an existing branch, not a wildcard, with one role"
 
-// checkBeforeWrite refuses what GitLab is known to drop, before anything is
-// sent. levelParam is the param of the action that names a role for pushing,
-// empty when it has none, and entryIDWayOut what the caller does where an entry
-// cannot be named by its id.
-func (a protectionAsked) checkBeforeWrite(ctx context.Context, client *gitlabclient.Client, op, levelParam, entryIDWayOut string) error {
+// checkBeforeUpdate refuses what GitLab is known to refuse or drop in the
+// update of a rule, before anything is sent. The update has no param that names
+// a role for pushing.
+func (a protectionAsked) checkBeforeUpdate(ctx context.Context, client *gitlabclient.Client, op string) error {
 	lists := a.lists(ProtectedOutput{})
 	if err := toolutil.CheckProtectedRefEntries(op, lists...); err != nil {
 		return err
 	}
 	push := lists[0]
-	push.LevelParam = levelParam
+	push.LevelParam = ""
 	if err := toolutil.CheckCommunityReadsEntries(ctx, client, op, push); err != nil {
 		return err
 	}
-	return toolutil.CheckCommunityReadsEntryIDs(ctx, client, op, entryIDWayOut, push)
+	return toolutil.CheckCommunityReadsEntryIDs(ctx, client, op, updateEntryIDWayOut, push)
 }
 
 // compare returns out with what the comparison of the rule with the call
@@ -169,9 +165,10 @@ func missingReason(report *toolutil.ProtectedRefReport, community bool) string {
 // rule that was just written is read and decided upon, since what GitLab
 // dropped once it drops again. A rule that was already there is changed in
 // place, by the update where it takes roles. Where it takes none, which is
-// Community Edition and an instance whose build is not known, the branches API
-// sets Developer or Maintainer on a branch by its exact name, and nothing this
-// server has sets another level or changes a wildcard.
+// Community Edition and an instance whose build is not known, the update still
+// removes push entries by their id, which is how nobody is let push, and the
+// branches API sets Developer or Maintainer on a branch by its exact name.
+// Nothing this server has sets another level there, or a role on a wildcard.
 func (a protectionAsked) missingNextStep(ctx context.Context, client *gitlabclient.Client, report *toolutil.ProtectedRefReport, name string) string {
 	switch {
 	case report.Write != toolutil.ProtectedRefExisting:
@@ -182,12 +179,29 @@ func (a protectionAsked) missingNextStep(ctx context.Context, client *gitlabclie
 			change += ", and removes an old one with _destroy and its id, which " + actionBranchGetProtected + " answers"
 		}
 		return toolutil.HintAction(actionBranchUpdateProtected, change)
+	case report.Missed(paramPushLevel) && *a.push == int(gl.NoPermissions) && !toolutil.CommunityDropsEntryIDs(ctx, client):
+		return toolutil.HintAction(actionBranchUpdateProtected, nobodyPushes(report))
 	case strings.Contains(name, "*") ||
 		report.Missed(paramPushLevel) && !legacySets(*a.push) || report.Missed(paramMergeLevel) && !legacySets(*a.merge):
 		return "Ask the user how to go on: on this GitLab no action here sets that role on the rule that is there, and a Maintainer can in the project's repository settings. The protection stays as it is meanwhile"
 	default:
 		return toolutil.HintAction(actionBranchLegacyProtect, "let Developers push or merge, or only Maintainers, with the protection kept. It takes the exact name of an existing branch. Setting who may push also removes every deploy key the rule lets push, so tell the user when it has one")
 	}
+}
+
+// nobodyPushes says how the push entries nobody asked for leave a rule that is
+// there. GitLab lets nobody push through a rule with no push entry left, on
+// Community Edition too, whose update can add no role in their place.
+func nobodyPushes(report *toolutil.ProtectedRefReport) string {
+	entries := make([]string, 0, len(report.ExtraIDs(paramAllowedToPush)))
+	for _, id := range report.ExtraIDs(paramAllowedToPush) {
+		entries = append(entries, fmt.Sprintf(`{"id": %d, "_destroy": true}`, id))
+	}
+	step := "let nobody else push, with the protection kept: send " + paramAllowedToPush + " [" + strings.Join(entries, ", ") + "], which removes the push entries nobody asked for. A rule with no push entry left lets nobody push"
+	if report.Missed(paramMergeLevel) {
+		step += ". Who may merge stays as it is, so ask the user about that part"
+	}
+	return step
 }
 
 // updateTakesRoles reports whether branch.update_protected is served with the

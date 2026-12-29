@@ -93,12 +93,12 @@ func FormatListMarkdown(out ListOutput) string {
 }
 
 // accessLevelsSummary renders the access levels of a protected branch rule as
-// the role names GitLab gives them ("Maintainers, Developers"), or "-" when
+// the role names GitLab gives them ("Maintainers, Developers"), or none when
 // the array is empty. The numbers alone, which this used to print, are a
 // lookup table a reader does not have.
-func accessLevelsSummary(levels []BranchAccessDescriptionOutput) string {
+func accessLevelsSummary(levels []BranchAccessDescriptionOutput, none string) string {
 	if len(levels) == 0 {
-		return "-"
+		return none
 	}
 	parts := make([]string, 0, len(levels))
 	for _, l := range levels {
@@ -139,9 +139,10 @@ func FormatProtectedMarkdown(pb ProtectedOutput) string {
 	var b strings.Builder
 	c := toolutil.ProtectedRefCard(&b, "Protected Branch: "+pb.Name, pb.report)
 	c.Int("ID", pb.ID)
-	c.Field("Push Access Levels", accessLevelsSummary(pb.PushAccessLevels))
-	c.Field("Merge Access Levels", accessLevelsSummary(pb.MergeAccessLevels))
-	c.Field("Unprotect Access Levels", accessLevelsSummary(pb.UnprotectAccessLevels))
+	c.Field("Push Access Levels", accessLevelsSummary(pb.PushAccessLevels, toolutil.ProtectedRefNobody))
+	c.Field("Merge Access Levels", accessLevelsSummary(pb.MergeAccessLevels, toolutil.ProtectedRefNobody))
+	// Without an entry here every Maintainer may unprotect the branch.
+	c.Field("Unprotect Access Levels", accessLevelsSummary(pb.UnprotectAccessLevels, "-"))
 	c.Bool("Allow Force Push", pb.AllowForcePush)
 	c.Bool("Code Owner Approval Required", pb.CodeOwnerApprovalRequired)
 	c.Flag("", "Inherited from the group, not set on the project", pb.Inherited)
@@ -172,8 +173,8 @@ func FormatProtectedListMarkdown(out ProtectedListOutput) string {
 	for _, pb := range out.Branches {
 		b.WriteString(toolutil.MarkdownTableRow(
 			toolutil.EscapeMdTableCell(pb.Name),
-			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.PushAccessLevels)),
-			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.MergeAccessLevels)),
+			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.PushAccessLevels, toolutil.ProtectedRefNobody)),
+			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.MergeAccessLevels, toolutil.ProtectedRefNobody)),
 			toolutil.BoolEmoji(pb.AllowForcePush),
 			toolutil.BoolEmoji(pb.CodeOwnerApprovalRequired),
 		))

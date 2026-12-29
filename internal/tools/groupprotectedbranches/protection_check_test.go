@@ -98,7 +98,7 @@ func TestProtect_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 		},
 		{
 			name: "already protected with other roles", gitlab: ruleAnswering(http.StatusConflict, conflict),
-			input:   ProtectInput{PushAccessLevel: new(0), AllowedToMerge: []BranchPermissionInput{{MemberRoleID: new(int64(42))}}},
+			input:   ProtectInput{PushAccessLevel: new(0), AllowedToMerge: []NewBranchPermissionInput{{MemberRoleID: new(int64(42))}}},
 			isError: true,
 			says:    []string{"nothing was changed", "push_access_level No access", "allowed_to_merge custom role 42", actionUpdate},
 			silent:  []string{actionUnprotect},
@@ -196,20 +196,57 @@ func TestUpdate_AnEntryTheRuleHas(t *testing.T) {
 	}
 }
 
-// TestGroupProtectedBranchWrites_RefuseARemovalWithoutID verifies that neither
-// write is sent with an entry to remove that names none, which GitLab ignores.
-func TestGroupProtectedBranchWrites_RefuseARemovalWithoutID(t *testing.T) {
+// TestProtectInput_TheFieldsOfAStoredEntry_AreExplained verifies that an entry
+// of a new rule that gives an id or asks to be removed is refused before GitLab
+// answers it with a bare 404, naming the action that takes both.
+func TestProtectInput_TheFieldsOfAStoredEntry_AreExplained(t *testing.T) {
+	for _, field := range []string{"id", "_destroy"} {
+		t.Run(field, func(t *testing.T) {
+			_, err := toolutil.UnmarshalParams[ProtectInput](map[string]any{
+				"group_id": "mygroup", "name": "main", "allowed_to_push": []any{map[string]any{field: 7}},
+			})
+			for _, want := range []string{"a new rule has none", actionUpdate} {
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %v, want it to say %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+// TestUpdate_NotFound_NamesTheEntryAsTheOtherReason verifies that the 404 of an
+// update that gives an entry's id says the entry may be what is missing, and
+// that one of an update that gives none blames the rule alone.
+func TestUpdate_NotFound_NamesTheEntryAsTheOtherReason(t *testing.T) {
+	const entryReason = "no entry with an id the call gives"
+	for _, tc := range []struct {
+		name  string
+		entry BranchPermissionInput
+		want  bool
+	}{
+		{"an entry named by its id", BranchPermissionInput{ID: new(int64(99999)), AccessLevel: new(30)}, true},
+		{"no entry named", BranchPermissionInput{AccessLevel: new(30)}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, ruleAnswering(http.StatusNotFound, `{"message":"404 Not found"}`))
+			_, err := Update(t.Context(), client, UpdateInput{GroupID: "mygroup", Branch: "main", AllowedToMerge: []BranchPermissionInput{tc.entry}})
+			if err == nil || strings.Contains(err.Error(), entryReason) != tc.want {
+				t.Errorf("error = %v, want it to name the entry = %t", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestUpdate_ARemovalWithoutID_IsRefused verifies that an update is not sent
+// with an entry to remove that names none, which GitLab ignores.
+func TestUpdate_ARemovalWithoutID_IsRefused(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("a request was sent")
 		testutil.RespondJSON(w, http.StatusOK, groupRuleJSON)
 	}))
 	removal := []BranchPermissionInput{{AccessLevel: new(40), Destroy: new(true)}}
-	_, protectErr := Protect(t.Context(), client, ProtectInput{GroupID: "mygroup", Name: "main", AllowedToPush: removal})
-	_, updateErr := Update(t.Context(), client, UpdateInput{GroupID: "mygroup", Branch: "main", AllowedToUnprotect: removal})
-	if protectErr == nil || !strings.Contains(protectErr.Error(), "allowed_to_push with _destroy needs the id") {
-		t.Errorf("protect error = %v, want it to ask for the id", protectErr)
-	}
-	if updateErr == nil || !strings.Contains(updateErr.Error(), "allowed_to_unprotect with _destroy needs the id") {
-		t.Errorf("update error = %v, want it to ask for the id", updateErr)
+	_, err := Update(t.Context(), client, UpdateInput{GroupID: "mygroup", Branch: "main", AllowedToUnprotect: removal})
+	if err == nil || !strings.Contains(err.Error(), "allowed_to_unprotect with _destroy needs the id") {
+		t.Errorf("error = %v, want it to ask for the id", err)
 	}
 }

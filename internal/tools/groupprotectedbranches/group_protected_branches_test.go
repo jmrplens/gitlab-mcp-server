@@ -291,7 +291,6 @@ func TestProtect(t *testing.T) {
 	codeOwner := true
 	accessLvl := 40
 	permID := int64(7)
-	destroy := false
 
 	tests := []struct {
 		name    string
@@ -345,13 +344,13 @@ func TestProtect(t *testing.T) {
 			input: ProtectInput{
 				GroupID: "mygroup",
 				Name:    "develop",
-				AllowedToPush: []BranchPermissionInput{
+				AllowedToPush: []NewBranchPermissionInput{
 					{AccessLevel: &accessLvl},
 				},
-				AllowedToMerge: []BranchPermissionInput{
-					{ID: &permID, Destroy: &destroy},
+				AllowedToMerge: []NewBranchPermissionInput{
+					{MemberRoleID: &permID},
 				},
-				AllowedToUnprotect: []BranchPermissionInput{
+				AllowedToUnprotect: []NewBranchPermissionInput{
 					{AccessLevel: &accessLvl},
 				},
 			},
@@ -601,7 +600,6 @@ const customRoleBranchJSON = `{"id":4,"name":"release/*","push_access_levels":[]
 // id in the request, so a handler that wrote it to the user, group or deploy
 // key key, or dropped it, fails here.
 func TestCustomRolePermission_ProtectAndUpdate_SendAndPublishMemberRoleID(t *testing.T) {
-	allowed := []BranchPermissionInput{{MemberRoleID: new(int64(42))}}
 	tests := []struct {
 		name   string
 		method string
@@ -613,7 +611,7 @@ func TestCustomRolePermission_ProtectAndUpdate_SendAndPublishMemberRoleID(t *tes
 			method: http.MethodPost,
 			path:   pathGroupProtBranches,
 			call: func(ctx context.Context, client *gitlabclient.Client) (Output, error) {
-				return Protect(ctx, client, ProtectInput{GroupID: "mygroup", Name: "release/*", AllowedToMerge: allowed})
+				return Protect(ctx, client, ProtectInput{GroupID: "mygroup", Name: "release/*", AllowedToMerge: []NewBranchPermissionInput{{MemberRoleID: new(int64(42))}}})
 			},
 		},
 		{
@@ -621,7 +619,7 @@ func TestCustomRolePermission_ProtectAndUpdate_SendAndPublishMemberRoleID(t *tes
 			method: http.MethodPatch,
 			path:   pathGroupProtBranch,
 			call: func(ctx context.Context, client *gitlabclient.Client) (Output, error) {
-				return Update(ctx, client, UpdateInput{GroupID: "mygroup", Branch: "main", AllowedToMerge: allowed})
+				return Update(ctx, client, UpdateInput{GroupID: "mygroup", Branch: "main", AllowedToMerge: []BranchPermissionInput{{MemberRoleID: new(int64(42))}}})
 			},
 		},
 	}
@@ -999,6 +997,7 @@ func TestFormatOutputMarkdown_GranularRules(t *testing.T) {
 		"- **ID**: 7\n" +
 		"- **Allow Force Push**: ✅\n" +
 		"- **Code Owner Approval Required**: ❌\n" +
+		"- **Merge Access Levels**: No one (the rule has no entry)\n" +
 		"\n### Push Access Levels\n\n" +
 		accessHeader +
 		"| 20 | - | user #123 | Sam Bauch |\n" +
@@ -1015,7 +1014,7 @@ func TestFormatOutputMarkdown_GranularRules(t *testing.T) {
 }
 
 // TestFormatOutputMarkdown_NoAccessLevels pins the card of a branch with no
-// rules at all: three fields and no empty section under them.
+// entry at all: nobody pushes or merges, and no empty section follows.
 func TestFormatOutputMarkdown_NoAccessLevels(t *testing.T) {
 	got := FormatOutputMarkdown(Output{
 		ID:                        2,
@@ -1031,6 +1030,8 @@ func TestFormatOutputMarkdown_NoAccessLevels(t *testing.T) {
 		"- **ID**: 2\n" +
 		"- **Allow Force Push**: ✅\n" +
 		"- **Code Owner Approval Required**: ❌\n" +
+		"- **Push Access Levels**: No one (the rule has no entry)\n" +
+		"- **Merge Access Levels**: No one (the rule has no entry)\n" +
 		cardHints
 
 	if got != want {

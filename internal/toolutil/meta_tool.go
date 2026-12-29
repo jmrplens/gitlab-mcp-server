@@ -5,6 +5,7 @@ package toolutil
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -149,9 +150,11 @@ type ActionRoute struct {
 	// not every instance has, by their path ("settings.maintenance_mode"),
 	// each with what it needs as TierPruned spells it. A `tier:` or `build:`
 	// tag says it of a field of the input type, and a key of a map has no
-	// field to carry one. The domain declares them ([ActionRoute.WithMemberNeeds])
-	// and the catalog adds to TierPruned the ones its tier or build does not
-	// serve ([TierPrunedInput]). It is frozen and shared like the schemas.
+	// field to carry one. No tag reaches one value of a list closed by an enum
+	// either, so one is named here too, by [ListValuePath]. The domain declares
+	// them ([ActionRoute.WithMemberNeeds]) and the catalog adds to TierPruned the
+	// ones its tier or build does not serve ([TierPrunedInput]). It is frozen and
+	// shared like the schemas.
 	MemberNeeds map[string]string
 	// InsteadOfPruned says, by the name of a root param, what a caller does
 	// where the instance does not serve it or something inside it: the param
@@ -1337,11 +1340,34 @@ func UnmarshalParams[T any](params map[string]any) (T, error) {
 		}
 		if strictUnmarshal(data2, &input) != nil {
 			// Return the original error for a clearer message.
-			return input, newParamValidationError(invalidActionParamsError, err)
+			return input, newParamValidationError(invalidActionParamsError, explainUnknownField(input, err))
 		}
 		return input, nil
 	}
 	return input, nil
+}
+
+// UnknownFieldHinter is an input that knows what a caller meant by a field
+// neither it nor an object of it has, and what to send instead.
+type UnknownFieldHinter interface {
+	// UnknownFieldHint is empty for a field the input knows nothing about.
+	UnknownFieldHint(field string) string
+}
+
+// explainUnknownField adds the hint of input to a decoding error that names a
+// field it does not have. encoding/json gives that error no type, so the field
+// is read from its text.
+func explainUnknownField(input any, err error) error {
+	hinter, hints := input.(UnknownFieldHinter)
+	_, quoted, unknown := strings.Cut(err.Error(), "unknown field ")
+	if !hints || !unknown {
+		return err
+	}
+	hint := hinter.UnknownFieldHint(strings.Trim(quoted, `"`))
+	if hint == "" {
+		return err
+	}
+	return fmt.Errorf("%w. %s", err, hint)
 }
 
 // decodableParams returns params as [UnmarshalParams] decodes them into a
@@ -2695,7 +2721,7 @@ func MakeMetaHandler(toolName string, routes ActionMap, formatResult FormatResul
 
 		if err != nil {
 			if validationErr, matched := errors.AsType[*ParamValidationError](err); matched {
-				return ErrorResult(fmt.Sprintf("%s/%s: %s", toolName, input.Action, validationErr.Error())), nil, nil
+				return ErrorResult(cmp.Or(callNameFrom(ctx), metaCallName(toolName, input.Action)) + ": " + validationErr.Error()), nil, nil
 			}
 			return nil, nil, FineGrainedErrorNote(ctx, route.ActionID, err)
 		}
@@ -2749,6 +2775,23 @@ func metaTierRefusal(ctx context.Context, toolName string, route ActionRoute, in
 	}
 	served, known := sessionTierFrom(ctx)
 	return TierPrunedParamsRefusal(metaCallName(toolName, input.Action), route, pruned, served, known)
+}
+
+// callNameKey keys the name a caller knows its call by.
+type callNameKey struct{}
+
+// WithCallName hands the meta handler the name of the call it answers, for the
+// dynamic surface, which runs its actions through that handler: a refusal that
+// named the meta-tool would send the caller to a tool its session does not
+// serve.
+func WithCallName(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, callNameKey{}, name)
+}
+
+// callNameFrom returns the name [WithCallName] gave, empty when there is none.
+func callNameFrom(ctx context.Context) string {
+	name, _ := ctx.Value(callNameKey{}).(string)
+	return name
 }
 
 // metaCallName is how a meta-tool action is named in a log record.
