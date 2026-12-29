@@ -23,6 +23,7 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -3092,7 +3093,8 @@ func TestList_ReturnedFields_FollowTheResolvedTier(t *testing.T) {
 // same conditions through different tools, and a tag dropped on either side is
 // a filter one tool offers a tier that cannot use it. The five widget fields
 // are the ones client-go keeps out of its Community Edition default set, so
-// this table and workItemEEListFields describe the same set from two angles.
+// this table and toolutil.EnterpriseWorkItemFields describe the same set from
+// two angles.
 func TestWorkItems_TierTags_CoverEveryEnterpriseWidget(t *testing.T) {
 	cases := []struct {
 		object reflect.Type
@@ -3894,5 +3896,153 @@ func TestWrites_TextWithAQuickActionThatAsks_IsRefusedBeforeAnyRequest(t *testin
 				t.Errorf("%s error = %v, want the refusal that asks about the quick action", name, err)
 			}
 		})
+	}
+}
+
+// workItemOfBuild is the work item the stand-in answers every call with, with
+// the five Enterprise Edition fields filled in when the instance has them.
+const workItemOfBuild = `{"id":"gid://gitlab/WorkItem/7","iid":"3","workItemType":{"name":"Issue"},"state":"OPEN","title":"Item",` +
+	`"features":{"assignees":{"assignees":{"nodes":[{"id":"gid://gitlab/User/4","username":"dev","name":"Dev"}]}}%s}}`
+
+// enterpriseWidgets are the five fields as Enterprise Edition answers them.
+const enterpriseWidgets = `,"color":{"color":"#fefefe","textColor":"#000"},"healthStatus":{"healthStatus":"onTrack"},` +
+	`"iteration":{"iteration":{"id":"gid://gitlab/Iteration/5"}},"status":{"status":{"name":"To do"}},"weight":{"weight":2}`
+
+// clientOfBuild is a client of an instance of the given build, initialized so
+// that the build is known. The instance refuses what its schema lacks in the
+// words GitLab uses, and counts the documents that named an Enterprise
+// Edition field.
+func clientOfBuild(t *testing.T, enterprise bool) (client *gitlabclient.Client, documents func() []string) {
+	t.Helper()
+	var received []string
+	client = testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/version") {
+			testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(`{"version":"19.7.0","revision":"abc","enterprise":%t}`, enterprise))
+			return
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read the request: %v", err)
+		}
+		var request struct {
+			Query string `json:"query"`
+		}
+		if err = json.Unmarshal(body, &request); err != nil {
+			t.Errorf("decode the request: %v", err)
+		}
+		received = append(received, request.Query)
+		widgets := enterpriseWidgets
+		if !enterprise {
+			widgets = ""
+			if named := widgetsNamed(request.Query); len(named) > 0 {
+				testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(`{"errors":[{"message":"Field '%s' doesn't exist on type 'WorkItemFeatures'"}]}`, named[0]))
+				return
+			}
+		}
+		item := fmt.Sprintf(workItemOfBuild, widgets)
+		testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(
+			`{"data":{"namespace":{"workItem":%[1]s},"workItemCreate":{"workItem":%[1]s,"errors":[]},"workItemUpdate":{"workItem":%[1]s,"errors":[]}}}`, item,
+		))
+	}))
+	if _, err := client.Initialize(t.Context()); err != nil {
+		t.Fatalf("initialize the client: %v", err)
+	}
+	return client, func() []string { return received }
+}
+
+// widgetsNamed are the Enterprise Edition fields query selects something of.
+func widgetsNamed(query string) []string {
+	compact := strings.Join(strings.Fields(query), " ")
+	var named []string
+	for _, field := range []string{"color", "healthStatus", "iteration", "status", "weight"} {
+		if strings.Contains(compact, field+" {") {
+			named = append(named, field)
+		}
+	}
+	return named
+}
+
+// enterpriseOutputs are the outputs of the five Enterprise Edition fields that
+// item publishes.
+func enterpriseOutputs(t *testing.T, item any) []string {
+	t.Helper()
+	encoded, err := json.Marshal(item)
+	if err != nil {
+		t.Fatalf("encode the answer: %v", err)
+	}
+	var fields map[string]any
+	if err = json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatalf("decode the answer: %v", err)
+	}
+	var published []string
+	for _, output := range []string{"color", "health_status", "iteration_id", "status", "weight"} {
+		if _, present := fields[output]; present {
+			published = append(published, output)
+		}
+	}
+	return published
+}
+
+// TestWorkItem_EachBuild_IsReadCreatedAndUpdated runs the three actions
+// against both builds. On Community Edition each succeeds and answers without
+// the five outputs that edition has no value for; on Enterprise Edition each
+// answers all five, since GitLab has them there.
+func TestWorkItem_EachBuild_IsReadCreatedAndUpdated(t *testing.T) {
+	calls := map[string]func(t *testing.T, client *gitlabclient.Client) (GetOutput, error){
+		"get": func(t *testing.T, client *gitlabclient.Client) (GetOutput, error) {
+			t.Helper()
+			out, err := Get(t.Context(), client, GetInput{FullPath: testFullPath, IID: 3})
+			return out.GetOutput, err
+		},
+		"create": func(t *testing.T, client *gitlabclient.Client) (GetOutput, error) {
+			t.Helper()
+			return Create(t.Context(), client, CreateInput{FullPath: testFullPath, WorkItemTypeID: "gid://gitlab/WorkItems::Type/1", Title: "Item"})
+		},
+		"update": func(t *testing.T, client *gitlabclient.Client) (GetOutput, error) {
+			t.Helper()
+			return Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 3, Title: "Item"})
+		},
+	}
+	for name, call := range calls {
+		for _, enterprise := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s with enterprise %t", name, enterprise), func(t *testing.T) {
+				client, documents := clientOfBuild(t, enterprise)
+
+				out, err := call(t, client)
+				if err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+				if out.WorkItem.IID != 3 || len(out.WorkItem.Assignees) != 1 {
+					t.Errorf("%s answered %+v, want the item with its assignee", name, out.WorkItem)
+				}
+				want := 0
+				if enterprise {
+					want = 5
+				}
+				if published := enterpriseOutputs(t, out.WorkItem); len(published) != want {
+					t.Errorf("%s publishes %v, want %d of the five", name, published, want)
+				}
+				sent := documents()
+				if named := widgetsNamed(sent[len(sent)-1]); len(named) != want {
+					t.Errorf("%s selected %v, want %d of the five", name, named, want)
+				}
+			})
+		}
+	}
+}
+
+// TestUpdate_ClearingAssigneesOnCommunityEdition_AsksAboutTheOnesThereAre
+// checks the read that decides what an empty assignee list would remove works
+// on Community Edition as well: refused, it had the question say the current
+// assignees could not be read.
+func TestUpdate_ClearingAssigneesOnCommunityEdition_AsksAboutTheOnesThereAre(t *testing.T) {
+	client, documents := clientOfBuild(t, false)
+
+	losses := pendingClearLosses(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 3, AssigneeIDs: []int64{}})
+	if len(losses) != 1 || !strings.Contains(fmt.Sprintf("%+v", losses[0]), "1") {
+		t.Errorf("the losses are %+v, want the one assignee counted", losses)
+	}
+	if sent := documents(); len(sent) != 1 || slices.ContainsFunc(sent, func(query string) bool { return len(widgetsNamed(query)) > 0 }) {
+		t.Errorf("the read went out as %v, want one document without the Enterprise Edition fields", sent)
 	}
 }

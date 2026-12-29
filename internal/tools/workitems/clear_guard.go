@@ -138,7 +138,8 @@ func pendingClearLosses(ctx context.Context, client *gitlabclient.Client, input 
 
 	var losses []i18n.Message
 	if clearsAssignees {
-		current, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx))
+		current, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx),
+			toolutil.WorkItemDocumentForBuild(client))
 		// An if chain rather than a tagless switch, for the reason the
 		// confirmation above gives.
 		if err != nil {

@@ -421,7 +421,7 @@ func TestActionSpecs_ReturnedFields_PublishTheSDKRegistry(t *testing.T) {
 	}
 	want := make([]string, 0, len(got))
 	want = append(want, gl.WorkItemDefaultListFields()...)
-	want = append(want, workItemEEListFields...)
+	want = append(want, toolutil.EnterpriseWorkItemFields()...)
 	slices.Sort(want)
 	names := make([]string, 0, len(got))
 	for _, value := range got {
@@ -437,7 +437,7 @@ func TestActionSpecs_ReturnedFields_PublishTheSDKRegistry(t *testing.T) {
 	// The five Enterprise names must be offered even though the process may
 	// have resolved a Free tier: in HTTP mode one process serves instances of
 	// several tiers, and hiding them would refuse a valid call before it left.
-	for _, name := range workItemEEListFields {
+	for _, name := range toolutil.EnterpriseWorkItemFields() {
 		t.Run("offers "+name, func(t *testing.T) {
 			if !slices.Contains(names, name) {
 				t.Errorf("returned_fields enum omits %q", name)

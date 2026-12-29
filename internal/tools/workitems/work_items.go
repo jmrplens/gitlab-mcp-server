@@ -205,7 +205,8 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Read
 	if err != nil {
 		return ReadOutput{}, fmt.Errorf("get_work_item: %w", err)
 	}
-	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx), toolutil.SendWorkItemInclude(included))
+	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx),
+		toolutil.WorkItemDocumentForBuild(client), toolutil.SendWorkItemInclude(included))
 	if err != nil {
 		if hint := included.Hint(err); hint != "" {
 			return ReadOutput{}, toolutil.WrapErrWithHint("get_work_item", err, hint)
@@ -454,11 +455,6 @@ func applyTimeFilters(opts *gl.ListWorkItemsOptions, input ListInput) error {
 	)
 }
 
-// workItemEEListFields are the five field names client-go keeps out of its
-// CE-safe default set, because a Community Edition schema does not define the
-// widgets behind them and asking for one fails the whole query.
-var workItemEEListFields = []string{"color", "healthStatus", "iteration", "status", "weight"}
-
 // listReturnedFields picks the field set client-go renders into the WorkItem
 // fragment of a list query.
 //
@@ -473,7 +469,8 @@ var workItemEEListFields = []string{"color", "healthStatus", "iteration", "statu
 // status, whatever the instance held, and the Markdown list printed a Status
 // column that was permanently blank. get, create and update never had that
 // problem, because the static fragment client-go uses for those three selects
-// all five unconditionally.
+// all five unconditionally, which [toolutil.WorkItemDocumentForBuild] takes
+// back out on Community Edition.
 //
 // The choice is made per call from the resolved tier rather than once, because
 // in HTTP mode one process serves many instances and the tier is a property of
@@ -484,7 +481,7 @@ func listReturnedFields(client *gitlabclient.Client, input ListInput) []string {
 	}
 	fields := gl.WorkItemDefaultListFields()
 	if client.IsEnterprise() {
-		fields = append(fields, workItemEEListFields...)
+		fields = append(fields, toolutil.EnterpriseWorkItemFields()...)
 	}
 	return fields
 }
@@ -607,7 +604,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 
 	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeID(input.WorkItemTypeID), opts, gl.WithContext(ctx),
-		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
+		toolutil.WorkItemDocumentForBuild(client), toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
 		if input.VulnerabilityID != nil {
 			if unlinked := unlinkedCreation(capture, err); unlinked != nil {
@@ -795,7 +792,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return GetOutput{}, err
 	}
 	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals,
-		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
+		toolutil.WorkItemDocumentForBuild(client), toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
 		if input.LockVersion != nil {
 			if refused := toolutil.WorkItemLockRefusal("update_work_item", resp, err,

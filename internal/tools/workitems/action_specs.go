@@ -239,7 +239,7 @@ func workItemListEnumOverrides() []toolutil.InputSchemaOverride {
 // name a Community Edition schema cannot answer is refused by GitLab with its
 // own message rather than hidden here.
 func workItemReturnedFieldValues() []any {
-	names := append(gl.WorkItemDefaultListFields(), workItemEEListFields...)
+	names := append(gl.WorkItemDefaultListFields(), toolutil.EnterpriseWorkItemFields()...)
 	slices.Sort(names)
 	values := make([]any, len(names))
 	for i, name := range names {

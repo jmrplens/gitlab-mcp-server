@@ -124,8 +124,9 @@ var missingFeature = regexp.MustCompile(`Field '(\w+)' doesn't exist on type 'Wo
 // Hint says what to change in the include of a read GitLab refused because of
 // it, or nothing when the refusal is about something else. Community Edition
 // lacks features client-go's own part of the query selects, and refuses the
-// read whatever it includes, so a refusal that names one of those is left to
-// say so by itself.
+// read whatever it includes while its build is unknown to this server
+// ([WorkItemDocumentForBuild]), so a refusal that names one of those is left
+// to say so by itself.
 func (i *WorkItemInclude) Hint(err error) string {
 	if len(i.names) == 0 {
 		return ""
