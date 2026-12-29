@@ -145,6 +145,14 @@ func TestProtect_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 			silent:  []string{"branch.unprotect"},
 		},
 		{
+			name:    "already protected without force push on Community Edition",
+			gitlab:  ruleGitLab{version: communityVersion, writeStatus: http.StatusConflict, rule: rule(maintainers)},
+			input:   ProtectInput{PushAccessLevel: new(40), AllowForcePush: new(true)},
+			isError: true,
+			says:    []string{"nothing was changed", "allow_force_push true (GitLab answers false)", "branch.update_protected"},
+			silent:  []string{"branch.legacy_protect", "branch.unprotect"},
+		},
+		{
 			name: "already protected with one more role than asked",
 			gitlab: ruleGitLab{writeStatus: http.StatusConflict, rule: rule(maintainers +
 				`,{"id":11,"access_level":30,"access_level_description":"Developers + Maintainers"}`)},
@@ -210,6 +218,7 @@ func TestProtectedUpdate_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 	}{
 		{name: "nothing was named", input: ProtectedUpdateInput{}},
 		{name: "the entry holds what was asked", input: ProtectedUpdateInput{Name: "main", AllowedToPush: []BranchPermissionInput{{ID: new(int64(10)), AccessLevel: new(40)}}}},
+		{name: "an entry that was asked to stay", input: ProtectedUpdateInput{AllowedToPush: []BranchPermissionInput{{ID: new(int64(10)), Destroy: new(false)}}}},
 		{
 			name: "a user that was dropped", isError: true,
 			input: ProtectedUpdateInput{AllowedToPush: []BranchPermissionInput{{UserID: new(int64(5))}}},

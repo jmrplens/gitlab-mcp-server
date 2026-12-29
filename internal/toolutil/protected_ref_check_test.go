@@ -13,6 +13,7 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
@@ -87,6 +88,7 @@ func TestCompareProtectedRef_AList_FindsWhatIsNotThereAndNothingElse(t *testing.
 			missing: []string{"list group 66"}, unconfirmed: []string{"list group 6"},
 		},
 		{name: "a hidden group is not a deploy key", entries: entries(askDeployKey), rows: rows(rowHidGroup), missing: []string{"list deploy key 7"}},
+		{name: "a group the rule shows is not another group", entries: entries(askGroup), rows: rows(ProtectedRefRow{GroupID: 66, AccessLevel: 40, Description: "Other team"}), missing: []string{"list group 6"}},
 		{name: "a hidden key may be the key", entries: entries(askDeployKey), rows: rows(rowHidKey), unconfirmed: []string{"list deploy key 7"}},
 		{name: "a hidden key is not a group", entries: entries(askGroup), rows: rows(rowHidKey), missing: []string{"list group 6"}},
 		{name: "a user is never hidden", entries: entries(askUser), rows: rows(rowHidGroup, rowUnknown), missing: []string{"list user 5"}},
@@ -142,11 +144,12 @@ func TestCompareProtectedRef_ARuleThatWasThere_SaysWhatElseItHolds(t *testing.T)
 	report := CompareProtectedRef(ProtectedRefExisting, []ProtectedRefAccess{
 		{Param: "allowed_to_push", LevelParam: "push_access_level", Level: new(40), Rows: []ProtectedRefRow{rowUser, rowMaintainer, rowCustomRole, rowHidGroup, rowNoOne}},
 		{Param: "allowed_to_merge", LevelParam: "merge_access_level", Rows: []ProtectedRefRow{rowDeveloper}},
+		{Param: "allowed_to_create", LevelParam: "create_access_level", Entries: []ProtectedRefEntry{askDeployKey}, Rows: []ProtectedRefRow{rowDeployKey, rowDeveloper}},
 	})
 	if report == nil || report.Contradicted() || len(report.Unconfirmed) != 0 {
 		t.Fatalf("report = %+v, want one with nothing missing", report)
 	}
-	want := []string{"allowed_to_push user 5", "allowed_to_push custom role 8", "allowed_to_push Group", "allowed_to_push No access"}
+	want := []string{"allowed_to_push user 5", "allowed_to_push custom role 8", "allowed_to_push Group", "allowed_to_push No access", "allowed_to_create Developer"}
 	if !slices.Equal(report.Extra, want) {
 		t.Errorf("extra = %q, want %q", report.Extra, want)
 	}
@@ -271,6 +274,31 @@ func TestIsProtectedRefEntryTaken_OnlyAnEntry(t *testing.T) {
 	}
 	if hint := ProtectedRefEntryTakenHint("branch.get_protected"); !strings.Contains(hint, "branch.get_protected") || !strings.Contains(hint, "nothing was changed") {
 		t.Errorf("hint = %q, want one that says nothing was changed and names the read", hint)
+	}
+}
+
+// TestCheckCommunityReadsEntries_AReleaseNobodyRead_IsLetThrough verifies that
+// a Community Edition instance known by its missing license route alone, whose
+// version was not answered, is not judged by a release: the entries are sent,
+// and nothing more is asked.
+func TestCheckCommunityReadsEntries_AReleaseNobodyRead_IsLetThrough(t *testing.T) {
+	gitlab := &testutil.VersionedGitLab{
+		VersionStatus: http.StatusInternalServerError, VersionBody: `{"message":"500 Internal Server Error"}`,
+		Next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusNotFound, `{"error":"404 Not Found"}`)
+		}),
+	}
+	client := testutil.NewTestClient(t, gitlab)
+	if build := client.ResolveBuild(t.Context()); build != edition.BuildCommunity {
+		t.Fatalf("the build is %v, want Community Edition", build)
+	}
+	asked, sent := gitlab.Asked(), gitlab.Sent()
+	list := ProtectedRefAccess{Param: "allowed_to_push", Entries: []ProtectedRefEntry{askDeployKey}}
+	if err := CheckCommunityReadsEntries(t.Context(), client, "op", list); err != nil {
+		t.Errorf("the entries are refused on a release nobody read: %v", err)
+	}
+	if gitlab.Asked() != asked || gitlab.Sent() != sent {
+		t.Errorf("the check asked GitLab: %d version read(s) and %d other request(s), want %d and %d", gitlab.Asked(), gitlab.Sent(), asked, sent)
 	}
 }
 

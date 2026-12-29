@@ -196,6 +196,26 @@ func TestProtectTag_TheExistingRuleCannotBeRead(t *testing.T) {
 	}
 }
 
+// TestProtectTag_AnotherRefusalIsNotARuleThatIsThere verifies that a 422 about
+// anything but the taken name is GitLab's refusal of the call, and that no rule
+// is read for it or said to be there.
+func TestProtectTag_AnotherRefusalIsNotARuleThatIsThere(t *testing.T) {
+	client, gitlab := tagRuleGitLab{
+		version: enterpriseVersion, writeStatus: http.StatusUnprocessableEntity, writeBody: `{"message":["Create access levels user is not a member of the project"]}`,
+		readStatus: http.StatusOK, rule: `{"name":"v*"}`,
+	}.client(t)
+	_, err := ProtectTag(t.Context(), client, ProtectTagInput{ProjectID: "42", TagName: "v*", AllowedToCreate: []TagPermission{{UserID: 5}}})
+	if err == nil || !strings.Contains(err.Error(), "is not a member of the project") {
+		t.Fatalf("error = %v, want GitLab's message", err)
+	}
+	if strings.Contains(err.Error(), "nothing was changed") {
+		t.Errorf("the refusal is explained as a rule that is there: %v", err)
+	}
+	if gitlab.Sent() != 1 {
+		t.Errorf("%d request(s) were sent, want the write alone", gitlab.Sent())
+	}
+}
+
 // TestProtectTag_AnOlderCommunityEditionDropsTheEntries verifies that no
 // request is sent for the entries a Community Edition release does not read,
 // which would leave the tag to every Maintainer.
