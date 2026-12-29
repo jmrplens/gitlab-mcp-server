@@ -235,6 +235,20 @@ func TestProtectedRefCard_EachOutcome_SaysWhatHappened(t *testing.T) {
 	}
 }
 
+// TestProtectedRefLevelInstead_NamesTheRoleAndWhoIsLetIn verifies that the way
+// out of an entry list names the param that takes a role, and says who may act
+// when a rule names nobody.
+func TestProtectedRefLevelInstead_NamesTheRoleAndWhoIsLetIn(t *testing.T) {
+	got := ProtectedRefLevelInstead("merge", "merge_access_level")
+	for _, want := range []string{"may merge with merge_access_level", "0 for nobody", "names nobody lets Maintainers merge"} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(got, want) {
+				t.Errorf("text = %q, want it to hold %q", got, want)
+			}
+		})
+	}
+}
+
 // TestCheckProtectedRefEntries_ARemovalNeedsItsID verifies that a removal
 // GitLab would ignore is refused by the list it is in.
 func TestCheckProtectedRefEntries_ARemovalNeedsItsID(t *testing.T) {
@@ -299,6 +313,56 @@ func TestCheckCommunityReadsEntries_AReleaseNobodyRead_IsLetThrough(t *testing.T
 	}
 	if gitlab.Asked() != asked || gitlab.Sent() != sent {
 		t.Errorf("the check asked GitLab: %d version read(s) and %d other request(s), want %d and %d", gitlab.Asked(), gitlab.Sent(), asked, sent)
+	}
+}
+
+// TestCommunityEntryIDs_ByBuildAndRelease verifies that an entry named by its
+// id is refused only on a Community Edition instance known to run a release
+// that drops the id, with the way out the action gave, and that nothing is
+// asked of GitLab for it.
+func TestCommunityEntryIDs_ByBuildAndRelease(t *testing.T) {
+	const (
+		wayOut  = "Use the other action"
+		refusal = "op: nothing was sent: GitLab Community Edition reads the id and _destroy of an entry of allowed_to_push from 19.7, an older one drops both, and this instance reports 19.6.2. " + wayOut
+	)
+	named := []ProtectedRefEntry{askDeployKey, {ID: new(int64(7)), Destroy: true}}
+	tests := []struct {
+		name    string
+		version string
+		entries []ProtectedRefEntry
+		drops   bool
+		refused bool
+	}{
+		{"an older Community Edition", `{"version":"19.6.2","enterprise":false}`, named, true, true},
+		{"no entry with an id", `{"version":"19.6.2","enterprise":false}`, []ProtectedRefEntry{askDeployKey}, true, false},
+		{"the first release that reads one", `{"version":"19.7.0","enterprise":false}`, named, false, false},
+		{"an older Enterprise Edition", `{"version":"19.6.2-ee","enterprise":true}`, named, false, false},
+		{"a build and version nobody read", "", named, false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			gitlab := &testutil.VersionedGitLab{VersionStatus: http.StatusOK, VersionBody: tc.version, Next: http.NotFoundHandler()}
+			client := testutil.NewTestClient(t, gitlab)
+			if tc.version != "" {
+				if _, ok := client.ReadVersion(t.Context()); !ok {
+					t.Fatal("the version could not be read")
+				}
+			}
+			asked := gitlab.Asked()
+			if got := CommunityDropsEntryIDs(t.Context(), client); got != tc.drops {
+				t.Errorf("CommunityDropsEntryIDs() = %t, want %t", got, tc.drops)
+			}
+			err := CheckCommunityReadsEntryIDs(t.Context(), client, "op", wayOut, ProtectedRefAccess{Param: "allowed_to_push", Entries: tc.entries})
+			if (err != nil) != tc.refused {
+				t.Errorf("error = %v, want one: %t", err, tc.refused)
+			}
+			if err != nil && err.Error() != refusal {
+				t.Errorf("error = %v, want %q", err, refusal)
+			}
+			if gitlab.Asked() != asked || gitlab.Sent() != 0 {
+				t.Errorf("the check asked GitLab: %d version read(s) and %d other request(s)", gitlab.Asked(), gitlab.Sent())
+			}
+		})
 	}
 }
 

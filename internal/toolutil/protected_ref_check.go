@@ -82,8 +82,8 @@ type ProtectedRefAccess struct {
 	Rows       []ProtectedRefRow
 }
 
-// ProtectedRefValue is one single value of a rule, a flag or its name, as asked
-// for and as GitLab answers it.
+// ProtectedRefValue is one single value of a rule, such as a flag, as asked for
+// and as GitLab answers it.
 type ProtectedRefValue struct {
 	Param, Asked, Answered string
 }
@@ -433,6 +433,15 @@ func (r *ProtectedRefReport) Hints(confirm string, usual ...string) []string {
 	}
 }
 
+// ProtectedRefLevelInstead is what a refusal of an entry list says instead of
+// the call without it ([ActionRoute.InsteadOfPruned]): levelParam names the
+// role that may do verb on any instance, and a call that names nobody lets
+// Maintainers.
+func ProtectedRefLevelInstead(verb, levelParam string) string {
+	return fmt.Sprintf("Name the role that may %s with %s, which every GitLab takes: 0 for nobody, 30 for Developer, 40 for Maintainer, 60 for Admin on GitLab Self-Managed. "+
+		"Do not just leave the entry out: a rule that names nobody lets Maintainers %s.", verb, levelParam, verb)
+}
+
 // CheckProtectedRefEntries refuses, before anything is sent, an entry with
 // _destroy and no id, which GitLab ignores: the caller would be told of a
 // removal that never was.
@@ -472,15 +481,48 @@ const (
 	communityReadsEntriesSinceMinor = 11
 )
 
+// The release from which Community Edition reads the id and _destroy of an
+// entry of allowed_to_push. Before it the route declares deploy_key_id alone
+// (lib/api/helpers/protected_branches_helpers.rb at v19.6.2-ee and v19.7.0-ee).
+const (
+	communityReadsEntryIDsSinceMajor = 19
+	communityReadsEntryIDsSinceMinor = 7
+)
+
+// communityOlderThan reports whether client is a Community Edition instance
+// known to run a release before major.minor. It asks GitLab nothing: an
+// instance whose build or version is not known is not one.
+func communityOlderThan(ctx context.Context, client *gitlabclient.Client, major, minor int) bool {
+	return client.Build() == edition.BuildCommunity && client.Version() != "" && !client.AtLeast(ctx, major, minor)
+}
+
+// CommunityDropsEntryIDs reports whether client is a Community Edition instance
+// known to drop the id and _destroy of an entry, so that it can neither change
+// nor remove one.
+func CommunityDropsEntryIDs(ctx context.Context, client *gitlabclient.Client) bool {
+	return communityOlderThan(ctx, client, communityReadsEntryIDsSinceMajor, communityReadsEntryIDsSinceMinor)
+}
+
+// CheckCommunityReadsEntryIDs refuses, before anything is sent, an entry of a
+// list that names one the rule has by its id, on an instance
+// [CommunityDropsEntryIDs] is true of. wayOut is the sentence saying what the
+// caller does instead.
+func CheckCommunityReadsEntryIDs(ctx context.Context, client *gitlabclient.Client, op, wayOut string, list ProtectedRefAccess) error {
+	named := slices.ContainsFunc(list.Entries, func(entry ProtectedRefEntry) bool { return entry.ID != nil })
+	if !named || !CommunityDropsEntryIDs(ctx, client) {
+		return nil
+	}
+	return fmt.Errorf("%s: nothing was sent: GitLab Community Edition reads the id and _destroy of an entry of %s from %d.%d, an older one drops both, and this instance reports %s. %s",
+		op, list.Param, communityReadsEntryIDsSinceMajor, communityReadsEntryIDsSinceMinor, client.Version(), wayOut)
+}
+
 // CheckCommunityReadsEntries refuses, before anything is sent, the entries of a
 // list on a Community Edition instance of a release that drops them and leaves
 // the ref to every Maintainer. It asks GitLab nothing: an instance whose build
 // or version is not known is let through, and the comparison of the answer
 // tells what it dropped.
 func CheckCommunityReadsEntries(ctx context.Context, client *gitlabclient.Client, op string, list ProtectedRefAccess) error {
-	version := client.Version()
-	if len(list.Entries) == 0 || client.Build() != edition.BuildCommunity || version == "" ||
-		client.AtLeast(ctx, communityReadsEntriesSinceMajor, communityReadsEntriesSinceMinor) {
+	if len(list.Entries) == 0 || !communityOlderThan(ctx, client, communityReadsEntriesSinceMajor, communityReadsEntriesSinceMinor) {
 		return nil
 	}
 	wayOut := "Leave it out"
@@ -488,5 +530,5 @@ func CheckCommunityReadsEntries(ctx context.Context, client *gitlabclient.Client
 		wayOut += " and name a role with " + list.LevelParam
 	}
 	return fmt.Errorf("%s: nothing was sent: GitLab Community Edition reads %s from %d.%d, an older one drops its entries, and this instance reports %s. %s",
-		op, list.Param, communityReadsEntriesSinceMajor, communityReadsEntriesSinceMinor, version, wayOut)
+		op, list.Param, communityReadsEntriesSinceMajor, communityReadsEntriesSinceMinor, client.Version(), wayOut)
 }

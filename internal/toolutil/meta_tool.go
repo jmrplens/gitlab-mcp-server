@@ -153,6 +153,14 @@ type ActionRoute struct {
 	// and the catalog adds to TierPruned the ones its tier or build does not
 	// serve ([TierPrunedInput]). It is frozen and shared like the schemas.
 	MemberNeeds map[string]string
+	// InsteadOfPruned says, by the name of a root param, what a caller does
+	// where the instance does not serve it or something inside it: the param
+	// that says the same there, or what the call would do without it. A
+	// refusal of that param ends with it, in place of the advice to send the
+	// call without the param ([TierPrunedParamsRefusal]), which is wrong of a
+	// param that restricts something: the call then succeeds and restricts
+	// less. The domain declares them ([ActionRoute.WithInsteadOfPruned]).
+	InsteadOfPruned map[string]string
 	// enumGuarded records that the handler already refuses a value outside
 	// an enum no served schema carries ([guardUnservableEnums]), so a spec
 	// rebuilt from this route does not wrap the handler a second time.
@@ -178,6 +186,14 @@ func (route ActionRoute) WithParameterGuidance(guidance map[string]ParameterGuid
 // names only where the instance has what each asks for ([ActionRoute.MemberNeeds]).
 func (route ActionRoute) WithMemberNeeds(needs map[string]string) ActionRoute {
 	route.MemberNeeds = needs
+	return route
+}
+
+// WithInsteadOfPruned returns a copy of route whose refusal of a param the
+// instance does not serve ends with what instead says of it
+// ([ActionRoute.InsteadOfPruned]).
+func (route ActionRoute) WithInsteadOfPruned(instead map[string]string) ActionRoute {
+	route.InsteadOfPruned = instead
 	return route
 }
 
