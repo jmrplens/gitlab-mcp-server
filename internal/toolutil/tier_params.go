@@ -132,6 +132,17 @@ func TierPrunedParams(route ActionRoute, params map[string]any) []string {
 	return slices.Compact(reading.given)
 }
 
+// listValueMark separates, in a path of [ActionRoute.TierPruned], a list of the
+// input from the one value of it the path is about.
+const listValueMark = listEntries + "="
+
+// ListValuePath is the path of value among the ones the list param takes, for
+// an instance that has the param and not that value of it:
+// "returned_fields[]=weight" ([ActionRoute.MemberNeeds]).
+func ListValuePath(param, value string) string {
+	return param + listValueMark + value
+}
+
 // prunedParams are the paths of [ActionRoute.TierPruned] as a tree, one level
 // for each object they go through: what they name in one object, by the
 // [foldedParamName] of each name, since a key is matched to a field without
@@ -152,8 +163,19 @@ type prunedParam struct {
 	// below is what the paths name in the object, or in each entry of the
 	// list, that the param is.
 	below prunedParams
+	// values are the values of the list the paths name, by the value itself
+	// ([ListValuePath]).
+	values map[string]*prunedValue
 	// places counts the places of the param the reading has named, no more than
 	// [nestedParamsNamed] of them.
+	places int
+}
+
+// prunedValue is one value of a list in the paths of [ActionRoute.TierPruned]:
+// how a place of it ends, and how many of them the reading has named, as in
+// [prunedParam].
+type prunedValue struct {
+	suffix string
 	places int
 }
 
@@ -162,6 +184,10 @@ type prunedParam struct {
 func newPrunedParams(route ActionRoute) prunedParams {
 	params := prunedParams{}
 	for path := range route.TierPruned {
+		if list, value, isValue := strings.Cut(path, listValueMark); isValue {
+			params.named(list + listEntries).values[value] = &prunedValue{suffix: "=" + value}
+			continue
+		}
 		fields := strings.Split(path, ".")
 		object := params
 		for _, field := range fields[:len(fields)-1] {
@@ -184,7 +210,7 @@ func (params prunedParams) named(field string) *prunedParam {
 			return param
 		}
 	}
-	param := &prunedParam{name: name, isList: isList, below: prunedParams{}}
+	param := &prunedParam{name: name, isList: isList, below: prunedParams{}, values: map[string]*prunedValue{}}
 	params[folded] = append(params[folded], param)
 	return param
 }
@@ -216,14 +242,14 @@ func (r *prunedReading) object(params prunedParams, object map[string]any) {
 	}
 }
 
-// param reads the value a call gives param. An object sent for a list is its
-// one entry, and a value below the root that says nothing gives the param only
-// when a path names it whatever it holds.
+// param reads the value a call gives param. An object or a value sent for a
+// list is its one entry, and a value below the root that says nothing gives the
+// param only when a path names it whatever it holds.
 func (r *prunedReading) param(param *prunedParam, value any) {
 	if param.whole && (len(r.at) == 0 || param.whateverItHolds || !saysNothing(value)) {
-		r.give(param)
+		r.give(&param.places, prunedStep{param: param}, "")
 	}
-	if len(param.below) == 0 {
+	if len(param.below)+len(param.values) == 0 {
 		return
 	}
 	entries := []any{value}
@@ -231,28 +257,33 @@ func (r *prunedReading) param(param *prunedParam, value any) {
 		entries = list
 	}
 	for index, entry := range entries {
+		step := prunedStep{param: param, entry: index}
+		text, _ := entry.(string)
+		if named := param.values[text]; named != nil {
+			r.give(&named.places, step, named.suffix)
+		}
 		member, _ := entry.(map[string]any)
-		r.at = append(r.at, prunedStep{param: param, entry: index})
+		r.at = append(r.at, step)
 		r.object(param.below, member)
 		r.at = r.at[:len(r.at)-1]
 	}
 }
 
-// give adds the place param is given at, for the first [nestedParamsNamed] of
-// them.
-func (r *prunedReading) give(param *prunedParam) {
-	if param.places == nestedParamsNamed {
+// give adds the place at which the last step gives what the paths name, ended
+// with suffix, for the first [nestedParamsNamed] of them, which places counts.
+func (r *prunedReading) give(places *int, last prunedStep, suffix string) {
+	if *places == nestedParamsNamed {
 		return
 	}
-	param.places++
-	var base string
-	for _, step := range r.at {
-		base = joinParamPath(base, step.param.name)
+	*places++
+	var place string
+	for _, step := range append(slices.Clone(r.at), last) {
+		place = joinParamPath(place, step.param.name)
 		if step.param.isList {
-			base += "[" + strconv.Itoa(step.entry) + "]"
+			place += "[" + strconv.Itoa(step.entry) + "]"
 		}
 	}
-	r.given = append(r.given, joinParamPath(base, param.name))
+	r.given = append(r.given, place+suffix)
 }
 
 // DropEmptyTierPruned removes from params, the params of a call to route as a
@@ -329,11 +360,19 @@ func paramPathPattern(path string) string {
 func TierPrunedRoots(route ActionRoute) []string {
 	var roots []string
 	for path := range route.TierPruned {
-		root, _, _ := strings.Cut(path, ".")
-		roots = append(roots, strings.TrimSuffix(root, listEntries))
+		roots = append(roots, prunedRoot(path))
 	}
 	slices.Sort(roots)
 	return slices.Compact(roots)
+}
+
+// prunedRoot returns the name of the root param a path of
+// [ActionRoute.TierPruned] is or sits in.
+func prunedRoot(path string) string {
+	if end := strings.IndexAny(path, ".["); end >= 0 {
+		return path[:end]
+	}
+	return path
 }
 
 // TierPrunedParamsRefusal is the answer to a call sending params its action's

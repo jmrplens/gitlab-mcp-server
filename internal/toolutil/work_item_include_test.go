@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/go-retryablehttp"
 	"github.com/vektah/gqlparser/v2/ast"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -48,7 +49,7 @@ func readWorkItemIncluding(t *testing.T, included string, names ...string) (feat
 	if err != nil {
 		t.Fatalf("IncludeWorkItemFeatures: %v", err)
 	}
-	item, _, err := client.GL().WorkItems.GetWorkItem("g/p", 42, gl.WithContext(ctx), SendWorkItemInclude(include))
+	item, _, err := client.GL().WorkItems.GetWorkItem("g/p", 42, gl.WithContext(ctx), SendWorkItemInclude(client, include))
 	if err != nil {
 		t.Fatalf("GetWorkItem: %v", err)
 	}
@@ -97,6 +98,21 @@ func TestWorkItemInclude_EachFeature_SelectsWhatItsTypeDecodes(t *testing.T) {
 				t.Errorf("the query costs %d, which leaves %d below GitLab's limit, want 50", cost, room)
 			}
 		})
+	}
+}
+
+// TestWorkItemIncludeNeeds_AreThePaidFeatures names the features a license pays
+// for by the path of each in the include input, so that one a new release adds
+// is looked at against what Community Edition's schema has.
+func TestWorkItemIncludeNeeds_AreThePaidFeatures(t *testing.T) {
+	want := map[string]string{
+		"include[]=agent_plan": "premium", "include[]=ai_session": "premium", "include[]=custom_fields": "premium",
+		"include[]=decision_log": "premium", "include[]=escalation_policy": "premium",
+		"include[]=progress": "ultimate", "include[]=requirement_legacy": "ultimate", "include[]=test_reports": "ultimate",
+		"include[]=verification_status": "ultimate", "include[]=vulnerabilities": "ultimate",
+	}
+	if got := WorkItemIncludeNeeds(); !reflect.DeepEqual(got, want) {
+		t.Errorf("WorkItemIncludeNeeds() = %v, want %v", got, want)
 	}
 }
 
@@ -277,12 +293,54 @@ func TestWorkItemVerificationStatusFeature_DescribesTheValuesGitLabAnswers(t *te
 // names no feature sends client-go's own query and gets no features.
 func TestWorkItemInclude_NothingNamed_LeavesTheReadAlone(t *testing.T) {
 	ctx, include, err := IncludeWorkItemFeatures(t.Context(), nil, WorkItemFeatureNames())
-	if err != nil || ctx != t.Context() || SendWorkItemInclude(include) != nil {
+	if err != nil || ctx != t.Context() || SendWorkItemInclude(nil, include) != nil {
 		t.Errorf("IncludeWorkItemFeatures = %v, error %v, want the call's own context, no option and no error", ctx, err)
 	}
 	features, query, _ := readWorkItemIncluding(t, "null")
 	if features != nil || strings.Contains(query, "included") {
 		t.Errorf("features = %v for the query %s, want none asked for", features, query)
+	}
+}
+
+// TestWorkItemInclude_DevelopmentOfEachBuild_AsksForWhatItsSchemaHas names the
+// one feature every instance has that holds a field only Enterprise Edition's
+// schema defines, its feature flags. Community Edition 19.7.0 refused the whole
+// read over that field; it is asked for the rest of the feature.
+func TestWorkItemInclude_DevelopmentOfEachBuild_AsksForWhatItsSchemaHas(t *testing.T) {
+	for _, tc := range []struct {
+		build string
+		flags bool
+	}{{"false", false}, {"true", true}} {
+		t.Run("enterprise "+tc.build, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{"version":"19.7.0","revision":"abc","enterprise":`+tc.build+`}`)
+			}))
+			if _, err := client.Initialize(t.Context()); err != nil {
+				t.Fatalf("initialize the client: %v", err)
+			}
+			_, include, err := IncludeWorkItemFeatures(t.Context(), []string{"development"}, WorkItemFeatureNames())
+			if err != nil {
+				t.Fatalf("IncludeWorkItemFeatures: %v", err)
+			}
+			req, err := retryablehttp.NewRequestWithContext(t.Context(), http.MethodPost, "https://gitlab.example.com/api/graphql",
+				[]byte(`{"query":"{ workItem(iid: $iid) { id } }","variables":{}}`))
+			if err != nil {
+				t.Fatalf("build the request: %v", err)
+			}
+			if err = SendWorkItemInclude(client, include)(req); err != nil {
+				t.Fatalf("SendWorkItemInclude: %v", err)
+			}
+			sent, err := req.BodyBytes()
+			if err != nil {
+				t.Fatalf("read the request: %v", err)
+			}
+			if !strings.Contains(string(sent), "closingMergeRequests") || !strings.Contains(string(sent), "relatedBranches") {
+				t.Errorf("the read asks for %s, want the merge requests and branches of development", sent)
+			}
+			if got := strings.Contains(string(sent), "featureFlags"); got != tc.flags {
+				t.Errorf("the read asks for the feature flags: %t, want %t: %s", got, tc.flags, sent)
+			}
+		})
 	}
 }
 

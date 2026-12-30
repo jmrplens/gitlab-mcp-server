@@ -421,7 +421,7 @@ func TestActionSpecs_ReturnedFields_PublishTheSDKRegistry(t *testing.T) {
 	}
 	want := make([]string, 0, len(got))
 	want = append(want, gl.WorkItemDefaultListFields()...)
-	want = append(want, workItemEEListFields...)
+	want = append(want, toolutil.EnterpriseWorkItemFields()...)
 	slices.Sort(want)
 	names := make([]string, 0, len(got))
 	for _, value := range got {
@@ -434,13 +434,37 @@ func TestActionSpecs_ReturnedFields_PublishTheSDKRegistry(t *testing.T) {
 	if !slices.Equal(names, want) {
 		t.Errorf("returned_fields enum = %v, want %v", names, want)
 	}
-	// The five Enterprise names must be offered even though the process may
-	// have resolved a Free tier: in HTTP mode one process serves instances of
-	// several tiers, and hiding them would refuse a valid call before it left.
-	for _, name := range workItemEEListFields {
+	// The spec holds the five Enterprise names whatever this process serves.
+	// The catalog of an instance that lacks one leaves it out.
+	for _, name := range toolutil.EnterpriseWorkItemFields() {
 		t.Run("offers "+name, func(t *testing.T) {
 			if !slices.Contains(names, name) {
 				t.Errorf("returned_fields enum omits %q", name)
+			}
+		})
+	}
+}
+
+// TestPaidReturnedFields_AreTheEnterpriseOnesWithTheTierOfTheOutput holds the
+// license each paid field is asked for with to the two places that say it
+// already: the names the default list adds for a paid instance, and the tier
+// the field of a listed item is tagged with.
+func TestPaidReturnedFields_AreTheEnterpriseOnesWithTheTierOfTheOutput(t *testing.T) {
+	names := toolutil.EnterpriseWorkItemFields()
+	slices.Sort(names)
+	if got := slices.Sorted(maps.Keys(paidReturnedFields)); !slices.Equal(got, names) {
+		t.Errorf("paidReturnedFields names %v, want %v", got, names)
+	}
+	tagged := map[string]string{}
+	for field := range reflect.TypeFor[WorkItemItem]().Fields() {
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		// The iteration is published by its id alone.
+		tagged[strings.ReplaceAll(strings.TrimSuffix(name, "_id"), "_", "")] = field.Tag.Get("tier")
+	}
+	for name, tier := range paidReturnedFields {
+		t.Run(name, func(t *testing.T) {
+			if got := tagged[strings.ToLower(name)]; got != tier {
+				t.Errorf("the output field asks for %q, and the returned field for %q", got, tier)
 			}
 		})
 	}

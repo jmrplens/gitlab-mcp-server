@@ -283,13 +283,21 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier, build ed
 }
 
 // pruneOverrideValues returns what override writes over its property without
-// the members of it pruned names, and the very map when it names none.
+// the members and the values of it pruned names, and the very map when it names
+// none.
 func pruneOverrideValues(override toolutil.InputSchemaOverride, pruned map[string]string) map[string]any {
 	drop := make(map[string]bool, len(pruned))
 	for path := range pruned {
 		drop[path] = true
 	}
-	values, _ := pruneBelowProperty(override.Values, override.PropertyPath, drop, false).(map[string]any)
+	written := override.Values
+	if override.Items {
+		written = map[string]any{"items": override.Values}
+	}
+	values, _ := pruneBelowProperty(written, override.PropertyPath, drop, false).(map[string]any)
+	if override.Items {
+		values, _ = values["items"].(map[string]any)
+	}
 	return values
 }
 
@@ -374,11 +382,15 @@ func pruneSchemaProperties(schema map[string]any, drop map[string]bool, lenientE
 }
 
 // pruneBelowProperty returns the property called name without what drop names
-// below it, in the object it is or in the entries of the list it is, and the
-// property as it came when drop names nothing there.
+// below it, in the object it is or in the entries of the list it is, the values
+// of a closed list included ([toolutil.ListValuePath]), and the property as it
+// came when drop names nothing there.
 func pruneBelowProperty(value any, name string, drop map[string]bool, lenientExtra bool) any {
-	object, entry := map[string]bool{}, map[string]bool{}
+	object, entry, listed := map[string]bool{}, map[string]bool{}, map[any]bool{}
 	for path := range drop {
+		if rest, below := strings.CutPrefix(path, toolutil.ListValuePath(name, "")); below {
+			listed[rest] = true
+		}
 		if rest, below := strings.CutPrefix(path, name+"."); below {
 			object[rest] = true
 		}
@@ -394,6 +406,13 @@ func pruneBelowProperty(value any, name string, drop map[string]bool, lenientExt
 		items, _ := property["items"].(map[string]any)
 		property = maps.Clone(property)
 		property["items"] = pruneSchemaProperties(items, entry, lenientExtra)
+		return property
+	case len(listed) > 0:
+		items, _ := property["items"].(map[string]any)
+		values, _ := items["enum"].([]any)
+		property, items = maps.Clone(property), maps.Clone(items)
+		items["enum"] = slices.DeleteFunc(slices.Clone(values), func(member any) bool { return listed[member] })
+		property["items"] = items
 		return property
 	default:
 		return value

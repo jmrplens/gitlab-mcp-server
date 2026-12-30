@@ -47,7 +47,7 @@ type WorkItemCustomFieldValue struct {
 // other without saying so, which the descriptions carry. The to-dos are the
 // exception: whoever reads the item may change their own on it.
 type WorkItemActivityInputs struct {
-	AwardEmoji       *WorkItemAwardEmoji `json:"award_emoji,omitempty" jsonschema:"Adds, removes or toggles an emoji reaction of the token's user. Ignored without an error when the user may not react"`
+	AwardEmoji       *WorkItemAwardEmoji `json:"award_emoji,omitempty" jsonschema:"Adds, removes or toggles an emoji reaction of the token's user. Ignored without an error when the user may not react. Change a thumbs up in a call of its own: GitLab 19.7 answers 500 and saves nothing when the same call changes the title, the description, the confidentiality or the time estimate"`
 	CurrentUserTodos *WorkItemTodoChange `json:"current_user_todos,omitempty" jsonschema:"Adds a to-do on the item for the token's user, or marks the user's to-dos on it as done"`
 	DiscussionLocked *bool               `json:"discussion_locked,omitempty" jsonschema:"true limits comments to project or group members, false opens them again. Ignored without an error when the token's user may not edit the item's metadata"`
 	Subscribed       *bool               `json:"subscribed,omitempty" jsonschema:"Whether the token's user gets notifications of the item. Ignored without an error when the user may not subscribe"`

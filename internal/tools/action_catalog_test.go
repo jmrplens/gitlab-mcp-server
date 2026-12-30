@@ -417,6 +417,26 @@ func TestPruneSchemaProperties_ShapesTheSchemaCanTake(t *testing.T) {
 		}
 	})
 
+	t.Run("a value of a closed list", func(t *testing.T) {
+		list := func(values ...any) map[string]any {
+			return map[string]any{"properties": map[string]any{
+				"fields": map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": values}},
+			}}
+		}
+		schema := list("weight", "title", "color")
+		pruned := pruneSchemaProperties(schema, map[string]bool{
+			toolutil.ListValuePath("fields", "weight"): true, toolutil.ListValuePath("fields", "color"): true,
+			toolutil.ListValuePath("others", "title"): true,
+		}, false)
+
+		if want := list("title"); !reflect.DeepEqual(pruned, want) {
+			t.Errorf("pruned = %v, want %v", pruned, want)
+		}
+		if whole := list("weight", "title", "color"); !reflect.DeepEqual(schema, whole) {
+			t.Errorf("schema = %v, want the shared schema left as it was", schema)
+		}
+	})
+
 	t.Run("a schema with no properties", func(t *testing.T) {
 		pruned := pruneSchemaProperties(map[string]any{"type": "object"}, drop, true)
 
@@ -430,6 +450,31 @@ func TestPruneSchemaProperties_ShapesTheSchemaCanTake(t *testing.T) {
 			t.Errorf("pruned = %v, want the lenient output form to accept the higher-tier keys the instance still sends", pruned)
 		}
 	})
+}
+
+// TestPruneOverrideValues_LeavesOutWhatTheInstanceLacks verifies that what an
+// override writes over a property is pruned as the property is, in the object
+// it is and in the entries of the list it is, and that the very map comes back
+// when nothing of it is left out.
+func TestPruneOverrideValues_LeavesOutWhatTheInstanceLacks(t *testing.T) {
+	enum := map[string]any{"enum": []any{"title", "weight"}}
+	members := map[string]any{"properties": map[string]any{"kept": map[string]any{}, "secret": map[string]any{}}}
+	for _, tc := range []struct {
+		name     string
+		override toolutil.InputSchemaOverride
+		pruned   string
+		want     map[string]any
+	}{
+		{"a value of a list", toolutil.SchemaItemsOverride("fields", enum), toolutil.ListValuePath("fields", "weight"), map[string]any{"enum": []any{"title"}}},
+		{"a member of an object", toolutil.InputSchemaOverride{PropertyPath: "filters", Values: members}, "filters.secret", map[string]any{"properties": map[string]any{"kept": map[string]any{}}}},
+		{"another param", toolutil.SchemaItemsOverride("fields", enum), toolutil.ListValuePath("others", "weight"), enum},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := pruneOverrideValues(tc.override, map[string]string{tc.pruned: "premium"}); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("pruneOverrideValues() = %v, want %v", got, tc.want)
+			}
+		})
+	}
 }
 
 // sharedPrunedInput is the input two actions take, whose schema they share for
@@ -4490,8 +4535,14 @@ func assertNestedRequired(t *testing.T, action actioncatalog.Action, field prese
 }
 
 // schemaPropertyAt returns the property of schema at path, a field's path as
-// ActionRoute.TierPruned spells it, and whether there is one.
+// ActionRoute.TierPruned spells it, and whether there is one. The path of a
+// value of a list is there when the list takes that value.
 func schemaPropertyAt(schema map[string]any, path string) (map[string]any, bool) {
+	if list, value, listed := strings.Cut(path, toolutil.ListValuePath("", "")); listed {
+		property, served := schemaPropertyAt(schema, list)
+		values, _ := asMap(property["items"])["enum"].([]any)
+		return property, served && slices.Contains(values, any(value))
+	}
 	name, below, nested := strings.Cut(path, ".")
 	property, served := asMap(schema["properties"])[strings.TrimSuffix(name, "[]")].(map[string]any)
 	if !served || !nested {
@@ -4507,11 +4558,12 @@ func schemaPropertyAt(schema map[string]any, path string) (map[string]any, bool)
 // that gives one below the root and says nothing with it is let through, as
 // it is one the handler sends nothing more for. A setting of the instance is
 // refused whatever it holds, since a null clears it, and the schema that serves
-// it need not describe it ([toolutil.ActionRoute.MemberNeeds]). At the highest
-// tier nothing is left out.
+// it need not describe it ([toolutil.ActionRoute.MemberNeeds]). A value of a
+// closed list is held to the same by its own path. At the highest tier nothing
+// is left out.
 //
-// The actions with a paid field below the root are named, so a tag that stops
-// being read there fails here.
+// The actions with a paid field below the root, and the ones with a paid value
+// in a list, are named, so a tag that stops being read there fails here.
 func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 	var requests atomic.Int64
 	served := map[string]map[string]any{}
@@ -4523,6 +4575,7 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 			}
 		}
 	}
+	withListedValue := []string{"issue.work_item_get", "issue.work_item_list"}
 	for _, tc := range []struct {
 		tier   edition.Tier
 		nested []string
@@ -4539,12 +4592,9 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.tier.String(), func(t *testing.T) {
-			nested := map[string]bool{}
-			for _, param := range tierPrunedParams(nestedParamCatalogs(t, tc.tier, &requests)) {
+			params := tierPrunedParams(nestedParamCatalogs(t, tc.tier, &requests))
+			for _, param := range params {
 				id := string(param.action.ID)
-				if strings.Contains(param.path, ".") {
-					nested[id] = true
-				}
 				t.Run(id+"/"+param.path, func(t *testing.T) {
 					requests.Store(0)
 					assertTierPruned(t, param.action, served[id], param.path, func(params map[string]any) map[string]string {
@@ -4555,8 +4605,11 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 					}
 				})
 			}
-			if got := slices.Sorted(maps.Keys(nested)); !slices.Equal(got, tc.nested) {
+			if got := actionsPruning(params, "."); !slices.Equal(got, tc.nested) {
 				t.Errorf("the actions with a field pruned below the root are %v, want %v", got, tc.nested)
+			}
+			if got := actionsPruning(params, toolutil.ListValuePath("", "")); !slices.Equal(got, withListedValue) {
+				t.Errorf("the actions with a value pruned from a list are %v, want %v", got, withListedValue)
 			}
 		})
 	}
@@ -4594,6 +4647,19 @@ func tierPrunedParams(catalogs []*actioncatalog.Catalog) []tierPrunedParam {
 	return params
 }
 
+// actionsPruning lists the actions that leave out a field whose path holds
+// mark, once each and in order.
+func actionsPruning(params []tierPrunedParam, mark string) []string {
+	var ids []string
+	for _, param := range params {
+		if strings.Contains(param.path, mark) {
+			ids = append(ids, string(param.action.ID))
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
 // assertTierPruned judges one field an action's tier leaves out, at path,
 // against whole, the schema the highest tier serves.
 func assertTierPruned(t *testing.T, action actioncatalog.Action, whole map[string]any, path string, dispatch func(map[string]any) map[string]string) {
@@ -4609,8 +4675,13 @@ func assertTierPruned(t *testing.T, action actioncatalog.Action, whole map[strin
 	if _, offered := schemaPropertyAt(action.Route.InputSchema, path); offered {
 		t.Errorf("the schema of this tier offers %s", path)
 	}
-	names := strings.Split(strings.ReplaceAll(path, "[]", ""), ".")
-	params := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, clearingFill(property, probedFile), true)
+	fill := clearingFill(property, probedFile)
+	place, value, listed := strings.Cut(path, toolutil.ListValuePath("", ""))
+	if listed {
+		fill = []any{value}
+	}
+	names := strings.Split(strings.ReplaceAll(place, "[]", ""), ".")
+	params := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, fill, true)
 	want := `param "` + strings.ReplaceAll(path, "[]", "[0]") + `" needs GitLab `
 	answers := dispatch(params)
 	for _, dispatcher := range []string{"meta", "dynamic"} {

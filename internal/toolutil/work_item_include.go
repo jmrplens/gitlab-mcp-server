@@ -19,6 +19,7 @@ import (
 	retryablehttp "github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 )
 
@@ -56,6 +57,23 @@ func WorkItemIncludeOverride(offered []string) InputSchemaOverride {
 	return SchemaItemsOverride(workItemIncludeParam, map[string]any{"enum": values})
 }
 
+// WorkItemIncludeNeeds returns what each feature a license pays for needs, by
+// its path in the include input, for [ActionRoute.WithMemberNeeds]. The tier is
+// the one [WorkItemFeatures] tags it with. Those are also the features
+// Community Edition's schema lacks, among the ones a read can name: it refuses
+// the whole read over one, and an Enterprise Edition instance without the
+// license answers null for it
+// (ee/app/graphql/ee/types/work_items/widget_interface.rb at v19.7.0-ee).
+func WorkItemIncludeNeeds() map[string]string {
+	needs := map[string]string{}
+	for field := range reflect.TypeFor[WorkItemFeatures]().Fields() {
+		if tier := field.Tag.Get("tier"); tier != "" {
+			needs[ListValuePath(workItemIncludeParam, jsonName(field))] = tier
+		}
+	}
+	return needs
+}
+
 // IncludeWorkItemFeatures prepares a read that names features, refusing one
 // the action does not offer. The context it returns is the one the read is
 // sent under. A call that names none gets its own context back, and its read
@@ -78,16 +96,20 @@ func IncludeWorkItemFeatures(ctx context.Context, names, offered []string) (cont
 //
 // They go in a selection of features of their own, under the name included,
 // since client-go selects features itself and what GitLab answers has to reach
-// client-go under the keys it reads.
-func SendWorkItemInclude(include *WorkItemInclude) gl.RequestOptionFunc {
+// client-go under the keys it reads. On Community Edition the fields inside a
+// feature that a license pays for stay out, such as the feature flags of
+// development: its schema lacks them, and it refuses the whole read over one
+// (ee/app/graphql/ee/types/work_items/widgets/development_type.rb at
+// v19.7.0-ee).
+func SendWorkItemInclude(client *gitlabclient.Client, include *WorkItemInclude) gl.RequestOptionFunc {
 	if len(include.names) == 0 {
 		return nil
 	}
-	var selection strings.Builder
+	selection := graphQLSelection{community: client.Build() == edition.BuildCommunity}
 	selection.WriteString(" included: features {")
 	for field := range reflect.TypeFor[WorkItemFeatures]().Fields() {
 		if slices.Contains(include.names, jsonName(field)) {
-			writeGraphQLField(&selection, field)
+			selection.writeField(field)
 		}
 	}
 	selection.WriteString(" }")
@@ -124,8 +146,9 @@ var missingFeature = regexp.MustCompile(`Field '(\w+)' doesn't exist on type 'Wo
 // Hint says what to change in the include of a read GitLab refused because of
 // it, or nothing when the refusal is about something else. Community Edition
 // lacks features client-go's own part of the query selects, and refuses the
-// read whatever it includes, so a refusal that names one of those is left to
-// say so by itself.
+// read whatever it includes while its build is unknown to this server
+// ([WorkItemDocumentForBuild]), so a refusal that names one of those is left
+// to say so by itself.
 func (i *WorkItemInclude) Hint(err error) string {
 	if len(i.names) == 0 {
 		return ""
@@ -149,10 +172,19 @@ func (i *WorkItemInclude) Hint(err error) string {
 // otherwise, or a whole fragment.
 const graphQLTag = "gql"
 
-// writeGraphQLSelection writes the selection a value of type t is decoded
-// from: each field under its JSON name, so what a type decodes is what it
-// publishes, and the selection cannot leave out or add a field.
-func writeGraphQLSelection(b *strings.Builder, t reflect.Type) {
+// graphQLSelection is a selection being written out of the types that decode
+// its answer.
+type graphQLSelection struct {
+	strings.Builder
+	// community says the selection is for Community Edition, whose schema has
+	// no field a license pays for.
+	community bool
+}
+
+// writeObject writes the selection a value of type t is decoded from: each
+// field under its JSON name, so what a type decodes is what it publishes, and
+// the selection cannot add a field, nor leave one out but for the build.
+func (b *graphQLSelection) writeObject(t reflect.Type) {
 	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice {
 		t = t.Elem()
 	}
@@ -161,14 +193,16 @@ func writeGraphQLSelection(b *strings.Builder, t reflect.Type) {
 	}
 	b.WriteString(" {")
 	for field := range t.Fields() {
-		writeGraphQLField(b, field)
+		if !b.community || field.Tag.Get("tier") == "" {
+			b.writeField(field)
+		}
 	}
 	b.WriteString(" }")
 }
 
-// writeGraphQLField writes one field of a selection, with the selection of the
-// object it holds.
-func writeGraphQLField(b *strings.Builder, field reflect.StructField) {
+// writeField writes one field of a selection, with the selection of the object
+// it holds.
+func (b *graphQLSelection) writeField(field reflect.StructField) {
 	name, asked := jsonName(field), field.Tag.Get(graphQLTag)
 	if strings.HasPrefix(asked, "...") {
 		b.WriteString(" " + asked)
@@ -182,7 +216,7 @@ func writeGraphQLField(b *strings.Builder, field reflect.StructField) {
 		b.WriteString(name + ": ")
 	}
 	b.WriteString(asked)
-	writeGraphQLSelection(b, field.Type)
+	b.writeObject(field.Type)
 }
 
 // camelCase is a snake_case name as GraphQL spells it.

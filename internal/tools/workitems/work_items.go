@@ -205,7 +205,8 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Read
 	if err != nil {
 		return ReadOutput{}, fmt.Errorf("get_work_item: %w", err)
 	}
-	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx), toolutil.SendWorkItemInclude(included))
+	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx),
+		toolutil.WorkItemDocumentForBuild(client), toolutil.SendWorkItemInclude(client, included))
 	if err != nil {
 		if hint := included.Hint(err); hint != "" {
 			return ReadOutput{}, toolutil.WrapErrWithHint("get_work_item", err, hint)
@@ -285,7 +286,7 @@ type ListInput struct {
 	// decides which fields of each matching work item come back, and no work
 	// item is included or excluded by it. Naming a subset makes a listing
 	// smaller and cheaper; naming none asks for the per-tier default set.
-	ReturnedFields []string `json:"returned_fields,omitempty" jsonschema:"Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets. A GitLab older than 18.9 refuses the default set and any list that names assignees, hierarchy, labels, linkedItems, milestone, startAndDueDate or one of those five, so name the others alone there"`
+	ReturnedFields []string `json:"returned_fields,omitempty" jsonschema:"Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five paid ones on a Premium or Ultimate instance: color, iteration, status and weight need Premium and healthStatus needs Ultimate. A GitLab older than 18.9 refuses the default set and any list that names assignees, hierarchy, labels, linkedItems, milestone, startAndDueDate or one of those five, so name the others alone there"`
 	FilterInputs
 	toolutil.GraphQLCursorPaginationInput
 }
@@ -454,26 +455,23 @@ func applyTimeFilters(opts *gl.ListWorkItemsOptions, input ListInput) error {
 	)
 }
 
-// workItemEEListFields are the five field names client-go keeps out of its
-// CE-safe default set, because a Community Edition schema does not define the
-// widgets behind them and asking for one fails the whole query.
-var workItemEEListFields = []string{"color", "healthStatus", "iteration", "status", "weight"}
-
 // listReturnedFields picks the field set client-go renders into the WorkItem
 // fragment of a list query.
 //
 // An explicit returned_fields wins, because a caller who named a subset asked
 // for a smaller answer than the default and the default would undo that. The
 // names are passed through verbatim: client-go refuses one it does not know
-// before the request is built, and GitLab refuses an Enterprise one against a
-// Community Edition schema, so neither failure needs a second opinion here.
+// before the request is built, and the dispatchers refuse a paid one the
+// instance does not serve before the handler runs ([returnedFieldNeeds]), so
+// neither needs a second opinion here.
 //
 // Until this existed, list asked for the CE default alone, and the five names
 // above were requested by nothing: every listed work item came back with no
 // status, whatever the instance held, and the Markdown list printed a Status
 // column that was permanently blank. get, create and update never had that
 // problem, because the static fragment client-go uses for those three selects
-// all five unconditionally.
+// all five unconditionally, which [toolutil.WorkItemDocumentForBuild] takes
+// back out on Community Edition.
 //
 // The choice is made per call from the resolved tier rather than once, because
 // in HTTP mode one process serves many instances and the tier is a property of
@@ -484,7 +482,7 @@ func listReturnedFields(client *gitlabclient.Client, input ListInput) []string {
 	}
 	fields := gl.WorkItemDefaultListFields()
 	if client.IsEnterprise() {
-		fields = append(fields, workItemEEListFields...)
+		fields = append(fields, toolutil.EnterpriseWorkItemFields()...)
 	}
 	return fields
 }
@@ -607,7 +605,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 
 	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeID(input.WorkItemTypeID), opts, gl.WithContext(ctx),
-		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
+		toolutil.WorkItemDocumentForBuild(client), toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
 		if input.VulnerabilityID != nil {
 			if unlinked := unlinkedCreation(capture, err); unlinked != nil {
@@ -795,13 +793,20 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return GetOutput{}, err
 	}
 	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals,
-		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
+		toolutil.WorkItemDocumentForBuild(client), toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
 		if input.LockVersion != nil {
 			if refused := toolutil.WorkItemLockRefusal("update_work_item", resp, err,
 				"Read the work item again with issue.work_item_get and retry with the lock_version it returns"); refused != nil {
 				return GetOutput{}, refused
 			}
+		}
+		// Counting a thumbs up locks the row of the item, and Rails raises when
+		// the call has changed that row already (Issue#update_upvotes_count in
+		// app/models/issue.rb at v19.7.0-ee).
+		if input.AwardEmoji != nil && toolutil.IsHTTPStatus(err, http.StatusInternalServerError) {
+			return GetOutput{}, toolutil.WrapErrWithHint("update_work_item", err,
+				"GitLab 19.7 fails this way, and saves nothing, when a thumbs up changes in the same call as a field of the item: send award_emoji in a call of its own")
 		}
 		return GetOutput{}, toolutil.WrapErrWithStatusHint("update_work_item", err, http.StatusBadRequest,
 			"verify full_path + iid with issue.work_item_list; only widget-supported fields can be updated for the type; state_event values: close|reopen")

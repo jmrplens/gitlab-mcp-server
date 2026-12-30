@@ -738,7 +738,7 @@ go test ./internal/prompts/ -count=1 -v                    # Prompts
 
 ### Running E2E tests
 
-The suite drives the **real `cmd/server` binary** over stdio against a real GitLab, so a tool call crosses a process boundary and then the network; read `test/e2e/README.md` before changing any of it. **The package decides the runtime, not a build tag**: `test/e2e/gitlab/common` for what any instance serves (208 test files), `ce` for what only an unlicensed one does (10), `eebuild` for what any Enterprise Edition build has and Community Edition has not (7, ADR-0028), `ee` for Premium and Ultimate (82), all four compiled together under the one `e2e` tag. Every target stages the binary first, so none of them is a bare `go test`:
+The suite drives the **real `cmd/server` binary** over stdio against a real GitLab, so a tool call crosses a process boundary and then the network; read `test/e2e/README.md` before changing any of it. **The package decides the runtime, not a build tag**: `test/e2e/gitlab/common` for what any instance serves (208 test files), `ce` for what only an unlicensed one does (11), `eebuild` for what any Enterprise Edition build has and Community Edition has not (7, ADR-0028), `ee` for Premium and Ultimate (82), all four compiled together under the one `e2e` tag. Every target stages the binary first, so none of them is a bare `go test`:
 
 ```bash
 make test-e2e        # self-hosted, from .env (GITLAB_URL, GITLAB_TOKEN); a package the instance cannot serve skips

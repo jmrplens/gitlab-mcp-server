@@ -5,27 +5,24 @@
 
 // workitems_test.go covers the Free half of the issue tool's work items:
 // the type listing that says what a project may hold, and the lifecycle of
-// one work item of the Issue type. The old suite kept the lifecycle in its
-// Enterprise half, and on a Community image it still cannot run whole, for a
-// reason that is client-go's rather than GitLab's: the SDK's get, create and
-// update documents select five licensed widgets that Community Edition's
-// schema does not define. The lifecycle used to skip there, which held nothing at all; it now runs what
-// Community Edition does today and pins the refusal of the other three, so the
-// day a client-go release carrying the fix is taken here, that assertion fails
-// and says to run the whole lifecycle on Community Edition again.
+// one work item of the Issue type. It runs whole on every edition. client-go
+// selects five widgets in its get, create and update documents that Community
+// Edition's schema does not define, so this server takes them out of the
+// document on an instance it knows to be Community Edition
+// (toolutil.WorkItemDocumentForBuild), and the lifecycle there checks that no
+// answer carries one of the five.
 
 package common
 
 import (
-	"errors"
-	"regexp"
+	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitems"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
@@ -34,30 +31,6 @@ import (
 
 // issueTypeName is the name of the work item type every project holds.
 const issueTypeName = "Issue"
-
-// communitySchemaRefusal is the stable part of what a Community Edition
-// instance answers a work item document selecting a licensed widget with:
-// graphql-ruby's wording for a field the schema does not define, on the type
-// the widgets hang off. What surrounds it (the operation client-go names, the
-// class this server gives the error, the elapsed time) is left out on purpose.
-const communitySchemaRefusal = "doesn't exist on type 'WorkItemFeatures'"
-
-// communityMissingWidgets are the five widgets client-go's get, create and
-// update documents select that Community Edition's schema does not define,
-// each named in the refusal as GitLab names it.
-var communityMissingWidgets = []string{"color", "healthStatus", "iteration", "status", "weight"}
-
-// gitLabMaxValidationErrors is how many validation errors GitLab reports for
-// one document before it stops (`validate_max_errors 5` in
-// app/graphql/gitlab_schema.rb, read at 19.4.1). The five widgets fill it
-// exactly, so a sixth licensed field client-go started selecting would push
-// one of them out of the refusal while client-go still selects it, and the
-// assertion has to say so rather than report the widget gone.
-const gitLabMaxValidationErrors = 5
-
-// communityRefusedField reads each field a Community Edition refusal names,
-// in graphql-ruby's wording.
-var communityRefusedField = regexp.MustCompile(`Field '([^']+)' ` + regexp.QuoteMeta(communitySchemaRefusal))
 
 // workItemTypeID finds the global ID of a type by name in a type listing.
 func workItemTypeID(types []workitems.WorkItemTypeOutput, name string) (string, bool) {
@@ -102,27 +75,16 @@ func TestWorkItemTypes_List_HoldsTheIssueType(t *testing.T) {
 // of it, finds it in the listing by its title, reads it back, retitles it,
 // deletes it and checks the read is then refused.
 //
-// On a Community image it holds what that edition does today instead:
-// [workItemLifecycleOnCommunity].
-//
 // Replaces: TestMeta_IssueWorkItems
 func TestWorkItems_Lifecycle_IssueTypeCreateListGetUpdateDelete(t *testing.T) {
 	e := harness.New(t)
-	// The edition decides, not the tier: an Enterprise image carries the
-	// widgets in its schema whether or not a license activates them, and a
-	// Community image does not carry them at all.
-	lifecycle := workItemLifecycle
-	if !e.Runtime().Enterprise {
-		lifecycle = workItemLifecycleOnCommunity
-	}
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
 		return fixture.NewProject(e, fixture.WithNamePrefix("workitems"))
-	}, lifecycle)
+	}, workItemLifecycle)
 }
 
-// workItemLifecycle is the whole lifecycle, on an instance whose schema
-// defines every widget client-go's documents select.
+// workItemLifecycle is the whole lifecycle on one surface.
 func workItemLifecycle(e *harness.Env, surface harness.Surface, project fixture.Project) {
 	s := e.On(surface)
 	params := map[string]any{"full_path": project.Path}
@@ -140,6 +102,9 @@ func workItemLifecycle(e *harness.Env, surface harness.Surface, project fixture.
 	if got.WorkItem.IID != created.WorkItem.IID || got.WorkItem.Title != title {
 		e.T.Errorf("work_item_get answered #%d %q, want #%d %q", got.WorkItem.IID, got.WorkItem.Title, created.WorkItem.IID, title)
 	}
+	if item := got.WorkItem; !e.Runtime().Enterprise && (item.Color != "" || item.HealthStatus != "" || item.IterationID != 0 || item.Status != "" || item.Weight != nil) {
+		e.T.Errorf("work_item_get answered %+v, want none of the five fields Community Edition does not have", item)
+	}
 
 	updated := harness.Do[workitems.GetOutput](s, actionWorkItemUpdate, withParams(item, map[string]any{"title": "Updated " + title}))
 	if updated.WorkItem.Title != "Updated "+title {
@@ -149,37 +114,6 @@ func workItemLifecycle(e *harness.Env, surface harness.Surface, project fixture.
 	harness.DoVoid(s, actionWorkItemDelete, item)
 	refused := harness.Refused(s, actionWorkItemGet, item, harness.FailureNotFound)
 	e.T.Logf("the read of the deleted work item was refused: %s", firstLine(refused))
-}
-
-// workItemLifecycleOnCommunity is the lifecycle as Community Edition runs it
-// while client-go selects licensed widgets in its get, create and update
-// documents.
-//
-// The create is refused, so the item the rest works on is an issue made
-// through the REST API, which is a work item of the Issue type under the same
-// iid. The listing and the delete select nothing licensed and are held to
-// working; the read and the retitle are held to GitLab's refusal. The deletion
-// is confirmed through the REST API, since the tool's own read is refused
-// whether the item exists or not.
-func workItemLifecycleOnCommunity(e *harness.Env, surface harness.Surface, project fixture.Project) {
-	s := e.On(surface)
-	params := map[string]any{"full_path": project.Path}
-	typeID := lookUpIssueType(e, s, project)
-
-	title := e.Name("item")
-	assertCommunityWidgetRefusal(e, s, actionWorkItemCreate, withParams(params, map[string]any{"work_item_type_id": typeID, "title": title}))
-
-	issue := fixture.NewIssue(e, project, title)
-	item := withParams(params, map[string]any{"work_item_iid": issue.IID})
-	assertWorkItemListed(e, s, params, title, issue.IID)
-	assertCommunityWidgetRefusal(e, s, actionWorkItemGet, item)
-	assertCommunityWidgetRefusal(e, s, actionWorkItemUpdate, withParams(item, map[string]any{"title": "Updated " + title}))
-
-	harness.DoVoid(s, actionWorkItemDelete, item)
-	_, _, err := e.Client().GL().Issues.GetIssue(project.ID, issue.IID, gl.WithContext(e.Ctx))
-	if !errors.Is(err, gl.ErrNotFound) {
-		e.T.Errorf("the issue behind work item #%d is still readable after work_item_delete answered: %v", issue.IID, err)
-	}
 }
 
 // workItemTaskTypeName is the type a child work item is created as, since an
@@ -231,20 +165,12 @@ func TestWorkItems_Convert_IssueBecomesATask(t *testing.T) {
 // Before the fix 0 reached GitLab as gid://gitlab/WorkItem/0 and
 // gid://gitlab/Milestone/0, refused as "No object found", and "" sent nothing,
 // so the update answered success with the date still set.
-//
-// On a Community image the update document is refused whatever it carries,
-// so it holds that refusal for the removal too:
-// [workItemRemovalsOnCommunity].
 func TestWorkItems_Update_RemovesParentMilestoneAndDueDate(t *testing.T) {
 	e := harness.New(t)
-	removals := workItemRemovals
-	if !e.Runtime().Enterprise {
-		removals = workItemRemovalsOnCommunity
-	}
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
 		return fixture.NewProject(e, fixture.WithNamePrefix("wiclear"))
-	}, removals)
+	}, workItemRemovals)
 }
 
 // workItemRemovals builds the Task, its parent and its milestone, and holds
@@ -303,25 +229,11 @@ func assertWorkItemCleared(e *harness.Env, action string, item workitems.WorkIte
 	}
 }
 
-// workItemRemovalsOnCommunity holds the removal to the refusal Community
-// Edition answers every work item update with while client-go's document
-// selects licensed widgets, on an issue made through the REST API, which is a
-// work item of the Issue type under the same iid.
-func workItemRemovalsOnCommunity(e *harness.Env, surface harness.Surface, project fixture.Project) {
-	issue := fixture.NewIssue(e, project, e.Name("item"))
-	assertCommunityWidgetRefusal(e, e.On(surface), actionWorkItemUpdate, map[string]any{
-		"full_path": project.Path, "work_item_iid": issue.IID, "milestone_id": 0, "due_date": "",
-	})
-}
-
-// TestWorkItems_Update_WidgetsClientGoHasNoFieldFor sends one update with
-// inputs this server adds to the mutation client-go builds, on every surface:
-// confidentiality, the lock on comments, a reaction, an estimate and time
-// spent. The answer selects none but the first, so the rest are read back
+// TestWorkItems_Update_WidgetsClientGoHasNoFieldFor sends the inputs this
+// server adds to the mutation client-go builds, on every surface: one update
+// with confidentiality, the lock on comments, an estimate and time spent, and
+// one with a reaction. The answer selects none but the first, so the rest are read back
 // through the REST API, which shows the issue the work item is.
-//
-// On a Community image the update document is refused whatever it carries, so
-// it holds that refusal instead.
 func TestWorkItems_Update_WidgetsClientGoHasNoFieldFor(t *testing.T) {
 	e := harness.New(t)
 
@@ -333,17 +245,21 @@ func TestWorkItems_Update_WidgetsClientGoHasNoFieldFor(t *testing.T) {
 		params := map[string]any{
 			"full_path": project.Path, "work_item_iid": issue.IID,
 			"confidential": true, "discussion_locked": true, "subscribed": true,
-			"award_emoji":   map[string]any{"action": "ADD", "name": "thumbsup"},
 			"time_estimate": "3h", "timelog": map[string]any{"time_spent": "1h 30m", "summary": "first pass"},
-		}
-		if !e.Runtime().Enterprise {
-			assertCommunityWidgetRefusal(e, s, actionWorkItemUpdate, params)
-			return
 		}
 
 		updated := harness.Do[workitems.GetOutput](s, actionWorkItemUpdate, params)
 		if !updated.WorkItem.Confidential {
 			e.T.Errorf("work_item_update answered %+v, want a confidential work item", updated.WorkItem)
+		}
+		// GitLab 19.7.0 answers 500 to a thumbs up sent with a change to the
+		// item's own fields, so it goes alone, as the input says.
+		reacted := harness.Do[workitems.GetOutput](s, actionWorkItemUpdate, map[string]any{
+			"full_path": project.Path, "work_item_iid": issue.IID,
+			"award_emoji": map[string]any{"action": "ADD", "name": "thumbsup"},
+		})
+		if reacted.WorkItem.IID != issue.IID || !reacted.WorkItem.Confidential {
+			e.T.Errorf("the reaction answered %+v, want work item #%d still confidential", reacted.WorkItem, issue.IID)
 		}
 		read, _, err := e.Client().GL().Issues.GetIssue(project.ID, issue.IID, gl.WithContext(e.Ctx))
 		if err != nil {
@@ -364,8 +280,9 @@ func TestWorkItems_Update_WidgetsClientGoHasNoFieldFor(t *testing.T) {
 // for. The time tracking of an issue every edition has, and a severity no
 // issue has, are held to what they answer.
 //
-// On a Community image the query is refused whatever it includes, so it holds
-// that refusal instead.
+// The widgets of a tier the instance does not have are left out, since the
+// server refuses them before it asks. TestWorkItemReads_PaidNamesOnTheFreeTier
+// in the ce package holds that refusal.
 func TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut(t *testing.T) {
 	e := harness.New(t)
 
@@ -375,12 +292,8 @@ func TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut(t *testing.T) {
 		s := e.On(surface)
 		issue := fixture.NewIssue(e, project, e.Name("item"))
 		params := map[string]any{"full_path": project.Path, "work_item_iid": issue.IID}
-		if !e.Runtime().Enterprise {
-			assertCommunityWidgetRefusal(e, s, actionWorkItemGet, withParams(params, map[string]any{"include": []string{"time_tracking"}}))
-			return
-		}
 
-		for _, widget := range toolutil.WorkItemFeatureNames() {
+		for _, widget := range workItemWidgetsOf(e.Runtime().Tier) {
 			e.Run(widget, func(e *harness.Env) {
 				read := harness.Do[workitems.ReadOutput](s.In(e), actionWorkItemGet, withParams(params, map[string]any{"include": []string{widget}}))
 				if read.WorkItem.IID != issue.IID || read.Features == nil {
@@ -395,6 +308,22 @@ func TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut(t *testing.T) {
 			})
 		}
 	})
+}
+
+// workItemWidgetsOf are the widgets a read can include on an instance of the
+// tier, by the tier each one's field of [toolutil.WorkItemFeatures] is tagged
+// with, which is what the server offers them by.
+func workItemWidgetsOf(tier edition.Tier) []string {
+	names := toolutil.WorkItemFeatureNames()
+	features := reflect.TypeFor[toolutil.WorkItemFeatures]()
+	kept := names[:0]
+	for i, name := range names {
+		// A field with no tag reads as Free, which every instance has.
+		if needs, _ := edition.ParseTier(features.Field(i).Tag.Get("tier")); tier.AtLeast(needs) {
+			kept = append(kept, name)
+		}
+	}
+	return kept
 }
 
 // labeledItems is a project with two issues, the first of them labeled.
@@ -459,64 +388,4 @@ func assertWorkItemListed(e *harness.Env, s *harness.Session, params map[string]
 		}
 	}
 	e.T.Errorf("the listing by %q does not hold item #%d: %+v", title, iid, listed.WorkItems)
-}
-
-// assertCommunityWidgetRefusal calls a work item action whose client-go
-// document selects the licensed widgets, and holds the answer to GitLab's
-// refusal of the fields its Community schema lacks.
-//
-// An answer is the news this is waiting for: the action now sends a document
-// that selects only what Community Edition defines, so the whole lifecycle
-// can run on Community Edition, and the failure says so. Taking the client-go
-// release that carries the fix is not enough on its own, since it leaves the
-// default selecting every field, and the maintainers decided that default
-// stays Enterprise: the actions have to pass WorkItemDefaultListFields() on a
-// Free instance.
-func assertCommunityWidgetRefusal(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) {
-	e.T.Helper()
-	_, err := harness.Try[workitems.GetOutput](s, id, params)
-	if err == nil {
-		e.T.Fatalf("%s answered on Community Edition, where client-go's document selected five licensed widgets "+
-			"its schema does not define. The action now sends a "+
-			"selection Community Edition defines, WorkItemDefaultListFields() from a client-go release that "+
-			"carries the fix, since the default stays Enterprise: run workItemLifecycle on Community Edition too, "+
-			"and delete workItemLifecycleOnCommunity", id)
-	}
-	refusal := err.Error()
-	if !strings.Contains(refusal, communitySchemaRefusal) {
-		e.T.Fatalf("%s was refused, but not with GitLab's refusal of a field Community Edition's schema lacks (%q), "+
-			"which is the refusal client-go's licensed widgets cause there: %s", id, communitySchemaRefusal, firstLine(refusal))
-	}
-	named := map[string]bool{}
-	for _, match := range communityRefusedField.FindAllStringSubmatch(refusal, -1) {
-		named[match[1]] = true
-	}
-	var unlisted []string
-	for field := range named {
-		if !slices.Contains(communityMissingWidgets, field) {
-			unlisted = append(unlisted, field)
-		}
-	}
-	slices.Sort(unlisted)
-	if len(unlisted) > 0 {
-		e.T.Errorf("%s was refused naming %s, which client-go's document now selects and "+
-			"communityMissingWidgets does not list: add it there. GitLab "+
-			"reports at most %d such errors, so a field past the five also pushes a listed one out of the refusal: %s",
-			id, strings.Join(unlisted, ", "), gitLabMaxValidationErrors, firstLine(refusal))
-	}
-	for _, widget := range communityMissingWidgets {
-		if named[widget] {
-			continue
-		}
-		if len(named) >= gitLabMaxValidationErrors {
-			e.T.Errorf("%s was refused without naming the %s widget, but the refusal already names %d fields, "+
-				"which is all GitLab reports for one document, so client-go may still select it; the field that "+
-				"took its place is the one to add to communityMissingWidgets: %s",
-				id, widget, len(named), firstLine(refusal))
-			continue
-		}
-		e.T.Errorf("%s was refused without naming the %s widget, one of the five communityMissingWidgets "+
-			"lists, while GitLab had room to report it; if client-go "+
-			"stopped selecting it, the list needs correcting: %s", id, widget, firstLine(refusal))
-	}
 }

@@ -219,6 +219,15 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"toolutil.WorkItemDocumentForBuild"},
+		Predicates: []Predicate{
+			LacksKey{Type: "CreateWorkItemOptions", Key: "ReturnedFields"},
+			LacksKey{Type: "UpdateWorkItemOptions", Key: "ReturnedFields"},
+		},
+		Reason: "GetWorkItem, CreateWorkItem and UpdateWorkItem always select color, healthStatus, iteration, status and weight, which only Enterprise Edition's schema defines, and none of the three takes the ReturnedFields a list does, so on Community Edition a request option takes the five out of the document client-go built",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"toolutil.ApplyWorkItemWidgets"},
 		Predicates: []Predicate{
 			FieldKind{Type: "UpdateWorkItemOptions", Field: "MilestoneID", Kind: kindInt64Pointer},

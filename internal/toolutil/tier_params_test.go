@@ -6,6 +6,7 @@ package toolutil
 import (
 	"context"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -300,6 +301,35 @@ func TestTierPruned_ManyPathsAndManyKeys_MeetEachKeyOnce(t *testing.T) {
 	}
 }
 
+// prunedValuesRoute is a route whose instance does not have count values of
+// its include list.
+func prunedValuesRoute(count int) ActionRoute {
+	route := ActionRoute{TierPruned: make(map[string]string, count)}
+	for i := range count {
+		route.TierPruned[ListValuePath("include", "PAID_VALUE_"+strconv.Itoa(i))] = "premium"
+	}
+	return route
+}
+
+// TestTierPrunedParams_ManyValuesAndManyEntries_MeetEachEntryOnce verifies the
+// same of a list: its entries are met once whatever number of its values the
+// instance lacks.
+func TestTierPrunedParams_ManyValuesAndManyEntries_MeetEachEntryOnce(t *testing.T) {
+	const values, entries = 2_000, 200_000
+	params := map[string]any{"include": slices.Repeat([]any{"SERVED"}, entries)}
+	read := func(route ActionRoute) func() {
+		return func() {
+			if got := TierPrunedParams(route, params); got != nil {
+				t.Errorf("TierPrunedParams() = %v, want none", got)
+			}
+		}
+	}
+	one, all := fastestOf(5, read(prunedValuesRoute(1))), fastestOf(5, read(prunedValuesRoute(values)))
+	if all > 20*one {
+		t.Errorf("%d values took %s and one value %s, want the time of one pass over the entries", values, all, one)
+	}
+}
+
 // fastestOf is the shortest of as many runs of read, the one the rest of the
 // machine disturbed least.
 func fastestOf(runs int, read func()) time.Duration {
@@ -320,11 +350,14 @@ func BenchmarkTierPrunedParams_AFullBody(b *testing.B) {
 	const many, paths = 430_000, 256
 	route := prunedPathsRoute(paths)
 	route.TierPruned["rows[].role_id"] = "ultimate"
+	maps.Copy(route.TierPruned, prunedValuesRoute(20).TierPruned)
 	junk := manyKeys(many)
 	for name, params := range map[string]map[string]any{
 		"unknown keys of an object": {"settings": junk},
 		"unknown keys of the root":  junk,
 		"the entries of a list":     {"rows": slices.Repeat([]any{map[string]any{"user_id": 1}}, many)},
+		"the values of a list":      {"include": slices.Repeat([]any{"a"}, 2*many)},
+		"a list of numbers":         {"include": slices.Repeat([]any{float64(1)}, 4*many)},
 	} {
 		b.Run(name, func(b *testing.B) {
 			for b.Loop() {
@@ -681,6 +714,48 @@ func TestDropEmptyTierPruned_AMemberOfAFreeFormObject_IsLeftInTheCall(t *testing
 			params := map[string]any{"settings": map[string]any{"maintenance_mode": value}}
 			if DropEmptyTierPruned(route, params) || !reflect.DeepEqual(params, map[string]any{"settings": map[string]any{"maintenance_mode": value}}) {
 				t.Errorf("DropEmptyTierPruned() left %v, want the call as it was sent", params)
+			}
+		})
+	}
+}
+
+// listNeedsInput is an input with a list whose values not every instance has,
+// beside a number a call can give so that its params do not decode.
+type listNeedsInput struct {
+	Fields []string `json:"fields,omitempty"`
+	Limit  int      `json:"limit,omitempty"`
+}
+
+// TestTierPrunedParams_AValueOfAList_IsRefusedAndItsNeighborIsNot verifies that
+// a value of a list an instance does not have is found where the call gives it,
+// in a list and alone, also in a call the decoder refuses over another param,
+// and that the list itself and its other values are let through.
+func TestTierPrunedParams_AValueOfAList_IsRefusedAndItsNeighborIsNot(t *testing.T) {
+	route := RouteAction(nil, func(_ context.Context, _ *gitlabclient.Client, _ listNeedsInput) (testOutput, error) {
+		return testOutput{}, nil
+	}).WithMemberNeeds(map[string]string{ListValuePath("fields", "weight"): "premium", ListValuePath("fields", "health"): "ultimate"})
+	route.TierPruned = TierPrunedInput(route, edition.Free, edition.BuildEnterprise)
+	if want := map[string]string{"fields[]=weight": "premium", "fields[]=health": "ultimate"}; !reflect.DeepEqual(route.TierPruned, want) {
+		t.Fatalf("TierPruned = %v, want %v", route.TierPruned, want)
+	}
+	if roots := TierPrunedRoots(route); !slices.Equal(roots, []string{"fields"}) {
+		t.Errorf("TierPrunedRoots() = %v, want the list", roots)
+	}
+	for _, tc := range []struct {
+		name   string
+		params map[string]any
+		want   []string
+	}{
+		{"no list", map[string]any{"other": []any{"weight"}}, nil},
+		{"another value", map[string]any{"fields": []any{"title"}}, nil},
+		{"both beside another", map[string]any{"fields": []any{"title", "weight", "health"}}, []string{"fields[1]=weight", "fields[2]=health"}},
+		{"in any case of the param", map[string]any{"Fields": []any{"weight"}}, []string{"fields[0]=weight"}},
+		{"alone", map[string]any{"fields": "weight"}, []string{"fields[0]=weight"}},
+		{"alone beside a param that does not decode", map[string]any{"fields": "weight", "limit": "many"}, []string{"fields[0]=weight"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := TierPrunedParams(route, tc.params); !slices.Equal(got, tc.want) {
+				t.Errorf("TierPrunedParams(%v) = %v, want %v", tc.params, got, tc.want)
 			}
 		})
 	}
