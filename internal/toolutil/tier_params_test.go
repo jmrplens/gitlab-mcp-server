@@ -5,6 +5,7 @@ package toolutil
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
@@ -316,17 +317,52 @@ func prunedValuesRoute(count int) ActionRoute {
 // instance lacks.
 func TestTierPrunedParams_ManyValuesAndManyEntries_MeetEachEntryOnce(t *testing.T) {
 	const values, entries = 2_000, 200_000
-	params := map[string]any{"include": slices.Repeat([]any{"SERVED"}, entries)}
-	read := func(route ActionRoute) func() {
-		return func() {
-			if got := TierPrunedParams(route, params); got != nil {
+	for _, tc := range []struct {
+		name  string
+		entry any
+	}{{"texts", "SERVED"}, {"numbers", float64(30)}} {
+		t.Run(tc.name, func(t *testing.T) {
+			params := map[string]any{"include": slices.Repeat([]any{tc.entry}, entries)}
+			read := func(route ActionRoute) func() {
+				return func() {
+					if got := TierPrunedParams(route, params); got != nil {
+						t.Errorf("TierPrunedParams() = %v, want none", got)
+					}
+				}
+			}
+			one, all := fastestOf(5, read(prunedValuesRoute(1))), fastestOf(5, read(prunedValuesRoute(values)))
+			if all > 20*one {
+				t.Errorf("%d values took %s and one value %s, want the time of one pass over the entries", values, all, one)
+			}
+		})
+	}
+}
+
+// TestTierPrunedParams_TwoSpellingsOfOneValue_AreBothNamed verifies that two
+// values of a param that differ in case alone are both named by a call that
+// gives either, as each is a path of its own.
+func TestTierPrunedParams_TwoSpellingsOfOneValue_AreBothNamed(t *testing.T) {
+	route := ActionRoute{TierPruned: map[string]string{"sort=weight": "premium", "sort=WEIGHT": "ultimate"}}
+	if got, want := TierPrunedParams(route, map[string]any{"sort": "Weight"}), []string{"sort=WEIGHT", "sort=weight"}; !slices.Equal(got, want) {
+		t.Errorf("TierPrunedParams() = %v, want %v", got, want)
+	}
+}
+
+// TestTierPrunedParams_APlainValuePathGivenAnotherShape_NamesNothing verifies
+// that a path about the one value of a param that takes no list is judged on
+// what the param holds, so a list or an object given for it, which the handler
+// refuses, is not read as the value it holds.
+func TestTierPrunedParams_APlainValuePathGivenAnotherShape_NamesNothing(t *testing.T) {
+	route := ActionRoute{TierPruned: map[string]string{"sort=WEIGHT": "premium", "sort.by": "premium"}}
+	for name, value := range map[string]any{
+		"a list":    []any{"WEIGHT"},
+		"an object": map[string]any{"WEIGHT": "WEIGHT"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := TierPrunedParams(route, map[string]any{"sort": value}); got != nil {
 				t.Errorf("TierPrunedParams() = %v, want none", got)
 			}
-		}
-	}
-	one, all := fastestOf(5, read(prunedValuesRoute(1))), fastestOf(5, read(prunedValuesRoute(values)))
-	if all > 20*one {
-		t.Errorf("%d values took %s and one value %s, want the time of one pass over the entries", values, all, one)
+		})
 	}
 }
 
@@ -750,6 +786,111 @@ func TestDropEmptyTierPruned_AMemberOfAFreeFormObject_IsLeftInTheCall(t *testing
 			params := map[string]any{"settings": map[string]any{"maintenance_mode": value}}
 			if DropEmptyTierPruned(route, params) || !reflect.DeepEqual(params, map[string]any{"settings": map[string]any{"maintenance_mode": value}}) {
 				t.Errorf("DropEmptyTierPruned() left %v, want the call as it was sent", params)
+			}
+		})
+	}
+}
+
+// valueNeedsInput is an input with closed lists whose values not every instance
+// has: a text, a number, a list of either kind of the values and members of an
+// object and of a list's entries.
+type valueNeedsInput struct {
+	Sort  string `json:"sort,omitempty"`
+	Level int    `json:"level,omitempty"`
+	Types []int  `json:"types,omitempty"`
+	Link  struct {
+		Kind string `json:"kind,omitempty"`
+	} `json:"link"`
+	Rules []struct {
+		Level int `json:"level,omitempty"`
+	} `json:"rules,omitempty"`
+}
+
+// TestTierPrunedParams_AValueOfAParam_IsRefusedAndItsNeighborIsNot verifies that
+// one value of a param an instance does not have is found wherever the call
+// gives it, at the root, in a list, below an object and in a list's entries, in
+// any case and as a number however JSON decoded it, that the param with another
+// value or with none is let through, and that the empty one stays in the call.
+func TestTierPrunedParams_AValueOfAParam_IsRefusedAndItsNeighborIsNot(t *testing.T) {
+	route := RouteAction(nil, func(_ context.Context, _ *gitlabclient.Client, _ valueNeedsInput) (testOutput, error) {
+		return testOutput{}, nil
+	}).WithMemberNeeds(ValueNeeds("sort", map[string]string{"WEIGHT.ASC": "premium", "HEALTH": "ultimate"})).
+		WithMemberNeeds(ValueNeeds("types[]", map[string]string{"7": "premium"})).
+		WithMemberNeeds(map[string]string{"level=5": "premium", "link.kind=BLOCKS": "premium", "rules[].level=60": NeedsEnterpriseBuild})
+	route.TierPruned = TierPrunedInput(route, edition.Free, edition.BuildCommunity)
+	if len(route.TierPruned) != 6 {
+		t.Fatalf("TierPruned = %v, want the six values", route.TierPruned)
+	}
+	if roots := TierPrunedRoots(route); !slices.Equal(roots, []string{"level", "link", "rules", "sort", "types"}) {
+		t.Errorf("TierPrunedRoots() = %v, want the params the values are of", roots)
+	}
+	for _, tc := range []struct {
+		name   string
+		params map[string]any
+		want   []string
+	}{
+		{"another value of each", map[string]any{
+			"sort": "TITLE", "level": 50, "types": []any{17}, "link": map[string]any{"kind": "RELATED"}, "rules": []any{map[string]any{"level": 6}},
+		}, nil},
+		{"nothing in each", map[string]any{"sort": "", "level": nil, "types": []any{}, "link": map[string]any{"kind": ""}, "rules": nil}, nil},
+		{"a text with a period, in another case", map[string]any{"Sort": "weight.asc"}, []string{"sort=WEIGHT.ASC"}},
+		{"a number JSON decoded", map[string]any{"level": float64(5)}, []string{"level=5"}},
+		{"a number in a list, and alone for one", map[string]any{"types": []any{1, 7}}, []string{"types[1]=7"}},
+		{"below an object", map[string]any{"link": map[string]any{"KIND": "blocks"}}, []string{"link.kind=BLOCKS"}},
+		{"in the entries of a list", map[string]any{"rules": []any{map[string]any{"level": 30}, map[string]any{"level": 60}}}, []string{"rules[1].level=60"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := TierPrunedParams(route, tc.params); !slices.Equal(got, tc.want) {
+				t.Errorf("TierPrunedParams(%v) = %v, want %v", tc.params, got, tc.want)
+			}
+			if DropEmptyTierPruned(route, tc.params) {
+				t.Errorf("DropEmptyTierPruned() took something out of the call, now %v", tc.params)
+			}
+		})
+	}
+}
+
+// TestTierPrunedParamsRefusal_AValue_IsNamedAndAnotherOneAskedFor verifies that
+// the refusal names the value with the param and what it needs, and that it ends
+// asking for another value, since an action may require the param: the call
+// without it is advised only where a whole param, or one entry of a list, is
+// what the instance lacks.
+func TestTierPrunedParamsRefusal_AValue_IsNamedAndAnotherOneAskedFor(t *testing.T) {
+	const another, without = "Send a value the action's schema lists to run the action at this tier.", "Send the call without "
+	route := ActionRoute{TierPruned: map[string]string{
+		"sort=WEIGHT_ASC": "premium", "level=5": "premium", "types[]=EPIC": "premium", "weight": "premium",
+	}}
+	for _, tc := range []struct {
+		name   string
+		pruned []string
+		opens  string
+		ends   string
+	}{
+		{"one value", []string{"sort=WEIGHT_ASC"}, `demo/list: param "sort=WEIGHT_ASC" needs GitLab Premium or Ultimate, and `, another},
+		{"two values", []string{"level=5", "sort=WEIGHT_ASC"}, `demo/list: param "level=5" needs GitLab Premium or Ultimate and `, another},
+		{"an entry of a list", []string{"types[0]=EPIC"}, `demo/list: param "types[0]=EPIC" needs GitLab Premium or Ultimate, and `, without + "it to run the action at this tier."},
+		{"a value beside a whole param", []string{"sort=WEIGHT_ASC", "weight"}, `demo/list: param "sort=WEIGHT_ASC" needs `, without + "them to run the action at this tier."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text := TierPrunedParamsRefusal("demo/list", route, tc.pruned, edition.Served{Build: edition.BuildEnterprise}, true).Content[0].(*mcp.TextContent).Text
+			if !strings.HasPrefix(text, tc.opens) || !strings.HasSuffix(text, tc.ends) {
+				t.Errorf("TierPrunedParamsRefusal() = %q, want it to open with %q and end with %q", text, tc.opens, tc.ends)
+			}
+		})
+	}
+}
+
+// TestSpelledValue_ANumberIsWrittenInDigits verifies that a value of a closed
+// list is spelled one way whatever decoded it, since the paths that name one are
+// compared with the enum Go built and with the one JSON decoded.
+func TestSpelledValue_ANumberIsWrittenInDigits(t *testing.T) {
+	for _, tc := range []struct {
+		value any
+		want  string
+	}{{"BLOCKS", "BLOCKS"}, {5, "5"}, {float64(5), "5"}, {float64(10000000), "10000000"}, {1.5, "1.5"}, {json.Number("60"), "60"}, {nil, "<nil>"}} {
+		t.Run(tc.want, func(t *testing.T) {
+			if got := SpelledValue(tc.value); got != tc.want {
+				t.Errorf("SpelledValue(%#v) = %q, want %q", tc.value, got, tc.want)
 			}
 		})
 	}

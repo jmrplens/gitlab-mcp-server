@@ -76,6 +76,36 @@ func TestTierParams_APremiumMemberOfAnObjectIsAnsweredWithItsTier(t *testing.T) 
 	}
 }
 
+// TestTierParams_APremiumValueOfAParamIsAnsweredWithItsTier links two issues
+// with the type a license pays for on a pinned Free instance on each surface.
+// Every surface listed the type there and sent it.
+func TestTierParams_APremiumValueOfAParamIsAnsweredWithItsTier(t *testing.T) {
+	const link = `"project_id":"42","issue_iid":1,"target_project_id":"42","target_issue_iid":"2","link_type":"blocks"`
+	cases := []struct {
+		surface string
+		call    string
+		opens   string
+	}{
+		{surface: "individual", call: `{"name":"gitlab_issue_link_create","arguments":{` + link + `}}`, opens: "gitlab_issue_link_create: "},
+		{surface: "meta", call: `{"name":"gitlab_issue","arguments":{"action":"link_create","params":{` + link + `}}}`, opens: "gitlab_issue/link_create: "},
+		{surface: "dynamic", call: `{"name":"gitlab_execute_action","arguments":{"action":"issue.link_create","params":{` + link + `}}}`, opens: "gitlab_execute_action/issue.link_create: "},
+	}
+	for _, tc := range cases {
+		t.Run(tc.surface, func(t *testing.T) {
+			env := baseEnv(startFakeGitLab(t).URL)
+			env["GITLAB_MCP_TOOL_SURFACE"] = tc.surface
+			env["GITLAB_MCP_TIER"] = "free"
+			s := startSession(t, env)
+
+			text := resultText(t, s.call(t, request(1, "tools/call", tc.call)))
+			want := tc.opens + `param "link_type=blocks" needs GitLab Premium or Ultimate, and this deployment is configured for GitLab Free, so the action's schema at this tier leaves it out and nothing was sent.`
+			if !strings.HasPrefix(text, want) {
+				t.Errorf("the answer %q does not begin %q", text, want)
+			}
+		})
+	}
+}
+
 // protectBranchSurfaces is how each surface spells a call of branch.protect
 // around its params.
 var protectBranchSurfaces = []struct {

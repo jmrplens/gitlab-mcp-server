@@ -45,7 +45,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_access_request_approve_project — approve a pending project access request.
 		accessRequestUpdateSpec("approve_project", toolutil.RouteAction(client, ApproveProject), "gitlab_access_request_approve_project"),
 		// gitlab_access_request_approve_group — approve a pending group access request.
-		accessRequestUpdateSpec("approve_group", toolutil.RouteAction(client, ApproveGroup), "gitlab_access_request_approve_group"),
+		accessRequestUpdateSpec("approve_group", toolutil.RouteAction(client, ApproveGroup).WithMemberNeeds(toolutil.GroupAccessLevels.LevelNeeds(paramAccessLevel)), "gitlab_access_request_approve_group"),
 		// gitlab_access_request_deny_project — deny a pending project access request.
 		accessRequestDeleteSpec("deny_project", toolutil.RouteAction(client, DenyProjectOutput), "gitlab_access_request_deny_project"),
 		// gitlab_access_request_deny_group — deny a pending group access request.

@@ -5,6 +5,7 @@ package toolutil
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -163,6 +164,34 @@ func (s AccessLevelSet) Choices() string {
 		choices = append(choices, choice)
 	}
 	return strings.Join(choices, ", ")
+}
+
+// WithoutChoices returns text without the choices it writes for the values drop
+// names, each spelled as [AccessLevelSet.Choices] spells one, "5=Minimal access
+// (only on a top-level group with a Premium or Ultimate license), ". A client is
+// served no enum of integers, so the text is where a level is offered, and one
+// an instance does not have leaves it with the enum. A choice nothing follows
+// stays, since no set ends with a level a license pays for.
+func WithoutChoices(text string, drop map[string]bool) string {
+	for value := range drop {
+		choice := regexp.MustCompile(`\b` + regexp.QuoteMeta(value) + `=[^,(]*(?:\([^)]*\))?, `)
+		text = choice.ReplaceAllString(text, "")
+	}
+	return text
+}
+
+// LevelNeeds returns what the levels of the set a license pays for need, by
+// their path in param, for [ActionRoute.WithMemberNeeds]: Minimal access where
+// only a top-level group grants it, which GitLab holds to the
+// minimal_access_role feature of a Premium license
+// (ee/app/models/ee/group_member.rb at v19.7.0-ee). It is empty for a set
+// without it.
+func (s AccessLevelSet) LevelNeeds(param string) map[string]string {
+	needs := map[string]string{}
+	if s.minimalOnTopLevelGroupOnly {
+		needs[ValuePath(param, strconv.Itoa(int(gl.MinimalAccessPermissions)))] = "premium"
+	}
+	return needs
 }
 
 // enum returns the set as the values of a JSON Schema enum.

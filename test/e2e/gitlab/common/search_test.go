@@ -18,6 +18,7 @@ import (
 	"crypto/sha1" //nolint:gosec // G505: git names a blob by its SHA-1, and the path match assertion computes that name.
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -25,6 +26,7 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/resources"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/search"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
@@ -37,9 +39,24 @@ const (
 	searchWait     = 120 * time.Second
 )
 
-// The search_type values the search tools publish, spelled as the schema
-// enumerates them and in that order.
+// The search_type values there are, spelled as the schema enumerates them and in
+// that order.
 var searchTypes = []string{"basic", "advanced", "zoekt"}
+
+// servedSearchTypes is what the schema a session is served enumerates of them:
+// Community Edition has the first alone, Enterprise Edition without a license
+// may have the second by GitLab's registration features, and a license pays for
+// the last.
+func servedSearchTypes(e *harness.Env, s *harness.Session) []string {
+	switch {
+	case s.Tier() != edition.Free:
+		return searchTypes
+	case e.Runtime().Build == edition.BuildEnterprise:
+		return searchTypes[:2]
+	default:
+		return searchTypes[:1]
+	}
+}
 
 // searchTermLength is how much of a fixture's name the scopes whose backend
 // matches a substring are asked for.
@@ -475,11 +492,11 @@ func TestSearchType_Basic_IsAcceptedAndAnswers(t *testing.T) {
 
 // TestSearchType_InvalidValue_IsRefusedNamingTheChoices sends a
 // search_type no backend is called on every surface and reads a refusal
-// that names the parameter and the three values it takes. Who refuses
-// depends on the surface, and both answers are held to the same wording:
-// the individual tool's schema enumerates the values, so the SDK refuses
-// the argument before the handler runs, while the dispatchers validate
-// only the required parameters and the handler refuses the value itself.
+// that names the parameter and the values it takes. Who refuses depends on
+// the surface: the individual tool's schema enumerates the values the
+// instance has, so the SDK refuses the argument before the handler runs and
+// names those, while the dispatchers validate only the required parameters
+// and the handler refuses the value itself, naming all three.
 //
 // Replaces: TestSearchType_InvalidValueFails
 func TestSearchType_InvalidValue_IsRefusedNamingTheChoices(t *testing.T) {
@@ -490,20 +507,22 @@ func TestSearchType_InvalidValue_IsRefusedNamingTheChoices(t *testing.T) {
 		params := map[string]any{"query": "anything", "search_type": "semantic"}
 
 		var refusal string
+		named := searchTypes
 		if surface == harness.SurfaceIndividual {
-			refusal = harness.Refused(s, actionSearchCode, params, harness.FailureInvalidParams)
+			refusal, named = harness.Refused(s, actionSearchCode, params, harness.FailureInvalidParams), servedSearchTypes(e, s)
 		} else {
 			refusal = harness.ExpectToolError(s, actionSearchCode, params, "search_type")
 		}
-		assertMentions(e, "the refusal of search_type=semantic", refusal, append([]string{"search_type"}, searchTypes...)...)
+		assertMentions(e, "the refusal of search_type=semantic", refusal, append([]string{"search_type"}, named...)...)
 	})
 }
 
 // TestSearchType_PublishedSchema_EnumeratesTheValues reads the code
 // scope's entry of the tools manifest on every surface and checks the
-// input schema it publishes constrains search_type to the three values, in
-// order: the schema is what a client validates against before calling, and
-// a value dropped from it would only be refused on the wire.
+// input schema it publishes constrains search_type to the values the
+// instance has, in order: the schema is what a client validates against
+// before calling, a value dropped from it would only be refused on the wire,
+// and one the instance has no license for is not offered.
 //
 // Replaces: TestSearchType_SchemasExposeEnum
 func TestSearchType_PublishedSchema_EnumeratesTheValues(t *testing.T) {
@@ -523,8 +542,8 @@ func TestSearchType_PublishedSchema_EnumeratesTheValues(t *testing.T) {
 			e.T.Fatalf("the schema of %s publishes no search_type: %v", detail.ID, properties)
 		}
 		got := enumValues(property["enum"])
-		if strings.Join(got, ",") != strings.Join(searchTypes, ",") {
-			e.T.Errorf("the schema of %s enumerates search_type as %v, want %v", detail.ID, got, searchTypes)
+		if want := servedSearchTypes(e, s); !slices.Equal(got, want) {
+			e.T.Errorf("the schema of %s enumerates search_type as %v, want %v", detail.ID, got, want)
 		}
 	})
 }
@@ -569,9 +588,10 @@ func buildContextFixture(e *harness.Env) contextFixture {
 // num_context_lines and regex to basic search, the one backend a Docker
 // instance runs, on every surface. A licensed instance refuses either there,
 // regex=false included, and the refusal reaches the caller naming the backend
-// each needs. An unlicensed one has neither backend, so its session does not
-// offer either param and refuses it before any request, while the same search
-// without them still fences the line the file matched on. Advanced and
+// each needs. Without a license there is no exact search, so the session does
+// not offer regex and refuses it before any request, and Community Edition,
+// which has no advanced search either, the same for num_context_lines. The
+// same search without them still fences the line the file matched on. Advanced and
 // exact search, the backends that honor them, need Elasticsearch or Zoekt,
 // which no instance of this suite runs, so the snippets they cut are held by
 // the unit tests to the shapes GitLab's source builds.
@@ -584,12 +604,15 @@ func TestSearchCode_ContextLinesAndRegexOnBasicSearch_FollowTheTier(t *testing.T
 		withContext := withParams(basic, map[string]any{"num_context_lines": 5})
 		literal := withParams(basic, map[string]any{"regex": false})
 
+		contextRefusal := "num_context_lines needs advanced or exact code search"
+		if e.Runtime().Build == edition.BuildCommunity {
+			contextRefusal = `param "num_context_lines" needs GitLab Enterprise Edition`
+		}
+		harness.ExpectToolError(s, actionSearchCode, withContext, contextRefusal)
 		if e.Runtime().Tier.IsEnterprise() {
-			harness.ExpectToolError(s, actionSearchCode, withContext, "num_context_lines needs advanced or exact code search")
 			harness.ExpectToolError(s, actionSearchCode, literal, "regex needs exact code search")
 			return
 		}
-		harness.ExpectToolError(s, actionSearchCode, withContext, `param "num_context_lines" needs GitLab Premium or Ultimate`)
 		harness.ExpectToolError(s, actionSearchCode, literal, `param "regex" needs GitLab Premium or Ultimate`)
 		assertContentMatchShown(e, s, basic, f)
 	})

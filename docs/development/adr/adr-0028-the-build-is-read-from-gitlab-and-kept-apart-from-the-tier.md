@@ -55,7 +55,7 @@ GitLab says that build is running.**
   gives an unmounted route, since a proxy answers `404` as well.
 - **What declares it**: `ActionSpec.EnterpriseBuildOnly` on an action, the struct tag
   `build:"ee"` on an input, and `ActionRoute.MemberNeeds` on the members of an object the caller
-  fills, which the instance settings are. A paid tier implies the build, so nothing carries both.
+  fills, which the instance settings are, and on a single value of an input. A paid tier implies the build, so nothing carries both.
 - **Community Edition is Free.** A Premium or Ultimate pinned there is served as Free, with a WARN
   that names the pin. The pin says which license to assume, and that build takes none.
 - **`ce` stays a spelling of `free`** and says nothing about the build. An instance named so that

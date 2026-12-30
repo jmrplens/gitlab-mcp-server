@@ -65,9 +65,19 @@ const (
 // databaseNames are the databases GitLab's code knows, which is what its
 // database parameters take: Gitlab::Database.all_database_names reads
 // db/database_connections and its ee sibling at GitLab 19.7.0-ee rather than
-// the instance's configuration, so every instance takes the same list whether
-// or not it keeps a database apart.
+// the instance's configuration, so every instance of an edition takes the same
+// list whether or not it keeps a database apart.
 var databaseNames = []string{"main", "ci", "sec", "pm", "mr_diff", "geo", "embedding"}
+
+// onDatabase returns the route of an action that names one of [databaseNames]
+// in param with what the two of the ee sibling need: Community Edition has no
+// file for either, and the tracking database is Geo's, a Premium feature
+// (ee/db/database_connections at v19.7.0-ee).
+func onDatabase(param string, route toolutil.ActionRoute) toolutil.ActionRoute {
+	return route.WithMemberNeeds(toolutil.ValueNeeds(param, map[string]string{
+		"geo": editionPremium, "embedding": toolutil.NeedsEnterpriseBuild,
+	}))
+}
 
 // databaseSpecs returns the admin actions of database and background
 // maintenance issue 1948 reached: the pending migrations, the batched
@@ -75,16 +85,16 @@ var databaseNames = []string{"main", "ci", "sec", "pm", "mr_diff", "geo", "embed
 // queue delete and concurrency limits, and Geo data management.
 func databaseSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
-		adminReadSpec("db_migration_pending_list", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.ListPending), toolPendingMigrations),
-		adminReadSpec("batched_background_migration_list", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.ListBatchedMigrations), toolBBMList),
-		adminReadSpec("batched_background_migration_get", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.GetBatchedMigration), toolBBMGet),
-		adminConfirmedUpdateSpec("batched_background_migration_pause", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.PauseBatchedMigration), toolBBMPause),
-		adminUpdateSpec("batched_background_migration_resume", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.ResumeBatchedMigration), toolBBMResume),
-		adminReadSpec("batched_background_operation_list", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.ListBatchedOperations), toolBBOList),
-		adminReadSpec("batched_background_operation_get", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.GetBatchedOperation), toolBBOGet),
-		adminConfirmedUpdateSpec("batched_background_operation_stop", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.StopBatchedOperation), toolBBOStop),
-		adminUpdateSpec("batched_background_operation_restart", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.RestartBatchedOperation), toolBBORestart),
-		withEnums(adminReadSpec("db_dictionary_table_list", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.ListDictionaryTables), toolDictionaryList),
+		adminReadSpec("db_migration_pending_list", ownerDBMigrations, onDatabase("database", toolutil.RouteAction(client, dbmigrations.ListPending)), toolPendingMigrations),
+		adminReadSpec("batched_background_migration_list", ownerDBMigrations, onDatabase("database", toolutil.RouteAction(client, dbmigrations.ListBatchedMigrations)), toolBBMList),
+		adminReadSpec("batched_background_migration_get", ownerDBMigrations, onDatabase("database", toolutil.RouteAction(client, dbmigrations.GetBatchedMigration)), toolBBMGet),
+		adminConfirmedUpdateSpec("batched_background_migration_pause", ownerDBMigrations, onDatabase("database", toolutil.RouteAction(client, dbmigrations.PauseBatchedMigration)), toolBBMPause),
+		adminUpdateSpec("batched_background_migration_resume", ownerDBMigrations, onDatabase("database", toolutil.RouteAction(client, dbmigrations.ResumeBatchedMigration)), toolBBMResume),
+		adminReadSpec("batched_background_operation_list", ownerDBMigrations, onDatabase("database", toolutil.RouteAction(client, dbmigrations.ListBatchedOperations)), toolBBOList),
+		adminReadSpec("batched_background_operation_get", ownerDBMigrations, onDatabase("database", toolutil.RouteAction(client, dbmigrations.GetBatchedOperation)), toolBBOGet),
+		adminConfirmedUpdateSpec("batched_background_operation_stop", ownerDBMigrations, onDatabase("database", toolutil.RouteAction(client, dbmigrations.StopBatchedOperation)), toolBBOStop),
+		adminUpdateSpec("batched_background_operation_restart", ownerDBMigrations, onDatabase("database", toolutil.RouteAction(client, dbmigrations.RestartBatchedOperation)), toolBBORestart),
+		withEnums(adminReadSpec("db_dictionary_table_list", ownerDBMigrations, onDatabase("database_name", toolutil.RouteAction(client, dbmigrations.ListDictionaryTables)), toolDictionaryList),
 			toolutil.SchemaEnumOverride("table_size", "small", "medium", "large", "over_limit")),
 		adminReadSpec("db_dictionary_table_get", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.GetDictionaryTable), toolDictionaryGet),
 		adminDeleteSpec("sidekiq_queue_delete", ownerSidekiq, toolutil.DestructiveAction(client, sidekiq.DeleteQueueJobs), toolSidekiqQueueDelete),

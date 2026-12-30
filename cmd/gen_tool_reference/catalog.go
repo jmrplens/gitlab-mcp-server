@@ -318,6 +318,6 @@ func (ra *refAction) finish(group *refGroup, surfaces surfaceNames, index map[st
 		return fmt.Errorf("%s: the individual surface registers no tool %q", ra.id, ra.individual)
 	}
 	ra.description = servedDescription(action, index)
-	ra.params, ra.oneOf, ra.exclusive = parameters(action.Route.InputSchema, ra.paramTiers, ra.paramEnterprise)
+	ra.params, ra.oneOf, ra.exclusive = parameters(action.Route.InputSchema, ra.paramTiers, ra.paramEnterprise, action.Route.MemberNeeds)
 	return nil
 }

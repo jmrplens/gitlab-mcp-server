@@ -352,7 +352,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 // GetInput is the input for getting an integration by slug.
 type GetInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	Slug      string               `json:"slug" jsonschema:"Integration slug. slack-slash-commands is taken before GitLab 19.0 alone,required"`
+	Slug      string               `json:"slug" jsonschema:"Integration slug. slack-slash-commands is taken before GitLab 19.0 alone. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or, on a self-managed Enterprise Edition without a license, Service Ping with the paid features it opens turned on,required"`
 }
 
 // GetOutput is the output for a single integration.
@@ -396,7 +396,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 // DeleteInput is the input for deleting/disabling an integration.
 type DeleteInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	Slug      string               `json:"slug" jsonschema:"Integration slug. The API cannot disable jira-cloud-app. slack-application is an earlier name of gitlab-slack-application. slack-slash-commands is taken before GitLab 19.0 alone,required"`
+	Slug      string               `json:"slug" jsonschema:"Integration slug. The API cannot disable jira-cloud-app. slack-application is an earlier name of gitlab-slack-application. slack-slash-commands is taken before GitLab 19.0 alone. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or, on a self-managed Enterprise Edition without a license, Service Ping with the paid features it opens turned on,required"`
 }
 
 // Delete removes/disables a specific integration from a project, reaching it

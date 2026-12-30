@@ -56,8 +56,8 @@
 // away by itself. Any other answer is a declaration in param_declarations.go,
 // keyed "action param", naming the tier its row names, a category and a
 // reason: a value-level gate whose description says which values need the
-// tier, a gated value the action does not offer, or a row GitLab's source
-// contradicts. A declaration answers the findings of its tier, which the
+// tier, a gated value the action does not offer or the tier filter withholds,
+// or a row GitLab's source contradicts. A declaration answers the findings of its tier, which the
 // report moves to param_findings_answered, and is stale when it answers
 // nothing. Half of that rule needs no page and is held by the unit suite: the
 // action has to offer the parameter below the row's tier, and the schema the
@@ -70,6 +70,12 @@
 // override page, and that answered no finding, is reported under
 // stale_param_declarations, since it rests on GitLab's pages, which a gate
 // would have to fetch.
+//
+// A page does not always say that one value of a list needs a license, so the
+// values are read as well (paid_values.go): one an input publishes at Free or
+// Premium that is named after a paid feature is reported under
+// paid_value_findings, and fails the unit suite, unless the table of kept
+// values says why it is offered.
 //
 // A license is not the only thing an action may need: GitLab mounts part of
 // its API from ee/, which every Enterprise Edition build has without a license

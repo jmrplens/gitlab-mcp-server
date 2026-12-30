@@ -71,6 +71,8 @@ type language struct {
 	// paramEnterpriseNote is paramTierNote for the parameters marked with the
 	// build that reads them.
 	paramEnterpriseNote string
+	// paramValueNote explains the same marks after a value of a parameter.
+	paramValueNote string
 
 	columnAction     string
 	columnTier       string
@@ -238,6 +240,7 @@ var english = language{
 	destructiveNote:     "A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).",
 	paramTierNote:       "A parameter followed by a tier in parentheses is served only from that tier on.",
 	paramEnterpriseNote: "A parameter followed by Enterprise Edition in parentheses is served by every Enterprise Edition instance and by GitLab.com, with or without a license, and not on Community Edition, where it has no effect.",
+	paramValueNote:      "A value followed by a tier in parentheses is offered only from that tier on, and one followed by Enterprise Edition on every instance but a Community Edition one.",
 
 	columnAction:     "Action",
 	columnTier:       "Tier",
@@ -326,6 +329,7 @@ var spanish = language{
 	destructiveNote:     "Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).",
 	paramTierNote:       "Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.",
 	paramEnterpriseNote: "Un parámetro seguido de Enterprise Edition entre paréntesis se sirve en toda instancia Enterprise Edition y en GitLab.com, con licencia o sin ella, y no en Community Edition, donde no tiene efecto.",
+	paramValueNote:      "Un valor seguido de un nivel entre paréntesis solo se ofrece a partir de ese nivel, y uno seguido de Enterprise Edition, en toda instancia que no sea Community Edition.",
 
 	columnAction:     "Acción",
 	columnTier:       "Nivel",

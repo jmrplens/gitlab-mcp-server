@@ -5,12 +5,14 @@ package integrations
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 const (
@@ -62,6 +64,32 @@ var (
 	projectIntegrationDeleteSlugs = append(deletableSlugs(projectIntegrationSlugs), slugSlackApplication)
 	groupIntegrationDeleteSlugs   = deletableSlugs(groupIntegrationSlugs)
 )
+
+// editionSlugs are the integrations only Enterprise Edition has, each with
+// what an instance needs for it. Only workday always needs a license. No
+// license gates git-guardian, whose page says Premium, and github asks for a
+// feature an administrator also gets without one, by turning on GitLab's
+// registration features (github_integration in
+// PREMIUM_FEATURES_WITH_USAGE_PING), which nothing the server reads tells
+// apart. Workday and the Google Cloud ones are also kept to GitLab.com, by
+// Gitlab::Saas, which the description of the slug says, since a need names a
+// tier or a build alone (ee/app/models/ee/project.rb,
+// ee/app/models/concerns/ee/integrations/base/integration.rb and
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
+var editionSlugs = map[string]string{
+	"workday":      "ultimate",
+	"git-guardian": toolutil.NeedsEnterpriseBuild, "github": toolutil.NeedsEnterpriseBuild,
+	"google-cloud-platform-artifact-registry":            toolutil.NeedsEnterpriseBuild,
+	"google-cloud-platform-workload-identity-federation": toolutil.NeedsEnterpriseBuild,
+}
+
+// slugNeeds says it by the path of each value of the slug input that slugs, the
+// ones an action takes, holds ([toolutil.ActionRoute.WithMemberNeeds]).
+func slugNeeds(slugs []string) map[string]string {
+	needs := maps.Clone(editionSlugs)
+	maps.DeleteFunc(needs, func(slug, _ string) bool { return !slices.Contains(slugs, slug) })
+	return toolutil.ValueNeeds("slug", needs)
+}
 
 // deletableSlugs returns slugs without the one integration the API cannot
 // disable.

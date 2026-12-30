@@ -3,8 +3,8 @@
 
 //go:build e2e
 
-// workitems_tier_test.go covers the values of a list the tier takes out of a
-// served action's schema: the work item fields and features a license pays for,
+// workitems_tier_test.go covers the values the tier takes out of a served
+// action's schema: the work item fields, features and orders a license pays for,
 // which Community Edition refuses the whole read over and an Enterprise Edition
 // image without a license answers empty.
 
@@ -55,6 +55,18 @@ func TestWorkItemReads_PaidNamesOnTheFreeTier_AreRefusedAndTheRestAnswered(t *te
 			return item.IID == issue.IID && item.Title == issue.Title
 		}) {
 			e.T.Errorf("the listing without the paid field answered %+v, want issue %d with its title", listed.WorkItems, issue.IID)
+		}
+
+		// The order a license pays for is one value of a param rather than a
+		// name in a list, and the same call with another order is answered.
+		sorted := func(order string) map[string]any {
+			call := list("iid", "title")
+			call["sort"] = order
+			return call
+		}
+		harness.ExpectToolError(s, actionWorkItemList, sorted("WEIGHT_ASC"), needsPremium)
+		if ordered := harness.Do[workitems.ListOutput](s, actionWorkItemList, sorted("TITLE_ASC")); len(ordered.WorkItems) != 1 {
+			e.T.Errorf("the listing by title answered %+v, want issue %d alone", ordered.WorkItems, issue.IID)
 		}
 
 		harness.ExpectToolError(s, actionWorkItemGet, get("development", "custom_fields"), needsPremium)

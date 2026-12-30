@@ -88,9 +88,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupMemberReadSpec(specMemberGet, toolutil.RouteAction(client, GetMember), "gitlab_group_member_get"),
 		groupMemberReadSpec(specMemberGetInherited, toolutil.RouteAction(client, GetInheritedMember), "gitlab_group_member_get_inherited"),
 		groupMemberAddSpec(client),
-		groupMemberUpdateSpec(specMemberEdit, toolutil.RouteAction(client, EditMember), "gitlab_group_member_edit"),
+		groupMemberUpdateSpec(specMemberEdit, levelRoute(toolutil.RouteAction(client, EditMember), "gitlab_group_member_edit"), "gitlab_group_member_edit"),
 		groupMemberDeleteSpec(specMemberRemove, toolutil.DestructiveAction(client, removeMemberOutput), "gitlab_group_member_remove"),
-		groupMemberCreateSpec(specMemberShare, toolutil.RouteAction(client, ShareGroup), "gitlab_group_share"),
+		groupMemberCreateSpec(specMemberShare, levelRoute(toolutil.RouteAction(client, ShareGroup), "gitlab_group_share"), "gitlab_group_share"),
 		groupMemberDeleteSpec(specMemberUnshare, toolutil.DestructiveAction(client, unshareGroupOutput), "gitlab_group_unshare"),
 		billableMembersListSpec(client),
 		billableMemberReadSpec(specBillableMemberships, toolutil.RouteAction(client, ListBillableMemberMemberships), toolBillableMemberMemberships),
@@ -239,7 +239,7 @@ func groupMemberAddSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := groupMemberOptions("gitlab_group_member_add")
 	decorateGroupMemberMeta(&options, "gitlab_group_member_add")
 	options.InputSchemaOverrides = append(options.InputSchemaOverrides, toolutil.SchemaAnyOfRequired("user_id", "username"))
-	return members.WithWriteAnswerSchema(toolutil.NewCreateActionSpec(specMemberAdd, toolutil.RouteAction(client, AddMember), options))
+	return members.WithWriteAnswerSchema(toolutil.NewCreateActionSpec(specMemberAdd, levelRoute(toolutil.RouteAction(client, AddMember), "gitlab_group_member_add"), options))
 }
 
 // groupMemberUpdateSpec builds the edit of a member, whose route answers with
@@ -285,6 +285,13 @@ func groupAccessLevelOverrides(individualTool string) []toolutil.InputSchemaOver
 		return nil
 	}
 	return []toolutil.InputSchemaOverride{toolutil.GroupAccessLevels.SchemaOverride(param)}
+}
+
+// levelRoute returns the route of an action that grants a level of group
+// membership with what the levels a license pays for need
+// ([toolutil.AccessLevelSet.LevelNeeds]).
+func levelRoute(route toolutil.ActionRoute, individualTool string) toolutil.ActionRoute {
+	return route.WithMemberNeeds(toolutil.GroupAccessLevels.LevelNeeds(groupAccessLevelParams[individualTool]))
 }
 
 // decorateGroupMemberMeta fills non-generic Usage, natural-language Aliases,

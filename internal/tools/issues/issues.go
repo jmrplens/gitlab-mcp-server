@@ -31,7 +31,7 @@ type CreateInput struct {
 	Title       string               `json:"title" jsonschema:"Issue title,required"`
 	IID         int64                `json:"iid,omitempty" jsonschema:"Explicit issue IID to assign (requires admin permissions. Normally GitLab assigns the next IID automatically)"`
 	Description string               `json:"description,omitempty" jsonschema:"Issue description (Markdown supported)"`
-	IssueType   string               `json:"issue_type,omitempty" jsonschema:"Issue type: issue, incident, test_case, task, requirement or ticket"`
+	IssueType   string               `json:"issue_type,omitempty" jsonschema:"Issue type: issue, incident, task or ticket, or another one the schema lists"`
 
 	// Assignment and tracking
 	AssigneeID  int64    `json:"assignee_id,omitempty" jsonschema:"Single user ID to assign (use assignee_ids for multiple)"`
@@ -205,7 +205,7 @@ type ListInput struct {
 	NotAuthorUsername   string               `json:"not_author_username,omitempty"  jsonschema:"Exclude issues authored by this username"`
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (e.g. thumbsup, or None/Any)"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
-	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, test_case, task, requirement or ticket"`
+	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, task or ticket, or another one the schema lists"`
 	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
@@ -213,7 +213,7 @@ type ListInput struct {
 	CreatedBefore       string               `json:"created_before,omitempty"       jsonschema:"Return issues created before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)"`
 	UpdatedAfter        string               `json:"updated_after,omitempty"        jsonschema:"Return issues updated after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)"`
 	UpdatedBefore       string               `json:"updated_before,omitempty"       jsonschema:"Return issues updated before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)"`
-	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title, updated_at, or weight, which only GitLab Enterprise Edition accepts"`
+	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists"`
 	Sort                string               `json:"sort,omitempty"                 jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
@@ -245,7 +245,7 @@ type UpdateInput struct {
 	StartDate    *string              `json:"start_date,omitempty"    jsonschema:"New start date in YYYY-MM-DD format. Pass an empty string to remove the start date. Omit the field to leave it untouched. GitLab reads it from 19.1"`
 	Severity     string               `json:"severity,omitempty"      jsonschema:"New severity of an incident (unknown, low, medium, high, critical). GitLab applies it to incidents only"`
 	Confidential *bool                `json:"confidential,omitempty"  jsonschema:"Update confidential flag"`
-	IssueType    string               `json:"issue_type,omitempty"    jsonschema:"Issue type: issue, incident, test_case, task, requirement or ticket"`
+	IssueType    string               `json:"issue_type,omitempty"    jsonschema:"Issue type: issue, incident, task or ticket, or another one the schema lists"`
 	// Weight tells null from absence, which a pointer cannot: null removes
 	// the weight, 0 is a weight of its own, and a key left out leaves the
 	// weight as it is (issue 1390).
@@ -288,11 +288,11 @@ type ListGroupInput struct {
 	NotAuthorUsername   string               `json:"not_author_username,omitempty"  jsonschema:"Exclude issues authored by this username"`
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
-	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, test_case, task, requirement or ticket"`
+	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, task or ticket, or another one the schema lists"`
 	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
-	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title, updated_at, or weight, which only GitLab Enterprise Edition accepts"`
+	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists"`
 	Sort                string               `json:"sort,omitempty"                 jsonschema:"Sort direction (asc, desc)"`
 	CreatedAfter        string               `json:"created_after,omitempty"        jsonschema:"Return issues created after date (ISO 8601)"`
 	CreatedBefore       string               `json:"created_before,omitempty"       jsonschema:"Return issues created before date (ISO 8601)"`
@@ -995,11 +995,11 @@ type ListAllInput struct {
 	NotAuthorUsername   string               `json:"not_author_username,omitempty"  jsonschema:"Exclude issues authored by this username"`
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
-	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, test_case, task, requirement or ticket"`
+	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, task or ticket, or another one the schema lists"`
 	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
-	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title, updated_at, or weight, which only GitLab Enterprise Edition accepts"`
+	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists"`
 	Sort                string               `json:"sort,omitempty"                 jsonschema:"Sort direction (asc, desc)"`
 	CreatedAfter        string               `json:"created_after,omitempty"        jsonschema:"Return issues created after date (ISO 8601)"`
 	CreatedBefore       string               `json:"created_before,omitempty"       jsonschema:"Return issues created before date (ISO 8601)"`

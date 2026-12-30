@@ -47,7 +47,7 @@ type CreateInput struct {
 	IssueIID        int                  `json:"issue_iid" jsonschema:"Source issue IID,required"`
 	TargetProjectID string               `json:"target_project_id" jsonschema:"Target project ID or path,required"`
 	TargetIssueIID  string               `json:"target_issue_iid" jsonschema:"Target issue IID,required"`
-	LinkType        string               `json:"link_type" jsonschema:"Link type. Defaults to relates_to. The other two need Premium"`
+	LinkType        string               `json:"link_type" jsonschema:"How the source issue relates to the target. Defaults to relates_to"`
 }
 
 // DeleteInput holds parameters for deleting an issue link.
@@ -325,7 +325,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	link, _, err := client.GL().IssueLinks.CreateIssueLink(string(input.ProjectID), int64(input.IssueIID), opts, gitlab.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint(toolCreateIssueLink, err, http.StatusBadRequest,
-			"link_type must be one of {relates_to, blocks, is_blocked_by}; verify target_project_id and target_issue_iid; cannot link issue to itself or create duplicate links")
+			"link_type must be relates_to or, with a Premium or Ultimate license, blocks or is_blocked_by; verify target_project_id and target_issue_iid; cannot link issue to itself or create duplicate links")
 	}
 	return linkOutput(toolCreateIssueLink, link, captured)
 }

@@ -10,12 +10,27 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-const searchTypeSchemaDescription = "Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance."
+const searchTypeSchemaDescription = "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for."
+
+// searchTypeNeeds says what the backends other than basic need, which is the
+// only one Community Edition's supported_search_types holds. Exact code search
+// is a feature of a Premium license. Advanced search is one too, and an
+// administrator also gets it without a license by turning on GitLab's
+// registration features, which nothing the server reads tells apart, so it is
+// offered to every Enterprise Edition build (zoekt_code_search in
+// STARTER_FEATURES and elastic_search in STARTER_FEATURES_WITH_USAGE_PING, both
+// in ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
+func searchTypeNeeds() map[string]string {
+	return toolutil.ValueNeeds("search_type", map[string]string{
+		string(gl.AdvancedSearch): toolutil.NeedsEnterpriseBuild, string(gl.ZoektSearch): "premium",
+	})
+}
 
 func searchTypeEnumValues() []any {
 	values := make([]any, 0, len(allowedSearchTypes))
@@ -56,7 +71,7 @@ func searchSchemaPanic(operation string, err error) {
 }
 
 func searchRoute[T, R any](client *gitlabclient.Client, fn func(context.Context, *gitlabclient.Client, T) (R, error)) toolutil.ActionRoute {
-	route := toolutil.RouteAction(client, fn)
+	route := toolutil.RouteAction(client, fn).WithMemberNeeds(searchTypeNeeds())
 	route.InputSchema = searchInputSchemaMap[T]()
 	return route
 }

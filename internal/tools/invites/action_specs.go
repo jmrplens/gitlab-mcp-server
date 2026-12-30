@@ -30,7 +30,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		inviteReadSpec("invite_list_project", toolutil.RouteAction(client, ListPendingProjectInvitations), "gitlab_project_invite_list_pending"),
 		inviteReadSpec("invite_list_group", toolutil.RouteAction(client, ListPendingGroupInvitations), "gitlab_group_invite_list_pending"),
 		inviteCreateSpec("invite_project", toolutil.RouteAction(client, ProjectInvites), "gitlab_project_invite", toolutil.ProjectAccessLevels),
-		inviteCreateSpec("invite_group", toolutil.RouteAction(client, GroupInvites), "gitlab_group_invite", toolutil.GroupAccessLevels),
+		inviteCreateSpec("invite_group", toolutil.RouteAction(client, GroupInvites).WithMemberNeeds(toolutil.GroupAccessLevels.LevelNeeds("access_level")), "gitlab_group_invite", toolutil.GroupAccessLevels),
 		inviteUpdateSpec("invite_update_project", toolutil.RouteAction(client, UpdateProjectInvitation), "gitlab_project_invite_update"),
 		inviteUpdateSpec("invite_update_group", toolutil.RouteAction(client, UpdateGroupInvitation), "gitlab_group_invite_update"),
 		inviteDeleteSpec("invite_delete_project", toolutil.DestructiveVoidAction(client, DeleteProjectInvitation), "gitlab_project_invite_delete"),

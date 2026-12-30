@@ -36,9 +36,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_work_item_saved_view_list — page through a namespace's saved views.
 		listSpec(toolutil.RouteAction(client, List)),
 		// gitlab_work_item_saved_view_create — store a new named filter.
-		createSpec(toolutil.RouteAction(client, Create)),
+		createSpec(toolutil.RouteAction(client, Create).WithMemberNeeds(toolutil.WorkItemSortNeeds())),
 		// gitlab_work_item_saved_view_update — change an existing saved view.
-		updateSpec(toolutil.RouteAction(client, Update)),
+		updateSpec(toolutil.RouteAction(client, Update).WithMemberNeeds(toolutil.WorkItemSortNeeds())),
 		// gitlab_work_item_saved_view_delete — remove a saved view (destructive).
 		deleteSpec(toolutil.DestructiveAction(client, Delete)),
 		// gitlab_work_item_saved_view_subscribe — follow a saved view.

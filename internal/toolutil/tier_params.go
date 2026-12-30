@@ -110,7 +110,8 @@ func ServesNeed(needs string, tier edition.Tier, build edition.Build) bool {
 // through while it says nothing, as null, "" and an empty list do in an
 // object a client fills whole: the handler sends no more for it than for one
 // left out. A member [ActionRoute.MemberNeeds] names is refused whatever it
-// holds, since the handler sends the null of one, which clears it. A field of
+// holds, since the handler sends the null of one, which clears it, and a param
+// or a list it names one value of only where it holds that value. A field of
 // a list's entries is returned for the first [nestedParamsNamed] entries that
 // give it.
 //
@@ -132,15 +133,55 @@ func TierPrunedParams(route ActionRoute, params map[string]any) []string {
 	return slices.Compact(reading.given)
 }
 
-// listValueMark separates, in a path of [ActionRoute.TierPruned], a list of the
-// input from the one value of it the path is about.
-const listValueMark = listEntries + "="
+// valueMark separates, in a path of [ActionRoute.TierPruned], a param of the
+// input from the one value of it the path is about. No name of a param holds
+// one, so the first is where the value starts, whatever the value holds.
+const valueMark = "="
 
-// ListValuePath is the path of value among the ones the list param takes, for
-// an instance that has the param and not that value of it:
-// "returned_fields[]=weight" ([ActionRoute.MemberNeeds]).
+// ValuePath is the path of value among the ones param takes, for an instance
+// that has the param and not that value of it: "sort=WEIGHT_ASC", or
+// "linked_items.link_type=BLOCKS" below an object. A number is spelled in
+// digits, "access_level=5" ([ActionRoute.MemberNeeds]).
+func ValuePath(param, value string) string {
+	return param + valueMark + value
+}
+
+// ListValuePath is [ValuePath] for one value of the list param is:
+// "returned_fields[]=weight".
 func ListValuePath(param, value string) string {
-	return param + listValueMark + value
+	return ValuePath(param+listEntries, value)
+}
+
+// CutValuePath splits a path of [ActionRoute.TierPruned] into the param and the
+// value of it the path is about, and reports whether it is about one: a path
+// that names a param whole comes back as it is.
+func CutValuePath(path string) (param, value string, isValue bool) {
+	return strings.Cut(path, valueMark)
+}
+
+// ValueNeeds spells needs, what each value of param asks for, by the path of
+// each value ([ValuePath]), for [ActionRoute.WithMemberNeeds]. A list param is
+// given with its entries, "types[]".
+func ValueNeeds(param string, needs map[string]string) map[string]string {
+	byPath := make(map[string]string, len(needs))
+	for value, needed := range needs {
+		byPath[ValuePath(param, value)] = needed
+	}
+	return byPath
+}
+
+// SpelledValue spells a value of a closed list the way a [ValuePath] does: a
+// text as it is and a number in digits, whether a schema built in Go holds it
+// as an integer or JSON decoded it into a float64.
+func SpelledValue(value any) string {
+	switch held := value.(type) {
+	case string:
+		return held
+	case float64:
+		return strconv.FormatFloat(held, 'f', -1, 64)
+	default:
+		return fmt.Sprint(value)
+	}
 }
 
 // prunedParams are the paths of [ActionRoute.TierPruned] as a tree, one level
@@ -163,15 +204,16 @@ type prunedParam struct {
 	// below is what the paths name in the object, or in each entry of the
 	// list, that the param is.
 	below prunedParams
-	// values are the values of the list the paths name, by the value itself
-	// ([ListValuePath]).
-	values map[string]*prunedValue
+	// values are the values of the param, or of an entry of the list, the paths
+	// name ([ValuePath]), by the [foldedParamName] of each: one is found in any
+	// case, since a handler may write it in GitLab's before it sends it.
+	values map[string][]*prunedValue
 	// places counts the places of the param the reading has named, no more than
 	// [nestedParamsNamed] of them.
 	places int
 }
 
-// prunedValue is one value of a list in the paths of [ActionRoute.TierPruned]:
+// prunedValue is one value of a param in the paths of [ActionRoute.TierPruned]:
 // how a place of it ends, and how many of them the reading has named, as in
 // [prunedParam].
 type prunedValue struct {
@@ -184,16 +226,18 @@ type prunedValue struct {
 func newPrunedParams(route ActionRoute) prunedParams {
 	params := prunedParams{}
 	for path := range route.TierPruned {
-		if list, value, isValue := strings.Cut(path, listValueMark); isValue {
-			params.named(list + listEntries).values[value] = &prunedValue{suffix: "=" + value}
-			continue
-		}
-		fields := strings.Split(path, ".")
+		name, value, isValue := CutValuePath(path)
+		fields := strings.Split(name, ".")
 		object := params
 		for _, field := range fields[:len(fields)-1] {
 			object = object.named(field).below
 		}
 		param := object.named(fields[len(fields)-1])
+		if isValue {
+			folded := foldedParamName(value)
+			param.values[folded] = append(param.values[folded], &prunedValue{suffix: valueMark + value})
+			continue
+		}
 		_, param.whateverItHolds = route.MemberNeeds[path]
 		param.whole = true
 	}
@@ -210,7 +254,7 @@ func (params prunedParams) named(field string) *prunedParam {
 			return param
 		}
 	}
-	param := &prunedParam{name: name, isList: isList, below: prunedParams{}, values: map[string]*prunedValue{}}
+	param := &prunedParam{name: name, isList: isList, below: prunedParams{}, values: map[string][]*prunedValue{}}
 	params[folded] = append(params[folded], param)
 	return param
 }
@@ -244,12 +288,17 @@ func (r *prunedReading) object(params prunedParams, object map[string]any) {
 
 // param reads the value a call gives param. An object or a value sent for a
 // list is its one entry, and a value below the root that says nothing gives the
-// param only when a path names it whatever it holds.
+// param only when a path names it whatever it holds. A path about one value is
+// judged on each entry where it goes through them, and on the param itself
+// where it does not.
 func (r *prunedReading) param(param *prunedParam, value any) {
 	if param.whole && (len(r.at) == 0 || param.whateverItHolds || !saysNothing(value)) {
 		r.give(&param.places, prunedStep{param: param}, "")
 	}
-	if len(param.below)+len(param.values) == 0 {
+	if !param.isList {
+		r.value(prunedStep{param: param}, value)
+	}
+	if len(param.below) == 0 && !param.isList {
 		return
 	}
 	entries := []any{value}
@@ -258,14 +307,29 @@ func (r *prunedReading) param(param *prunedParam, value any) {
 	}
 	for index, entry := range entries {
 		step := prunedStep{param: param, entry: index}
-		text, _ := entry.(string)
-		if named := param.values[text]; named != nil {
-			r.give(&named.places, step, named.suffix)
+		if param.isList {
+			r.value(step, entry)
 		}
 		member, _ := entry.(map[string]any)
 		r.at = append(r.at, step)
 		r.object(param.below, member)
 		r.at = r.at[:len(r.at)-1]
+	}
+}
+
+// value reads the value the last step holds against the ones the paths name of
+// its param. Only a text or a number can be one of them, so nothing is spelled
+// for an object, a list or a null.
+func (r *prunedReading) value(last prunedStep, value any) {
+	if len(last.param.values) == 0 {
+		return
+	}
+	switch value.(type) {
+	case nil, map[string]any, []any:
+		return
+	}
+	for _, named := range last.param.values[foldedParamName(SpelledValue(value))] {
+		r.give(&named.places, last, named.suffix)
 	}
 }
 
@@ -369,7 +433,7 @@ func TierPrunedRoots(route ActionRoute) []string {
 // prunedRoot returns the name of the root param a path of
 // [ActionRoute.TierPruned] is or sits in.
 func prunedRoot(path string) string {
-	if end := strings.IndexAny(path, ".["); end >= 0 {
+	if end := strings.IndexAny(path, ".["+valueMark); end >= 0 {
 		return path[:end]
 	}
 	return path
@@ -392,8 +456,10 @@ func prunedRoot(path string) string {
 // instead ([SessionBuildClause], [BuildWayOut]), since no tier serves it and
 // no license is needed for it; a call sending both kinds is told both.
 //
-// It ends with the call sent without the params, or with what the route says
-// to do instead where that call would do something else than was asked
+// It ends with the call sent without the params, or with another value where
+// the call gives a param a value it cannot have here ([ValuePath]), which a
+// param the action requires cannot go without, or with what the route says to
+// do instead where that call would do something else than was asked
 // ([ActionRoute.InsteadOfPruned]).
 func TierPrunedParamsRefusal(callName string, route ActionRoute, pruned []string, served edition.Served, known bool) *mcp.CallToolResult {
 	if len(pruned) == 0 {
@@ -428,10 +494,23 @@ func TierPrunedParamsRefusal(callName string, route ActionRoute, pruned []string
 	}
 	instead := insteadOfPruned(route, pruned)
 	if len(instead) == 0 {
-		instead = []string{fmt.Sprintf("Send the call without %s to %s.", pronoun, run)}
+		instead = []string{fmt.Sprintf("%s to %s.", insteadOfNothing(pruned, pronoun), run)}
 	}
 	return ErrorResult(fmt.Sprintf("%s: %s, and %s, so %s %s out and nothing was sent. %s %s",
 		callName, strings.Join(needs, " and "), strings.Join(clauses, " and "), schema, pronoun, strings.Join(waysOut, " "), strings.Join(instead, " ")))
+}
+
+// insteadOfNothing is what a refusal says to send where the route says nothing
+// of it: the call without the params pruned names, which pronoun stands for, or
+// another value where each is one value of a param that takes one.
+func insteadOfNothing(pruned []string, pronoun string) string {
+	if slices.ContainsFunc(pruned, func(path string) bool {
+		param, _, isValue := CutValuePath(path)
+		return !isValue || strings.HasSuffix(param, "]")
+	}) {
+		return "Send the call without " + pronoun
+	}
+	return "Send a value the action's schema lists"
 }
 
 // insteadOfPruned returns what the route says to do without the pruned params

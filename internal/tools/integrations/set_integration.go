@@ -17,13 +17,14 @@ import (
 // commonIntegrationSlugs documents the integration slugs accepted by the
 // generic set/get/delete endpoints. The list is illustrative, not exhaustive:
 // GitLab adds new integrations over time and the PUT endpoint accepts any
-// currently-supported slug. See doc/api/integrations.md for the authoritative
-// per-integration parameter reference. The slugs are joined from a list
+// currently-supported slug. It names none of [editionSlugs], since every
+// session reads it whatever its edition. See doc/api/integrations.md for the
+// authoritative per-integration parameter reference. The slugs are joined from a list
 // rather than concatenated as a constant, which mutation testing reports as
 // arithmetic no test covers.
 var commonIntegrationSlugs = strings.Join([]string{
 	"slack", "jira", "discord", "mattermost", "microsoft-teams", "telegram",
-	"datadog", "jenkins", "harbor", "drone-ci", "github", "emails-on-push", "pipelines-email",
+	"datadog", "jenkins", "harbor", "drone-ci", "emails-on-push", "pipelines-email",
 	"external-wiki", "custom-issue-tracker", "matrix", "redmine", "youtrack",
 	"slack-slash-commands", "mattermost-slash-commands", "google-play", "apple-app-store",
 	"prometheus", "bamboo", "buildkite", "campfire", "confluence", "packagist", "pivotaltracker",
@@ -39,7 +40,7 @@ var commonIntegrationSlugs = strings.Join([]string{
 // listed for the chosen slug in doc/api/integrations.md.
 type SetIntegrationInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	Slug      string               `json:"slug" jsonschema:"Integration slug to configure (e.g. slack, harbor, jenkins, google-play). See doc/api/integrations.md for the full list and each integration's config fields,required"`
+	Slug      string               `json:"slug" jsonschema:"Integration slug to configure (e.g. slack, harbor, jenkins, google-play). See doc/api/integrations.md for the full list and each integration's config fields. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or, on a self-managed Enterprise Edition without a license, Service Ping with the paid features it opens turned on,required"`
 	Config    map[string]any       `json:"config,omitempty" jsonschema:"Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password. From GitLab 19.7 a chat integration also takes filter, the rules that narrow which events it posts about, telegram takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables. GitLab ignores all of it for an integration that already inherits its settings, unless it carries use_inherited_settings false" secret:"names"`
 }
 

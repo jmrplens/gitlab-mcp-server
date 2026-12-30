@@ -325,6 +325,15 @@ middleware before the SDK holds the arguments to a schema that does not have it,
 and in dynamic execute before the params are decoded, since an empty text is no
 value for a number.
 
+`ActionRoute.WithMemberNeeds` declares what no struct tag can say: a member of
+an object the caller fills, and one value of a param, by the path
+`toolutil.ValuePath` or `toolutil.ListValuePath` spells
+(`sort=WEIGHT_ASC`, `types[]=EPIC`). `pruneSpecFieldsByTier` takes the value out
+of the `enum`, and out of the description and the guidance where they state it,
+and the same four places refuse a call that sends it. The refusal then asks for
+a value the schema lists, since the param may be required. See
+[Tier Gating](tier-gating.md#the-build-of-the-instance).
+
 A required member left out of an object or of a list's entry is refused by its
 path too, before the confirmation and before the handler runs.
 `toolutil.MissingNestedParamsRefusal` answers for the meta dispatcher and for

@@ -257,6 +257,130 @@ func TestMetaToolDescriptions_GuidanceIDs_AreCalledAsTheHeaderSays(t *testing.T)
 	}
 }
 
+// TestMetaDescriptions_EachInstance_NameNoActionItLacks holds the description of
+// every meta tool, on each build and tier, to the actions the tool routes there:
+// a name of the group the instance does not have is a finding wherever it is
+// written, and so is a line the instance keeps that is not one of the whole
+// text's, cut. The widest catalog is served the whole text.
+func TestMetaDescriptions_EachInstance_NameNoActionItLacks(t *testing.T) {
+	whole := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate, Build: edition.BuildEnterprise})
+	for _, tc := range []struct {
+		name string
+		opts ActionCatalogOptions
+	}{
+		{name: "Community Edition", opts: ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity}},
+		{name: "Enterprise Edition without a license", opts: ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise}},
+		{name: "Premium", opts: ActionCatalogOptions{Tier: edition.Premium, Build: edition.BuildEnterprise}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lacking := 0
+			for _, group := range mustBuildActionCatalog(t, nil, tc.opts).Groups() {
+				widest, _ := whole.Group(group.ToolName)
+				lacking += checkNarrowedDescription(t, widest, group)
+			}
+			if lacking == 0 {
+				t.Error("the instance lacks no action of any of its groups, so nothing was judged")
+			}
+		})
+	}
+	for _, group := range whole.Groups() {
+		if want := catalogGroupDescription(group.ToolName); group.Description != want {
+			t.Errorf("%s at Ultimate is not served its whole description", group.ToolName)
+		}
+	}
+}
+
+// checkNarrowedDescription fails the test for each action of the widest group
+// that the narrower one lacks and still names, and for a single action it holds
+// whose line of params went, and returns how many it lacks.
+func checkNarrowedDescription(t *testing.T, widest, group actioncatalog.Group) int {
+	t.Helper()
+	lacking := 0
+	held := group.ActionMap()
+	for _, action := range widest.Actions {
+		if _, routes := held[action.Name]; !routes {
+			lacking++
+			if standsIn(group.Description, action.Name) {
+				t.Errorf("%s describes %s, which this instance does not have", group.ToolName, action.Name)
+			}
+			continue
+		}
+		line := "\n- " + action.Name + ":"
+		if strings.Contains(widest.Description, line) && !strings.Contains(group.Description, line) {
+			t.Errorf("%s lost the line of %s, which this instance has", group.ToolName, action.Name)
+		}
+	}
+	return lacking
+}
+
+// standsIn reports whether text writes name with nothing a name can hold on
+// either side of it. It reads the text on its own terms and not with the
+// patterns that cut it, which would pass over the same names twice.
+func standsIn(text, name string) bool {
+	partOfName := func(char byte) bool {
+		return char == '_' || '0' <= char && char <= '9' || 'a' <= char && char <= 'z' || 'A' <= char && char <= 'Z'
+	}
+	for start := 0; ; {
+		at := strings.Index(text[start:], name)
+		if at < 0 {
+			return false
+		}
+		at += start
+		end := at + len(name)
+		if (at == 0 || !partOfName(text[at-1])) && (end == len(text) || !partOfName(text[end])) {
+			return true
+		}
+		start = at + 1
+	}
+}
+
+// TestDescribedActions_Narrow_CutsWhatIsAboutTheActionsLacking verifies each
+// place a description names an action in: the line of its params, a list of
+// names in a line, in a sentence and in a parenthesis, a family written as a
+// pattern, a sentence about one action, and the line that opens a section, and
+// that a word that is also an ordinary one is read as a name in a list alone.
+func TestDescribedActions_Narrow_CutsWhatIsAboutTheActionsLacking(t *testing.T) {
+	known := map[string]bool{}
+	for _, name := range []string{"get", "delete", "hook_add", "hook_edit", "hook_delete", "epic_get", "epic_list", "epic_delete"} {
+		known[name] = true
+	}
+	free := map[string]bool{"get": true, "hook_add": true, "hook_edit": true}
+	for _, tc := range []struct {
+		name string
+		text string
+		want string
+	}{
+		{"nothing named", "Manage groups. Delete is destructive.\n\nErrors: 404.", "Manage groups. Delete is destructive.\n\nErrors: 404."},
+		{"the line of an action's params", "- get: id*\n- epic_get: iid*, name. Reads one.\n- hook_add: url*", "- get: id*\n- hook_add: url*"},
+		{"a line of several", "- get / delete (+ force): id*\n- epic_get, hook_edit: id*", "- get: id*\n- hook_edit: id*"},
+		{"a param that looks like a pattern", "- hook_add: get*, epic*", "- hook_add: get*, epic*"},
+		{"a list in a sentence", "- Reads: get / epic_get / epic_list / hook_add are safe.", "- Reads: get / hook_add are safe."},
+		{"a compact list keeps its separators", "Returns: one for hook_add/epic_get/hook_edit, get.", "Returns: one for hook_add/hook_edit, get."},
+		{"a family", "Returns: a list for epic_*. The hook for hook_*. All for *_get.", "Returns: The hook for hook_*."},
+		{"a sentence about one", "Hooks run. epic_delete cannot be undone. Use get.", "Hooks run. Use get."},
+		{"a parenthesis", "Reads: get (Premium adds epic_get, epic_list).", "Reads: get."},
+		{"a sentence in a parenthesis", "Errors: 400 (hint: send an id. Prefer epic_get), 404.", "Errors: 400 (hint: send an id), 404."},
+		{"a parenthesis that never closes", "Hooks run. Reads get (or epic_get", "Hooks run. "},
+		{"a parenthesis with nothing about them", "Send it (as is (whole)) to hook_add.", "Send it (as is (whole)) to hook_add."},
+		{"a param of one", "- hook_add.url is https.\n- epic_get.iid is the number in the address.\n- Send delete.force to skip it.", "- hook_add.url is https."},
+		{"a dotted word that names no action", "Reads GitLab.com and v1.2, e.g. get.", "Reads GitLab.com and v1.2, e.g. get."},
+		{"a verb is not the action", "Hooks go first, delete them. hook_delete removes one.", "Hooks go first, delete them. "},
+		{"a label with nothing left", "One.\nSide effects: epic_delete closes it.\nTwo.", "One.\nTwo."},
+		{"a section", "Hooks:\n- hook_add: url*\n\nEpics (see epic_get):\n- epic_get: iid*\n- epic_list\n\nErrors: 404.", "Hooks:\n- hook_add: url*\n\nErrors: 404."},
+		{"a section opened by a sentence, with no blank line after", "Epics: a path for all.\n- epic_get: iid*\nErrors: 404.", "Errors: 404."},
+		{"the last section", "Hooks:\n- hook_add: url*\n\nEpics:\n- epic_get: iid*", "Hooks:\n- hook_add: url*"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := (describedActions{known: known, served: free}).narrow(tc.text); got != strings.TrimRight(tc.want, " ") {
+				t.Errorf("narrow() = %q, want %q", got, tc.want)
+			}
+			if got := (describedActions{known: known, served: known}).narrow(tc.text); got != tc.text {
+				t.Errorf("narrow() with every action = %q, want the text as it was", got)
+			}
+		})
+	}
+}
+
 // guidanceDottedWord is a dotted word of a meta description's header, which
 // may be a canonical ID, an action and parameter pair, or neither.
 var guidanceDottedWord = regexp.MustCompile(`[a-z0-9_]+\.[a-z0-9_]+`)

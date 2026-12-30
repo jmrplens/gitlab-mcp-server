@@ -12,6 +12,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // requiredSuffix is the jsonschema tag remnant a reflected description can
@@ -30,8 +31,33 @@ type param struct {
 	tier     edition.Tier
 	// enterprise is a parameter Community Edition drops, which every
 	// Enterprise Edition instance reads without a license.
-	enterprise  bool
-	description string
+	enterprise bool
+	// markedValues says that typ marks a value with what it needs, since not
+	// every instance that serves the parameter takes it.
+	markedValues bool
+	description  string
+}
+
+// needNames are what a value needs as the pages name it, by the spelling of
+// [toolutil.ActionRoute.MemberNeeds].
+var needNames = map[string]string{
+	"premium": tierNames[edition.Premium], "ultimate": tierNames[edition.Ultimate],
+	toolutil.NeedsEnterpriseBuild: enterpriseEdition,
+}
+
+// valueMarks returns the mark of each value of the parameter called name that
+// some instance serving the parameter does not take, by the value: what needs
+// says it asks for, where the tier and the build the parameter is served from
+// do not have it.
+func valueMarks(name string, needs map[string]string, served edition.Served) map[string]string {
+	marks := map[string]string{}
+	for path, need := range needs {
+		param, value, isValue := toolutil.CutValuePath(path)
+		if isValue && strings.TrimSuffix(param, "[]") == name && !toolutil.ServesNeed(need, served.Tier, served.Build) {
+			marks[value] = needNames[need]
+		}
+	}
+	return marks
 }
 
 // properties is the properties object of an input schema, or nil.
@@ -59,8 +85,9 @@ func stringList(value any) []string {
 // beside them, and whether it needs exactly one of them. All three are
 // actioncatalog's reading, the one gitlab_find_action and gitlab://tools
 // publish, so the page states the requirement a model is told at run time.
-// tiers is the lowest tier at which each parameter is served.
-func parameters(schema map[string]any, tiers map[string]edition.Tier, enterprise map[string]bool) (params []param, oneOf [][]string, exclusive bool) {
+// tiers is the lowest tier at which each parameter is served, and needs what
+// each member and value not every instance takes asks for.
+func parameters(schema map[string]any, tiers map[string]edition.Tier, enterprise map[string]bool, needs map[string]string) (params []param, oneOf [][]string, exclusive bool) {
 	required := map[string]bool{}
 	for _, name := range actioncatalog.RequiredParams(schema) {
 		required[name] = true
@@ -68,13 +95,19 @@ func parameters(schema map[string]any, tiers map[string]edition.Tier, enterprise
 	for name, raw := range properties(schema) {
 		property, _ := raw.(map[string]any)
 		description, _ := property["description"].(string)
+		build := edition.BuildCommunity
+		if enterprise[name] {
+			build = edition.BuildEnterprise
+		}
+		marks := valueMarks(name, needs, edition.Served{Tier: tiers[name], Build: build})
 		params = append(params, param{
-			name:        name,
-			typ:         schemaType(property),
-			required:    required[name],
-			tier:        tiers[name],
-			enterprise:  enterprise[name],
-			description: strings.TrimSuffix(description, requiredSuffix),
+			name:         name,
+			typ:          schemaType(property, marks),
+			required:     required[name],
+			tier:         tiers[name],
+			enterprise:   enterprise[name],
+			markedValues: len(marks) > 0,
+			description:  strings.TrimSuffix(description, requiredSuffix),
 		})
 	}
 	slices.SortFunc(params, func(a, b param) int {
@@ -85,10 +118,10 @@ func parameters(schema map[string]any, tiers map[string]edition.Tier, enterprise
 
 // schemaType renders the type of a property as Markdown: its JSON Schema type
 // with null left out, an array as its item type followed by [], alternatives
-// joined by a slash, and an enumeration's values after it, each a code span.
-// Every part of it is a JSON Schema keyword or a value, so it reads the same
-// in both languages.
-func schemaType(property map[string]any) string {
+// joined by a slash, and an enumeration's values after it, each a code span
+// followed by its mark in marks. Every part of it is a JSON Schema keyword, a
+// value or a name of GitLab's, so it reads the same in both languages.
+func schemaType(property map[string]any, marks map[string]string) string {
 	typ := typeName(property)
 	values := property["enum"]
 	if typ == "array" {
@@ -102,7 +135,11 @@ func schemaType(property map[string]any) string {
 	}
 	quoted := make([]string, 0, len(enum))
 	for _, value := range enum {
-		quoted = append(quoted, enumValue(value))
+		spelled := enumValue(value)
+		if mark := marks[toolutil.SpelledValue(value)]; mark != "" {
+			spelled += " (" + mark + ")"
+		}
+		quoted = append(quoted, spelled)
 	}
 	return "`" + typ + "` (" + strings.Join(quoted, ", ") + ")"
 }

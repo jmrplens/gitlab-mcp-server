@@ -247,15 +247,15 @@ func baseSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		adminReadSpec("sidekiq_process_metrics", ownerSidekiq, toolutil.RouteAction(client, sidekiq.GetProcessMetrics), "gitlab_get_sidekiq_process_metrics"),
 		adminReadSpec("sidekiq_job_stats", ownerSidekiq, toolutil.RouteAction(client, sidekiq.GetJobStats), "gitlab_get_sidekiq_job_stats"),
 		adminReadSpec("sidekiq_compound_metrics", ownerSidekiq, toolutil.RouteAction(client, sidekiq.GetCompoundMetrics), "gitlab_get_sidekiq_compound_metrics"),
-		adminReadSpec("plan_limits_get", ownerPlanLimits, toolutil.RouteAction(client, planlimits.Get), "gitlab_get_plan_limits"),
-		adminUpdateSpec("plan_limits_change", ownerPlanLimits, toolutil.RouteAction(client, planlimits.Change), "gitlab_change_plan_limits"),
+		adminReadSpec("plan_limits_get", ownerPlanLimits, toolutil.RouteAction(client, planlimits.Get).WithMemberNeeds(planNeeds()), "gitlab_get_plan_limits"),
+		adminUpdateSpec("plan_limits_change", ownerPlanLimits, toolutil.RouteAction(client, planlimits.Change).WithMemberNeeds(planNeeds()), "gitlab_change_plan_limits"),
 		adminReadSpec("usage_data_service_ping", ownerUsageData, toolutil.RouteAction(client, usagedata.GetServicePing), "gitlab_get_service_ping"),
 		adminReadSpec("usage_data_non_sql_metrics", ownerUsageData, toolutil.RouteAction(client, usagedata.GetNonSQLMetrics), "gitlab_get_non_sql_metrics"),
 		adminReadSpec("usage_data_queries", ownerUsageData, toolutil.RouteAction(client, usagedata.GetQueries), "gitlab_get_usage_queries"),
 		adminReadSpec("usage_data_metric_definitions", ownerUsageData, toolutil.RouteAction(client, usagedata.GetMetricDefinitions), "gitlab_get_metric_definitions"),
 		adminCreateSpec("usage_data_track_event", ownerUsageData, toolutil.RouteAction(client, usagedata.TrackEvent), "gitlab_track_event"),
 		adminCreateSpec("usage_data_track_events", ownerUsageData, toolutil.RouteAction(client, usagedata.TrackEvents), "gitlab_track_events"),
-		adminDeleteSpec("db_migration_mark", ownerDBMigrations, toolutil.DestructiveAction(client, dbmigrations.Mark), "gitlab_mark_migration"),
+		adminDeleteSpec("db_migration_mark", ownerDBMigrations, onDatabase("database", toolutil.DestructiveAction(client, dbmigrations.Mark)), "gitlab_mark_migration"),
 		adminReadSpec("application_list", ownerApplications, toolutil.RouteAction(client, applications.List), "gitlab_list_applications"),
 		adminCreateSpec("application_create", ownerApplications, toolutil.RouteAction(client, applications.Create), "gitlab_create_application"),
 		adminConfirmedCreateSpec("application_renew_secret", ownerApplications, toolutil.RouteAction(client, applications.RenewSecret), "gitlab_renew_application_secret"),
@@ -497,6 +497,25 @@ func adminTags(owner string) []string {
 	return append(tags, adminOwnerTags[owner]...)
 }
 
+// enterprisePlans are the plans Enterprise Edition adds to default, the only
+// one Community Edition has: ee/app/models/ee/gitlab_subscriptions/
+// system_defined/plan.rb overrides all_plans at v19.7.0-ee. Its build decides,
+// with or without a license.
+var enterprisePlans = []string{
+	"free", "bronze", "silver", "premium", "gold", "ultimate",
+	"ultimate_trial", "ultimate_trial_paid_customer", "premium_trial", "opensource",
+}
+
+// planNeeds says it by the path of each value of plan_name
+// ([toolutil.ActionRoute.WithMemberNeeds]).
+func planNeeds() map[string]string {
+	needs := make(map[string]string, len(enterprisePlans))
+	for _, plan := range enterprisePlans {
+		needs[plan] = toolutil.NeedsEnterpriseBuild
+	}
+	return toolutil.ValueNeeds("plan_name", needs)
+}
+
 // adminInputSchemaOverrides returns the JSON Schema patches for admin actions
 // whose parameters GitLab restricts to a closed set or to a format, or whose
 // description read as a value list when the value is free-form. Every enum is taken from the
@@ -587,8 +606,7 @@ func adminInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOver
 		// GitlabSubscriptions::SystemDefined::Plan.all_plans, the plans of
 		// GitLab.com and its trials beside default.
 		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("plan_name",
-			"default", "free", "bronze", "silver", "premium", "gold", "ultimate",
-			"ultimate_trial", "ultimate_trial_paid_customer", "premium_trial", "opensource")}
+			append([]string{"default"}, enterprisePlans...)...)}
 	case toolOfflineImportCreate:
 		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("entities.source_type", "group_entity", "project_entity")}
 	case toolOfflineExportList:
@@ -742,7 +760,7 @@ var (
 	}
 	guidancePlanName = toolutil.ParameterGuidance{
 		SemanticRole:   "plan_name",
-		ValueSource:    "Plan name whose limits are read or changed, for example default, free or premium.",
+		ValueSource:    "Plan name whose limits are read or changed: default on a self-managed instance, which has no other plan.",
 		ExampleBinding: `params.plan_name:"default"`,
 	}
 	guidanceFeatureFlagName = toolutil.ParameterGuidance{
@@ -982,7 +1000,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		description: "Get combined Sidekiq metrics. Returns: queue, process, and job statistics in a single object. See also: gitlab_get_sidekiq_queue_metrics, gitlab_get_sidekiq_job_stats.",
 	},
 	"gitlab_get_plan_limits": {
-		usage:       "Get the configured plan limits for a plan (admin only). Provide plan_name (e.g. default, free, premium) to read its resource caps.",
+		usage:       "Get the configured plan limits for a plan (admin only). Leave plan_name out for default, the one plan a self-managed instance has, to read its resource caps.",
 		aliases:     []string{"get plan limits", "show plan caps", "instance plan limits"},
 		related:     []string{"admin.plan_limits_change", actionSettingsGet},
 		description: "Get plan limits for a plan. Returns: every limit GitLab sends (package file sizes, CI/CD, dotenv, namespace storage, webhook and Service Desk rates) and the change history of the storage limits. See also: gitlab_change_plan_limits, gitlab_get_settings.",

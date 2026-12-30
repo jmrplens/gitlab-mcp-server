@@ -74,6 +74,23 @@ func WorkItemIncludeNeeds() map[string]string {
 	return needs
 }
 
+// WorkItemSortNeeds returns what each order of work items a license pays for
+// needs, by its path in the sort input of the list and of a saved view, for
+// [ActionRoute.WithMemberNeeds]. GitLab builds its WorkItemSort enum from the
+// widgets of the edition (app/models/work_items/sorting_keys.rb), and only
+// Enterprise Edition's weight, status, health status and linked items widgets
+// add these (ee/app/models/work_items/widgets and
+// ee/app/models/ee/work_items/widgets/linked_items.rb at v19.7.0-ee), so
+// Community Edition refuses a query naming one.
+func WorkItemSortNeeds() map[string]string {
+	return ValueNeeds("sort", map[string]string{
+		"BLOCKING_ISSUES_ASC": "premium", "BLOCKING_ISSUES_DESC": "premium",
+		"HEALTH_STATUS_ASC": "ultimate", "HEALTH_STATUS_DESC": "ultimate",
+		"STATUS_ASC": "premium", "STATUS_DESC": "premium",
+		"WEIGHT_ASC": "premium", "WEIGHT_DESC": "premium",
+	})
+}
+
 // IncludeWorkItemFeatures prepares a read that names features, refusing one
 // the action does not offer. The context it returns is the one the read is
 // sent under. A call that names none gets its own context back, and its read

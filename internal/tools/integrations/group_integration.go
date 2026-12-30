@@ -83,7 +83,7 @@ func ListGroupIntegrations(ctx context.Context, client *gitlabclient.Client, inp
 // GetGroupIntegrationInput is the input for reading one group integration by slug.
 type GetGroupIntegrationInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Slug    string               `json:"slug" jsonschema:"Integration slug to read. slack-slash-commands is taken before GitLab 19.0 alone,required"`
+	Slug    string               `json:"slug" jsonschema:"Integration slug to read. slack-slash-commands is taken before GitLab 19.0 alone. workday and the google-cloud-platform one are on GitLab.com alone,required"`
 }
 
 // GetGroupIntegrationOutput is the output for a single group integration.
@@ -115,7 +115,7 @@ func GetGroupIntegration(ctx context.Context, client *gitlabclient.Client, input
 // SetGroupIntegrationInput is the input for the generic group integration upsert.
 type SetGroupIntegrationInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Slug    string               `json:"slug" jsonschema:"Integration slug to configure (e.g. slack, jira, harbor). A group also takes workday, which a project does not: on a top-level group of GitLab.com with Ultimate, from GitLab 19.7, while the workday_integration feature flag is on. See doc/api/group_integrations.md for the supported list and each integration's config fields,required"`
+	Slug    string               `json:"slug" jsonschema:"Integration slug to configure (e.g. slack, jira, harbor). A group also takes workday, which a project does not: on a top-level group of GitLab.com with Ultimate, from GitLab 19.7, while the workday_integration feature flag is on. The google-cloud-platform one is on GitLab.com alone as well. See doc/api/group_integrations.md for the supported list and each integration's config fields,required"`
 	Config  map[string]any       `json:"config,omitempty" jsonschema:"Integration configuration parameters as documented for the chosen slug in doc/api/group_integrations.md (sent verbatim as the request body). For example workday expects people_report_url, workforce_units_report_url and token_url, all three https, with client_id, client_secret and refresh_token. From GitLab 19.7 telegram also takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables. GitLab ignores all of it for an integration that already inherits its settings, unless it carries use_inherited_settings false" secret:"names"`
 }
 
@@ -152,7 +152,7 @@ func SetGroupIntegration(ctx context.Context, client *gitlabclient.Client, input
 // DeleteGroupIntegrationInput is the input for disabling a group integration by slug.
 type DeleteGroupIntegrationInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Slug    string               `json:"slug" jsonschema:"Integration slug to disable. The API cannot disable jira-cloud-app. slack-slash-commands is taken before GitLab 19.0 alone,required"`
+	Slug    string               `json:"slug" jsonschema:"Integration slug to disable. The API cannot disable jira-cloud-app. slack-slash-commands is taken before GitLab 19.0 alone. workday and the google-cloud-platform one are on GitLab.com alone,required"`
 }
 
 // DeleteGroupIntegration disables/removes a group integration by slug via raw REST DELETE.

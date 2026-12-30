@@ -267,6 +267,7 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier, build ed
 	// still exists, and sending it (issue 1239).
 	spec.Route.TierPruned = toolutil.TierPrunedInput(spec.Route, tier, build)
 	spec.Route.InputSchema = pruneSchemaFieldsByTier(spec.Route.InputSchema, spec.Route.TierPruned, false)
+	spec.ParameterGuidance = guidanceWithoutValues(spec.ParameterGuidance, spec.Route.TierPruned)
 	above := toolutil.FieldsAbove(spec.Route.OutputType, tier, build)
 	spec.Route.OutputSchema = pruneSchemaFieldsByTier(spec.Route.OutputSchema, above, true)
 	// Tier pruning may have removed properties that carried an input-schema
@@ -382,41 +383,84 @@ func pruneSchemaProperties(schema map[string]any, drop map[string]bool, lenientE
 }
 
 // pruneBelowProperty returns the property called name without what drop names
-// below it, in the object it is or in the entries of the list it is, the values
-// of a closed list included ([toolutil.ListValuePath]), and the property as it
-// came when drop names nothing there.
+// below it, in the object it is or in the entries of the list it is, and
+// without the values drop names of the closed list it, or each of its entries,
+// is taken from ([toolutil.ValuePath], [toolutil.ListValuePath]). The property
+// comes back as it came when drop names nothing there.
 func pruneBelowProperty(value any, name string, drop map[string]bool, lenientExtra bool) any {
-	object, entry, listed := map[string]bool{}, map[string]bool{}, map[any]bool{}
+	own, listed := map[string]bool{}, map[string]bool{}
+	object, entry := map[string]bool{}, map[string]bool{}
 	for path := range drop {
-		if rest, below := strings.CutPrefix(path, toolutil.ListValuePath(name, "")); below {
-			listed[rest] = true
-		}
-		if rest, below := strings.CutPrefix(path, name+"."); below {
-			object[rest] = true
-		}
-		if rest, below := strings.CutPrefix(path, name+"[]."); below {
-			entry[rest] = true
+		for prefix, below := range map[string]map[string]bool{
+			toolutil.ValuePath(name, ""): own, toolutil.ListValuePath(name, ""): listed,
+			name + ".": object, name + "[].": entry,
+		} {
+			if rest, isBelow := strings.CutPrefix(path, prefix); isBelow {
+				below[rest] = true
+			}
 		}
 	}
-	property, _ := value.(map[string]any)
-	switch {
-	case len(object) > 0:
-		return pruneSchemaProperties(property, object, lenientExtra)
-	case len(entry) > 0:
-		items, _ := property["items"].(map[string]any)
-		property = maps.Clone(property)
-		property["items"] = pruneSchemaProperties(items, entry, lenientExtra)
-		return property
-	case len(listed) > 0:
-		items, _ := property["items"].(map[string]any)
-		values, _ := items["enum"].([]any)
-		property, items = maps.Clone(property), maps.Clone(items)
-		items["enum"] = slices.DeleteFunc(slices.Clone(values), func(member any) bool { return listed[member] })
-		property["items"] = items
-		return property
-	default:
+	if len(own)+len(listed)+len(object)+len(entry) == 0 {
 		return value
 	}
+	property, _ := value.(map[string]any)
+	if len(object) > 0 {
+		property = pruneSchemaProperties(property, object, lenientExtra)
+	}
+	property = pruneEnum(property, own)
+	if len(listed)+len(entry) > 0 {
+		items, _ := property["items"].(map[string]any)
+		if len(entry) > 0 {
+			items = pruneSchemaProperties(items, entry, lenientExtra)
+		}
+		property = maps.Clone(property)
+		property["items"] = pruneEnum(items, listed)
+	}
+	return property
+}
+
+// pruneEnum returns schema with the values drop names, as
+// [toolutil.SpelledValue] spells them, left out of its enum and of the choices
+// its description writes, and schema itself when drop names none. The schema
+// given is never written to.
+func pruneEnum(schema map[string]any, drop map[string]bool) map[string]any {
+	values, closed := schema["enum"].([]any)
+	if len(drop) == 0 || !closed {
+		return schema
+	}
+	schema = maps.Clone(schema)
+	schema["enum"] = slices.DeleteFunc(slices.Clone(values), func(member any) bool { return drop[toolutil.SpelledValue(member)] })
+	if description, described := schema["description"].(string); described {
+		schema["description"] = toolutil.WithoutChoices(description, drop)
+	}
+	return schema
+}
+
+// guidanceWithoutValues returns guidance without the choices its entries write
+// for the values of a param pruned names ([toolutil.WithoutChoices]), and the
+// very map when it names none of a param guided here.
+func guidanceWithoutValues(guidance map[string]toolutil.ParameterGuidance, pruned map[string]string) map[string]toolutil.ParameterGuidance {
+	drop := map[string]map[string]bool{}
+	for path := range pruned {
+		param, value, isValue := toolutil.CutValuePath(path)
+		if _, guided := guidance[param]; !isValue || !guided {
+			continue
+		}
+		if drop[param] == nil {
+			drop[param] = map[string]bool{}
+		}
+		drop[param][value] = true
+	}
+	if len(drop) == 0 {
+		return guidance
+	}
+	guidance = maps.Clone(guidance)
+	for param, values := range drop {
+		entry := guidance[param]
+		entry.ValueSource = toolutil.WithoutChoices(entry.ValueSource, values)
+		guidance[param] = entry
+	}
+	return guidance
 }
 
 // mergeActionSpecGroupOverrides folds overrideGroups into baseGroups by tool
@@ -564,6 +608,7 @@ func groupFromActionSpecGroup(specGroup ActionSpecGroup) (actioncatalog.Group, e
 	if specGroup.Description == "" {
 		specGroup.Description = catalogGroupDescription(specGroup.ToolName)
 	}
+	specGroup.Description = servedGroupDescription(specGroup)
 	if err := specGroup.Validate(); err != nil {
 		return actioncatalog.Group{}, err
 	}

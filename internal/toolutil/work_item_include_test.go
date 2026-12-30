@@ -116,6 +116,31 @@ func TestWorkItemIncludeNeeds_AreThePaidFeatures(t *testing.T) {
 	}
 }
 
+// TestWorkItemSortNeeds_AreTheOrdersOfThePaidWidgets takes every order the
+// schema of the release has and holds the ones of a paid widget, in both
+// directions, to the tier of that widget, so that an order GitLab renames or
+// adds to one of them is not offered where Community Edition refuses it.
+func TestWorkItemSortNeeds_AreTheOrdersOfThePaidWidgets(t *testing.T) {
+	release, err := graphqlschema.ReleaseSchema()
+	if err != nil {
+		t.Fatalf("ReleaseSchema: %v", err)
+	}
+	paid := map[string]string{"BLOCKING_ISSUES": "premium", "HEALTH_STATUS": "ultimate", "STATUS": "premium", "WEIGHT": "premium"}
+	want := map[string]string{}
+	for _, order := range release.Types["WorkItemSort"].EnumValues {
+		widget := strings.TrimSuffix(strings.TrimSuffix(order.Name, "_ASC"), "_DESC")
+		if tier, found := paid[widget]; found {
+			want["sort="+order.Name] = tier
+		}
+	}
+	if len(want) != 2*len(paid) {
+		t.Errorf("the release orders by a paid widget in %d ways, want both directions of %d", len(want), len(paid))
+	}
+	if got := WorkItemSortNeeds(); !reflect.DeepEqual(got, want) {
+		t.Errorf("WorkItemSortNeeds() = %v, want %v", got, want)
+	}
+}
+
 // selectedField follows path, names as the answer spells them, down a
 // selection, and is nil when the selection does not hold it.
 func selectedField(set ast.SelectionSet, path ...string) *ast.Field {
