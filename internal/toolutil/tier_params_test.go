@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -237,6 +239,101 @@ func TestTierPrunedParams_NestedMembers_AreReadWhereTheCallGivesThem(t *testing.
 	})
 }
 
+// TestTierPrunedParams_PathsThroughOneParam_AreEachSpelledAsTheyAre verifies
+// that paths which meet in one param of a call, one through its entries, one
+// without them and one under another case, are each named the way they spell
+// it, since that is how the refusal finds what each needs.
+func TestTierPrunedParams_PathsThroughOneParam_AreEachSpelledAsTheyAre(t *testing.T) {
+	route := ActionRoute{TierPruned: map[string]string{"rows[].role": "premium", "rows[].level": "premium", "rows.role": "premium", "Rows.role": "premium"}}
+	params := map[string]any{"rows": []any{map[string]any{"user": 1}, map[string]any{"role": 2, "level": 3}}}
+	if got, want := TierPrunedParams(route, params), []string{"Rows.role", "rows.role", "rows[1].level", "rows[1].role"}; !slices.Equal(got, want) {
+		t.Errorf("TierPrunedParams() = %v, want %v", got, want)
+	}
+}
+
+// prunedPathsRoute is a route whose instance does not serve count members of
+// its settings object, as many as a Community Edition one lacks of the
+// settings of an instance.
+func prunedPathsRoute(count int) ActionRoute {
+	route := ActionRoute{TierPruned: make(map[string]string, count)}
+	for i := range count {
+		route.TierPruned["settings.paid_member_"+strconv.Itoa(i)] = "premium"
+	}
+	return route
+}
+
+// manyKeys is an object of count members no path names.
+func manyKeys(count int) map[string]any {
+	object := make(map[string]any, count)
+	for i := range count {
+		object["k"+strconv.Itoa(i)] = 1
+	}
+	return object
+}
+
+// TestTierPruned_ManyPathsAndManyKeys_MeetEachKeyOnce verifies the cost of the
+// check, and of what takes the empty members out after it, grows with what a
+// call gives and not with its keys times the paths of the route: with this
+// many of both, meeting every key for every path takes hundreds of times as
+// long as one pass, which is what a route of one path measures.
+func TestTierPruned_ManyPathsAndManyKeys_MeetEachKeyOnce(t *testing.T) {
+	const paths, keys = 2_000, 50_000
+	params := map[string]any{"settings": manyKeys(keys)}
+	for name, read := range map[string]func(ActionRoute){
+		"the check": func(route ActionRoute) {
+			if got := TierPrunedParams(route, params); got != nil {
+				t.Errorf("TierPrunedParams() = %v, want none", got)
+			}
+		},
+		"what takes the empty ones out": func(route ActionRoute) {
+			if DropEmptyTierPruned(route, params) {
+				t.Error("DropEmptyTierPruned() removed a member, want none")
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			one, all := fastestOf(5, func() { read(prunedPathsRoute(1)) }), fastestOf(5, func() { read(prunedPathsRoute(paths)) })
+			if all > 20*one {
+				t.Errorf("%d paths took %s and one path %s, want the time of one pass over the params", paths, all, one)
+			}
+		})
+	}
+}
+
+// fastestOf is the shortest of as many runs of read, the one the rest of the
+// machine disturbed least.
+func fastestOf(runs int, read func()) time.Duration {
+	fastest := time.Duration(1<<63 - 1)
+	for range runs {
+		start := time.Now()
+		read()
+		fastest = min(fastest, time.Since(start))
+	}
+	return fastest
+}
+
+// BenchmarkTierPrunedParams_AFullBody measures the check on the most a request
+// body of 4 MiB has room for, against as many paths as the instance settings
+// have on Community Edition. Each has to stay near what decoding the same
+// params costs, which the handler pays again.
+func BenchmarkTierPrunedParams_AFullBody(b *testing.B) {
+	const many, paths = 430_000, 256
+	route := prunedPathsRoute(paths)
+	route.TierPruned["rows[].role_id"] = "ultimate"
+	junk := manyKeys(many)
+	for name, params := range map[string]map[string]any{
+		"unknown keys of an object": {"settings": junk},
+		"unknown keys of the root":  junk,
+		"the entries of a list":     {"rows": slices.Repeat([]any{map[string]any{"user_id": 1}}, many)},
+	} {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				TierPrunedParams(route, params)
+			}
+		})
+	}
+}
+
 // TestDropEmptyTierPruned_RemovesWhatTheCheckLetsThrough verifies which
 // members are taken out of a call before a schema that does not hold them
 // judges it: a paid one below the root that says nothing, in an object, in
@@ -287,6 +384,16 @@ func TestDropEmptyTierPruned_RemovesWhatTheCheckLetsThrough(t *testing.T) {
 				t.Errorf("DropEmptyTierPruned() = %t and left %v, want %t and %v", dropped, tc.params, tc.dropped, tc.want)
 			}
 		})
+	}
+}
+
+// TestDropEmptyTierPruned_ARouteThatLeavesNothingOut_KeepsTheCall verifies
+// that the call of a route whose schema holds every field is given back as it
+// came, the members that say nothing included.
+func TestDropEmptyTierPruned_ARouteThatLeavesNothingOut_KeepsTheCall(t *testing.T) {
+	params := map[string]any{"filters": map[string]any{"weight": nil}}
+	if DropEmptyTierPruned(ActionRoute{}, params) || !reflect.DeepEqual(params, map[string]any{"filters": map[string]any{"weight": nil}}) {
+		t.Errorf("DropEmptyTierPruned() changed the call to %v, want it kept", params)
 	}
 }
 
