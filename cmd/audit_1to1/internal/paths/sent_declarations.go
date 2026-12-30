@@ -1374,6 +1374,10 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: toolsDir + "/pipelinetriggers", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonTriggerExpiryVersion},
 	{Package: toolsDir + "/projectimportexport", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonImportNamespaceVersion},
 	{Package: toolsDir + "/features", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonFeatureScopeVersion},
+	{Package: toolsDir + "/branches", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonProtectionEntriesVersion},
+	{Package: toolsDir + "/tags", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonProtectionEntriesVersion},
+	{Package: toolsDir + "/settings", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonSettingsBuild},
+	{Package: toolsDir + "/workitems", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonWorkItemFieldsBuild},
 
 	// The release link the dynamic surface's own test creates through
 	// gitlab_execute_action, which answers with the release link package's
@@ -1566,6 +1570,31 @@ const reasonFeatureScopeVersion = "admin.feature_set sends an organization, an e
 	"so the client reads GET /version first (gitlabclient.RunsRelease, once per client) and keeps only whether the " +
 	"release is that one or later. Nothing of the answer is published; admin.metadata_get is the action that answers " +
 	"with the instance metadata."
+
+// reasonProtectionEntriesVersion answers the instance version the protection
+// of a branch and of a tag is judged by before an entry is sent.
+const reasonProtectionEntriesVersion = "branch.protect, branch.update_protected and tag.protect send a deploy key entry " +
+	"to Community Edition only where the instance is not known to run a release older than 18.11, which drops the entry " +
+	"and leaves the ref to every Maintainer (toolutil.CheckCommunityReadsEntries), and the id and _destroy of one only " +
+	"where it is not known to be older than 19.7 (toolutil.CheckCommunityReadsEntryIDs). They judge the version the session " +
+	"already knows (gitlabclient.Version and AtLeast), and their tests read it first through GET /version. Nothing of the " +
+	"answer is published; admin.metadata_get is the action that answers with the instance metadata."
+
+// reasonSettingsBuild answers the instance version the settings package's
+// tests read to know the build of the instance.
+const reasonSettingsBuild = "admin.settings_get says what each setting the instance does not take needs, which depends " +
+	"on whether it runs Community or Enterprise Edition. The package asks the instance nothing for it: it judges the " +
+	"build the session already knows (gitlabclient.Build), and its tests read it first through GET /version " +
+	"(gitlabclient.ResolveBuild). Nothing of the answer is published; admin.metadata_get is the action that answers with " +
+	"the instance metadata."
+
+// reasonWorkItemFieldsBuild answers the instance version the work item
+// package's tests read to know the build of the instance.
+const reasonWorkItemFieldsBuild = "issue.work_item_get, issue.work_item_create and issue.work_item_update leave the five " +
+	"fields only Enterprise Edition's schema defines out of the document for an instance known to run Community Edition " +
+	"(toolutil.WorkItemDocumentForBuild), which refuses the whole document over one. They judge the build the session " +
+	"already knows (gitlabclient.Build), and their tests read it first through GET /version (gitlabclient.Initialize). " +
+	"Nothing of the answer is published; admin.metadata_get is the action that answers with the instance metadata."
 
 // reasonTerraformStateProjectPath answers the project the Terraform state
 // package reads to name it to GraphQL.

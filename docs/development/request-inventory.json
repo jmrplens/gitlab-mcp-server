@@ -4850,13 +4850,29 @@
       "members": [
         "allowed_to_merge[][access_level]",
         "allowed_to_merge[][group_id]",
+        "allowed_to_merge[][member_role_id]",
         "allowed_to_push[][access_level]",
+        "allowed_to_push[][deploy_key_id]",
+        "allowed_to_push[][group_id]",
+        "allowed_to_push[][member_role_id]",
         "allowed_to_push[][user_id]",
-        "allowed_to_unprotect[][_destroy]",
-        "allowed_to_unprotect[][id]"
+        "allowed_to_unprotect[][access_level]",
+        "allowed_to_unprotect[][group_id]",
+        "allowed_to_unprotect[][member_role_id]",
+        "allowed_to_unprotect[][user_id]"
       ],
       "identifiers": {
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/branches",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/protected_branches/:protected_branch_id",
+      "identifiers": {
+        ":project_id": 1,
+        ":protected_branch_id": 1
       }
     },
     {
@@ -4888,19 +4904,21 @@
         "allowed_to_push",
         "allowed_to_unprotect",
         "code_owner_approval_required",
-        "name",
         "unprotect_access_level"
       ],
       "members": [
         "allowed_to_merge[][access_level]",
         "allowed_to_merge[][group_id]",
+        "allowed_to_push[][_destroy]",
         "allowed_to_push[][access_level]",
         "allowed_to_push[][deploy_key_id]",
         "allowed_to_push[][group_id]",
+        "allowed_to_push[][id]",
+        "allowed_to_push[][user_id]",
         "allowed_to_unprotect[][_destroy]",
-        "allowed_to_unprotect[][deploy_key_id]",
         "allowed_to_unprotect[][id]",
-        "allowed_to_unprotect[][member_role_id]"
+        "allowed_to_unprotect[][member_role_id]",
+        "allowed_to_unprotect[][user_id]"
       ],
       "identifiers": {
         ":project_id": 1
@@ -5090,6 +5108,12 @@
       "identifiers": {
         ":project_id": 1
       }
+    },
+    {
+      "package": "internal/tools/branches",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/version"
     },
     {
       "package": "internal/tools/branchrules",
@@ -10960,6 +10984,15 @@
       }
     },
     {
+      "package": "internal/tools/groupapplications",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/acme/applications/:application_id",
+      "identifiers": {
+        ":application_id": 1
+      }
+    },
+    {
       "package": "internal/tools/groupapprovalrules",
       "kind": "rest",
       "method": "GET",
@@ -11791,15 +11824,6 @@
       "package": "internal/tools/groupmarkdownuploads",
       "kind": "rest",
       "method": "GET",
-      "path": "/groups/:group_id/uploads/abc/a.bin",
-      "identifiers": {
-        ":group_id": 1
-      }
-    },
-    {
-      "package": "internal/tools/groupmarkdownuploads",
-      "kind": "rest",
-      "method": "GET",
       "path": "/groups/:group_id/uploads/abc/a.png",
       "identifiers": {
         ":group_id": 1
@@ -11864,7 +11888,7 @@
       "path": "/groups/:group_id/billable_members/:billable_member_id/indirect",
       "identifiers": {
         ":billable_member_id": 1,
-        ":group_id": 1
+        ":group_id": 2
       }
     },
     {
@@ -12294,12 +12318,8 @@
         "unprotect_access_level"
       ],
       "members": [
-        "allowed_to_merge[][_destroy]",
-        "allowed_to_merge[][deploy_key_id]",
-        "allowed_to_merge[][group_id]",
         "allowed_to_merge[][member_role_id]",
         "allowed_to_push[][access_level]",
-        "allowed_to_push[][user_id]",
         "allowed_to_unprotect[][access_level]"
       ]
     },
@@ -12356,11 +12376,12 @@
         "allowed_to_push",
         "allowed_to_unprotect",
         "code_owner_approval_required",
-        "name",
         "unprotect_access_level"
       ],
       "members": [
+        "allowed_to_merge[][_destroy]",
         "allowed_to_merge[][access_level]",
+        "allowed_to_merge[][id]",
         "allowed_to_merge[][member_role_id]",
         "allowed_to_push[][access_level]",
         "allowed_to_push[][id]",
@@ -25195,6 +25216,11 @@
       "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/repository/archive.tar.gz",
+      "query": [
+        "exclude_paths",
+        "include_lfs_blobs",
+        "ref_type"
+      ],
       "identifiers": {
         ":project_id": 1
       }
@@ -27379,6 +27405,12 @@
       ]
     },
     {
+      "package": "internal/tools/settings",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/version"
+    },
+    {
       "package": "internal/tools/sidekiq",
       "kind": "rest",
       "method": "GET",
@@ -28439,6 +28471,12 @@
       }
     },
     {
+      "package": "internal/tools/tags",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/version"
+    },
+    {
       "package": "internal/tools/terraformstates",
       "kind": "graphql",
       "method": "POST",
@@ -28555,7 +28593,7 @@
       "path": "/projects/:project_id/terraform/state/s/versions/:version_id",
       "identifiers": {
         ":project_id": 1,
-        ":version_id": 2
+        ":version_id": 3
       }
     },
     {
@@ -29497,7 +29535,6 @@
         "email",
         "extern_uid",
         "external",
-        "extra_shared_runners_minutes_limit",
         "force_random_password",
         "github",
         "group_id_for_saml",
@@ -29513,7 +29550,6 @@
         "provider",
         "public_email",
         "reset_password",
-        "shared_runners_minutes_limit",
         "skip_confirmation",
         "theme_id",
         "twitter",
@@ -32590,6 +32626,12 @@
       ]
     },
     {
+      "package": "internal/tools/workitems",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/version"
+    },
+    {
       "package": "internal/tools/workitemsavedviews",
       "kind": "graphql",
       "method": "POST",
@@ -32761,6 +32803,12 @@
       "package": "internal/toolutil",
       "kind": "rest",
       "method": "GET",
+      "path": "/license"
+    },
+    {
+      "package": "internal/toolutil",
+      "kind": "rest",
+      "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id",
       "identifiers": {
         ":merge_request_id": 1,
@@ -32780,6 +32828,12 @@
         ":merge_request_id": 1,
         ":project_id": 1
       }
+    },
+    {
+      "package": "internal/toolutil",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/version"
     }
   ]
 }
