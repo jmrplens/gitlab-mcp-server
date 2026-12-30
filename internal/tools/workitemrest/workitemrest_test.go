@@ -191,15 +191,31 @@ func TestCursorPage_PageToken_SentAsCursorOrAppliedAsTheLink(t *testing.T) {
 }
 
 // TestCursorPage_CredentialInLink_IsRefused holds a page_token that carries
-// a token to a refusal, since no next link GitLab writes carries one.
+// a token to a refusal, since no next link GitLab writes carries one, with a
+// per_page of the caller's own and without, and to leaving the request's query
+// as it was.
 func TestCursorPage_CredentialInLink_IsRefused(t *testing.T) {
-	req, err := retryablehttp.NewRequest("GET", "https://gitlab.example.com/api/v4/x", nil)
-	if err != nil {
-		t.Fatalf("NewRequest: %v", err)
-	}
-	err = CursorPage{PageToken: "https://gitlab.example.com/api/v4/x?cursor=a&private_token=secret"}.Continuation()(req)
-	if err == nil || !strings.Contains(err.Error(), "private_token") {
-		t.Fatalf("Continuation() error = %v, want a refusal naming private_token", err)
+	for _, tt := range []struct {
+		name    string
+		perPage int
+	}{
+		{name: "the link's page size"},
+		{name: "a per_page of its own", perPage: 50},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req, err := retryablehttp.NewRequest("GET", "https://gitlab.example.com/api/v4/x?sort=asc", nil)
+			if err != nil {
+				t.Fatalf("NewRequest: %v", err)
+			}
+			page := CursorPage{PageToken: "https://gitlab.example.com/api/v4/x?cursor=a&private_token=secret", PerPage: tt.perPage}
+			err = page.Continuation()(req)
+			if err == nil || !strings.Contains(err.Error(), "private_token") {
+				t.Fatalf("Continuation() error = %v, want a refusal naming private_token", err)
+			}
+			if req.URL.RawQuery != "sort=asc" {
+				t.Errorf("query = %q after the refusal, want it unchanged", req.URL.RawQuery)
+			}
+		})
 	}
 }
 

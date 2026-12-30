@@ -103,13 +103,17 @@ func TestFormatPolicyMarkdown_FollowsThePolicyWithItsScopesActions(t *testing.T)
 		t.Errorf("a group's policy names the organization update:\n%s", got)
 	}
 
-	policy.NamespaceID, policy.Rules, policy.Actions = nil, nil, nil
+	policy.NamespaceID, policy.Rules, policy.Actions, policy.ViolationDetails = nil, nil, nil, nil
+	policy.ScopeDimensions, policy.PolicyScope = nil, nil
 	org := FormatPolicyMarkdown(policy)
 	if !strings.Contains(org, actionStoreOrganizationUpdate) || strings.Contains(org, actionStoreGroupUpdate) || strings.Contains(org, "Group ID") {
 		t.Errorf("an organization policy is not followed by the organization actions alone:\n%s", org)
 	}
-	if strings.Contains(org, "### Rules") || strings.Contains(org, "### Actions") {
+	if strings.Contains(org, "### Rules") || strings.Contains(org, "### Actions") || strings.Contains(org, "### Violation details") {
 		t.Errorf("a policy with no entries writes an empty entry table:\n%s", org)
+	}
+	if strings.Contains(org, "Scope dimensions") || strings.Contains(org, "Policy scope") {
+		t.Errorf("a policy with no scope writes an empty one:\n%s", org)
 	}
 }
 

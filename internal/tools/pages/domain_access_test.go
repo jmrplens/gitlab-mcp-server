@@ -51,6 +51,7 @@ func TestCheckAccess_ReadsTheAnswer(t *testing.T) {
 	}{
 		{name: "allowed", status: http.StatusOK},
 		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`},
+		{name: "token refused with 403", status: http.StatusForbidden, body: `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`, wantErr: opPagesAccess},
 		{name: "not found", status: http.StatusNotFound, body: `{"message":"404 Project Not Found"}`, wantErr: "project.get"},
 		{name: "server error", status: http.StatusInternalServerError, body: `{"message":"boom"}`, wantErr: "boom"},
 	}
@@ -98,7 +99,12 @@ func assertAccessAnswer(t *testing.T, out AccessOutput, err error, wantErr strin
 // TestDomainAccess_Refusals covers the verification's hints and the inputs
 // both refuse before any request.
 func TestDomainAccess_Refusals(t *testing.T) {
-	for _, status := range []int{http.StatusUnprocessableEntity, http.StatusInternalServerError} {
+	for status, wantHint := range map[int]bool{
+		http.StatusNotFound:            true,
+		http.StatusForbidden:           true,
+		http.StatusUnprocessableEntity: true,
+		http.StatusInternalServerError: false,
+	} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, status, `{"message":"refused"}`)
@@ -107,8 +113,8 @@ func TestDomainAccess_Refusals(t *testing.T) {
 			if err == nil {
 				t.Fatalf("status %d: error = nil", status)
 			}
-			if got, want := strings.Contains(err.Error(), "TXT record"), status == http.StatusUnprocessableEntity; got != want {
-				t.Errorf("status %d: error = %v, hint present %v, want %v", status, err, got, want)
+			if got := strings.Contains(err.Error(), "TXT record"); got != wantHint {
+				t.Errorf("status %d: error = %v, hint present %v, want %v", status, err, got, wantHint)
 			}
 		})
 	}
@@ -144,6 +150,36 @@ func TestDomainAccess_Refusals(t *testing.T) {
 	if hits.Load() != 0 {
 		t.Errorf("%d requests sent, want none", hits.Load())
 	}
+}
+
+// TestDomainAccess_RequestThatCannotBeBuilt_ReturnsTheError holds both
+// requests to the failure that refuses them before they are sent.
+func TestDomainAccess_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	t.Run("verify", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := VerifyDomain(t.Context(), client, DomainVerifyInput{ProjectID: "5", Domain: "example.com"})
+		refused.AssertOnly(t, err, http.MethodPut, "/api/v4/projects/5/pages/domains/example%2Ecom/verify")
+	})
+	t.Run("access", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := CheckAccess(t.Context(), client, AccessInput{ProjectID: "5"})
+		refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/5/pages_access")
+	})
+}
+
+// TestVerifyDomain_UndecodableCapture_IsReported holds the verification to
+// reporting a domain the captured body cannot hold rather than publishing it
+// without what client-go leaves out.
+func TestVerifyDomain_UndecodableCapture_IsReported(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"domain":"example.com","certificate_expiration":"soon"}`)
+	}))
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "verify", Call: func() error {
+			_, err := VerifyDomain(t.Context(), client, DomainVerifyInput{ProjectID: "5", Domain: "example.com"})
+			return err
+		}},
+	})
 }
 
 // TestDomainAccess_CarryTheCallersContext holds both requests to the

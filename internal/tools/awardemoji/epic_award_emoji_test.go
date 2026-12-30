@@ -302,6 +302,57 @@ func TestEpicAwardEmoji_UndecodableImage_IsAnError(t *testing.T) {
 	}
 }
 
+// TestEpicAwardEmoji_RequestThatCannotBeBuilt_ReturnsTheError holds every
+// action to the failure that refuses its request before it is sent.
+func TestEpicAwardEmoji_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	const (
+		epicPath = "/api/v4/groups/g/epics/2/award_emoji"
+		notePath = "/api/v4/groups/g/epics/2/notes/9/award_emoji"
+	)
+	tests := []struct {
+		name         string
+		method, path string
+		call         func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "list", method: http.MethodGet, path: epicPath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListEpicAwardEmoji(ctx, c, EpicListInput{FullPath: "g", EpicIID: 2})
+			return err
+		}},
+		{name: "get", method: http.MethodGet, path: epicPath + "/7", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetEpicAwardEmoji(ctx, c, EpicAwardInput{FullPath: "g", EpicIID: 2, AwardID: 7})
+			return err
+		}},
+		{name: "create", method: http.MethodPost, path: epicPath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateEpicAwardEmoji(ctx, c, EpicCreateInput{FullPath: "g", EpicIID: 2, Name: "x"})
+			return err
+		}},
+		{name: "delete", method: http.MethodDelete, path: epicPath + "/7", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return DeleteEpicAwardEmoji(ctx, c, EpicAwardInput{FullPath: "g", EpicIID: 2, AwardID: 7})
+		}},
+		{name: "note list", method: http.MethodGet, path: notePath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListEpicNoteAwardEmoji(ctx, c, EpicNoteListInput{FullPath: "g", EpicIID: 2, NoteID: 9})
+			return err
+		}},
+		{name: "note get", method: http.MethodGet, path: notePath + "/7", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetEpicNoteAwardEmoji(ctx, c, EpicNoteAwardInput{FullPath: "g", EpicIID: 2, NoteID: 9, AwardID: 7})
+			return err
+		}},
+		{name: "note create", method: http.MethodPost, path: notePath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateEpicNoteAwardEmoji(ctx, c, EpicNoteCreateInput{FullPath: "g", EpicIID: 2, NoteID: 9, Name: "x"})
+			return err
+		}},
+		{name: "note delete", method: http.MethodDelete, path: notePath + "/7", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return DeleteEpicNoteAwardEmoji(ctx, c, EpicNoteAwardInput{FullPath: "g", EpicIID: 2, NoteID: 9, AwardID: 7})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.method, tt.path)
+		})
+	}
+}
+
 // TestEpicAwardEmoji_CarriesTheCallersContext holds every action to sending
 // its request with the caller's context, and to sending nothing under one
 // that already ended.

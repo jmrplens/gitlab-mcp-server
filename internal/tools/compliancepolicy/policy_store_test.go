@@ -539,6 +539,49 @@ func TestUpdatePolicy_SendsOnlyWhatTheCallerNamed(t *testing.T) {
 	}
 }
 
+// TestUpdatePolicy_EachFieldAlone_IsAChange asserts that every field on its
+// own is something to change: an update naming that one is sent, and sends
+// nothing else.
+func TestUpdatePolicy_EachFieldAlone_IsAChange(t *testing.T) {
+	cases := []struct {
+		name   string
+		fields PolicyUpdateFields
+		want   string
+	}{
+		{name: "name", fields: PolicyUpdateFields{Name: new("x")}, want: `"x"`},
+		{name: "description", fields: PolicyUpdateFields{Description: new("x")}, want: `"x"`},
+		{name: "trigger_type", fields: PolicyUpdateFields{TriggerType: new("x")}, want: `"x"`},
+		{name: "rules", fields: PolicyUpdateFields{Rules: &[]RuleInput{}}, want: `[]`},
+		{name: "actions", fields: PolicyUpdateFields{Actions: &[]ActionInput{}}, want: `[]`},
+		{name: "mode", fields: PolicyUpdateFields{Mode: new("x")}, want: `"x"`},
+		{name: "lifecycle_state", fields: PolicyUpdateFields{LifecycleState: new("x")}, want: `"x"`},
+		{name: "policy_scope", fields: PolicyUpdateFields{PolicyScope: &map[string]any{"match_mode": "any"}}, want: `{"match_mode":"any"}`},
+		{name: "scope_rego", fields: PolicyUpdateFields{ScopeRego: new("x")}, want: `"x"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, got := recordingClient(t, http.StatusOK, groupPolicyAnswer)
+			if _, err := UpdateGroupPolicy(t.Context(), client, GroupPolicyUpdateInput{GroupID: "team/sub", PolicyID: 7, PolicyUpdateFields: tc.fields}); err != nil {
+				t.Fatalf("UpdateGroupPolicy() error: %v", err)
+			}
+			assertBody(t, got.body, map[string]string{tc.name: tc.want})
+		})
+	}
+}
+
+// TestGetPolicy_NullTexts_AreEmpty asserts that a policy GitLab answers with
+// no description and neither Rego program publishes each as empty.
+func TestGetPolicy_NullTexts_AreEmpty(t *testing.T) {
+	client, _ := recordingClient(t, http.StatusOK, `{"id":7,"organization_id":1,"name":"Block","description":null,"policy_rego":null,"scope_rego":null}`)
+	out, err := GetGroupPolicy(t.Context(), client, GroupPolicyGetInput{GroupID: "team/sub", PolicyID: 7})
+	if err != nil {
+		t.Fatalf("GetGroupPolicy() error: %v", err)
+	}
+	if out.ID != 7 || out.Name != "Block" || out.Description != "" || out.PolicyRego != "" || out.ScopeRego != "" {
+		t.Errorf("GetGroupPolicy() = %+v, want policy 7 with its three texts empty", out)
+	}
+}
+
 // TestDeletePolicy_SendsTheDeleteOfItsScope asserts that each delete sends
 // DELETE of its scope's policy route and takes GitLab's 204 as success.
 func TestDeletePolicy_SendsTheDeleteOfItsScope(t *testing.T) {
@@ -722,6 +765,47 @@ func TestPolicyStore_CanceledContext_SendsNothing(t *testing.T) {
 			if err := call(testutil.CancelledCtx(t), client); !errors.Is(err, context.Canceled) {
 				t.Errorf("error = %v, want context.Canceled", err)
 			}
+		})
+	}
+}
+
+// TestPolicyStore_RequestThatCannotBeBuilt_ReturnsTheError asserts that every
+// helper returns the failure that refuses its request before it is sent.
+func TestPolicyStore_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	name := "x"
+	tests := []struct {
+		name         string
+		method, path string
+		call         func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "catalog", method: http.MethodGet, path: triggersRoute, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListTriggers(ctx, c, TriggerListInput{})
+			return err
+		}},
+		{name: "list", method: http.MethodGet, path: groupStoreRoute, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListGroupPolicies(ctx, c, GroupPolicyListInput{GroupID: "team/sub"})
+			return err
+		}},
+		{name: "get", method: http.MethodGet, path: groupStoreRoute + "/7", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetGroupPolicy(ctx, c, GroupPolicyGetInput{GroupID: "team/sub", PolicyID: 7})
+			return err
+		}},
+		{name: "create", method: http.MethodPost, path: groupStoreRoute, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateGroupPolicy(ctx, c, GroupPolicyCreateInput{GroupID: "team/sub", Name: "x", TriggerType: "y", Rules: []RuleInput{{Type: "custom"}}})
+			return err
+		}},
+		{name: "update", method: http.MethodPatch, path: groupStoreRoute + "/7", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := UpdateGroupPolicy(ctx, c, GroupPolicyUpdateInput{GroupID: "team/sub", PolicyID: 7, Name: &name})
+			return err
+		}},
+		{name: "delete", method: http.MethodDelete, path: groupStoreRoute + "/7", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return DeleteGroupPolicy(ctx, c, GroupPolicyDeleteInput{GroupID: "team/sub", PolicyID: 7})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.method, tt.path)
 		})
 	}
 }

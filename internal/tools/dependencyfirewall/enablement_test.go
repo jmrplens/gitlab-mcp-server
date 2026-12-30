@@ -105,6 +105,14 @@ func TestGetEnablement_ReadsEachAnswer(t *testing.T) {
 	}
 }
 
+// TestGetEnablement_RequestThatCannotBeBuilt_ReturnsTheError holds the read
+// to the failure that refuses its request before it is sent.
+func TestGetEnablement_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := GetEnablement(t.Context(), client, EnablementInput{ProjectID: "5"})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/5/dependency_firewall/enablement")
+}
+
 // TestGetEnablement_RefusesBeforeAnyRequestAndCarriesTheContext covers a
 // missing project, a cancelled context and the context the request carries.
 func TestGetEnablement_RefusesBeforeAnyRequestAndCarriesTheContext(t *testing.T) {

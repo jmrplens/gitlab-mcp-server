@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // TestDownload_SendsTheRouteAndPublishesTheContent holds the download to its
@@ -45,6 +46,37 @@ func TestDownload_NotFound_CarriesTheHint(t *testing.T) {
 	_, err := Download(t.Context(), client, DownloadInput{ProjectID: "1", FileID: 9})
 	if err == nil || !strings.Contains(err.Error(), "admin.secure_file_list") {
 		t.Errorf("error = %v, want the hint naming admin.secure_file_list", err)
+	}
+}
+
+// TestDownload_OverTheCeiling_IsRefusedNotTruncated holds a file above the
+// shared download ceiling to a refusal that names the way out, and one exactly
+// at the ceiling to being returned whole.
+func TestDownload_OverTheCeiling_IsRefusedNotTruncated(t *testing.T) {
+	tests := []struct {
+		name    string
+		size    int
+		wantErr bool
+	}{
+		{name: "at the ceiling", size: toolutil.MaxDownloadBytes},
+		{name: "one byte over", size: toolutil.MaxDownloadBytes + 1, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write(make([]byte, tt.size))
+			}))
+			out, err := Download(t.Context(), client, DownloadInput{ProjectID: "1", FileID: 9})
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), hintDownloadTooLarge) {
+					t.Fatalf("Download() error = %v, want the ceiling's hint", err)
+				}
+				return
+			}
+			if err != nil || out.SizeBytes != tt.size {
+				t.Fatalf("Download() = %d bytes, %v, want %d", out.SizeBytes, err, tt.size)
+			}
+		})
 	}
 }
 

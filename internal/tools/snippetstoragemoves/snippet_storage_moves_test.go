@@ -1183,23 +1183,62 @@ func TestStorageMoves_SnippetAuthor_IsReadFromTheCapture(t *testing.T) {
 	})
 }
 
-// TestStorageMoves_CapturedAnswerUnreadable_ReturnsError holds a single move
-// and a page of moves to an answer client-go decodes and the capture reader
-// cannot hold: a snippet author that is not an object.
+// TestStorageMoves_CapturedAnswerUnreadable_ReturnsError holds every route
+// that answers with a move or a page of them to an answer client-go decodes
+// and the capture reader cannot hold: a snippet author that is not an object.
 func TestStorageMoves_CapturedAnswerUnreadable_ReturnsError(t *testing.T) {
 	const bad = `{"id": 1, "state": "finished", "snippet": {"id": 55, "title": "s", "author": "ada"}}`
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v4/snippet_repository_storage_moves" {
+		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "repository_storage_moves") {
 			testutil.RespondJSON(w, http.StatusOK, `[`+bad+`]`)
 			return
 		}
 		testutil.RespondJSON(w, http.StatusOK, bad)
 	}))
-	if _, err := Get(context.Background(), client, IDInput{ID: 1}); err == nil {
-		t.Error("Get() error = nil, want the capture's decode error")
-	}
-	if _, err := RetrieveAll(context.Background(), client, ListInput{}); err == nil {
-		t.Error("RetrieveAll() error = nil, want the capture's decode error")
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "retrieve all", Call: func() error {
+			_, err := RetrieveAll(t.Context(), client, ListInput{})
+			return err
+		}},
+		{Name: "retrieve for snippet", Call: func() error {
+			_, err := RetrieveForSnippet(t.Context(), client, ListForSnippetInput{SnippetID: 55})
+			return err
+		}},
+		{Name: "get", Call: func() error {
+			_, err := Get(t.Context(), client, IDInput{ID: 1})
+			return err
+		}},
+		{Name: "get for snippet", Call: func() error {
+			_, err := GetForSnippet(t.Context(), client, SnippetMoveInput{SnippetID: 55, ID: 1})
+			return err
+		}},
+		{Name: "schedule", Call: func() error {
+			_, err := Schedule(t.Context(), client, ScheduleInput{SnippetID: 55})
+			return err
+		}},
+	})
+}
+
+// TestStorageMoves_NullOrAbsentSnippet_PublishesTheMoveAlone holds an answer
+// whose snippet is null, or that carries none, to the move with no snippet
+// rather than to one with an empty snippet.
+func TestStorageMoves_NullOrAbsentSnippet_PublishesTheMoveAlone(t *testing.T) {
+	for name, body := range map[string]string{
+		"null":   `{"id": 2, "state": "finished", "snippet": null}`,
+		"absent": `{"id": 2, "state": "finished"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, body)
+			}))
+			out, err := Get(t.Context(), client, IDInput{ID: 2})
+			if err != nil {
+				t.Fatalf("Get() error = %v", err)
+			}
+			if out.ID != 2 || out.Snippet != nil {
+				t.Errorf("Get() = %+v, want move 2 with no snippet", out)
+			}
+		})
 	}
 }
 
