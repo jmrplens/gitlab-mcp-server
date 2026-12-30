@@ -144,9 +144,7 @@ func FormatPolicyMarkdown(out PolicyOutput) string {
 	c.Text("Description", out.Description)
 	c.Time("Created", out.CreatedAt)
 	c.Time("Updated", out.UpdatedAt)
-	if len(out.ScopeDimensions) > 0 {
-		c.Field("Scope dimensions", strings.Join(out.ScopeDimensions, ", "))
-	}
+	c.Field("Scope dimensions", strings.Join(out.ScopeDimensions, ", "))
 	writeEntries(c, "Rules", out.Rules)
 	writeEntries(c, "Actions", out.Actions)
 	writeViolationDetails(c, out.ViolationDetails)
