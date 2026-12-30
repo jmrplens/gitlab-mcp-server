@@ -229,6 +229,63 @@ func TestNarrowedCallMiddleware_AnEmptyTierPrunedMember_IsTakenOutOfTheCall(t *t
 	}
 }
 
+// TestNarrowedCallMiddleware_AFieldTheInputExplains_IsAnsweredWithTheReason
+// verifies that an entry field a new branch rule has no use for is answered
+// with why and what to send instead, where the SDK would call it unexpected, on
+// the individual surface and on meta alike. A call that names none, one whose
+// field nobody explains, one of an action whose input explains none and one
+// whose arguments are no object go on as they came.
+func TestNarrowedCallMiddleware_AFieldTheInputExplains_IsAnsweredWithTheReason(t *testing.T) {
+	protect := individualTool(t, "branch.protect")
+	const entryID = "An id and _destroy name an entry the rule already has, and a new rule has none."
+	for _, tc := range []struct {
+		name      string
+		surface   string
+		tool      string
+		arguments string
+		want      []string
+	}{
+		{
+			"individual, the id of an entry", config.ToolSurfaceIndividual, protect,
+			`{"project_id":"42","branch_name":"main","allowed_to_push":[{"id":7,"deploy_key_id":1}]}`,
+			[]string{protect + ": invalid params for this action: ", `unknown field "id"`, entryID, "branch.update_protected"},
+		},
+		{
+			"individual, a deploy key that merges", config.ToolSurfaceIndividual, protect,
+			`{"project_id":"42","branch_name":"main","allowed_to_merge":[{"deploy_key_id":1}]}`,
+			[]string{protect + ": ", `unknown field "deploy_key_id"`, "give it in allowed_to_push"},
+		},
+		{
+			"meta, the removal of an entry", config.ToolSurfaceMeta, "gitlab_branch",
+			`{"action":"protect","params":{"project_id":"42","branch_name":"main","allowed_to_push":[{"_destroy":true}]}}`,
+			[]string{"gitlab_branch/protect: ", `unknown field "_destroy"`, entryID},
+		},
+		{"params of the schema", config.ToolSurfaceIndividual, protect, `{"project_id":"42","branch_name":"main"}`, nil},
+		{"a field nobody explains", config.ToolSurfaceIndividual, protect, `{"project_id":"42","branch":"main"}`, nil},
+		{"arguments that are no object", config.ToolSurfaceIndividual, protect, `[1]`, nil},
+		{"an action that explains none", config.ToolSurfaceIndividual, individualTool(t, "branch.get"), `{"project_id":"42","id":7}`, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			index := freeIndex(t, tc.surface)
+			reached := &mcp.CallToolResult{}
+			next := func(context.Context, string, mcp.Request) (mcp.Result, error) { return reached, nil }
+			result, err := NarrowedCallMiddleware(func() *ToolActions { return index })(next)(context.Background(), methodToolsCall, metaCall(tc.tool, tc.arguments))
+			if tc.want == nil {
+				if err != nil || result != mcp.Result(reached) {
+					t.Fatalf("NarrowedCallMiddleware = %+v, %v; want the call passed on", result, err)
+				}
+				return
+			}
+			text := answeredText(t, result, err, reached)
+			for _, part := range tc.want {
+				if !strings.Contains(text, part) {
+					t.Errorf("NarrowedCallMiddleware text = %q, want it to contain %q", text, part)
+				}
+			}
+		})
+	}
+}
+
 // TestToolActions_TierPrunedRefusal_LeavesEveryOtherCallAlone verifies the
 // calls the check does not answer: a call sending only served params, one
 // whose params cannot be read, a tool that runs no route of this index, an

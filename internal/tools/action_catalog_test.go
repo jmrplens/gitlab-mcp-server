@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"regexp"
@@ -3472,6 +3473,73 @@ func TestRoleHint_EveryCorrectedRoute_FollowsAPermissionRefusalAndNothingElse(t 
 			}
 		})
 	}
+}
+
+// TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion drives every
+// action of the Ultimate catalog, with a placeholder in every required input,
+// against a GitLab that refuses the token's scope and one that refuses the
+// account, and requires an answer with no suggestion: what a handler suggests
+// for its 403 is a role, a license or an owner, and neither refusal is about
+// one. [roleHintRoutes] holds the hint itself for the actions it lists; this
+// holds that no other action gives one where it cannot be right.
+func TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion(t *testing.T) {
+	for name, body := range map[string]string{
+		"a scope the token lacks": `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`,
+		"a blocked account":       `{"message":"403 Forbidden - Your account has been blocked"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			// A server of its own rather than [testutil.NewTestClient], which
+			// would write a placeholder request for every action into the
+			// request inventory.
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusForbidden, body)
+			}))
+			t.Cleanup(srv.Close)
+			client, err := gitlabclient.NewClient(&config.Config{GitLabURL: srv.URL, GitLabToken: "test-token", DisableRetries: true})
+			if err != nil {
+				t.Fatalf("create the refused GitLab client: %v", err)
+			}
+			refused := 0
+			for _, action := range mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Actions() {
+				answer := errorWithPlaceholders(action)
+				if !strings.Contains(answer, "403") {
+					continue
+				}
+				refused++
+				// The answer to a HEAD has no body, so nothing there tells a
+				// refused credential from a missing role.
+				if action.ID != "branch.exists" && strings.Contains(answer, "Suggestion:") {
+					t.Errorf("%s answers %q, want no suggestion", action.ID, answer)
+				}
+			}
+			// The rest stop before a request over a rule of their own, or
+			// answer a refusal of an optional read in their output.
+			if refused < 1000 {
+				t.Errorf("%d actions reached GitLab and reported its refusal, too few for the rule to have judged the catalog", refused)
+			}
+		})
+	}
+}
+
+// errorWithPlaceholders runs action with a placeholder in every required input,
+// and in one group of a rule over several, and returns the text of its error,
+// or "" for none.
+func errorWithPlaceholders(action actioncatalog.Action) string {
+	props, _ := action.Route.InputSchema["properties"].(map[string]any)
+	names := requiredInputs(action.Route.InputSchema)
+	if groups := actioncatalog.RequiredParamAlternatives(action.Route.InputSchema); len(groups) > 0 {
+		names = slices.Concat(names, groups[0])
+	}
+	params := map[string]any{}
+	for _, name := range names {
+		prop, _ := props[name].(map[string]any)
+		params[name] = placeholderParam(name, prop)
+	}
+	maps.Copy(params, dateInputCompanions[string(action.ID)])
+	if _, err := action.Route.Handler(context.Background(), params); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // notADateInput declares the date-named inputs that are not dates, keyed by

@@ -60302,7 +60302,7 @@
   },
   {
     "name": "gitlab_environment_stop",
-    "description": "Stop a running environment in a GitLab project. Triggers any on_stop actions defined in CI/CD. Use force=true to stop even if the environment has active deployments. Returns: id, name, slug, state, tier, external_url. See also: gitlab_environment_get.",
+    "description": "Stop a running environment in a GitLab project. Runs the on_stop jobs its CI/CD configuration defines, and force=true stops it without running them. Returns: id, name, slug, state, tier, external_url. See also: gitlab_environment_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

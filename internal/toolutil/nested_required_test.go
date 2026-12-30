@@ -280,6 +280,62 @@ func TestMissingNestedParamsRefusal_KeysThatDifferInCase_AreJudgedAsOneValue(t *
 	}
 }
 
+// TestMissingNestedParamsRefusal_ANullAfterARequiredList_TakesItAway verifies
+// that a required member given under one spelling and null under a later one is
+// missing: the decoder empties the list with the null. The same null written
+// before the list, or for a member that is no list, leaves what was given.
+func TestMissingNestedParamsRefusal_ANullAfterARequiredList_TakesItAway(t *testing.T) {
+	type linked struct {
+		IDs  []int64 `json:"work_item_ids"       jsonschema:"Items to link,required"`
+		Type string  `json:"link_type,omitempty"`
+	}
+	type input struct {
+		Linked *linked `json:"linked_items,omitempty"`
+	}
+	derived := RouteAction(nil, func(context.Context, *gitlabclient.Client, input) (testOutput, error) {
+		return testOutput{}, nil
+	}).InputSchema
+	// A schema written by hand says array alone, where the derived one has a
+	// null beside it.
+	written := map[string]any{"type": "object", "properties": map[string]any{
+		"linked_items": map[string]any{
+			"type": "object", "required": []any{"work_item_ids"},
+			"properties": map[string]any{
+				"work_item_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}},
+				"link_type":     map[string]any{"type": "string"},
+			},
+		},
+	}}
+	const missing = "missing required params: linked_items.work_item_ids. Nothing was sent."
+	for _, tc := range []struct {
+		name   string
+		params map[string]any
+		ids    []int64
+		want   string
+	}{
+		{"a null after the list", map[string]any{"Work_item_ids": []any{1}, "work_item_ids": nil}, nil, missing},
+		{"a null before the list", map[string]any{"Work_item_ids": nil, "work_item_ids": []any{1}}, []int64{1}, ""},
+		{"the list alone", map[string]any{"work_item_ids": []any{1}}, []int64{1}, ""},
+	} {
+		for kind, inputSchema := range map[string]map[string]any{"derived": derived, "written by hand": written} {
+			t.Run(tc.name+", schema "+kind, func(t *testing.T) {
+				params := map[string]any{"linked_items": tc.params}
+				encoded, marshalErr := json.Marshal(params)
+				if marshalErr != nil {
+					t.Fatalf("write the params: %v", marshalErr)
+				}
+				var decoded input
+				if decodeErr := json.Unmarshal(encoded, &decoded); decodeErr != nil || decoded.Linked == nil || !slices.Equal(decoded.Linked.IDs, tc.ids) {
+					t.Fatalf("the params decode to %+v, %v, want the ids %v", decoded.Linked, decodeErr, tc.ids)
+				}
+				if got := refusalText(MissingNestedParamsRefusal("demo", ActionRoute{InputSchema: inputSchema}, params)); (tc.want == "") != (got == "") || !strings.Contains(got, tc.want) {
+					t.Errorf("refusal = %q, want %q", got, tc.want)
+				}
+			})
+		}
+	}
+}
+
 // TestMissingNestedParamsRefusal_AMemberGitLabTakesMissing_IsLetThrough
 // verifies the exemptions: the member an entry of [nestedRequiredExemptions]
 // names for the action is not asked for, its siblings are, and no other action

@@ -86,7 +86,8 @@ const listEntries = "[]"
 
 // nestedParamsNamed is how many missing members one refusal names. A list
 // can hold as many entries as a request body has room for, and the refusal
-// goes back to the model and into the log line of the call.
+// goes back to the model and into the log line of the call. Register row
+// RQB-010 declares this constant as one of its enforcement sites.
 const nestedParamsNamed = 10
 
 // MissingNestedParamsRefusal returns the tool error, prefixed with callName,

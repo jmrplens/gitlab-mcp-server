@@ -3013,6 +3013,37 @@ func TestUpdate_StaleLockVersion_SaysToReadTheEpicAgain(t *testing.T) {
 	}
 }
 
+// TestUpdate_ReactionBesideAField_ServerErrorSaysToSendItAlone verifies that
+// the 500 GitLab gives a thumbs up sent with a change to the epic names the
+// reaction as what to send apart, and that a 500 without a reaction, and
+// another status with one, do not.
+func TestUpdate_ReactionBesideAField_ServerErrorSaysToSendItAlone(t *testing.T) {
+	thumbsUp := &toolutil.WorkItemAwardEmoji{Action: "ADD", Name: "thumbsup"}
+	for _, tc := range []struct {
+		name     string
+		status   int
+		reaction *toolutil.WorkItemAwardEmoji
+		explains bool
+	}{
+		{"a 500 with a reaction", http.StatusInternalServerError, thumbsUp, true},
+		{"a 500 without one", http.StatusInternalServerError, nil, false},
+		{"a 400 with a reaction", http.StatusBadRequest, thumbsUp, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tc.status, `{"errors":[{"message":"refused"}]}`)
+			}))
+			_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 42, Title: "x", AwardEmoji: tc.reaction})
+			if err == nil {
+				t.Fatal("Update() error = nil, want the refusal")
+			}
+			if got := strings.Contains(err.Error(), "send award_emoji in a call of its own"); got != tc.explains {
+				t.Errorf("the error says to send the reaction alone = %t, want %t: %v", got, tc.explains, err)
+			}
+		})
+	}
+}
+
 // TestUpdate_WeightNullThroughTheMetaDecoder_ReachesTheWire drives a null
 // weight through toolutil.UnmarshalParams, the decoder every surface's
 // arguments go through, and asserts the mutation removes the epic's weight. A

@@ -83,9 +83,10 @@ func (t *ToolActions) withheldAnswer(name, action string) (string, bool) {
 // ([ToolActions.WithheldMessage], issue 1282), counted as the dynamic
 // surface counts the same answer, as an unknown action; and a call to an
 // individual or meta tool sending params its action's tier left out of the
-// served schema ([ToolActions.TierPrunedRefusal], issue 1239), counted as
-// invalid params. The answer is a tool result returned in the dispatcher's
-// place.
+// served schema ([ToolActions.TierPrunedRefusal], issue 1239), and one naming a
+// field its action's input explains ([toolutil.UnknownFieldRefusal]), which the
+// SDK would call unexpected and no more, both counted as invalid params. The
+// answer is a tool result returned in the dispatcher's place.
 //
 // A call it lets through goes on without the pruned members that say nothing,
 // which the individual tools' schemas do not hold ([toolutil.DropEmptyTierPruned]),
@@ -111,6 +112,10 @@ func NarrowedCallMiddleware(actions func() *ToolActions) mcp.Middleware {
 				return toolutil.ErrorResult(message), nil
 			}
 			if refusal, callName := index.TierPrunedRefusal(raw.Name, raw.Arguments); refusal != nil {
+				toolutil.LogToolRefusal(ctx, nil, callName, toolutil.RefusalInvalidParams)
+				return refusal, nil
+			}
+			if refusal, callName := index.unknownFieldRefusal(raw.Name, raw.Arguments); refusal != nil {
 				toolutil.LogToolRefusal(ctx, nil, callName, toolutil.RefusalInvalidParams)
 				return refusal, nil
 			}

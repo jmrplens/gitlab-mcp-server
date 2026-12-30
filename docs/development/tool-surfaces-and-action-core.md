@@ -708,6 +708,14 @@ parameter and a blank element of a list are all left for the schema to judge.
 `TestCreateServer_ClosedInputs_LeftBlank_AreLeftOut` holds every surface to
 it.
 
+A field an input does not have can still mean something: an entry `id` belongs
+to a protected branch rule that is there, and a new rule has none. An input
+that knows says so with `toolutil.UnknownFieldHinter`, and the reason follows
+the refusal on every surface. The SDK would answer such a call first where it
+holds it to a schema, with "unexpected additional properties" and no more, so
+`toolvisibility.NarrowedCallMiddleware` asks `toolutil.UnknownFieldRefusal`
+before it.
+
 ### Served arrays
 
 Every array a served input schema carries, at any depth, says what it holds in

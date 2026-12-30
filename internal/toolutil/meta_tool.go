@@ -1360,19 +1360,56 @@ type UnknownFieldHinter interface {
 }
 
 // explainUnknownField adds the hint of input to a decoding error that names a
-// field it does not have. encoding/json gives that error no type, so the field
-// is read from its text.
+// field it does not have.
 func explainUnknownField(input any, err error) error {
-	hinter, hints := input.(UnknownFieldHinter)
-	_, quoted, unknown := strings.Cut(err.Error(), "unknown field ")
-	if !hints || !unknown {
-		return err
-	}
-	hint := hinter.UnknownFieldHint(strings.Trim(quoted, `"`))
+	hint := unknownFieldHint(input, err)
 	if hint == "" {
 		return err
 	}
 	return fmt.Errorf("%w. %s", err, hint)
+}
+
+// unknownFieldHint is what input says of the field a decoding error names, and
+// empty when it says nothing or err names none. encoding/json gives that error
+// no type, so the field is read from its text.
+func unknownFieldHint(input any, err error) string {
+	hinter, hints := input.(UnknownFieldHinter)
+	_, quoted, unknown := strings.Cut(err.Error(), "unknown field ")
+	if !hints || !unknown {
+		return ""
+	}
+	return hinter.UnknownFieldHint(strings.Trim(quoted, `"`))
+}
+
+// ExplainsUnknownFields reports whether the input of route says of a field it
+// does not have what the caller meant ([UnknownFieldHinter]).
+func ExplainsUnknownFields(route ActionRoute) bool {
+	return route.InputType != nil && route.InputType.Implements(reflect.TypeFor[UnknownFieldHinter]())
+}
+
+// UnknownFieldRefusal is the tool error, prefixed with callName, that the meta
+// dispatcher answers a call to route with when params name a field the input
+// explains ([ExplainsUnknownFields]). It is nil for any other params, those the
+// handler refuses for another reason included.
+//
+// The surfaces whose schema the SDK holds a call to before any handler runs ask
+// it first, since the SDK says of such a field that it is unexpected and no
+// more.
+func UnknownFieldRefusal(callName string, route ActionRoute, params map[string]any) *mcp.CallToolResult {
+	if !ExplainsUnknownFields(route) {
+		return nil
+	}
+	decoded, _ := decodedParams(route, params)
+	data, err := json.Marshal(decoded)
+	if err != nil {
+		return nil
+	}
+	input := reflect.New(route.InputType)
+	err = strictUnmarshal(data, input.Interface())
+	if err == nil || unknownFieldHint(input.Elem().Interface(), err) == "" {
+		return nil
+	}
+	return ErrorResult(callName + ": " + newParamValidationError(invalidActionParamsError, explainUnknownField(input.Elem().Interface(), err)).Error())
 }
 
 // decodableParams returns params as [UnmarshalParams] decodes them into a

@@ -4591,6 +4591,41 @@ func TestWrapErrWithHint_FineGrainedRefusal_DropsTheHandlersHint(t *testing.T) {
 	})
 }
 
+// TestWrapErrWithHint_CredentialRefusedWith403_DropsTheHandlersHint verifies
+// that the hint of a handler does not follow a 403 that refuses the token's
+// scopes or the account, however the handler keyed it, and that the
+// composition is then WrapErrWithMessage's. A 403 that may be a role, and any
+// other status, keep the hint.
+func TestWrapErrWithHint_CredentialRefusedWith403_DropsTheHandlersHint(t *testing.T) {
+	const roleHint = "updating the pipeline requires the Developer role"
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		hinted bool
+	}{
+		{"a scope the token lacks", http.StatusForbidden, `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`, false},
+		{"a blocked account", http.StatusForbidden, `{"message":"403 Forbidden - Your account has been blocked"}`, false},
+		{"a role", http.StatusForbidden, `{"message":"403 Forbidden"}`, true},
+		{"a conflict", http.StatusConflict, `{"message":"409 Conflict"}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, refusal := restAnswer(t, http.MethodPut, "projects/1/pipelines/2/metadata", tc.status, tc.body)
+			for wrapper, got := range map[string]string{
+				"WrapErrWithHint":       WrapErrWithHint("pipelineUpdate", refusal, roleHint).Error(),
+				"WrapErrWithStatusHint": WrapErrWithStatusHint("pipelineUpdate", refusal, tc.status, roleHint).Error(),
+			} {
+				if strings.Contains(got, "Suggestion: "+roleHint) != tc.hinted {
+					t.Errorf("%s() = %q, carries the hint: %t, want %t", wrapper, got, !tc.hinted, tc.hinted)
+				}
+				if want := WrapErrWithMessage("pipelineUpdate", refusal).Error(); !tc.hinted && got != want {
+					t.Errorf("%s() = %q, want WrapErrWithMessage's %q", wrapper, got, want)
+				}
+			}
+		})
+	}
+}
+
 // TestSanitizeError_FineGrainedRefusal_IsDescribedOnce verifies the
 // description reaches a model whatever route the error took to the
 // dispatcher: a GraphQL refusal a handler returns straight from

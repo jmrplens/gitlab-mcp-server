@@ -118,6 +118,26 @@ var protectBranchSurfaces = []struct {
 	{surface: "dynamic", opens: `{"name":"gitlab_execute_action","arguments":{"action":"branch.protect","params":{`, closes: `}}}`},
 }
 
+// TestTierParams_AFieldANewRuleLacksIsAnsweredWithTheReason protects a branch
+// with an entry that names its id on each surface. A rule being created has no
+// entry to name, and each surface says so, the individual one too, where the
+// SDK called the field an unexpected property and said no more.
+func TestTierParams_AFieldANewRuleLacksIsAnsweredWithTheReason(t *testing.T) {
+	for _, tc := range protectBranchSurfaces {
+		t.Run(tc.surface, func(t *testing.T) {
+			env := baseEnv(startFakeGitLab(t).URL)
+			env["GITLAB_MCP_TOOL_SURFACE"] = tc.surface
+			s := startSession(t, env)
+
+			call := tc.opens + `"project_id":"42","branch_name":"main","allowed_to_push":[{"id":7,"deploy_key_id":5}]` + tc.closes
+			text := resultText(t, s.call(t, request(1, "tools/call", call)))
+			if !strings.Contains(text, `unknown field "id"`) || !strings.Contains(text, "a new rule has none") {
+				t.Errorf("the answer %q does not name the field and say that a new rule has none", text)
+			}
+		})
+	}
+}
+
 // TestTierParams_AnEmptyPremiumMemberIsNotSentAndRefusesNothing protects a
 // branch on an Enterprise Edition instance pinned to Free, which takes a role in
 // an entry, with an entry whose paid member is null, an empty text or an empty

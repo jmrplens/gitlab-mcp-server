@@ -160,6 +160,12 @@ func requestDecisions() []Decision {
 			// coordinate length above is.
 			enforce("internal/tools/vulnerabilities", "maxCommentRunes"),
 			enforce(pkgToolutil, "maxGitLabMessageLen"),
+			// The params one refusal names, of the missing members of a list's
+			// entries, of the unknown ones beside them and of the entries that
+			// give a param the instance does not have.
+			enforce(pkgToolutil, "nestedParamsNamed"),
+			enforce(pkgToolutil, "boundedNames"),
+			enforce(pkgToolutil, "TierPrunedParams"),
 			// GitLab's reason for a failed transfer as a project or group
 			// transfer quotes it, the length GitLab stores it at.
 			enforce("internal/tools/waitpoll", "transferReasonMaxRunes"),
