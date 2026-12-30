@@ -86,6 +86,165 @@ func TestTierPrunedParams_ReadsTheCallAfterItsAliases(t *testing.T) {
 	}
 }
 
+// tierNestedEntry is one entry of a list with a paid member, and one of its
+// own kind below it, as a self-referring input has.
+type tierNestedEntry struct {
+	UserID int64             `json:"user_id,omitempty"`
+	RoleID *int64            `json:"role_id,omitempty" tier:"ultimate"`
+	Below  []tierNestedEntry `json:"below,omitempty"`
+}
+
+// tierNestedFilters is an object with a paid member and an object below it.
+type tierNestedFilters struct {
+	Search string             `json:"search,omitempty"`
+	Weight string             `json:"weight,omitempty" tier:"premium"`
+	Fields []string           `json:"fields,omitempty" tier:"premium"`
+	Not    *tierNestedFilters `json:"not,omitempty"`
+}
+
+// tierNestedInput is an input whose paid members sit below its root.
+type tierNestedInput struct {
+	Name    string             `json:"name,omitempty"`
+	Filters *tierNestedFilters `json:"filters,omitempty"`
+	Push    []tierNestedEntry  `json:"push,omitempty"`
+	Whole   *tierNestedFilters `json:"whole,omitempty" tier:"premium"`
+	Labels  map[string]string  `json:"labels,omitempty"`
+	Count   *int               `json:"count,omitempty"`
+}
+
+// TestTierPrunedParams_AnotherSpellingOfAMember_IsReadAsTheHandlerDecodesIt
+// verifies a paid member the decoder fills from another spelling is found: the
+// access level of a list's entry given as a role alone, by name or number, as
+// one of its aliases, and as an object sent for the list; and that an entry
+// that names something else is let through.
+func TestTierPrunedParams_AnotherSpellingOfAMember_IsReadAsTheHandlerDecodesIt(t *testing.T) {
+	type entry struct {
+		UserID      int64 `json:"user_id,omitempty"`
+		AccessLevel *int  `json:"access_level,omitempty" tier:"premium"`
+	}
+	type input struct {
+		Push []entry `json:"allowed_to_push,omitempty"`
+	}
+	rt := reflect.TypeFor[input]()
+	route := ActionRoute{InputType: rt, TierPruned: TierPrunedFields(rt, edition.Free)}
+	for _, tc := range []struct {
+		name string
+		push any
+		want []string
+	}{
+		{"a role by name", []any{map[string]any{"user_id": 1}, "maintainer"}, []string{"allowed_to_push[1].access_level"}},
+		{"a role by number", []any{40}, []string{"allowed_to_push[0].access_level"}},
+		{"a role in place of the list", "maintainer", []string{"allowed_to_push[0].access_level"}},
+		{"an alias of the member", []any{map[string]any{"group_access_level": 40}}, []string{"allowed_to_push[0].access_level"}},
+		{"an alias in an object sent for the list", map[string]any{"deploy_access_level": 40}, []string{"allowed_to_push[0].access_level"}},
+		{"another member", []any{map[string]any{"user_id": 1}}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := TierPrunedParams(route, map[string]any{"allowed_to_push": tc.push}); !slices.Equal(got, tc.want) {
+				t.Errorf("TierPrunedParams() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestTierPrunedFields_NestedMembers_AreNamedByTheirPath verifies the fields
+// pruned below the root: each by its path, a list's entries as [], through
+// pointers and lists, once for a type that holds itself, with nothing named
+// below a field pruned whole.
+func TestTierPrunedFields_NestedMembers_AreNamedByTheirPath(t *testing.T) {
+	rt := reflect.TypeFor[tierNestedInput]()
+	free := map[string]string{
+		"filters.weight": "premium", "filters.fields": "premium", "push[].role_id": "ultimate", "whole": "premium",
+	}
+	for _, tc := range []struct {
+		tier edition.Tier
+		want map[string]string
+	}{
+		{edition.Free, free},
+		{edition.Premium, map[string]string{"push[].role_id": "ultimate"}},
+		{edition.Ultimate, nil},
+	} {
+		t.Run(tc.tier.String(), func(t *testing.T) {
+			if got := TierPrunedFields(rt, tc.tier); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("TierPrunedFields(%s) = %v, want %v", tc.tier, got, tc.want)
+			}
+		})
+	}
+	if got := TierPrunedFields(nil, edition.Free); got != nil {
+		t.Errorf("TierPrunedFields(nil) = %v, want nil", got)
+	}
+}
+
+// TestTierPrunedParams_NestedMembers_AreReadWhereTheCallGivesThem verifies
+// which members below the root a call is refused for: each by the path the
+// call gives it at, in an object, in any entry of a list, in an object sent
+// for a list and under another case of its name, a zero included; and that a
+// member given as null, as an empty text or as an empty list, which the
+// handler sends nothing of, is let through, as is a value that is no object.
+func TestTierPrunedParams_NestedMembers_AreReadWhereTheCallGivesThem(t *testing.T) {
+	route := ActionRoute{
+		InputType:  reflect.TypeFor[tierNestedInput](),
+		TierPruned: TierPrunedFields(reflect.TypeFor[tierNestedInput](), edition.Free),
+	}
+	filters := func(name string, value any) map[string]any {
+		return map[string]any{"name": "x", "filters": map[string]any{"search": "y", name: value}}
+	}
+	for _, tc := range []struct {
+		name   string
+		params map[string]any
+		want   []string
+	}{
+		{"a member of an object", filters("weight", "3"), []string{"filters.weight"}},
+		{"another case of its name", filters("Weight", "3"), []string{"filters.weight"}},
+		{"two cases of its name", map[string]any{"filters": map[string]any{"weight": "3", "WEIGHT": "4"}}, []string{"filters.weight"}},
+		{"a list", filters("fields", []any{"a"}), []string{"filters.fields"}},
+		{"the entries of a list", map[string]any{"push": []any{map[string]any{"user_id": 1}, map[string]any{"role_id": 2}, map[string]any{"role_id": 0}}}, []string{"push[1].role_id", "push[2].role_id"}},
+		{"an object sent for a list", map[string]any{"push": map[string]any{"role_id": 2}}, []string{"push[0].role_id"}},
+		{"a field pruned whole, whatever it holds", map[string]any{"whole": nil}, []string{"whole"}},
+		{"served members alone", filters("search", "z"), nil},
+		{"a null", filters("weight", nil), nil},
+		{"an empty text", filters("weight", ""), nil},
+		{"an empty list", filters("fields", []any{}), nil},
+		{"a null object", map[string]any{"filters": nil, "push": nil}, nil},
+		{"a text for an object", map[string]any{"filters": `{"weight":"3"}`, "push": `[{"role_id":2}]`}, nil},
+		{"a free-form map", map[string]any{"labels": map[string]any{"weight": "3"}}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := TierPrunedParams(route, tc.params); !slices.Equal(got, tc.want) {
+				t.Errorf("TierPrunedParams() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	t.Run("a param that does not decode", func(t *testing.T) {
+		params := map[string]any{"count": "1e400", "filters": map[string]any{"weight": "3"}}
+		if got := TierPrunedParams(route, params); !slices.Equal(got, []string{"filters.weight"}) {
+			t.Errorf("TierPrunedParams() = %v, want the tier told beside a number that does not fit", got)
+		}
+	})
+	t.Run("a list of many entries is named by its first ones", func(t *testing.T) {
+		entries := slices.Repeat([]any{map[string]any{"role_id": 2}}, 200)
+		got := TierPrunedParams(route, map[string]any{"push": entries, "whole": 1})
+		if len(got) != nestedParamsNamed+1 || got[0] != "push[0].role_id" || !slices.Contains(got, "whole") {
+			t.Errorf("TierPrunedParams() = %v, want the first %d entries and the other param", got, nestedParamsNamed)
+		}
+	})
+	t.Run("the refusal words the tier of each path", func(t *testing.T) {
+		text := refusalText(TierPrunedParamsRefusal("demo/run", route, []string{"filters.weight", "push[12].role_id"}, edition.Free, true, true))
+		if !strings.Contains(text, `param "filters.weight" needs GitLab Premium or Ultimate and param "push[12].role_id" needs GitLab Ultimate`) {
+			t.Errorf("refusal = %q, want each path with its tier", text)
+		}
+	})
+}
+
+// TestTierPrunedRoots_NamesTheParamsAPrunedFieldSitsIn verifies the names of
+// the root a reader of a call's names alone has to look for.
+func TestTierPrunedRoots_NamesTheParamsAPrunedFieldSitsIn(t *testing.T) {
+	route := ActionRoute{TierPruned: map[string]string{"weight": "premium", "filters.weight": "premium", "filters.not.weight": "premium", "push[].role_id": "ultimate"}}
+	if got, want := TierPrunedRoots(route), []string{"filters", "push", "weight"}; !slices.Equal(got, want) {
+		t.Errorf("TierPrunedRoots() = %v, want %v", got, want)
+	}
+}
+
 // TestTierPrunedParamsRefusal_WordsEachParamAndTheSessionTier pins the answer
 // a tier-pruned param gets: what each needs, the tier the session was built
 // for, pinned or detected, the way out, and, when nothing told the caller the

@@ -239,6 +239,8 @@ Then it checks `params` against the action's schema. An unknown parameter, inclu
 gitlab_execute_action/<action>: invalid params. Unknown params: ... Did you mean ...? Missing required params: ... Missing one of ... Valid params: ...
 ```
 
+A required member left out of an object, or of an entry of a list, is refused the same way and named by its path, as in `missing required params: relative_date_filters.closed_after.amount. Nothing was sent.`
+
 A parameter the instance's tier leaves out of the action's schema is not listed among the unknown ones. It is refused before them, with the tier it needs and nothing sent, as `assignee_id` is on `project.board_update` at the Free tier ([Argument errors](/gitlab-mcp-server/operations/error-handling/#argument-errors)).
 
 A call that passes this check and still carries a value the action cannot take is answered by the backing handler, with the same validation error it returns on the meta surface.

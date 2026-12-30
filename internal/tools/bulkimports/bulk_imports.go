@@ -32,7 +32,7 @@ type EntityInput struct {
 	SourceType           string `json:"source_type" jsonschema:"Source type: group_entity or project_entity"`
 	SourceFullPath       string `json:"source_full_path" jsonschema:"Full path of the source entity"`
 	DestinationSlug      string `json:"destination_slug" jsonschema:"Slug for destination"`
-	DestinationNamespace string `json:"destination_namespace" jsonschema:"Destination namespace path"`
+	DestinationNamespace string `json:"destination_namespace" jsonschema:"Full path of the existing group to import into. For a group_entity, an empty text creates a top-level group"`
 	MigrateProjects      *bool  `json:"migrate_projects,omitempty" jsonschema:"Whether to migrate projects"`
 	MigrateMemberships   *bool  `json:"migrate_memberships,omitempty" jsonschema:"Whether to migrate memberships"`
 }

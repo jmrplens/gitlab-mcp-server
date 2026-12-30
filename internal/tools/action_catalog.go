@@ -242,13 +242,20 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier) toolutil
 	// fields, but the GitLab instance may still return them (some CE/Free
 	// responses include Premium/Ultimate keys with default values), and the MCP
 	// server must not reject its own tool output over those extra properties.
-	spec.Route.InputSchema = pruneSchemaFieldsByTier(spec.Route.InputSchema, spec.Route.InputType, tier, false)
-	spec.Route.OutputSchema = pruneSchemaFieldsByTier(spec.Route.OutputSchema, spec.Route.OutputType, tier, true)
+	//
+	// The input is pruned at every depth, the entries of its lists included.
+	// The output is pruned at its root alone, the tags below it saying what a
+	// field needs to a reader of the type.
+	//
 	// What was pruned from the input travels on the route, read once here, so
 	// a dispatcher refuses a call sending one of those params with the tier
 	// it needs instead of decoding it into the input type, where the field
 	// still exists, and sending it (issue 1239).
 	spec.Route.TierPruned = toolutil.TierPrunedFields(spec.Route.InputType, tier)
+	spec.Route.InputSchema = pruneSchemaFieldsByTier(spec.Route.InputSchema, spec.Route.InputType, tier, spec.Route.TierPruned, false)
+	above := maps.Clone(toolutil.FieldTiers(spec.Route.OutputType))
+	maps.DeleteFunc(above, func(_, needs string) bool { return edition.TierFromEdition(needs) <= tier })
+	spec.Route.OutputSchema = pruneSchemaFieldsByTier(spec.Route.OutputSchema, spec.Route.OutputType, tier, above, true)
 	// Tier pruning may have removed properties that carried an input-schema
 	// override (e.g. an ultimate-only parameter on a Free instance). Drop those
 	// now-dangling overrides so catalog assembly does not reject them; the
@@ -257,29 +264,21 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier) toolutil
 	return spec
 }
 
-// pruneSchemaFieldsByTier removes from schema the top-level properties whose
-// per-field tier (from rt's `tier:` struct tags) exceeds the instance tier. The
-// input schema is returned unchanged when nothing must be dropped, avoiding an
-// allocation and preserving the cached shared map; otherwise the pruned form
-// is derived from it, once per process for a shared schema (see
-// [toolutil.DeriveSchema]), with the tier, the leniency and the type in the
-// transform name since all three decide the result.
-func pruneSchemaFieldsByTier(schema map[string]any, rt reflect.Type, tier edition.Tier, lenientExtra bool) map[string]any {
-	if schema == nil {
-		return nil
-	}
-	fieldTiers := toolutil.FieldTiers(rt)
-	if len(fieldTiers) == 0 {
+// pruneSchemaFieldsByTier removes from schema, the schema of rt, the properties
+// above names, whose `tier:` struct tag exceeds the instance tier, each by its
+// path as [toolutil.TierPrunedFields] spells it. The schema is returned
+// unchanged when nothing must be dropped, avoiding an allocation and
+// preserving the cached shared map; otherwise the pruned form is derived from
+// it, once per process for a shared schema (see [toolutil.DeriveSchema]), with
+// the tier, the leniency and the type in the transform name since all three
+// decide the result.
+func pruneSchemaFieldsByTier(schema map[string]any, rt reflect.Type, tier edition.Tier, above map[string]string, lenientExtra bool) map[string]any {
+	if schema == nil || len(above) == 0 {
 		return schema
 	}
-	drop := make(map[string]bool, len(fieldTiers))
-	for name, fieldTier := range fieldTiers {
-		if edition.TierFromEdition(fieldTier) > tier {
-			drop[name] = true
-		}
-	}
-	if len(drop) == 0 {
-		return schema
+	drop := make(map[string]bool, len(above))
+	for path := range above {
+		drop[path] = true
 	}
 	transform := "prune|tier=" + tier.String() + "|lenient=" + strconv.FormatBool(lenientExtra) + "|type=" + toolutil.TypeIdentity(rt)
 	derived := toolutil.DeriveSchema(schema, transform, func() any {
@@ -290,7 +289,9 @@ func pruneSchemaFieldsByTier(schema map[string]any, rt reflect.Type, tier editio
 }
 
 // pruneSchemaProperties returns a shallow clone of a JSON Schema object with the
-// named properties removed from "properties" and "required". The input map is
+// named properties removed from "properties" and "required", and, for a path
+// that goes on below a property ("filters.weight", or "rows[].weight" for the
+// entries of a list), from a clone of the object it leads to. The input map is
 // not mutated. When lenientExtra is true the clone sets additionalProperties to
 // true so a payload that still contains the removed (higher-tier) keys validates
 // — used for output schemas, where the instance may return those keys.
@@ -304,7 +305,7 @@ func pruneSchemaProperties(schema map[string]any, drop map[string]bool, lenientE
 		newProps := make(map[string]any, len(props))
 		for name, value := range props {
 			if !drop[name] {
-				newProps[name] = value
+				newProps[name] = pruneBelowProperty(value, name, drop, lenientExtra)
 			}
 		}
 		cloned["properties"] = newProps
@@ -328,6 +329,33 @@ func pruneSchemaProperties(schema map[string]any, drop map[string]bool, lenientE
 		cloned["required"] = newReq
 	}
 	return cloned
+}
+
+// pruneBelowProperty returns the property called name without what drop names
+// below it, in the object it is or in the entries of the list it is, and the
+// property as it came when drop names nothing there.
+func pruneBelowProperty(value any, name string, drop map[string]bool, lenientExtra bool) any {
+	object, entry := map[string]bool{}, map[string]bool{}
+	for path := range drop {
+		if rest, below := strings.CutPrefix(path, name+"."); below {
+			object[rest] = true
+		}
+		if rest, below := strings.CutPrefix(path, name+"[]."); below {
+			entry[rest] = true
+		}
+	}
+	property, _ := value.(map[string]any)
+	switch {
+	case len(object) > 0:
+		return pruneSchemaProperties(property, object, lenientExtra)
+	case len(entry) > 0:
+		items, _ := property["items"].(map[string]any)
+		property = maps.Clone(property)
+		property["items"] = pruneSchemaProperties(items, entry, lenientExtra)
+		return property
+	default:
+		return value
+	}
 }
 
 // mergeActionSpecGroupOverrides folds overrideGroups into baseGroups by tool

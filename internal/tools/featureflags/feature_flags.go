@@ -84,7 +84,7 @@ type ListOutput struct {
 // carries no scope identity: GitLab documents environment_scope alone for
 // POST, and id and _destroy only for PUT.
 type CreateScopeInput struct {
-	EnvironmentScope string `json:"environment_scope" jsonschema:"Environment scope this strategy applies to (e.g. production, staging). Omit for the default * scope"`
+	EnvironmentScope string `json:"environment_scope" jsonschema:"Environment scope this strategy applies to (e.g. production, staging). Give * for every environment"`
 }
 
 // UpdateScopeInput represents a scope of a strategy being updated, where a

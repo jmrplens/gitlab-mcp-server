@@ -7,7 +7,9 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -15,44 +17,152 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 )
 
-// TierPrunedFields returns the input fields of rt, by JSON name, whose
-// `tier:` struct tag ([FieldTiers]) asks for a tier above tier, each with the
-// tier it asks for ("premium" or "ultimate"), and nil when there are none.
+// TierPrunedFields returns the input fields of rt whose `tier:` struct tag
+// ([FieldTiers]) asks for a tier above tier, each with the tier it asks for
+// ("premium" or "ultimate"), and nil when there are none. A field is named by
+// its path in JSON names: weight at the root, filters.not.weight below two
+// objects, allowed_to_push[].member_role_id in the entries of a list. Nothing
+// below a field that is named is named again.
+//
 // They are what the catalog prunes from the action's served input schema at
 // that tier, computed once when the catalog is built and carried on the route
 // ([ActionRoute.TierPruned]), so a call sending one is refused with the tier
 // it needs rather than sent, or refused as unknown (issue 1239).
 func TierPrunedFields(rt reflect.Type, tier edition.Tier) map[string]string {
-	var pruned map[string]string
-	for name, fieldTier := range FieldTiers(rt) {
-		if edition.TierFromEdition(fieldTier) <= tier {
-			continue
-		}
-		if pruned == nil {
-			pruned = map[string]string{}
-		}
-		pruned[name] = fieldTier
+	pruned := map[string]string{}
+	collectTierPruned(rt, tier, "", nil, pruned)
+	if len(pruned) == 0 {
+		return nil
 	}
 	return pruned
 }
 
+// collectTierPruned adds to pruned the fields of rt, a struct or a pointer to
+// one, that ask for a tier above tier, and those of the structs and lists
+// below it, each under prefix. above are the structs rt is a field of, which
+// a type that holds itself would otherwise be walked through for ever.
+func collectTierPruned(rt reflect.Type, tier edition.Tier, prefix string, above []reflect.Type, pruned map[string]string) {
+	if slices.Contains(above, rt) {
+		return
+	}
+	above = append(slices.Clone(above), rt)
+	tiers := FieldTiers(rt)
+	for name, field := range jsonFieldTypes(rt) {
+		if edition.TierFromEdition(tiers[name]) > tier {
+			pruned[prefix+name] = tiers[name]
+			continue
+		}
+		lists := 0
+		for field.Kind() == reflect.Pointer || field.Kind() == reflect.Slice {
+			if field.Kind() == reflect.Slice {
+				lists++
+			}
+			field = field.Elem()
+		}
+		collectTierPruned(field, tier, prefix+name+strings.Repeat(listEntries, lists)+".", above, pruned)
+	}
+}
+
 // TierPrunedParams returns, sorted, the params of a call to route that the
 // served input schema left out for a higher tier ([ActionRoute.TierPruned]),
-// read after the compatibility aliases the handler accepts are resolved
-// against the route's input type, so an alias of a field the tier serves is
-// never refused. It is nil when the call sends none.
+// each by the path the call gives it at ("allowed_to_push[1].member_role_id").
+// It is nil when the call sends none.
+//
+// The params are read as the handler decodes them ([decodedParams]), so an
+// alias of a field the tier serves is never refused, and a field the decoder
+// fills from another spelling is found: a role given alone for a list's entry,
+// or as its group_access_level, is that entry's access_level. Params that do
+// not decode are read with the aliases of their root resolved, so a call the
+// handler would refuse over another param is still told the tier.
+//
+// A param of the root is refused whatever it holds. One below it is let
+// through while it says nothing, as null, "" and an empty list do in an
+// object a client fills whole: the handler sends no more for it than for one
+// left out. A field of a list's entries is returned for the first
+// [nestedParamsNamed] entries that give it.
 func TierPrunedParams(route ActionRoute, params map[string]any) []string {
 	if len(route.TierPruned) == 0 {
 		return nil
 	}
+	given, decodes := decodedParams(route, params)
+	if !decodes {
+		given = normalizeParamAliases(stripReservedKeys(params), route.InputType)
+	}
 	var pruned []string
-	for name := range normalizeParamAliases(stripReservedKeys(params), route.InputType) {
-		if _, higher := route.TierPruned[name]; higher {
-			pruned = append(pruned, name)
-		}
+	for path := range route.TierPruned {
+		places := givenAtPath(given, "", path)
+		pruned = append(pruned, places[:min(len(places), nestedParamsNamed)]...)
 	}
 	slices.Sort(pruned)
-	return pruned
+	return slices.Compact(pruned)
+}
+
+// givenAtPath returns the places object, itself given at base, holds a value
+// for the field at path, one for each entry of the lists on the way. A key is
+// matched to a field without regard to case, as encoding/json fills the
+// handler's input, and an object sent for a list is its one entry.
+func givenAtPath(object map[string]any, base, path string) []string {
+	field, below, nested := strings.Cut(path, ".")
+	name, isList := strings.CutSuffix(field, listEntries)
+	at := joinParamPath(base, name)
+	var given []string
+	for key, value := range object {
+		if !strings.EqualFold(key, name) {
+			continue
+		}
+		if !nested {
+			if base == "" || !saysNothing(value) {
+				given = append(given, at)
+			}
+			continue
+		}
+		entries := []any{value}
+		if list, ok := listValues(value); ok {
+			entries = list
+		}
+		for index, entry := range entries {
+			member, _ := entry.(map[string]any)
+			place := at
+			if isList {
+				place += "[" + strconv.Itoa(index) + "]"
+			}
+			given = append(given, givenAtPath(member, place, below)...)
+		}
+	}
+	return given
+}
+
+// saysNothing reports whether a value is one a handler sends nothing for: a
+// null, an empty text or an empty list.
+func saysNothing(value any) bool {
+	if value == nil || value == "" {
+		return true
+	}
+	list, isList := listValues(value)
+	return isList && len(list) == 0
+}
+
+// listIndex is the index of a list's entry in a parameter's path.
+var listIndex = regexp.MustCompile(`\[\d+\]`)
+
+// paramPathPattern returns the path of a parameter with the entries of its
+// lists as one: allowed_to_push[2].member_role_id is
+// allowed_to_push[].member_role_id.
+func paramPathPattern(path string) string {
+	return listIndex.ReplaceAllString(path, listEntries)
+}
+
+// TierPrunedRoots returns, sorted, the names of the root params a field of
+// [ActionRoute.TierPruned] is or sits in, which is what a reader of a call's
+// names has to find among them before its params are worth decoding.
+func TierPrunedRoots(route ActionRoute) []string {
+	var roots []string
+	for path := range route.TierPruned {
+		root, _, _ := strings.Cut(path, ".")
+		roots = append(roots, strings.TrimSuffix(root, listEntries))
+	}
+	slices.Sort(roots)
+	return slices.Compact(roots)
 }
 
 // TierPrunedParamsRefusal is the answer to a call sending params its action's
@@ -73,7 +183,7 @@ func TierPrunedParamsRefusal(callName string, route ActionRoute, pruned []string
 	}
 	needs := make([]string, 0, len(pruned))
 	for _, name := range pruned {
-		needs = append(needs, fmt.Sprintf("param %q needs %s", name, TierRequired(route.TierPruned[name])))
+		needs = append(needs, fmt.Sprintf("param %q needs %s", name, TierRequired(route.TierPruned[paramPathPattern(name)])))
 	}
 	pronoun := "it"
 	if len(pruned) > 1 {

@@ -389,6 +389,33 @@ func TestPruneSchemaProperties_ShapesTheSchemaCanTake(t *testing.T) {
 		}
 	})
 
+	t.Run("a property below an object and in the entries of a list", func(t *testing.T) {
+		object := func() map[string]any {
+			return map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"secret": map[string]any{"type": "string"}, "kept": map[string]any{"type": "string"}},
+				"required":   []any{"secret", "kept"},
+			}
+		}
+		schema := map[string]any{"properties": map[string]any{
+			"filters": object(), "rows": map[string]any{"type": "array", "items": object()}, "secret": object(),
+		}}
+		pruned := pruneSchemaProperties(schema, map[string]bool{"filters.secret": true, "rows[].secret": true}, false)
+
+		kept := map[string]any{
+			"type": "object", "properties": map[string]any{"kept": map[string]any{"type": "string"}}, "required": []any{"kept"},
+		}
+		want := map[string]any{"properties": map[string]any{
+			"filters": kept, "rows": map[string]any{"type": "array", "items": kept}, "secret": object(),
+		}}
+		if !reflect.DeepEqual(pruned, want) {
+			t.Errorf("pruned = %v, want %v", pruned, want)
+		}
+		if properties := asMap(schema["properties"]); !reflect.DeepEqual(properties["filters"], object()) || !reflect.DeepEqual(asMap(properties["rows"])["items"], object()) {
+			t.Errorf("schema = %v, want the shared schema left as it was", schema)
+		}
+	})
+
 	t.Run("a schema with no properties", func(t *testing.T) {
 		pruned := pruneSchemaProperties(map[string]any{"type": "object"}, drop, true)
 
@@ -3738,6 +3765,400 @@ func TestBuildActionCatalog_TierPrunedParam_IsRefusedWithItsTierAndNeverSent(t *
 			t.Errorf("the instance was sent %v, want the board update carrying assignee_id", sent)
 		}
 	})
+}
+
+// nestedRequiredParams lists the members a schema requires of the objects
+// below its root, and of the entries of its lists, each by its names from the
+// root down.
+func nestedRequiredParams(schema map[string]any, prefix []string) []presenceField {
+	properties := asMap(schema["properties"])
+	required := schemaNames(schema["required"])
+	var fields []presenceField
+	for _, name := range slices.Sorted(maps.Keys(properties)) {
+		property := asMap(properties[name])
+		path := append(slices.Clone(prefix), name)
+		if len(prefix) > 0 && slices.Contains(required, name) {
+			fields = append(fields, presenceField{path: path, schema: property})
+		}
+		fields = append(fields, nestedRequiredParams(entrySchema(property), path)...)
+	}
+	return fields
+}
+
+// nestedParamPath spells the path of a member as a refusal names it, with
+// index after each list it goes through.
+func nestedParamPath(schema map[string]any, path []string, index string) string {
+	var spelled strings.Builder
+	for depth, name := range path {
+		property := asMap(asMap(schema["properties"])[name])
+		if depth > 0 {
+			spelled.WriteString(".")
+		}
+		spelled.WriteString(name)
+		if depth < len(path)-1 && schemaTypeName(property) == "array" {
+			spelled.WriteString(index)
+		}
+		schema = entrySchema(property)
+	}
+	return spelled.String()
+}
+
+// nestedParamCatalogs returns the self-managed catalog and GitLab.com's at a
+// tier, on clients that count every request in requests and answer none.
+func nestedParamCatalogs(t *testing.T, tier edition.Tier, requests *atomic.Int64) []*actioncatalog.Catalog {
+	t.Helper()
+	selfManaged := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	dotCom := newGitLabDotComClient(t)
+	dotCom.GL().HTTPClient().Transport = refusingTransport{requests: requests}
+	return []*actioncatalog.Catalog{
+		mustBuildActionCatalog(t, selfManaged, ActionCatalogOptions{Tier: tier, IncludeMCP: true}),
+		mustBuildActionCatalog(t, dotCom, ActionCatalogOptions{Tier: tier, IncludeMCP: true}),
+	}
+}
+
+// dispatchBothWays calls an action with params through the meta dispatcher of
+// its group and through the dynamic one, registry, and returns the text of
+// each answer that is a refusal.
+func dispatchBothWays(t *testing.T, catalog *actioncatalog.Catalog, registry *dynamictools.Registry, action actioncatalog.Action, params map[string]any) map[string]string {
+	t.Helper()
+	group, ok := catalog.Group(action.ToolName)
+	if !ok {
+		t.Fatalf("the catalog holds no group %s", action.ToolName)
+	}
+	meta, _, metaErr := toolutil.MakeMetaHandler(action.ToolName, group.ActionMap(), nil)(t.Context(), &mcp.CallToolRequest{}, toolutil.MetaToolInput{Action: action.Name, Params: maps.Clone(params)})
+	execute, _, executeErr := registry.Execute(t.Context(), nil, dynamictools.ExecuteInput{Action: string(action.ID), Params: maps.Clone(params)})
+	if metaErr != nil || executeErr != nil {
+		t.Fatalf("%s = %v and %v, want an answer from each dispatcher", action.ID, metaErr, executeErr)
+	}
+	answers := map[string]string{}
+	for name, result := range map[string]*mcp.CallToolResult{"meta": meta, "dynamic": execute} {
+		if result.IsError {
+			text, _ := result.Content[0].(*mcp.TextContent)
+			answers[name] = text.Text
+		}
+	}
+	return answers
+}
+
+// TestEveryNestedRequiredParam_IsRefusedOrExempt drives every member the
+// catalog requires below the root of an input, in the self-managed catalog
+// and in GitLab.com's, and requires that a call leaving it out is refused by
+// its whole path, on both dispatchers and with nothing sent, unless an
+// exemption lets it through, and that every exemption answers one of them.
+//
+// It also holds what the check must not refuse, for each of them: the member
+// at its zero, a text at null, the object or list that holds it left null,
+// empty, or written as JSON in a text, which stay the handler's to judge.
+func TestEveryNestedRequiredParam_IsRefusedOrExempt(t *testing.T) {
+	var requests atomic.Int64
+	var exempt []string
+	driven := map[actioncatalog.ActionID]bool{}
+	for _, catalog := range nestedParamCatalogs(t, edition.Ultimate, &requests) {
+		registry := dynamictools.NewRegistryFromCatalog(catalog)
+		for _, action := range catalog.Actions() {
+			fields := nestedRequiredParams(action.Route.InputSchema, nil)
+			if len(fields) == 0 || driven[action.ID] {
+				continue
+			}
+			driven[action.ID] = true
+			exempt = append(exempt, exemptMembers(action, fields)...)
+			t.Run(string(action.ID), func(t *testing.T) {
+				for _, field := range fields {
+					t.Run(strings.Join(field.path, "."), func(t *testing.T) {
+						dispatch := func(params map[string]any) map[string]string {
+							requests.Store(0)
+							return dispatchBothWays(t, catalog, registry, action, params)
+						}
+						assertNestedRequired(t, action, field, dispatch)
+						if got := requests.Load(); got != 0 {
+							t.Errorf("the dispatchers sent %d request(s), want none", got)
+						}
+					})
+				}
+			})
+		}
+	}
+	slices.Sort(exempt)
+	if want := toolutil.NestedParamsTakenMissing(); !slices.Equal(exempt, want) {
+		t.Errorf("the exemptions that answer a required member are %v, want every one of %v", exempt, want)
+	}
+	undriven := slices.DeleteFunc([]actioncatalog.ActionID{"issue.work_item_list", "job.play", "pipeline.create", "admin.bulk_import_start"},
+		func(id actioncatalog.ActionID) bool { return driven[id] })
+	if len(undriven) > 0 {
+		t.Errorf("%v were not driven, want their nested required members judged", undriven)
+	}
+}
+
+// TestReleaseLinkCreateBatch_AnIncompleteLink_CreatesTheOthersOnBothDispatchers
+// verifies the one action whose handler judges each entry of a list by itself
+// keeps doing so behind the check of the nested members: a batch with a
+// complete link and one without its url, or without its name, creates the
+// first and names the second among the failed, through the meta dispatcher and
+// the dynamic one, and a batch with no complete link is refused by the handler
+// with nothing sent.
+func TestReleaseLinkCreateBatch_AnIncompleteLink_CreatesTheOthersOnBothDispatchers(t *testing.T) {
+	var created atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v4/projects/42/releases/v1/assets/links" {
+			t.Errorf("GitLab was sent %s %s, want links created alone", r.Method, r.URL.Path)
+		}
+		created.Add(1)
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":10,"name":"docs","url":"https://example.com/docs","link_type":"other"}`)
+	}))
+	catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	registry := dynamictools.NewRegistryFromCatalog(catalog)
+	group, ok := catalog.Group("gitlab_release")
+	if !ok {
+		t.Fatal("the catalog holds no gitlab_release")
+	}
+	dispatchers := map[string]func(map[string]any) (*mcp.CallToolResult, any, error){
+		"meta": func(params map[string]any) (*mcp.CallToolResult, any, error) {
+			return toolutil.MakeMetaHandler("gitlab_release", group.ActionMap(), nil)(t.Context(), &mcp.CallToolRequest{}, toolutil.MetaToolInput{Action: "link_create_batch", Params: params})
+		},
+		"dynamic": func(params map[string]any) (*mcp.CallToolResult, any, error) {
+			return registry.Execute(t.Context(), nil, dynamictools.ExecuteInput{Action: "release.link_create_batch", Params: params})
+		},
+	}
+	complete := map[string]any{"name": "docs", "url": "https://example.com/docs"}
+	for _, tc := range []struct {
+		name  string
+		links []any
+		sent  int64
+		want  string
+	}{
+		{"without its url", []any{complete, map[string]any{"name": "x"}}, 1, "link[1]: name and url are required"},
+		{"without its name", []any{complete, map[string]any{"url": "https://example.com/x"}}, 1, "link[1]: name and url are required"},
+		{"beside no complete one", []any{map[string]any{"name": "x"}}, 0, "no entry of links has both a name and a url"},
+	} {
+		for name, dispatch := range dispatchers {
+			t.Run(tc.name+"/"+name, func(t *testing.T) {
+				created.Store(0)
+				result, output, refusal := dispatch(map[string]any{"project_id": "42", "tag_name": "v1", "links": tc.links})
+				written, err := json.Marshal([]any{result, output})
+				if err != nil {
+					t.Fatalf("write the answer: %v", err)
+				}
+				answer := fmt.Sprintf("%s, error %v", written, refusal)
+				if got := created.Load(); got != tc.sent || !strings.Contains(answer, tc.want) || (refusal == nil) != (tc.sent > 0) {
+					t.Errorf("answer = %s with %d link(s) created, want %q and %d", answer, got, tc.want, tc.sent)
+				}
+			})
+		}
+	}
+}
+
+// exemptMembers returns, of the fields an action requires below the root,
+// those a call may leave out all the same, as the exemptions name them.
+func exemptMembers(action actioncatalog.Action, fields []presenceField) []string {
+	var exempt []string
+	for _, field := range fields {
+		pattern := string(action.ID) + " " + nestedParamPath(action.Route.InputSchema, field.path, "[]")
+		if slices.Contains(toolutil.NestedParamsTakenMissing(), pattern) {
+			exempt = append(exempt, pattern)
+		}
+	}
+	return exempt
+}
+
+// assertNestedRequired judges one member field requires of an action's input:
+// left out and null, it is refused by its path or exempt, and everything a
+// call may send in its place, or in place of what holds it, is let through.
+func assertNestedRequired(t *testing.T, action actioncatalog.Action, field presenceField, dispatch func(map[string]any) map[string]string) {
+	t.Helper()
+	schema := action.Route.InputSchema
+	path := nestedParamPath(schema, field.path, "[0]")
+	exempt := len(exemptMembers(action, []presenceField{field})) > 0
+	base := alternativeBases(schema, probedFile)[0]
+	refusal := func(params map[string]any) string {
+		result := toolutil.MissingNestedParamsRefusal("call", action.Route, params)
+		if result == nil {
+			return ""
+		}
+		text, _ := result.Content[0].(*mcp.TextContent)
+		return text.Text
+	}
+	want := "call: missing required params: " + path + ". Nothing was sent."
+	if exempt {
+		want = ""
+	}
+
+	leftOut := placeParam(schema, base, field.path, nil, false)
+	if got := refusal(leftOut); got != want {
+		t.Errorf("left out: refusal = %q, want %q", got, want)
+	}
+	_, closed := field.schema["enum"]
+	wantNull := want
+	if field.schema["type"] == "string" && !closed {
+		wantNull = ""
+	}
+	if got := refusal(placeParam(schema, base, field.path, nil, true)); got != wantNull {
+		t.Errorf("null: refusal = %q, want %q", got, wantNull)
+	}
+	if !exempt {
+		if answers := dispatch(leftOut); len(answers) != 2 {
+			t.Errorf("the dispatchers refused %v, want both to refuse", answers)
+		}
+	}
+
+	holder := field.path[:1]
+	whole := placeParam(schema, base, field.path, clearingFill(field.schema, probedFile), true)
+	written, err := json.Marshal(whole[holder[0]])
+	if err != nil {
+		t.Fatalf("write %s as JSON: %v", holder[0], err)
+	}
+	for name, params := range map[string]map[string]any{
+		"given":             whole,
+		"its zero":          placeParam(schema, base, field.path, zeroOf(field.schema).value, true),
+		"its holder null":   placeParam(schema, base, holder, nil, true),
+		"its holder a text": placeParam(schema, base, holder, string(written), true),
+		"its holder absent": placeParam(schema, base, holder, nil, false),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := refusal(params); got != "" {
+				t.Errorf("refusal = %q, want none", got)
+			}
+		})
+	}
+}
+
+// schemaPropertyAt returns the property of schema at path, a field's path as
+// ActionRoute.TierPruned spells it, and whether there is one.
+func schemaPropertyAt(schema map[string]any, path string) (map[string]any, bool) {
+	name, below, nested := strings.Cut(path, ".")
+	property, served := asMap(schema["properties"])[strings.TrimSuffix(name, "[]")].(map[string]any)
+	if !served || !nested {
+		return property, served
+	}
+	return schemaPropertyAt(entrySchema(property), below)
+}
+
+// TestEveryTierPrunedParam_IsNeitherServedNorSent holds every input field of
+// the catalog that asks for a tier, below the root as at it, at every tier
+// below that one: the served schema does not offer it, a call that gives it
+// is refused by its path on both dispatchers with nothing sent, and a call
+// that gives one below the root and says nothing with it is let through, as
+// it is one the handler sends nothing more for. At the highest tier nothing
+// is left out.
+//
+// The actions with a paid field below the root are named, so a tag that stops
+// being read there fails here.
+func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
+	var requests atomic.Int64
+	served := map[string]map[string]any{}
+	for _, catalog := range nestedParamCatalogs(t, edition.Ultimate, &requests) {
+		for _, action := range catalog.Actions() {
+			served[string(action.ID)] = action.Route.InputSchema
+			if pruned := action.Route.TierPruned; len(pruned) > 0 {
+				t.Errorf("%s leaves out %v at the highest tier, want nothing", action.ID, pruned)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		tier   edition.Tier
+		nested []string
+	}{
+		{edition.Free, []string{
+			"branch.protect", "branch.update_protected",
+			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
+			"project.import_from_file", "project.import_from_s3", "project.import_from_url",
+		}},
+		{edition.Premium, []string{
+			"branch.protect", "branch.update_protected", "group.protected_branch_protect", "group.protected_branch_update",
+			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
+		}},
+	} {
+		t.Run(tc.tier.String(), func(t *testing.T) {
+			nested := map[string]bool{}
+			for _, param := range tierPrunedParams(nestedParamCatalogs(t, tc.tier, &requests)) {
+				id := string(param.action.ID)
+				if strings.Contains(param.path, ".") {
+					nested[id] = true
+				}
+				t.Run(id+"/"+param.path, func(t *testing.T) {
+					requests.Store(0)
+					assertTierPruned(t, param.action, served[id], param.path, func(params map[string]any) map[string]string {
+						return dispatchBothWays(t, param.catalog, param.registry, param.action, params)
+					})
+					if got := requests.Load(); got != 0 {
+						t.Errorf("the dispatchers sent %d request(s), want none", got)
+					}
+				})
+			}
+			if got := slices.Sorted(maps.Keys(nested)); !slices.Equal(got, tc.nested) {
+				t.Errorf("the actions with a field pruned below the root are %v, want %v", got, tc.nested)
+			}
+		})
+	}
+}
+
+// tierPrunedParam is one field an action of a catalog left out for its tier,
+// with the dynamic registry of that catalog.
+type tierPrunedParam struct {
+	catalog  *actioncatalog.Catalog
+	registry *dynamictools.Registry
+	action   actioncatalog.Action
+	path     string
+}
+
+// tierPrunedParams returns every field the actions of catalogs leave out for
+// their tier, once each, but for project.update's confirm: it answers a
+// question the server asks at a paid tier, and no dispatcher reads it as a
+// param.
+func tierPrunedParams(catalogs []*actioncatalog.Catalog) []tierPrunedParam {
+	var params []tierPrunedParam
+	seen := map[string]bool{}
+	for _, catalog := range catalogs {
+		registry := dynamictools.NewRegistryFromCatalog(catalog)
+		for _, action := range catalog.Actions() {
+			for path := range action.Route.TierPruned {
+				key := string(action.ID) + " " + path
+				if seen[key] || path == "confirm" {
+					continue
+				}
+				seen[key] = true
+				params = append(params, tierPrunedParam{catalog: catalog, registry: registry, action: action, path: path})
+			}
+		}
+	}
+	return params
+}
+
+// assertTierPruned judges one field an action's tier leaves out, at path,
+// against whole, the schema the highest tier serves.
+func assertTierPruned(t *testing.T, action actioncatalog.Action, whole map[string]any, path string, dispatch func(map[string]any) map[string]string) {
+	t.Helper()
+	property, known := schemaPropertyAt(whole, path)
+	if !known {
+		t.Fatalf("no tier serves %s", path)
+	}
+	if _, offered := schemaPropertyAt(action.Route.InputSchema, path); offered {
+		t.Errorf("the schema of this tier offers %s", path)
+	}
+	names := strings.Split(strings.ReplaceAll(path, "[]", ""), ".")
+	params := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, clearingFill(property, probedFile), true)
+	want := `param "` + strings.ReplaceAll(path, "[]", "[0]") + `" needs GitLab `
+	answers := dispatch(params)
+	for _, dispatcher := range []string{"meta", "dynamic"} {
+		t.Run(dispatcher, func(t *testing.T) {
+			if !strings.Contains(answers[dispatcher], want) {
+				t.Errorf("the dispatcher answered %q, want it to say %q", answers[dispatcher], want)
+			}
+		})
+	}
+	if len(names) == 1 {
+		return
+	}
+	for name, nothing := range map[string]any{"null": nil, "an empty text": "", "an empty list": []any{}} {
+		t.Run(name, func(t *testing.T) {
+			empty := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, nothing, true)
+			if got := toolutil.TierPrunedParams(action.Route, empty); got != nil {
+				t.Errorf("refused for %v, want it let through", got)
+			}
+		})
+	}
 }
 
 // TestBuildActionCatalog_TierPruned_CarriesWhatTheTierLeftOut verifies the

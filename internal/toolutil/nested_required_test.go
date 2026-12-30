@@ -1,0 +1,317 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package toolutil
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+)
+
+// nestedWindow is an object with two required members, the shape of a relative
+// date filter.
+type nestedWindow struct {
+	Unit   string `json:"unit"   jsonschema:"Unit,required"`
+	Amount int    `json:"amount" jsonschema:"How many,required"`
+	Note   string `json:"note,omitempty"`
+}
+
+// nestedRow is one entry of a list, with a required text, a required list of
+// its own objects left out more often than not, and a required set of values.
+type nestedRow struct {
+	Key     string         `json:"key"               jsonschema:"Name,required"`
+	Windows []nestedWindow `json:"windows,omitempty"`
+}
+
+// nestedFilters holds an object below an object.
+type nestedFilters struct {
+	ClosedAfter *nestedWindow `json:"closed_after,omitempty"`
+}
+
+// nestedInput is an action's input whose objects have required members.
+type nestedInput struct {
+	ProjectID string            `json:"project_id"        jsonschema:"Project,required"`
+	Filters   *nestedFilters    `json:"filters,omitempty"`
+	Rows      []nestedRow       `json:"rows,omitempty"`
+	Labels    map[string]string `json:"labels,omitempty"`
+	Count     *int              `json:"count,omitempty"`
+}
+
+// nestedRoute is a route over nestedInput that counts its runs.
+func nestedRoute(ran *int) ActionRoute {
+	return RouteAction(nil, func(_ context.Context, _ *gitlabclient.Client, _ nestedInput) (testOutput, error) {
+		*ran++
+		return testOutput{Result: "ran"}, nil
+	})
+}
+
+// refusalText returns the text of a refusal, or "" for none.
+func refusalText(result *mcp.CallToolResult) string {
+	if result == nil {
+		return ""
+	}
+	return result.Content[0].(*mcp.TextContent).Text
+}
+
+// TestMissingNestedParamsRefusal_NamesEachMissingMemberByItsPath verifies the
+// check of the required members below the root: each is named by its whole
+// path, in the object of an object and in the entries of a list, an object
+// sent for a list included, and everything that is not such a member is let
+// through: an object or a list left out or null, a zero, a key in another
+// case, a free-form map, and a value that is no object, which the handler's
+// decoder refuses in its own words.
+func TestMissingNestedParamsRefusal_NamesEachMissingMemberByItsPath(t *testing.T) {
+	ran := 0
+	route := nestedRoute(&ran)
+	window := func(members map[string]any) map[string]any {
+		return map[string]any{"filters": map[string]any{"closed_after": members}}
+	}
+	tooMany := make([]any, 20)
+	for i := range tooMany {
+		tooMany[i] = map[string]any{}
+	}
+	cases := []struct {
+		name   string
+		params map[string]any
+		want   string
+	}{
+		{"a number left out", window(map[string]any{"unit": "DAY"}), "missing required params: filters.closed_after.amount. Nothing was sent."},
+		{"a null number", window(map[string]any{"unit": "DAY", "amount": nil}), "missing required params: filters.closed_after.amount. Nothing was sent."},
+		{"an empty object", window(map[string]any{}), "missing required params: filters.closed_after.amount, filters.closed_after.unit. Nothing was sent."},
+		{"a misspelled member", window(map[string]any{"unit": "DAY", "amounts": 3}), "missing required params: filters.closed_after.amount. Unknown params beside them: filters.closed_after.amounts. Nothing was sent."},
+		{"the second entry of a list", map[string]any{"rows": []any{map[string]any{"key": "a"}, map[string]any{}}}, "missing required params: rows[1].key. Nothing was sent."},
+		{"a null entry of a list", map[string]any{"rows": []any{nil}}, "missing required params: rows[0].key. Nothing was sent."},
+		{"an object sent for a list", map[string]any{"rows": map[string]any{}}, "missing required params: rows[0].key. Nothing was sent."},
+		{"a list below a list", map[string]any{"rows": []any{map[string]any{"key": "a", "windows": []any{map[string]any{"unit": "DAY"}}}}}, "missing required params: rows[0].windows[0].amount. Nothing was sent."},
+		{"the lists of two entries", map[string]any{"rows": []any{
+			map[string]any{"key": "a", "windows": []any{map[string]any{"unit": "DAY"}}},
+			map[string]any{"key": "b", "windows": []any{map[string]any{"amount": 1}}},
+		}}, "missing required params: rows[0].windows[0].amount, rows[1].windows[0].unit. Nothing was sent."},
+		{"an entry of a list beside a text", map[string]any{"rows": []any{"a", map[string]any{}}}, "missing required params: rows[1].key. Nothing was sent."},
+		{"more than a refusal names", map[string]any{"rows": tooMany}, "rows[9].key and more. Nothing was sent."},
+		{"the zeros of both", window(map[string]any{"unit": "", "amount": 0}), ""},
+		{"a null text, which the decoder reads as an empty one", map[string]any{"rows": []any{map[string]any{"key": nil}}}, ""},
+		{"another case of the key", window(map[string]any{"Unit": "DAY", "AMOUNT": 3}), ""},
+		{"a key the decoder folds outside ASCII", map[string]any{"rows": []any{map[string]any{"\u212Aey": "a"}}}, ""},
+		{"a null beside another case of the key that gives it", window(map[string]any{"unit": "DAY", "amount": nil, "Amount": 3}), ""},
+		{"a null object", map[string]any{"filters": nil, "rows": nil}, ""},
+		{"a null object below one", map[string]any{"filters": map[string]any{"closed_after": nil}}, ""},
+		{"an empty list", map[string]any{"rows": []any{}}, ""},
+		{"a free-form map", map[string]any{"labels": map[string]any{"unit": "x"}}, ""},
+		{"a text for an object", map[string]any{"filters": `{"closed_after":{}}`}, ""},
+		{"a text for a list", map[string]any{"rows": `[{}]`}, ""},
+		{"a text for the entry of a list", map[string]any{"rows": []any{"a"}}, ""},
+		{"a number that does not decode", map[string]any{"count": "1e400", "rows": []any{map[string]any{}}}, ""},
+		{"a required param of the root, which the dispatchers check", map[string]any{}, ""},
+		{"no params", nil, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := refusalText(MissingNestedParamsRefusal("demo/run", route, tc.params))
+			if tc.want == "" && got != "" || !strings.Contains(got, tc.want) {
+				t.Errorf("refusal = %q, want it to contain %q", got, tc.want)
+			}
+			if tc.want != "" && !strings.HasPrefix(got, "demo/run: ") {
+				t.Errorf("refusal = %q, want the call named first", got)
+			}
+		})
+	}
+	t.Run("a route with no input type is judged as the params were sent", func(t *testing.T) {
+		untyped := ActionRoute{InputSchema: route.InputSchema}
+		if got := refusalText(MissingNestedParamsRefusal("demo", untyped, window(map[string]any{"unit": "DAY"}))); !strings.Contains(got, "filters.closed_after.amount") {
+			t.Errorf("refusal = %q, want the member named", got)
+		}
+	})
+	t.Run("a null for one of a set of values is that member left out", func(t *testing.T) {
+		closed := ActionRoute{InputSchema: map[string]any{"properties": map[string]any{"rule": map[string]any{
+			"required":   []any{"kind", "name"},
+			"properties": map[string]any{"kind": map[string]any{"type": "string", "enum": []any{"regex"}}, "name": map[string]any{"type": "string"}},
+		}}}}
+		got := refusalText(MissingNestedParamsRefusal("demo", closed, map[string]any{"rule": map[string]any{"kind": nil, "name": nil}}))
+		if want := "demo: missing required params: rule.kind. Nothing was sent."; got != want {
+			t.Errorf("refusal = %q, want %q", got, want)
+		}
+	})
+	t.Run("a route with no schema refuses nothing", func(t *testing.T) {
+		if got := MissingNestedParamsRefusal("demo", ActionRoute{}, window(map[string]any{})); got != nil {
+			t.Errorf("refusal = %q, want none", refusalText(got))
+		}
+	})
+}
+
+// TestMissingNestedParamsRefusal_AMemberGitLabTakesMissing_IsLetThrough
+// verifies the exemptions: the member an entry of [nestedRequiredExemptions]
+// names for the action is not asked for, its siblings are, and no other action
+// is given it.
+func TestMissingNestedParamsRefusal_AMemberGitLabTakesMissing_IsLetThrough(t *testing.T) {
+	type variable struct {
+		Key   string `json:"key"   jsonschema:"Name,required"`
+		Value string `json:"value" jsonschema:"Value,required"`
+	}
+	type input struct {
+		Variables []variable `json:"variables,omitempty"`
+	}
+	route := RouteAction(nil, func(context.Context, *gitlabclient.Client, input) (testOutput, error) {
+		return testOutput{}, errors.New("not called")
+	})
+	for _, tc := range []struct {
+		name, action string
+		entry        map[string]any
+		want         string
+	}{
+		{"the exempt member", "pipeline.create", map[string]any{"key": "A"}, ""},
+		{"its sibling", "pipeline.create", map[string]any{"value": "1"}, "missing required params: variables[0].key."},
+		{"another action", "job.play", map[string]any{"key": "A"}, "missing required params: variables[0].value."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			route.ActionID = tc.action
+			got := refusalText(MissingNestedParamsRefusal("demo", route, map[string]any{"variables": []any{tc.entry}}))
+			if tc.want == "" && got != "" || !strings.Contains(got, tc.want) {
+				t.Errorf("refusal = %q, want it to contain %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestMissingNestedParamsRefusal_ManyUnknownMembers_NamesTheFirstTen verifies
+// what a refusal says of an object full of members the schema does not name:
+// the first ten by name and that there are more, whatever order a map gives
+// them in, for one object and for the entries of a list together.
+func TestMissingNestedParamsRefusal_ManyUnknownMembers_NamesTheFirstTen(t *testing.T) {
+	ran := 0
+	route := nestedRoute(&ran)
+	junk := map[string]any{}
+	for i := range 40 {
+		junk["junk"+strconv.Itoa(10+i)] = i
+	}
+	named := func(path string) string {
+		names := make([]string, 10)
+		for i := range names {
+			names[i] = path + ".junk" + strconv.Itoa(10+i)
+		}
+		return " Unknown params beside them: " + strings.Join(names, ", ") + " and more. Nothing was sent."
+	}
+	for _, tc := range []struct {
+		name   string
+		params map[string]any
+		want   string
+	}{
+		{"one object", map[string]any{"filters": map[string]any{"closed_after": junk}}, "filters.closed_after.amount, filters.closed_after.unit." + named("filters.closed_after")},
+		{"the entries of a list", map[string]any{"rows": []any{junk, junk}}, "rows[0].key, rows[1].key." + named("rows[0]")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := refusalText(MissingNestedParamsRefusal("demo", route, tc.params))
+			if want := "demo: missing required params: " + tc.want; got != want {
+				t.Errorf("refusal = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// BenchmarkMissingNestedParamsRefusal_AFullBody measures the check on the most
+// a request body of 4 MiB has room for: keys the schema does not name, in an
+// object with required members and at the root, and the complete entries of a
+// list. Each has to stay near what decoding the same params costs, which the
+// handler pays again.
+func BenchmarkMissingNestedParamsRefusal_AFullBody(b *testing.B) {
+	const many = 350_000
+	ran := 0
+	route := nestedRoute(&ran)
+	junk := make(map[string]any, many)
+	rows := make([]any, many)
+	for i := range many {
+		junk["k"+strconv.Itoa(i)] = 1
+		rows[i] = map[string]any{"key": "a"}
+	}
+	for name, params := range map[string]map[string]any{
+		"unknown keys of an object": {"filters": map[string]any{"closed_after": junk}},
+		"unknown keys of the root":  junk,
+		"the entries of a list":     {"rows": rows},
+		"a free-form map":           {"labels": junk},
+	} {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				MissingNestedParamsRefusal("demo", route, params)
+			}
+		})
+	}
+}
+
+// TestNestedParamsTakenMissing_ListsEachExemptionByActionAndPath verifies the
+// list the catalog's test holds to the catalog: sorted, one entry per action
+// and member, each entry of the table with a reason.
+func TestNestedParamsTakenMissing_ListsEachExemptionByActionAndPath(t *testing.T) {
+	names := NestedParamsTakenMissing()
+	if !slices.IsSorted(names) || len(slices.Compact(slices.Clone(names))) != len(names) {
+		t.Errorf("NestedParamsTakenMissing() = %v, want it sorted with no name twice", names)
+	}
+	for _, want := range []string{"mr_review.discussion_create position.base_sha", "pipeline.create variables[].value"} {
+		t.Run(want, func(t *testing.T) {
+			if !slices.Contains(names, want) {
+				t.Errorf("NestedParamsTakenMissing() = %v, want %q among them", names, want)
+			}
+		})
+	}
+	for _, exemption := range nestedRequiredExemptions {
+		t.Run(exemption.path, func(t *testing.T) {
+			if exemption.reason == "" || len(exemption.actions) == 0 {
+				t.Errorf("exemption = %+v, want a reason and the actions it is for", exemption)
+			}
+		})
+	}
+}
+
+// TestMakeMetaHandler_MissingNestedParam_IsRefusedBeforeAnythingElse verifies
+// the meta dispatcher refuses a call that leaves out a required member before
+// the handler runs, before a destructive action is offered for confirmation
+// and before a safe-mode preview, in the words of the check.
+func TestMakeMetaHandler_MissingNestedParam_IsRefusedBeforeAnythingElse(t *testing.T) {
+	params := map[string]any{"project_id": "1", "filters": map[string]any{"closed_after": map[string]any{"unit": "DAY"}}}
+	const want = "demo/run: missing required params: filters.closed_after.amount. Nothing was sent."
+	for _, tc := range []struct {
+		name string
+		with func(ActionRoute) ActionRoute
+	}{
+		{"an action that runs", func(route ActionRoute) ActionRoute { return route }},
+		{"a destructive action", func(route ActionRoute) ActionRoute {
+			route.Destructive = true
+			return route
+		}},
+		{"an action answered with a preview", func(route ActionRoute) ActionRoute {
+			return route.WrapHandler(func(ActionFunc) ActionFunc {
+				return func(context.Context, map[string]any) (any, error) {
+					return testOutput{Result: "preview"}, nil
+				}
+			})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ran := 0
+			handler := MakeMetaHandler("demo", ActionMap{"run": tc.with(nestedRoute(&ran))}, nil)
+			result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, MetaToolInput{Action: "run", Params: params})
+			if err != nil || !result.IsError || ran != 0 {
+				t.Fatalf("handler = %+v, %v (ran %d), want a refusal and no run", result, err, ran)
+			}
+			if got := refusalText(result); got != want {
+				t.Errorf("handler text = %q, want %q", got, want)
+			}
+		})
+	}
+	t.Run("the whole object runs", func(t *testing.T) {
+		ran := 0
+		handler := MakeMetaHandler("demo", ActionMap{"run": nestedRoute(&ran)}, nil)
+		whole := map[string]any{"project_id": "1", "filters": map[string]any{"closed_after": map[string]any{"unit": "DAY", "amount": 0}}}
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, MetaToolInput{Action: "run", Params: whole})
+		if err != nil || result.IsError || ran != 1 {
+			t.Errorf("handler = %+v, %v (ran %d), want it run", result, err, ran)
+		}
+	})
+}

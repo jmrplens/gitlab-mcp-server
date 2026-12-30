@@ -132,13 +132,15 @@ type ActionRoute struct {
 	// [FineGrainedNotes]). Empty on a route no catalog projected, which
 	// nothing decides.
 	ActionID string
-	// TierPruned are the input fields, by JSON name, the catalog pruned from
-	// InputSchema because their `tier:` tag asks for a tier above the one the
-	// catalog was built at, each with that tier ([TierPrunedFields]). The
-	// catalog sets it once, when it prunes, so a dispatcher refuses a call
-	// sending one with the tier it needs before anything is sent, rather than
-	// decode it into InputType, where the field still exists, and send it
-	// (issue 1239). It is frozen and shared like the schemas.
+	// TierPruned are the input fields, by their path in JSON names
+	// ("weight", "filters.not.weight", "allowed_to_push[].member_role_id"),
+	// the catalog pruned from InputSchema because their `tier:` tag asks for a
+	// tier above the one the catalog was built at, each with that tier
+	// ([TierPrunedFields]). The catalog sets it once, when it prunes, so a
+	// dispatcher refuses a call sending one with the tier it needs before
+	// anything is sent, rather than decode it into InputType, where the field
+	// still exists, and send it (issue 1239). It is frozen and shared like the
+	// schemas.
 	TierPruned map[string]string
 	// enumGuarded records that the handler already refuses a value outside
 	// an enum no served schema carries ([guardUnservableEnums]), so a spec
@@ -587,7 +589,7 @@ func buildInputSchemaForType(rt reflect.Type) map[string]any {
 // Free) are omitted. Anonymous embedded structs are flattened, mirroring the
 // JSON field promotion encoding/json applies. The result drives
 // per-instance-tier schema pruning so Free/Premium instances never see fields
-// that require a higher tier.
+// that require a higher tier, an input's at every depth ([TierPrunedFields]).
 func FieldTiers(rt reflect.Type) map[string]string {
 	if rt == nil {
 		return nil
@@ -2566,6 +2568,13 @@ func MakeMetaHandler(toolName string, routes ActionMap, formatResult FormatResul
 		// enters this handler too, so this one call covers both surfaces.
 		mcpotel.RecordDispatch(ctx, toolName, input.Action)
 
+		// A member an object of the call leaves out, which the decoder would
+		// fill with its zero and the handler send. See
+		// [MissingNestedParamsRefusal].
+		if refused := MissingNestedParamsRefusal(metaCallName(toolName, input.Action), route, input.Params); refused != nil {
+			LogToolRefusal(ctx, req, metaCallName(toolName, input.Action), RefusalInvalidParams)
+			return refused, nil, nil
+		}
 		// Before the confirmation and the route's safe-mode preview, which
 		// answers in place of the handler and its enum guard, so a value
 		// outside an enum no served schema carries is refused rather than

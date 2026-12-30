@@ -316,7 +316,16 @@ to one of them is the SDK's `unknown tool`. All four word it with
 withheld action's answer (`toolutil.TierRequired`, `SessionTierClause`,
 `TierWayOut`); the session's tier reaches the dispatcher through
 `toolutil.WithSessionTier`, which the middleware installs from
-`ToolActions.ServedAt`.
+`ToolActions.ServedAt`. The pruning and the refusal follow structs and lists,
+so a paid member of an object or of a list's entry is left out of the served
+schema and refused by its path, such as `filters.weight`.
+
+A required member left out of an object or of a list's entry is refused by its
+path too, before the confirmation and before the handler runs.
+`toolutil.MissingNestedParamsRefusal` answers for the meta dispatcher and for
+dynamic execute, which hold a call to its top-level names only without it. The
+members a call may leave out are in `nestedRequiredExemptions`, each with its
+reason.
 
 Every filter above but one is applied to the catalog, before anything is
 registered, and keyed on what the configuration shape holds. The fine-grained
