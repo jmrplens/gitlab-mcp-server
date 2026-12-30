@@ -144,3 +144,25 @@ func TestClosedBlanks_NothingToRead_LeavesTheCallAsItIs(t *testing.T) {
 		t.Errorf("LeaveOut(%v) = %v for an action that closes nothing", params, got)
 	}
 }
+
+// TestClosedBlanks_CallWithNoBlank_IsNotDecoded verifies that a call is read
+// only when it can hold a blank: nearly every call holds none, its arguments
+// may run to megabytes, and what decoding them would answer is already known.
+// The same holds for any call of an action that closes nothing.
+func TestClosedBlanks_CallWithNoBlank_IsNotDecoded(t *testing.T) {
+	cases := []struct {
+		name   string
+		blanks ClosedBlanks
+		given  json.RawMessage
+	}{
+		{"no blank in the call", closedBlanksFixture(), json.RawMessage(`{"must":"a","sort":"asc"}`)},
+		{"nothing closed", ClosedBlanks{}, json.RawMessage(`{"must":"a","sort":""}`)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := testing.AllocsPerRun(100, func() { _ = tc.blanks.LeaveOutOf(tc.given) }); got != 0 {
+				t.Errorf("LeaveOutOf(%s) allocates %.0f times, want the call passed on unread", tc.given, got)
+			}
+		})
+	}
+}

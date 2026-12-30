@@ -228,4 +228,42 @@ func TestServedEnum_EdgeInputs_AreReadAsDocumented(t *testing.T) {
 			t.Error("describesEveryValue(asc only) = true, want false")
 		}
 	})
+	t.Run("a description that names every value", func(t *testing.T) {
+		if !describesEveryValue("Either asc or desc", []any{"asc", "desc"}) {
+			t.Error("describesEveryValue(asc and desc) = false, want true")
+		}
+	})
+	t.Run("an empty value no description names", func(t *testing.T) {
+		if describesEveryValue("Either asc or nothing", []any{"asc", ""}) {
+			t.Error("describesEveryValue(asc and the empty text) = true, want false")
+		}
+	})
+}
+
+// TestCompactParamsSchema_ListOfTypes_OpensOnlyAnObject verifies which property
+// typed by a list of types keeps additionalProperties in the compact schema:
+// one an object is among, and not one that takes a text or a null.
+func TestCompactParamsSchema_ListOfTypes_OpensOnlyAnObject(t *testing.T) {
+	compact := compactParamsSchema(map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"variables": map[string]any{"type": []any{"null", "object"}},
+			"title":     map[string]any{"type": []any{"null", "string"}},
+		},
+	})
+	props, _ := compact["properties"].(map[string]any)
+	for _, tc := range []struct {
+		name string
+		want bool
+	}{
+		{"variables", true},
+		{"title", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			property, _ := props[tc.name].(map[string]any)
+			if _, got := property["additionalProperties"]; got != tc.want {
+				t.Errorf("%s states additionalProperties = %t, want %t: %v", tc.name, got, tc.want, property)
+			}
+		})
+	}
 }

@@ -194,3 +194,19 @@ func TestWorkItemFilterOverrides_EveryPath_ReachesTheSchema(t *testing.T) {
 		})
 	}
 }
+
+// TestWorkItemFilterOverrides_RelativeAmount_ReachesBothWays verifies every
+// relative date takes an amount before now, a negative one, as far as it takes
+// one after it, which is the range GitLab's own argument has.
+func TestWorkItemFilterOverrides_RelativeAmount_ReachesBothWays(t *testing.T) {
+	schema := schemaForType(reflect.TypeFor[WorkItemFilterInputs]())
+	applyInputSchemaOverrides(schema, WorkItemFilterOverrides())
+	for name := range relativeDateArguments {
+		t.Run(name, func(t *testing.T) {
+			amount := overrideTarget(schema, InputSchemaOverride{PropertyPath: "relative_date_filters." + name + ".amount"})
+			if amount["minimum"] != -9999 || amount["maximum"] != 9999 {
+				t.Errorf("amount goes from %v to %v, want -9999 to 9999", amount["minimum"], amount["maximum"])
+			}
+		})
+	}
+}

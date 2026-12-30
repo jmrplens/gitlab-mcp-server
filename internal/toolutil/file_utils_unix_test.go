@@ -385,3 +385,59 @@ func TestOpenImportArchive_ASwapAfterTheCheck_IsRefused(t *testing.T) {
 		})
 	}
 }
+
+// TestOpenRootDir_TheRootItself_IsOpenedForReading verifies that the walk's
+// last name, the allowed directory, is opened to be read, unlike the
+// directories above it, which are opened only to look names up in. It reads
+// the directory rather than counting on a permission, so it holds for the
+// superuser as well, whom no permission stops.
+func TestOpenRootDir_TheRootItself_IsOpenedForReading(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(root, "inside"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d, err := openRootDir(root)
+	if err != nil {
+		t.Fatalf("openRootDir(%s) error = %v, want the directory opened", root, err)
+	}
+	defer func() { _ = d.Close() }()
+	names, err := d.Readdirnames(-1)
+	if err != nil || len(names) != 1 || names[0] != "inside" {
+		t.Errorf("reading the opened root = %v, %v; want the one file in it", names, err)
+	}
+}
+
+// TestOpenRootDir_DirectoriesAboveTheRoot_AreClosed verifies that the walk
+// keeps no descriptor of the directories it crossed: it runs on every file a
+// tool opens, so one kept each time would end the process's allowance. The
+// kernel hands out the lowest free number, so the next file opened after many
+// walks says how many are held; other tests may hold a few of their own.
+func TestOpenRootDir_DirectoriesAboveTheRoot_AreClosed(t *testing.T) {
+	const walks = 100
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := func() uintptr {
+		f, openErr := os.Open(root)
+		if openErr != nil {
+			t.Fatal(openErr)
+		}
+		defer func() { _ = f.Close() }()
+		return f.Fd()
+	}
+	before := next()
+	for range walks {
+		d, openErr := openRootDir(root)
+		if openErr != nil {
+			t.Fatalf("openRootDir(%s) error = %v, want the directory opened", root, openErr)
+		}
+		_ = d.Close()
+	}
+	if after := next(); after >= before+walks {
+		t.Errorf("the next descriptor went from %d to %d over %d walks, want none kept", before, after, walks)
+	}
+}

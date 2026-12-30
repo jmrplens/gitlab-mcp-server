@@ -1093,8 +1093,18 @@ func TestSecretTree_EveryContainerAndEmbed_IsWalked(t *testing.T) {
 // of a name with a space and with a digit before a capital, a number under a
 // name that ends in a multi-word credential spelling, a credential carried as
 // an object or a list, raw arguments whose first value is null, and a schema
-// that is missing.
+// that is missing, and a member read by its name and not by its being text.
 func TestSecretHelpers_EdgeInputs_AreReadAsDocumented(t *testing.T) {
+	t.Run("a text under another name", func(t *testing.T) {
+		if got := objectMemberText(map[string]any{"description": "a text"}, "name"); got != "" {
+			t.Errorf(`objectMemberText("name") = %q, want nothing`, got)
+		}
+	})
+	t.Run("a text whose name differs in case", func(t *testing.T) {
+		if got := objectMemberText(map[string]any{"Name": "a text"}, "name"); got != "a text" {
+			t.Errorf(`objectMemberText("name") = %q, want "a text"`, got)
+		}
+	})
 	t.Run("names", func(t *testing.T) {
 		if got := credentialNameWordsOf("api key"); got != "api_key" {
 			t.Errorf(`credentialNameWordsOf("api key") = %q, want "api_key"`, got)

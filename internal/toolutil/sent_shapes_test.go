@@ -1242,11 +1242,12 @@ func TestMemberRoleNameAt_InAndOutOfRange_ReturnsTheNameOrNothing(t *testing.T) 
 // TestIdentitySAMLProviderID_ReadsTheIdentityAtItsPosition verifies a user's
 // identities are read off the capture in the order GitLab sent them: a
 // group_saml identity names its provider, any other sends null and names
-// none, and an index outside the array names none either.
+// none, and an index outside the array names none either. The first identity
+// names a provider, since index 0 is where the lower bound sits.
 func TestIdentitySAMLProviderID_ReadsTheIdentityAtItsPosition(t *testing.T) {
 	extra, err := CapturedUser(gitlabclient.CapturedBody([]byte(`{"id":7,"identities":[
-		{"provider":"ldap","extern_uid":"u1","saml_provider_id":null},
-		{"provider":"group_saml","extern_uid":"u2","saml_provider_id":5}
+		{"provider":"group_saml","extern_uid":"u2","saml_provider_id":5},
+		{"provider":"ldap","extern_uid":"u1","saml_provider_id":null}
 	]}`)))
 	if err != nil {
 		t.Fatalf("CapturedUser() unexpected error: %v", err)
@@ -1256,8 +1257,8 @@ func TestIdentitySAMLProviderID_ReadsTheIdentityAtItsPosition(t *testing.T) {
 		index int
 		want  *int64
 	}{
-		{"an identity naming none", 0, nil},
-		{"a group_saml identity", 1, new(int64(5))},
+		{"a group_saml identity", 0, new(int64(5))},
+		{"an identity naming none", 1, nil},
 		{"past the array", 2, nil},
 		{"before the array", -1, nil},
 	} {

@@ -218,3 +218,16 @@ func TestEmbeddedObjectIndex_KeyThatCannotBeEncoded_IsLeftOut(t *testing.T) {
 		t.Errorf("text_color = %s, want \"#fff\"", keys["text_color"])
 	}
 }
+
+// TestFillEmbeddedObjects_KeyNullInOneRendering_IsReadFromAnother verifies
+// that a key an answer sends as null does not stand for the object: another
+// rendering of the same milestone that carries a value is the one read.
+func TestFillEmbeddedObjects_KeyNullInOneRendering_IsReadFromAnother(t *testing.T) {
+	capture := gitlabclient.CapturedBody([]byte(`[{"id":5,"iid":1,"title":"v1","expired":true,"project_id":null},` +
+		`{"id":5,"iid":1,"title":"v1","expired":true,"project_id":42}]`))
+	out := []MilestoneOutput{{ID: 5, Title: "v1"}}
+	FillEmbeddedMilestones(capture, &out)
+	if out[0].ProjectID != 42 {
+		t.Errorf("project_id = %d, want 42, the value the second rendering carries", out[0].ProjectID)
+	}
+}
