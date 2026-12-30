@@ -3465,10 +3465,6 @@
           "description": "Email address to add",
           "format": "email",
           "type": "string"
-        },
-        "skip_confirmation": {
-          "description": "Skip confirmation email (admin only)",
-          "type": "boolean"
         }
       },
       "required": [
@@ -4519,12 +4515,12 @@
   },
   {
     "name": "gitlab_add_merge_request_to_merge_train",
-    "description": "Add a merge request to a merge train. Requires confirmation. Returns: the resulting merge train entries with the merge request, user, pipeline, target branch, status, and duration. See also: gitlab_get_merge_request_on_merge_train, gitlab_list_merge_request_in_merge_train, gitlab_list_project_merge_trains.",
+    "description": "Add a merge request to a merge train. Requires confirmation. Returns: the resulting merge train entries with the merge request, user, pipeline, target branch, status, and duration, and scheduled true when the merge request is not on the train yet and GitLab adds it once its checks pass. See also: gitlab_get_merge_request_on_merge_train, gitlab_list_merge_request_in_merge_train, gitlab_list_project_merge_trains.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "auto_merge": {
-          "description": "Enable auto-merge when pipeline succeeds",
+          "description": "Add the merge request to the train once its checks pass, instead of immediately",
           "type": "boolean"
         },
         "confirm": {
@@ -4551,7 +4547,7 @@
           "type": "boolean"
         },
         "when_pipeline_succeeds": {
-          "description": "Deprecated in 17.11. Use auto_merge instead. Merge only when the pipeline succeeds",
+          "description": "Deprecated in 17.11. Use auto_merge instead, which does the same",
           "type": "boolean"
         }
       },
@@ -4612,6 +4608,10 @@
             "has_more"
           ],
           "type": "object"
+        },
+        "scheduled": {
+          "description": "True when GitLab adds the merge request to the train once its checks pass and it is not on it yet",
+          "type": "boolean"
         },
         "trains": {
           "items": {
@@ -30010,7 +30010,7 @@
           ]
         },
         "expression": {
-          "description": "What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does",
+          "description": "What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. From GitLab 19.4 an empty one makes GitLab write the expression of the name, as leaving it out of a new control does. An earlier release refuses both",
           "type": [
             "null",
             "string"
@@ -30458,7 +30458,7 @@
           ]
         },
         "expression": {
-          "description": "What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does",
+          "description": "What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. From GitLab 19.4 an empty one makes GitLab write the expression of the name, as leaving it out of a new control does. An earlier release refuses both",
           "type": [
             "null",
             "string"
@@ -31432,6 +31432,10 @@
             "array"
           ]
         },
+        "security_policies_unknown": {
+          "description": "True on a GitLab before 19.0, which does not answer the security policies of a framework: it may have some",
+          "type": "boolean"
+        },
         "updated_at": {
           "type": "string"
         }
@@ -31610,13 +31614,15 @@
           "type": "object"
         },
         "total_count": {
-          "description": "Frameworks that match, in every page",
-          "type": "integer"
+          "description": "Frameworks that match, in every page. Absent, and so unknown, before GitLab 18.6",
+          "type": [
+            "null",
+            "integer"
+          ]
         }
       },
       "required": [
         "frameworks",
-        "total_count",
         "pagination"
       ],
       "type": "object"
@@ -31766,13 +31772,15 @@
           "type": "object"
         },
         "total_count": {
-          "description": "Frameworks that match, in every page",
-          "type": "integer"
+          "description": "Frameworks that match, in every page. Absent, and so unknown, before GitLab 18.6",
+          "type": [
+            "null",
+            "integer"
+          ]
         }
       },
       "required": [
         "frameworks",
-        "total_count",
         "pagination"
       ],
       "type": "object"
@@ -34719,7 +34727,7 @@
                 ]
               },
               "expression": {
-                "description": "What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does",
+                "description": "What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. From GitLab 19.4 an empty one makes GitLab write the expression of the name, as leaving it out of a new control does. An earlier release refuses both",
                 "type": [
                   "null",
                   "string"
@@ -34973,7 +34981,7 @@
                 ]
               },
               "expression": {
-                "description": "What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does",
+                "description": "What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. From GitLab 19.4 an empty one makes GitLab write the expression of the name, as leaving it out of a new control does. An earlier release refuses both",
                 "type": [
                   "null",
                   "string"
@@ -37524,7 +37532,7 @@
           "type": "string"
         },
         "font": {
-          "description": "Font for the message",
+          "description": "Text color as a hex code such as #FFFFFF, not a typeface. GitLab deprecates it in favor of theme and still accepts it",
           "type": "string"
         },
         "message": {
@@ -51979,17 +51987,17 @@
           "type": "string"
         },
         "finished_after": {
-          "description": "Return deployments finished after this RFC3339 timestamp (GitLab 14+ only)",
+          "description": "Return deployments finished after this RFC3339 timestamp. Needs order_by finished_at and status success, and cannot be combined with updated_after or updated_before",
           "format": "date-time",
           "type": "string"
         },
         "finished_before": {
-          "description": "Return deployments finished before this RFC3339 timestamp (GitLab 14+ only)",
+          "description": "Return deployments finished before this RFC3339 timestamp. Needs order_by finished_at and status success, and cannot be combined with updated_after or updated_before",
           "format": "date-time",
           "type": "string"
         },
         "order_by": {
-          "description": "Order by id or iid or created_at or updated_at or finished_at (default: id)",
+          "description": "Order by id or iid or created_at or updated_at or finished_at (default: id). finished_at needs finished_after or finished_before, or a status of success, failed or canceled",
           "enum": [
             "id",
             "iid",
@@ -52039,12 +52047,12 @@
           "type": "string"
         },
         "updated_after": {
-          "description": "Return deployments updated after this RFC3339 timestamp (GitLab \u003c 14 only)",
+          "description": "Return deployments updated after this RFC3339 timestamp. Needs order_by updated_at, and cannot be combined with finished_after or finished_before",
           "format": "date-time",
           "type": "string"
         },
         "updated_before": {
-          "description": "Return deployments updated before this RFC3339 timestamp (GitLab \u003c 14 only)",
+          "description": "Return deployments updated before this RFC3339 timestamp. Needs order_by updated_at, and cannot be combined with finished_after or finished_before",
           "format": "date-time",
           "type": "string"
         }
@@ -53484,12 +53492,12 @@
       "additionalProperties": false,
       "properties": {
         "comment": {
-          "description": "Reason for dismissal, at most 50,000 characters",
+          "description": "Why the vulnerability is dismissed, at most 50,000 characters. One already dismissed loses the comment it has when this is left out",
           "maxLength": 50000,
           "type": "string"
         },
         "dismissal_reason": {
-          "description": "Dismissal reason: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, USED_IN_TESTS, NOT_APPLICABLE",
+          "description": "Dismissal reason. A vulnerability already dismissed loses the one it has when this is left out, and an empty value is refused. Values: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, USED_IN_TESTS, NOT_APPLICABLE",
           "enum": [
             "ACCEPTABLE_RISK",
             "FALSE_POSITIVE",
@@ -53497,7 +53505,10 @@
             "NOT_APPLICABLE",
             "USED_IN_TESTS"
           ],
-          "type": "string"
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "id": {
           "description": "Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)",
@@ -60304,7 +60315,7 @@
           "type": "integer"
         },
         "force": {
-          "description": "Force stop even if environment has active deployments",
+          "description": "Stop the environment without running its on_stop jobs",
           "type": [
             "null",
             "boolean"
@@ -61059,10 +61070,6 @@
             "null",
             "string"
           ]
-        },
-        "name": {
-          "description": "New environment name",
-          "type": "string"
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
@@ -72402,7 +72409,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "environment_scope": {
-                      "description": "Environment scope this strategy applies to (e.g. production, staging). Omit for the default * scope",
+                      "description": "Environment scope this strategy applies to (e.g. production, staging). Give * for every environment",
                       "type": "string"
                     }
                   },
@@ -78991,7 +78998,7 @@
           ]
         },
         "assignee_username": {
-          "description": "Filter by assignee usernames",
+          "description": "Usernames the issue has to be assigned to, all of them. GitLab skips a name it does not know. An instance without a Premium or Ultimate license takes one",
           "items": {
             "type": "string"
           },
@@ -79116,7 +79123,7 @@
           ]
         },
         "not_assignee_username": {
-          "description": "Exclude issues assigned to these usernames. GitLab Community Edition takes one. Refused beside not_assignee_id",
+          "description": "Exclude issues assigned to any of these usernames. An instance without a Premium or Ultimate license takes one. Refused beside not_assignee_id",
           "items": {
             "type": "string"
           },
@@ -80662,7 +80669,7 @@
           ]
         },
         "assignee_username": {
-          "description": "Filter by assignee usernames",
+          "description": "Usernames the issue has to be assigned to, all of them. GitLab skips a name it does not know. An instance without a Premium or Ultimate license takes one",
           "items": {
             "type": "string"
           },
@@ -80783,7 +80790,7 @@
           ]
         },
         "not_assignee_username": {
-          "description": "Exclude issues assigned to these usernames. GitLab Community Edition takes one. Refused beside not_assignee_id",
+          "description": "Exclude issues assigned to any of these usernames. An instance without a Premium or Ultimate license takes one. Refused beside not_assignee_id",
           "items": {
             "type": "string"
           },
@@ -83275,7 +83282,7 @@
           ]
         },
         "assignee_username": {
-          "description": "Filter by assignee usernames",
+          "description": "Usernames the issue has to be assigned to, all of them. GitLab skips a name it does not know. An instance without a Premium or Ultimate license takes one",
           "items": {
             "type": "string"
           },
@@ -83396,7 +83403,7 @@
           ]
         },
         "not_assignee_username": {
-          "description": "Exclude issues assigned to these usernames. GitLab Community Edition takes one. Refused beside not_assignee_id",
+          "description": "Exclude issues assigned to any of these usernames. An instance without a Premium or Ultimate license takes one. Refused beside not_assignee_id",
           "items": {
             "type": "string"
           },
@@ -104080,7 +104087,7 @@
           "type": "integer"
         },
         "query": {
-          "description": "Filter invitations by email or name",
+          "description": "Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted",
           "type": "string"
         }
       },
@@ -107863,7 +107870,7 @@
   },
   {
     "name": "gitlab_group_member_add",
-    "description": "Add a user as a direct member of a group. Returns: the created membership with access level, custom member role, expiry, and seat usage. See also: gitlab_group_members_list, gitlab_group_member_edit, gitlab_group_member_get.",
+    "description": "Add a user as a direct member of a group. Returns: a status and the created membership with access level, custom member role, expiry, and seat usage, or pending_approval and the users waiting when an administrator has to approve them. See also: gitlab_group_members_list, gitlab_group_member_edit, gitlab_group_member_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -107896,7 +107903,7 @@
           "type": "integer"
         },
         "username": {
-          "description": "Username to add (provide user_id or username)",
+          "description": "Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and overwrites the access level, expiry and custom role of any who already belong",
           "type": "string"
         }
       },
@@ -108390,7 +108397,18 @@
         "public_email": {
           "type": "string"
         },
+        "queued_users": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Username of each user waiting for an administrator, with GitLab's message",
+          "type": "object"
+        },
         "state": {
+          "type": "string"
+        },
+        "status": {
+          "description": "success when GitLab made the change. pending_approval when an administrator has to approve it first, and then nothing has changed yet for the users waiting. Any other user of the same call was added, except an unknown username, which GitLab skips",
           "type": "string"
         },
         "two_factor_enabled": {
@@ -108407,13 +108425,7 @@
         }
       },
       "required": [
-        "id",
-        "username",
-        "name",
-        "state",
-        "locked",
-        "web_url",
-        "access_level"
+        "status"
       ],
       "type": "object"
     },
@@ -109176,7 +109188,7 @@
   },
   {
     "name": "gitlab_group_member_edit",
-    "description": "Edit a direct group member's access level, expiry, or custom member role. Returns: the updated membership. See also: gitlab_group_members_list, gitlab_group_member_get, gitlab_group_member_remove.",
+    "description": "Edit a direct group member's access level, expiry, or custom member role. Returns: a status and the updated membership, or pending_approval and the user waiting when an administrator has to approve it. See also: gitlab_group_members_list, gitlab_group_member_get, gitlab_group_member_remove.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -109701,7 +109713,18 @@
         "public_email": {
           "type": "string"
         },
+        "queued_users": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Username of each user waiting for an administrator, with GitLab's message",
+          "type": "object"
+        },
         "state": {
+          "type": "string"
+        },
+        "status": {
+          "description": "success when GitLab made the change. pending_approval when an administrator has to approve it first, and then nothing has changed yet for the users waiting. Any other user of the same call was added, except an unknown username, which GitLab skips",
           "type": "string"
         },
         "two_factor_enabled": {
@@ -109718,13 +109741,7 @@
         }
       },
       "required": [
-        "id",
-        "username",
-        "name",
-        "state",
-        "locked",
-        "web_url",
-        "access_level"
+        "status"
       ],
       "type": "object"
     },
@@ -131088,7 +131105,7 @@
           ]
         },
         "internal": {
-          "description": "Mark the note as internal, visible only to group members with at least the Reporter role",
+          "description": "Mark the note as internal, visible only to group members with at least the Planner role",
           "type": [
             "null",
             "boolean"
@@ -149252,15 +149269,6 @@
           "description": "Exclude issues authored by this username",
           "type": "string"
         },
-        "not_in": {
-          "description": "Fields the negated search query applies to (title, description)",
-          "enum": [
-            "title",
-            "description",
-            "title,description"
-          ],
-          "type": "string"
-        },
         "not_labels": {
           "description": "Label names to exclude",
           "items": {
@@ -149273,10 +149281,6 @@
         },
         "not_milestone": {
           "description": "Milestone title to exclude",
-          "type": "string"
-        },
-        "not_my_reaction_emoji": {
-          "description": "Exclude issues you reacted to with this emoji",
           "type": "string"
         },
         "order_by": {
@@ -150299,13 +150303,10 @@
           "type": "string"
         },
         "not_assignee_id": {
-          "description": "Exclude issues assigned to these user IDs",
-          "items": {
-            "type": "integer"
-          },
+          "description": "Exclude issues assigned to this user ID",
           "type": [
             "null",
-            "array"
+            "integer"
           ]
         },
         "not_assignee_username": {
@@ -150313,26 +150314,14 @@
           "type": "string"
         },
         "not_author_id": {
-          "description": "Exclude issues authored by these user IDs",
-          "items": {
-            "type": "integer"
-          },
+          "description": "Exclude issues authored by this user ID",
           "type": [
             "null",
-            "array"
+            "integer"
           ]
         },
         "not_author_username": {
           "description": "Exclude issues authored by this username",
-          "type": "string"
-        },
-        "not_in": {
-          "description": "Fields the negated search query applies to (title, description)",
-          "enum": [
-            "title",
-            "description",
-            "title,description"
-          ],
           "type": "string"
         },
         "not_labels": {
@@ -150347,20 +150336,6 @@
         },
         "not_milestone": {
           "description": "Milestone title to exclude",
-          "type": "string"
-        },
-        "not_my_reaction_emoji": {
-          "description": "Exclude issues you reacted to with these emoji",
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "null",
-            "array"
-          ]
-        },
-        "not_search": {
-          "description": "Exclude issues matching this search text",
           "type": "string"
         },
         "order_by": {
@@ -151393,15 +151368,6 @@
           "description": "Exclude issues authored by this username",
           "type": "string"
         },
-        "not_in": {
-          "description": "Fields the negated search query applies to (title, description)",
-          "enum": [
-            "title",
-            "description",
-            "title,description"
-          ],
-          "type": "string"
-        },
         "not_labels": {
           "description": "Label names to exclude",
           "items": {
@@ -151414,14 +151380,6 @@
         },
         "not_milestone": {
           "description": "Milestone title to exclude",
-          "type": "string"
-        },
-        "not_my_reaction_emoji": {
-          "description": "Exclude issues you reacted to with this emoji",
-          "type": "string"
-        },
-        "not_search": {
-          "description": "Exclude issues matching this search text",
           "type": "string"
         },
         "order_by": {
@@ -180112,12 +180070,12 @@
   },
   {
     "name": "gitlab_job_cancel",
-    "description": "Cancel a CI job. Set force:true to cancel jobs already in a non-cancellable state (requires GitLab v17.2+). Returns: updated job state. See also: gitlab_job_get, gitlab_job_retry.",
+    "description": "Cancel a CI job. Set force:true only for a job stuck in the canceling state (Maintainer role, GitLab 17.11 or later). Returns: updated job state. See also: gitlab_job_get, gitlab_job_retry.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "force": {
-          "description": "Force cancel even if the job is already in a non-cancellable state",
+          "description": "Force a job stuck in the canceling state to canceled. Needs the Maintainer role and GitLab 17.11 or later. Leave it out for any other job, which GitLab would answer unchanged",
           "type": "boolean"
         },
         "job_id": {
@@ -185330,7 +185288,7 @@
   },
   {
     "name": "gitlab_job_retry",
-    "description": "Retry a failed or canceled CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel.",
+    "description": "Retry a finished CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -191093,46 +191051,10 @@
   },
   {
     "name": "gitlab_list_deployment_merge_requests",
-    "description": "List the merge requests associated with a deployment, with merge-request filtering (state, approval, author, assignee, draft, created date) and offset pagination. Returns: matching merge requests with full metadata (author, assignees, reviewers, labels, milestone, pipelines, time stats, timestamps) and pagination metadata. See also: gitlab_mr_get, gitlab_mr_list, gitlab_deployment_list.",
+    "description": "List the merge requests associated with a deployment, with merge-request filtering (state, author, assignee, draft, created date) and offset pagination. Returns: matching merge requests with full metadata (author, assignees, reviewers, labels, milestone, pipelines, time stats, timestamps) and pagination metadata. See also: gitlab_mr_get, gitlab_mr_list, gitlab_deployment_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "approved_by_ids": {
-          "description": "Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)",
-          "items": {
-            "type": [
-              "integer",
-              "string"
-            ]
-          },
-          "type": [
-            "null",
-            "array"
-          ]
-        },
-        "approved_by_usernames": {
-          "description": "Filter by MRs approved by all listed usernames",
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "null",
-            "array"
-          ]
-        },
-        "approver_ids": {
-          "description": "Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of \"Any\" (has approvers) or \"None\" (has none)",
-          "items": {
-            "type": [
-              "integer",
-              "string"
-            ]
-          },
-          "type": [
-            "null",
-            "array"
-          ]
-        },
         "assignee_id": {
           "description": "Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is",
           "type": [
@@ -191230,13 +191152,6 @@
         "my_reaction_emoji": {
           "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)",
           "type": "string"
-        },
-        "non_archived": {
-          "description": "Return merge requests from non-archived projects only. Default is true",
-          "type": [
-            "null",
-            "boolean"
-          ]
         },
         "not_assignee_id": {
           "description": "Exclude MRs assigned to this user ID",
@@ -216007,7 +215922,7 @@
           ]
         },
         "sha": {
-          "description": "Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)",
+          "description": "Head SHA of the merge request. Approve only if HEAD matches (safety check)",
           "type": "string"
         }
       },
@@ -217688,20 +217603,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "include_diverged_commits_count": {
-          "description": "Include the count of commits the source branch is behind the target branch (diverged_commits_count)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "include_rebase_in_progress": {
-          "description": "Include whether a rebase is currently in progress (rebase_in_progress)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
@@ -217711,13 +217612,6 @@
           "type": [
             "string",
             "integer"
-          ]
-        },
-        "render_html": {
-          "description": "Return the title and description rendered to HTML",
-          "type": [
-            "null",
-            "boolean"
           ]
         }
       },
@@ -235081,7 +234975,7 @@
       "additionalProperties": false,
       "properties": {
         "approved_by_ids": {
-          "description": "Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)",
+          "description": "Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). A Community Edition instance ignores this filter",
           "items": {
             "type": [
               "integer",
@@ -235094,7 +234988,7 @@
           ]
         },
         "approved_by_usernames": {
-          "description": "Filter by MRs approved by all listed usernames",
+          "description": "Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter",
           "items": {
             "type": "string"
           },
@@ -235219,13 +235113,6 @@
         "my_reaction_emoji": {
           "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)",
           "type": "string"
-        },
-        "non_archived": {
-          "description": "Return merge requests from non-archived projects only. Default is true",
-          "type": [
-            "null",
-            "boolean"
-          ]
         },
         "not_assignee_id": {
           "description": "Exclude MRs assigned to this user ID",
@@ -236444,7 +236331,7 @@
       "additionalProperties": false,
       "properties": {
         "approved_by_ids": {
-          "description": "Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)",
+          "description": "Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). A Community Edition instance ignores this filter",
           "items": {
             "type": [
               "integer",
@@ -236457,7 +236344,7 @@
           ]
         },
         "approved_by_usernames": {
-          "description": "Filter by MRs approved by all listed usernames",
+          "description": "Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter",
           "items": {
             "type": "string"
           },
@@ -236574,7 +236461,7 @@
           "type": "string"
         },
         "non_archived": {
-          "description": "Return merge requests from non-archived projects only. Default is true",
+          "description": "Return merge requests from non-archived projects only. Default is false, which includes those of archived projects",
           "type": [
             "null",
             "boolean"
@@ -237787,7 +237674,7 @@
       "additionalProperties": false,
       "properties": {
         "approved_by_ids": {
-          "description": "Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)",
+          "description": "Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). A Community Edition instance ignores this filter",
           "items": {
             "type": [
               "integer",
@@ -237800,7 +237687,7 @@
           ]
         },
         "approved_by_usernames": {
-          "description": "Filter by MRs approved by all listed usernames",
+          "description": "Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter",
           "items": {
             "type": "string"
           },
@@ -243954,20 +243841,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "include_diverged_commits_count": {
-          "description": "Include the count of commits the source branch is behind the target branch (diverged_commits_count)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "include_rebase_in_progress": {
-          "description": "Include whether a rebase is currently in progress (rebase_in_progress)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
@@ -243977,13 +243850,6 @@
           "type": [
             "string",
             "integer"
-          ]
-        },
-        "render_html": {
-          "description": "Return the title and description rendered to HTML",
-          "type": [
-            "null",
-            "boolean"
           ]
         }
       },
@@ -244039,20 +243905,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "include_diverged_commits_count": {
-          "description": "Include the count of commits the source branch is behind the target branch (diverged_commits_count)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "include_rebase_in_progress": {
-          "description": "Include whether a rebase is currently in progress (rebase_in_progress)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
@@ -244062,13 +243914,6 @@
           "type": [
             "string",
             "integer"
-          ]
-        },
-        "render_html": {
-          "description": "Return the title and description rendered to HTML",
-          "type": [
-            "null",
-            "boolean"
           ]
         }
       },
@@ -244652,20 +244497,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "include_diverged_commits_count": {
-          "description": "Include the count of commits the source branch is behind the target branch (diverged_commits_count)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "include_rebase_in_progress": {
-          "description": "Include whether a rebase is currently in progress (rebase_in_progress)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
@@ -244675,13 +244506,6 @@
           "type": [
             "string",
             "integer"
-          ]
-        },
-        "render_html": {
-          "description": "Return the title and description rendered to HTML",
-          "type": [
-            "null",
-            "boolean"
           ]
         }
       },
@@ -245827,20 +245651,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "include_diverged_commits_count": {
-          "description": "Include the count of commits the source branch is behind the target branch (diverged_commits_count)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "include_rebase_in_progress": {
-          "description": "Include whether a rebase is currently in progress (rebase_in_progress)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
@@ -245850,13 +245660,6 @@
           "type": [
             "string",
             "integer"
-          ]
-        },
-        "render_html": {
-          "description": "Return the title and description rendered to HTML",
-          "type": [
-            "null",
-            "boolean"
           ]
         }
       },
@@ -245926,10 +245729,6 @@
             "string",
             "integer"
           ]
-        },
-        "sha": {
-          "description": "Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)",
-          "type": "string"
         }
       },
       "required": [
@@ -246353,20 +246152,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "include_diverged_commits_count": {
-          "description": "Include the count of commits the source branch is behind the target branch (diverged_commits_count)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "include_rebase_in_progress": {
-          "description": "Include whether a rebase is currently in progress (rebase_in_progress)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
@@ -246376,13 +246161,6 @@
           "type": [
             "string",
             "integer"
-          ]
-        },
-        "render_html": {
-          "description": "Return the title and description rendered to HTML",
-          "type": [
-            "null",
-            "boolean"
           ]
         }
       },
@@ -266575,10 +266353,6 @@
           "description": "Badge link URL with placeholders",
           "format": "uri",
           "type": "string"
-        },
-        "name": {
-          "description": "Badge name",
-          "type": "string"
         }
       },
       "required": [
@@ -285139,7 +284913,7 @@
           ]
         },
         "query": {
-          "description": "Filter invitations by email or name",
+          "description": "Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted",
           "type": "string"
         }
       },
@@ -293844,7 +293618,7 @@
   },
   {
     "name": "gitlab_project_member_add",
-    "description": "Add a user to a project team by user_id or username with an access level. Optional: expires_at and, on Ultimate, member_role_id. Returns: the created membership. See also: gitlab_project_member_edit, gitlab_project_members_list, gitlab_list_users.",
+    "description": "Add a user to a project team by user_id or username with an access level. Optional: expires_at and, on Ultimate, member_role_id. Returns: a status and the created membership, or pending_approval and the users waiting when an administrator has to approve them. See also: gitlab_project_member_edit, gitlab_project_members_list, gitlab_list_users.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -293877,7 +293651,7 @@
           "type": "integer"
         },
         "username": {
-          "description": "Username to add (provide user_id or username)",
+          "description": "Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and overwrites the access level, expiry and custom role of any who already belong",
           "type": "string"
         }
       },
@@ -294396,7 +294170,18 @@
         "public_email": {
           "type": "string"
         },
+        "queued_users": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Username of each user waiting for an administrator, with GitLab's message",
+          "type": "object"
+        },
         "state": {
+          "type": "string"
+        },
+        "status": {
+          "description": "success when GitLab made the change. pending_approval when an administrator has to approve it first, and then nothing has changed yet for the users waiting. Any other user of the same call was added, except an unknown username, which GitLab skips",
           "type": "string"
         },
         "username": {
@@ -294407,13 +294192,7 @@
         }
       },
       "required": [
-        "id",
-        "username",
-        "name",
-        "state",
-        "locked",
-        "access_level",
-        "web_url"
+        "status"
       ],
       "type": "object"
     },
@@ -295154,7 +294933,7 @@
   },
   {
     "name": "gitlab_project_member_edit",
-    "description": "Edit a project member's access level, expiry, or custom member role. Returns: the updated membership. Requires at least the same access level as the target member. See also: gitlab_project_member_add, gitlab_project_member_delete, gitlab_project_members_list.",
+    "description": "Edit a project member's access level, expiry, or custom member role. Returns: a status and the updated membership, or pending_approval and the user waiting when an administrator has to approve it. Requires at least the same access level as the target member. See also: gitlab_project_member_add, gitlab_project_member_delete, gitlab_project_members_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -295704,7 +295483,18 @@
         "public_email": {
           "type": "string"
         },
+        "queued_users": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Username of each user waiting for an administrator, with GitLab's message",
+          "type": "object"
+        },
         "state": {
+          "type": "string"
+        },
+        "status": {
+          "description": "success when GitLab made the change. pending_approval when an administrator has to approve it first, and then nothing has changed yet for the users waiting. Any other user of the same call was added, except an unknown username, which GitLab skips",
           "type": "string"
         },
         "username": {
@@ -295715,13 +295505,7 @@
         }
       },
       "required": [
-        "id",
-        "username",
-        "name",
-        "state",
-        "locked",
-        "access_level",
-        "web_url"
+        "status"
       ],
       "type": "object"
     },
@@ -314423,7 +314207,7 @@
           ]
         },
         "milestones": {
-          "description": "Milestone titles to associate with the release",
+          "description": "Milestone titles to associate with the release. A group milestone needs GitLab Premium",
           "items": {
             "type": "string"
           },
@@ -317344,7 +317128,7 @@
           ]
         },
         "milestones": {
-          "description": "Milestone titles to associate with the release. Pass [] to detach every milestone. Omit the field to leave them untouched",
+          "description": "Milestone titles to associate with the release. Pass [] to detach every milestone. Omit the field to leave them untouched. A group milestone needs GitLab Premium",
           "items": {
             "type": "string"
           },
@@ -337611,7 +337395,7 @@
           ]
         },
         "use_inherited_settings": {
-          "description": "Inherit the Datadog configuration from the closest ancestor group that has one configured (overrides all per-field settings)",
+          "description": "Pass true to inherit the Datadog settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the group its own settings",
           "type": [
             "null",
             "boolean"
@@ -337796,7 +337580,7 @@
       "properties": {
         "config": {
           "additionalProperties": true,
-          "description": "Integration configuration parameters as documented for the chosen slug in doc/api/group_integrations.md (sent verbatim as the request body). For example workday expects people_report_url, workforce_units_report_url and token_url, all three https, with client_id, client_secret and refresh_token. From GitLab 19.7 telegram also takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables",
+          "description": "Integration configuration parameters as documented for the chosen slug in doc/api/group_integrations.md (sent verbatim as the request body). For example workday expects people_report_url, workforce_units_report_url and token_url, all three https, with client_id, client_secret and refresh_token. From GitLab 19.7 telegram also takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables. GitLab ignores all of it for an integration that already inherits its settings, unless it carries use_inherited_settings false",
           "properties": {},
           "type": "object"
         },
@@ -337958,7 +337742,7 @@
       "properties": {
         "config": {
           "additionalProperties": true,
-          "description": "Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password. From GitLab 19.7 a chat integration also takes filter, the rules that narrow which events it posts about, telegram takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables",
+          "description": "Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password. From GitLab 19.7 a chat integration also takes filter, the rules that narrow which events it posts about, telegram takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables. GitLab ignores all of it for an integration that already inherits its settings, unless it carries use_inherited_settings false",
           "properties": {},
           "type": "object"
         },
@@ -338118,13 +337902,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "active": {
-          "description": "Enable or disable the integration",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "api_url": {
           "description": "Jira API URL (overrides base URL). Pass an empty string to remove it. Omit the field to leave it untouched",
           "type": [
@@ -338179,7 +337956,7 @@
           ]
         },
         "jira_auth_type": {
-          "description": "Jira auth type (0=basic, 1=token)",
+          "description": "Jira authentication type: 0=basic, 1=Jira personal access token (Jira Data Center and Jira Server only), 2=Jira Cloud service account (GitLab 19.0 and later, needs api_url)",
           "type": [
             "null",
             "integer"
@@ -338211,13 +337988,6 @@
           "type": [
             "null",
             "string"
-          ]
-        },
-        "jira_issue_transition_automatic": {
-          "description": "Auto-transition Jira issues",
-          "type": [
-            "null",
-            "boolean"
           ]
         },
         "jira_issue_transition_id": {
@@ -338276,7 +338046,7 @@
           "type": "string"
         },
         "use_inherited_settings": {
-          "description": "Use inherited settings from group",
+          "description": "Pass true to inherit the settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the project its own settings",
           "type": [
             "null",
             "boolean"
@@ -341075,7 +340845,7 @@
   },
   {
     "name": "gitlab_snippet_list_all",
-    "description": "List all snippets on the instance (admin). Returns: snippets with author, visibility, repository storage, and pagination metadata. See also: gitlab_snippet_list, gitlab_snippet_explore, gitlab_snippet_get.",
+    "description": "List all snippets on the instance that the authenticated user may read. Returns: snippets with author, visibility, repository storage, and pagination metadata. See also: gitlab_snippet_list, gitlab_snippet_explore, gitlab_snippet_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -343764,7 +343534,7 @@
             "additionalProperties": false,
             "properties": {
               "destination_namespace": {
-                "description": "Destination namespace path",
+                "description": "Full path of the existing group to import into. For a group_entity, an empty text creates a top-level group",
                 "type": "string"
               },
               "destination_slug": {
@@ -347462,7 +347232,7 @@
           "type": "string"
         },
         "font": {
-          "description": "Font for the message. Pass an empty string to remove it. Omit the field to leave it untouched",
+          "description": "Text color as a hex code such as #FFFFFF, not a typeface. GitLab deprecates it in favor of theme and still accepts it. Pass an empty string to remove it. Omit the field to leave it untouched",
           "type": [
             "null",
             "string"
@@ -368852,7 +368622,7 @@
           "type": "string"
         },
         "internal": {
-          "description": "Mark the note as internal, visible only to project members with at least the Reporter role",
+          "description": "Mark the note as internal, visible only to project members with at least the Planner role",
           "type": [
             "null",
             "boolean"

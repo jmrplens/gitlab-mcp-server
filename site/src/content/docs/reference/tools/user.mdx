@@ -189,10 +189,9 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Email: Create at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), not idempotent
 
-| Parameter           | Type      | Mandatory | Description                          |
-| ------------------- | --------- | --------- | ------------------------------------ |
-| `email`             | `string`  | yes       | Email address to add                 |
-| `skip_confirmation` | `boolean` | no        | Skip confirmation email (admin only) |
+| Parameter | Type     | Mandatory | Description          |
+| --------- | -------- | --------- | -------------------- |
+| `email`   | `string` | yes       | Email address to add |
 
 ### `user.add_email_for_user`
 

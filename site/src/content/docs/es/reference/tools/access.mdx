@@ -536,12 +536,12 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Invitation: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
-| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
-| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `query`    | `string`         | no        | Filter invitations by email or name                                                                                   |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                                      |
+| ---------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                                     |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.            |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.            |
+| `query`    | `string`         | no        | Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted |
 
 ### `access.invite_list_project`
 
@@ -554,12 +554,12 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Invitation: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro    | Tipo             | Requerido | Descripción                                                                                                           |
-| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                        |
-| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `query`      | `string`         | no        | Filter invitations by email or name                                                                                   |
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                                                      |
+| ------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                   |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.            |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.            |
+| `query`      | `string`         | no        | Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted |
 
 ### `access.invite_project`
 

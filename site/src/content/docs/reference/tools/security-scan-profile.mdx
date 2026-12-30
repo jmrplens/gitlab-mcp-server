@@ -11,7 +11,7 @@ tableOfContents:
 
 A security scan profile bundles a scanning configuration, such as secret detection or dependency scanning, that applies to the projects and groups it is attached to. `security_scan_profile.attach` takes the name of one of GitLab's default profiles, or a persisted profile's numeric ID, and attaches it; `security_scan_profile.detach` takes the persisted profile's ID; `security_scan_profile.list_project_statuses` reports each profile's status on a project.
 
-Scan profiles need GitLab 18.7 or later, and each default profile has its own minimum release, which an attach refusal names. Every target must belong to a group namespace, all of one root namespace.
+Attaching and detaching a profile needs GitLab 18.9 or later and reading the statuses 19.0, and each default profile has its own minimum release, which an attach refusal names. Every target must belong to a group namespace, all of one root namespace.
 
 ## Sample questions
 

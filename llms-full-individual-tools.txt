@@ -298,7 +298,6 @@ Add an email address to the authenticated user's account. Requires confirmation.
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `email` (string) (required): Email address to add
-- `skip_confirmation` (boolean): Skip confirmation email (admin only)
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
@@ -401,17 +400,17 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_add_merge_request_to_merge_train
 
-Add a merge request to a merge train. Requires confirmation. Returns: the resulting merge train entries with the merge request, user, pipeline, target branch, status, and duration. See also: gitlab_get_merge_request_on_merge_train, gitlab_list_merge_request_in_merge_train, gitlab_list_project_merge_trains.
+Add a merge request to a merge train. Requires confirmation. Returns: the resulting merge train entries with the merge request, user, pipeline, target branch, status, and duration, and scheduled true when the merge request is not on the train yet and GitLab adds it once its checks pass. See also: gitlab_get_merge_request_on_merge_train, gitlab_list_merge_request_in_merge_train, gitlab_list_project_merge_trains.
 
 **Parameters:**
 
-- `auto_merge` (boolean): Enable auto-merge when pipeline succeeds
+- `auto_merge` (boolean): Add the merge request to the train once its checks pass, instead of immediately
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `merge_request_iid` (integer) (required): Merge request internal ID
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string): Head SHA of the merge request to verify
 - `squash` (boolean): Squash commits when merging
-- `when_pipeline_succeeds` (boolean): Deprecated in 17.11. Use auto_merge instead. Merge only when the pipeline succeeds
+- `when_pipeline_succeeds` (boolean): Deprecated in 17.11. Use auto_merge instead, which does the same
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
@@ -2800,7 +2799,7 @@ Add a control to a compliance requirement. Returns: the control's id, global id,
 
 - `confirm` (boolean): Confirms sending the projects that carry the framework to the host in external_url. Pass true only after the user approves that. Only required for an external control, unless it has ping_enabled=false. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `control_type` (string): internal for a check GitLab runs, external for one a service of yours answers. GitLab creates an internal control when it is omitted
-- `expression` (string): What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does
+- `expression` (string): What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. From GitLab 19.4 an empty one makes GitLab write the expression of the name, as leaving it out of a new control does. An earlier release refuses both
 - `external_control_name` (string): Name to show for an external control, up to 255 characters and unique in the requirement
 - `external_url` (string): Address of the service of an external control. GitLab posts the details of every project that carries the framework there, unless ping_enabled is false
 - `name` (string) (required): For an internal control, the id of a check from compliance.control_library_list. For an external one, external_control
@@ -2851,7 +2850,7 @@ Update a control of a compliance requirement. Returns: the control's id, global 
 - `confirm` (boolean): Confirms changing where an external control sends the projects that carry the framework, or the secret that signs them. Pass true only after the user approves that. Only required with external_url, secret_token, control_type=external or ping_enabled=true. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `control_id` (integer) (required): Numeric ID of the control to change (from the requirements of compliance.framework_get)
 - `control_type` (string): internal for a check GitLab runs, external for one a service of yours answers. GitLab creates an internal control when it is omitted
-- `expression` (string): What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. An empty one makes GitLab write the expression of the name, as leaving it out of a new control does
+- `expression` (string): What an internal control checks, as the JSON text compliance.control_library_list returns for its name, up to 255 characters. From GitLab 19.4 an empty one makes GitLab write the expression of the name, as leaving it out of a new control does. An earlier release refuses both
 - `external_control_name` (string): Name to show for an external control, up to 255 characters and unique in the requirement
 - `external_url` (string): Address of the service of an external control. GitLab posts the details of every project that carries the framework there, unless ping_enabled is false
 - `name` (string) (required): For an internal control, the id of a check from compliance.control_library_list. For an external one, external_control
@@ -3344,7 +3343,7 @@ Create a broadcast message. Returns: the created message with id, theme, target,
 - `color` (string): Background color as a hex code such as #E75E40. GitLab deprecates it in favor of theme and still accepts it
 - `dismissable` (boolean): Whether message can be dismissed
 - `ends_at` (string): End time in ISO 8601 format
-- `font` (string): Font for the message
+- `font` (string): Text color as a hex code such as #FFFFFF, not a typeface. GitLab deprecates it in favor of theme and still accepts it
 - `message` (string) (required): Message text. Supports Markdown.
 - `starts_at` (string): Start time in ISO 8601 format
 - `target_access_levels` (array of integers): Access levels to target (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). A broadcast message cannot target Security Manager
@@ -4770,16 +4769,16 @@ List deployments in a project with environment, status, and date filters plus of
 **Parameters:**
 
 - `environment` (string): Filter by environment name
-- `finished_after` (string): Return deployments finished after this RFC3339 timestamp (GitLab 14+ only)
-- `finished_before` (string): Return deployments finished before this RFC3339 timestamp (GitLab 14+ only)
-- `order_by` (string): Order by id or iid or created_at or updated_at or finished_at (default: id)
+- `finished_after` (string): Return deployments finished after this RFC3339 timestamp. Needs order_by finished_at and status success, and cannot be combined with updated_after or updated_before
+- `finished_before` (string): Return deployments finished before this RFC3339 timestamp. Needs order_by finished_at and status success, and cannot be combined with updated_after or updated_before
+- `order_by` (string): Order by id or iid or created_at or updated_at or finished_at (default: id). finished_at needs finished_after or finished_before, or a status of success, failed or canceled
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sort` (string): Sort order: asc or desc (default: asc)
 - `status` (string): Filter by status: created or running or success or failed or canceled or skipped or blocked
-- `updated_after` (string): Return deployments updated after this RFC3339 timestamp (GitLab < 14 only)
-- `updated_before` (string): Return deployments updated before this RFC3339 timestamp (GitLab < 14 only)
+- `updated_after` (string): Return deployments updated after this RFC3339 timestamp. Needs order_by updated_at, and cannot be combined with finished_after or finished_before
+- `updated_before` (string): Return deployments updated before this RFC3339 timestamp. Needs order_by updated_at, and cannot be combined with finished_after or finished_before
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -4855,8 +4854,8 @@ Dismiss a vulnerability with a dismissal reason. Returns: the updated vulnerabil
 
 **Parameters:**
 
-- `comment` (string): Reason for dismissal, at most 50,000 characters
-- `dismissal_reason` (string): Dismissal reason: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, USED_IN_TESTS, NOT_APPLICABLE
+- `comment` (string): Why the vulnerability is dismissed, at most 50,000 characters. One already dismissed loses the comment it has when this is left out
+- `dismissal_reason` (string): Dismissal reason. A vulnerability already dismissed loses the one it has when this is left out, and an empty value is refused. Values: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, USED_IN_TESTS, NOT_APPLICABLE
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -5400,7 +5399,7 @@ Stop a running environment in a GitLab project. Triggers any on_stop actions def
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `environment_id` (integer) (required): Environment ID
-- `force` (boolean): Force stop even if environment has active deployments
+- `force` (boolean): Stop the environment without running its on_stop jobs
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
@@ -5430,7 +5429,6 @@ Update an existing environment in a project. Returns: the updated environment wi
 - `external_url` (string): Updated external URL. Pass an empty string to remove it. Omit the field to leave it untouched
 - `flux_resource_path` (string): Flux resource path used to track the environment's deployment status. Pass an empty string to remove it. Omit the field to leave it untouched
 - `kubernetes_namespace` (string): Kubernetes namespace for the cluster agent. Pass an empty string to remove it, together with flux_resource_path as an empty string when the environment has a Flux path, since GitLab keeps no Flux path without a namespace. Omit the field to leave it untouched
-- `name` (string): New environment name
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `tier` (string): Updated tier: production, staging, testing, development, other
 
@@ -6585,7 +6583,7 @@ Get issue count statistics for a group and its descendant projects. Returns: a s
 **Parameters:**
 
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is
-- `assignee_username` (array of strings): Filter by assignee usernames
+- `assignee_username` (array of strings): Usernames the issue has to be assigned to, all of them. GitLab skips a name it does not know. An instance without a Premium or Ultimate license takes one
 - `author_id` (integer): Filter by author user ID
 - `author_username` (string): Filter by author username
 - `confidential` (boolean): Filter by confidential status
@@ -6603,7 +6601,7 @@ Get issue count statistics for a group and its descendant projects. Returns: a s
 - `milestone_id` (string): Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (or None/Any)
 - `not_assignee_id` (integer): Exclude issues assigned to this user ID. Refused beside not_assignee_username
-- `not_assignee_username` (array of strings): Exclude issues assigned to these usernames. GitLab Community Edition takes one. Refused beside not_assignee_id
+- `not_assignee_username` (array of strings): Exclude issues assigned to any of these usernames. An instance without a Premium or Ultimate license takes one. Refused beside not_assignee_id
 - `not_author_id` (integer): Exclude issues authored by this user ID. Refused beside not_author_username
 - `not_author_username` (string): Exclude issues authored by this username. Refused beside not_author_id
 - `not_iids` (array of integers): Issue internal IDs to exclude
@@ -6714,7 +6712,7 @@ Get global issue count statistics: of the issues the caller created when scope i
 **Parameters:**
 
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is
-- `assignee_username` (array of strings): Filter by assignee usernames
+- `assignee_username` (array of strings): Usernames the issue has to be assigned to, all of them. GitLab skips a name it does not know. An instance without a Premium or Ultimate license takes one
 - `author_id` (integer): Filter by author user ID
 - `author_username` (string): Filter by author username
 - `confidential` (boolean): Filter by confidential status
@@ -6731,7 +6729,7 @@ Get global issue count statistics: of the issues the caller created when scope i
 - `milestone_id` (string): Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (or None/Any)
 - `not_assignee_id` (integer): Exclude issues assigned to this user ID. Refused beside not_assignee_username
-- `not_assignee_username` (array of strings): Exclude issues assigned to these usernames. GitLab Community Edition takes one. Refused beside not_assignee_id
+- `not_assignee_username` (array of strings): Exclude issues assigned to any of these usernames. An instance without a Premium or Ultimate license takes one. Refused beside not_assignee_id
 - `not_author_id` (integer): Exclude issues authored by this user ID. Refused beside not_author_username
 - `not_author_username` (string): Exclude issues authored by this username. Refused beside not_author_id
 - `not_iids` (array of integers): Issue internal IDs to exclude
@@ -6914,7 +6912,7 @@ Get issue count statistics for a single project. Returns: a statistics object wi
 **Parameters:**
 
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is
-- `assignee_username` (array of strings): Filter by assignee usernames
+- `assignee_username` (array of strings): Usernames the issue has to be assigned to, all of them. GitLab skips a name it does not know. An instance without a Premium or Ultimate license takes one
 - `author_id` (integer): Filter by author user ID
 - `author_username` (string): Filter by author username
 - `confidential` (boolean): Filter by confidential status
@@ -6931,7 +6929,7 @@ Get issue count statistics for a single project. Returns: a statistics object wi
 - `milestone_id` (string): Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (or None/Any)
 - `not_assignee_id` (integer): Exclude issues assigned to this user ID. Refused beside not_assignee_username
-- `not_assignee_username` (array of strings): Exclude issues assigned to these usernames. GitLab Community Edition takes one. Refused beside not_assignee_id
+- `not_assignee_username` (array of strings): Exclude issues assigned to any of these usernames. An instance without a Premium or Ultimate license takes one. Refused beside not_assignee_id
 - `not_author_id` (integer): Exclude issues authored by this user ID. Refused beside not_author_username
 - `not_author_username` (string): Exclude issues authored by this username. Refused beside not_author_id
 - `not_iids` (array of integers): Issue internal IDs to exclude
@@ -8179,7 +8177,7 @@ List a group's pending invitations. Returns: pending invitations with invite ema
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `query` (string): Filter invitations by email or name
+- `query` (string): Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -8514,7 +8512,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_member_add
 
-Add a user as a direct member of a group. Returns: the created membership with access level, custom member role, expiry, and seat usage. See also: gitlab_group_members_list, gitlab_group_member_edit, gitlab_group_member_get.
+Add a user as a direct member of a group. Returns: a status and the created membership with access level, custom member role, expiry, and seat usage, or pending_approval and the users waiting when an administrator has to approve them. See also: gitlab_group_members_list, gitlab_group_member_edit, gitlab_group_member_get.
 
 **Parameters:**
 
@@ -8524,7 +8522,7 @@ Add a user as a direct member of a group. Returns: the created membership with a
 - `invite_source` (string): Label GitLab records in its own usage tracking as where the member was added from (members-api when omitted). It changes nothing about the membership
 - `member_role_id` (integer): Custom member role ID to assign. Ultimate only. The role's base access level must match access_level
 - `user_id` (integer): User ID to add (provide user_id or username)
-- `username` (string): Username to add (provide user_id or username)
+- `username` (string): Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and overwrites the access level, expiry and custom role of any who already belong
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -8569,7 +8567,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_member_edit
 
-Edit a direct group member's access level, expiry, or custom member role. Returns: the updated membership. See also: gitlab_group_members_list, gitlab_group_member_get, gitlab_group_member_remove.
+Edit a direct group member's access level, expiry, or custom member role. Returns: a status and the updated membership, or pending_approval and the user waiting when an administrator has to approve it. See also: gitlab_group_members_list, gitlab_group_member_get, gitlab_group_member_remove.
 
 **Parameters:**
 
@@ -9854,7 +9852,7 @@ Add a comment (note) to a group wiki page. Returns: the created note with id, au
 - `body` (string) (required): Note body (Markdown supported)
 - `created_at` (string): Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z). Requires administrator or group owner permissions. Ignored otherwise.
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `internal` (boolean): Mark the note as internal, visible only to group members with at least the Reporter role
+- `internal` (boolean): Mark the note as internal, visible only to group members with at least the Planner role
 - `wiki_page_meta_id` (integer) (required): ID of the wiki page's metadata record, the wiki_page_meta_id group.wiki_get answers. Not the page slug
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -10565,10 +10563,8 @@ List issues in one project with filtering and pagination. Returns: matching issu
 - `not_assignee_username` (string): Exclude issues assigned to this username
 - `not_author_id` (integer): Exclude issues authored by this user ID
 - `not_author_username` (string): Exclude issues authored by this username
-- `not_in` (string): Fields the negated search query applies to (title, description)
 - `not_labels` (array of strings): Label names to exclude
 - `not_milestone` (string): Milestone title to exclude
-- `not_my_reaction_emoji` (string): Exclude issues you reacted to with this emoji
 - `order_by` (string): Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title, updated_at, or weight, which only GitLab Enterprise Edition accepts
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
@@ -10606,15 +10602,12 @@ List issues across projects that are not archived: only the ones the caller crea
 - `labels` (array of strings): Label names to filter by
 - `milestone` (string): Milestone title to filter by
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (or None/Any)
-- `not_assignee_id` (array of integers): Exclude issues assigned to these user IDs
+- `not_assignee_id` (integer): Exclude issues assigned to this user ID
 - `not_assignee_username` (string): Exclude issues assigned to this username
-- `not_author_id` (array of integers): Exclude issues authored by these user IDs
+- `not_author_id` (integer): Exclude issues authored by this user ID
 - `not_author_username` (string): Exclude issues authored by this username
-- `not_in` (string): Fields the negated search query applies to (title, description)
 - `not_labels` (array of strings): Label names to exclude
 - `not_milestone` (string): Milestone title to exclude
-- `not_my_reaction_emoji` (array of strings): Exclude issues you reacted to with these emoji
-- `not_search` (string): Exclude issues matching this search text
 - `order_by` (string): Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title, updated_at, or weight, which only GitLab Enterprise Edition accepts
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
@@ -10654,11 +10647,8 @@ List issues across a group. Returns: matching issues from the group's projects t
 - `not_assignee_username` (string): Exclude issues assigned to this username
 - `not_author_id` (integer): Exclude issues authored by this user ID
 - `not_author_username` (string): Exclude issues authored by this username
-- `not_in` (string): Fields the negated search query applies to (title, description)
 - `not_labels` (array of strings): Label names to exclude
 - `not_milestone` (string): Milestone title to exclude
-- `not_my_reaction_emoji` (string): Exclude issues you reacted to with this emoji
-- `not_search` (string): Exclude issues matching this search text
 - `order_by` (string): Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title, updated_at, or weight, which only GitLab Enterprise Edition accepts
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
@@ -11845,11 +11835,11 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_job_cancel
 
-Cancel a CI job. Set force:true to cancel jobs already in a non-cancellable state (requires GitLab v17.2+). Returns: updated job state. See also: gitlab_job_get, gitlab_job_retry.
+Cancel a CI job. Set force:true only for a job stuck in the canceling state (Maintainer role, GitLab 17.11 or later). Returns: updated job state. See also: gitlab_job_get, gitlab_job_retry.
 
 **Parameters:**
 
-- `force` (boolean): Force cancel even if the job is already in a non-cancellable state
+- `force` (boolean): Force a job stuck in the canceling state to canceled. Needs the Maintainer role and GitLab 17.11 or later. Leave it out for any other job, which GitLab would answer unchanged
 - `job_id` (integer) (required): Job ID to cancel
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
@@ -12013,7 +12003,7 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_job_retry
 
-Retry a failed or canceled CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel.
+Retry a finished CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel.
 
 **Parameters:**
 
@@ -12387,13 +12377,10 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_deployment_merge_requests
 
-List the merge requests associated with a deployment, with merge-request filtering (state, approval, author, assignee, draft, created date) and offset pagination. Returns: matching merge requests with full metadata (author, assignees, reviewers, labels, milestone, pipelines, time stats, timestamps) and pagination metadata. See also: gitlab_mr_get, gitlab_mr_list, gitlab_deployment_list.
+List the merge requests associated with a deployment, with merge-request filtering (state, author, assignee, draft, created date) and offset pagination. Returns: matching merge requests with full metadata (author, assignees, reviewers, labels, milestone, pipelines, time stats, timestamps) and pagination metadata. See also: gitlab_mr_get, gitlab_mr_list, gitlab_deployment_list.
 
 **Parameters:**
 
-- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved)
-- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames
-- `approver_ids` (array of values): Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of "Any" (has approvers) or "None" (has none)
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is
 - `assignee_username` (array of strings): Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id
 - `author_id` (integer): Filter by author user ID
@@ -12413,7 +12400,6 @@ List the merge requests associated with a deployment, with merge-request filteri
 - `merged_before` (string): Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)
 - `milestone` (string): Milestone title to filter by
 - `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)
-- `non_archived` (boolean): Return merge requests from non-archived projects only. Default is true
 - `not_assignee_id` (integer): Exclude MRs assigned to this user ID
 - `not_assignee_username` (array of strings): Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)
 - `not_author_id` (integer): Exclude MRs authored by this user ID
@@ -13856,7 +13842,7 @@ Approve a merge request on behalf of the caller. Returns: the approval state wit
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `publish_review` (boolean): Publish all of the caller's pending draft notes on the merge request before approving it. Read them first with mr_review.draft_note_list, since publishing cannot be undone. GitLab reads it from 18.6: an older one ignores it, so it approves and leaves the drafts unpublished
-- `sha` (string): Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)
+- `sha` (string): Head SHA of the merge request. Approve only if HEAD matches (safety check)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -13879,11 +13865,8 @@ Cancel auto-merge (merge-when-pipeline-succeeds) on a merge request. Returns: th
 
 **Parameters:**
 
-- `include_diverged_commits_count` (boolean): Include the count of commits the source branch is behind the target branch (diverged_commits_count)
-- `include_rebase_in_progress` (boolean): Include whether a rebase is currently in progress (rebase_in_progress)
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `render_html` (boolean): Return the title and description rendered to HTML
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -14440,8 +14423,8 @@ List merge requests in one project with filtering and pagination. Returns: match
 
 **Parameters:**
 
-- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved)
-- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames
+- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved). A Community Edition instance ignores this filter
+- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of "Any" (approved by someone) or "None" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter
 - `approver_ids` (array of values): Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of "Any" (has approvers) or "None" (has none)
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is
 - `assignee_username` (array of strings): Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id
@@ -14462,7 +14445,6 @@ List merge requests in one project with filtering and pagination. Returns: match
 - `merged_before` (string): Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)
 - `milestone` (string): Milestone title to filter by
 - `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)
-- `non_archived` (boolean): Return merge requests from non-archived projects only. Default is true
 - `not_assignee_id` (integer): Exclude MRs assigned to this user ID
 - `not_assignee_username` (array of strings): Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)
 - `not_author_id` (integer): Exclude MRs authored by this user ID
@@ -14500,8 +14482,8 @@ List merge requests across projects: only the ones the caller created when scope
 
 **Parameters:**
 
-- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved)
-- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames
+- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved). A Community Edition instance ignores this filter
+- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of "Any" (approved by someone) or "None" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter
 - `approver_ids` (array of values): Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of "Any" (has approvers) or "None" (has none)
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is
 - `assignee_username` (array of strings): Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id
@@ -14521,7 +14503,7 @@ List merge requests across projects: only the ones the caller created when scope
 - `merged_before` (string): Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)
 - `milestone` (string): Milestone title to filter by
 - `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)
-- `non_archived` (boolean): Return merge requests from non-archived projects only. Default is true
+- `non_archived` (boolean): Return merge requests from non-archived projects only. Default is false, which includes those of archived projects
 - `not_assignee_id` (integer): Exclude MRs assigned to this user ID
 - `not_assignee_username` (array of strings): Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)
 - `not_author_id` (integer): Exclude MRs authored by this user ID
@@ -14558,8 +14540,8 @@ List merge requests across a group and its projects. Returns: visible MRs with p
 
 **Parameters:**
 
-- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved)
-- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames
+- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved). A Community Edition instance ignores this filter
+- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of "Any" (approved by someone) or "None" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter
 - `approver_ids` (array of values): Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of "Any" (has approvers) or "None" (has none)
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is
 - `assignee_username` (array of strings): Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id
@@ -14873,11 +14855,8 @@ Reset a merge request's spent time. Returns: the updated time tracking stats. Se
 
 **Parameters:**
 
-- `include_diverged_commits_count` (boolean): Include the count of commits the source branch is behind the target branch (diverged_commits_count)
-- `include_rebase_in_progress` (boolean): Include whether a rebase is currently in progress (rebase_in_progress)
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `render_html` (boolean): Return the title and description rendered to HTML
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -14887,11 +14866,8 @@ Clear a merge request's time estimate. Returns: the updated time tracking stats.
 
 **Parameters:**
 
-- `include_diverged_commits_count` (boolean): Include the count of commits the source branch is behind the target branch (diverged_commits_count)
-- `include_rebase_in_progress` (boolean): Include whether a rebase is currently in progress (rebase_in_progress)
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `render_html` (boolean): Return the title and description rendered to HTML
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -14951,11 +14927,8 @@ Subscribe the caller to a merge request's notifications. Returns: the MR with th
 
 **Parameters:**
 
-- `include_diverged_commits_count` (boolean): Include the count of commits the source branch is behind the target branch (diverged_commits_count)
-- `include_rebase_in_progress` (boolean): Include whether a rebase is currently in progress (rebase_in_progress)
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `render_html` (boolean): Return the title and description rendered to HTML
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -14987,11 +14960,8 @@ Read a merge request's time tracking totals. Returns: estimate and spent time in
 
 **Parameters:**
 
-- `include_diverged_commits_count` (boolean): Include the count of commits the source branch is behind the target branch (diverged_commits_count)
-- `include_rebase_in_progress` (boolean): Include whether a rebase is currently in progress (rebase_in_progress)
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `render_html` (boolean): Return the title and description rendered to HTML
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -15004,7 +14974,6 @@ Remove the caller's approval from a merge request. Returns: the approval state l
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sha` (string): Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
@@ -15014,11 +14983,8 @@ Unsubscribe the caller from a merge request's notifications. Returns: the MR wit
 
 **Parameters:**
 
-- `include_diverged_commits_count` (boolean): Include the count of commits the source branch is behind the target branch (diverged_commits_count)
-- `include_rebase_in_progress` (boolean): Include whether a rebase is currently in progress (rebase_in_progress)
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `render_html` (boolean): Return the title and description rendered to HTML
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -16989,7 +16955,6 @@ Preview how a group badge's link_url and image_url resolve after placeholder int
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `image_url` (string) (required): Badge image URL with placeholders
 - `link_url` (string) (required): Badge link URL with placeholders
-- `name` (string): Badge name
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18062,7 +18027,7 @@ List a project's pending invitations. Returns: pending invitations with invite e
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `query` (string): Filter invitations by email or name
+- `query` (string): Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18371,7 +18336,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_project_member_add
 
-Add a user to a project team by user_id or username with an access level. Optional: expires_at and, on Ultimate, member_role_id. Returns: the created membership. See also: gitlab_project_member_edit, gitlab_project_members_list, gitlab_list_users.
+Add a user to a project team by user_id or username with an access level. Optional: expires_at and, on Ultimate, member_role_id. Returns: a status and the created membership, or pending_approval and the users waiting when an administrator has to approve them. See also: gitlab_project_member_edit, gitlab_project_members_list, gitlab_list_users.
 
 **Parameters:**
 
@@ -18381,7 +18346,7 @@ Add a user to a project team by user_id or username with an access level. Option
 - `member_role_id` (integer): Custom member role ID (Ultimate)
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `user_id` (integer): User ID to add (provide user_id or username)
-- `username` (string): Username to add (provide user_id or username)
+- `username` (string): Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and overwrites the access level, expiry and custom role of any who already belong
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -18417,7 +18382,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_project_member_edit
 
-Edit a project member's access level, expiry, or custom member role. Returns: the updated membership. Requires at least the same access level as the target member. See also: gitlab_project_member_add, gitlab_project_member_delete, gitlab_project_members_list.
+Edit a project member's access level, expiry, or custom member role. Returns: a status and the updated membership, or pending_approval and the user waiting when an administrator has to approve it. Requires at least the same access level as the target member. See also: gitlab_project_member_add, gitlab_project_member_delete, gitlab_project_members_list.
 
 **Parameters:**
 
@@ -19564,7 +19529,7 @@ Create a release for a tag, optionally creating the tag from a ref and attaching
 - `description` (string): Release notes (Markdown supported)
 - `legacy_catalog_publish` (boolean): For a project that is a CI/CD catalog resource, true publishes the release to the CI/CD catalog too on an instance that leaves that to the release job. GitLab marks it internal and plans to remove it, and by default it publishes such a release anyway, so leave it out unless the version is missing from the catalog
 - `milestone_ids` (array of integers): IDs of the milestones to associate with the release, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium
-- `milestones` (array of strings): Milestone titles to associate with the release
+- `milestones` (array of strings): Milestone titles to associate with the release. A group milestone needs GitLab Premium
 - `name` (string): Release title. Omit it to take the tag name. An empty string leaves the release with no title
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `ref` (string): Branch or commit SHA to create tag from when tag_name does not exist. Include this when the prompt says ref/from ref
@@ -19727,7 +19692,7 @@ Update an existing release's title, notes, release date, or milestones. Returns:
 
 - `description` (string): Updated release notes. Pass an empty string to remove them. Omit the field to leave them untouched
 - `milestone_ids` (array of integers): IDs of the milestones the release should have, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. They replace the ones it has, and [] detaches every one. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium
-- `milestones` (array of strings): Milestone titles to associate with the release. Pass [] to detach every milestone. Omit the field to leave them untouched
+- `milestones` (array of strings): Milestone titles to associate with the release. Pass [] to detach every milestone. Omit the field to leave them untouched. A group milestone needs GitLab Premium
 - `name` (string): New release title. Pass an empty string to remove it. Omit the field to leave it untouched
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `released_at` (string): New release date in ISO 8601 format
@@ -21160,7 +21125,7 @@ Create or update the Datadog integration on a group. Requires Owner role and Git
 - `datadog_site` (string): Datadog site (e.g. datadoghq.com, datadoghq.eu, us3.datadoghq.com, us5.datadoghq.com, ap1.datadoghq.com). Pass an empty string to remove it, which GitLab accepts while api_url is set. Omit the field to leave it untouched
 - `datadog_tags` (string): Comma-separated Datadog tags forwarded with every log/metric. Pass an empty string to remove them. Omit the field to leave them untouched
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `use_inherited_settings` (boolean): Inherit the Datadog configuration from the closest ancestor group that has one configured (overrides all per-field settings)
+- `use_inherited_settings` (boolean): Pass true to inherit the Datadog settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the group its own settings
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
@@ -21170,7 +21135,7 @@ Configure (create or update) any group integration by slug, passing the integrat
 
 **Parameters:**
 
-- `config` (object): Integration configuration parameters as documented for the chosen slug in doc/api/group_integrations.md (sent verbatim as the request body). For example workday expects people_report_url, workforce_units_report_url and token_url, all three https, with client_id, client_secret and refresh_token. From GitLab 19.7 telegram also takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables
+- `config` (object): Integration configuration parameters as documented for the chosen slug in doc/api/group_integrations.md (sent verbatim as the request body). For example workday expects people_report_url, workforce_units_report_url and token_url, all three https, with client_id, client_secret and refresh_token. From GitLab 19.7 telegram also takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables. GitLab ignores all of it for an integration that already inherits its settings, unless it carries use_inherited_settings false
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `slug` (string) (required): Integration slug to configure (e.g. slack, jira, harbor). A group also takes workday, which a project does not: on a top-level group of GitLab.com with Ultimate, from GitLab 19.7, while the workday_integration feature flag is on. See doc/api/group_integrations.md for the supported list and each integration's config fields
@@ -21183,7 +21148,7 @@ Configure (create or update) any project integration by slug, passing the integr
 
 **Parameters:**
 
-- `config` (object): Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password. From GitLab 19.7 a chat integration also takes filter, the rules that narrow which events it posts about, telegram takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables
+- `config` (object): Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password. From GitLab 19.7 a chat integration also takes filter, the rules that narrow which events it posts about, telegram takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables. GitLab ignores all of it for an integration that already inherits its settings, unless it carries use_inherited_settings false
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `slug` (string) (required): Integration slug to configure (e.g. slack, harbor, jenkins, google-play). See doc/api/integrations.md for the full list and each integration's config fields
@@ -21196,7 +21161,6 @@ Configure the Jira integration for a project. Sets up the connection to a Jira i
 
 **Parameters:**
 
-- `active` (boolean): Enable or disable the integration
 - `api_url` (string): Jira API URL (overrides base URL). Pass an empty string to remove it. Omit the field to leave it untouched
 - `comment_on_event_enabled` (boolean): Add comments on Jira issues for events
 - `commit_events` (boolean): Trigger on commit events
@@ -21205,12 +21169,11 @@ Configure the Jira integration for a project. Sets up the connection to a Jira i
 - `issues_enabled` (boolean): Enable Jira issues integration
 - `jira_allowed_statuses_as_string` (string): Comma-separated list of allowed Jira statuses (used with jira_status_check_enabled). Pass an empty string to remove them. Omit the field to leave them untouched
 - `jira_assignee_check_enabled` (boolean): Require the referenced Jira issue to have an assignee
-- `jira_auth_type` (integer): Jira auth type (0=basic, 1=token)
+- `jira_auth_type` (integer): Jira authentication type: 0=basic, 1=Jira personal access token (Jira Data Center and Jira Server only), 2=Jira Cloud service account (GitLab 19.0 and later, needs api_url)
 - `jira_check_enabled` (boolean): Require commits/MRs to reference a Jira issue
 - `jira_exists_check_enabled` (boolean): Require that the referenced Jira issue exists
 - `jira_issue_prefix` (string): Jira issue key prefix. Pass an empty string to remove it. Omit the field to leave it untouched
 - `jira_issue_regex` (string): Custom regex for Jira issue keys. Pass an empty string to remove it. Omit the field to leave it untouched
-- `jira_issue_transition_automatic` (boolean): Auto-transition Jira issues
 - `jira_issue_transition_id` (string): Jira transition ID. Pass an empty string to remove it. Omit the field to leave it untouched
 - `jira_status_check_enabled` (boolean): Require the referenced Jira issue to be in an allowed status
 - `merge_requests_events` (boolean): Trigger on merge request events
@@ -21219,7 +21182,7 @@ Configure the Jira integration for a project. Sets up the connection to a Jira i
 - `project_key` (string): Jira project key where vulnerability tickets are created (when vulnerabilities_enabled is true). Pass an empty string to remove it. Omit the field to leave it untouched
 - `project_keys` (array of strings): Jira project keys whose issues GitLab shows and links (used when issues_enabled is true). Pass [] to remove the restriction, so the issues of every Jira project are shown. Omit the field to leave them untouched
 - `url` (string) (required): Jira instance base URL
-- `use_inherited_settings` (boolean): Use inherited settings from group
+- `use_inherited_settings` (boolean): Pass true to inherit the settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the project its own settings
 - `username` (string): Jira username. Pass an empty string to remove it, which GitLab refuses under basic authentication. Omit the field to leave it untouched
 - `vulnerabilities_enabled` (boolean): Create Jira issues for vulnerabilities
 - `vulnerabilities_issuetype` (integer): Jira issue type ID used for vulnerability tickets (when vulnerabilities_enabled is true)
@@ -21442,7 +21405,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_snippet_list_all
 
-List all snippets on the instance (admin). Returns: snippets with author, visibility, repository storage, and pagination metadata. See also: gitlab_snippet_list, gitlab_snippet_explore, gitlab_snippet_get.
+List all snippets on the instance that the authenticated user may read. Returns: snippets with author, visibility, repository storage, and pagination metadata. See also: gitlab_snippet_list, gitlab_snippet_explore, gitlab_snippet_get.
 
 **Parameters:**
 
@@ -21944,7 +21907,7 @@ Update a broadcast message. Returns: the updated message. See also: gitlab_get_b
 - `color` (string): Background color as a hex code such as #E75E40. GitLab deprecates it in favor of theme and still accepts it. Pass an empty string to remove it. Omit the field to leave it untouched
 - `dismissable` (boolean): Whether message can be dismissed
 - `ends_at` (string): End time in ISO 8601 format
-- `font` (string): Font for the message. Pass an empty string to remove it. Omit the field to leave it untouched
+- `font` (string): Text color as a hex code such as #FFFFFF, not a typeface. GitLab deprecates it in favor of theme and still accepts it. Pass an empty string to remove it. Omit the field to leave it untouched
 - `id` (integer) (required): Broadcast message ID
 - `message` (string): Message text. Supports Markdown.
 - `starts_at` (string): Start time in ISO 8601 format
@@ -23852,7 +23815,7 @@ Add a comment (note) to a project wiki page. Returns: the created note with id, 
 
 - `body` (string) (required): Note body (Markdown supported)
 - `created_at` (string): Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z). Requires administrator or project/group owner permissions. Ignored otherwise.
-- `internal` (boolean): Mark the note as internal, visible only to project members with at least the Reporter role
+- `internal` (boolean): Mark the note as internal, visible only to project members with at least the Planner role
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `wiki_page_meta_id` (integer) (required): ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug
 

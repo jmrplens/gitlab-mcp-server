@@ -30,7 +30,7 @@ Stopping an environment runs its on-stop jobs, and `force` skips them; stopping 
 
 How many of these actions an instance serves at each tier, out of a total of 25:
 
-- **Free**: 20
+- **Free**: 19
 - **Premium**: 25
 - **Ultimate**: 25
 
@@ -45,7 +45,7 @@ The description of each action, and of each of its parameters, is the text the s
 | [`environment.create`](#environmentcreate)                                             | Free    | `gitlab_environment_create`              |
 | [`environment.delete`](#environmentdelete)                                             | Free    | `gitlab_environment_delete`              |
 | [`environment.delete_review_apps`](#environmentdelete_review_apps)                     | Free    | `gitlab_environment_delete_review_apps`  |
-| [`environment.deployment_approve_or_reject`](#environmentdeployment_approve_or_reject) | Free    | `gitlab_deployment_approve_or_reject`    |
+| [`environment.deployment_approve_or_reject`](#environmentdeployment_approve_or_reject) | Premium | `gitlab_deployment_approve_or_reject`    |
 | [`environment.deployment_create`](#environmentdeployment_create)                       | Free    | `gitlab_deployment_create`               |
 | [`environment.deployment_delete`](#environmentdeployment_delete)                       | Free    | `gitlab_deployment_delete`               |
 | [`environment.deployment_get`](#environmentdeployment_get)                             | Free    | `gitlab_deployment_get`                  |
@@ -131,7 +131,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 - **Meta-tool**: `gitlab_environment`, action `deployment_approve_or_reject`
 - **Individual tool**: `gitlab_deployment_approve_or_reject`
-- **Tier**: Free
+- **Tier**: Premium
 - **Classic or OAuth token**: `api`
 - **Fine-grained token**: Deployment: Approve at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#environment))
 - **Behavior**: writes, idempotent
@@ -207,23 +207,23 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Deployment: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#environment))
 - **Behavior**: read-only, idempotent
 
-| Parameter         | Type                                                                                   | Mandatory | Description                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id`      | `string/integer`                                                                       | yes       | Project ID or URL-encoded path                                                                                        |
-| `environment`     | `string`                                                                               | no        | Filter by environment name                                                                                            |
-| `finished_after`  | `string`                                                                               | no        | Return deployments finished after this RFC3339 timestamp (GitLab 14+ only)                                            |
-| `finished_before` | `string`                                                                               | no        | Return deployments finished before this RFC3339 timestamp (GitLab 14+ only)                                           |
-| `order_by`        | `string` (`id`, `iid`, `created_at`, `updated_at`, `finished_at`)                      | no        | Order by id or iid or created_at or updated_at or finished_at (default: id)                                           |
-| `page`            | `integer`                                                                              | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`        | `integer`                                                                              | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`            | `string` (`asc`, `desc`)                                                               | no        | Sort order: asc or desc (default: asc)                                                                                |
-| `status`          | `string` (`created`, `running`, `success`, `failed`, `canceled`, `skipped`, `blocked`) | no        | Filter by status: created or running or success or failed or canceled or skipped or blocked                           |
-| `updated_after`   | `string`                                                                               | no        | Return deployments updated after this RFC3339 timestamp (GitLab \< 14 only)                                           |
-| `updated_before`  | `string`                                                                               | no        | Return deployments updated before this RFC3339 timestamp (GitLab \< 14 only)                                          |
+| Parameter         | Type                                                                                   | Mandatory | Description                                                                                                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`      | `string/integer`                                                                       | yes       | Project ID or URL-encoded path                                                                                                                                               |
+| `environment`     | `string`                                                                               | no        | Filter by environment name                                                                                                                                                   |
+| `finished_after`  | `string`                                                                               | no        | Return deployments finished after this RFC3339 timestamp. Needs order_by finished_at and status success, and cannot be combined with updated_after or updated_before         |
+| `finished_before` | `string`                                                                               | no        | Return deployments finished before this RFC3339 timestamp. Needs order_by finished_at and status success, and cannot be combined with updated_after or updated_before        |
+| `order_by`        | `string` (`id`, `iid`, `created_at`, `updated_at`, `finished_at`)                      | no        | Order by id or iid or created_at or updated_at or finished_at (default: id). finished_at needs finished_after or finished_before, or a status of success, failed or canceled |
+| `page`            | `integer`                                                                              | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                                        |
+| `per_page`        | `integer`                                                                              | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                        |
+| `sort`            | `string` (`asc`, `desc`)                                                               | no        | Sort order: asc or desc (default: asc)                                                                                                                                       |
+| `status`          | `string` (`created`, `running`, `success`, `failed`, `canceled`, `skipped`, `blocked`) | no        | Filter by status: created or running or success or failed or canceled or skipped or blocked                                                                                  |
+| `updated_after`   | `string`                                                                               | no        | Return deployments updated after this RFC3339 timestamp. Needs order_by updated_at, and cannot be combined with finished_after or finished_before                            |
+| `updated_before`  | `string`                                                                               | no        | Return deployments updated before this RFC3339 timestamp. Needs order_by updated_at, and cannot be combined with finished_after or finished_before                           |
 
 ### `environment.deployment_merge_requests`
 
-> List the merge requests associated with a deployment, with merge-request filtering (state, approval, author, assignee, draft, created date) and offset pagination. Returns: matching merge requests with full metadata (author, assignees, reviewers, labels, milestone, pipelines, time stats, timestamps) and pagination metadata. See also: [`merge_request.get`](/gitlab-mcp-server/reference/tools/merge-request/#merge_requestget), [`merge_request.list`](/gitlab-mcp-server/reference/tools/merge-request/#merge_requestlist), [`environment.deployment_list`](#environmentdeployment_list).
+> List the merge requests associated with a deployment, with merge-request filtering (state, author, assignee, draft, created date) and offset pagination. Returns: matching merge requests with full metadata (author, assignees, reviewers, labels, milestone, pipelines, time stats, timestamps) and pagination metadata. See also: [`merge_request.get`](/gitlab-mcp-server/reference/tools/merge-request/#merge_requestget), [`merge_request.list`](/gitlab-mcp-server/reference/tools/merge-request/#merge_requestlist), [`environment.deployment_list`](#environmentdeployment_list).
 
 - **Meta-tool**: `gitlab_environment`, action `deployment_merge_requests`
 - **Individual tool**: `gitlab_list_deployment_merge_requests`
@@ -236,9 +236,6 @@ The description of each action, and of each of its parameters, is the text the s
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `deployment_id`         | `integer`                                                                                                                | yes       | Deployment ID                                                                                                                                                                        |
 | `project_id`            | `string/integer`                                                                                                         | yes       | Project ID or URL-encoded path                                                                                                                                                       |
-| `approved_by_ids`       | `integer/string[]`                                                                                                       | no        | Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved)                                                |
-| `approved_by_usernames` | `string[]`                                                                                                               | no        | Filter by MRs approved by all listed usernames                                                                                                                                       |
-| `approver_ids`          | `integer/string[]`                                                                                                       | no        | Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of "Any" (has approvers) or "None" (has none)                                            |
 | `assignee_id`           | `string/integer`                                                                                                         | no        | Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is                                                                              |
 | `assignee_username`     | `string[]`                                                                                                               | no        | Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id |
 | `author_id`             | `integer`                                                                                                                | no        | Filter by author user ID                                                                                                                                                             |
@@ -257,7 +254,6 @@ The description of each action, and of each of its parameters, is the text the s
 | `merged_before`         | `string`                                                                                                                 | no        | Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)                                                                                                       |
 | `milestone`             | `string`                                                                                                                 | no        | Milestone title to filter by                                                                                                                                                         |
 | `my_reaction_emoji`     | `string`                                                                                                                 | no        | Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)                                                                                                                  |
-| `non_archived`          | `boolean`                                                                                                                | no        | Return merge requests from non-archived projects only. Default is true                                                                                                               |
 | `not_assignee_id`       | `integer`                                                                                                                | no        | Exclude MRs assigned to this user ID                                                                                                                                                 |
 | `not_assignee_username` | `string[]`                                                                                                               | no        | Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)                                                        |
 | `not_author_id`         | `integer`                                                                                                                | no        | Exclude MRs authored by this user ID                                                                                                                                                 |
@@ -525,7 +521,7 @@ The description of each action, and of each of its parameters, is the text the s
 | ---------------- | ---------------- | --------- | ----------------------------------------------------- |
 | `environment_id` | `integer`        | yes       | Environment ID                                        |
 | `project_id`     | `string/integer` | yes       | Project ID or URL-encoded path                        |
-| `force`          | `boolean`        | no        | Force stop even if environment has active deployments |
+| `force`          | `boolean`        | no        | Stop the environment without running its on_stop jobs |
 
 ### `environment.stop_stale`
 
@@ -564,5 +560,4 @@ The description of each action, and of each of its parameters, is the text the s
 | `external_url`         | `string`                                                              | no        | Updated external URL. Pass an empty string to remove it. Omit the field to leave it untouched                                                                                                                                                                      |
 | `flux_resource_path`   | `string`                                                              | no        | Flux resource path used to track the environment's deployment status. Pass an empty string to remove it. Omit the field to leave it untouched                                                                                                                      |
 | `kubernetes_namespace` | `string`                                                              | no        | Kubernetes namespace for the cluster agent. Pass an empty string to remove it, together with flux_resource_path as an empty string when the environment has a Flux path, since GitLab keeps no Flux path without a namespace. Omit the field to leave it untouched |
-| `name`                 | `string`                                                              | no        | New environment name                                                                                                                                                                                                                                               |
 | `tier`                 | `string` (`production`, `staging`, `testing`, `development`, `other`) | no        | Updated tier: production, staging, testing, development, other                                                                                                                                                                                                     |

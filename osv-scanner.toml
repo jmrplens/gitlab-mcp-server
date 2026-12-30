@@ -13,6 +13,20 @@
 # vex/gitlab-mcp-server.openvex.json, the OpenVEX document every release
 # attaches, which make check-vex holds to the source scan.
 #
-# None is set aside today. GO-2026-5932, against golang.org/x/crypto, was
-# until golang.org/x/crypto v0.59.0, the first release past the commit that
-# removed openpgp and that the Go vulnerability database names as the fix.
+# GO-2026-5932, against golang.org/x/crypto, was set aside here until
+# golang.org/x/crypto v0.59.0, the first release past the commit that removed
+# openpgp and that the Go vulnerability database names as the fix.
+
+# The advisory's record gives the otlptrace base module no last affected
+# version, although its text does, v1.2.0, so it matches every release and the
+# scan says no fix exists. The six exporters that carried the code are fixed in
+# the versions go.mod requires. The OpenVEX document does not state it yet: it
+# names advisories by their Go vulnerability database id, and that database had
+# none for this one on 2026-12-29. make check-vex asks for the statement the
+# day the source scan reports one. This entry goes when the record is corrected
+# and the scan fails on it as unused.
+
+[[IgnoredVulns]]
+id = "GHSA-fjhj-hvgg-j937"
+ignoreUntil = 2027-03-22
+reason = "vulnerable_code_not_present: the advisory is an overflow in the retry loop of the OTLP exporters, which let a crafted Retry-After hold an export past its retry budget. The match is on go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0, the base module, which the advisory's own text names as affected only up to v1.2.0: the loop moved out of it in v1.3.0, and v1.48.0 holds no retry code. The exporters that do hold the loop, otlptracegrpc, otlptracehttp, otlpmetricgrpc and otlpmetrichttp v1.48.0 and otlploggrpc and otlploghttp v0.24.0, are at the versions the advisory names as fixed, where the delay is compared with what is left of the budget and nothing overflows."

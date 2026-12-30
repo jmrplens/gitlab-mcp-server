@@ -1349,7 +1349,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_job_list_bridges: List CI bridge (trigger) jobs for one pipeline with status filters and page-number pagination.
 - gitlab_job_list_project: List CI jobs in one project, newest first and retried jobs included, with status and ref filters and keyset pagination.
 - gitlab_job_play: Run a manual CI job with optional variable overrides.
-- gitlab_job_retry: Retry a failed or canceled CI job, optionally with other values for the inputs the job declares.
+- gitlab_job_retry: Retry a finished CI job, optionally with other values for the inputs the job declares.
 - gitlab_job_trace: Get CI job trace output, the end of it when it is over 100 KB, a part of it read forward from byte_offset, or with around_failures the lines around each line ma...
 - gitlab_job_wait: Wait for a CI job to finish, polling until terminal state or timeout.
 - gitlab_label_create: Create a project label with required name and hex color, plus optional description, priority, and archived state.
@@ -1377,7 +1377,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_list_commit_discussions: List discussion threads on a commit with offset pagination.
 - gitlab_list_custom_attributes: List custom attributes for a resource.
 - gitlab_list_custom_emoji: List custom emoji for a GitLab group via GraphQL API.
-- gitlab_list_deployment_merge_requests: List the merge requests associated with a deployment, with merge-request filtering (state, approval, author, assignee, draft, created date) and offset paginatio...
+- gitlab_list_deployment_merge_requests: List the merge requests associated with a deployment, with merge-request filtering (state, author, assignee, draft, created date) and offset pagination.
 - gitlab_list_dockerfile_templates: List available Dockerfile templates with pagination and sorting.
 - gitlab_list_emails: List the current user's email addresses.
 - gitlab_list_emails_for_user: List the email addresses registered to a specific user account.
@@ -1990,7 +1990,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_snippet_file_content: Read one file from a multi-file personal snippet at a ref.
 - gitlab_snippet_get: Get a single personal snippet by ID.
 - gitlab_snippet_list: List snippets owned by the authenticated user.
-- gitlab_snippet_list_all: List all snippets on the instance (admin).
+- gitlab_snippet_list_all: List all snippets on the instance that the authenticated user may read.
 - gitlab_snippet_note_create: Add a comment (note) to a project snippet.
 - gitlab_snippet_note_delete: Delete a snippet note permanently.
 - gitlab_snippet_note_emoji_create: Add an emoji reaction to a project snippet note.
