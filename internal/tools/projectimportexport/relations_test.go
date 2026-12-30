@@ -616,8 +616,33 @@ func TestRelationsAndImports_RefuseBeforeAnyRequest(t *testing.T) {
 	})
 }
 
+// TestSendJSON_UnbuildableRequest_IsReturned covers what no route of the
+// package can give: a path with an invalid percent escape, which fails the
+// build of the request and is returned before anything is sent.
+func TestSendJSON_UnbuildableRequest_IsReturned(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	err := sendJSON(t.Context(), client, http.MethodGet, "projects/%zz", nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "invalid URL escape") {
+		t.Fatalf("error = %v, want the path the request could not be built from", err)
+	}
+}
+
+// TestRelationsExportDownload_ArchiveOverTheCeiling_SaysWhereToGetIt holds a
+// relation's archive to the size one response carries: one a byte over it is
+// refused with the way to download it from GitLab, and not cut short.
+func TestRelationsExportDownload_ArchiveOverTheCeiling_SaysWhereToGetIt(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes+1))
+	}))
+	_, err := RelationsExportDownload(t.Context(), client, RelationsExportDownloadInput{ProjectID: "5", Relation: "issues"})
+	if err == nil || !toolutil.IsDownloadTooLarge(err) || !strings.Contains(err.Error(), "download it from GitLab directly") {
+		t.Fatalf("error = %v, want the ceiling's refusal and where to download the archive", err)
+	}
+}
+
 // TestRelationsAndImports_UnexpectedAnswers covers an answer that does not
-// decode and an archive over the download ceiling's response limit.
+// decode, one that is an empty list, and a schedule GitLab answers without a
+// message.
 func TestRelationsAndImports_UnexpectedAnswers(t *testing.T) {
 	for _, body := range []string{`{"relation":`, `"text"`} {
 		t.Run("status "+body, func(t *testing.T) {
@@ -635,6 +660,13 @@ func TestRelationsAndImports_UnexpectedAnswers(t *testing.T) {
 		out, err := RelationsExportStatus(t.Context(), client, RelationsExportStatusInput{ProjectID: "5"})
 		if err != nil || out.Relations == nil || len(out.Relations) != 0 {
 			t.Fatalf("status = %+v, %v; want an empty list", out, err)
+		}
+	})
+	t.Run("schedule without a message", func(t *testing.T) {
+		client, _ := newRecorder(t, http.StatusAccepted, `{}`)
+		out, err := RelationsExportSchedule(t.Context(), client, RelationsExportScheduleInput{ProjectID: "5"})
+		if err != nil || out.Message != "Relations export scheduled" {
+			t.Fatalf("schedule = %+v, %v; want the export said to be scheduled", out, err)
 		}
 	})
 }

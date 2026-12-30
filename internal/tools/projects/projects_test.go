@@ -5413,17 +5413,18 @@ func TestGet_WithOptions(t *testing.T) {
 // TestGet_CICDCatalogEnabled_MirrorsPayload verifies that the
 // cicd_catalog_enabled field of the GitLab project payload is mirrored into
 // the tool output, so clients can tell whether a project is published as a
-// CI/CD catalog resource. A payload omitting the field must read as false
-// rather than surfacing an unset value.
+// CI/CD catalog resource. A payload omitting the field, which is what every
+// list and an instance before 19.3 sends, must leave it out rather than read
+// as a project that is not in the catalog.
 func TestGet_CICDCatalogEnabled_MirrorsPayload(t *testing.T) {
 	tests := []struct {
 		name    string
 		payload string
-		want    bool
+		want    *bool
 	}{
-		{"enabled in payload", `{"id":42,"name":"test","cicd_catalog_enabled":true}`, true},
-		{"disabled in payload", `{"id":42,"name":"test","cicd_catalog_enabled":false}`, false},
-		{"absent from payload", `{"id":42,"name":"test"}`, false},
+		{"enabled in payload", `{"id":42,"name":"test","cicd_catalog_enabled":true}`, new(true)},
+		{"disabled in payload", `{"id":42,"name":"test","cicd_catalog_enabled":false}`, new(false)},
+		{"absent from payload", `{"id":42,"name":"test"}`, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -5438,7 +5439,7 @@ func TestGet_CICDCatalogEnabled_MirrorsPayload(t *testing.T) {
 			if err != nil {
 				t.Fatalf(fmtUnexpErr, err)
 			}
-			if out.CICDCatalogEnabled != tt.want {
+			if !reflect.DeepEqual(out.CICDCatalogEnabled, tt.want) {
 				t.Errorf("CICDCatalogEnabled = %v, want %v", out.CICDCatalogEnabled, tt.want)
 			}
 		})
@@ -5494,20 +5495,22 @@ func TestGet_MergeTrainEnforcement_IsTheLevelGitLabSpells(t *testing.T) {
 
 // TestGet_TheTwoMergeSettingsGitLab194Sends verifies the two project settings
 // lib/api/entities/project.rb sends from GitLab 19.4 reach the output:
-// automatic_rebase_enabled, which client-go's Project models and every
-// project answer carries, and ci_skip_branch_pipelines_for_mrs, which it does
-// not model and which only a caller holding admin_project is sent. The second
-// keeps off apart from not sent, the case of any other caller.
+// automatic_rebase_enabled, which every project answer carries, and
+// ci_skip_branch_pipelines_for_mrs, which only a caller holding admin_project
+// is sent. client-go's Project models both as plain values, so each is read
+// off the answer to keep off apart from not sent, the case of any other caller
+// for the second and of an older instance for both.
 func TestGet_TheTwoMergeSettingsGitLab194Sends(t *testing.T) {
 	tests := []struct {
 		name       string
 		payload    string
-		wantRebase bool
+		wantRebase *bool
 		wantSkip   *bool
 	}{
-		{"both on", `{"id":42,"name":"test","automatic_rebase_enabled":true,"ci_skip_branch_pipelines_for_mrs":true}`, true, new(true)},
-		{"both off", `{"id":42,"name":"test","automatic_rebase_enabled":false,"ci_skip_branch_pipelines_for_mrs":false}`, false, new(false)},
-		{"no admin_project", `{"id":42,"name":"test","automatic_rebase_enabled":true}`, true, nil},
+		{"both on", `{"id":42,"name":"test","automatic_rebase_enabled":true,"ci_skip_branch_pipelines_for_mrs":true}`, new(true), new(true)},
+		{"both off", `{"id":42,"name":"test","automatic_rebase_enabled":false,"ci_skip_branch_pipelines_for_mrs":false}`, new(false), new(false)},
+		{"no admin_project", `{"id":42,"name":"test","automatic_rebase_enabled":true}`, new(true), nil},
+		{"before 19.4", `{"id":42,"name":"test"}`, nil, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -5522,7 +5525,7 @@ func TestGet_TheTwoMergeSettingsGitLab194Sends(t *testing.T) {
 			if err != nil {
 				t.Fatalf(fmtUnexpErr, err)
 			}
-			if out.AutomaticRebaseEnabled != tt.wantRebase {
+			if !reflect.DeepEqual(out.AutomaticRebaseEnabled, tt.wantRebase) {
 				t.Errorf("AutomaticRebaseEnabled = %v, want %v", out.AutomaticRebaseEnabled, tt.wantRebase)
 			}
 			if !reflect.DeepEqual(out.CISkipBranchPipelinesForMRs, tt.wantSkip) {
@@ -8508,8 +8511,8 @@ func TestToOutput_NilOptionalFields(t *testing.T) {
 	if out.ForkedFromProject != nil {
 		t.Error("expected nil ForkedFromProject")
 	}
-	if out.ProtectMergeRequestPipelines == nil || *out.ProtectMergeRequestPipelines {
-		t.Error("expected ProtectMergeRequestPipelines to be explicit false")
+	if out.ProtectMergeRequestPipelines != nil {
+		t.Errorf("ProtectMergeRequestPipelines = %v, want it left out when GitLab did not send it", *out.ProtectMergeRequestPipelines)
 	}
 }
 
@@ -8601,18 +8604,17 @@ func TestToOutput_WithAllOptionals(t *testing.T) {
 	now := time.Now()
 	delDate := gl.ISOTime(now)
 	p := &gl.Project{
-		ID:                           42,
-		Name:                         "test",
-		PathWithNamespace:            "ns/test",
-		Namespace:                    &gl.ProjectNamespace{FullPath: "ns"},
-		ForkedFromProject:            &gl.ForkParent{PathWithNamespace: "upstream/test"},
-		MarkedForDeletionOn:          &delDate,
-		ProtectMergeRequestPipelines: true,
-		CreatedAt:                    &now,
-		UpdatedAt:                    &now,
-		LastActivityAt:               &now,
+		ID:                  42,
+		Name:                "test",
+		PathWithNamespace:   "ns/test",
+		Namespace:           &gl.ProjectNamespace{FullPath: "ns"},
+		ForkedFromProject:   &gl.ForkParent{PathWithNamespace: "upstream/test"},
+		MarkedForDeletionOn: &delDate,
+		CreatedAt:           &now,
+		UpdatedAt:           &now,
+		LastActivityAt:      &now,
 	}
-	out := ToOutput(p, toolutil.ProjectExtra{})
+	out := ToOutput(p, toolutil.ProjectExtra{ProtectMergeRequestPipelines: new(true)})
 	if out.Namespace == nil || out.Namespace.FullPath != "ns" {
 		t.Errorf("Namespace = %+v, want FullPath %q", out.Namespace, "ns")
 	}

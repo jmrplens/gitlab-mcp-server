@@ -1209,7 +1209,7 @@ type UpdateInput struct {
 	DefaultBranch                *string              `json:"default_branch,omitempty" jsonschema:"Default branch name for new projects. Pass an empty string to remove it, so new projects fall back to the instance default. Omit the field to leave it untouched"`
 	MathRenderingLimitsEnabled   *bool                `json:"math_rendering_limits_enabled,omitempty"   jsonschema:"Enable math rendering limits"`
 	WebBasedCommitSigningEnabled *bool                `json:"web_based_commit_signing_enabled,omitempty" build:"ee" jsonschema:"Sign the commits made in the GitLab UI in every project of this group. GitLab.com only: GitLab drops it elsewhere"`
-	AllowPersonalSnippets        *bool                `json:"allow_personal_snippets,omitempty"          tier:"premium" jsonschema:"Allow members to create personal snippets"`
+	AllowPersonalSnippets        *bool                `json:"allow_personal_snippets,omitempty"          tier:"premium" jsonschema:"Allow the group's enterprise users to create personal snippets. Takes effect only on a top-level group of GitLab.com on Premium or Ultimate"`
 	CRMEnabled                   *bool                `json:"crm_enabled,omitempty"         jsonschema:"Enable Customer Relations Management (CRM) for the group"`
 
 	AutoDevopsEnabled               *bool                          `json:"auto_devops_enabled,omitempty"                jsonschema:"Enable Auto DevOps for projects in this group"`

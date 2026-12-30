@@ -156,8 +156,8 @@ type CreateInput struct {
 	SuggestionCommitMessage                   string `json:"suggestion_commit_message,omitempty" jsonschema:"Default commit message for suggestions"`
 	IssueBranchTemplate                       string `json:"issue_branch_template,omitempty" jsonschema:"Template for branch names created from issues"`
 	ApprovalsBeforeMerge                      int64  `json:"approvals_before_merge,omitempty" tier:"premium" jsonschema:"Number of approvals required before merge (deprecated: use Merge Request Approvals API)"`
-	MergeRequestTitleRegex                    string `json:"merge_request_title_regex,omitempty" jsonschema:"Regex that MR titles must match"`
-	MergeRequestTitleRegexDescription         string `json:"merge_request_title_regex_description,omitempty" jsonschema:"Human-readable description for the MR title regex"`
+	MergeRequestTitleRegex                    string `json:"merge_request_title_regex,omitempty" tier:"premium" jsonschema:"Regex that MR titles must match"`
+	MergeRequestTitleRegexDescription         string `json:"merge_request_title_regex_description,omitempty" tier:"premium" jsonschema:"Human-readable description for the MR title regex"`
 
 	// Feature toggles
 	IssuesEnabled              *bool  `json:"issues_enabled,omitempty" jsonschema:"Enable issues feature (deprecated: use issues_access_level)"`
@@ -219,7 +219,7 @@ type CreateInput struct {
 	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty" jsonschema:"Feature flags access level"`
 	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty" jsonschema:"Infrastructure access level"`
 	MonitorAccessLevel               string `json:"monitor_access_level,omitempty" jsonschema:"Monitor access level"`
-	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" jsonschema:"Requirements access level"`
+	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" tier:"ultimate" jsonschema:"Requirements access level"`
 	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty" jsonschema:"Security and compliance access level"`
 	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty" jsonschema:"Model experiments access level"`
 	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty" jsonschema:"Model registry access level"`
@@ -312,6 +312,12 @@ type BasicOutput struct {
 // full nested objects on their canonical keys (owner, permissions,
 // forked_from_project, _links, statistics, shared_with_groups,
 // container_expiration_policy).
+//
+// A flag GitLab sends only with a license, an edition, a mirror, a fork, a
+// role, from a recent release or on the routes of one project is a pointer
+// read from the captured response, and left out when GitLab left it out:
+// printed as false it would say the project has the setting and has it
+// switched off.
 type Output struct {
 	BasicOutput
 	Archived                                  bool     `json:"archived"`
@@ -319,7 +325,7 @@ type Output struct {
 	OpenIssuesCount                           int64    `json:"open_issues_count,omitempty"`
 	MergeMethod                               string   `json:"merge_method,omitempty"`
 	SquashOption                              string   `json:"squash_option,omitempty"`
-	AutomaticRebaseEnabled                    bool     `json:"automatic_rebase_enabled"`
+	AutomaticRebaseEnabled                    *bool    `json:"automatic_rebase_enabled,omitempty"`
 	OnlyAllowMergeIfPipelineSucceeds          bool     `json:"only_allow_merge_if_pipeline_succeeds"`
 	OnlyAllowMergeIfAllDiscussionsAreResolved bool     `json:"only_allow_merge_if_all_discussions_are_resolved"`
 	RemoveSourceBranchAfterMerge              bool     `json:"remove_source_branch_after_merge"`
@@ -330,8 +336,8 @@ type Output struct {
 	LFSEnabled                                bool     `json:"lfs_enabled"`
 	CIConfigPath                              string   `json:"ci_config_path,omitempty"`
 	AllowMergeOnSkippedPipeline               bool     `json:"allow_merge_on_skipped_pipeline"`
-	MergePipelinesEnabled                     bool     `json:"merge_pipelines_enabled" tier:"premium"`
-	MergeTrainsEnabled                        bool     `json:"merge_trains_enabled" tier:"premium"`
+	MergePipelinesEnabled                     *bool    `json:"merge_pipelines_enabled,omitempty" tier:"premium"`
+	MergeTrainsEnabled                        *bool    `json:"merge_trains_enabled,omitempty" tier:"premium"`
 	ProtectMergeRequestPipelines              *bool    `json:"protect_merge_request_pipelines,omitempty"`
 	MergeCommitTemplate                       string   `json:"merge_commit_template,omitempty"`
 	SquashCommitTemplate                      string   `json:"squash_commit_template,omitempty"`
@@ -370,37 +376,37 @@ type Output struct {
 	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty"`
 
 	// CI/CD settings (1:1 SDK parity).
-	CIDisplayPipelineVariables               bool     `json:"ci_display_pipeline_variables"`
-	AllowPipelineTriggerApproveDeployment    bool     `json:"allow_pipeline_trigger_approve_deployment" tier:"premium"`
-	PreventMergeWithoutJiraIssue             bool     `json:"prevent_merge_without_jira_issue" tier:"ultimate"`
+	CIDisplayPipelineVariables               *bool    `json:"ci_display_pipeline_variables,omitempty"`
+	AllowPipelineTriggerApproveDeployment    *bool    `json:"allow_pipeline_trigger_approve_deployment,omitempty" tier:"premium"`
+	PreventMergeWithoutJiraIssue             *bool    `json:"prevent_merge_without_jira_issue,omitempty" tier:"ultimate"`
 	PrintingMergeRequestLinkEnabled          bool     `json:"printing_merge_request_link_enabled"`
-	CICDCatalogEnabled                       bool     `json:"cicd_catalog_enabled"`
+	CICDCatalogEnabled                       *bool    `json:"cicd_catalog_enabled,omitempty"`
 	CIDefaultGitDepth                        int64    `json:"ci_default_git_depth,omitempty"`
 	CIDeletePipelinesInSeconds               int64    `json:"ci_delete_pipelines_in_seconds,omitempty"`
-	CIForwardDeploymentEnabled               bool     `json:"ci_forward_deployment_enabled"`
-	CIForwardDeploymentRollbackAllowed       bool     `json:"ci_forward_deployment_rollback_allowed"`
-	CIPushRepositoryForJobTokenAllowed       bool     `json:"ci_push_repository_for_job_token_allowed"`
+	CIForwardDeploymentEnabled               *bool    `json:"ci_forward_deployment_enabled,omitempty"`
+	CIForwardDeploymentRollbackAllowed       *bool    `json:"ci_forward_deployment_rollback_allowed,omitempty"`
+	CIPushRepositoryForJobTokenAllowed       *bool    `json:"ci_push_repository_for_job_token_allowed,omitempty"`
 	CIIDTokenSubClaimComponents              []string `json:"ci_id_token_sub_claim_components,omitempty"`
-	CISeparatedCaches                        bool     `json:"ci_separated_caches"`
-	CIJobTokenScopeEnabled                   bool     `json:"ci_job_token_scope_enabled"`
-	CIAllowForkPipelinesToRunInParentProject bool     `json:"ci_allow_fork_pipelines_to_run_in_parent_project"`
+	CISeparatedCaches                        *bool    `json:"ci_separated_caches,omitempty"`
+	CIJobTokenScopeEnabled                   *bool    `json:"ci_job_token_scope_enabled,omitempty"`
+	CIAllowForkPipelinesToRunInParentProject *bool    `json:"ci_allow_fork_pipelines_to_run_in_parent_project,omitempty"`
 	CIRestrictPipelineCancellationRole       string   `json:"ci_restrict_pipeline_cancellation_role,omitempty" tier:"premium"`
 	CIPipelineVariablesMinimumOverrideRole   string   `json:"ci_pipeline_variables_minimum_override_role,omitempty"`
 	BuildGitStrategy                         string   `json:"build_git_strategy,omitempty"`
 	AutoCancelPendingPipelines               string   `json:"auto_cancel_pending_pipelines,omitempty"`
 	AutoDevopsDeployStrategy                 string   `json:"auto_devops_deploy_strategy,omitempty"`
-	AutoDevopsEnabled                        bool     `json:"auto_devops_enabled"`
-	KeepLatestArtifact                       bool     `json:"keep_latest_artifact"`
-	MergeTrainsSkipTrainAllowed              bool     `json:"merge_trains_skip_train_allowed" tier:"premium"`
+	AutoDevopsEnabled                        *bool    `json:"auto_devops_enabled,omitempty"`
+	KeepLatestArtifact                       *bool    `json:"keep_latest_artifact,omitempty"`
+	MergeTrainsSkipTrainAllowed              *bool    `json:"merge_trains_skip_train_allowed,omitempty" tier:"premium"`
 	PublicJobs                               bool     `json:"public_jobs"`
 	MaxArtifactsSize                         int64    `json:"max_artifacts_size,omitempty"`
 
 	// Mirror settings (1:1 SDK parity).
-	Mirror                           bool  `json:"mirror" tier:"premium"`
+	Mirror                           *bool `json:"mirror,omitempty" tier:"premium"`
 	MirrorUserID                     int64 `json:"mirror_user_id,omitempty" tier:"premium"`
-	MirrorTriggerBuilds              bool  `json:"mirror_trigger_builds" tier:"premium"`
-	OnlyMirrorProtectedBranches      bool  `json:"only_mirror_protected_branches" tier:"premium"`
-	MirrorOverwritesDivergedBranches bool  `json:"mirror_overwrites_diverged_branches" tier:"premium"`
+	MirrorTriggerBuilds              *bool `json:"mirror_trigger_builds,omitempty" tier:"premium"`
+	OnlyMirrorProtectedBranches      *bool `json:"only_mirror_protected_branches,omitempty" tier:"premium"`
+	MirrorOverwritesDivergedBranches *bool `json:"mirror_overwrites_diverged_branches,omitempty" tier:"premium"`
 
 	// Import status (1:1 SDK parity).
 	ImportType   string `json:"import_type,omitempty"`
@@ -411,10 +417,10 @@ type Output struct {
 	ContainerRegistryImagePrefix string `json:"container_registry_image_prefix,omitempty"`
 
 	// Security and compliance (1:1 SDK parity).
-	SecurityAndComplianceEnabled     bool `json:"security_and_compliance_enabled" tier:"ultimate"`
-	EnforceAuthChecksOnUploads       bool `json:"enforce_auth_checks_on_uploads,omitempty"`
-	PreReceiveSecretDetectionEnabled bool `json:"pre_receive_secret_detection_enabled" tier:"ultimate"`
-	AutoDuoCodeReviewEnabled         bool `json:"auto_duo_code_review_enabled"`
+	SecurityAndComplianceEnabled     *bool `json:"security_and_compliance_enabled,omitempty" tier:"ultimate"`
+	EnforceAuthChecksOnUploads       bool  `json:"enforce_auth_checks_on_uploads,omitempty"`
+	PreReceiveSecretDetectionEnabled *bool `json:"pre_receive_secret_detection_enabled,omitempty" tier:"ultimate"`
+	AutoDuoCodeReviewEnabled         *bool `json:"auto_duo_code_review_enabled,omitempty"`
 
 	// Service desk (1:1 SDK parity).
 	ServiceDeskEnabled bool   `json:"service_desk_enabled"`
@@ -425,14 +431,14 @@ type Output struct {
 	MergeRequestsTemplate                    string `json:"merge_requests_template,omitempty" tier:"premium"`
 	IssueBranchTemplate                      string `json:"issue_branch_template,omitempty"`
 	ExternalAuthorizationClassificationLabel string `json:"external_authorization_classification_label,omitempty" tier:"premium"`
-	RequirementsEnabled                      bool   `json:"requirements_enabled" tier:"ultimate"`
+	RequirementsEnabled                      *bool  `json:"requirements_enabled,omitempty" tier:"ultimate"`
 	EmailsEnabled                            bool   `json:"emails_enabled"`
-	GroupRunnersEnabled                      bool   `json:"group_runners_enabled"`
+	GroupRunnersEnabled                      *bool  `json:"group_runners_enabled,omitempty"`
 	ResourceGroupDefaultProcessMode          string `json:"resource_group_default_process_mode,omitempty"`
 	RunnerTokenExpirationInterval            int64  `json:"runner_token_expiration_interval,omitempty"`
 	RunnersToken                             string `json:"runners_token,omitempty"`
 	CanCreateMergeRequestIn                  bool   `json:"can_create_merge_request_in"`
-	MergeRequestDefaultTargetSelf            bool   `json:"mr_default_target_self"`
+	MergeRequestDefaultTargetSelf            *bool  `json:"mr_default_target_self,omitempty"`
 
 	// Nested objects (1:1 SDK parity, full mirrors).
 	Owner                     *OwnerOutput                     `json:"owner,omitempty"`
@@ -453,7 +459,7 @@ type Output struct {
 	PackagesEnabled              bool   `json:"packages_enabled,omitempty"`
 	ApprovalsBeforeMerge         int64  `json:"approvals_before_merge,omitempty" tier:"premium"`
 	MarkedForDeletionAt          string `json:"marked_for_deletion_at,omitempty"`
-	RestrictUserDefinedVariables bool   `json:"restrict_user_defined_variables"`
+	RestrictUserDefinedVariables *bool  `json:"restrict_user_defined_variables,omitempty"`
 	EmailsDisabled               bool   `json:"emails_disabled"`
 
 	// Fields API::Entities::Project sends that client-go's Project does not
@@ -602,14 +608,14 @@ type UpdateInput struct {
 	AutomaticRebaseEnabled                    *bool                `json:"automatic_rebase_enabled,omitempty" jsonschema:"Rebase the source branch automatically before merge"`
 	OnlyAllowMergeIfPipelineSucceeds          *bool                `json:"only_allow_merge_if_pipeline_succeeds,omitempty" jsonschema:"Only allow merge when pipeline succeeds"`
 	OnlyAllowMergeIfAllDiscussionsAreResolved *bool                `json:"only_allow_merge_if_all_discussions_are_resolved,omitempty" jsonschema:"Only allow merge when all discussions are resolved"`
-	IssuesEnabled                             *bool                `json:"issues_enabled,omitempty"           jsonschema:"Enable/disable issues feature (use 'issues_enabled' not 'issues_access_level')"`
-	MergeRequestsEnabled                      *bool                `json:"merge_requests_enabled,omitempty"   jsonschema:"Enable merge requests feature"`
-	WikiEnabled                               *bool                `json:"wiki_enabled,omitempty"             jsonschema:"Enable wiki feature"`
-	JobsEnabled                               *bool                `json:"jobs_enabled,omitempty"             jsonschema:"Enable CI/CD jobs"`
+	IssuesEnabled                             *bool                `json:"issues_enabled,omitempty"           jsonschema:"Enable issues feature (deprecated: use issues_access_level)"`
+	MergeRequestsEnabled                      *bool                `json:"merge_requests_enabled,omitempty"   jsonschema:"Enable merge requests feature (deprecated: use merge_requests_access_level)"`
+	WikiEnabled                               *bool                `json:"wiki_enabled,omitempty"             jsonschema:"Enable wiki feature (deprecated: use wiki_access_level)"`
+	JobsEnabled                               *bool                `json:"jobs_enabled,omitempty"             jsonschema:"Enable CI/CD jobs (deprecated: use builds_access_level)"`
 	LFSEnabled                                *bool                `json:"lfs_enabled,omitempty"              jsonschema:"Enable Git LFS"`
 	RequestAccessEnabled                      *bool                `json:"request_access_enabled,omitempty"   jsonschema:"Allow users to request access"`
 	SharedRunnersEnabled                      *bool                `json:"shared_runners_enabled,omitempty"   jsonschema:"Enable shared runners"`
-	PublicBuilds                              *bool                `json:"public_builds,omitempty"            jsonschema:"Enable public access to pipelines"`
+	PublicBuilds                              *bool                `json:"public_builds,omitempty"            jsonschema:"Enable public access to pipelines (deprecated: use public_jobs)"`
 	PackagesEnabled                           *bool                `json:"packages_enabled,omitempty"         jsonschema:"Enable packages feature (deprecated: use package_registry_access_level)"`
 	PackageRegistryAccessLevel                string               `json:"package_registry_access_level,omitempty" jsonschema:"Package registry access level. public lets anyone pull a package, whatever the project's visibility"`
 	PagesAccessLevel                          string               `json:"pages_access_level,omitempty"       jsonschema:"Pages access level. public shows the site to anyone, whatever the project's visibility"`
@@ -623,12 +629,12 @@ type UpdateInput struct {
 	SquashCommitTemplate                      *string              `json:"squash_commit_template,omitempty"   jsonschema:"Template for squash commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
 	MRDefaultTitleTemplate                    *string              `json:"mr_default_title_template,omitempty" jsonschema:"Template for default merge request titles. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
 	MergePipelinesEnabled                     *bool                `json:"merge_pipelines_enabled,omitempty"  build:"ee" jsonschema:"Enable merged results pipelines. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free whose administrator turned registration features on: anywhere else GitLab ignores it"`
-	MergeTrainsEnabled                        *bool                `json:"merge_trains_enabled,omitempty"     jsonschema:"Enable merge trains"`
+	MergeTrainsEnabled                        *bool                `json:"merge_trains_enabled,omitempty"     tier:"premium" jsonschema:"Enable merge trains. Needs merged results pipelines, which merge_pipelines_enabled turns on"`
 	ProtectMergeRequestPipelines              *bool                `json:"protect_merge_request_pipelines,omitempty" jsonschema:"Prevent merge request pipeline settings from being modified by users with lower permissions"`
 	ResolveOutdatedDiffDiscussions            *bool                `json:"resolve_outdated_diff_discussions,omitempty" jsonschema:"Auto-resolve outdated diff discussions"`
 	ApprovalsBeforeMerge                      *int64               `json:"approvals_before_merge,omitempty"   tier:"premium" jsonschema:"Number of approvals required before merge. Pass 0 to require none. Omit the field to leave it untouched"`
-	MergeRequestTitleRegex                    *string              `json:"merge_request_title_regex,omitempty" jsonschema:"Regex that MR titles must match. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	MergeRequestTitleRegexDescription         *string              `json:"merge_request_title_regex_description,omitempty" jsonschema:"Human-readable description for the MR title regex. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	MergeRequestTitleRegex                    *string              `json:"merge_request_title_regex,omitempty" tier:"premium" jsonschema:"Regex that MR titles must match. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	MergeRequestTitleRegexDescription         *string              `json:"merge_request_title_regex_description,omitempty" tier:"premium" jsonschema:"Human-readable description for the MR title regex. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	ReviewerAssignmentStrategy                string               `json:"reviewer_assignment_strategy,omitempty" tier:"premium" jsonschema:"Strategy used to automatically assign reviewers to merge requests: disabled or code_owners. The former dap_powered value was removed in GitLab 19.4 and only appears in responses of projects configured before then"`
 
 	// Basic metadata (additive 1:1 SDK parity)
@@ -642,7 +648,7 @@ type UpdateInput struct {
 	AllowPipelineTriggerApproveDeployment *bool   `json:"allow_pipeline_trigger_approve_deployment,omitempty" tier:"premium" jsonschema:"Allow pipeline triggerer to approve deployment"`
 	PreventMergeWithoutJiraIssue          *bool   `json:"prevent_merge_without_jira_issue,omitempty" tier:"ultimate" jsonschema:"Require an associated Jira issue before merge"`
 	MergeRequestDefaultTargetSelf         *bool   `json:"mr_default_target_self,omitempty" jsonschema:"Default merge request target to the project itself (for forks)"`
-	MergeTrainsSkipTrainAllowed           *bool   `json:"merge_trains_skip_train_allowed,omitempty" jsonschema:"Allow skipping the merge train"`
+	MergeTrainsSkipTrainAllowed           *bool   `json:"merge_trains_skip_train_allowed,omitempty" tier:"premium" jsonschema:"Allow skipping the merge train"`
 	MergeTrainEnforcement                 string  `json:"merge_train_enforcement,omitempty" tier:"premium" jsonschema:"Who may merge a merge request around the merge train: allow_bypass, enforce_for_all_users or enforce_with_owner_override. It has no effect unless merge trains are enabled"`
 	MaxPipelinesPerMergeTrain             *int64  `json:"max_pipelines_per_merge_train,omitempty" tier:"premium" jsonschema:"Maximum number of pipelines a merge train runs in parallel, 1 or more. The limit of the instance's plan applies where it is lower. Pass 0 to go back to the plan's limit. Omit the field to leave it untouched"`
 	PrintingMergeRequestLinkEnabled       *bool   `json:"printing_merge_request_link_enabled,omitempty" jsonschema:"Show the create-merge-request link after pushing"`
@@ -742,7 +748,7 @@ type UpdateInput struct {
 	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty" jsonschema:"Feature flags access level"`
 	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty" jsonschema:"Infrastructure access level"`
 	MonitorAccessLevel               string `json:"monitor_access_level,omitempty" jsonschema:"Monitor access level"`
-	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" jsonschema:"Requirements access level"`
+	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" tier:"ultimate" jsonschema:"Requirements access level"`
 	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty" jsonschema:"Security and compliance access level"`
 	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty" jsonschema:"Model experiments access level"`
 	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty" jsonschema:"Model registry access level"`
@@ -852,7 +858,7 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		OpenIssuesCount:                  p.OpenIssuesCount,
 		MergeMethod:                      string(p.MergeMethod),
 		SquashOption:                     string(p.SquashOption),
-		AutomaticRebaseEnabled:           p.AutomaticRebaseEnabled,
+		AutomaticRebaseEnabled:           extra.AutomaticRebaseEnabled,
 		OnlyAllowMergeIfPipelineSucceeds: p.OnlyAllowMergeIfPipelineSucceeds,
 		OnlyAllowMergeIfAllDiscussionsAreResolved: p.OnlyAllowMergeIfAllDiscussionsAreResolved,
 		RemoveSourceBranchAfterMerge:              p.RemoveSourceBranchAfterMerge,
@@ -861,9 +867,9 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		LFSEnabled:                                p.LFSEnabled,
 		CIConfigPath:                              p.CIConfigPath,
 		AllowMergeOnSkippedPipeline:               p.AllowMergeOnSkippedPipeline,
-		MergePipelinesEnabled:                     p.MergePipelinesEnabled,
-		MergeTrainsEnabled:                        p.MergeTrainsEnabled,
-		ProtectMergeRequestPipelines:              &p.ProtectMergeRequestPipelines,
+		MergePipelinesEnabled:                     extra.MergePipelinesEnabled,
+		MergeTrainsEnabled:                        extra.MergeTrainsEnabled,
+		ProtectMergeRequestPipelines:              extra.ProtectMergeRequestPipelines,
 		MergeCommitTemplate:                       p.MergeCommitTemplate,
 		SquashCommitTemplate:                      p.SquashCommitTemplate,
 		MRDefaultTitleTemplate:                    p.MRDefaultTitleTemplate,
@@ -899,36 +905,36 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		ModelExperimentsAccessLevel:      string(p.ModelExperimentsAccessLevel),
 		ModelRegistryAccessLevel:         string(p.ModelRegistryAccessLevel),
 
-		CIDisplayPipelineVariables:               p.CIDisplayPipelineVariables,
-		AllowPipelineTriggerApproveDeployment:    p.AllowPipelineTriggerApproveDeployment,
-		PreventMergeWithoutJiraIssue:             p.PreventMergeWithoutJiraIssue,
+		CIDisplayPipelineVariables:               extra.CIDisplayPipelineVariables,
+		AllowPipelineTriggerApproveDeployment:    extra.AllowPipelineTriggerApproveDeployment,
+		PreventMergeWithoutJiraIssue:             extra.PreventMergeWithoutJiraIssue,
 		PrintingMergeRequestLinkEnabled:          p.PrintingMergeRequestLinkEnabled,
-		CICDCatalogEnabled:                       p.CICDCatalogEnabled,
+		CICDCatalogEnabled:                       extra.CICDCatalogEnabled,
 		CIDefaultGitDepth:                        p.CIDefaultGitDepth,
 		CIDeletePipelinesInSeconds:               p.CIDeletePipelinesInSeconds,
-		CIForwardDeploymentEnabled:               p.CIForwardDeploymentEnabled,
-		CIForwardDeploymentRollbackAllowed:       p.CIForwardDeploymentRollbackAllowed,
-		CIPushRepositoryForJobTokenAllowed:       p.CIPushRepositoryForJobTokenAllowed,
+		CIForwardDeploymentEnabled:               extra.CIForwardDeploymentEnabled,
+		CIForwardDeploymentRollbackAllowed:       extra.CIForwardDeploymentRollbackAllowed,
+		CIPushRepositoryForJobTokenAllowed:       extra.CIPushRepositoryForJobTokenAllowed,
 		CIIDTokenSubClaimComponents:              p.CIIdTokenSubClaimComponents,
-		CISeparatedCaches:                        p.CISeparatedCaches,
-		CIJobTokenScopeEnabled:                   p.CIJobTokenScopeEnabled,
-		CIAllowForkPipelinesToRunInParentProject: p.CIAllowForkPipelinesToRunInParentProject,
+		CISeparatedCaches:                        extra.CISeparatedCaches,
+		CIJobTokenScopeEnabled:                   extra.CIJobTokenScopeEnabled,
+		CIAllowForkPipelinesToRunInParentProject: extra.CIAllowForkPipelinesToRunInParentProject,
 		CIRestrictPipelineCancellationRole:       string(p.CIRestrictPipelineCancellationRole),
 		CIPipelineVariablesMinimumOverrideRole:   p.CIPipelineVariablesMinimumOverrideRole,
 		BuildGitStrategy:                         p.BuildGitStrategy,
 		AutoCancelPendingPipelines:               p.AutoCancelPendingPipelines,
 		AutoDevopsDeployStrategy:                 p.AutoDevopsDeployStrategy,
-		AutoDevopsEnabled:                        p.AutoDevopsEnabled,
-		KeepLatestArtifact:                       p.KeepLatestArtifact,
-		MergeTrainsSkipTrainAllowed:              p.MergeTrainsSkipTrainAllowed,
+		AutoDevopsEnabled:                        extra.AutoDevopsEnabled,
+		KeepLatestArtifact:                       extra.KeepLatestArtifact,
+		MergeTrainsSkipTrainAllowed:              extra.MergeTrainsSkipTrainAllowed,
 		PublicJobs:                               p.PublicJobs,
 		MaxArtifactsSize:                         p.MaxArtifactsSize,
 
-		Mirror:                           p.Mirror,
+		Mirror:                           extra.Mirror,
 		MirrorUserID:                     p.MirrorUserID,
-		MirrorTriggerBuilds:              p.MirrorTriggerBuilds,
-		OnlyMirrorProtectedBranches:      p.OnlyMirrorProtectedBranches,
-		MirrorOverwritesDivergedBranches: p.MirrorOverwritesDivergedBranches,
+		MirrorTriggerBuilds:              extra.MirrorTriggerBuilds,
+		OnlyMirrorProtectedBranches:      extra.OnlyMirrorProtectedBranches,
+		MirrorOverwritesDivergedBranches: extra.MirrorOverwritesDivergedBranches,
 
 		ImportType:   p.ImportType,
 		ImportStatus: p.ImportStatus,
@@ -936,10 +942,10 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 
 		ContainerRegistryImagePrefix: p.ContainerRegistryImagePrefix,
 
-		SecurityAndComplianceEnabled:     p.SecurityAndComplianceEnabled,
+		SecurityAndComplianceEnabled:     extra.SecurityAndComplianceEnabled,
 		EnforceAuthChecksOnUploads:       p.EnforceAuthChecksOnUploads,
-		PreReceiveSecretDetectionEnabled: p.PreReceiveSecretDetectionEnabled,
-		AutoDuoCodeReviewEnabled:         p.AutoDuoCodeReviewEnabled,
+		PreReceiveSecretDetectionEnabled: extra.PreReceiveSecretDetectionEnabled,
+		AutoDuoCodeReviewEnabled:         extra.AutoDuoCodeReviewEnabled,
 
 		ServiceDeskEnabled: p.ServiceDeskEnabled,
 		ServiceDeskAddress: p.ServiceDeskAddress,
@@ -948,14 +954,14 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		MergeRequestsTemplate:                    p.MergeRequestsTemplate,
 		IssueBranchTemplate:                      p.IssueBranchTemplate,
 		ExternalAuthorizationClassificationLabel: p.ExternalAuthorizationClassificationLabel,
-		RequirementsEnabled:                      p.RequirementsEnabled,
+		RequirementsEnabled:                      extra.RequirementsEnabled,
 		EmailsEnabled:                            p.EmailsEnabled,
-		GroupRunnersEnabled:                      p.GroupRunnersEnabled,
+		GroupRunnersEnabled:                      extra.GroupRunnersEnabled,
 		ResourceGroupDefaultProcessMode:          string(p.ResourceGroupDefaultProcessMode),
 		RunnerTokenExpirationInterval:            p.RunnerTokenExpirationInterval,
 		RunnersToken:                             p.RunnersToken,
 		CanCreateMergeRequestIn:                  p.CanCreateMergeRequestIn,
-		MergeRequestDefaultTargetSelf:            p.MergeRequestDefaultTargetSelf,
+		MergeRequestDefaultTargetSelf:            extra.MergeRequestDefaultTargetSelf,
 
 		Owner:                     ownerOutput(p.Owner),
 		Permissions:               permissionsOutput(p.Permissions),
@@ -971,10 +977,10 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		JobsEnabled:                  accessLevelEnabled(p.BuildsAccessLevel),
 		ContainerRegistryEnabled:     accessLevelEnabled(p.ContainerRegistryAccessLevel),
 		SnippetsEnabled:              accessLevelEnabled(p.SnippetsAccessLevel),
-		PackagesEnabled:              p.PackagesEnabled,              //nolint:staticcheck // SA1019: deprecated in client-go, still sent by GitLab, mirrored for 1:1 fidelity; prefer package_registry_access_level.
-		ApprovalsBeforeMerge:         p.ApprovalsBeforeMerge,         //nolint:staticcheck // SA1019: deprecated in client-go, still sent by GitLab, mirrored for 1:1 fidelity; the replacement is the Merge Request Approvals API, not a field.
-		RestrictUserDefinedVariables: p.RestrictUserDefinedVariables, //nolint:staticcheck // 1:1 SDK parity; deprecated, surfaced additively.
-		EmailsDisabled:               p.EmailsDisabled,               //nolint:staticcheck // 1:1 SDK parity; deprecated, surfaced additively.
+		PackagesEnabled:              p.PackagesEnabled,      //nolint:staticcheck // SA1019: deprecated in client-go, still sent by GitLab, mirrored for 1:1 fidelity; prefer package_registry_access_level.
+		ApprovalsBeforeMerge:         p.ApprovalsBeforeMerge, //nolint:staticcheck // SA1019: deprecated in client-go, still sent by GitLab, mirrored for 1:1 fidelity; the replacement is the Merge Request Approvals API, not a field.
+		RestrictUserDefinedVariables: extra.RestrictUserDefinedVariables,
+		EmailsDisabled:               p.EmailsDisabled, //nolint:staticcheck // 1:1 SDK parity; deprecated, surfaced additively.
 
 		DescriptionHTML:                        extra.DescriptionHTML,
 		RepositoryObjectFormat:                 extra.RepositoryObjectFormat,
@@ -3676,7 +3682,7 @@ type AddPushRuleInput struct {
 	ProjectID                  toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	AuthorEmailRegex           string               `json:"author_email_regex,omitempty" jsonschema:"Regex to validate author email addresses"`
 	BranchNameRegex            string               `json:"branch_name_regex,omitempty" jsonschema:"Regex to validate branch names"`
-	CommitCommitterCheck       *bool                `json:"commit_committer_check,omitempty" jsonschema:"Reject commits where committer is not a project member"`
+	CommitCommitterCheck       *bool                `json:"commit_committer_check,omitempty" jsonschema:"Let users push only commits whose committer email is one of their own verified emails"`
 	CommitCommitterNameCheck   *bool                `json:"commit_committer_name_check,omitempty" jsonschema:"Reject commits where committer name does not match user name"`
 	CommitMessageNegativeRegex string               `json:"commit_message_negative_regex,omitempty" jsonschema:"Regex that commit messages must NOT match"`
 	CommitMessageRegex         string               `json:"commit_message_regex,omitempty" jsonschema:"Regex that commit messages must match"`
@@ -3770,7 +3776,7 @@ type EditPushRuleInput struct {
 	ProjectID                  toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	AuthorEmailRegex           *string              `json:"author_email_regex,omitempty" jsonschema:"Regex to validate author email addresses"`
 	BranchNameRegex            *string              `json:"branch_name_regex,omitempty" jsonschema:"Regex to validate branch names"`
-	CommitCommitterCheck       *bool                `json:"commit_committer_check,omitempty" jsonschema:"Reject commits where committer is not a project member"`
+	CommitCommitterCheck       *bool                `json:"commit_committer_check,omitempty" jsonschema:"Let users push only commits whose committer email is one of their own verified emails"`
 	CommitCommitterNameCheck   *bool                `json:"commit_committer_name_check,omitempty" jsonschema:"Reject commits where committer name does not match user name"`
 	CommitMessageNegativeRegex *string              `json:"commit_message_negative_regex,omitempty" jsonschema:"Regex that commit messages must NOT match"`
 	CommitMessageRegex         *string              `json:"commit_message_regex,omitempty" jsonschema:"Regex that commit messages must match"`

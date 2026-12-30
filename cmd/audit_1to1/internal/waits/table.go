@@ -1093,7 +1093,7 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
-		Sites:    []string{"projectimportexport.sendJSON", "projectimportexport.RelationsExportDownload", "projectimportexport.RelationImport"},
+		Sites:    []string{"projectimportexport.sendJSON", "projectimportexport.RelationImport"},
 		Predicates: slices.Concat(
 			[]Predicate{
 				NoMethodFor{Route: "POST /projects/:/export_relations"},

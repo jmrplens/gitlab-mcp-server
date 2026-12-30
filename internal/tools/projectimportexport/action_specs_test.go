@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // action_specs_test.go holds the published-ID assertions for the project
-// import/export actions.
+// import/export actions, and what the catalog serves of the imports'
+// overrides below the tier each needs.
 //
 // The test package is external on purpose. The oracle for "does this ID
 // exist" is the canonical catalog, which only [tools.BuildActionCatalog]
@@ -15,6 +16,7 @@ package projectimportexport_test
 import (
 	"net/http"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -75,6 +77,66 @@ func TestActionSpecs_OverrideParams_PublishTheirValuesOnEveryImport(t *testing.T
 		}
 	}
 	testutil.AssertInputEnums(t, schemas, enums)
+}
+
+// TestImports_OverrideParams_SayWhichOnesTheArchiveUndoes holds the three
+// imports to telling a caller that the feature and Auto DevOps settings they
+// override are put back by an archive that carries its own, and what sets them
+// instead.
+func TestImports_OverrideParams_SayWhichOnesTheArchiveUndoes(t *testing.T) {
+	catalog, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: edition.Free})
+	if err != nil {
+		t.Fatalf("BuildActionCatalog() error = %v", err)
+	}
+	for _, id := range []actioncatalog.ActionID{"project.import_from_file", "project.import_from_url", "project.import_from_s3"} {
+		t.Run(string(id), func(t *testing.T) {
+			action, held := catalog.Action(id)
+			if !held {
+				t.Fatalf("the Free catalog holds no %s", id)
+			}
+			properties, _ := action.Route.InputSchema["properties"].(map[string]any)
+			param, _ := properties["override_params"].(map[string]any)
+			text, _ := param["description"].(string)
+			for _, want := range []string{
+				"an access level", "issues, merge requests, wiki, snippets or container registry toggle",
+				"auto_devops_enabled", "auto_devops_deploy_strategy", "does not stick where the archive carries its own value",
+				"project.update", "project.import_status",
+			} {
+				if !strings.Contains(text, want) {
+					t.Errorf("override_params of %s reads %q, want it to say %q", id, text, want)
+				}
+			}
+		})
+	}
+}
+
+// TestImports_PaidOverrides_AreOfferedFromTheirTier holds the overrides of the
+// three imports to the tier of the feature behind each. Without the license
+// GitLab drops the authorization label, and stores the number of approvals and
+// the requirements level for features the project does not have.
+func TestImports_PaidOverrides_AreOfferedFromTheirTier(t *testing.T) {
+	free, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: edition.Free})
+	if err != nil {
+		t.Fatalf("BuildActionCatalog() error = %v", err)
+	}
+	for _, id := range []actioncatalog.ActionID{"project.import_from_file", "project.import_from_url", "project.import_from_s3"} {
+		action, held := free.Action(id)
+		if !held {
+			t.Fatalf("the Free catalog holds no %s", id)
+		}
+		for param, tier := range map[string]string{
+			"override_params.approvals_before_merge":                      "premium",
+			"override_params.external_authorization_classification_label": "premium",
+			"override_params.requirements_access_level":                   "ultimate",
+			"override_params.merge_method":                                "",
+		} {
+			t.Run(string(id)+" "+param, func(t *testing.T) {
+				if got := action.Route.TierPruned[param]; got != tier {
+					t.Errorf("%s of %s is left to tier %q, want %q", param, id, got, tier)
+				}
+			})
+		}
+	}
 }
 
 // TestPublishedActionIDs_NameActionsTheCatalogHolds holds every canonical ID
