@@ -57,6 +57,21 @@ func TestSettingSpec_Accepts_HoldsAValueToItsKind(t *testing.T) {
 	}
 }
 
+// TestUnmodeledSettings_MLDSAKeyRestriction_TakesWhatGitLabAccepts holds the
+// closed list of the MLDSA44_ED25519 key restriction to the one GitLab's
+// KeyRestrictionValidator builds: any size (0), the one size such a key has
+// (512), and none at all (-1).
+func TestUnmodeledSettings_MLDSAKeyRestriction_TakesWhatGitLabAccepts(t *testing.T) {
+	spec := unmodeledSettings["mldsa44_ed25519_key_restriction"]
+	for value, want := range map[string]bool{"0": true, "512": true, "-1": true, "1": false, "256": false} {
+		t.Run(value, func(t *testing.T) {
+			if got := spec.accepts(decodedValue(t, value)); got != want {
+				t.Errorf("accepts(%s) = %t, want %t", value, got, want)
+			}
+		})
+	}
+}
+
 // TestAsNumber_EveryNumberADispatcherHands_IsRead verifies that a number is
 // read whichever Go type it arrives in, and that a json.Number no float holds
 // is not one.
