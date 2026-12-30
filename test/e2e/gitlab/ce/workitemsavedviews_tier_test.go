@@ -39,7 +39,7 @@ func TestWorkItemSavedViewCreate_PaidFilterOnTheFreeTier_IsRefusedWithItsTier(t 
 			"namespace_path": namespace, "name": e.Name("view"),
 			"filters": map[string]any{"state": "opened", "weight": "3", "not": map[string]any{"weight": "5"}},
 		}, "needs GitLab Premium or Ultimate")
-		for _, want := range []string{`"filters.weight"`, `"filters.not.weight"`, "nothing was sent", "GITLAB_MCP_TIER"} {
+		for _, want := range []string{`"filters.weight"`, `"filters.not.weight"`, "nothing was sent", wayOutOfTheTier(e)} {
 			e.T.Run(want, func(t *testing.T) {
 				if !strings.Contains(refusal, want) {
 					t.Errorf("the refusal does not say %q: %s", want, refusal)

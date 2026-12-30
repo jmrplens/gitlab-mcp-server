@@ -78,6 +78,12 @@ func TestClassify_EveryRefusal_LandsInItsOwnClass(t *testing.T) {
 			wantOutcome: e2ecalls.RefusedOutcome(toolutil.RefusalUnknownAction),
 		},
 		{
+			name:        "withheld by the build",
+			text:        `gitlab_release: action "evidence_create" is not available: it needs GitLab Enterprise Edition, and this GitLab is Community Edition, which does not have it. GitLab Enterprise Edition has it, without a license as well.`,
+			wantFailure: FailureUnknownAction,
+			wantOutcome: e2ecalls.RefusedOutcome(toolutil.RefusalUnknownAction),
+		},
+		{
 			name:        "missing params",
 			text:        "gitlab_issue/get: missing required params: project_id, issue_iid. Put action-specific fields under params.",
 			wantFailure: FailureInvalidParams,
@@ -555,6 +561,11 @@ func TestWithheldAnswer_AcceptsTheThreeShapesASurfaceDeclinesIn(t *testing.T) {
 		{
 			name:   "withheld with a reason from a meta tool's group",
 			answer: classify(errorResult(`gitlab_issue: action "create" exists but is not available: this deployment is configured to withhold it`), nil),
+			want:   true,
+		},
+		{
+			name:   "absent from Community Edition",
+			answer: classify(errorResult(`gitlab_execute_action: action "admin.license_get" is not available: it needs GitLab Enterprise Edition, and this GitLab is Community Edition, which does not have it`), nil),
 			want:   true,
 		},
 		{

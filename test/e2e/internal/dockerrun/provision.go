@@ -417,6 +417,8 @@ func (p *provisioning) applyRootSettings(ctx context.Context) error {
 			"throttle_unauthenticated_files_api_enabled", "false",
 			"throttle_authenticated_deprecated_api_enabled", "false",
 			"throttle_unauthenticated_deprecated_api_enabled", "false",
+			// From 19.6, five system hooks a minute for each user.
+			"system_hooks_create_limit", "0",
 			"custom_http_clone_url_root", "http://gitlab-e2e",
 			"bulk_import_enabled", "true",
 		),

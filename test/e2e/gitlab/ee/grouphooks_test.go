@@ -28,7 +28,7 @@ const (
 )
 
 // The custom header and the two URL variable keys the extras scenario
-// uses: one GitLab accepts, and one it refuses for the digit it carries.
+// uses: one GitLab accepts, and one it refuses for the letter after its digit.
 const (
 	hookCustomHeaderKey    = "X-E2E-Group"
 	hookURLVariableKey     = "hook_token"
@@ -200,8 +200,8 @@ func TestGroupHooks_Extras_HeadersVariablesTestAndResend(t *testing.T) {
 			e.T.Errorf("the hook still carries the custom header %s after its delete", hookCustomHeaderKey)
 		}
 
-		refused := harness.ExpectToolError(s, actionGroupHookSetURLVariable, withParams(hook, map[string]any{"key": hookIllegalVariableKey, "value": "e2e-value"}), "letters and underscores")
-		e.T.Logf("the URL variable with a digit in its key was refused: %s", firstLine(refused))
+		refused := harness.ExpectToolError(s, actionGroupHookSetURLVariable, withParams(hook, map[string]any{"key": hookIllegalVariableKey, "value": "e2e-value"}), "letters, digits after them")
+		e.T.Logf("the URL variable whose key has a letter after a digit was refused: %s", firstLine(refused))
 		harness.DoVoid(s, actionGroupHookSetURLVariable, withParams(hook, map[string]any{"key": hookURLVariableKey, "value": "e2e-value"}))
 		withVariable := harness.Do[groups.HookOutput](s, actionGroupHookGet, hook)
 		if !slices.Contains(urlVariableKeys(withVariable), hookURLVariableKey) {

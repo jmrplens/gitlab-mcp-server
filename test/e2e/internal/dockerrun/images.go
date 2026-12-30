@@ -81,11 +81,15 @@ var digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 // the registry and answers Docker Hub anonymously. It reports false when the
 // registry could not be asked, did not answer within registryTimeout, or
 // answered something that is not a digest.
+//
+// The template prints the field instead of naming it alone: buildx 0.25
+// answers any template that opens with the manifest with its whole description
+// of the image.
 func (o *orchestrator) registryDigest(ctx context.Context, reference string) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, registryTimeout)
 	defer cancel()
 	out, status, err := o.output(ctx, command{name: "docker", args: []string{
-		"buildx", "imagetools", "inspect", "--format", "{{.Manifest.Digest}}", reference,
+		"buildx", "imagetools", "inspect", "--format", "{{print .Manifest.Digest}}", reference,
 	}})
 	if err != nil || status != 0 {
 		return "", false

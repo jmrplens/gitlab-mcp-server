@@ -44,7 +44,7 @@ func TestProjectBoardUpdate_AssigneeScopeOnTheFreeTier_IsRefusedWithItsTier(t *t
 
 		scoped := map[string]any{"project_id": project.IDParam(), "board_id": created.ID, "assignee_id": 1}
 		refusal := harness.ExpectToolError(s, actionProjectBoardUpdate, scoped, "needs GitLab Premium or Ultimate")
-		for _, want := range []string{`"assignee_id"`, "nothing was sent", "GITLAB_MCP_TIER"} {
+		for _, want := range []string{`"assignee_id"`, "nothing was sent", wayOutOfTheTier(e)} {
 			e.T.Run(want, func(t *testing.T) {
 				if !strings.Contains(refusal, want) {
 					t.Errorf("the refusal does not say %q: %s", want, refusal)

@@ -41,6 +41,29 @@ func TestTerraformBackendWrappers_Answered_PushAndLockAsTheRunsUser(t *testing.T
 	}
 }
 
+// TestPushTerraformStateUnderLock_Answered_LocksPushesAndUnlocks drives the
+// push that leaves a version with an author: the lock is taken first, the push
+// and the release both name it, and nothing is pushed outside it.
+func TestPushTerraformStateUnderLock_Answered_LocksPushesAndUnlocks(t *testing.T) {
+	statePath := "/api/v4/projects/2/terraform/state/e2e-state"
+	stub, e := configuredStub(t, map[string]string{SettingGitLabToken: "glpat-tf"}, false)
+	stub.answers(http.MethodPost, statePath, stubOK(map[string]any{}))
+	stub.answers(http.MethodPost, statePath+"/lock", stubOK(map[string]any{}))
+	stub.answers(http.MethodDelete, statePath+"/lock", stubOK(map[string]any{}))
+
+	PushTerraformStateUnderLock(e, Project{ID: 2}, "e2e-state", 4)
+
+	requireSent(t, stub, "POST "+statePath+"/lock", "POST "+statePath, "DELETE "+statePath+"/lock")
+	requests := stub.recordedRequests()
+	taken, pushed, released := requests[0].Query.Get("ID"), requests[1].Query.Get("ID"), requests[2].Query.Get("ID")
+	if taken != terraformLockID || pushed != terraformLockID || released != terraformLockID {
+		t.Errorf("the lock was taken as %q, pushed under as %q and released as %q, want %s in the three", taken, pushed, released, terraformLockID)
+	}
+	if serial := requests[1].Body["serial"]; serial != float64(4) {
+		t.Errorf("the state was pushed with serial %v, want 4", serial)
+	}
+}
+
 // TestTerraformStateURL_BuildsTheBackendPath checks the push URL names the
 // project and the state and carries exactly one slash between the base and the
 // API path whatever trailing slash the base had.
