@@ -90,6 +90,9 @@ func TestServerShapeKey_EveryCatalogDecidingFieldChangesTheShape(t *testing.T) {
 		}},
 		{name: "meta parameter schema", change: func(c *config.ServerConfig) { c.MetaParamSchema = "full" }},
 		{name: "tier", change: func(c *config.ServerConfig) { c.Tier = edition.Ultimate }},
+		// A Free instance is served what only an Enterprise Edition build has
+		// where it runs one (ADR-0028), so the two editions never share a server.
+		{name: "the build", change: func(c *config.ServerConfig) { c.Build = edition.BuildEnterprise }},
 		{name: "whether the tier was pinned", change: func(c *config.ServerConfig) { c.TierExplicit = false }},
 		{name: "gitlab.com rather than self-managed", dotcom: true},
 		{name: "read only", change: func(c *config.ServerConfig) { c.ReadOnly = true }},
@@ -784,7 +787,7 @@ func TestStartShapeRegistration_ForgetsThroughTheRegistry(t *testing.T) {
 // four flags set one at a time, since a key in which two flags agree cannot
 // show that they traded places.
 func TestServerShapeKey_NamesTheFieldsItHashes(t *testing.T) {
-	named := []string{"surface=meta|", "capability=minimal|", "schema=compact|", "tier=premium|", "|lang=xx"}
+	named := []string{"surface=meta|", "capability=minimal|", "schema=compact|", "tier=premium|", "|build=ee|", "|lang=xx"}
 	for _, tc := range []struct {
 		name   string
 		set    func(*config.ServerConfig)
@@ -819,6 +822,7 @@ func TestServerShapeKey_NamesTheFieldsItHashes(t *testing.T) {
 			cfg.MetaParamSchema = "compact"
 			cfg.Tier = edition.Premium
 			cfg.TierExplicit = false
+			cfg.Build = edition.BuildEnterprise
 			cfg.Language = "xx"
 			if tc.set != nil {
 				tc.set(cfg)

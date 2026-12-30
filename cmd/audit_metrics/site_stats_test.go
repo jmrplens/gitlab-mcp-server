@@ -244,15 +244,23 @@ func TestWriteOrCheckSiteStats_Failures_ReturnActionableErrors(t *testing.T) {
 func TestGenerateSiteStats_RealSurfaces_MeasuresEveryFieldFromItsOwnSource(t *testing.T) {
 	client := newAuditMetricsClient(t)
 	gitLabCom := newGitLabComClient(t)
+	// The Free figures the site publishes describe Community Edition, and no
+	// paid tier exists on one.
+	build := func(tier edition.Tier) edition.Build {
+		if tier == edition.Free {
+			return edition.BuildCommunity
+		}
+		return edition.BuildEnterprise
+	}
 	groups := func(tier edition.Tier) int {
-		catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+		catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, Build: build(tier), IncludeMCP: true})
 		if err != nil {
 			t.Fatalf("BuildActionCatalog(%v): %v", tier, err)
 		}
 		return catalog.CountGroups()
 	}
 	routes := func(c *gitlabclient.Client, tier edition.Tier) int {
-		catalog, err := tools.BuildActionCatalog(c, tools.ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+		catalog, err := tools.BuildActionCatalog(c, tools.ActionCatalogOptions{Tier: tier, Build: build(tier), IncludeMCP: true})
 		if err != nil {
 			t.Fatalf("BuildActionCatalog(%v): %v", tier, err)
 		}

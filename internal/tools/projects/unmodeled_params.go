@@ -20,7 +20,7 @@ import (
 // CreateSettingsInput holds the settings the two project creates take and
 // client-go's create options lack, embedded in [CreateInput].
 type CreateSettingsInput struct {
-	AutoDuoCodeReviewEnabled      *bool `json:"auto_duo_code_review_enabled,omitempty"     jsonschema:"Enable automatic GitLab Duo code review. GitLab keeps it only where the instance's license or GitLab.com offers Duo code review, and drops it elsewhere"`
+	AutoDuoCodeReviewEnabled      *bool `json:"auto_duo_code_review_enabled,omitempty"     build:"ee" jsonschema:"Enable automatic GitLab Duo code review. GitLab keeps it only where the instance's license or GitLab.com offers Duo code review, and drops it elsewhere"`
 	DuoRemoteFlowsEnabled         *bool `json:"duo_remote_flows_enabled,omitempty"         tier:"premium"  jsonschema:"Let GitLab Duo flows run in the project's CI/CD (Premium/Ultimate). GitLab drops it where the instance has no GitLab Duo flows"`
 	MergeRequestDefaultTargetSelf *bool `json:"mr_default_target_self,omitempty"           jsonschema:"Default merge request target to the project itself. It matters once the project is a fork, so set it on the fork with project.fork or project.update instead"`
 	PreventMergeWithoutJiraIssue  *bool `json:"prevent_merge_without_jira_issue,omitempty" tier:"ultimate" jsonschema:"Require an associated Jira issue before merge (Ultimate)"`

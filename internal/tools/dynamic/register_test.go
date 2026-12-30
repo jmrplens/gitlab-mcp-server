@@ -2607,7 +2607,7 @@ func TestExecute_ReleaseLinkBatch_DirectAssetPathReachesThePOSTBody(t *testing.T
 		mu.Unlock()
 		testutil.RespondJSON(w, http.StatusCreated, `{"id":1,"name":"binary","url":"https://example.com/binary"}`)
 	}))
-	catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: edition.Free})
+	catalog, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}
@@ -10448,7 +10448,7 @@ func TestExecute_TierPrunedParam_IsToldApartFromAnUnknownOne(t *testing.T) {
 		return textContent(result)
 	}
 
-	detected := newCatalogRegistry(catalog, WithTierWithheld(nil, edition.Free, false))
+	detected := newCatalogRegistry(catalog, WithTierWithheld(nil, edition.Served{Tier: edition.Free, Build: edition.BuildEnterprise}))
 	const want = `gitlab_execute_action/project.hook_add: param "weight" needs GitLab Premium or Ultimate, and this instance's tier was detected as GitLab Free`
 	if text := execute(t, detected, map[string]any{"project_id": "1", "url": "https://example.com", "weight": 3}); !strings.HasPrefix(text, want) || strings.Contains(text, "Unknown params") {
 		t.Errorf("Execute() text = %q, want it to begin %q and list no unknown params", text, want)
@@ -10482,8 +10482,8 @@ func TestExecute_AnEmptyTierPrunedMember_IsTakenOutAndTheCallRuns(t *testing.T) 
 		ran = append(ran, in)
 		return map[string]any{"ok": true}, nil
 	})
-	route.TierPruned = toolutil.TierPrunedFields(route.InputType, edition.Free)
-	registry := newCatalogRegistry(actioncatalog.FromActionMaps(map[string]toolutil.ActionMap{"gitlab_demo": {"run": route}}), WithTierWithheld(nil, edition.Free, true))
+	route.TierPruned = toolutil.TierPrunedFields(route.InputType, edition.Free, edition.BuildEnterprise)
+	registry := newCatalogRegistry(actioncatalog.FromActionMaps(map[string]toolutil.ActionMap{"gitlab_demo": {"run": route}}), WithTierWithheld(nil, edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise}))
 	execute := func(t *testing.T, member map[string]any) *mcp.CallToolResult {
 		t.Helper()
 		ran = nil
@@ -10557,6 +10557,39 @@ func TestExecute_MissingNestedParam_IsNamedByItsPathBeforeAnythingElse(t *testin
 	}
 }
 
+// TestExecute_ValueOutsideAnUnservableEnum_IsRefusedBeforeTheHandler pins
+// what execute answers a value outside an enum the served schema drops, a
+// numeric one: the values the parameter takes, before a destructive action
+// asks for confirm=true and before the handler runs.
+func TestExecute_ValueOutsideAnUnservableEnum_IsRefusedBeforeTheHandler(t *testing.T) {
+	type input struct {
+		Level int `json:"level" jsonschema:"Level,required"`
+	}
+	ran := 0
+	route := toolutil.RouteAction(nil, func(context.Context, *gitlabclient.Client, input) (map[string]any, error) {
+		ran++
+		return map[string]any{}, nil
+	})
+	route.Destructive = true
+	properties, ok := route.InputSchema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("input schema = %v, want properties", route.InputSchema)
+	}
+	level, ok := properties["level"].(map[string]any)
+	if !ok {
+		t.Fatalf("properties = %v, want level", properties)
+	}
+	level["enum"] = []any{10, 20}
+	registry := newCatalogRegistry(actioncatalog.FromActionMaps(map[string]toolutil.ActionMap{"gitlab_demo": {"run": route}}))
+	result, _, err := registry.Execute(t.Context(), nil, ExecuteInput{Action: "demo.run", Params: map[string]any{"level": 15}})
+	if err != nil || result == nil {
+		t.Fatalf("Execute() = %+v, %v; want a result", result, err)
+	}
+	if text := textContent(result); !result.IsError || !strings.HasPrefix(text, "gitlab_execute_action/demo.run: ") || !strings.Contains(text, "10, 20") || ran != 0 {
+		t.Errorf("Execute() = %q (error %t, ran %d), want the values of level and no run", text, result.IsError, ran)
+	}
+}
+
 // TestExecute_WithheldByCredentialKind_NamesThePersonalAccessToken pins the
 // answer to a call for an action GitLab refuses to an OAuth access token on
 // every way (issue 1238): it exists, the credential in use is an OAuth token,
@@ -10623,7 +10656,8 @@ func TestExecute_WithheldByTier_NamesTheTierAndAsksTheOperator(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			registry := newCatalogRegistry(narrowedCatalog(t), WithTierWithheld(
-				[]actioncatalog.TierWithheld{{ID: "project.hook_add", Edition: tc.needs}, {ID: " "}}, tc.session, tc.pinned,
+				[]actioncatalog.TierWithheld{{ID: "project.hook_add", Edition: tc.needs}, {ID: " "}},
+				edition.Served{Tier: tc.session, Pinned: tc.pinned, Build: edition.BuildEnterprise},
 			))
 			text := executeText(t, registry, "project.hook_add")
 			if !strings.Contains(text, tc.want) {
@@ -10643,7 +10677,7 @@ func TestExecute_WithheldByTier_NamesTheTierAndAsksTheOperator(t *testing.T) {
 	t.Run("an alias of a tier-removed action is answered the same way", func(t *testing.T) {
 		registry := newCatalogRegistry(narrowedCatalog(t), WithTierWithheld(
 			[]actioncatalog.TierWithheld{{ID: "project.hook_add", Edition: "premium"}, {ID: "Add Project Hook", Edition: "premium"}},
-			edition.Free, false,
+			edition.Served{Tier: edition.Free, Build: edition.BuildEnterprise},
 		))
 		if text := executeText(t, registry, "add project hook"); !strings.Contains(text, "it needs GitLab Premium or Ultimate") {
 			t.Errorf("Execute() error text = %q, want the tier answer for an alias", text)
@@ -10651,7 +10685,7 @@ func TestExecute_WithheldByTier_NamesTheTierAndAsksTheOperator(t *testing.T) {
 	})
 
 	t.Run("no tier bookkeeping keeps the unknown-action answer", func(t *testing.T) {
-		registry := newCatalogRegistry(narrowedCatalog(t), WithTierWithheld(nil, edition.Free, false))
+		registry := newCatalogRegistry(narrowedCatalog(t), WithTierWithheld(nil, edition.Served{Tier: edition.Free, Build: edition.BuildEnterprise}))
 		if text := executeText(t, registry, "project.hook_add"); !strings.Contains(text, "unknown action") {
 			t.Errorf("Execute() error text = %q, want the unknown-action message when the tier withheld nothing", text)
 		}
@@ -10703,7 +10737,7 @@ func TestExecute_WithheldByTier_SaysWhatElseWouldWithholdIt(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, pinned := range []bool{false, true} {
-				registry := newCatalogRegistry(narrowedCatalog(t), WithTierWithheld([]actioncatalog.TierWithheld{tc.entry}, edition.Free, pinned))
+				registry := newCatalogRegistry(narrowedCatalog(t), WithTierWithheld([]actioncatalog.TierWithheld{tc.entry}, edition.Served{Tier: edition.Free, Pinned: pinned, Build: edition.BuildEnterprise}))
 				text := executeText(t, registry, "project.hook_add")
 				if !strings.HasSuffix(text, tc.want) {
 					t.Errorf("Execute() error text (pinned %t) = %q, want it to end with %q", pinned, text, tc.want)
@@ -10743,18 +10777,18 @@ func TestPublishedRelatedActions_AtFree_DropNothingTheTierRemoved(t *testing.T) 
 		dotcom bool
 	}{{name: "self-managed"}, {name: "GitLab.com", dotcom: true}} {
 		t.Run(instance.name, func(t *testing.T) {
-			catalog, err := tools.SharedBaseCatalog(instance.dotcom, tools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+			catalog, err := tools.SharedBaseCatalog(instance.dotcom, tools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 			if err != nil {
 				t.Fatalf("SharedBaseCatalog(Free) error = %v", err)
 			}
-			byTier, err := tools.TierWithheld(instance.dotcom, &config.ServerConfig{Tier: edition.Free})
+			byTier, err := tools.TierWithheld(instance.dotcom, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise})
 			if err != nil {
 				t.Fatalf("TierWithheld(Free) error = %v", err)
 			}
 			if without := droppedRelatedActions(newCatalogRegistry(catalog)); len(without) == 0 {
 				t.Fatal("no cross-link is dropped even without the tier's bookkeeping, so this measures nothing")
 			}
-			if dropped := droppedRelatedActions(newCatalogRegistry(catalog, WithTierWithheld(byTier, edition.Free, false))); len(dropped) != 0 {
+			if dropped := droppedRelatedActions(newCatalogRegistry(catalog, WithTierWithheld(byTier, edition.Served{Tier: edition.Free, Build: edition.BuildEnterprise}))); len(dropped) != 0 {
 				t.Errorf("at Free %d cross-links are still dropped: %v", len(dropped), dropped)
 			}
 		})
@@ -10850,9 +10884,7 @@ func TestDescribe_RelatedActions_CanonicalizeWhatResolvesAndDropWhatCannotBeExpl
 	// asking for it names the tier it needs, so it is published like the
 	// links the other two filters withheld.
 	t.Run("withheld by the tier", func(t *testing.T) {
-		registry := newCatalogRegistry(crossLinkCatalog(t), WithTierWithheld(
-			[]actioncatalog.TierWithheld{{ID: "widget.hidden", Edition: "premium"}}, edition.Free, false,
-		))
+		registry := newCatalogRegistry(crossLinkCatalog(t), WithTierWithheld([]actioncatalog.TierWithheld{{ID: "widget.hidden", Edition: "premium"}}, edition.Served{Tier: edition.Free, Build: edition.BuildEnterprise}))
 		want := []string{"widget.audit", "widget.repair", "widget.hidden"}
 		if got := crossLinks(t, registry); !slices.Equal(got, want) {
 			t.Fatalf("RelatedActions = %v, want %v: a tier-withheld link stays, since asking for it names the tier", got, want)

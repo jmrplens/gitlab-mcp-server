@@ -28,12 +28,15 @@ const (
 	billableIndirectPathFormat = "groups/%s/billable_members/%d/indirect"
 )
 
-// The hints a refused member request carries. GitLab answers 400 when the
-// group is a subgroup or the caller lacks the Owner role for the four
-// approval routes, and 403 or 404 for the override of a member who is not
-// LDAP-synced.
+// The hints a refused member request carries. The approval routes answer 400
+// to three things: a subgroup, a caller without the Owner role, and a write
+// with no membership awaiting approval to act on, which GitLab names "No
+// memberships found". None of them is about a license, which GitLab does not
+// check there. The override of a member who is not LDAP-synced is answered 403
+// or 404.
 const (
-	topLevelOwnerHint    = "this works on a top-level group only and needs the Owner role on it (GitLab answers 400 otherwise); member approvals need GitLab Premium or Ultimate"
+	topLevelOwnerHint    = "this works on a top-level group only and needs the Owner role on it (GitLab answers 400 otherwise)"
+	noMembershipHint     = "no membership was in the state this changes, so nothing was changed; list those awaiting approval with group.group_pending_member_list"
 	overrideHint         = "the override applies to a member GitLab synced from an LDAP group link only; verify user_id with group.group_member_get, and it needs the Owner role and GitLab Premium or Ultimate"
 	billableIndirectHint = "this works on a top-level group only and needs the Owner role on it; verify user_id with group.group_billable_members_list, and GitLab answers 404 for a user who is not a billable member"
 	memberStateValues    = "awaiting or active"
@@ -189,13 +192,16 @@ func RemoveOverride(ctx context.Context, client *gitlabclient.Client, input Over
 }
 
 // sendNoContent sends a request GitLab answers with no body, wrapping a
-// refusal with the hint the four approval routes share.
+// refusal with the hint the three approval writes share.
 func sendNoContent(ctx context.Context, client *gitlabclient.Client, op, method, path string, body any) error {
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return toolutil.WrapErr(op, err)
 	}
 	if _, err = client.GL().Do(req, nil); err != nil {
+		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) && toolutil.ContainsAny(err, "No memberships found") {
+			return toolutil.WrapErrWithHint(op, err, noMembershipHint)
+		}
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) || toolutil.IsHTTPStatus(err, http.StatusNotFound) ||
 			toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) || toolutil.IsPermissionRefusal(err) {
 			return toolutil.WrapErrWithHint(op, err, topLevelOwnerHint)
@@ -259,12 +265,12 @@ func ListPending(ctx context.Context, client *gitlabclient.Client, input Pending
 	}
 	opts := &gl.ListOptions{}
 	toolutil.ApplyListOptions(opts, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(pendingMembersPathFormat, gl.PathEscape(string(input.GroupID))), opts, []gl.RequestOptionFunc{gl.WithContext(ctx)})
-	if err != nil {
-		return PendingMembersOutput{}, toolutil.WrapErr(op, err)
-	}
 	var members []*PendingMemberOutput
-	resp, err := client.GL().Do(req, &members)
+	var resp *gl.Response
+	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(pendingMembersPathFormat, gl.PathEscape(string(input.GroupID))), opts, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err == nil {
+		resp, err = client.GL().Do(req, &members)
+	}
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) || toolutil.IsPermissionRefusal(err) {
 			return PendingMembersOutput{}, toolutil.WrapErrWithHint(op, err, topLevelOwnerHint)
@@ -291,12 +297,12 @@ func ListBillableIndirect(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	opts := &gl.ListOptions{}
 	toolutil.ApplyListOptions(opts, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(billableIndirectPathFormat, gl.PathEscape(string(input.GroupID)), input.UserID), opts, []gl.RequestOptionFunc{gl.WithContext(ctx)})
-	if err != nil {
-		return BillableMembershipsOutput{}, toolutil.WrapErr(op, err)
-	}
 	var memberships []*gl.BillableUserMembership
-	resp, err := client.GL().Do(req, &memberships)
+	var resp *gl.Response
+	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(billableIndirectPathFormat, gl.PathEscape(string(input.GroupID)), input.UserID), opts, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err == nil {
+		resp, err = client.GL().Do(req, &memberships)
+	}
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) || toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) {
 			return BillableMembershipsOutput{}, toolutil.WrapErrWithHint(op, err, billableIndirectHint)

@@ -1491,10 +1491,16 @@ func TestReadEdition_TellsWhatTheVersionEndpointSaid(t *testing.T) {
 	}
 }
 
+// unreadBuildLine opens the line a session served at Free logs when nothing
+// said which build its instance runs.
+const unreadBuildLine = "could not read whether this GitLab is Community or Enterprise Edition: the actions and params"
+
 // TestDetectTier_EditionUnread_IsNotCalledCE is the edition half of issue
 // 1782: where no step answered and the edition could not be read either, the
 // line explaining the Free said the instance was CE, which nothing had
-// shown. It says now that the edition could not be read, and warns nobody.
+// shown. It says now that the edition could not be read, and warns about what
+// that costs: the actions and params of an Enterprise Edition build stay out
+// until the instance says which build it is.
 // The version endpoint fails with a status that answers the read, a 404: one
 // GitLab did not answer, such as a 503, leaves the tier provisional instead,
 // since the plan the read would have carried could raise it
@@ -1518,8 +1524,11 @@ func TestDetectTier_EditionUnread_IsNotCalledCE(t *testing.T) {
 			if got := client.DetectTier(t.Context(), t.Context()); got.Tier != edition.Free || got.Provisional {
 				t.Errorf("DetectTier() = %+v, want Free, definitive", got)
 			}
-			if strings.Contains(logged.String(), "CE instance") || strings.Contains(logged.String(), `"level":"WARN"`) {
-				t.Errorf("an edition nobody read was called CE, or warned about:\n%s", logged)
+			if strings.Contains(logged.String(), "CE instance") {
+				t.Errorf("an edition nobody read was called CE:\n%s", logged)
+			}
+			if warnings := strings.Count(logged.String(), `"level":"WARN"`); warnings != 1 || !strings.Contains(logged.String(), unreadBuildLine) {
+				t.Errorf("%d warnings, want one that says what an unread build withholds:\n%s", warnings, logged)
 			}
 			if !strings.Contains(logged.String(), "the edition could not be read") {
 				t.Errorf("the log does not say the edition could not be read:\n%s", logged)

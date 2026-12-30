@@ -53,13 +53,13 @@ func servedMetaIndex(t *testing.T, cfg *config.ServerConfig) (*ToolActions, *act
 	if err != nil {
 		t.Fatalf("SharedMetaCatalog() error = %v", err)
 	}
-	keys, err := gitlabtools.MetaActionKeys(false, cfg.Tier)
+	keys, err := gitlabtools.MetaActionKeys(false, cfg.Tier, edition.BuildEnterprise)
 	if err != nil {
 		t.Fatalf("MetaActionKeys() error = %v", err)
 	}
 	withheld := &actioncatalog.Withheld{}
 	withheld.RecordActions(withheldActions.ByTokenScope, withheldActions.ByOperator)
-	withheld.RecordTier(withheldActions.ByTier, cfg.Tier, cfg.TierExplicit)
+	withheld.RecordTier(withheldActions.ByTier, edition.Served{Tier: cfg.Tier, Pinned: cfg.TierExplicit, Build: edition.BuildEnterprise})
 	return NewToolActions(config.ToolSurfaceMeta, catalog).Withhold(keys, withheld), withheld
 }
 
@@ -80,17 +80,17 @@ func TestNarrowedCallMiddleware_WithheldMetaAction_AnswersEachCauseAsTheDynamicS
 		contains string
 	}{
 		{
-			name: "tier", cfg: &config.ServerConfig{Tier: edition.Free},
+			name: "tier", cfg: &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise},
 			tool: "gitlab_project", action: "approval_config_get", id: "project.approval_config_get",
 			contains: "it needs GitLab Premium or Ultimate, and this instance's tier was detected as GitLab Free",
 		},
 		{
-			name: "token scope", cfg: &config.ServerConfig{Tier: edition.Free, TokenScopes: []string{"read_api"}, ReadAPIOnly: true},
+			name: "token scope", cfg: &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, TokenScopes: []string{"read_api"}, ReadAPIOnly: true},
 			tool: "gitlab_issue", action: "create", id: "issue.create",
 			contains: "GitLab requires the api scope for it and the credential in use does not carry it",
 		},
 		{
-			name: "operator", cfg: &config.ServerConfig{Tier: edition.Free, ReadOnly: true},
+			name: "operator", cfg: &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ReadOnly: true},
 			tool: "gitlab_issue", action: "create", id: "issue.create",
 			contains: "this deployment is configured to withhold it",
 		},
@@ -116,7 +116,7 @@ func TestNarrowedCallMiddleware_WithheldMetaAction_AnswersEachCauseAsTheDynamicS
 	}
 
 	t.Run("an action the operator excluded by name is not named", func(t *testing.T) {
-		index, _ := servedMetaIndex(t, &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"issue.create"}})
+		index, _ := servedMetaIndex(t, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"issue.create"}})
 		result, err := NarrowedCallMiddleware(func() *ToolActions { return index })(next)(context.Background(), methodToolsCall,
 			metaCall("gitlab_issue", `{"action":"create"}`))
 		if err != nil || result != reached {

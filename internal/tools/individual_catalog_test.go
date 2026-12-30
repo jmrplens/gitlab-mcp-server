@@ -106,7 +106,7 @@ func TestRegisterIndividualCatalogTools_GoldenSnapshotParity(t *testing.T) {
 	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: testSchemaCache})
 	RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{
 		IncludeStandaloneUtilities: true,
-		SchemaCacheKey:             IndividualSchemaCacheKey(edition.Ultimate),
+		SchemaCacheKey:             IndividualSchemaCacheKey(edition.Ultimate, edition.BuildEnterprise),
 	})
 
 	tools := listToolsFromServer(t, server)
@@ -125,6 +125,45 @@ func TestRegisterIndividualCatalogTools_GoldenSnapshotParity(t *testing.T) {
 	compareSnapshotSlices(t, goldenPath, wantSnapshots, gotSnapshots)
 }
 
+// TestRegisterIndividualCatalogTools_BothBuildsInOneProcess_EachServeTheirOwnSchema
+// registers one tool of a Community Edition instance, of an Enterprise Edition
+// one without a license and of the first again, as an HTTP server of several
+// instances does. The compiled schemas are kept for the process, so a key that
+// named the tier alone would serve the second the schema of the first, and
+// whichever came first in the process the other of the two is the wrong one.
+func TestRegisterIndividualCatalogTools_BothBuildsInOneProcess_EachServeTheirOwnSchema(t *testing.T) {
+	const tool, input = "gitlab_mr_list", "approved_by_ids"
+	for _, tc := range []struct {
+		name  string
+		build edition.Build
+		want  bool
+	}{
+		{name: "Community Edition", build: edition.BuildCommunity},
+		{name: "Enterprise Edition without a license", build: edition.BuildEnterprise, want: true},
+		{name: "Community Edition again", build: edition.BuildCommunity},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: tc.build})
+			server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, &mcp.ServerOptions{SchemaCache: testSchemaCache})
+			RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{
+				AllowedToolNames: []string{tool},
+				SchemaCacheKey:   IndividualSchemaCacheKey(edition.Free, tc.build),
+			})
+			listed := listToolsFromServer(t, server)
+			if len(listed) != 1 {
+				t.Fatalf("listed %d tools, want %s alone", len(listed), tool)
+			}
+			schema, err := json.Marshal(listed[0].InputSchema)
+			if err != nil {
+				t.Fatalf("encode the schema: %v", err)
+			}
+			if got := strings.Contains(string(schema), `"`+input+`":`); got != tc.want {
+				t.Errorf("the schema of %s offers %s = %t, want %t", tool, input, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestRegisterAll_CatalogBackedMatchesCatalogProjectionToolNames covers RegisterAll with table-driven subtests for catalog backed matches catalog projection tool names.
 func TestRegisterAll_CatalogBackedMatchesCatalogProjectionToolNames(t *testing.T) {
 	testCases := []struct {
@@ -132,7 +171,7 @@ func TestRegisterAll_CatalogBackedMatchesCatalogProjectionToolNames(t *testing.T
 		client     *gitlabclient.Client
 		enterprise bool
 	}{
-		{name: "ce", client: newTestClient(t, auditHandler())},
+		{name: "free on an enterprise edition build", client: newTestClient(t, auditHandler())},
 		{name: "self-managed enterprise", client: newTestClient(t, auditHandler()), enterprise: true},
 		{name: "gitlab.com enterprise", client: newGitLabDotComClient(t), enterprise: true},
 	}
@@ -140,18 +179,18 @@ func TestRegisterAll_CatalogBackedMatchesCatalogProjectionToolNames(t *testing.T
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			tier := edition.TierForEnterprise(tc.enterprise)
-			catalog := mustBuildActionCatalog(t, tc.client, ActionCatalogOptions{Enterprise: tc.enterprise, IncludeMCP: true})
+			catalog := mustBuildActionCatalog(t, tc.client, ActionCatalogOptions{Enterprise: tc.enterprise, Build: edition.BuildEnterprise, IncludeMCP: true})
 			expectedServer := mcp.NewServer(&mcp.Implementation{Name: "expected", Version: "0.0.1"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: testSchemaCache})
 			// The same schema cache key RegisterAll below passes, since this is
 			// the same tier's catalog: the comparison is over tool names, and
 			// registering the expected surface the way the real one registers
 			// is what the test claims the two are equivalent apart from.
-			RegisterIndividualCatalogTools(expectedServer, catalog, IndividualCatalogRegisterOptions{IncludeStandaloneUtilities: true, SchemaCacheKey: IndividualSchemaCacheKey(tier)})
+			RegisterIndividualCatalogTools(expectedServer, catalog, IndividualCatalogRegisterOptions{IncludeStandaloneUtilities: true, SchemaCacheKey: IndividualSchemaCacheKey(tier, edition.BuildEnterprise)})
 			RegisterMetaStandaloneTools(expectedServer, tc.client)
 			expectedNames := toolNamesFromServer(t, expectedServer)
 
 			catalogServer := mcp.NewServer(&mcp.Implementation{Name: "catalog", Version: "0.0.1"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: testSchemaCache})
-			RegisterAll(catalogServer, tc.client, tier)
+			RegisterAll(catalogServer, tc.client, tier, edition.BuildEnterprise)
 			catalogNames := toolNamesFromServer(t, catalogServer)
 
 			missing, extra := diffStringSlices(expectedNames, catalogNames)
@@ -401,6 +440,7 @@ func TestRegisterIndividualCatalogTools_EditionFilters(t *testing.T) {
 		newSpec("enterprise", toolutil.ActionSpecOptions{Edition: "premium"}),
 		newSpec("dotcom", toolutil.ActionSpecOptions{GitLabDotComOnly: true}),
 		newSpec("selfmanaged", toolutil.ActionSpecOptions{SelfManagedOnly: true}),
+		newSpec("build", toolutil.ActionSpecOptions{EnterpriseBuildOnly: true}),
 	)
 
 	testCases := []struct {
@@ -409,8 +449,8 @@ func TestRegisterIndividualCatalogTools_EditionFilters(t *testing.T) {
 		want []string
 	}{
 		{name: "base", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true}, want: []string{"gitlab_test_base", "gitlab_test_selfmanaged"}},
-		{name: "enterprise", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, Enterprise: true}, want: []string{"gitlab_test_base", "gitlab_test_enterprise", "gitlab_test_selfmanaged"}},
-		{name: "gitlab.com enterprise", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, Enterprise: true, GitLabDotCom: true}, want: []string{"gitlab_test_base", "gitlab_test_dotcom", "gitlab_test_enterprise"}},
+		{name: "enterprise", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, Enterprise: true}, want: []string{"gitlab_test_base", "gitlab_test_build", "gitlab_test_enterprise", "gitlab_test_selfmanaged"}},
+		{name: "gitlab.com enterprise", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, Enterprise: true, GitLabDotCom: true}, want: []string{"gitlab_test_base", "gitlab_test_build", "gitlab_test_dotcom", "gitlab_test_enterprise"}},
 	}
 
 	for _, tc := range testCases {
@@ -1530,8 +1570,8 @@ func TestRegisterIndividualCatalogTools_ReadOnlyRemovesSystemHookTest(t *testing
 		opts         IndividualCatalogRegisterOptions
 		wantRegister bool
 	}{
-		{name: "default mode registers it", opts: IndividualCatalogRegisterOptions{SchemaCacheKey: IndividualSchemaCacheKey(edition.Ultimate)}, wantRegister: true},
-		{name: "read-only mode removes it", opts: IndividualCatalogRegisterOptions{ReadOnlyOnly: true, SchemaCacheKey: IndividualSchemaCacheKey(edition.Ultimate)}, wantRegister: false},
+		{name: "default mode registers it", opts: IndividualCatalogRegisterOptions{SchemaCacheKey: IndividualSchemaCacheKey(edition.Ultimate, edition.BuildEnterprise)}, wantRegister: true},
+		{name: "read-only mode removes it", opts: IndividualCatalogRegisterOptions{ReadOnlyOnly: true, SchemaCacheKey: IndividualSchemaCacheKey(edition.Ultimate, edition.BuildEnterprise)}, wantRegister: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1723,7 +1763,7 @@ func newTierDynamicMCPSession(t *testing.T, handler http.Handler, tier edition.T
 	if err != nil {
 		t.Fatalf("create test gitlab client: %v", err)
 	}
-	catalog, err := BuildActionCatalog(client, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+	catalog, err := BuildActionCatalog(client, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}
@@ -2447,7 +2487,7 @@ func TestIndividualCatalogTools_RequireWhatTheRouteSchemaRequires(t *testing.T) 
 				if dotCom {
 					client = newGitLabDotComClient(t)
 				}
-				catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+				catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 				var disagreements []string
 				for _, action := range individualRegistrationOrder(catalog) {
 					if strings.TrimSpace(action.IndividualTool.Name) == "" {

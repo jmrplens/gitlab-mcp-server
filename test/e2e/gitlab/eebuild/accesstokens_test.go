@@ -10,7 +10,7 @@
 // and an audience GitLab does not know is refused with the hint naming the
 // one it does.
 
-package ee
+package eebuild
 
 import (
 	"testing"

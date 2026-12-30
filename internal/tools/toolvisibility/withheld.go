@@ -121,8 +121,8 @@ func NarrowedCallMiddleware(actions func() *ToolActions) mcp.Middleware {
 				req = &passed
 			}
 			ctx = toolutil.WithWithheldAnswer(ctx, index.withheldAnswer)
-			if index.tierKnown {
-				ctx = toolutil.WithSessionTier(ctx, index.tier, index.tierPinned)
+			if index.servedKnown {
+				ctx = toolutil.WithSessionTier(ctx, index.served)
 			}
 			return next(ctx, method, req)
 		}

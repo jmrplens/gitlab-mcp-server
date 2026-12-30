@@ -405,11 +405,12 @@ func TestRefreshImage_CompleteRun_UnconfirmedImageIsAnError(t *testing.T) {
 func TestRefuseUnconfirmedImages_CompleteRun_NamesBothWaysOut(t *testing.T) {
 	release := actiongrants.Table().DisplayVersion()
 	cases := []struct {
-		name, runtime string
-		images        []string
+		name, runtime, edition string
+		images                 []string
 	}{
-		{name: "ee GitLab image", runtime: "ee", images: []string{eeReference}},
-		{name: "ce GitLab and runner images", runtime: "ce", images: []string{ceReference, "gitlab/gitlab-runner:latest"}},
+		{name: "ee-free GitLab image", runtime: "ee-free", edition: "ee", images: []string{eeReference}},
+		{name: "ee GitLab image", runtime: "ee", edition: "ee", images: []string{eeReference}},
+		{name: "ce GitLab and runner images", runtime: "ce", edition: "ce", images: []string{ceReference, "gitlab/gitlab-runner:latest"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -422,7 +423,7 @@ func TestRefuseUnconfirmedImages_CompleteRun_NamesBothWaysOut(t *testing.T) {
 				"ERROR: this run was asked to be complete (E2E_GATE_SKIPS=true), which tests the image each tag names today, and docker could not confirm",
 				"before the stack starts",
 				"by digest",
-				"GITLAB_IMAGE=gitlab/gitlab-" + tc.runtime + ":" + release + "-" + tc.runtime + ".0",
+				"GITLAB_IMAGE=gitlab/gitlab-" + tc.edition + ":" + release + "-" + tc.edition + ".0",
 				"a registry docker can reach",
 				"when docker cannot reach the registry at all, a tag is asked about again as soon as its image is local, so pinning both images by digest is the only complete run",
 				"GITLAB_RUNNER_IMAGE",

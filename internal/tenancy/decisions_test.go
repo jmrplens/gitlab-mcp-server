@@ -738,14 +738,15 @@ func TestDecisions_TwoMCPClauses_AreDecidedByIssue959(t *testing.T) {
 // it answered, so the Free an unanswered step leaves is provisional rather
 // than this exception, and issue 1491, which asks the instance plan first
 // from GitLab 19.6, so a free plan there is an answer rather than this
-// exception.
+// exception, and ADR-0028, which reads the build of the instance apart from its
+// tier and resolves one nobody read narrow at Free as well.
 func TestDecisions_TierFallback_IsINV008sRecordedException(t *testing.T) {
 	for _, tc := range []struct {
 		id      string
 		decided []string
 	}{
 		{"ADM-003", []string{"ADR-0018", "issue 952"}},
-		{"AUT-003", []string{"issue 900", "issue 952", "issue 1224", "issue 956", "issue 1239", "issue 1782", "issue 1491"}},
+		{"AUT-003", []string{"issue 900", "issue 952", "issue 1224", "issue 956", "issue 1239", "issue 1782", "issue 1491", "ADR-0028"}},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			d, ok := Lookup(tc.id)

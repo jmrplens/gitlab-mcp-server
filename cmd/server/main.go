@@ -570,7 +570,8 @@ FLAGS
                             -allow-any-gitlab-url, or a redirect hop that left the instance) to resolve to a
                             private, loopback or CGNAT address (default false). Cloud metadata addresses stay
                             refused
-  -tier string              Force licensing tier: free|ce|premium|ultimate; omit to detect per server entry
+  -tier string              Force licensing tier: free|premium|ultimate (ce is free); omit to detect per server entry.
+                            Community Edition is read from GitLab and served as free whatever is forced
   -ignore-scopes            Skip the scope filter and read_api narrowing; read_api is still the minimum (default false)
   -upload-max-file-size s   Largest local file the upload and file-read tools accept, an import archive
                             included: a byte count, or one with a KB, MB or GB suffix (default 2GB, at most
@@ -691,7 +692,7 @@ ENVIRONMENT VARIABLES (stdio mode)
   GITLAB_MCP_TOOL_SURFACE           Canonical tool surface: dynamic|meta|individual (default dynamic)
   GITLAB_MCP_CAPABILITY_SURFACE     Resource/prompt surface: full|minimal (default full)
   GITLAB_MCP_META_PARAM_SCHEMA      Meta-tool input schema: opaque|compact|full (default opaque)
-  GITLAB_MCP_TIER                   Force licensing tier: free|ce|premium|ultimate; omit to detect it
+  GITLAB_MCP_TIER                   Force licensing tier: free|premium|ultimate (ce is free); omit to detect it
                                     from the license, then the plans of the namespaces the token
                                     administers, then, on GitLab.com, of the groups it is a member of
   GITLAB_MCP_READ_ONLY              Expose only read-only tools: true/false (default false)
@@ -1257,6 +1258,7 @@ func configFromHTTPFlags(hcfg *httpConfig, toolSurface string, tier edition.Tier
 		CapabilitySurface:      hcfg.capabilitySurface,
 		Tier:                   tier,
 		TierExplicit:           tierExplicit,
+		TierSpelledCE:          tierExplicit && config.TierSpelledCE(hcfg.tier),
 		ReadOnly:               hcfg.readOnly,
 		SafeMode:               hcfg.safeMode,
 		EmbeddedResources:      hcfg.embeddedResources,
@@ -1757,6 +1759,60 @@ var (
 // a test instance answers shows whether the detection bound reached it.
 var detectStdioTier = (*gitlabclient.Client).DetectTier
 
+// stdioStartTier resolves the licensing tier and the build a stdio start
+// serves, and stores the tier on the client.
+//
+// A tier the operator named with GITLAB_MCP_TIER asks about no license and is
+// pinned on the client, so the lazy re-initialization of a degraded start
+// cannot replace it with the edition /api/v4/version reports (issue 1016). The
+// build is read all the same, since no setting names it and Community Edition
+// is served as Free whatever was pinned (ADR-0028). Otherwise the tier is
+// detected, falling back to Free: the license and namespace steps share the
+// detection bound of detectCtx, and the membership step runs on its own clock
+// measured from ctx, the process context, so neither a slow license or
+// namespace step nor the bound can spend it.
+//
+// An instance that did not answer the start is asked nothing here. What it is
+// served is what the configuration says with nothing read, which
+// [refreshStdioTier] settles once it answers, and the start warns about it in
+// the words of a start whose instance answered without saying the build.
+func stdioStartTier(ctx, detectCtx context.Context, client *gitlabclient.Client, cfg *config.Config) gitlabclient.TierResolution {
+	if !client.IsInitialized() {
+		return unansweredStdioStart(ctx, client, cfg)
+	}
+	if cfg.TierExplicit {
+		return client.DetectPinnedTier(detectCtx, cfg.Tier, cfg.TierSpelledCE)
+	}
+	resolution := detectStdioTier(client, detectCtx, ctx)
+	warnStdioProvisionalTier(ctx, resolution)
+	return resolution
+}
+
+// unansweredStdioStart is [stdioStartTier] for an instance that did not answer
+// the start: the tier the configuration names, pinned or provisional, and the
+// build the client knows, which is none but on GitLab.com. A tier written "ce"
+// is told there that it names no build, since a pinned tier on a build already
+// known leaves nothing to ask again; elsewhere the loop tells it once the build
+// is read ([refreshStdioTier]).
+func unansweredStdioStart(ctx context.Context, client *gitlabclient.Client, cfg *config.Config) gitlabclient.TierResolution {
+	resolution := gitlabclient.TierResolution{Tier: cfg.Tier, Build: client.Build()}
+	if cfg.TierExplicit {
+		resolution.Answered = true
+		client.PinTier(cfg.Tier)
+	} else {
+		resolution.Provisional, resolution.Unresolved = true, []string{gitlabclient.UnresolvedTier}
+		client.SetTier(cfg.Tier)
+	}
+	warnStdioProvisionalTier(ctx, resolution)
+	if resolution.Build == edition.BuildUnknown {
+		gitlabclient.WarnUnreadBuild(ctx, cfg.Tier)
+	}
+	if resolution.Build == edition.BuildEnterprise && cfg.TierSpelledCE {
+		gitlabclient.NoteTierSpelledCE(ctx)
+	}
+	return resolution
+}
+
 // prepareStdioCatalog runs everything stdio startup needs GitLab for, registers
 // the tool catalog, and opens the readiness gate.
 //
@@ -1884,27 +1940,9 @@ func prepareStdioCatalog(
 		}
 	}
 
-	// Resolve the licensing tier. When the operator pinned it explicitly via
-	// GITLAB_MCP_TIER, use it verbatim (no license check) and pin it on the
-	// client, so the lazy re-initialization of a degraded start cannot replace
-	// it with the edition /api/v4/version reports (issue 1016). Otherwise
-	// detect it from the instance, falling back to Free. The license and
-	// namespace steps share the detection bound; the membership step runs on
-	// its own clock measured from the process context, so neither a slow
-	// license or namespace step nor the bound can spend it.
-	var tierResolution gitlabclient.TierResolution
-	switch {
-	case cfg.TierExplicit:
-		client.PinTier(cfg.Tier)
-		serverCfg.Tier = cfg.Tier
-	case !client.IsInitialized():
-		client.SetTier(cfg.Tier)
-		serverCfg.Tier = cfg.Tier
-	default:
-		tierResolution = detectStdioTier(client, detectCtx, ctx)
-		warnStdioProvisionalTier(ctx, tierResolution)
-		serverCfg.Tier = tierResolution.Tier
-	}
+	// Resolve the licensing tier and the build of the instance.
+	tierResolution := stdioStartTier(ctx, detectCtx, client, cfg)
+	serverCfg.SetServed(edition.Served{Tier: tierResolution.Tier, Build: tierResolution.Build})
 
 	// Narrow the surface by the scopes detected above the way the HTTP pool
 	// does per entry (ADR-0018, ADR-0026): a token carrying read_api and not
@@ -1946,15 +1984,14 @@ func prepareStdioCatalog(
 	// alike, and a zero stops the re-reads in both. Stdio used to parse the
 	// setting and then re-read at its default whatever it said (issue 1171).
 	go refreshStdioAuthority(ctx, client, facts, cfg.RevalidateInterval, recovered, stdioBelowMinimumRefuser(ctx, shell.gate))
-	// Ask a provisional tier again on the pool's schedule and move the catalog
-	// in place when a probe resolves another (issue 1822, register row
-	// AUT-010). Under GITLAB_MCP_TIER nothing is asked, and a tier GitLab
-	// answered whole is not provisional, so the loop starts only where the start
-	// detected the tier and a step went unread. It keeps ctx, the process
-	// context, so the tier's membership step runs on its own clock measured from
-	// it, as the start's did.
-	if !cfg.TierExplicit && tierResolution.Provisional {
-		go refreshStdioTier(ctx, client, shell, serverCfg, tierResolution.Unresolved)
+	// Ask a provisional tier, or a build nobody read, again on the pool's
+	// schedule and move the catalog in place when an answer changes what is
+	// served (issue 1822, register row AUT-010). Under GITLAB_MCP_TIER the
+	// build alone is asked. It keeps ctx, the process context, so the tier's
+	// membership step runs on its own clock measured from it, as the start's
+	// did.
+	if tierResolution.AskAgain() {
+		go refreshStdioTier(ctx, client, shell, serverCfg, tierResolution.Unread(), cfg.TierSpelledCE)
 	}
 	return nil
 }
@@ -2443,9 +2480,12 @@ func newServerShell(
 	// The prompt catalog is the exception and is stamped "public": it is
 	// compiled in and identical for every caller. A configured tier cannot
 	// change while the server runs, which earns the tool catalog the same
-	// freshness window as the compiled-in catalogs.
+	// freshness window as the compiled-in catalogs, except on an HTTP shape
+	// whose instance has not said which build it is: the build moves the
+	// catalog when it is read, and the entry that moves is another server's,
+	// which tells the client nothing, while a stdio move sends list_changed.
 	server.AddReceivingMiddleware(cachehints.Middleware(cachehints.Options{
-		TierPinned: cfg.TierExplicit,
+		TierPinned: cfg.TierExplicit && (settings.transport == mcpotel.TransportPipe || cfg.Build != edition.BuildUnknown),
 	}))
 
 	// Capability/method consistency: the SDK dispatches logging/setLevel
@@ -2778,14 +2818,15 @@ func (sh *serverShell) registerToolSurface(ctx context.Context) ([]string, error
 	// check and listing filter (register row AUT-007) and by the manifest
 	// below, so the three can never disagree about a tool, and on meta what
 	// was withheld from each tool's group, which the narrowed call check
-	// answers from (issue 1282), with the tier the server was built for,
-	// which it words a tier-pruned param's refusal with (issue 1239). It is
-	// narrowed to the tools the listing holds, since the catalog it is built
-	// from still carries what Apply removed above, the writes of a read-only
-	// individual surface among them; a listing that failed leaves it whole.
+	// answers from (issue 1282), with the tier and the build the server
+	// was built for, which it words a tier-pruned param's refusal with (issue
+	// 1239). It is narrowed to the tools the listing holds, since the catalog
+	// it is built from still carries what Apply removed above, the writes of a
+	// read-only individual surface among them; a listing that failed leaves it
+	// whole.
 	toolActions := toolvisibility.NewToolActions(sh.toolSurface, surfaceCatalog).
 		Withhold(surfaceRegistration.metaActionKeys, surfaceRegistration.withheld).
-		ServedAt(cfg.Tier, cfg.TierExplicit)
+		ServedAt(cfg.Served())
 	if listErr == nil {
 		toolActions = toolActions.KeepRegistered(registeredTools)
 	}
@@ -2951,7 +2992,7 @@ func registerConfiguredToolSurfaceWithCatalog(server *mcp.Server, client *gitlab
 		}
 		dynamictools.RegisterCatalogFindExecuteTools(server, actionCatalog,
 			dynamictools.WithWithheldActions(withheld.ByTokenScope, withheld.ByOperator),
-			dynamictools.WithTierWithheld(withheld.ByTier, cfg.Tier, cfg.TierExplicit),
+			dynamictools.WithTierWithheld(withheld.ByTier, cfg.Served()),
 			dynamictools.WithCredentialKindWithheld(withheld.ByCredentialKind, cfg.PersonalTokensRefused))
 		return serverSurfaceRegistration{
 			metaSchemaRoutes: actionCatalog.ActionMaps(),
@@ -2977,13 +3018,13 @@ func registerConfiguredToolSurfaceWithCatalog(server *mcp.Server, client *gitlab
 		// the tier's meta tools carry before any narrowing, and the record of
 		// what this configuration's narrowing removed, in the shape the
 		// dynamic registry is given it.
-		keys, keysErr := metaActionKeys(client.IsGitLabDotCom(), cfg.Tier)
+		keys, keysErr := metaActionKeys(client.IsGitLabDotCom(), cfg.Tier, cfg.Build)
 		if keysErr != nil {
 			return serverSurfaceRegistration{}, keysErr
 		}
 		withheld := &actioncatalog.Withheld{}
 		withheld.RecordActions(metaWithheld.ByTokenScope, metaWithheld.ByOperator)
-		withheld.RecordTier(metaWithheld.ByTier, cfg.Tier, cfg.TierExplicit)
+		withheld.RecordTier(metaWithheld.ByTier, cfg.Served())
 		withheld.RecordCredentialKind(metaWithheld.ByCredentialKind, cfg.PersonalTokensRefused)
 		gitlabtools.RegisterMetaCatalog(server, filteredCatalog)
 		gitlabtools.RegisterMetaStandaloneToolsFor(server, client, gitlabtools.MetaActionCalls(filteredCatalog))
@@ -3030,7 +3071,7 @@ func registerConfiguredToolSurfaceWithCatalog(server *mcp.Server, client *gitlab
 			// Safe across an exclusion: the key is qualified per tool name,
 			// and excluding actions makes the catalog a subset rather than
 			// changing any surviving tool's schema.
-			SchemaCacheKey: gitlabtools.IndividualSchemaCacheKey(cfg.Tier),
+			SchemaCacheKey: gitlabtools.IndividualSchemaCacheKey(cfg.Tier, cfg.Build),
 		})
 		gitlabtools.RegisterMetaStandaloneToolsFor(server, client, gitlabtools.IndividualActionCalls(individualCatalog))
 		return serverSurfaceRegistration{
@@ -5570,7 +5611,7 @@ func matchCatalogActions(actions []actioncatalog.Action, terms []string, surface
 		matches = append(matches, toolSearchMatch{
 			action:      string(action.ID),
 			tool:        toolSearchCallForm(surface, action, standalone[action.ToolName]),
-			description: truncateDescription(actionSearchDescription(action)),
+			description: toolSearchDescription(action),
 		})
 	}
 	slices.SortFunc(matches, func(a, b toolSearchMatch) int { return strings.Compare(a.action, b.action) })
@@ -5668,6 +5709,19 @@ func toolSearchCallHint(surface string) string {
 	}
 }
 
+// toolSearchEnterpriseMark opens the row of an action Community Edition does
+// not have.
+const toolSearchEnterpriseMark = "[Enterprise Edition build only] "
+
+// toolSearchDescription is what a row says of an action, on one line.
+func toolSearchDescription(action actioncatalog.Action) string {
+	description := truncateDescription(actionSearchDescription(action))
+	if action.EnterpriseBuildOnly {
+		return toolSearchEnterpriseMark + description
+	}
+	return description
+}
+
 // truncateDescription keeps the table one line per action.
 func truncateDescription(description string) string {
 	const maxWidth = 80
@@ -5721,9 +5775,13 @@ func toolSearchSettings(hcfg *httpConfig) (surface string, tier edition.Tier, er
 	return surface, tier, nil
 }
 
+// buildToolSearchCatalog builds the catalog a search reads. It asks no
+// instance which build it runs, so it holds what only Enterprise Edition has
+// and the rows of those actions say so ([toolSearchEnterpriseMark]).
 func buildToolSearchCatalog(tier edition.Tier) (*actioncatalog.Catalog, error) {
 	catalog, err := buildActionCatalog(nil, gitlabtools.ActionCatalogOptions{
 		Tier:       tier,
+		Build:      edition.BuildEnterprise,
 		IncludeMCP: true,
 	})
 	if err != nil {

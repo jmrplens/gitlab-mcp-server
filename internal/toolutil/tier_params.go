@@ -18,20 +18,22 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 )
 
-// TierPrunedFields returns the input fields of rt whose `tier:` struct tag
-// ([FieldTiers]) asks for a tier above tier, each with the tier it asks for
-// ("premium" or "ultimate"), and nil when there are none. A field is named by
-// its path in JSON names: weight at the root, filters.not.weight below two
-// objects, allowed_to_push[].member_role_id in the entries of a list. Nothing
-// below a field that is named is named again.
+// TierPrunedFields returns the input fields of rt an instance at tier, running
+// build, does not serve ([FieldsAbove]), each with what it needs: the tier its
+// `tier:` struct tag asks for ("premium" or "ultimate"), or
+// [NeedsEnterpriseBuild] for one its `build:` tag gives to the Enterprise
+// Edition build. It is nil when there are none. A field is named by its path
+// in JSON names: weight at the root, filters.not.weight below two objects,
+// allowed_to_push[].member_role_id in the entries of a list. Nothing below a
+// field that is named is named again.
 //
 // They are what the catalog prunes from the action's served input schema at
 // that tier, computed once when the catalog is built and carried on the route
 // ([ActionRoute.TierPruned]), so a call sending one is refused with the tier
 // it needs rather than sent, or refused as unknown (issue 1239).
-func TierPrunedFields(rt reflect.Type, tier edition.Tier) map[string]string {
+func TierPrunedFields(rt reflect.Type, tier edition.Tier, build edition.Build) map[string]string {
 	pruned := map[string]string{}
-	collectTierPruned(rt, tier, "", nil, pruned)
+	collectTierPruned(rt, tier, build, "", nil, pruned)
 	if len(pruned) == 0 {
 		return nil
 	}
@@ -39,18 +41,18 @@ func TierPrunedFields(rt reflect.Type, tier edition.Tier) map[string]string {
 }
 
 // collectTierPruned adds to pruned the fields of rt, a struct or a pointer to
-// one, that ask for a tier above tier, and those of the structs and lists
-// below it, each under prefix. above are the structs rt is a field of, which
+// one, that tier and build do not serve, and those of the structs and lists
+// below it, each under prefix. within are the structs rt is a field of, which
 // a type that holds itself would otherwise be walked through for ever.
-func collectTierPruned(rt reflect.Type, tier edition.Tier, prefix string, above []reflect.Type, pruned map[string]string) {
-	if slices.Contains(above, rt) {
+func collectTierPruned(rt reflect.Type, tier edition.Tier, build edition.Build, prefix string, within []reflect.Type, pruned map[string]string) {
+	if slices.Contains(within, rt) {
 		return
 	}
-	above = append(slices.Clone(above), rt)
-	tiers := FieldTiers(rt)
+	within = append(slices.Clone(within), rt)
+	above := FieldsAbove(rt, tier, build)
 	for name, field := range jsonFieldTypes(rt) {
-		if edition.TierFromEdition(tiers[name]) > tier {
-			pruned[prefix+name] = tiers[name]
+		if needs, isAbove := above[name]; isAbove {
+			pruned[prefix+name] = needs
 			continue
 		}
 		lists := 0
@@ -60,7 +62,7 @@ func collectTierPruned(rt reflect.Type, tier edition.Tier, prefix string, above 
 			}
 			field = field.Elem()
 		}
-		collectTierPruned(field, tier, prefix+name+strings.Repeat(listEntries, lists)+".", above, pruned)
+		collectTierPruned(field, tier, build, prefix+name+strings.Repeat(listEntries, lists)+".", within, pruned)
 	}
 }
 
@@ -135,7 +137,8 @@ func givenAtPath(object map[string]any, base, path string) []string {
 
 // DropEmptyTierPruned removes from params, the params of a call to route as a
 // client sent them, the members below their root that the served input schema
-// left out for a higher tier and that say nothing, which are the ones
+// left out, for a higher tier or for the Enterprise Edition build, and that say
+// nothing, which are the ones
 // [TierPrunedParams] lets through, and reports whether there was one. The
 // schema refuses every member it does not hold, whatever its value, and the
 // decoder an empty text or list where the member is of another type, so a
@@ -229,59 +232,112 @@ func TierPrunedRoots(route ActionRoute) []string {
 // then says what each param needs and that this session's tier does not serve
 // it, and asks the operator to set the tier the instance has. It is nil when
 // pruned names none.
-func TierPrunedParamsRefusal(callName string, route ActionRoute, pruned []string, session edition.Tier, pinned, known bool) *mcp.CallToolResult {
+//
+// A param only an Enterprise Edition build has is worded with the build
+// instead ([SessionBuildClause], [BuildWayOut]), since no tier serves it and
+// no license is needed for it; a call sending both kinds is told both.
+func TierPrunedParamsRefusal(callName string, route ActionRoute, pruned []string, served edition.Served, known bool) *mcp.CallToolResult {
 	if len(pruned) == 0 {
 		return nil
 	}
 	needs := make([]string, 0, len(pruned))
+	byTier, byBuild := false, false
 	for _, name := range pruned {
-		needs = append(needs, fmt.Sprintf("param %q needs %s", name, TierRequired(route.TierPruned[paramPathPattern(name)])))
+		needed := route.TierPruned[paramPathPattern(name)]
+		needs = append(needs, fmt.Sprintf("param %q needs %s", name, TierRequired(needed)))
+		byBuild = byBuild || needed == NeedsEnterpriseBuild
+		byTier = byTier || needed != NeedsEnterpriseBuild
 	}
 	pronoun := "it"
 	if len(pruned) > 1 {
 		pronoun = "them"
 	}
-	clause := "this session's tier does not serve " + pronoun
-	wayOut := "If the instance is licensed for " + pronoun + ", ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier."
-	if known {
-		clause = SessionTierClause(session, pinned)
-		wayOut = TierWayOut(pinned)
+	var clauses, waysOut []string
+	if byTier {
+		clause, wayOut := "this session's tier does not serve "+pronoun, "If the instance is licensed for "+pronoun+", ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier."
+		if known {
+			clause, wayOut = SessionTierClause(served), TierWayOut(served)
+		}
+		clauses, waysOut = append(clauses, clause), append(waysOut, wayOut)
 	}
-	return ErrorResult(fmt.Sprintf("%s: %s, and %s, so the action's schema at this tier leaves %s out and nothing was sent. %s Send the call without %s to run the action at this tier.",
-		callName, strings.Join(needs, " and "), clause, pronoun, wayOut, pronoun))
+	if byBuild && (!byTier || served.Build != edition.BuildCommunity) {
+		clauses, waysOut = append(clauses, SessionBuildClause(served.Build)), append(waysOut, BuildWayOut(served.Build))
+	}
+	schema, run := "the action's schema at this tier leaves", "run the action at this tier"
+	if byBuild || served.Build == edition.BuildCommunity {
+		schema, run = "the action's schema leaves", "run the action on this instance"
+	}
+	return ErrorResult(fmt.Sprintf("%s: %s, and %s, so %s %s out and nothing was sent. %s Send the call without %s to %s.",
+		callName, strings.Join(needs, " and "), strings.Join(clauses, " and "), schema, pronoun, strings.Join(waysOut, " "), pronoun, run))
 }
 
-// TierRequired names the lowest tier an action or a field is served at, as
-// its spec or tag spells it ("premium" or "ultimate"), the way every tier
-// refusal names it: "GitLab Premium or Ultimate", or "GitLab Ultimate".
+// TierRequired names what an action or a field needs, as its spec or tag
+// spells it ("premium", "ultimate" or [NeedsEnterpriseBuild]), the way every
+// refusal names it: "GitLab Premium or Ultimate", "GitLab Ultimate", or
+// "GitLab Enterprise Edition".
 func TierRequired(needs string) string {
-	if edition.TierFromEdition(needs) == edition.Ultimate {
+	switch {
+	case needs == NeedsEnterpriseBuild:
+		return "GitLab Enterprise Edition"
+	case edition.TierFromEdition(needs) == edition.Ultimate:
 		return "GitLab Ultimate"
+	default:
+		return "GitLab Premium or Ultimate"
 	}
-	return "GitLab Premium or Ultimate"
 }
 
 // SessionTierClause says which tier the session was built for and how it was
 // chosen: "this deployment is configured for GitLab Free" when an operator
 // pinned it, "this instance's tier was detected as GitLab Free" when the
 // server detected it, which is what lets the answer allow that the detection
-// may be wrong (issue 956).
-func SessionTierClause(session edition.Tier, pinned bool) string {
-	if pinned {
-		return "this deployment is configured for GitLab " + TierName(session)
+// may be wrong (issue 956). On a Community Edition instance it says that
+// instead, since that is why the tier is Free whatever was pinned and nothing
+// a license could change.
+func SessionTierClause(served edition.Served) string {
+	if served.Build == edition.BuildCommunity {
+		return "this GitLab is Community Edition, which takes no license"
 	}
-	return "this instance's tier was detected as GitLab " + TierName(session)
+	if served.Pinned {
+		return "this deployment is configured for GitLab " + TierName(served.Tier)
+	}
+	return "this instance's tier was detected as GitLab " + TierName(served.Tier)
 }
 
 // TierWayOut is the way out every tier refusal ends with: only the operator
 // can change the tier, so it asks the operator, to configure the tier the
 // instance has where it was pinned, and to pin it where the detection was
-// wrong.
-func TierWayOut(pinned bool) string {
-	if pinned {
+// wrong. A Community Edition instance has no tier to configure, so there it
+// says which GitLab has what was asked for.
+func TierWayOut(served edition.Served) string {
+	if served.Build == edition.BuildCommunity {
+		return "GitLab Enterprise Edition has it with a license for that tier."
+	}
+	if served.Pinned {
 		return "If the instance is licensed for it, ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier."
 	}
 	return "If the instance is licensed for it, the detection was wrong: ask the operator to pin the tier with GITLAB_MCP_TIER or --tier."
+}
+
+// SessionBuildClause says why a session is not served what only an Enterprise
+// Edition build has: the instance is Community Edition, or nothing has said
+// which of the two it is.
+func SessionBuildClause(build edition.Build) string {
+	if build == edition.BuildCommunity {
+		return "this GitLab is Community Edition, which does not have it"
+	}
+	return "this server could not read whether this GitLab is Community or Enterprise Edition"
+}
+
+// BuildWayOut is the way out a refusal over the build ends with. An instance
+// that is Community Edition has none but another GitLab, so it says that no
+// license is needed there, which keeps the reader from asking for one. One
+// that did not say which it is may answer later, and answers a token that may
+// read its version.
+func BuildWayOut(build edition.Build) string {
+	if build == edition.BuildCommunity {
+		return "GitLab Enterprise Edition has it, without a license as well."
+	}
+	return "The server asks the instance again while it runs; if this answer stays, ask the operator for a token that may read the instance's version."
 }
 
 // TierName spells a tier as GitLab names it in prose.
@@ -299,24 +355,18 @@ func TierName(tier edition.Tier) string {
 // sessionTierKey is the context key the session's tier travels under.
 type sessionTierKey struct{}
 
-// sessionTier is the tier a session was built for and whether an operator
-// pinned it.
-type sessionTier struct {
-	tier   edition.Tier
-	pinned bool
+// WithSessionTier returns ctx carrying what the session was built for, the
+// tier, whether an operator pinned it and the build, which the meta dispatcher
+// words a refusal of a pruned param with. The call middleware installs it on
+// every call it passes, since the dispatcher is registered from a catalog
+// shared by servers whose tier was pinned and servers whose tier was detected.
+func WithSessionTier(ctx context.Context, served edition.Served) context.Context {
+	return context.WithValue(ctx, sessionTierKey{}, served)
 }
 
-// WithSessionTier returns ctx carrying the tier the session was built for and
-// whether an operator pinned it, which the meta dispatcher words a refusal of
-// a tier-pruned param with. The call middleware installs it on every call it
-// passes, since the dispatcher is registered from a catalog shared by servers
-// whose tier was pinned and servers whose tier was detected.
-func WithSessionTier(ctx context.Context, tier edition.Tier, pinned bool) context.Context {
-	return context.WithValue(ctx, sessionTierKey{}, sessionTier{tier: tier, pinned: pinned})
-}
-
-// sessionTierFrom is the tier ctx carries, and false when it carries none.
-func sessionTierFrom(ctx context.Context) (tier edition.Tier, pinned, known bool) {
-	carried, known := ctx.Value(sessionTierKey{}).(sessionTier)
-	return carried.tier, carried.pinned, known
+// sessionTierFrom is what ctx says the session was built for, and false when
+// it says nothing.
+func sessionTierFrom(ctx context.Context) (served edition.Served, known bool) {
+	served, known = ctx.Value(sessionTierKey{}).(edition.Served)
+	return served, known
 }

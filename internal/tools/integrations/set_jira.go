@@ -43,15 +43,15 @@ type SetJiraInput struct {
 	ProjectKeys           []string `json:"project_keys,omitempty" jsonschema:"Jira project keys whose issues GitLab shows and links (used when issues_enabled is true). Pass [] to remove the restriction, so the issues of every Jira project are shown. Omit the field to leave them untouched"`
 	UseInheritedSettings  *bool    `json:"use_inherited_settings,omitempty" jsonschema:"Pass true to inherit the settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the project its own settings"`
 	// Fields added in client-go v2.42.0.
-	VulnerabilitiesEnabled      *bool   `json:"vulnerabilities_enabled,omitempty" jsonschema:"Create Jira issues for vulnerabilities"`
-	VulnerabilitiesIssueType    *int64  `json:"vulnerabilities_issuetype,omitempty" jsonschema:"Jira issue type ID used for vulnerability tickets (when vulnerabilities_enabled is true)"`
-	ProjectKey                  *string `json:"project_key,omitempty" jsonschema:"Jira project key where vulnerability tickets are created (when vulnerabilities_enabled is true). Pass an empty string to remove it. Omit the field to leave it untouched"`
-	CustomizeJiraIssueEnabled   *bool   `json:"customize_jira_issue_enabled,omitempty" jsonschema:"Customize the Jira issue created for vulnerabilities"`
-	JiraCheckEnabled            *bool   `json:"jira_check_enabled,omitempty" jsonschema:"Require commits/MRs to reference a Jira issue"`
-	JiraExistsCheckEnabled      *bool   `json:"jira_exists_check_enabled,omitempty" jsonschema:"Require that the referenced Jira issue exists"`
-	JiraAssigneeCheckEnabled    *bool   `json:"jira_assignee_check_enabled,omitempty" jsonschema:"Require the referenced Jira issue to have an assignee"`
-	JiraStatusCheckEnabled      *bool   `json:"jira_status_check_enabled,omitempty" jsonschema:"Require the referenced Jira issue to be in an allowed status"`
-	JiraAllowedStatusesAsString *string `json:"jira_allowed_statuses_as_string,omitempty" jsonschema:"Comma-separated list of allowed Jira statuses (used with jira_status_check_enabled). Pass an empty string to remove them. Omit the field to leave them untouched"`
+	VulnerabilitiesEnabled      *bool   `json:"vulnerabilities_enabled,omitempty" tier:"ultimate" jsonschema:"Create Jira issues for vulnerabilities (Ultimate)"`
+	VulnerabilitiesIssueType    *int64  `json:"vulnerabilities_issuetype,omitempty" tier:"ultimate" jsonschema:"Jira issue type ID used for vulnerability tickets (when vulnerabilities_enabled is true)"`
+	ProjectKey                  *string `json:"project_key,omitempty" tier:"ultimate" jsonschema:"Jira project key where vulnerability tickets are created (when vulnerabilities_enabled is true). Pass an empty string to remove it. Omit the field to leave it untouched"`
+	CustomizeJiraIssueEnabled   *bool   `json:"customize_jira_issue_enabled,omitempty" tier:"ultimate" jsonschema:"Customize the Jira issue created for vulnerabilities (Ultimate)"`
+	JiraCheckEnabled            *bool   `json:"jira_check_enabled,omitempty" build:"ee" jsonschema:"Require commits/MRs to reference a Jira issue. Needs GitLab Enterprise Edition"`
+	JiraExistsCheckEnabled      *bool   `json:"jira_exists_check_enabled,omitempty" build:"ee" jsonschema:"Require that the referenced Jira issue exists"`
+	JiraAssigneeCheckEnabled    *bool   `json:"jira_assignee_check_enabled,omitempty" build:"ee" jsonschema:"Require the referenced Jira issue to have an assignee"`
+	JiraStatusCheckEnabled      *bool   `json:"jira_status_check_enabled,omitempty" build:"ee" jsonschema:"Require the referenced Jira issue to be in an allowed status"`
+	JiraAllowedStatusesAsString *string `json:"jira_allowed_statuses_as_string,omitempty" build:"ee" jsonschema:"Comma-separated list of allowed Jira statuses (used with jira_status_check_enabled). Pass an empty string to remove them. Omit the field to leave them untouched"`
 }
 
 // SetJiraOutput is the output after configuring Jira.

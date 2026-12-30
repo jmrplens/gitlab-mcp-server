@@ -4605,7 +4605,7 @@ func TestMRDiffPrompts_MoreFilesThanOnePage_SayWhatTheyRead(t *testing.T) {
 		}
 	}
 
-	catalog, err := gitlabtools.BuildActionCatalog(nil, gitlabtools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	catalog, err := gitlabtools.BuildActionCatalog(nil, gitlabtools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}

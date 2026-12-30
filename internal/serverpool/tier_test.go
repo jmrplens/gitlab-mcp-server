@@ -174,7 +174,8 @@ func newDotComTierGitLab(t *testing.T) *dotComTierGitLab {
 
 // tierGitLab stands in for a self-managed instance whose answers to the tier
 // probe a test changes between an entry's build and its re-detection: the
-// license read and the plan of the one namespace the token administers. The
+// license read, the plan of the one namespace the token administers and the
+// version, which says the build. The
 // credential probe accepts every token, and the token's own description goes
 // unanswered until a test names its scopes.
 type tierGitLab struct {
@@ -183,6 +184,9 @@ type tierGitLab struct {
 	mu            sync.Mutex
 	license       func(w http.ResponseWriter)
 	namespacePlan string
+	// version answers GET /version, an Enterprise Edition of no plan until a
+	// test says otherwise.
+	version string
 
 	selfScopes   atomic.Pointer[[]string]
 	licenseReads atomic.Int64
@@ -192,8 +196,19 @@ type tierGitLab struct {
 // newTierGitLab starts the stand-in answering license and namespacePlan.
 func newTierGitLab(t *testing.T, license func(w http.ResponseWriter), namespacePlan string) *tierGitLab {
 	t.Helper()
-	g := &tierGitLab{license: license, namespacePlan: namespacePlan}
+	g := &tierGitLab{license: license, namespacePlan: namespacePlan, version: enterpriseVersion}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v4/version", func(w http.ResponseWriter, _ *http.Request) {
+		g.mu.Lock()
+		version := g.version
+		g.mu.Unlock()
+		if version == "" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(version))
+	})
 	mux.HandleFunc("GET /api/v4/user", func(w http.ResponseWriter, _ *http.Request) {
 		g.probes.Add(1)
 		w.Header().Set("Content-Type", "application/json")
@@ -226,6 +241,21 @@ func newTierGitLab(t *testing.T, license func(w http.ResponseWriter), namespaceP
 	t.Cleanup(srv.Close)
 	g.url = srv.URL
 	return g
+}
+
+// The version answers a test gives [tierGitLab]: the two builds, and none,
+// which the endpoint answers with a 404.
+const (
+	enterpriseVersion = `{"version":"19.7.0-ee","enterprise":true}`
+	communityVersion  = `{"version":"19.7.0","enterprise":false}`
+	noVersion         = ""
+)
+
+// says changes what the version endpoint answers from the next request on.
+func (g *tierGitLab) says(version string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.version = version
 }
 
 // set changes what the stand-in answers from the next request on.
@@ -584,6 +614,8 @@ func TestSettleTier_ActsOnTheAnswerByTheAsymmetry(t *testing.T) {
 			entry, key := buildTierEntry(t, pool, g, "glpat-settle")
 			assertProvisionalMark(t, pool, entry, []string{"license"})
 
+			// Each answer was read from an instance that said its build.
+			tc.got.Build = edition.BuildEnterprise
 			pool.settleTier(t.Context(), key, entry, tc.got)
 
 			current := pooledUnder(pool, key)
@@ -605,13 +637,102 @@ func TestSettleTier_ActsOnTheAnswerByTheAsymmetry(t *testing.T) {
 	}
 }
 
+// TestRedetectDueTiers_ABuildNobodyRead_IsAskedAgainUnderAPin verifies the
+// build half of the sweep (ADR-0028): an entry whose instance did not say which
+// build it is is asked again on the same schedule under a pinned tier, which is
+// never provisional, and is served what the answer allows. A Free session
+// gains what an Enterprise Edition build has, a pinned Ultimate is served as
+// Free on Community Edition with a warning naming the pin, a pinned one that
+// holds keeps its entry, and an instance that still does not say is asked
+// later.
+func TestRedetectDueTiers_ABuildNobodyRead_IsAskedAgainUnderAPin(t *testing.T) {
+	cases := []struct {
+		name         string
+		pinned       edition.Tier
+		then         string
+		wantReplaced bool
+		want         edition.Served
+		wantMarked   bool
+		spelledCE    bool
+		wantLogs     buildAnswerLogs
+	}{
+		{name: "a pinned Free on Enterprise Edition", then: enterpriseVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildEnterprise}},
+		{name: "a pinned Free on Community Edition", then: communityVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildCommunity}},
+		{name: "a pinned Ultimate on Community Edition", pinned: edition.Ultimate, then: communityVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildCommunity}, wantLogs: buildAnswerLogs{warning: true}},
+		{name: "a pinned Ultimate on Enterprise Edition", pinned: edition.Ultimate, then: enterpriseVersion, want: edition.Served{Tier: edition.Ultimate, Pinned: true}, wantLogs: buildAnswerLogs{kept: "ee"}},
+		{name: "a tier spelled ce on Enterprise Edition", spelledCE: true, then: enterpriseVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildEnterprise}, wantLogs: buildAnswerLogs{ceLine: true}},
+		{name: "a tier spelled ce on Community Edition", spelledCE: true, then: communityVersion, wantReplaced: true, want: edition.Served{Pinned: true, Build: edition.BuildCommunity}},
+		{name: "an instance that still does not say", then: noVersion, want: edition.Served{Pinned: true}, wantMarked: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			g := newTierGitLab(t, licenseAnswer(http.StatusBadGateway, ""), "default")
+			g.says(noVersion)
+			cfg := testConfig(g.url)
+			cfg.Tier, cfg.TierExplicit, cfg.TierSpelledCE = tc.pinned, true, tc.spelledCE
+			pool := New(cfg, (&shapeFactory{}).build)
+			t.Cleanup(pool.Close)
+			entry, key := buildTierEntry(t, pool, g, "glpat-build")
+			assertProvisionalMark(t, pool, entry, []string{"build"})
+
+			captured := captureLogs(t)
+			g.says(tc.then)
+			makeTierDue(t, pool, entry)
+			pool.redetectDueTiers(t.Context())
+
+			current := pooledUnder(pool, key)
+			if (current != entry) != tc.wantReplaced {
+				t.Fatalf("replaced = %t, want %t", current != entry, tc.wantReplaced)
+			}
+			if got := current.Config().Served(); got != tc.want {
+				t.Errorf("served as %+v, want %+v", got, tc.want)
+			}
+			if got := current.Client().Tier(); got != tc.want.Tier {
+				t.Errorf("the client's tier = %s, want %s", got, tc.want.Tier)
+			}
+			if _, marked := markOf(pool, current); marked != tc.wantMarked {
+				t.Errorf("marked = %t, want %t", marked, tc.wantMarked)
+			}
+			assertBuildAnswerLogs(t, captured, tc.wantLogs)
+		})
+	}
+}
+
+// buildAnswerLogs is what the pool logs once an instance says its build: the
+// warning about a pin it cannot hold, the line that says ce names no build, and
+// the build an entry that is kept is logged with, empty when none is.
+type buildAnswerLogs struct {
+	warning, ceLine bool
+	kept            string
+}
+
+// assertBuildAnswerLogs checks what the pool logged once the instance answered.
+func assertBuildAnswerLogs(t *testing.T, captured *capturedRecords, want buildAnswerLogs) {
+	t.Helper()
+	if _, warned := captured.find("the pinned licensing tier is one this instance cannot have: it is GitLab Community Edition, which takes no license, " +
+		"so it is served as Free; unset GITLAB_MCP_TIER (or --tier in HTTP mode), or set it to free"); warned != want.warning {
+		t.Errorf("warned about the pin = %t, want %t", warned, want.warning)
+	}
+	if _, told := captured.find("the tier was set as \"ce\", the older spelling of free: it names the licensing tier and not the build, " +
+		"and this instance runs GitLab Enterprise Edition, so what that build has without a license is served"); told != want.ceLine {
+		t.Errorf("told that ce names no build = %t, want %t", told, want.ceLine)
+	}
+	if want.kept == "" {
+		return
+	}
+	kept, found := captured.find("server pool: a provisional tier was answered whole and is kept")
+	if build, _ := logAttr(kept, "gitlab_build"); !found || build.String() != want.kept {
+		t.Errorf("the entry kept is logged with gitlab_build %q (logged %t), want %q", build, found, want.kept)
+	}
+}
+
 // TestSettleTier_AnEntryNoLongerPooled_IsLeftAlone checks that an answer that
 // arrives once its entry has been dropped neither clears the entry's mark nor
 // schedules another ask: the entry is gone, and the pool's next entry for the
 // credential carries a mark of its own if its tier needs one.
 func TestSettleTier_AnEntryNoLongerPooled_IsLeftAlone(t *testing.T) {
 	answers := []gitlabclient.TierResolution{
-		{Tier: edition.Free},
+		{Tier: edition.Free, Build: edition.BuildEnterprise},
 		{Tier: edition.Free, Provisional: true, Unresolved: []string{"license"}},
 	}
 	for _, got := range answers {
@@ -951,7 +1072,7 @@ func TestReplaceTier_KeepsTheOldEntryWhenTheNewShapeCannotTakeIt(t *testing.T) {
 			_, causesBefore := evicted.seen()
 			captured := captureLogs(t)
 
-			pool.replaceTier(t.Context(), key, entry, ultimate)
+			pool.replaceTier(t.Context(), key, entry, ultimate, edition.Served{Tier: edition.Ultimate, Build: edition.BuildEnterprise})
 
 			if pooledUnder(pool, key) != before {
 				t.Error("the pool's entry changed though the replacement could not be made")
@@ -1007,7 +1128,8 @@ func TestReplaceTier_TheReplacementKeepsWhatBelongsToTheCredential(t *testing.T)
 	pool.mu.Unlock()
 
 	before := time.Now()
-	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Premium, Answered: true})
+	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Premium, Answered: true, Build: edition.BuildEnterprise},
+		edition.Served{Tier: edition.Premium, Build: edition.BuildEnterprise})
 
 	next := pooledUnder(pool, key)
 	if next == old {
@@ -1047,7 +1169,8 @@ func TestReplaceTier_ARefusalTheOldEntryIsHanded_EndsTheReplacement(t *testing.T
 	evicted := &evictionLog{}
 	pool := tierPool(t, g, &shapeFactory{}, evicted)
 	old, key := buildTierEntry(t, pool, g, refusedLaterToken)
-	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true})
+	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true, Build: edition.BuildEnterprise},
+		edition.Served{Tier: edition.Ultimate, Build: edition.BuildEnterprise})
 	next := pooledUnder(pool, key)
 
 	old.rejected.Store(true)
@@ -1100,7 +1223,8 @@ func TestReplaceTier_ARefusalInsideTheSwap_EndsTheReplacement(t *testing.T) {
 	g.set(revokedTokenAnswer, "")
 	armed.Store(true)
 
-	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true})
+	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true, Build: edition.BuildEnterprise},
+		edition.Served{Tier: edition.Ultimate, Build: edition.BuildEnterprise})
 
 	if !old.rejected.Load() {
 		t.Fatal("the refusal inside the swap did not reach the old entry's hook; the test no longer drives the window")
@@ -1137,7 +1261,8 @@ func TestRevalidateEntry_ABelowMinimumVerdictForTheOldEntry_EndsTheReplacement(t
 	if !old.tokenFacts().KindUnknown {
 		t.Fatal("the build learned the token's kind; the revalidation needs it unknown")
 	}
-	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true})
+	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true, Build: edition.BuildEnterprise},
+		edition.Served{Tier: edition.Ultimate, Build: edition.BuildEnterprise})
 	next := pooledUnder(pool, key)
 	g.selfScopes.Store(&[]string{"read_user"})
 
@@ -1164,7 +1289,8 @@ func TestReplaceTier_TheClientsHook_PointsAtTheReplacement(t *testing.T) {
 	evicted := &evictionLog{}
 	pool := tierPool(t, g, &shapeFactory{}, evicted)
 	old, key := buildTierEntry(t, pool, g, "glpat-hook")
-	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true})
+	pool.replaceTier(t.Context(), key, old, gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true, Build: edition.BuildEnterprise},
+		edition.Served{Tier: edition.Ultimate, Build: edition.BuildEnterprise})
 	next := pooledUnder(pool, key)
 
 	g.set(func(w http.ResponseWriter) {
@@ -1327,8 +1453,8 @@ func TestWithTierRetry_KeepsTheRegisterValueUnlessATestShortensIt(t *testing.T) 
 
 // TestStartTierRedetection_ResolvesOnItsOwnClock covers the sweep's own
 // goroutine: with revalidation switched off it still asks a provisional tier
-// again once its wait is over and resolves it, and under --tier it is not
-// started at all, whatever context it is handed.
+// again once its wait is over and resolves it, and under --tier it runs as
+// well, whatever context it is handed, since the build is read there too.
 func TestStartTierRedetection_ResolvesOnItsOwnClock(t *testing.T) {
 	t.Run("with revalidation switched off", func(t *testing.T) {
 		g := newTierGitLab(t, licenseAnswer(http.StatusBadGateway, ""), "")
@@ -1366,12 +1492,10 @@ func TestStartTierRedetection_ResolvesOnItsOwnClock(t *testing.T) {
 		captured := captureLogs(t)
 		pool := New(testConfig(stubGitLabBase), testFactory())
 		pool.StartTierRedetection(nil) //nolint:staticcheck // SA1012: the nil context is the input the guard under test exists for
-		if _, found := captured.find("server pool: tier re-detection not started, the tier is configured"); !found {
-			t.Error("a pool whose tier is configured did not say it started no re-detection")
+		if _, found := captured.find("server pool: starting tier re-detection"); !found {
+			t.Error("a pool whose tier is configured started no re-detection sweep")
 		}
-		if _, found := captured.find("server pool: starting tier re-detection"); found {
-			t.Error("a pool whose tier is configured started a re-detection sweep")
-		}
+		pool.Close()
 	})
 }
 

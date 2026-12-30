@@ -437,16 +437,47 @@ func TestServerConfigFor_ReadAPICredential_NarrowsTheSurface(t *testing.T) {
 	}
 }
 
+// TestExpectedSurface_TheBuild_DecidesTheFreeActions checks that what the
+// harness expects of a Free session follows the build of the instance, on every
+// surface: an action only an Enterprise Edition build has is expected there and
+// not on Community Edition, and is spelled on both, so that [Withheld] can send
+// it to the instance that does not have it.
+func TestExpectedSurface_TheBuild_DecidesTheFreeActions(t *testing.T) {
+	const id ActionID = "release.evidence_create"
+	inst := stubInstance(t)
+	for _, surface := range AllSurfaces() {
+		for build, want := range map[edition.Build]bool{edition.BuildEnterprise: true, edition.BuildCommunity: false, edition.BuildUnknown: false} {
+			t.Run(string(surface)+"/"+build.String(), func(t *testing.T) {
+				cfg := serverConfigFor(inst, ServerConfig{Surface: surface}.normalized(), credentialFacts{scopes: []string{"api"}, build: build})
+				expectation, err := expectedSurface(inst, surface, cfg, nil)
+				if err != nil {
+					t.Fatalf("expectedSurface() error = %v", err)
+				}
+				if _, served := expectation.actions[id]; served != want {
+					t.Errorf("a Free session on the build %s is expected to serve %s = %t, want %t", build, id, served, want)
+				}
+			})
+		}
+	}
+	projected, err := newProjection(edition.Free, false)
+	if err != nil {
+		t.Fatalf("newProjection() error = %v", err)
+	}
+	if _, known := projected.lookup(id); !known {
+		t.Errorf("the projection of a Free instance cannot spell %s", id)
+	}
+}
+
 // TestServerConfigFor_CredentialTier_DecidesTheCatalog checks that the tier
 // the expectation is built at is the credential's and not the run's: a token
 // that could read no license is served the Free catalog on a licensed
 // instance, and the expectation for it must name the Free groups only.
 func TestServerConfigFor_CredentialTier_DecidesTheCatalog(t *testing.T) {
 	inst := stubInstance(t)
-	inst.facts.Tier = edition.Ultimate
+	inst.facts.Tier, inst.facts.Build = edition.Ultimate, edition.BuildEnterprise
 
 	licensed := serverConfigFor(inst, ServerConfig{Surface: SurfaceMeta}.normalized(), inst.credential())
-	unlicensed := serverConfigFor(inst, ServerConfig{Surface: SurfaceMeta}.normalized(), credentialFacts{tier: edition.Free})
+	unlicensed := serverConfigFor(inst, ServerConfig{Surface: SurfaceMeta}.normalized(), credentialFacts{tier: edition.Free, build: edition.BuildEnterprise})
 
 	if licensed.Tier != edition.Ultimate || unlicensed.Tier != edition.Free {
 		t.Fatalf("tiers = %s and %s, want the credential's: ultimate and free", licensed.Tier, unlicensed.Tier)

@@ -262,8 +262,12 @@ where its value comes from, in three ways:
   exception, so an unlicensed enterprise build resolves Free without the warning and a
   non-administrator on a licensed one resolves the license's tier (`AUT-003`, issue 1491). A
   step of the probe GitLab did not answer is no evidence that the caller holds less: it
-  lowers nothing, and leaves the tier provisional, asked again by the HTTP pool until
-  GitLab answers it, kept and warned about on stdio (`AUT-003`, `AUT-010`, issue 1782). A
+  lowers nothing, and leaves the tier provisional, asked again until GitLab answers it by
+  the HTTP pool and by stdio (`AUT-003`, `AUT-010`, issues 1782 and 1822). The build, whether
+  the instance is Community or Enterprise Edition, is read apart from the tier whatever the
+  operator pinned: Community Edition is Free, and a build nobody read withholds at Free what
+  only Enterprise Edition has, the second place unknown authority resolves narrow, because
+  what it withholds is a param GitLab would ignore in silence (`AUT-003`, ADR-0028). A
   fine-grained token's scope list, the single value `granular`, is unknown scopes, and
   its grant decides per action what it is shown and may call, judged against what GitLab
   declares (`AUT-007`, `AUT-008`, ADR-0024); an action the generated table has no row for
@@ -1122,8 +1126,10 @@ per wait. A tier answered whole is asked when an entry is built and kept while i
 (`POL-007`, which records the issue for the replacement, the only way an entry's tier
 changes after its build, at most twice), so a changed membership reaches a caller when the
 entry is next built. A
-stdio process keeps what it detected at start, a provisional tier included, and warns
-about it; asking again there is left to a follow-up. F-08, that the legacy door and the
+stdio process kept what it detected at start until issue 1822 gave it the same schedule. ADR-0028 then
+split the build of the instance from its tier: both are read for every entry and every
+process, a pinned tier included, a build nobody read is asked again under `AUT-010` on its
+own account, and Community Edition is served as Free whatever `--tier` names. F-08, that the legacy door and the
 OAuth one admitted different minimum authority, is answered by the same decision, which set
 the admission minimum at `read_api` in legacy HTTP and on stdio as well: the legacy door
 asks the predicate the OAuth door asks (`MeetsMinimum`), and refuses a token GitLab

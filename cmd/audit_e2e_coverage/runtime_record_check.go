@@ -241,7 +241,7 @@ func checkRecordCatalog(opts options, verdict *recordVerdict, key string, entry 
 		verdict.failf("%s names the tier %q, which is not one this server knows", key, entry.Tier)
 		return nil
 	}
-	catalog, err := opts.catalogs(tier)
+	catalog, err := opts.catalogs(tier, buildOf(entry.Edition))
 	if err != nil {
 		return err
 	}

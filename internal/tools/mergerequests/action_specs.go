@@ -159,10 +159,10 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_mr_dependencies_list — list blocking dependencies (Premium/Ultimate).
 		mergeRequestPremiumSpec(mergeRequestReadSpec("dependencies_list", toolutil.RouteAction(client, GetDependencies), "gitlab_mr_dependencies_list")),
 		// gitlab_mr_create_ci_config: open the merge request that adds a CI/CD
-		// configuration to a project. Only GitLab's EE codebase mounts the
-		// route, so a CE instance answers 404 and the spec is Premium, as the
-		// token exchange is.
-		mergeRequestPremiumSpec(mergeRequestCreateSpec("create_ci_config", toolutil.RouteAction(client, CreateCIConfig), "gitlab_mr_create_ci_config")),
+		// configuration to a project. Only an Enterprise Edition instance
+		// mounts the route, and it asks no license for it, as for the token
+		// exchange.
+		mergeRequestEnterpriseBuildSpec(mergeRequestCreateSpec("create_ci_config", toolutil.RouteAction(client, CreateCIConfig), "gitlab_mr_create_ci_config")),
 		// gitlab_mr_dependency_get: read one blocking dependency (Premium/Ultimate).
 		mergeRequestPremiumSpec(mergeRequestReadSpec("dependency_get", toolutil.RouteAction(client, GetDependency), "gitlab_mr_dependency_get")),
 		// gitlab_mr_blockees_list: list the merge requests this one blocks (Premium/Ultimate).
@@ -259,6 +259,13 @@ func mergeRequestDeleteSpec(name string, route toolutil.ActionRoute, individualT
 // doc/user/project/merge_requests/dependencies.md.
 func mergeRequestPremiumSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
 	spec.Edition = "premium"
+	return spec
+}
+
+// mergeRequestEnterpriseBuildSpec marks a spec as one GitLab mounts only in its
+// Enterprise Edition and asks no license for.
+func mergeRequestEnterpriseBuildSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
+	spec.EnterpriseBuildOnly = true
 	return spec
 }
 

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tenancy"
 )
@@ -27,12 +28,18 @@ const tierProvisionalRetryMax = tenancy.TierProvisionalRetryMax // register row 
 // when a tick of it, an ask it started or the sweep's own goroutine panics.
 const tierRedetectionSweep = "tier re-detection"
 
-// provisionalTier is what an entry serving a provisional tier carries: a step
-// of the probe GitLab did not answer could raise it, so the sweep asks it
-// again (register row AUT-010).
+// provisionalTier is what an entry carries whose instance has to be asked
+// again (register row AUT-010): a step of the tier probe GitLab did not answer
+// could raise the tier it serves, or nothing said which build the instance
+// runs, which decides what is served at Free and whether a pinned Premium or
+// Ultimate can hold.
 type provisionalTier struct {
+	// tier reports that the tier itself is provisional, as against a tier
+	// that was read or pinned on an instance whose build was not.
+	tier bool
 	// unresolved names the steps of the probe that were not read, in the
-	// order the probe asks them, for the lines that report the entry.
+	// order the probe asks them, and the build when it was not, for the lines
+	// that report the entry.
 	unresolved []string
 	// asked counts the re-detections that have been made of the tier while
 	// it was provisional, the entry's and those of the entries it replaced.
@@ -45,13 +52,13 @@ type provisionalTier struct {
 }
 
 // newProvisionalTier returns the mark an entry built on resolution carries,
-// nil when the resolution is not provisional. The sweep asks it after
+// nil when asking again could change nothing. The sweep asks it after
 // [ServerPool.tierRetry] once the entry is inserted ([provisionalTier.askAfter]).
 func newProvisionalTier(resolution gitlabclient.TierResolution) *provisionalTier {
-	if !resolution.Provisional {
+	if !resolution.AskAgain() {
 		return nil
 	}
-	return &provisionalTier{unresolved: resolution.Unresolved}
+	return &provisionalTier{tier: resolution.Provisional, unresolved: resolution.Unread()}
 }
 
 // askAfter schedules the next ask wait from now.
@@ -98,17 +105,14 @@ func WithTierRetry(d time.Duration) Option {
 // was read whole: an entry serving nothing but a subscriptions/listen makes no
 // request through the pool and is never revalidated with the interval at
 // zero, and those were the two ways a tier read wrong at a build used to be
-// kept for as long as the entry lived. Under --tier no entry is ever
-// provisional, so the sweep is not started.
+// kept for as long as the entry lived. It runs under --tier too: no license
+// is asked about there, and an instance that did not say which build it is is
+// still asked, since a pinned Premium or Ultimate cannot hold on Community
+// Edition and a pinned Free is served less than the instance may have.
 func (p *ServerPool) StartTierRedetection(ctx context.Context) {
 	if ctx == nil {
 		ctx = context.Background() //nolint:contextcheck // defensive: nil-ctx guard for callers that pass uninitialized context
 	}
-	if p.cfg.TierExplicit {
-		slog.InfoContext(ctx, "server pool: tier re-detection not started, the tier is configured")
-		return
-	}
-
 	slog.InfoContext(ctx, "server pool: starting tier re-detection", "interval", p.tierRetry)
 
 	ctx, stop := context.WithCancel(ctx)
@@ -204,9 +208,11 @@ func (p *ServerPool) dueTiers(now time.Time) []dueTier {
 // redetectTier asks the tier of entry, pooled under key, again, and acts on the
 // answer ([ServerPool.settleTier]).
 //
-// The question is [gitlabclient.Client.ResolveTier], which stores nothing on
-// the client: the entry's catalog is registered for the tier its client
-// carries, and only a replacement on another shape may move that. The
+// The question is [gitlabclient.Client.ResolveTier], or under --tier
+// [gitlabclient.Client.ResolvePinnedTier], which asks for the build alone.
+// Neither stores a tier on the client: the entry's catalog is registered for
+// the tier its client carries, and only a replacement on another shape may
+// move that. The
 // license and namespace steps share [entryDetectTimeout] (the pool's
 // detectTimeout), as at a build, and
 // the membership step runs on its own clock measured from the sweep's
@@ -221,36 +227,43 @@ func (p *ServerPool) redetectTier(ctx context.Context, key string, entry *Entry)
 	defer cancel()
 	slog.DebugContext(ctx, "server pool: asking a provisional tier again",
 		entryLogArgs(entry, "tier", entry.serverConfig.Tier.String())...)
-	got := entry.client.ResolveTier(askCtx, ctx)
+	var got gitlabclient.TierResolution
+	if p.cfg.TierExplicit {
+		got = entry.client.ResolvePinnedTier(askCtx, p.cfg.Tier)
+	} else {
+		got = entry.client.ResolveTier(askCtx, ctx)
+	}
 	p.metrics.TierRedetections.Add(1)
 	p.settleTier(ctx, key, entry, got)
 }
 
-// settleTier acts on what a re-detection of entry's provisional tier
-// concluded, on ADR-0018's asymmetry: a tier too low withholds actions without
-// a word, while one too high is corrected by GitLab's own refusal.
+// settleTier acts on what a re-detection of entry's tier and build concluded
+// ([gitlabclient.TierResolution.Over]):
 //
 //   - A tier higher than the entry's, provisional or not, replaces the entry on
 //     the shape of that tier ([ServerPool.replaceTier]).
 //   - A different tier read whole replaces it too, a lower one included: the
-//     plan was read, and it is lower than the steps that answered at the build.
-//   - The same tier read whole clears the mark, and the tier is not asked again.
-//   - Anything else is a provisional answer no higher than the entry's, which
-//     proves nothing lower: a step that fails again is no evidence that the
-//     caller holds less. The entry keeps its tier and is asked again later.
+//     plan was read, and it is lower than the steps that answered at the build,
+//     or the instance is Community Edition, which no pinned tier holds on.
+//   - A build read where the entry was built without one replaces it when it
+//     changes what the entry serves or says, which it does at Free alone.
+//   - The same answers read whole clear the mark, and nothing is asked again.
+//   - Anything else proves nothing new: a step that fails again is no evidence
+//     that the caller holds less. The entry stays and is asked again later.
 //
-// A provisional answer never lowers the tier and there are three tiers, so an
-// entry is replaced at most twice.
+// A provisional answer never lowers the tier, there are three tiers, and a
+// build is read once, so an entry is replaced at most three times.
 func (p *ServerPool) settleTier(ctx context.Context, key string, entry *Entry, got gitlabclient.TierResolution) {
 	// An if chain rather than a tagless switch: gremlins attributes no
 	// coverage to a case's expression and would report its mutants as not
 	// covered.
-	current := entry.serverConfig.Tier
-	if got.Tier > current || (!got.Provisional && got.Tier != current) {
-		p.replaceTier(ctx, key, entry, got)
+	current := entry.serverConfig.Served()
+	next := got.Over(current)
+	if next.Tier != current.Tier || next.Build.Serving(next.Tier, false) != current.Build.Serving(current.Tier, false) {
+		p.replaceTier(ctx, key, entry, got, next)
 		return
 	}
-	if !got.Provisional {
+	if !got.AskAgain() {
 		p.keepResolvedTier(ctx, key, entry)
 		return
 	}
@@ -258,7 +271,11 @@ func (p *ServerPool) settleTier(ctx context.Context, key string, entry *Entry, g
 }
 
 // keepResolvedTier clears entry's provisional mark, if entry is still the one
-// under key: GitLab answered the tier whole and it is the one served.
+// under key: GitLab answered the tier and the build whole and they are the
+// ones served. The entry stays on the server it was built on, whose shape
+// names the build it was made without, since moving it would end the
+// credential's streams and sessions for nothing that is served; a line about
+// it names the build that was read ([entryLogArgs]).
 func (p *ServerPool) keepResolvedTier(ctx context.Context, key string, entry *Entry) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -304,9 +321,9 @@ func (p *ServerPool) askTierLaterLocked(ctx context.Context, entry *Entry) {
 // back no server for the shape a provisional tier resolved to.
 var errNoReplacementServer = errors.New("creating MCP server for pool: factory returned no server")
 
-// replaceTier serves the credential pooled under key on the tier got resolved,
-// replacing old, its provisional entry, with one on the shape of that tier
-// (register rows AUT-010 and POL-007).
+// replaceTier serves the credential pooled under key on served, the tier and
+// the build got resolved, replacing old, its provisional entry, with one on
+// the shape of the two (register rows AUT-010 and POL-007).
 //
 // The tier is part of the shape a server is built for (ADR-0020), and a
 // session is bound to the server that opened it, so the tier cannot change in
@@ -339,9 +356,9 @@ var errNoReplacementServer = errors.New("creating MCP server for pool: factory r
 // replacement would otherwise serve a refused credential. A verdict the
 // revalidation sweep reaches for the old entry, whose snapshot predates the
 // swap, follows the client the same way.
-func (p *ServerPool) replaceTier(ctx context.Context, key string, old *Entry, got gitlabclient.TierResolution) {
+func (p *ServerPool) replaceTier(ctx context.Context, key string, old *Entry, got gitlabclient.TierResolution, served edition.Served) {
 	cfg := *old.serverConfig
-	cfg.Tier = got.Tier
+	cfg.SetServed(served)
 	server, err := p.factory(old.client, &cfg)
 	if err == nil && server == nil {
 		err = errNoReplacementServer
@@ -350,7 +367,7 @@ func (p *ServerPool) replaceTier(ctx context.Context, key string, old *Entry, go
 		slog.WarnContext(ctx, "server pool: could not build the shape a provisional tier resolved to; keeping the entry and asking again",
 			entryLogArgs(old,
 				"tier", old.serverConfig.Tier.String(),
-				"resolved", got.Tier.String(),
+				"resolved", served.Tier.String(),
 				"error", err,
 			)...)
 		p.askTierLater(ctx, key, old)
@@ -383,12 +400,19 @@ func (p *ServerPool) replaceTier(ctx context.Context, key string, old *Entry, go
 		slog.WarnContext(ctx, "server pool: the shape a provisional tier resolved to could not take the entry; keeping it and asking again",
 			entryLogArgs(old,
 				"tier", old.serverConfig.Tier.String(),
-				"resolved", got.Tier.String(),
+				"resolved", served.Tier.String(),
 			)...)
 		p.askTierLaterLocked(ctx, old)
 		return
 	}
-	old.client.SetTier(got.Tier)
+	old.client.SetTier(served.Tier)
+	if p.cfg.TierExplicit && served.Tier != old.serverConfig.Tier {
+		gitlabclient.WarnPinOnCommunityEdition(ctx, old.serverConfig.Tier)
+	}
+	// The build an entry was made without is read once, so this is said once.
+	if p.cfg.TierSpelledCE && old.serverConfig.Build == edition.BuildUnknown && served.Build == edition.BuildEnterprise {
+		gitlabclient.NoteTierSpelledCE(ctx)
+	}
 	p.watchUnauthorized(key, next) //nolint:contextcheck // the hook runs on a later 401, on the refused call's goroutine, under no context of this sweep's
 	p.metrics.TierResolvedEvictions.Add(1)
 	// Named as the replacement: whether the instance is licensed follows the
@@ -396,7 +420,9 @@ func (p *ServerPool) replaceTier(ctx context.Context, key string, old *Entry, go
 	slog.InfoContext(ctx, "server pool: moved an entry to the tier its re-detection resolved",
 		entryLogArgs(next,
 			"tier_from", old.serverConfig.Tier.String(),
-			"tier_to", got.Tier.String(),
+			"tier_to", served.Tier.String(),
+			"gitlab_build_from", old.serverConfig.Build.String(),
+			"gitlab_build_to", served.Build.String(),
 			"tier_source", p.tierSource(next),
 		)...)
 	// The second of the two places an entry leaves p.entries, beside

@@ -393,7 +393,7 @@ Test rules that CI gates:
 
 A new action needs a scenario under `test/e2e/gitlab/`, and this is a gate rather than a suggestion: `make check-e2e-static` fails on a catalog action no scenario names, and `make analyze` and CI's compile job both run it.
 
-1. Pick the package by what the action needs of the instance: `common` for an action any GitLab serves, `ce` for one only an unlicensed instance does, `ee` for Premium or Ultimate
+1. Pick the package by what the action needs of the instance: `common` for an action any GitLab serves, `ce` for one only an unlicensed instance does, `eebuild` for a Free one only an Enterprise Edition build has, `ee` for Premium or Ultimate
 2. Declare the action ID as a typed `harness.ActionID` constant in that package's `actions_test.go`, beside the others. A string literal at the call site is invisible to the gate, which reads typed constants out of the type checker's record
 3. Drive it with `harness.Do` for a success, `harness.Refused` or `harness.ExpectToolError` for a refusal whose message is the subject, and `harness.Try` when both halves are
 4. Build what the scenario stands on with `test/e2e/internal/fixture`, never with the server under test: fixture traffic counts as no coverage, and a broken tool then fails the test that exercises it rather than every test that needs a project

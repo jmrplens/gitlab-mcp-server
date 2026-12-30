@@ -108,14 +108,15 @@ parte la controlas tú:
 | Entrada                  | Valores en un despliegue                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------------------- |
 | Tier                     | 1 con `--tier` fijado; hasta 3 (free, premium, ultimate) cuando se detecta por credencial |
+| Edición de GitLab        | 1, o 2 en un despliegue que publica una instancia Community y otra Enterprise Edition     |
 | Ámbitos del token        | 2, porque solo `admin_mode` cambia el catálogo                                            |
 | Detección de ámbitos     | 2, o 1 con `--ignore-scopes`                                                              |
 | Reducción por `read_api` | 2, o 1 con `--ignore-scopes`; `--read-only` no la reduce a uno                            |
 | GitLab.com o no          | 1, o 2 en un despliegue que publica ambos                                                 |
 | Todo lo demás            | 1 cada uno; son ajustes de proceso                                                        |
 
-Un despliegue con `--tier` fijado y `--ignore-scopes` produce exactamente una
-forma. Uno típico produce entre dos y ocho, y el peor caso no llega a cincuenta.
+Un despliegue con una instancia, `--tier` fijado y `--ignore-scopes` produce
+exactamente una forma. Uno típico produce entre dos y ocho, y el peor caso no llega a cincuenta.
 Cada una cuesta una construcción de catálogo, que paga el primer `tools/list` de
 esa forma: 0,32 segundos en las superficies dinámica y meta y 1,28 en la
 individual en el host de referencia, pagados una vez por proceso en lugar de una

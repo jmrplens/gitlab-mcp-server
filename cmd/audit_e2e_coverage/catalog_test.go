@@ -105,7 +105,7 @@ func TestCatalogFrom_ActionClasses_CopiedFromTheAction(t *testing.T) {
 // with its owner named, an action declaring no individual tool is
 // unservable there, and a tier prunes what it should.
 func TestBuildServedCatalog_RealCatalog_KnownFacts(t *testing.T) {
-	ultimate := builtCatalog(t, edition.Ultimate)
+	ultimate := builtCatalog(t, edition.Ultimate, edition.BuildEnterprise)
 
 	t.Run("the diagnostics group is included", func(t *testing.T) {
 		if _, known := ultimate.actions["server.status"]; !known {
@@ -132,11 +132,11 @@ func TestBuildServedCatalog_RealCatalog_KnownFacts(t *testing.T) {
 	})
 }
 
-// builtCatalog builds the real catalog at a tier, failing the test if it
+// builtCatalog builds the real catalog at a tier and on a build, failing the test if it
 // cannot.
-func builtCatalog(t *testing.T, tier edition.Tier) *servedCatalog {
+func builtCatalog(t *testing.T, tier edition.Tier, build edition.Build) *servedCatalog {
 	t.Helper()
-	catalog, err := buildServedCatalog(tier)
+	catalog, err := buildServedCatalog(tier, build)
 	if err != nil {
 		t.Fatalf("buildServedCatalog(%s) error = %v", tier, err)
 	}
@@ -147,8 +147,8 @@ func builtCatalog(t *testing.T, tier edition.Tier) *servedCatalog {
 // action carries its tier and is pruned at Free, and that the id list is
 // sorted and complete.
 func TestBuildServedCatalog_RealCatalog_TierAndOrder(t *testing.T) {
-	ultimate := builtCatalog(t, edition.Ultimate)
-	free := builtCatalog(t, edition.Free)
+	ultimate := builtCatalog(t, edition.Ultimate, edition.BuildEnterprise)
+	free := builtCatalog(t, edition.Free, edition.BuildCommunity)
 
 	action, known := ultimate.actions["merge_train.get"]
 	if !known || action.tier != edition.Premium {
@@ -227,6 +227,23 @@ func TestCatalogAction_UnservableReason_Rules(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := tc.action.unservableReason(tc.surface, tc.mode, served); got != tc.want {
 				t.Errorf("unservableReason(%s, %s) = %q, want %q", tc.surface, tc.mode, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestBuildServedCatalog_TheBuild_DecidesTheFreeActions verifies that the
+// catalog a run is read against follows the edition its run line names: an
+// action only an Enterprise Edition build has is there without a license, is
+// marked as needing the build, and is not on Community Edition or on a run
+// that names no edition.
+func TestBuildServedCatalog_TheBuild_DecidesTheFreeActions(t *testing.T) {
+	const id = "release.evidence_create"
+	for token, want := range map[string]bool{"enterprise": true, "community": false, "": false} {
+		t.Run("edition "+token, func(t *testing.T) {
+			action, served := builtCatalog(t, edition.Free, buildOf(token)).actions[id]
+			if served != want || action.enterpriseBuild != want {
+				t.Errorf("%s = served %t, marked %t; want %t for both", id, served, action.enterpriseBuild, want)
 			}
 		})
 	}

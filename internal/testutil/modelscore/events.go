@@ -539,6 +539,7 @@ var buildCatalog = gitlabtools.SharedBaseCatalog
 func readCatalog(key catalogKey) (catalogFacts, error) {
 	built, err := buildCatalog(false, gitlabtools.ActionCatalogOptions{
 		Tier:       key.tier,
+		Build:      edition.DescribedBuild(key.tier),
 		IncludeMCP: true,
 	})
 	if err != nil {

@@ -21,8 +21,8 @@ type MemberDirectListInput struct {
 	GroupID      toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Query        string               `json:"query,omitempty"          jsonschema:"Filter members by name or username"`
 	UserIDs      []int64              `json:"user_ids,omitempty"       jsonschema:"Filter the result to the given user IDs"`
-	ShowSeatInfo *bool                `json:"show_seat_info,omitempty" jsonschema:"Include seat information for each member (Premium/Ultimate)"`
-	SkipUsers    []int64              `json:"skip_users,omitempty"     jsonschema:"Leave out the members with these user IDs. Only a GitLab Enterprise Edition instance applies it, and Community Edition ignores it and lists every member"`
+	ShowSeatInfo *bool                `json:"show_seat_info,omitempty" build:"ee" jsonschema:"Include seat usage information (is_using_seat) for each member. Needs GitLab Enterprise Edition"`
+	SkipUsers    []int64              `json:"skip_users,omitempty"     build:"ee" jsonschema:"Leave out the members with these user IDs. Needs GitLab Enterprise Edition"`
 
 	WithSAMLIdentity bool `json:"with_saml_identity,omitempty" tier:"premium" jsonschema:"Limit to the members with a linked SAML identity (Premium/Ultimate). It takes a group with SAML single sign-on and a caller who may see its identities, such as an Owner: GitLab ignores the filter otherwise and lists every member"`
 	toolutil.PaginationInput

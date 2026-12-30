@@ -154,11 +154,12 @@ func (o *orchestrator) stampCompleteRun(ctx context.Context, packages, stamp str
 
 // keepCompleteRunStamps gives each pending stamp of a run the stamp's own
 // name when the run ended with status 0, which for a complete run means its
-// main pass passed, and on ce its final pass, and the gate held every skip to
-// a declaration, and removes it otherwise. A stamp beside a run profile
-// therefore says a complete run wrote the profile from the sources it lists.
-// One it could neither name nor remove is said so and does not fail the run:
-// nothing reads a pending stamp, and the record refuses a profile with none.
+// main pass passed, and its final pass on a runtime that has one, and the gate
+// held every skip to a declaration, and removes it otherwise. A stamp beside a
+// run profile therefore says a complete run wrote the profile from the sources
+// it lists. One it could neither name nor remove is said so and does not fail
+// the run: nothing reads a pending stamp, and the record refuses a profile
+// with none.
 func (o *orchestrator) keepCompleteRunStamps(status int, stamps ...string) {
 	for _, stamp := range stamps {
 		pending := stamp + pendingSuffix

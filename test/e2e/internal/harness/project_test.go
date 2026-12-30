@@ -449,7 +449,7 @@ func assertStandaloneToolCall(t *testing.T, action projectedAction, surface Surf
 // be spelled as tools of their own on meta, where the binary registers them
 // as routes of gitlab_server.
 func TestProjection_StandaloneGroups_AreTheTwoUtilityKindsAndNothingElse(t *testing.T) {
-	catalog, _, err := dynamiccatalog.Build(gitlabtools.UnboundClient(false), &config.ServerConfig{Tier: edition.Free})
+	catalog, _, err := dynamiccatalog.Build(gitlabtools.UnboundClient(false), &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise})
 	if err != nil {
 		t.Fatalf("assembling the served catalog: %v", err)
 	}

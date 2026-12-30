@@ -72,11 +72,12 @@ import (
 func serverShapeKey(cfg *config.ServerConfig, dotcom bool) string {
 	toolSurface := config.EffectiveToolSurface(cfg.ToolSurface)
 	capabilitySurface := config.EffectiveCapabilitySurface(cfg.CapabilitySurface)
-	return fmt.Sprintf("surface=%s|capability=%s|schema=%s|tier=%s|tierPinned=%t|dotcom=%t|%s|stateless=%t|personalTokensRefused=%t|lang=%s",
+	return fmt.Sprintf("surface=%s|capability=%s|schema=%s|tier=%s|build=%s|tierPinned=%t|dotcom=%t|%s|stateless=%t|personalTokensRefused=%t|lang=%s",
 		toolSurface,
 		capabilitySurface,
 		cfg.MetaParamSchema,
 		cfg.Tier.String(),
+		cfg.Build.String(),
 		cfg.TierExplicit,
 		dotcom,
 		gitlabtools.CatalogFilterKey(cfg),

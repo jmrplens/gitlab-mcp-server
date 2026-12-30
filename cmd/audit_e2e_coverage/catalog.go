@@ -25,6 +25,9 @@ type catalogAction struct {
 	domain string
 	// tier is the minimum licensing tier the action needs.
 	tier edition.Tier
+	// enterpriseBuild is whether only an Enterprise Edition build has the
+	// action, with or without a license.
+	enterpriseBuild bool
 	// readOnly is whether the action mutates nothing, which decides whether a
 	// read-only session serves it.
 	readOnly bool
@@ -58,11 +61,23 @@ type servedCatalog struct {
 // catalogBuilder is how the command obtains a catalog, as a value so a test
 // can hand the classification a catalog of a few actions instead of the
 // compiled-in one.
-type catalogBuilder func(tier edition.Tier) (*servedCatalog, error)
+type catalogBuilder func(tier edition.Tier, build edition.Build) (*servedCatalog, error)
+
+// buildOf reads the build of an instance from the edition its run line names.
+func buildOf(editionToken string) edition.Build {
+	switch editionToken {
+	case "community":
+		return edition.BuildCommunity
+	case "enterprise":
+		return edition.BuildEnterprise
+	default:
+		return edition.BuildUnknown
+	}
+}
 
 // buildServedCatalog builds the catalog the server assembles for the dynamic
-// surface at tier, on a self-managed instance: the shared base catalog with
-// the diagnostics group, plus the standalone utilities.
+// surface at tier and on build, on a self-managed instance: the shared base
+// catalog with the diagnostics group, plus the standalone utilities.
 //
 // It is the dynamic assembly rather than the base one because the dynamic
 // surface is the default and the widest: the standalone actions are catalog
@@ -76,10 +91,10 @@ type catalogBuilder func(tier edition.Tier) (*servedCatalog, error)
 // reports a failure only when they contradict each other, which the catalog's
 // own tests catch before any command is built. The error in the signature is
 // the one [catalogBuilder] declares, for the builders a test hands in.
-func buildServedCatalog(tier edition.Tier) (*servedCatalog, error) {
+func buildServedCatalog(tier edition.Tier, build edition.Build) (*servedCatalog, error) {
 	client, cleanup := mcpsurface.NewStubClient()
 	defer cleanup()
-	catalog, _, err := dynamiccatalog.Build(client, &config.ServerConfig{Tier: tier})
+	catalog, _, err := dynamiccatalog.Build(client, &config.ServerConfig{Tier: tier, Build: build})
 	cmdutil.MustDo(err)
 	return catalogFrom(catalog, tier), nil
 }
@@ -99,13 +114,14 @@ func catalogFrom(catalog *actioncatalog.Catalog, tier edition.Tier) *servedCatal
 			group.SurfaceKind == actioncatalog.SurfaceKindInteractiveUtility
 		for _, action := range group.ActionsInOrder() {
 			entry := catalogAction{
-				id:          string(action.ID),
-				domain:      action.Domain,
-				tier:        edition.TierFromEdition(action.Edition),
-				readOnly:    action.ReadOnly,
-				destructive: action.Destructive,
-				metaTool:    action.ToolName,
-				standalone:  standalone,
+				id:              string(action.ID),
+				domain:          action.Domain,
+				tier:            edition.TierFromEdition(action.Edition),
+				enterpriseBuild: action.EnterpriseBuildOnly,
+				readOnly:        action.ReadOnly,
+				destructive:     action.Destructive,
+				metaTool:        action.ToolName,
+				standalone:      standalone,
 			}
 			if name := strings.TrimSpace(action.IndividualTool.Name); name != "" {
 				identity, known := identify.Identify(name, nil)

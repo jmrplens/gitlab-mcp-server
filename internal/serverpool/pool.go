@@ -24,6 +24,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/telemetry"
@@ -104,11 +105,12 @@ type Entry struct {
 	// It is not the pool key, an unkeyed digest of the token and URL that is
 	// never logged.
 	credentialHash string
-	// provisional is set while the entry serves a tier its build could not
-	// finish detecting: a step of the probe GitLab did not answer could raise
-	// it, so the sweep asks it again (register row AUT-010). Nil for a tier
-	// read whole and for one --tier pins. It is set before the entry is
-	// published, and read and written under p.mu afterwards.
+	// provisional is set while the instance has to be asked again (register
+	// row AUT-010): a step of the tier probe GitLab did not answer could raise
+	// the tier the entry serves, or nothing said which build of GitLab the
+	// instance runs. Nil once both were read, and under --tier once the build
+	// was. It is set before the entry is published, and read and written
+	// under p.mu afterwards.
 	provisional *provisionalTier
 }
 
@@ -1485,7 +1487,7 @@ func (p *ServerPool) insertEntry(key string, entry *Entry) *Entry {
 	}
 	// The steps GitLab did not answer, which the operator reads beside the
 	// tier: a tier served provisionally names them, and one read whole has
-	// none to name. They are the line's own pairs, so the three that name the
+	// none to name. They are the line's own pairs, so the four that name the
 	// credential still come last, as on every other line about the entry.
 	if entry.provisional != nil {
 		created = append(created, "tier_unresolved", entry.provisional.unresolved)
@@ -1802,8 +1804,8 @@ const entryDetectTimeout = 10 * time.Second
 // serves it provisionally.
 type entryProbe struct {
 	token gitlabclient.TokenFacts
-	// tier is the zero resolution under --tier, which asks nothing and is
-	// never provisional.
+	// tier carries the operator's tier under --tier, which asks for the
+	// build alone.
 	tier gitlabclient.TierResolution
 }
 
@@ -1865,14 +1867,17 @@ func (p *ServerPool) entryConfig(client *gitlabclient.Client, gitlabURL string, 
 	}
 
 	// Detect the tier only when the operator did not pin it explicitly via
-	// --tier/GITLAB_MCP_TIER. The membership step runs on a clock of its own
-	// measured from the pool's lifetime (register row AUT-003), so the steps
-	// before it cannot spend it, and a tier a step went unanswered for is
-	// served provisionally, which the entry carries.
-	if !p.cfg.TierExplicit {
+	// --tier/GITLAB_MCP_TIER, and the build either way, which no setting names
+	// and which a pinned tier is held to (ADR-0028). The membership step runs
+	// on a clock of its own measured from the pool's lifetime (register row
+	// AUT-003), so the steps before it cannot spend it, and a tier a step went
+	// unanswered for is served provisionally, which the entry carries.
+	if p.cfg.TierExplicit {
+		probe.tier = client.DetectPinnedTier(ctx, p.cfg.Tier, p.cfg.TierSpelledCE)
+	} else {
 		probe.tier = client.DetectTier(ctx, p.lifetime())
-		entryCfg.Tier = probe.tier.Tier
 	}
+	entryCfg.SetServed(edition.Served{Tier: probe.tier.Tier, Build: probe.tier.Build})
 
 	// What a fine-grained token may be shown, on the entry's own client, since
 	// the entry is per credential and every request of it binds that client
@@ -2087,7 +2092,7 @@ func (p *ServerPool) tierSource(entry *Entry) string {
 	if p.cfg.TierExplicit {
 		return "configured"
 	}
-	if entry.provisional != nil {
+	if entry.provisional != nil && entry.provisional.tier {
 		return "detected_provisional"
 	}
 	return "detected"
@@ -2680,17 +2685,28 @@ func (p *ServerPool) EvictServer(srv *mcp.Server) bool {
 // and one assembled without a configuration, as the tests assemble theirs, by
 // an empty instance, rather than by a panic: a log line is not worth one in an
 // eviction path.
+//
+// The build is the one the entry was made with, or, where nobody had read it
+// then, the one its client has learned since: an entry whose build changed
+// nothing it serves is kept as it was made ([ServerPool.keepResolvedTier]).
 func entryLogArgs(entry *Entry, args ...any) []any {
 	if entry == nil {
 		return credentialLogArgs(nil, "", args...)
 	}
-	return credentialLogArgs(entry.serverConfig, entry.credentialHash, args...)
+	cfg := entry.serverConfig
+	if cfg != nil && cfg.Build == edition.BuildUnknown && entry.client != nil {
+		learned := *cfg
+		learned.Build = entry.client.Build()
+		cfg = &learned
+	}
+	return credentialLogArgs(cfg, entry.credentialHash, args...)
 }
 
-// credentialLogArgs returns args followed by the three pairs that name the
+// credentialLogArgs returns args followed by the four pairs that name the
 // credential a pool line is about: the instance it was presented to
-// (gitlab_url), whether that instance is licensed (enterprise), and the
-// credential's handle ([CredentialHash]) under
+// (gitlab_url), whether that instance is licensed (enterprise), which build of
+// GitLab it runs (gitlab_build, since the start line names the server's own
+// build as build), and the credential's handle ([CredentialHash]) under
 // [telemetry.LogFieldCredentialHash], the name the OTLP export strips from
 // every record. Nothing of the token itself, no unkeyed digest of it and not
 // the pool key is among them.
@@ -2701,13 +2717,14 @@ func entryLogArgs(entry *Entry, args ...any) []any {
 // clipped before the pairs are appended, so the pairs always land in a new
 // array and never in spare capacity of a slice the caller still holds.
 func credentialLogArgs(entryCfg *config.ServerConfig, handle string, args ...any) []any {
-	gitlabURL, enterprise := "", false
+	gitlabURL, enterprise, build := "", false, edition.BuildUnknown
 	if entryCfg != nil {
-		gitlabURL, enterprise = entryCfg.GitLabURL, entryCfg.Enterprise()
+		gitlabURL, enterprise, build = entryCfg.GitLabURL, entryCfg.Enterprise(), entryCfg.Build
 	}
 	return append(slices.Clip(args),
 		"gitlab_url", gitlabURL,
 		"enterprise", enterprise,
+		"gitlab_build", build.String(),
 		telemetry.LogFieldCredentialHash, handle,
 	)
 }

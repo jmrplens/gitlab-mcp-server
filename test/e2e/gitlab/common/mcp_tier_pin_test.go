@@ -14,8 +14,10 @@
 // tier, and nothing asserted that saying it works.
 //
 // The catalogs are nested rather than disjoint (Free < Premium < Ultimate), so
-// the assertion is growth: pinning higher may never take an action away, and
-// each licensed pin must add at least one, or the pin bought nothing.
+// on an Enterprise Edition build the assertion is growth: pinning higher may
+// never take an action away, and each licensed pin must add at least one, or
+// the pin bought nothing. Community Edition can hold no license, so there every
+// pin serves Free and the assertion is that none adds anything (ADR-0028).
 
 package common
 
@@ -27,20 +29,20 @@ import (
 )
 
 // TestTierPin_ServesTheCatalogOfThePinnedTier starts one session per pin and
-// holds each to the tier it asked for and to the catalog that tier implies.
+// holds each to the tier it asked for and to the catalog that tier implies, or
+// to Free on Community Edition.
 //
-// Every pin runs on this runtime whatever it is licensed for, which is the
-// point: the catalog is assembled from the tier the server resolved, not from
-// anything GitLab is asked. A licensed action is registered and callable; what
-// GitLab answers when it is called is a different question, and this does not
-// call one.
+// Every pin runs on this runtime whatever it is licensed for: the license is
+// what a pin speaks for, and the build is what it cannot change. A licensed
+// action is registered and callable on an Enterprise build; what GitLab answers
+// when it is called is a different question, and this does not call one.
 func TestTierPin_ServesTheCatalogOfThePinnedTier(t *testing.T) {
 	e := harness.New(t)
 
 	want := map[harness.TierPin]edition.Tier{
 		harness.TierFree:     edition.Free,
-		harness.TierPremium:  edition.Premium,
-		harness.TierUltimate: edition.Ultimate,
+		harness.TierPremium:  e.Runtime().Build.TierOn(edition.Premium),
+		harness.TierUltimate: e.Runtime().Build.TierOn(edition.Ultimate),
 	}
 
 	counts := make(map[harness.TierPin]int, len(harness.AllTierPins()))
@@ -56,6 +58,14 @@ func TestTierPin_ServesTheCatalogOfThePinnedTier(t *testing.T) {
 				e.T.Fatalf("a session pinned to %q reaches no action at all", pin)
 			}
 		})
+	}
+
+	if e.Runtime().Build == edition.BuildCommunity {
+		if counts[harness.TierPremium] != counts[harness.TierFree] || counts[harness.TierUltimate] != counts[harness.TierFree] {
+			t.Errorf("on Community Edition the pins reach %d (free), %d (premium) and %d (ultimate) actions, want the Free catalog under each",
+				counts[harness.TierFree], counts[harness.TierPremium], counts[harness.TierUltimate])
+		}
+		return
 	}
 
 	// Nested, not disjoint: a higher tier is a superset, so the counts may

@@ -371,7 +371,7 @@ func TestInputDescriptions_ParamGitLabMayNotApply_SaysWhen(t *testing.T) {
 		field string
 		want  string
 	}{
-		{members, "SkipUsers", "Community Edition ignores it and lists every member"},
+		{members, "SkipUsers", "Needs GitLab Enterprise Edition"},
 		{settings, "EnabledFoundationalFlows", "the whole field where the group has no GitLab Duo"},
 		{settings, "FoundationalAgentsStatuses", "GitLab drops it where the group has no GitLab Duo"},
 		{settings, "GovernanceDuoDashboard", "takes effect only while ai_governance_enabled is on"},

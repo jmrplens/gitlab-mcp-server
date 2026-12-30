@@ -21,7 +21,7 @@ type ListInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Query        string               `json:"query,omitempty" jsonschema:"Filter members by name or username"`
 	UserIDs      []int                `json:"user_ids,omitempty" jsonschema:"Filter the results to only the listed user IDs"`
-	ShowSeatInfo bool                 `json:"show_seat_info,omitempty" jsonschema:"Include seat usage information (is_using_seat) for each member"`
+	ShowSeatInfo bool                 `json:"show_seat_info,omitempty" build:"ee" jsonschema:"Include seat usage information (is_using_seat) for each member. Needs GitLab Enterprise Edition"`
 	State        string               `json:"state,omitempty" tier:"premium" jsonschema:"Return only the members whose membership is active, or only those awaiting approval to take a seat (Premium). Omitted, GitLab lists both"`
 	toolutil.PaginationInput
 }
@@ -219,7 +219,7 @@ type EditInput struct {
 	UserID       int64                `json:"user_id"                 jsonschema:"User ID of the member to edit,required"`
 	AccessLevel  int                  `json:"access_level"            jsonschema:"New access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A project grants no other level,required"`
 	ExpiresAt    *string              `json:"expires_at,omitempty"    jsonschema:"Membership expiration date (YYYY-MM-DD). Pass an empty string to remove the expiration, so the membership never expires. Omit the field to leave it untouched"`
-	MemberRoleID *int64               `json:"member_role_id,omitempty" jsonschema:"Custom member role ID to assign, which needs Ultimate: a lower tier ignores it. Pass 0 to remove the custom role, which every tier does and Ultimate requires before it changes the access level of a member that holds one. Omit the field to leave it untouched"`
+	MemberRoleID *int64               `json:"member_role_id,omitempty" build:"ee" jsonschema:"Custom member role ID to assign, which needs Ultimate: a lower tier ignores it. Pass 0 to remove the custom role, which every tier does and Ultimate requires before it changes the access level of a member that holds one. Omit the field to leave it untouched"`
 }
 
 // DeleteInput defines parameters for removing a project member.

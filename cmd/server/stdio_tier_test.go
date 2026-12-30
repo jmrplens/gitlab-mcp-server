@@ -4,12 +4,14 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,13 +25,14 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tenancy"
 )
 
-// newReadyTierShell builds a ready individual-surface shell registered for tier,
-// with the client's tier set to match, as a stdio start leaves it.
+// newReadyTierShell builds a ready individual-surface shell registered for tier
+// on an Enterprise Edition build, with the client's tier set to match, as a
+// stdio start leaves it.
 func newReadyTierShell(t *testing.T, tier edition.Tier) (*gitlabclient.Client, *config.ServerConfig, *serverShell) {
 	t.Helper()
 	client := newMockGitLabClient(t)
 	client.SetTier(tier)
-	serverCfg := &config.ServerConfig{ToolSurface: config.ToolSurfaceIndividual, Tier: tier}
+	serverCfg := &config.ServerConfig{ToolSurface: config.ToolSurfaceIndividual, Tier: tier, Build: edition.BuildEnterprise}
 	shell, err := newServerShell(t.Context(), client, serverCfg, withTransport(mcpotel.TransportPipe))
 	if err != nil {
 		t.Fatalf("newServerShell: %v", err)
@@ -110,7 +113,7 @@ func TestReregister_LowersTheToolSurfaceInPlace(t *testing.T) {
 func TestSettleStdioTier_SameTierAnsweredWhole_ClearsAndStops(t *testing.T) {
 	client, serverCfg, shell := newReadyTierShell(t, edition.Free)
 
-	got := gitlabclient.TierResolution{Tier: edition.Free, Answered: true}
+	got := gitlabclient.TierResolution{Tier: edition.Free, Answered: true, Build: edition.BuildEnterprise}
 	done, _ := settleStdioTier(t.Context(), client, shell, serverCfg, got, stdioTierRetry)
 	if !done {
 		t.Error("a tier answered whole did not end the loop")
@@ -126,7 +129,7 @@ func TestSettleStdioTier_SameTierAnsweredWhole_ClearsAndStops(t *testing.T) {
 func TestSettleStdioTier_ProvisionalNoHigher_KeepsAndAsksAgain(t *testing.T) {
 	client, serverCfg, shell := newReadyTierShell(t, edition.Free)
 
-	got := gitlabclient.TierResolution{Tier: edition.Free, Provisional: true, Unresolved: []string{"license"}}
+	got := gitlabclient.TierResolution{Tier: edition.Free, Provisional: true, Unresolved: []string{"license"}, Build: edition.BuildEnterprise}
 	wait := 2 * time.Minute
 	done, next := settleStdioTier(t.Context(), client, shell, serverCfg, got, wait)
 	if done {
@@ -170,7 +173,7 @@ func TestRefreshStdioTier_HigherTierResolved_MovesCatalogAndNotifies(t *testing.
 
 	// The probe resolves Ultimate whole, which is higher than the served Free.
 	t.Cleanup(swapResolveStdioTier(func(*gitlabclient.Client, context.Context, context.Context) gitlabclient.TierResolution {
-		return gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true}
+		return gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true, Build: edition.BuildEnterprise}
 	}))
 	t.Cleanup(swapStdioTierRetry(5 * time.Millisecond))
 
@@ -179,7 +182,7 @@ func TestRefreshStdioTier_HigherTierResolved_MovesCatalogAndNotifies(t *testing.
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		refreshStdioTier(ctx, client, shell, serverCfg, []string{"license"})
+		refreshStdioTier(ctx, client, shell, serverCfg, []string{"license"}, false)
 	}()
 
 	// A tier answered whole ends the loop, after the move has set the client's
@@ -225,7 +228,7 @@ func TestRefreshStdioTier_StaysProvisional_KeepsAskingAndNeverLowers(t *testing.
 		asks.Add(1)
 		// Free is lower than the served Premium and provisional, so it proves
 		// nothing lower: the tier is kept and asked again.
-		return gitlabclient.TierResolution{Tier: edition.Free, Provisional: true, Unresolved: []string{"license"}}
+		return gitlabclient.TierResolution{Tier: edition.Free, Provisional: true, Unresolved: []string{"license"}, Build: edition.BuildEnterprise}
 	}))
 	t.Cleanup(swapStdioTierRetry(5 * time.Millisecond))
 
@@ -234,7 +237,7 @@ func TestRefreshStdioTier_StaysProvisional_KeepsAskingAndNeverLowers(t *testing.
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		refreshStdioTier(ctx, client, shell, serverCfg, []string{"license"})
+		refreshStdioTier(ctx, client, shell, serverCfg, []string{"license"}, false)
 	}()
 
 	waitFor(t, func() bool { return asks.Load() >= 2 })
@@ -262,12 +265,12 @@ func TestRefreshStdioTier_NonPositiveRetry_FallsBackToTheRegisterDefault(t *test
 	t.Cleanup(swapStdioTierRetry(0))
 	t.Cleanup(swapResolveStdioTier(func(*gitlabclient.Client, context.Context, context.Context) gitlabclient.TierResolution {
 		t.Error("a probe ran though the context had ended before the first ask fell due")
-		return gitlabclient.TierResolution{Tier: edition.Free, Answered: true}
+		return gitlabclient.TierResolution{Tier: edition.Free, Answered: true, Build: edition.BuildEnterprise}
 	}))
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	refreshStdioTier(ctx, client, shell, serverCfg, []string{"license"})
+	refreshStdioTier(ctx, client, shell, serverCfg, []string{"license"}, false)
 	if serverCfg.Tier != edition.Free {
 		t.Errorf("the served tier moved to %s; an ended loop must move nothing", serverCfg.Tier)
 	}
@@ -280,7 +283,7 @@ func TestRefreshStdioTier_NonPositiveRetry_FallsBackToTheRegisterDefault(t *test
 func TestSettleStdioTier_LowerTierAnsweredWhole_MovesDownAndStops(t *testing.T) {
 	client, serverCfg, shell := newReadyTierShell(t, edition.Ultimate)
 
-	got := gitlabclient.TierResolution{Tier: edition.Free, Answered: true}
+	got := gitlabclient.TierResolution{Tier: edition.Free, Answered: true, Build: edition.BuildEnterprise}
 	done, _ := settleStdioTier(t.Context(), client, shell, serverCfg, got, stdioTierRetry)
 	if !done {
 		t.Error("a lower tier answered whole did not end the loop")
@@ -300,7 +303,7 @@ func TestSettleStdioTier_LowerTierAnsweredWhole_MovesDownAndStops(t *testing.T) 
 func TestSettleStdioTier_HigherTierStaysProvisional_MovesAndKeepsAsking(t *testing.T) {
 	client, serverCfg, shell := newReadyTierShell(t, edition.Free)
 
-	got := gitlabclient.TierResolution{Tier: edition.Ultimate, Provisional: true, Unresolved: []string{"license"}}
+	got := gitlabclient.TierResolution{Tier: edition.Ultimate, Provisional: true, Unresolved: []string{"license"}, Build: edition.BuildEnterprise}
 	wait := tenancy.TierProvisionalRetry
 	done, next := settleStdioTier(t.Context(), client, shell, serverCfg, got, wait)
 	if done {
@@ -330,7 +333,7 @@ func TestSettleStdioTier_ReRegistrationFails_KeepsTheTierAndAsksAgain(t *testing
 		return nil, errors.New("forced inspection failure")
 	})
 
-	got := gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true}
+	got := gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true, Build: edition.BuildEnterprise}
 	wait := tenancy.TierProvisionalRetry
 	done, next := settleStdioTier(t.Context(), client, shell, serverCfg, got, wait)
 	if done {
@@ -847,5 +850,260 @@ func TestBeginSwap_DoesNotBlockInternalInspection(t *testing.T) {
 	case <-done:
 	case <-time.After(reregisterTestTimeout):
 		t.Fatal("an internal inspection listing was blocked by a held swap; the rebuild would deadlock on its own listings")
+	}
+}
+
+// licenseTool is the individual tool of an action only an Enterprise Edition
+// build has, and no license is needed for.
+const licenseTool = "gitlab_get_license"
+
+// newUnreadBuildShell is [newReadyTierShell] as a start that could not read the
+// build of its instance leaves it, on a tier the operator named or on the
+// detected Free.
+func newUnreadBuildShell(t *testing.T, tier edition.Tier, pinned bool) (*gitlabclient.Client, *config.ServerConfig, *serverShell) {
+	t.Helper()
+	client := newMockGitLabClient(t)
+	client.SetTier(tier)
+	serverCfg := &config.ServerConfig{ToolSurface: config.ToolSurfaceIndividual, Tier: tier, TierExplicit: pinned}
+	shell, err := newServerShell(t.Context(), client, serverCfg, withTransport(mcpotel.TransportPipe))
+	if err != nil {
+		t.Fatalf("newServerShell: %v", err)
+	}
+	if regErr := shell.register(t.Context()); regErr != nil {
+		t.Fatalf("register: %v", regErr)
+	}
+	shell.gate.markReady()
+	return client, serverCfg, shell
+}
+
+// TestSettleStdioTier_ABuildReadLater_ServesWhatTheInstanceHas verifies what the
+// answer of an instance that had not said its build moves (ADR-0028): a Free
+// catalog gains what an Enterprise Edition build has, a pinned Ultimate becomes
+// Free on Community Edition and keeps being served on Enterprise Edition, each
+// of which ends the loop, and an answer that still names no build moves nothing
+// and is asked again. The pin that is lost is the only one the log speaks of,
+// once and by the tier that was pinned.
+func TestSettleStdioTier_ABuildReadLater_ServesWhatTheInstanceHas(t *testing.T) {
+	const pinLost = "the pinned licensing tier is one this instance cannot have"
+	cases := []struct {
+		name     string
+		tier     edition.Tier
+		pinned   bool
+		got      gitlabclient.TierResolution
+		wantTier edition.Tier
+		wantDone bool
+		licensed bool
+		warns    int
+	}{
+		{name: "a pinned Ultimate on Enterprise Edition asked with another step unread", tier: edition.Ultimate, pinned: true, got: gitlabclient.TierResolution{Tier: edition.Ultimate, Provisional: true, Build: edition.BuildEnterprise}, wantTier: edition.Ultimate, licensed: true},
+		{name: "Free on Enterprise Edition", got: gitlabclient.TierResolution{Build: edition.BuildEnterprise}, wantDone: true, licensed: true},
+		{name: "Free on Community Edition", got: gitlabclient.TierResolution{Build: edition.BuildCommunity}, wantDone: true},
+		{name: "a pinned Ultimate on Community Edition", tier: edition.Ultimate, pinned: true, got: gitlabclient.TierResolution{Answered: true, Build: edition.BuildCommunity}, wantDone: true, warns: 1},
+		{name: "a detected Ultimate on Community Edition", tier: edition.Ultimate, got: gitlabclient.TierResolution{Answered: true, Build: edition.BuildCommunity}, wantDone: true},
+		{name: "a pinned Ultimate on Enterprise Edition", tier: edition.Ultimate, pinned: true, got: gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true, Build: edition.BuildEnterprise}, wantTier: edition.Ultimate, wantDone: true, licensed: true},
+		{name: "a pinned Free on a build still unread", pinned: true, got: gitlabclient.TierResolution{Answered: true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, serverCfg, shell := newUnreadBuildShell(t, tc.tier, tc.pinned)
+			if before := registeredToolNames(t, shell)[licenseTool]; before != (tc.tier == edition.Ultimate) {
+				t.Fatalf("%s served before the build was read = %t", licenseTool, before)
+			}
+			logged := captureJSONLog(t)
+			done, _ := settleStdioTier(t.Context(), client, shell, serverCfg, tc.got, stdioTierRetry)
+			if done != tc.wantDone {
+				t.Errorf("done = %t, want %t", done, tc.wantDone)
+			}
+			if serverCfg.Tier != tc.wantTier || client.Tier() != tc.wantTier {
+				t.Errorf("served on %s with the client on %s, want %s", serverCfg.Tier, client.Tier(), tc.wantTier)
+			}
+			if serverCfg.Build != tc.got.Build {
+				t.Errorf("the build kept is %s, want the %s that was read", serverCfg.Build, tc.got.Build)
+			}
+			if after := registeredToolNames(t, shell)[licenseTool]; after != tc.licensed {
+				t.Errorf("%s served after it = %t, want %t", licenseTool, after, tc.licensed)
+			}
+			if got := strings.Count(logged.String(), pinLost); got != tc.warns {
+				t.Errorf("a lost pin was logged %d times, want %d: %s", got, tc.warns, logged)
+			}
+			if named := strings.Contains(logged.String(), `"pinned":"ultimate"`); named != (tc.warns > 0) {
+				t.Errorf("the pinned tier is named = %t, want %t: %s", named, tc.warns > 0, logged)
+			}
+		})
+	}
+}
+
+// TestRefreshStdioTier_APinnedTier_AsksForTheBuildAlone verifies that the loop
+// of a pinned tier asks what [gitlabclient.Client.ResolvePinnedTier] asks, with
+// the tier the operator named, and never for the license.
+func TestRefreshStdioTier_APinnedTier_AsksForTheBuildAlone(t *testing.T) {
+	client, serverCfg, shell := newUnreadBuildShell(t, edition.Ultimate, true)
+	t.Cleanup(swapStdioTierRetry(time.Millisecond))
+	t.Cleanup(swapResolveStdioTier(func(*gitlabclient.Client, context.Context, context.Context) gitlabclient.TierResolution {
+		t.Error("the tier was detected under a pin")
+		return gitlabclient.TierResolution{}
+	}))
+	previous := resolveStdioPinnedTier
+	t.Cleanup(func() { resolveStdioPinnedTier = previous })
+	var asked []edition.Tier
+	resolveStdioPinnedTier = func(_ *gitlabclient.Client, _ context.Context, pinned edition.Tier) gitlabclient.TierResolution {
+		asked = append(asked, pinned)
+		if len(asked) == 1 {
+			return gitlabclient.TierResolution{Tier: pinned, Answered: true}
+		}
+		return gitlabclient.TierResolution{Tier: edition.Free, Answered: true, Build: edition.BuildCommunity}
+	}
+
+	refreshStdioTier(t.Context(), client, shell, serverCfg, nil, false)
+
+	if want := []edition.Tier{edition.Ultimate, edition.Ultimate}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("asked with %v, want %v", asked, want)
+	}
+	if got, want := serverCfg.Served(), (edition.Served{Pinned: true, Build: edition.BuildCommunity}); got != want {
+		t.Errorf("served as %+v, want %+v", got, want)
+	}
+}
+
+// TestRefreshStdioTier_ATierSpelledCE_IsToldItNamesNoBuildOnce verifies that
+// the line a start writes about a tier written "ce" on an Enterprise Edition
+// instance is written once by the loop where the start could not read the
+// build, and neither for the word "free" nor on Community Edition.
+func TestRefreshStdioTier_ATierSpelledCE_IsToldItNamesNoBuildOnce(t *testing.T) {
+	const line = "the tier was set as \\\"ce\\\", the older spelling of free"
+	for _, tc := range []struct {
+		name      string
+		spelledCE bool
+		build     edition.Build
+		want      int
+	}{
+		{name: "ce on Enterprise Edition", spelledCE: true, build: edition.BuildEnterprise, want: 1},
+		{name: "free on Enterprise Edition", build: edition.BuildEnterprise},
+		{name: "ce on Community Edition", spelledCE: true, build: edition.BuildCommunity},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, serverCfg, shell := newUnreadBuildShell(t, edition.Free, true)
+			t.Cleanup(swapStdioTierRetry(time.Millisecond))
+			previous := resolveStdioPinnedTier
+			t.Cleanup(func() { resolveStdioPinnedTier = previous })
+			asked := 0
+			resolveStdioPinnedTier = func(*gitlabclient.Client, context.Context, edition.Tier) gitlabclient.TierResolution {
+				asked++
+				switch asked {
+				case 1:
+					return gitlabclient.TierResolution{Answered: true}
+				case 2:
+					// Read, with something still to ask, so the loop goes on.
+					return gitlabclient.TierResolution{Provisional: true, Build: tc.build}
+				default:
+					return gitlabclient.TierResolution{Answered: true, Build: tc.build}
+				}
+			}
+			logged := captureJSONLog(t)
+
+			refreshStdioTier(t.Context(), client, shell, serverCfg, []string{gitlabclient.UnresolvedBuild}, tc.spelledCE)
+
+			if asked != 3 {
+				t.Fatalf("the instance was asked %d times, want 3", asked)
+			}
+			if got := strings.Count(logged.String(), line); got != tc.want {
+				t.Errorf("the line was written %d times, want %d: %s", got, tc.want, logged)
+			}
+		})
+	}
+}
+
+// TestStdioStartTier_AnUnansweredStart_WarnsLikeAnAnsweredOne verifies that a
+// start GitLab did not answer says what it goes without, in the words of one
+// whose build was not read, and names what is still to be asked. A tier written
+// "ce" is told that it names no build on GitLab.com, whose build is known
+// without its answer and so never asked for again, and nowhere else, since the
+// loop tells it where the build is read later.
+func TestStdioStartTier_AnUnansweredStart_WarnsLikeAnAnsweredOne(t *testing.T) {
+	const (
+		noBuildNamed = "it names the licensing tier and not the build"
+
+		withheld    = "the actions and params only an Enterprise Edition build has are withheld until the instance says"
+		asGiven     = "the pinned tier is served as given until the instance says, and as Free if it is Community Edition"
+		provisional = "the stdio process serves this provisional licensing tier and asks it again"
+	)
+	for _, tc := range []struct {
+		name string
+		cfg  config.Config
+		says []string
+		not  []string
+	}{
+		{name: "no tier named", says: []string{withheld, provisional, `"unresolved":["tier"]`}, not: []string{asGiven}},
+		{name: "pinned to Free", cfg: config.Config{TierExplicit: true}, says: []string{withheld}, not: []string{asGiven, provisional}},
+		{name: "pinned to Ultimate", cfg: config.Config{Tier: edition.Ultimate, TierExplicit: true}, says: []string{asGiven, `"tier":"ultimate"`}, not: []string{withheld, provisional}},
+		{name: "pinned to Free on GitLab.com", cfg: config.Config{GitLabURL: "https://gitlab.com", TierExplicit: true}, not: []string{withheld, asGiven, provisional, noBuildNamed}},
+		{name: "a tier written ce", cfg: config.Config{TierExplicit: true, TierSpelledCE: true}, says: []string{withheld}, not: []string{asGiven, provisional, noBuildNamed}},
+		{name: "a tier written ce on GitLab.com", cfg: config.Config{GitLabURL: "https://gitlab.com", TierExplicit: true, TierSpelledCE: true}, says: []string{noBuildNamed}, not: []string{withheld, asGiven, provisional}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.cfg.GitLabURL, tc.cfg.GitLabToken = cmp.Or(tc.cfg.GitLabURL, "https://gitlab.example.com"), testToken
+			client, err := gitlabclient.NewClient(&tc.cfg)
+			if err != nil {
+				t.Fatalf("NewClient: %v", err)
+			}
+			logged := captureJSONLog(t)
+			stdioStartTier(t.Context(), t.Context(), client, &tc.cfg)
+			for _, want := range tc.says {
+				if !strings.Contains(logged.String(), want) {
+					t.Errorf("logged %s, want it to say %q", logged, want)
+				}
+			}
+			for _, unwanted := range tc.not {
+				if strings.Contains(logged.String(), unwanted) {
+					t.Errorf("logged %s, want it not to say %q", logged, unwanted)
+				}
+			}
+		})
+	}
+}
+
+// TestStdioStartTier_WhatAStartServes verifies the tier and the build a start
+// resolves: with the instance answering, what it says, a pinned tier included;
+// with none answering, the tier the configuration names and a build nobody
+// read, which leaves something to ask again.
+func TestStdioStartTier_WhatAStartServes(t *testing.T) {
+	community := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set(hdrContentType, mimeJSON)
+		_, _ = w.Write([]byte(`{"version":"19.7.0","enterprise":false,"plan":"free"}`))
+	}))
+	t.Cleanup(community.Close)
+	cases := []struct {
+		name   string
+		cfg    config.Config
+		starts bool
+		want   gitlabclient.TierResolution
+	}{
+		{name: "detected on an instance that answers", starts: true, want: gitlabclient.TierResolution{Answered: true, Build: edition.BuildCommunity}},
+		{name: "pinned on an instance that answers", starts: true, cfg: config.Config{Tier: edition.Ultimate, TierExplicit: true}, want: gitlabclient.TierResolution{Answered: true, Build: edition.BuildCommunity}},
+		{name: "detected on an instance that did not answer", want: gitlabclient.TierResolution{Provisional: true}},
+		{name: "pinned on an instance that did not answer", cfg: config.Config{Tier: edition.Ultimate, TierExplicit: true}, want: gitlabclient.TierResolution{Tier: edition.Ultimate, Answered: true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.cfg.GitLabURL, tc.cfg.GitLabToken = community.URL, testToken
+			client, err := gitlabclient.NewClient(&tc.cfg)
+			if err != nil {
+				t.Fatalf("NewClient: %v", err)
+			}
+			if tc.starts {
+				if _, initErr := client.Initialize(t.Context()); initErr != nil {
+					t.Fatalf("Initialize: %v", initErr)
+				}
+			}
+			got := stdioStartTier(t.Context(), t.Context(), client, &tc.cfg)
+			if got.Tier != tc.want.Tier || got.Build != tc.want.Build || got.Answered != tc.want.Answered || got.Provisional != tc.want.Provisional {
+				t.Errorf("stdioStartTier() = %+v, want %+v", got, tc.want)
+			}
+			if client.Tier() != tc.want.Tier {
+				t.Errorf("the client's tier = %s, want %s", client.Tier(), tc.want.Tier)
+			}
+			if got.AskAgain() == tc.starts {
+				t.Errorf("AskAgain() = %t with an instance that answered = %t", got.AskAgain(), tc.starts)
+			}
+		})
 	}
 }

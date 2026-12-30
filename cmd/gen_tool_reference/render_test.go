@@ -142,7 +142,7 @@ func TestRenderIndex_SyntheticReference_ListsTheGroupsByCategory(t *testing.T) {
 		"---\ntitle: \"Tools by domain\"\n",
 		"sidebar:\n  order: 0\n  label: \"Overview\"\n---\n\n",
 		english.generatedNote+"\n\n",
-		"On GitLab.com at Ultimate the catalog holds 4 actions; a self-managed Ultimate instance serves 3, a Premium one 3 and a Free one 2.",
+		"On GitLab.com at Ultimate the catalog holds 4 actions; a self-managed Ultimate instance serves 3, a Premium one 3, an Enterprise Edition one without a license 2 and a Community Edition one 2.",
 		"## Work\n\n- [Widgets](/gitlab-mcp-server/reference/tools/widget/): Widgets described.\n\n## Tools\n\n- [Helpers](/gitlab-mcp-server/reference/tools/helper/): Helpers described.\n",
 	)
 	if strings.Contains(index, "tableOfContents") {

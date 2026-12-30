@@ -215,7 +215,7 @@ func countCatalogActions(client *gitlabclient.Client, tier edition.Tier) int {
 // caller could do anything about; the error the catalog produces already
 // names the group or the check that rejected it.
 func countCatalogGroupsForTier(client *gitlabclient.Client, tier edition.Tier) int {
-	catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, IncludeMCP: true}))
+	catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, Build: edition.DescribedBuild(tier), IncludeMCP: true}))
 	return catalog.CountGroups()
 }
 

@@ -24,10 +24,13 @@ var requiredRank = map[bool]int{true: 0, false: 1}
 
 // param is one parameter of an action's input schema.
 type param struct {
-	name        string
-	typ         string
-	required    bool
-	tier        edition.Tier
+	name     string
+	typ      string
+	required bool
+	tier     edition.Tier
+	// enterprise is a parameter Community Edition drops, which every
+	// Enterprise Edition instance reads without a license.
+	enterprise  bool
 	description string
 }
 
@@ -57,7 +60,7 @@ func stringList(value any) []string {
 // actioncatalog's reading, the one gitlab_find_action and gitlab://tools
 // publish, so the page states the requirement a model is told at run time.
 // tiers is the lowest tier at which each parameter is served.
-func parameters(schema map[string]any, tiers map[string]edition.Tier) (params []param, oneOf [][]string, exclusive bool) {
+func parameters(schema map[string]any, tiers map[string]edition.Tier, enterprise map[string]bool) (params []param, oneOf [][]string, exclusive bool) {
 	required := map[string]bool{}
 	for _, name := range actioncatalog.RequiredParams(schema) {
 		required[name] = true
@@ -70,6 +73,7 @@ func parameters(schema map[string]any, tiers map[string]edition.Tier) (params []
 			typ:         schemaType(property),
 			required:    required[name],
 			tier:        tiers[name],
+			enterprise:  enterprise[name],
 			description: strings.TrimSuffix(description, requiredSuffix),
 		})
 	}

@@ -31,7 +31,7 @@ func tierParamsRoute(ran *int) ActionRoute {
 		*ran++
 		return testOutput{Result: "ran"}, nil
 	})
-	route.TierPruned = TierPrunedFields(reflect.TypeFor[tierParamsInput](), edition.Free)
+	route.TierPruned = TierPrunedFields(reflect.TypeFor[tierParamsInput](), edition.Free, edition.BuildEnterprise)
 	return route
 }
 
@@ -50,7 +50,7 @@ func TestTierPrunedFields_NamesWhatAskForAHigherTier(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.tier.String(), func(t *testing.T) {
-			if got := TierPrunedFields(rt, tc.tier); !reflect.DeepEqual(got, tc.want) {
+			if got := TierPrunedFields(rt, tc.tier, edition.BuildEnterprise); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("TierPrunedFields(%s) = %v, want %v", tc.tier, got, tc.want)
 			}
 		})
@@ -126,7 +126,7 @@ func TestTierPrunedParams_AnotherSpellingOfAMember_IsReadAsTheHandlerDecodesIt(t
 		Push []entry `json:"allowed_to_push,omitempty"`
 	}
 	rt := reflect.TypeFor[input]()
-	route := ActionRoute{InputType: rt, TierPruned: TierPrunedFields(rt, edition.Free)}
+	route := ActionRoute{InputType: rt, TierPruned: TierPrunedFields(rt, edition.Free, edition.BuildEnterprise)}
 	for _, tc := range []struct {
 		name string
 		push any
@@ -165,12 +165,12 @@ func TestTierPrunedFields_NestedMembers_AreNamedByTheirPath(t *testing.T) {
 		{edition.Ultimate, nil},
 	} {
 		t.Run(tc.tier.String(), func(t *testing.T) {
-			if got := TierPrunedFields(rt, tc.tier); !reflect.DeepEqual(got, tc.want) {
+			if got := TierPrunedFields(rt, tc.tier, edition.BuildEnterprise); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("TierPrunedFields(%s) = %v, want %v", tc.tier, got, tc.want)
 			}
 		})
 	}
-	if got := TierPrunedFields(nil, edition.Free); got != nil {
+	if got := TierPrunedFields(nil, edition.Free, edition.BuildEnterprise); got != nil {
 		t.Errorf("TierPrunedFields(nil) = %v, want nil", got)
 	}
 }
@@ -184,7 +184,7 @@ func TestTierPrunedFields_NestedMembers_AreNamedByTheirPath(t *testing.T) {
 func TestTierPrunedParams_NestedMembers_AreReadWhereTheCallGivesThem(t *testing.T) {
 	route := ActionRoute{
 		InputType:  reflect.TypeFor[tierNestedInput](),
-		TierPruned: TierPrunedFields(reflect.TypeFor[tierNestedInput](), edition.Free),
+		TierPruned: TierPrunedFields(reflect.TypeFor[tierNestedInput](), edition.Free, edition.BuildEnterprise),
 	}
 	filters := func(name string, value any) map[string]any {
 		return map[string]any{"name": "x", "filters": map[string]any{"search": "y", name: value}}
@@ -229,7 +229,7 @@ func TestTierPrunedParams_NestedMembers_AreReadWhereTheCallGivesThem(t *testing.
 		}
 	})
 	t.Run("the refusal words the tier of each path", func(t *testing.T) {
-		text := refusalText(TierPrunedParamsRefusal("demo/run", route, []string{"filters.weight", "push[12].role_id"}, edition.Free, true, true))
+		text := refusalText(TierPrunedParamsRefusal("demo/run", route, []string{"filters.weight", "push[12].role_id"}, edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise}, true))
 		if !strings.Contains(text, `param "filters.weight" needs GitLab Premium or Ultimate and param "push[12].role_id" needs GitLab Ultimate`) {
 			t.Errorf("refusal = %q, want each path with its tier", text)
 		}
@@ -244,7 +244,7 @@ func TestTierPrunedParams_NestedMembers_AreReadWhereTheCallGivesThem(t *testing.
 func TestDropEmptyTierPruned_RemovesWhatTheCheckLetsThrough(t *testing.T) {
 	route := ActionRoute{
 		InputType:  reflect.TypeFor[tierNestedInput](),
-		TierPruned: TierPrunedFields(reflect.TypeFor[tierNestedInput](), edition.Free),
+		TierPruned: TierPrunedFields(reflect.TypeFor[tierNestedInput](), edition.Free, edition.BuildEnterprise),
 	}
 	route.TierPruned["filters.not.weight"] = "premium"
 	for _, tc := range []struct {
@@ -332,7 +332,7 @@ func TestTierPrunedParamsRefusal_WordsEachParamAndTheSessionTier(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			result := TierPrunedParamsRefusal("demo/update", route, tc.pruned, tc.tier, tc.pinned, tc.known)
+			result := TierPrunedParamsRefusal("demo/update", route, tc.pruned, edition.Served{Tier: tc.tier, Pinned: tc.pinned, Build: edition.BuildEnterprise}, tc.known)
 			text := result.Content[0].(*mcp.TextContent).Text
 			if !result.IsError || !strings.Contains(text, tc.want) {
 				t.Errorf("TierPrunedParamsRefusal() = %q (error %t), want it to contain %q", text, result.IsError, tc.want)
@@ -340,12 +340,12 @@ func TestTierPrunedParamsRefusal_WordsEachParamAndTheSessionTier(t *testing.T) {
 		})
 	}
 	t.Run("no param names no refusal", func(t *testing.T) {
-		if refusal := TierPrunedParamsRefusal("demo/update", route, nil, edition.Free, true, true); refusal != nil {
+		if refusal := TierPrunedParamsRefusal("demo/update", route, nil, edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise}, true); refusal != nil {
 			t.Errorf("TierPrunedParamsRefusal(nil) = %+v, want nil", refusal)
 		}
 	})
 	t.Run("an Ultimate session names Ultimate", func(t *testing.T) {
-		if got := SessionTierClause(edition.Ultimate, true); got != "this deployment is configured for GitLab Ultimate" {
+		if got := SessionTierClause(edition.Served{Tier: edition.Ultimate, Pinned: true, Build: edition.BuildEnterprise}); got != "this deployment is configured for GitLab Ultimate" {
 			t.Errorf("SessionTierClause(Ultimate) = %q", got)
 		}
 	})
@@ -384,12 +384,120 @@ func TestMetaTool_TierPrunedParam_IsRefusedInEveryModeAndNeverRuns(t *testing.T)
 func TestMakeMetaHandler_TierPrunedParam_NamesTheSessionTierItWasHanded(t *testing.T) {
 	ran := 0
 	handler := MakeMetaHandler("demo", ActionMap{"update": tierParamsRoute(&ran)}, nil)
-	ctx := WithSessionTier(context.Background(), edition.Free, false)
+	ctx := WithSessionTier(context.Background(), edition.Served{Tier: edition.Free, Build: edition.BuildEnterprise})
 	result, _, err := handler(ctx, &mcp.CallToolRequest{}, MetaToolInput{Action: "update", Params: map[string]any{"project_id": "1", "assignee_id": 5}})
 	if err != nil || !result.IsError || ran != 0 {
 		t.Fatalf("handler = %+v, %v (ran %d), want a refusal and no run", result, err, ran)
 	}
 	if text := result.Content[0].(*mcp.TextContent).Text; !strings.Contains(text, "this instance's tier was detected as GitLab Free") {
 		t.Errorf("handler text = %q, want the detected session tier named", text)
+	}
+}
+
+// buildParamsInput is an input with a field of the Enterprise Edition build at
+// its root and one in a list below it, beside one a tier decides and one whose
+// build tag holds a value the tag does not take, which prunes nothing.
+type buildParamsInput struct {
+	ProjectID string             `json:"project_id"`
+	Approvers []int64            `json:"approved_by_ids,omitempty" build:"ee"`
+	Search    string             `json:"search,omitempty" build:"ce"`
+	Weight    int64              `json:"weight,omitempty" tier:"premium"`
+	Push      []buildParamsEntry `json:"push,omitempty"`
+}
+
+// buildParamsEntry is one entry of a list of it.
+type buildParamsEntry struct {
+	UserID int64 `json:"user_id,omitempty"`
+	Level  *int  `json:"level,omitempty" build:"EE"`
+}
+
+// TestTierPrunedFields_TheBuildTag_IsReadAtFreeAlone verifies that a field of
+// the Enterprise Edition build is pruned, at any depth, from an instance of
+// Community Edition and from one whose build nobody read, and from no other: an
+// Enterprise Edition one takes it without a license, and a paid tier runs on
+// that build.
+func TestTierPrunedFields_TheBuildTag_IsReadAtFreeAlone(t *testing.T) {
+	rt := reflect.TypeFor[buildParamsInput]()
+	withheld := map[string]string{"approved_by_ids": "ee", "push[].level": "ee", "weight": "premium"}
+	for _, tc := range []struct {
+		name  string
+		tier  edition.Tier
+		build edition.Build
+		want  map[string]string
+	}{
+		{"Free on Community Edition", edition.Free, edition.BuildCommunity, withheld},
+		{"Free on a build nobody read", edition.Free, edition.BuildUnknown, withheld},
+		{"Free on Enterprise Edition", edition.Free, edition.BuildEnterprise, map[string]string{"weight": "premium"}},
+		{"Premium on a build nobody read", edition.Premium, edition.BuildUnknown, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := TierPrunedFields(rt, tc.tier, tc.build); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("TierPrunedFields() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	if got, want := FieldBuilds(rt), map[string]string{"approved_by_ids": "ee", "search": "ce"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("FieldBuilds() = %v, want %v", got, want)
+	}
+}
+
+// TestDropEmptyTierPruned_AMemberOfTheBuild_IsTakenOutAsAPaidOneIs verifies an
+// empty member below the root that only the Enterprise Edition build has leaves
+// a call for Community Edition, as an empty paid one does, while a value of it
+// and the empty param of the root stay for the check to judge.
+func TestDropEmptyTierPruned_AMemberOfTheBuild_IsTakenOutAsAPaidOneIs(t *testing.T) {
+	rt := reflect.TypeFor[buildParamsInput]()
+	route := ActionRoute{InputType: rt, TierPruned: TierPrunedFields(rt, edition.Free, edition.BuildCommunity)}
+	params := map[string]any{"approved_by_ids": nil, "push": []any{map[string]any{"user_id": 1, "level": nil}, map[string]any{"level": 40}}}
+	want := map[string]any{"approved_by_ids": nil, "push": []any{map[string]any{"user_id": 1}, map[string]any{"level": 40}}}
+	if dropped := DropEmptyTierPruned(route, params); !dropped || !reflect.DeepEqual(params, want) {
+		t.Errorf("DropEmptyTierPruned() = %t and left %v, want true and %v", dropped, params, want)
+	}
+	if got, still := TierPrunedParams(route, params), []string{"approved_by_ids", "push[1].level"}; !slices.Equal(got, still) {
+		t.Errorf("TierPrunedParams() = %v, want %v", got, still)
+	}
+}
+
+// TestTierPrunedParamsRefusal_ABuildParam_NamesTheBuildAndNoLicense pins the
+// words of a refusal over the build: Community Edition is told which GitLab has
+// the param and that no license is needed there, an instance whose build nobody
+// read is told so with the way to have it read, and a call sending a paid param
+// as well is told both, once each.
+func TestTierPrunedParamsRefusal_ABuildParam_NamesTheBuildAndNoLicense(t *testing.T) {
+	route := ActionRoute{TierPruned: map[string]string{"approved_by_ids": NeedsEnterpriseBuild, "weight": "premium"}}
+	community := edition.Served{Build: edition.BuildCommunity}
+	for _, tc := range []struct {
+		name   string
+		pruned []string
+		served edition.Served
+		want   string
+	}{
+		{
+			name: "Community Edition", pruned: []string{"approved_by_ids"}, served: community,
+			want: `demo/list: param "approved_by_ids" needs GitLab Enterprise Edition, and this GitLab is Community Edition, which does not have it, so the action's schema leaves it out and nothing was sent. GitLab Enterprise Edition has it, without a license as well. Send the call without it to run the action on this instance.`,
+		},
+		{
+			name: "a paid param on Community Edition", pruned: []string{"weight"}, served: community,
+			want: `demo/list: param "weight" needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license, so the action's schema leaves it out and nothing was sent. GitLab Enterprise Edition has it with a license for that tier. Send the call without it to run the action on this instance.`,
+		},
+		{
+			name: "both on Community Edition", pruned: []string{"approved_by_ids", "weight"}, served: community,
+			want: `demo/list: param "approved_by_ids" needs GitLab Enterprise Edition and param "weight" needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license, so the action's schema leaves them out and nothing was sent. GitLab Enterprise Edition has it with a license for that tier. Send the call without them to run the action on this instance.`,
+		},
+		{
+			name: "a build nobody read", pruned: []string{"approved_by_ids"},
+			want: `demo/list: param "approved_by_ids" needs GitLab Enterprise Edition, and this server could not read whether this GitLab is Community or Enterprise Edition, so the action's schema leaves it out and nothing was sent. The server asks the instance again while it runs; if this answer stays, ask the operator for a token that may read the instance's version. Send the call without it to run the action on this instance.`,
+		},
+		{
+			name: "both on a build nobody read", pruned: []string{"approved_by_ids", "weight"},
+			want: `this instance's tier was detected as GitLab Free and this server could not read whether this GitLab is Community or Enterprise Edition, so the action's schema leaves them out and nothing was sent. If the instance is licensed for it, the detection was wrong: ask the operator to pin the tier with GITLAB_MCP_TIER or --tier. The server asks the instance again`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := TierPrunedParamsRefusal("demo/list", route, tc.pruned, tc.served, true)
+			if text := result.Content[0].(*mcp.TextContent).Text; !strings.Contains(text, tc.want) {
+				t.Errorf("TierPrunedParamsRefusal() = %q, want it to contain %q", text, tc.want)
+			}
+		})
 	}
 }

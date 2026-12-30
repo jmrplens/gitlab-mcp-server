@@ -38,12 +38,7 @@ const (
 // The group membership routes of the Enterprise Edition and a group hook's
 // delivered events (issue 1943).
 const (
-	actionGroupHookEventList          harness.ActionID = "group.hook_event_list"
-	actionGroupBillableMemberIndirect harness.ActionID = "group.group_billable_member_indirect_list"
-	actionGroupMemberOverrideSet      harness.ActionID = "group.group_member_override_set"
-	actionGroupMemberOverrideRemove   harness.ActionID = "group.group_member_override_remove"
-	actionGroupMemberApprove          harness.ActionID = "group.group_member_approve"
-	actionGroupMemberApproveAll       harness.ActionID = "group.group_member_approve_all"
-	actionGroupPendingMemberList      harness.ActionID = "group.group_pending_member_list"
-	actionGroupMemberStateUpdate      harness.ActionID = "group.group_member_state_update"
+	actionGroupHookEventList        harness.ActionID = "group.hook_event_list"
+	actionGroupMemberOverrideSet    harness.ActionID = "group.group_member_override_set"
+	actionGroupMemberOverrideRemove harness.ActionID = "group.group_member_override_remove"
 )

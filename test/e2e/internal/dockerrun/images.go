@@ -228,7 +228,7 @@ func (o *orchestrator) refuseUnconfirmedImages(runtime string, images []string) 
 	release := actiongrants.Table().DisplayVersion()
 	fmt.Fprintln(o.stderr, "  The run stops here, before the stack starts. Either:")
 	fmt.Fprintln(o.stderr, "  pin each of them by digest (GITLAB_IMAGE, GITLAB_RUNNER_IMAGE=<repository>@sha256:<digest>), which nothing asks the registry about,")
-	fmt.Fprintf(o.stderr, "  or by a tag with a registry docker can reach, GitLab at the release the fine-grained action table records: GITLAB_IMAGE=gitlab/gitlab-%[1]s:%[2]s-%[1]s.0;\n", runtime, release)
+	fmt.Fprintf(o.stderr, "  or by a tag with a registry docker can reach, GitLab at the release the fine-grained action table records: GITLAB_IMAGE=gitlab/gitlab-%[1]s:%[2]s-%[1]s.0;\n", imageEdition(runtime), release)
 	fmt.Fprintln(o.stderr, "  when docker cannot reach the registry at all, a tag is asked about again as soon as its image is local, so pinning both images by digest is the only complete run;")
 	fmt.Fprintln(o.stderr, "  or run with E2E_GATE_SKIPS=false, which is not a complete run: it keeps such an image with a warning, and holds its skips to nothing.")
 }

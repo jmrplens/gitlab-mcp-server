@@ -36,7 +36,7 @@ import (
 func TestBuild_ReadOnlyWithholdsWritesAndSaysWhose(t *testing.T) {
 	t.Parallel()
 
-	catalog, withheld, err := Build(nil, &config.ServerConfig{Tier: edition.Free, ReadOnly: true})
+	catalog, withheld, err := Build(nil, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ReadOnly: true})
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -80,7 +80,7 @@ func TestBuild_RecordsWhatTheTierWithheldAndNeverAnExcludedAction(t *testing.T) 
 		return ids
 	}
 
-	free, withheld, err := Build(nil, &config.ServerConfig{Tier: edition.Free})
+	free, withheld, err := Build(nil, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise})
 	if err != nil {
 		t.Fatalf("Build(Free) error = %v", err)
 	}
@@ -91,13 +91,13 @@ func TestBuild_RecordsWhatTheTierWithheldAndNeverAnExcludedAction(t *testing.T) 
 		t.Error("ByTier names issue.list, which the Free tier serves")
 	}
 	server := mcp.NewServer(&mcp.Implementation{Name: "dynamiccatalog-test", Version: "0"}, nil)
-	dynamictools.RegisterCatalogFindExecuteTools(server, free, dynamictools.WithTierWithheld(withheld.ByTier, edition.Free, true))
+	dynamictools.RegisterCatalogFindExecuteTools(server, free, dynamictools.WithTierWithheld(withheld.ByTier, edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise}))
 	text := executeError(t, server, "merge_train.list_project")
 	if !strings.Contains(text, "it needs GitLab Premium or Ultimate") || strings.Contains(text, "unknown action") {
 		t.Errorf("execute merge_train.list_project at Free = %q, want the tier it needs rather than an unknown action", text)
 	}
 
-	_, excluded, err := Build(nil, &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"gitlab_merge_train"}})
+	_, excluded, err := Build(nil, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"gitlab_merge_train"}})
 	if err != nil {
 		t.Fatalf("Build(Free, excluding gitlab_merge_train) error = %v", err)
 	}
@@ -142,7 +142,7 @@ func TestBuild_TheTierBookkeepingFollowsTheSession(t *testing.T) {
 		return actioncatalog.TierWithheld{}, false
 	}
 
-	_, dotcom, err := Build(gitlabtools.UnboundClient(true), &config.ServerConfig{Tier: edition.Free})
+	_, dotcom, err := Build(gitlabtools.UnboundClient(true), &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise})
 	if err != nil {
 		t.Fatalf("Build(GitLab.com, Free) error = %v", err)
 	}
@@ -152,7 +152,7 @@ func TestBuild_TheTierBookkeepingFollowsTheSession(t *testing.T) {
 	if _, ok := entry(dotcom.ByTier, "orbit.exclude_group"); ok {
 		t.Error("ByTier names orbit.exclude_group on GitLab.com, which serves Orbit's administrator writes at no tier")
 	}
-	_, selfManaged, err := Build(nil, &config.ServerConfig{Tier: edition.Free})
+	_, selfManaged, err := Build(nil, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise})
 	if err != nil {
 		t.Fatalf("Build(self-managed, Free) error = %v", err)
 	}
@@ -163,7 +163,7 @@ func TestBuild_TheTierBookkeepingFollowsTheSession(t *testing.T) {
 		t.Errorf("ByTier[orbit.exclude_group] on a self-managed instance at Free = %+v (recorded %t), want it recorded as needing premium", write, ok)
 	}
 
-	_, readOnly, err := Build(nil, &config.ServerConfig{Tier: edition.Free, ReadOnly: true})
+	_, readOnly, err := Build(nil, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ReadOnly: true})
 	if err != nil {
 		t.Fatalf("Build(Free, read-only) error = %v", err)
 	}
@@ -291,7 +291,7 @@ func TestBuild_ACacheHitStillCarriesTheScopeCause(t *testing.T) {
 func TestBuild_SafeModePreviewsCoverTheStandaloneActions(t *testing.T) {
 	t.Parallel()
 
-	built, _, err := Build(nil, &config.ServerConfig{Tier: edition.Free, SafeMode: true})
+	built, _, err := Build(nil, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, SafeMode: true})
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -495,7 +495,7 @@ func TestBuild_DoesNotShareTheMetaSurfacesCatalogEntry(t *testing.T) {
 	t.Parallel()
 
 	narrowing := func() *config.ServerConfig {
-		return &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"surface-" + t.Name()}}
+		return &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"surface-" + t.Name()}}
 	}
 	dynamic, _, err := Build(nil, narrowing())
 	if err != nil {
@@ -526,7 +526,7 @@ func TestBuild_DoesNotShareTheMetaSurfacesCatalogEntry(t *testing.T) {
 func TestBuild_AddsTheStandaloneActionsAfterFiltering(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.ServerConfig{Tier: edition.Free}
+	cfg := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise}
 	built, withheld, err := Build(nil, cfg)
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -535,7 +535,7 @@ func TestBuild_AddsTheStandaloneActionsAfterFiltering(t *testing.T) {
 		t.Errorf("withheld = %+v, want nothing for an unnarrowed catalog", withheld)
 	}
 
-	plain, buildErr := gitlabtools.BuildActionCatalog(nil, gitlabtools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	plain, buildErr := gitlabtools.BuildActionCatalog(nil, gitlabtools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if buildErr != nil {
 		t.Fatalf("BuildActionCatalog() error = %v", buildErr)
 	}
@@ -674,7 +674,7 @@ func healthyGitLab() http.Handler {
 func TestBuild_SharesOneCatalogAcrossClients(t *testing.T) {
 	clientA := testutil.NewTestClient(t, healthyGitLab())
 	clientB := testutil.NewTestClient(t, healthyGitLab())
-	cfg := &config.ServerConfig{Tier: edition.Free}
+	cfg := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise}
 
 	catalogA, _, err := Build(clientA, cfg)
 	if err != nil {
@@ -794,7 +794,7 @@ func TestBuild_RefusesACatalogAnAssemblyStepLeftUnbindable(t *testing.T) {
 func TestBuild_FailuresAreReportedWithTheirStep(t *testing.T) {
 	forced := errors.New("forced catalog failure")
 	fresh := func(suffix string) *config.ServerConfig {
-		return &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"fail-" + t.Name() + "-" + suffix}}
+		return &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"fail-" + t.Name() + "-" + suffix}}
 	}
 	cases := []struct {
 		name    string

@@ -284,7 +284,7 @@ type MembersListInput struct {
 	GroupID      toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Query        string               `json:"query,omitempty"          jsonschema:"Filter members by name or username"`
 	UserIDs      []int64              `json:"user_ids,omitempty"       jsonschema:"Filter the result to the given user IDs"`
-	ShowSeatInfo *bool                `json:"show_seat_info,omitempty" jsonschema:"Include seat information for each member (Premium/Ultimate)"`
+	ShowSeatInfo *bool                `json:"show_seat_info,omitempty" build:"ee" jsonschema:"Include seat usage information (is_using_seat) for each member. Needs GitLab Enterprise Edition"`
 	State        string               `json:"state,omitempty" tier:"premium" jsonschema:"Limit to the members in this state: awaiting, who still need an approval, or active (Premium/Ultimate)"`
 	toolutil.PaginationInput
 }
@@ -1171,22 +1171,22 @@ type CreateInput struct {
 	AutoDevopsEnabled               *bool                          `json:"auto_devops_enabled,omitempty"                jsonschema:"Enable Auto DevOps for projects in this group"`
 	DefaultBranchProtection         *int64                         `json:"default_branch_protection,omitempty"          jsonschema:"Deprecated: default branch protection level (0=none,1=partial,2=full,3=initial push,4=fully protected). Prefer default_branch_protection_defaults"`
 	DefaultBranchProtectionDefaults *BranchProtectionDefaultsInput `json:"default_branch_protection_defaults,omitempty" jsonschema:"Default branch protection settings object"`
-	DuoAvailability                 string                         `json:"duo_availability,omitempty"                   jsonschema:"GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project"`
+	DuoAvailability                 string                         `json:"duo_availability,omitempty"                   build:"ee" jsonschema:"GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project"`
 	EmailsEnabled                   *bool                          `json:"emails_enabled,omitempty"                     jsonschema:"Enable email notifications"`
 	EmailsDisabled                  *bool                          `json:"emails_disabled,omitempty"                    jsonschema:"Deprecated: disable email notifications. Prefer emails_enabled"`
 	EnabledGitAccessProtocol        string                         `json:"enabled_git_access_protocol,omitempty"        jsonschema:"Allowed Git access protocol (ssh, http, all)"`
-	ExperimentFeaturesEnabled       *bool                          `json:"experiment_features_enabled,omitempty"        jsonschema:"Enable experimental features"`
-	ExtraSharedRunnersMinutesLimit  *int64                         `json:"extra_shared_runners_minutes_limit,omitempty" jsonschema:"Extra shared runner compute-minutes (administrators only)"`
-	MembershipLock                  *bool                          `json:"membership_lock,omitempty"                    jsonschema:"Prevent members from being added to projects in this group"`
+	ExperimentFeaturesEnabled       *bool                          `json:"experiment_features_enabled,omitempty"        build:"ee" jsonschema:"Enable experimental features"`
+	ExtraSharedRunnersMinutesLimit  *int64                         `json:"extra_shared_runners_minutes_limit,omitempty" build:"ee" jsonschema:"Extra shared runner compute-minutes (administrators only). Needs GitLab Enterprise Edition"`
+	MembershipLock                  *bool                          `json:"membership_lock,omitempty"                    build:"ee" jsonschema:"Prevent members from being added to projects in this group. Needs GitLab Enterprise Edition"`
 	MentionsDisabled                *bool                          `json:"mentions_disabled,omitempty"                  jsonschema:"Disable @-mention notifications"`
 	ProjectCreationLevel            string                         `json:"project_creation_level,omitempty"             jsonschema:"Who can create projects (noone, owner, maintainer, developer, administrator)"`
 	RequireTwoFactorAuth            *bool                          `json:"require_two_factor_authentication,omitempty"  jsonschema:"Require two-factor authentication for members"`
 	ShareWithGroupLock              *bool                          `json:"share_with_group_lock,omitempty"              jsonschema:"Prevent sharing projects in this group with other groups"`
-	SharedRunnersMinutesLimit       *int64                         `json:"shared_runners_minutes_limit,omitempty"       jsonschema:"Shared runner compute-minutes limit (administrators only)"`
+	SharedRunnersMinutesLimit       *int64                         `json:"shared_runners_minutes_limit,omitempty"       build:"ee" jsonschema:"Shared runner compute-minutes limit (administrators only). Needs GitLab Enterprise Edition"`
 	SubGroupCreationLevel           string                         `json:"subgroup_creation_level,omitempty"            jsonschema:"Who can create subgroups (owner, maintainer)"`
 	TwoFactorGracePeriod            *int64                         `json:"two_factor_grace_period,omitempty"            jsonschema:"Grace period in hours before two-factor authentication is enforced"`
 	WikiAccessLevel                 string                         `json:"wiki_access_level,omitempty"                  tier:"premium" jsonschema:"Wiki access level (disabled, private, enabled)"`
-	AISettingsAttributes            *AISettingsAttributesInput     `json:"ai_settings_attributes,omitempty"             jsonschema:"AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere"`
+	AISettingsAttributes            *AISettingsAttributesInput     `json:"ai_settings_attributes,omitempty"             build:"ee" jsonschema:"AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere"`
 	DuoRemoteFlowsAvailability      *bool                          `json:"duo_remote_flows_availability,omitempty"      tier:"premium" jsonschema:"Enable GitLab Duo remote flows for this group (Premium/Ultimate)"`
 
 	// Avatar is uploaded with the create, which GitLab takes only as a
@@ -1208,34 +1208,34 @@ type UpdateInput struct {
 	LFSEnabled                   *bool                `json:"lfs_enabled,omitempty"   jsonschema:"Enable Git LFS"`
 	DefaultBranch                *string              `json:"default_branch,omitempty" jsonschema:"Default branch name for new projects. Pass an empty string to remove it, so new projects fall back to the instance default. Omit the field to leave it untouched"`
 	MathRenderingLimitsEnabled   *bool                `json:"math_rendering_limits_enabled,omitempty"   jsonschema:"Enable math rendering limits"`
-	WebBasedCommitSigningEnabled *bool                `json:"web_based_commit_signing_enabled,omitempty" jsonschema:"Enable web-based commit signing for projects in this group"`
-	AllowPersonalSnippets        *bool                `json:"allow_personal_snippets,omitempty"          jsonschema:"Allow members to create personal snippets"`
+	WebBasedCommitSigningEnabled *bool                `json:"web_based_commit_signing_enabled,omitempty" build:"ee" jsonschema:"Sign the commits made in the GitLab UI in every project of this group. GitLab.com only: GitLab drops it elsewhere"`
+	AllowPersonalSnippets        *bool                `json:"allow_personal_snippets,omitempty"          tier:"premium" jsonschema:"Allow members to create personal snippets"`
 	CRMEnabled                   *bool                `json:"crm_enabled,omitempty"         jsonschema:"Enable Customer Relations Management (CRM) for the group"`
 
 	AutoDevopsEnabled               *bool                          `json:"auto_devops_enabled,omitempty"                jsonschema:"Enable Auto DevOps for projects in this group"`
 	DefaultBranchProtection         *int64                         `json:"default_branch_protection,omitempty"          jsonschema:"Deprecated: default branch protection level (0=none,1=partial,2=full,3=initial push,4=fully protected). Prefer default_branch_protection_defaults"`
 	DefaultBranchProtectionDefaults *BranchProtectionDefaultsInput `json:"default_branch_protection_defaults,omitempty" jsonschema:"Default branch protection settings object"`
-	DuoAvailability                 string                         `json:"duo_availability,omitempty"                   jsonschema:"GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project"`
-	DuoFeaturesEnabled              *bool                          `json:"duo_features_enabled,omitempty"               jsonschema:"Enable GitLab Duo features. GitLab Duo needs Premium or Ultimate, or GitLab Credits on a Free namespace, and elsewhere the setting has no effect"`
-	LockDuoFeaturesEnabled          *bool                          `json:"lock_duo_features_enabled,omitempty"          jsonschema:"Prevent subgroups from changing the Duo features setting. GitLab Duo needs Premium or Ultimate, or GitLab Credits on a Free namespace, and elsewhere the setting has no effect"`
+	DuoAvailability                 string                         `json:"duo_availability,omitempty"                   build:"ee" jsonschema:"GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project"`
+	DuoFeaturesEnabled              *bool                          `json:"duo_features_enabled,omitempty"               build:"ee" jsonschema:"Enable GitLab Duo features. GitLab Duo needs Premium or Ultimate, or GitLab Credits on a Free namespace, and elsewhere the setting has no effect"`
+	LockDuoFeaturesEnabled          *bool                          `json:"lock_duo_features_enabled,omitempty"          build:"ee" jsonschema:"Prevent subgroups from changing the Duo features setting. GitLab Duo needs Premium or Ultimate, or GitLab Credits on a Free namespace, and elsewhere the setting has no effect"`
 	EmailsEnabled                   *bool                          `json:"emails_enabled,omitempty"                     jsonschema:"Enable email notifications"`
 	EmailsDisabled                  *bool                          `json:"emails_disabled,omitempty"                    jsonschema:"Deprecated: disable email notifications. Prefer emails_enabled"`
 	EnabledGitAccessProtocol        string                         `json:"enabled_git_access_protocol,omitempty"        jsonschema:"Allowed Git access protocol (ssh, http, all)"`
-	ExperimentFeaturesEnabled       *bool                          `json:"experiment_features_enabled,omitempty"        jsonschema:"Enable experimental features"`
-	ExtraSharedRunnersMinutesLimit  *int64                         `json:"extra_shared_runners_minutes_limit,omitempty" jsonschema:"Extra shared runner compute-minutes (administrators only)"`
+	ExperimentFeaturesEnabled       *bool                          `json:"experiment_features_enabled,omitempty"        build:"ee" jsonschema:"Enable experimental features"`
+	ExtraSharedRunnersMinutesLimit  *int64                         `json:"extra_shared_runners_minutes_limit,omitempty" build:"ee" jsonschema:"Extra shared runner compute-minutes (administrators only). Needs GitLab Enterprise Edition"`
 	FileTemplateProjectID           *int64                         `json:"file_template_project_id,omitempty"           tier:"premium" jsonschema:"Project ID providing file templates for this group (Premium/Ultimate)"`
 	IPRestrictionRanges             *string                        `json:"ip_restriction_ranges,omitempty"              tier:"premium" jsonschema:"Comma-separated list of IP addresses or subnet masks allowed to access the group. Premium and Ultimate only. Pass an empty string to remove the restriction. Omit the field to leave it untouched"`
 	AllowedEmailDomainsList         *string                        `json:"allowed_email_domains_list,omitempty"         tier:"premium" jsonschema:"Comma-separated list of email domains allowed for members (Premium/Ultimate). Pass an empty string to allow every domain again. Omit the field to leave it untouched"`
 	LockMathRenderingLimitsEnabled  *bool                          `json:"lock_math_rendering_limits_enabled,omitempty" jsonschema:"Prevent subgroups from changing the math rendering limits setting"`
 	MaxArtifactsSize                *int64                         `json:"max_artifacts_size,omitempty"                 jsonschema:"Maximum job artifacts size in MB (administrators only)"`
-	MembershipLock                  *bool                          `json:"membership_lock,omitempty"                    jsonschema:"Prevent members from being added to projects in this group"`
+	MembershipLock                  *bool                          `json:"membership_lock,omitempty"                    build:"ee" jsonschema:"Prevent members from being added to projects in this group. Needs GitLab Enterprise Edition"`
 	MentionsDisabled                *bool                          `json:"mentions_disabled,omitempty"                  jsonschema:"Disable @-mention notifications"`
 	PreventForkingOutsideGroup      *bool                          `json:"prevent_forking_outside_group,omitempty"      tier:"premium" jsonschema:"Prevent forking projects outside the group (Premium/Ultimate)"`
 	PreventSharingGroupsOutside     *bool                          `json:"prevent_sharing_groups_outside_hierarchy,omitempty" jsonschema:"Prevent inviting groups outside this group's hierarchy"`
 	ProjectCreationLevel            string                         `json:"project_creation_level,omitempty"             jsonschema:"Who can create projects (noone, owner, maintainer, developer, administrator)"`
 	RequireTwoFactorAuth            *bool                          `json:"require_two_factor_authentication,omitempty"  jsonschema:"Require two-factor authentication for members"`
 	ShareWithGroupLock              *bool                          `json:"share_with_group_lock,omitempty"              jsonschema:"Prevent sharing projects in this group with other groups"`
-	SharedRunnersMinutesLimit       *int64                         `json:"shared_runners_minutes_limit,omitempty"       jsonschema:"Shared runner compute-minutes limit (administrators only)"`
+	SharedRunnersMinutesLimit       *int64                         `json:"shared_runners_minutes_limit,omitempty"       build:"ee" jsonschema:"Shared runner compute-minutes limit (administrators only). Needs GitLab Enterprise Edition"`
 	SharedRunnersSetting            string                         `json:"shared_runners_setting,omitempty"             jsonschema:"Shared runners setting (enabled, disabled_and_overridable, disabled_and_unoverridable)"`
 	SubGroupCreationLevel           string                         `json:"subgroup_creation_level,omitempty"            jsonschema:"Who can create subgroups (owner, maintainer)"`
 	StepUpAuthRequiredOAuthProvider *string                        `json:"step_up_auth_required_oauth_provider,omitempty" jsonschema:"OAuth provider required for step-up authentication. Pass an empty string to turn step-up authentication off. Omit the field to leave it untouched"`
@@ -1255,7 +1255,7 @@ type UpdateInput struct {
 	RequireSHAForMerge     *bool `json:"require_sha_for_merge,omitempty"      jsonschema:"Require a valid commit SHA on every call that merges a merge request of this group"`
 	LockRequireSHAForMerge *bool `json:"lock_require_sha_for_merge,omitempty" jsonschema:"Enforce the require_sha_for_merge setting for every descendant group"`
 
-	AISettingsAttributes                  *AISettingsAttributesInput `json:"ai_settings_attributes,omitempty"                    jsonschema:"AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere"`
+	AISettingsAttributes                  *AISettingsAttributesInput `json:"ai_settings_attributes,omitempty"                    build:"ee" jsonschema:"AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere"`
 	BuiltInProjectTemplatesEnabled        *bool                      `json:"built_in_project_templates_enabled,omitempty"        tier:"premium" jsonschema:"Offer the built-in project templates when users create projects in the group (Premium/Ultimate)"`
 	LockBuiltInProjectTemplatesEnabled    *bool                      `json:"lock_built_in_project_templates_enabled,omitempty"   tier:"premium" jsonschema:"Enforce the built_in_project_templates_enabled setting for every subgroup (Premium/Ultimate)"`
 	ServiceAccessTokensExpirationEnforced *bool                      `json:"service_access_tokens_expiration_enforced,omitempty" tier:"premium" jsonschema:"Enforce an expiration date on the tokens of the group's service accounts (Premium/Ultimate)"`

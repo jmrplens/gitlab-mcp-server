@@ -224,6 +224,38 @@ func TestProvisionGitLab_EEWithLegacyKey_InstallsIt(t *testing.T) {
 	}
 }
 
+// TestProvisionGitLab_EEFree_InstallsNoLicense holds the runtime without a
+// license to having none, on a machine whose settings carry one in every way
+// they can: nothing asks for or installs it, no licensed feature or seed is set
+// up, and the env file says the instance is not licensed.
+func TestProvisionGitLab_EEFree_InstallsNoLicense(t *testing.T) {
+	stub := &stubInstance{}
+	server := httptest.NewServer(stub)
+	defer server.Close()
+	to := newTestOrchestrator(t, seedDocker)
+	to.set("GITLAB_ENTERPRISE", "true")
+	to.set("ENTERPRISE_LICENSE", legacyKey)
+	to.set("GITLAB_ACTIVATION_CODE", activation)
+	writeFile(t, filepath.Join(to.root, defaultLicenseCache), "a license")
+	cfg, _ := to.resolve([]string{"ee-free", "./x/"})
+	cfg.gitlabURL = server.URL
+	if err := to.provisionGitLab(context.Background(), cfg); err != nil {
+		t.Fatalf("provisionGitLab: %v\n%s", err, to.out)
+	}
+	for _, request := range stub.seen() {
+		if strings.Contains(request, "/api/v4/license") {
+			t.Errorf("the run without a license sent %q", request)
+		}
+	}
+	env, _ := os.ReadFile(to.envDockerFile())
+	assertLines(t, string(env), []string{"GITLAB_ENTERPRISE=false\n", "E2E_BATCHED_MIGRATION_ID=42\n"}, []string{"E2E_ZOEKT_NODE_ID"})
+	for _, line := range to.runner.lines() {
+		if strings.Contains(line, "Feature.enable(:iterations)") {
+			t.Errorf("the run without a license enabled a licensed feature: %q", line)
+		}
+	}
+}
+
 // TestProvisionGitLab_EEWithWrappedOrMistypedCode_MatchesTheContainer holds
 // provisioning to the code the container was started with: one read through
 // its quotes is the code GitLab activated with and not a legacy key to

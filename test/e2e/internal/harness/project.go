@@ -171,8 +171,13 @@ var buildServedCatalog = dynamiccatalog.Build
 // A configuration with nothing but the tier applies no filter, so every other
 // action the base catalog holds is here too, the gitlab_server diagnostics
 // group included, since the assembly asks for it exactly as the binary does.
+//
+// It is built for an Enterprise Edition build whatever the instance runs, so
+// that an action only that build has can still be spelled on a Community
+// Edition one, where [Withheld] asserts the answer. What a session serves is
+// [expectedSurface]'s to say, and that is built for the instance's own build.
 func buildProjection(tier edition.Tier, dotcom bool) (*projection, error) {
-	catalog, _, err := buildServedCatalog(gitlabtools.UnboundClient(dotcom), &config.ServerConfig{Tier: tier})
+	catalog, _, err := buildServedCatalog(gitlabtools.UnboundClient(dotcom), &config.ServerConfig{Tier: tier, Build: edition.BuildEnterprise})
 	if err != nil {
 		return nil, fmt.Errorf("build the served catalog at tier %s: %w", tier, err)
 	}

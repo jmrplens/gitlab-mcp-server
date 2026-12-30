@@ -60,7 +60,7 @@
 
 | Metric                    | Count                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| MCP Tools (individual)    | By instance tier: ~1151 Free/CE; ~1522 Premium; ~1682 Ultimate (self-managed) / ~1708 on GitLab.com Ultimate with Orbit |
+| MCP Tools (individual)    | By instance tier: ~1144 Free/CE (~1162 on an unlicensed Enterprise Edition); ~1514 Premium; ~1674 Ultimate (self-managed) / ~1701 on GitLab.com Ultimate with Orbit |
 | Catalog groups            | By instance tier: 29 Free/CE; 39 Premium; 50 Ultimate                                                       |
 | Meta-mode tools           | 34 base (Free/CE) / 44 Premium / 55 Ultimate, self-managed and GitLab.com alike, since `gitlab_orbit` is served on both with different actions (issue 2083); `gitlab_server` is served on every one of them and is counted here |
 | Dynamic-mode tools        | 2 dynamic tools (`gitlab_find_action`, `gitlab_execute_action`) — see Dynamic toolset mode below |
@@ -194,7 +194,7 @@ gitlab-mcp-server/
 ├── docs/                             # Contributor documentation only (ADR-0025): a README and development/
 ├── site/                             # The documentation site, the only home of user documentation (English + es/ twin)
 ├── examples/telemetry/               # The worked collector example the telemetry page imports; test/e2e/collector holds it to the server
-├── test/e2e/                         # End-to-end tests: http/, stdio/, collector/, orbit/, docs/, internal/harness/, gitlab/{common,ce,ee}
+├── test/e2e/                         # End-to-end tests: http/, stdio/, collector/, orbit/, docs/, internal/harness/, gitlab/{common,ce,eebuild,ee}
 ├── plan/                             # Untracked working area; make check-plan-untracked fails on a force-added file
 ├── vex/                              # The OpenVEX document every GitHub release attaches, held by make check-vex
 ├── mcpb/                             # Claude Desktop extension manifest, icon and the Linux launcher
@@ -240,7 +240,7 @@ says which files carry them and where.
 9. Next steps need no extra work on any surface: `toolutil.FinishToolResult`, applied by the meta, dynamic, individual and standalone dispatchers alike, copies the hints the Markdown carries (the ones `WriteHints` wrote) onto the typed output's `next_steps` when the output type embeds `toolutil.HintableOutput`. A type that does not embed it carries its hints in the Markdown alone, since the individual surface validates structured output against the schema the type declares
 10. Run `make gen-tool-reference` to regenerate the site's per-domain tool reference (`site/src/content/docs/reference/tools/` and its `es/` twin), which is generated from the catalog and never edited by hand; a new catalog group also needs its overview and sample questions, in English and Spanish, in `cmd/gen_tool_reference/domains.json`, or generation stops. Then run `make gen-site-stats` (the action count in `site/src/data/stats.json`) and `make gen-action-grants` (the fine-grained table holds one row per action), or `make update-all`, which runs all three
 11. After completing a test-focused tool implementation phase, run `go run ./cmd/gen_testing_docs/` or `make gen-testing-docs` to refresh `docs/development/testing/testing.md`, then verify with `go run ./cmd/gen_testing_docs/ --check`
-12. Write an end-to-end scenario for the action under `test/e2e/gitlab/`, and declare its ID as a typed `harness.ActionID` constant in that package's `actions_test.go` — `common` for an action any instance serves, `ce` for one only an unlicensed instance does, `ee` for Premium or Ultimate. **This is a gate, not a suggestion**: `make check-e2e-static` (`cmd/audit_e2e_coverage -static`, run by `make analyze` and by CI's compile job) fails on a catalog action no scenario names. An action nothing on a Docker instance can run is declared in `cmd/audit_e2e_coverage/exemptions.go` with a category and a reason, and a declaration that stops describing the tree is itself a finding. A string literal at the call site is invisible to the gate, which reads typed constants out of the type checker's record
+12. Write an end-to-end scenario for the action under `test/e2e/gitlab/`, and declare its ID as a typed `harness.ActionID` constant in that package's `actions_test.go`: `common` for an action any instance serves, `ce` for one only an unlicensed instance does, `eebuild` for a Free one only an Enterprise Edition build has, `ee` for Premium or Ultimate. **This is a gate, not a suggestion**: `make check-e2e-static` (`cmd/audit_e2e_coverage -static`, run by `make analyze` and by CI's compile job) fails on a catalog action no scenario names. An action nothing on a Docker instance can run is declared in `cmd/audit_e2e_coverage/exemptions.go` with a category and a reason, and a declaration that stops describing the tree is itself a finding. A string literal at the call site is invisible to the gate, which reads typed constants out of the type checker's record
 
 See the [output format reference](https://docs.jmrp.io/gitlab-mcp-server/reference/output-format/) for the complete response format specification.
 
@@ -388,7 +388,8 @@ make golangci-lint                       # Consolidated Go formatting and lintin
 # every target below does that for you through e2e-server-binary.
 make test-e2e                                          # self-hosted GitLab from .env (alias of test-e2e-gitlab)
 make test-e2e-ce                                       # ephemeral GitLab CE + runner + fixtures (Docker; GitLab peaks ~7.5 GiB, capped at 12 GiB)
-make test-e2e-ee                                       # ephemeral GitLab EE, licensed; runs the common and ee packages
+make test-e2e-ee                                       # ephemeral GitLab EE, licensed; runs the common, eebuild and ee packages
+make test-e2e-ee-free                                  # ephemeral GitLab EE without a license; runs the common, ce and eebuild packages
 make test-e2e-harness                                  # the harness library's own tests: no GitLab
 make test-e2e-http                                     # HTTP transport module: no GitLab, no credentials
 make test-e2e-cloudflare-tunnel                        # its Cloudflare Tunnel cases through a real quick tunnel (Docker, Internet; a public address while it runs; never on CI)
@@ -397,7 +398,7 @@ make test-e2e-collector                                # telemetry into a real O
 make test-e2e-docs                                     # the docs' shell blocks marked run or run=background, against ephemeral GitLab CE (Docker; never on CI)
 
 # Compile-only check. The runtime is decided by the package, not a build tag,
-# so all three are compiled together under the one `e2e` tag.
+# so all four are compiled together under the one `e2e` tag.
 go test -tags e2e -c -o NUL ./test/e2e/gitlab/...          # Windows
 go test -tags e2e -c -o /dev/null ./test/e2e/gitlab/...    # Linux
 
@@ -489,7 +490,7 @@ Settings this project defines are read as `GITLAB_MCP_<NAME>` and under no other
 | `GITLAB_MCP_CAPABILITY_SURFACE` | Resources and prompts: `full` or `minimal` |
 | `GITLAB_MCP_META_PARAM_SCHEMA` | Meta-tool input schema: `opaque` (default), `compact` or `full` |
 | `GITLAB_MCP_READ_ONLY`, `GITLAB_MCP_SAFE_MODE` | Remove mutating actions, or answer them with a preview |
-| `GITLAB_MCP_TIER` | Pin the licensing tier (`free`/`ce`, `premium`, `ultimate`); detected when unset |
+| `GITLAB_MCP_TIER` | Pin the licensing tier (`free`, `ce` its older spelling, `premium`, `ultimate`); detected when unset. Community Edition is served as Free whatever is pinned |
 | `GITLAB_MCP_IGNORE_SCOPES` | Skip the scope filter and the `read_api` narrowing |
 | `GITLAB_MCP_EMBEDDED_RESOURCES` | Embed `gitlab://` URIs in get results (`true`) |
 | `GITLAB_MCP_EXCLUDE_TOOLS` | Tools, groups or action IDs removed on every surface |
@@ -616,7 +617,7 @@ ADRs document key decisions in `docs/development/adr`:
 
 | ADR      | Decision                                                       | Status                                       |
 | -------- | -------------------------------------------------------------- | -------------------------------------------- |
-| ADR-0004 | Modular sub-packages under `internal/tools/{domain}/`          | Accepted (206 `internal/tools` sub-packages; tools by tier: ~1151 Free/CE, ~1522 Premium, ~1682 Ultimate self-managed, ~1708 GitLab.com Ultimate) |
+| ADR-0004 | Modular sub-packages under `internal/tools/{domain}/`          | Accepted (206 `internal/tools` sub-packages; tools by tier: ~1144 Free/CE, ~1514 Premium, ~1674 Ultimate self-managed, ~1701 GitLab.com Ultimate) |
 | ADR-0005 | Meta-tool consolidation into a compact domain catalog          | Accepted (refines ADR-0004; its runtime mechanics are superseded by the catalog-first architecture of ADR-0014) |
 | ADR-0006 | Raw GraphQL.Do() for domains without client-go service wrappers | Accepted (8 GraphQL-only domains)             |
 | ADR-0007 | Rich error semantics for LLM-actionable diagnostics            | Accepted (WrapErrWithMessage, WrapErrWithHint) |
@@ -640,6 +641,7 @@ ADRs document key decisions in `docs/development/adr`:
 | ADR-0025 | The site is the only home of user documentation (supersedes ADR-0013) | Accepted (user pages live in `site/src/content/docs` in English and Spanish, changed together; `docs/` keeps `docs/development` for contributors; the tool reference, fine-grained permissions reference, charts and figures are generated and gated) |
 | ADR-0026 | A read_api token is served what GitLab accepts from it, derived per action (refines ADR-0018) | Accepted (each action's classic scope is derived from the requests it sends, declared where GitLab departs from its method rule, and held by gates 4 and 5; a `read_api` token is served what that scope reaches, not the read-only surface, and the tool reference prints the classic and fine-grained token lines) |
 | ADR-0027 | Text a person reads directly is localized from a compiled catalog; what the model reads and the listed catalog stay English | Accepted (`internal/i18n`, English source and Spanish; `GITLAB_MCP_LANGUAGE` per process, `en` by default; SEP-2792 is the future per-request source) |
+| ADR-0028 | The build of the instance (Community or Enterprise Edition) is read from GitLab and kept apart from the licensing tier | Accepted (`edition.Build`; `ActionSpec.EnterpriseBuildOnly` and the `build:"ee"` field tag; no setting names it, `ce` is a spelling of `free`, a paid pin on Community Edition is served as Free, an unread build withholds at Free what only Enterprise Edition has and is asked again) |
 
 ### Modular tools sub-packages (ADR-0004)
 
@@ -677,13 +679,13 @@ Find combines canonical `domain.action` IDs, domain/action names, aliases, natur
 
 ### Enterprise tool gating
 
-The licensing tier (`GITLAB_MCP_TIER`, `--tier`, or detected per credential) decides which actions exist on every surface, and `pruneSchemaFieldsByTier` in `internal/tools/action_catalog.go` prunes each action's input schema strictly and its output schema leniently, by the `tier:"premium"` / `tier:"ultimate"` struct tags on its fields. An action's minimum tier is its `ActionSpec.Edition`, set by the domain package or for a whole package by `editionTaggedSpecs` in `internal/tools/action_specs.go`, and an empty one is Free. On meta, 21 dedicated groups are Premium or Ultimate (one of them, `gitlab_orbit`, holds GitLab.com's Orbit actions on GitLab.com and the three `SelfManagedOnly` administrator writes on a self-managed instance) and paid actions join seven base groups; on dynamic, find never lists and execute never runs an action above the resolved tier, and execute answers one as withheld with the tier it needs. The groups and actions each tier adds, surface by surface, are in [Tier Gating](docs/development/tier-gating.md).
+The licensing tier (`GITLAB_MCP_TIER`, `--tier`, or detected per credential) decides which actions exist on every surface, and `pruneSchemaFieldsByTier` in `internal/tools/action_catalog.go` prunes each action's input schema strictly and its output schema leniently, by the `tier:"premium"` / `tier:"ultimate"` struct tags on its fields. **The tier says nothing about which GitLab is installed**: the build, Community or Enterprise Edition, is read from GitLab and never set (ADR-0028), Community Edition is always served as Free, and what every Enterprise Edition build has without a license, and no Community Edition one, is marked `EnterpriseBuildOnly` on the `ActionSpec` or `build:"ee"` on the field, never with a tier. An action's minimum tier is its `ActionSpec.Edition`, set by the domain package or for a whole package by `editionTaggedSpecs` in `internal/tools/action_specs.go`, and an empty one is Free. On meta, 21 dedicated groups are Premium or Ultimate (one of them, `gitlab_orbit`, holds GitLab.com's Orbit actions on GitLab.com and the three `SelfManagedOnly` administrator writes on a self-managed instance) and paid actions join seven base groups; on dynamic, find never lists and execute never runs an action above the resolved tier, and execute answers one as withheld with the tier it needs. The groups and actions each tier adds, surface by surface, are in [Tier Gating](docs/development/tier-gating.md).
 
 ### OAuth admission, per-action write gating, and HTTP routing
 
 Eight invariants of HTTP mode that are easy to break by touching the wrong layer, each explained in full in [HTTP Mode Invariants](docs/development/http-invariants.md):
 
-- **One `mcp.Server` per configuration shape, not per credential** (ADR-0020). `serverShapeKey` names what a server is built for, the credential lives on its `serverpool.Entry` and is bound to each request, and the binding middleware is added after the telemetry, rate-limit, listen-ceiling and subscription middlewares so that it runs before them. A request it binds no credential to runs under no state and draws on no budget: a shape server keeps no default bucket or listen counter, and `refuseUnattributed`, which runs right after the binding, refuses the `tools/list` and `subscriptions/listen` no handler refuses (`IDN-007`). Notifications are filtered by owner on the way out, by a middleware that reads the params, never the request, and never writes to them.
+- **One `mcp.Server` per configuration shape, not per credential** (ADR-0020). `serverShapeKey` names what a server is built for, the tier and the build of the instance among it, the credential lives on its `serverpool.Entry` and is bound to each request, and the binding middleware is added after the telemetry, rate-limit, listen-ceiling and subscription middlewares so that it runs before them. A request it binds no credential to runs under no state and draws on no budget: a shape server keeps no default bucket or listen counter, and `refuseUnattributed`, which runs right after the binding, refuses the `tools/list` and `subscriptions/listen` no handler refuses (`IDN-007`). Notifications are filtered by owner on the way out, by a middleware that reads the params, never the request, and never writes to them.
 - **Admission asks for the minimum, not the deployment's scope**: `read_api` (`oauth.MinimumScope`) at the door, and a `read_api` token is served what GitLab accepts from it, derived per action (ADR-0026). The scope filter is applied to the catalog, never to registered tool names, and a fine-grained token is unknown authority whose grant decides per action (ADR-0024) and never reaches a shape, catalog or manifest key. An OAuth access token's kind is one bit of the shape and catalog keys, as `read_api` is, and withholds what GitLab refuses it on every way (AUT-009).
 - **Routing happens before authentication, and the gate resolves only what can act on a session**: every POST, and GET and DELETE on `--stateless=false`; every other request, a CORS preflight included, passes it unchecked.
 - **The card routes serve two different documents**: the SEP-2127 card at `/server-card` and `/mcp/server-card`, and the enumerating SEP-1649 document at `/.well-known/mcp/server-card.json`, each with an `ETag` that hashes the document's bytes and nothing about the process.
@@ -736,12 +738,13 @@ go test ./internal/prompts/ -count=1 -v                    # Prompts
 
 ### Running E2E tests
 
-The suite drives the **real `cmd/server` binary** over stdio against a real GitLab, so a tool call crosses a process boundary and then the network; read `test/e2e/README.md` before changing any of it. **The package decides the runtime, not a build tag**: `test/e2e/gitlab/common` for what any instance serves (208 test files), `ce` for what only an unlicensed one does (9), `ee` for Premium and Ultimate (85), all three compiled together under the one `e2e` tag. Every target stages the binary first, so none of them is a bare `go test`:
+The suite drives the **real `cmd/server` binary** over stdio against a real GitLab, so a tool call crosses a process boundary and then the network; read `test/e2e/README.md` before changing any of it. **The package decides the runtime, not a build tag**: `test/e2e/gitlab/common` for what any instance serves (208 test files), `ce` for what only an unlicensed one does (10), `eebuild` for what any Enterprise Edition build has and Community Edition has not (7, ADR-0028), `ee` for Premium and Ultimate (82), all four compiled together under the one `e2e` tag. Every target stages the binary first, so none of them is a bare `go test`:
 
 ```bash
 make test-e2e        # self-hosted, from .env (GITLAB_URL, GITLAB_TOKEN); a package the instance cannot serve skips
 make test-e2e-ce     # ephemeral GitLab CE + runner + fixtures: common and ce
-make test-e2e-ee     # ephemeral GitLab EE, licensed: common and ee
+make test-e2e-ee     # ephemeral GitLab EE, licensed: common, eebuild and ee
+make test-e2e-ee-free # ephemeral GitLab EE without a license: common, ce and eebuild
 ```
 
-A test is named for what it exercises rather than for a surface, because **one scenario runs on all three surfaces** (`harness.SurfacesWith`). What a run covered is recorded rather than declared, and `make check-e2e-static` fails on a catalog action no scenario names (an action no Docker instance can run is declared in `cmd/audit_e2e_coverage/exemptions.go`). `make test-e2e-ce` and `make test-e2e-ee` are the complete runs: a skip `cmd/audit_e2e_coverage/skip_declarations.go` does not declare fails them, and every Docker run stops before the tests on a GitLab newer than the release the fine-grained action table records. How the images are kept current and what each gate refuses is under A complete run in `test/e2e/README.md`.
+A test is named for what it exercises rather than for a surface, because **one scenario runs on all three surfaces** (`harness.SurfacesWith`). What a run covered is recorded rather than declared, and `make check-e2e-static` fails on a catalog action no scenario names (an action no Docker instance can run is declared in `cmd/audit_e2e_coverage/exemptions.go`). `make test-e2e-ce`, `make test-e2e-ee` and `make test-e2e-ee-free` are the complete runs, and the first two are the ones recorded: a skip `cmd/audit_e2e_coverage/skip_declarations.go` does not declare fails them, and every Docker run stops before the tests on a GitLab newer than the release the fine-grained action table records. How the images are kept current and what each gate refuses is under A complete run in `test/e2e/README.md`.

@@ -102,7 +102,7 @@ type options struct {
 	catalogs catalogBuilder
 	// staticCatalog lists the actions the static gate accepts; nil builds it
 	// from the compiled-in catalog at Ultimate.
-	staticCatalog map[string]edition.Tier
+	staticCatalog map[string]actionNeed
 	// harnessPath is the harness import path the static gate resolves
 	// against.
 	harnessPath string
@@ -131,7 +131,7 @@ func main() {
 	flag.StringVar(&opts.dir, "dir", "", "repository root (default: found from the working directory)")
 	flag.StringVar(&opts.calls, "calls", "", "shard directory written by the e2e suite, or a directory holding one per runtime")
 	flag.StringVar(&opts.results, "results", "", "go test -json stream (gotestsum --jsonfile) to join with the calls; with -check-skips, the stream of the run whose skips are judged")
-	flag.StringVar(&opts.runtime, "runtime", "", "comma-separated runtimes to report and, with -check, to require: ce, ee, or edition/tier; with -check-skips, exactly ce or ee, the run judged")
+	flag.StringVar(&opts.runtime, "runtime", "", "comma-separated runtimes to report and, with -check, to require: ce, ee, ee-free, or edition/tier; with -check-skips, exactly ce, ee or ee-free, the run judged")
 	flag.StringVar(&opts.baseline, "baseline", "", "shard directory to compare against, such as the old suite's, whose schema 1 shards it reads without their session lines; fails on any credit it reached that -calls does not")
 	flag.BoolVar(&opts.portMap, "port-map", false, "check that every old Test function has a Replaces: successor or a declared drop")
 	flag.BoolVar(&opts.static, "static", false, "run the push-time gate over the typed action ids of test/e2e/gitlab, without GitLab")
@@ -151,7 +151,7 @@ func main() {
 	flag.BoolVar(&opts.renderRecord, "render-record", false, "redraw the committed record's Markdown page from the record itself")
 	flag.StringVar(&opts.recordPath, "record-path", "", "the coverage record to write, check or render (default: the repository's "+recordRelPath+")")
 	flag.StringVar(&opts.recordPage, "record-page", "", "the page rendered from the record (default: the repository's "+recordPageRelPath+")")
-	flag.BoolVar(&opts.checkSkips, "check-skips", false, "fail on a skip in the -results stream that no declaration for -runtime (ce or ee) covers, and on a declaration no skip of it matches")
+	flag.BoolVar(&opts.checkSkips, "check-skips", false, "fail on a skip in the -results stream that no declaration for -runtime (ce, ee or ee-free) covers, and on a declaration no skip of it matches")
 	flag.StringVar(&opts.finalResults, "final-results", "", "with -check-skips, the go test -json stream of the run's final pass, which must have passed the test of every runs-last skip and skipped nothing; a path with no stream is a final pass that never ran")
 	flag.BoolVar(&opts.checkRelease, "check-release", false, "stop a run whose GitLab (-gitlab-version) is newer than the release the fine-grained action table was recorded from: exit 1 naming both and the steps to re-record it, 2 for a version that does not parse, 0 with one line otherwise")
 	flag.StringVar(&opts.gitlabVersion, "gitlab-version", "", "with -check-release, the version the instance under test reported on GET /api/v4/version")
@@ -231,14 +231,14 @@ func run(opts options, stdout, stderr io.Writer) int {
 func runStaticGate(opts options, stdout, stderr io.Writer) (result *staticResult, status int) {
 	catalog := opts.staticCatalog
 	if catalog == nil {
-		built, err := opts.catalogs(edition.Ultimate)
+		built, err := opts.catalogs(edition.Ultimate, edition.BuildEnterprise)
 		if err != nil {
 			fmt.Fprintln(stderr, "audit_e2e_coverage: static:", err)
 			return nil, exitUsage
 		}
-		catalog = map[string]edition.Tier{}
+		catalog = map[string]actionNeed{}
 		for id, action := range built.actions {
-			catalog[id] = action.tier
+			catalog[id] = actionNeed{tier: action.tier, enterpriseBuild: action.enterpriseBuild}
 		}
 	}
 	result, err := runStatic(staticConfig{
@@ -379,7 +379,7 @@ func classifyRuntimes(opts options, runtimes []*runtimeRecords, selectors []stri
 
 // classifyRuntime builds one runtime's report.
 func classifyRuntime(opts options, rt *runtimeRecords, selectors []string, results testResults, baseline []*runtimeRecords, static *staticResult) (rep *report, status int, err error) {
-	catalog, err := opts.catalogs(rt.tier)
+	catalog, err := opts.catalogs(rt.tier, buildOf(rt.edition))
 	if err != nil {
 		return nil, exitUsage, err
 	}
@@ -438,7 +438,7 @@ func compareWithBaseline(opts options, c *classification, rt *runtimeRecords, ba
 		if old.key != rt.key {
 			continue
 		}
-		catalog, err := opts.catalogs(old.tier)
+		catalog, err := opts.catalogs(old.tier, buildOf(old.edition))
 		if err != nil {
 			return nil, err
 		}

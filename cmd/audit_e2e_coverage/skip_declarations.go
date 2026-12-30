@@ -5,18 +5,20 @@ package main
 
 // skipDeclaration excuses one skip a complete Docker run may end with.
 //
-// A complete run is make test-e2e-ce or make test-e2e-ee: the runs whose record
-// says what the suite covers. Each is held to the skips declared for its
+// A complete run is make test-e2e-ce, make test-e2e-ee or make
+// test-e2e-ee-free, and the first two are the runs whose record says what the
+// suite covers. Each is held to the skips declared for its
 // runtime and to no other, by -check-skips, which the e2e orchestrator
 // (test/e2e/internal/dockerrun) applies after the tests when the target sets
 // E2E_GATE_SKIPS.
 type skipDeclaration struct {
-	// Runtime is the run the skip happens in, ce or ee. A skip both runs have
-	// is declared once per runtime, since each run is judged on its own and a
+	// Runtime is the run the skip happens in, ce, ee or ee-free. A skip two
+	// runs have is declared once per runtime, since each run is judged on its own and a
 	// declaration one run never needs is stale there.
 	Runtime string
 	// Package is the package the test is in, as the last element of the
-	// stream's import path spells it: common, ce or ee.
+	// stream's import path spells it: common, ce, eebuild
+	// or ee.
 	Package string
 	// Test is the skipped test's full name, or the name of a test every
 	// subtest of which the declaration covers, such as a scenario that skips
@@ -36,7 +38,7 @@ type skipDeclaration struct {
 // Skip categories. The set is small on purpose: a skip a complete run cannot
 // avoid is rare, and every category names what would have to change for its
 // entries to go. There is deliberately none for a fixture or a setting a run
-// chose to leave out: a complete run starts every fixture on both runtimes and
+// chose to leave out: a complete run starts every fixture on every runtime and
 // refuses to start without the external network, so such a skip is a run that
 // is not complete rather than one to excuse.
 const (
@@ -65,8 +67,9 @@ var declaredSkipCategories = map[string]bool{
 
 // skipRuntimes are the runs -check-skips judges, one per Docker target.
 var skipRuntimes = map[string]bool{
-	"ce": true,
-	"ee": true,
+	"ce":      true,
+	"ee":      true,
+	"ee-free": true,
 }
 
 // declaredSkips holds every skip a complete run may end with.
@@ -75,12 +78,14 @@ var skipRuntimes = map[string]bool{
 // matched no skip of the run it declares for: a declaration left behind after
 // its skip went is a claim a later reader would trust.
 //
-// It holds one entry, the throttle probe of issue 954, which turns GitLab's
+// It holds one scenario, the throttle probe of issue 954, which turns GitLab's
 // unauthenticated API throttle on for the whole instance and so runs only when
-// E2E_AUTH_THROTTLE_PROBE is set. A complete CE run starts its main pass with
-// the switch off, so the probe skips there, and then runs it last, alone, with
-// the switch on, on the stack the main pass ran on; the declaration holds that
-// final pass to having passed it.
+// E2E_AUTH_THROTTLE_PROBE is set. It is declared for the two runs of the ce
+// package, on a Community Edition image and on an Enterprise Edition one
+// without a license. Such a run starts its main pass with the switch off, so
+// the probe skips there, and then runs it last, alone, with the switch on, on
+// the stack the main pass ran on; the declaration holds that final pass to
+// having passed it.
 //
 // No skip of a scenario that a complete run means to run is declared, which is
 // the state the table exists to keep. The two complete
@@ -110,5 +115,12 @@ var declaredSkips = []skipDeclaration{
 		// initializer has no statement the coverage profile counts, so the
 		// mutation gate would report each + in it as not covered.
 		Reason: "The probe changes an instance-wide setting, GitLab's unauthenticated API throttle, so it cannot run beside the other packages: a probe cut short before its cleanup would leave the throttle on for every package that runs after it. A complete CE run therefore skips it in the main pass and runs it in a final pass of its own, with E2E_AUTH_THROTTLE_PROBE=true, on the same stack and before the one teardown, so nothing runs after it on the instance it changed and no second stack is booted for it. The skip stands only when that final pass passed the probe.",
+	},
+	{
+		Runtime: "ee-free", Package: "ce",
+		Test:     "TestAuthThrottle_InvalidTokens_SpendTheAddressUnauthenticatedAllowance",
+		Because:  "a complete CE run runs it last on the same stack",
+		Category: skipCategoryRunsLast,
+		Reason:   "The ce package holds for any instance without a license, so the run on an Enterprise Edition image without one runs it as well, and the probe changes the same instance-wide setting there. That run makes the same final pass as the CE one, on its own stack, and the skip stands only when it passed the probe.",
 	},
 }

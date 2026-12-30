@@ -330,16 +330,17 @@ func (c ServerConfig) validate() error {
 
 // resolvedTier is the tier this session's server actually serves: the pinned
 // one when there is one, and otherwise what the credential could read off the
-// license. Both the catalog the child registers and the expectation the
-// harness compares it against are built from this one answer.
+// license, neither of them above Free on a Community Edition build, which has
+// nothing a license would unlock. Both the catalog the child registers and the
+// expectation the harness compares it against are built from this one answer.
 //
 // A pin that does not parse cannot reach here: [ServerConfig.validate] refuses
 // it, with the same parser.
-func (c ServerConfig) resolvedTier(detected edition.Tier) edition.Tier {
+func (c ServerConfig) resolvedTier(cred credentialFacts) edition.Tier {
 	if tier, ok := edition.ParseTier(string(c.Tier)); ok {
-		return tier
+		return cred.build.TierOn(tier)
 	}
-	return detected
+	return cred.build.TierOn(cred.tier)
 }
 
 // privateSessions numbers the private sessions one process hands out, so each
@@ -962,7 +963,7 @@ func startSession(inst *instance, cfg ServerConfig, token, key string) (*session
 		label:       label,
 		cfg:         cfg,
 		readAPIOnly: serverCfg.ReadAPIOnly,
-		tier:        cfg.resolvedTier(cred.tier),
+		tier:        cfg.resolvedTier(cred),
 		authority:   cred.authority,
 		inst:        inst,
 		proc:        proc,
@@ -1076,13 +1077,14 @@ func sessionCredential(ctx context.Context, inst *instance, token string) (crede
 		return credentialFacts{}, fmt.Errorf("building a client for the session's own credential: %w", err)
 	}
 	facts := gitlabclient.DetectToken(ctx, client.GL())
-	tier, err := settledTier(ctx, client)
+	resolution, err := settledResolution(ctx, client)
 	if err != nil {
 		return credentialFacts{}, fmt.Errorf("reading the tier the session's own credential is served: %w", err)
 	}
 	return credentialFacts{
 		scopes:    facts.Scopes,
-		tier:      tier,
+		tier:      resolution.Tier,
+		build:     resolution.Build,
 		authority: credentialAuthority(ctx, client, facts),
 	}, nil
 }

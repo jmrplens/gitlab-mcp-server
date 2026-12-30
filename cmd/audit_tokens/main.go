@@ -425,7 +425,8 @@ func listDynamicTools(catalog *actioncatalog.Catalog) []*mcp.Tool {
 // buildMetaActionMaps builds the action route catalog that backs both
 // meta-tools and the dynamic toolset.
 func buildMetaActionMaps(client *gitlabclient.Client, enterprise bool) map[string]toolutil.ActionMap {
-	return cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Enterprise: enterprise, IncludeMCP: true})).ActionMaps()
+	tier := edition.TierForEnterprise(enterprise)
+	return cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, Build: edition.DescribedBuild(tier), IncludeMCP: true})).ActionMaps()
 }
 
 // measureTools serializes each tool definition to JSON and estimates its token
@@ -1106,6 +1107,7 @@ func measureTokenFootprintRows(client *gitlabclient.Client) []tokenFootprintRow 
 func measureTierFootprintWithPrompts(client *gitlabclient.Client, tier edition.Tier, tierLabel string, promptTokens int) []tokenFootprintRow {
 	metaCatalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{
 		Tier:       tier,
+		Build:      edition.DescribedBuild(tier),
 		IncludeMCP: true,
 	}))
 

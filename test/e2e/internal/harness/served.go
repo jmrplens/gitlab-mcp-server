@@ -397,6 +397,8 @@ func standaloneActions(projected *projection, serverCfg *config.ServerConfig) ma
 type credentialFacts struct {
 	scopes []string
 	tier   edition.Tier
+	// build is the build of the instance as the credential could read it.
+	build edition.Build
 	// authority is what the binary attaches to a fine-grained token's client
 	// (register rows AUT-007 and AUT-008), nil for any other token. The
 	// expectation is narrowed by it with the listing decision the server's
@@ -411,7 +413,7 @@ type credentialFacts struct {
 // a fine-grained token is given one of its own and learns it in
 // [sessionCredential].
 func (inst *instance) credential() credentialFacts {
-	return credentialFacts{scopes: inst.facts.Scopes, tier: inst.facts.Tier}
+	return credentialFacts{scopes: inst.facts.Scopes, tier: inst.facts.Tier, build: inst.facts.Build}
 }
 
 // listedFor narrows an expectation to what a credential holding authority is
@@ -457,7 +459,8 @@ func serverConfigFor(inst *instance, cfg ServerConfig, cred credentialFacts) *co
 		GitLabURL:         inst.facts.URL,
 		ToolSurface:       string(cfg.Surface),
 		CapabilitySurface: string(cfg.Capabilities),
-		Tier:              cfg.resolvedTier(cred.tier),
+		Tier:              cfg.resolvedTier(cred),
+		Build:             cred.build,
 		ReadOnly:          cfg.Mode == ModeReadOnly,
 		SafeMode:          cfg.Mode == ModeSafe,
 		ExcludeTools:      slices.Clone(cfg.ExcludeTools),

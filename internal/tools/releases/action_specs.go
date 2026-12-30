@@ -101,8 +101,14 @@ func assetDownloadSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 
 // evidenceCreateSpec is the write of POST
 // /projects/:id/releases/:tag_name/evidence, which queues the collection of a
-// new evidence for a release. GitLab documents it for Premium and Ultimate and
-// mounts it only in its Enterprise Edition.
+// new evidence for a release. GitLab documents it for Premium and Ultimate,
+// mounts it only in its Enterprise Edition and checks no license on it, so an
+// instance of that build without one answers it as a licensed one does.
+//
+// That may end: GitLab files the route among those that name no tier
+// (ee/spec/support/api/routes_without_tier.yml) as "Pending decision - likely
+// Premium". A re-pin whose GitLab asks for the license moves it back to
+// Premium.
 func evidenceCreateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	return toolutil.NewCreateActionSpec("evidence_create", route, toolutil.ActionSpecOptions{
 		Usage: "Queues the collection of a new evidence for an existing release, by project_id and tag_name. " +
@@ -113,11 +119,11 @@ func evidenceCreateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 			"generate release evidence",
 			"create release evidence",
 		},
-		Tags:           []string{"release", "evidence", "compliance"},
-		RelatedActions: []string{actionReleaseGet, actionReleaseList},
-		OpenWorld:      true,
-		Edition:        "premium",
-		OwnerPackage:   "releases",
+		Tags:                []string{"release", "evidence", "compliance"},
+		RelatedActions:      []string{actionReleaseGet, actionReleaseList},
+		OpenWorld:           true,
+		EnterpriseBuildOnly: true,
+		OwnerPackage:        "releases",
 		ParameterGuidance: map[string]toolutil.ParameterGuidance{
 			paramTagName: {
 				SemanticRole:   roleGitTag,

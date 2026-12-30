@@ -44,6 +44,7 @@ type Action struct {
 	Edition                string
 	GitLabDotComOnly       bool
 	SelfManagedOnly        bool
+	EnterpriseBuildOnly    bool
 	OwnerPackage           string
 	IndividualTool         toolutil.IndividualToolSpec
 	ContentKind            string

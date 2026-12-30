@@ -16,7 +16,8 @@ import (
 // RegisterAll wires all catalog-backed GitLab MCP tools to the MCP server.
 // Catalog actions are gated to the supplied instance tier: an action is
 // registered only when its minimum required tier is at most tier (Free ⊂
-// Premium ⊂ Ultimate). The function panics on catalog construction failure so
+// Premium ⊂ Ultimate), and one only an Enterprise Edition build has only when
+// build is that one. The function panics on catalog construction failure so
 // startup fails fast rather than booting a partial MCP server.
 // It returns the catalog it registered from. Callers that need to map a tool
 // name back to its canonical action, which on this surface nothing else can do
@@ -25,28 +26,30 @@ import (
 // left telemetry unable to record an action on the individual surface: the
 // resolver degraded correctly to no attribute, on the one surface with a
 // thousand tools.
-func RegisterAll(server *mcp.Server, client *gitlabclient.Client, tier edition.Tier) *actioncatalog.Catalog {
-	catalog, err := BuildActionCatalog(client, ActionCatalogOptions{Tier: tier, IncludeMCP: true})
+func RegisterAll(server *mcp.Server, client *gitlabclient.Client, tier edition.Tier, build edition.Build) *actioncatalog.Catalog {
+	catalog, err := BuildActionCatalog(client, ActionCatalogOptions{Tier: tier, Build: build, IncludeMCP: true})
 	if err != nil {
 		panic(fmt.Errorf("build individual action catalog: %w", err))
 	}
 	RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{
 		IncludeStandaloneUtilities: true,
-		SchemaCacheKey:             IndividualSchemaCacheKey(tier),
+		SchemaCacheKey:             IndividualSchemaCacheKey(tier, build.Serving(tier, client.IsGitLabDotCom())),
 	})
 	RegisterMetaStandaloneTools(server, client)
 	return catalog
 }
 
 // IndividualSchemaCacheKey names the process-wide compiled-schema cache entry
-// for the individual projection of the catalog built for tier (see
+// for the individual projection of the catalog built for tier and build (see
 // [IndividualCatalogRegisterOptions.SchemaCacheKey], which toolutil's
 // CompileToolSchemas caches under).
 //
 // The tier identifies the content because the projection reads the catalog
 // action's route and nothing else: the register options choose which actions
 // are registered and what description each carries, never the shape of a
-// schema, and the tier is what [pruneSchemaFieldsByTier] narrows a schema by.
+// schema, and the tier, with the build at Free, is what
+// [pruneSchemaFieldsByTier] narrows a schema by ([schemaLevel]). build is the
+// one the surface was built for ([edition.Build.Serving]).
 // The instance class is deliberately not part of it — a GitLab.com catalog
 // carries actions a self-managed one does not, and the tools both carry project
 // the same schemas — and neither is anything about the credential, since the
@@ -58,6 +61,6 @@ func RegisterAll(server *mcp.Server, client *gitlabclient.Client, tier edition.T
 // left to three places to spell alike. A catalog built with
 // [ActionCatalogOptions.SpecGroups] overrides is not the tier's catalog and
 // must not be registered under this key.
-func IndividualSchemaCacheKey(tier edition.Tier) string {
-	return "individual|" + tier.String()
+func IndividualSchemaCacheKey(tier edition.Tier, build edition.Build) string {
+	return "individual|" + schemaLevel(tier, build)
 }

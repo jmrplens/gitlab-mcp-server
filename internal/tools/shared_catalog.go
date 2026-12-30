@@ -14,8 +14,9 @@
 // the catalog takes.
 //
 // The key is everything that shapes the surface other than the credential:
-// the tier, the instance class (GitLab.com and a self-managed instance carry
-// different Orbit actions), whether
+// the tier, the build at the Free tier (a Community Edition instance is not
+// offered what only an Enterprise Edition build has), the instance class
+// (GitLab.com and a self-managed instance carry different Orbit actions), whether
 // the maintenance group is included, and, for the filtered surfaces, the
 // operator's exclusions, the scopes of the token that can change the catalog,
 // read-only mode, whether the token carries read_api without api, and safe
@@ -122,9 +123,13 @@ func UnboundClient(dotcom bool) *gitlabclient.Client {
 }
 
 // BaseCatalogKey names the unfiltered catalog a configuration starts from:
-// the tier, the instance class and whether the maintenance group is in.
-func BaseCatalogKey(tier edition.Tier, dotcom, includeMCP bool) string {
-	return "tier=" + tier.String() + "|dotcom=" + strconv.FormatBool(dotcom) + "|mcp=" + strconv.FormatBool(includeMCP)
+// the tier, the instance class, the build where it changes what is served
+// ([edition.Build.Serving]) and whether the maintenance group is in. A
+// Community Edition instance and one whose build nobody read are served the
+// same actions and are kept apart all the same, since the record of what was
+// withheld is cached beside the catalog and the two are told different things.
+func BaseCatalogKey(tier edition.Tier, build edition.Build, dotcom, includeMCP bool) string {
+	return "tier=" + tier.String() + "|build=" + build.Serving(tier, dotcom).String() + "|dotcom=" + strconv.FormatBool(dotcom) + "|mcp=" + strconv.FormatBool(includeMCP)
 }
 
 // CatalogFilterKey names the narrowing [FilterActionCatalog] applies from a
@@ -190,15 +195,15 @@ func scopeCatalogKey(tokenScopes []string) string {
 		tokenScopes != nil)
 }
 
-// SharedBaseCatalog returns the shared, unbound catalog for a tier and
+// SharedBaseCatalog returns the shared, unbound catalog for a tier, build and
 // instance class, building it on first use with [UnboundClient]. Callers
 // that want a catalog to register from want [BuildActionCatalog], which binds
 // this one; this is for the assemblers that filter it before binding.
 func SharedBaseCatalog(dotcom bool, opts ActionCatalogOptions) (*actioncatalog.Catalog, error) {
 	tier := opts.effectiveTier()
-	key := "base|" + BaseCatalogKey(tier, dotcom, opts.IncludeMCP)
+	key := "base|" + BaseCatalogKey(tier, opts.Build, dotcom, opts.IncludeMCP)
 	catalog, _, err := ShareCatalog(key, func() (*actioncatalog.Catalog, WithheldActions, error) {
-		built, buildErr := buildActionCatalog(UnboundClient(dotcom), ActionCatalogOptions{Tier: tier, IncludeMCP: opts.IncludeMCP})
+		built, buildErr := buildActionCatalog(UnboundClient(dotcom), ActionCatalogOptions{Tier: tier, Build: opts.Build, IncludeMCP: opts.IncludeMCP})
 		return built, WithheldActions{}, buildErr
 	})
 	return catalog, err
@@ -213,13 +218,13 @@ func SharedBaseCatalog(dotcom bool, opts ActionCatalogOptions) (*actioncatalog.C
 // catalog records it (issue 956), so a meta call naming one is answered with
 // the tier it needs rather than as a value outside its tool's action enum
 // (issue 1282). It depends on nothing the key does not already name: the
-// tier and instance class, the exclusions, read-only mode and the scopes
+// tier, build and instance class, the exclusions, read-only mode and the scopes
 // [TierWithheld] reads.
 func SharedMetaCatalog(client *gitlabclient.Client, cfg *config.ServerConfig) (*actioncatalog.Catalog, WithheldActions, error) {
 	dotcom := client.IsGitLabDotCom()
-	key := "meta|" + BaseCatalogKey(cfg.Tier, dotcom, true) + "|" + CatalogFilterKey(cfg)
+	key := "meta|" + BaseCatalogKey(cfg.Tier, cfg.Build, dotcom, true) + "|" + CatalogFilterKey(cfg)
 	catalog, withheld, err := ShareCatalog(key, func() (*actioncatalog.Catalog, WithheldActions, error) {
-		base, baseErr := sharedBaseCatalog(dotcom, ActionCatalogOptions{Tier: cfg.Tier, IncludeMCP: true})
+		base, baseErr := sharedBaseCatalog(dotcom, ActionCatalogOptions{Tier: cfg.Tier, Build: cfg.Build, IncludeMCP: true})
 		if baseErr != nil {
 			return nil, WithheldActions{}, fmt.Errorf("build meta action catalog: %w", baseErr)
 		}
@@ -277,11 +282,11 @@ func SharedMetaCatalog(client *gitlabclient.Client, cfg *config.ServerConfig) (*
 //gitlab:allow-raw cfg.OAuthCredential: a cache key component, compared and never read
 func SharedIndividualCatalog(client *gitlabclient.Client, cfg *config.ServerConfig) (*actioncatalog.Catalog, []string, error) {
 	dotcom := client.IsGitLabDotCom()
-	key := "individual|" + BaseCatalogKey(cfg.Tier, dotcom, true) +
+	key := "individual|" + BaseCatalogKey(cfg.Tier, cfg.Build, dotcom, true) +
 		"|exclude=" + strings.Join(cfg.ExcludeTools, ",") + "|" + scopeCatalogKey(cfg.TokenScopes) +
 		"|readAPIOnly=" + strconv.FormatBool(cfg.ReadAPIOnly) + "|oauth=" + strconv.FormatBool(cfg.OAuthCredential)
 	catalog, withheld, err := ShareCatalog(key, func() (*actioncatalog.Catalog, WithheldActions, error) {
-		base, baseErr := sharedBaseCatalog(dotcom, ActionCatalogOptions{Tier: cfg.Tier, IncludeMCP: true})
+		base, baseErr := sharedBaseCatalog(dotcom, ActionCatalogOptions{Tier: cfg.Tier, Build: cfg.Build, IncludeMCP: true})
 		if baseErr != nil {
 			return nil, WithheldActions{}, fmt.Errorf("build individual action catalog: %w", baseErr)
 		}

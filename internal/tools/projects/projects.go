@@ -535,7 +535,7 @@ type ListInput struct {
 	Statistics               *bool  `json:"statistics,omitempty"           jsonschema:"Include project statistics in response"`
 	WithProgrammingLanguage  string `json:"with_programming_language,omitempty" jsonschema:"Filter by programming language name"`
 	IncludePendingDelete     *bool  `json:"include_pending_delete,omitempty"    jsonschema:"Include projects that are marked/scheduled for deletion. Default false."`
-	IncludeHidden            *bool  `json:"include_hidden,omitempty"            jsonschema:"Include hidden projects in results (administrators only)"`
+	IncludeHidden            *bool  `json:"include_hidden,omitempty"            build:"ee" jsonschema:"Include hidden projects in results (administrators only). Needs GitLab Enterprise Edition"`
 	IDAfter                  int64  `json:"id_after,omitempty"                  jsonschema:"Return projects with ID greater than this value"`
 	IDBefore                 int64  `json:"id_before,omitempty"                 jsonschema:"Return projects with ID less than this value"`
 	TopicID                  int64  `json:"topic_id,omitempty"                  jsonschema:"Return projects having the topic with this ID (admin.topic_list lists the IDs). Unlike topic, which takes names, it takes one topic"`
@@ -622,7 +622,7 @@ type UpdateInput struct {
 	MergeCommitTemplate                       *string              `json:"merge_commit_template,omitempty"    jsonschema:"Template for merge commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
 	SquashCommitTemplate                      *string              `json:"squash_commit_template,omitempty"   jsonschema:"Template for squash commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
 	MRDefaultTitleTemplate                    *string              `json:"mr_default_title_template,omitempty" jsonschema:"Template for default merge request titles. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
-	MergePipelinesEnabled                     *bool                `json:"merge_pipelines_enabled,omitempty"  jsonschema:"Enable merged results pipelines"`
+	MergePipelinesEnabled                     *bool                `json:"merge_pipelines_enabled,omitempty"  build:"ee" jsonschema:"Enable merged results pipelines. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free whose administrator turned registration features on: anywhere else GitLab ignores it"`
 	MergeTrainsEnabled                        *bool                `json:"merge_trains_enabled,omitempty"     jsonschema:"Enable merge trains"`
 	ProtectMergeRequestPipelines              *bool                `json:"protect_merge_request_pipelines,omitempty" jsonschema:"Prevent merge request pipeline settings from being modified by users with lower permissions"`
 	ResolveOutdatedDiffDiscussions            *bool                `json:"resolve_outdated_diff_discussions,omitempty" jsonschema:"Auto-resolve outdated diff discussions"`
@@ -666,7 +666,7 @@ type UpdateInput struct {
 	// Auto DevOps (additive)
 	AutoDevopsEnabled        *bool  `json:"auto_devops_enabled,omitempty" jsonschema:"Enable Auto DevOps for the project"`
 	AutoDevopsDeployStrategy string `json:"auto_devops_deploy_strategy,omitempty" jsonschema:"Auto DevOps deploy strategy (continuous, manual, timed_incremental)"`
-	AutoDuoCodeReviewEnabled *bool  `json:"auto_duo_code_review_enabled,omitempty" jsonschema:"Enable automatic GitLab Duo code review. GitLab keeps it only where Duo code review is available to the project: on Premium or Ultimate with GitLab Duo, or on GitLab.com for a Free group with GitLab Credits. Elsewhere it is dropped"`
+	AutoDuoCodeReviewEnabled *bool  `json:"auto_duo_code_review_enabled,omitempty" build:"ee" jsonschema:"Enable automatic GitLab Duo code review. GitLab keeps it only where Duo code review is available to the project: on Premium or Ultimate with GitLab Duo, or on GitLab.com for a Free group with GitLab Credits. Elsewhere it is dropped"`
 
 	// GitLab Duo security workflows (additive), which GitLab keeps only where
 	// the instance's license carries ai_features and drops elsewhere.
@@ -679,9 +679,9 @@ type UpdateInput struct {
 	// ones only while the conditions their descriptions state hold
 	// (ee/lib/ee/api/helpers/projects_helpers.rb), dropping each elsewhere.
 	DuoRemoteFlowsEnabled         *bool  `json:"duo_remote_flows_enabled,omitempty"          tier:"premium" jsonschema:"Let GitLab Duo flows run in the project's CI/CD. GitLab drops it where the instance has no GitLab Duo flows"`
-	DuoCodeReviewDecisionsEnabled *bool  `json:"duo_code_review_decisions_enabled,omitempty" jsonschema:"Let GitLab Duo approve merge requests and request changes on them. Beta: GitLab drops it unless the project has GitLab Duo code review (Premium or Ultimate with GitLab Duo, or a Free group on GitLab.com with GitLab Credits) and its top-level group has beta flows turned on"`
-	DuoCodeReviewLevelAllowed     *bool  `json:"duo_code_review_level_allowed,omitempty"     jsonschema:"Allow Standard reviews, deeper than Lite ones. Beta, from GitLab 19.7: GitLab drops it unless the project's top-level group has beta flows turned on"`
-	DuoCodeReviewDefaultLevel     string `json:"duo_code_review_default_level,omitempty"     jsonschema:"Review level used when none is asked for: lite or standard. GitLab saves standard as lite while duo_code_review_level_allowed is false. Beta, as that one"`
+	DuoCodeReviewDecisionsEnabled *bool  `json:"duo_code_review_decisions_enabled,omitempty" build:"ee" jsonschema:"Let GitLab Duo approve merge requests and request changes on them. Beta: GitLab drops it unless the project has GitLab Duo code review (Premium or Ultimate with GitLab Duo, or a Free group on GitLab.com with GitLab Credits) and its top-level group has beta flows turned on"`
+	DuoCodeReviewLevelAllowed     *bool  `json:"duo_code_review_level_allowed,omitempty"     build:"ee" jsonschema:"Allow Standard reviews, deeper than Lite ones. Beta, from GitLab 19.7: GitLab drops it unless the project's top-level group has beta flows turned on"`
+	DuoCodeReviewDefaultLevel     string `json:"duo_code_review_default_level,omitempty"     build:"ee" jsonschema:"Review level used when none is asked for: lite or standard. GitLab saves standard as lite while duo_code_review_level_allowed is false. Beta, as that one"`
 
 	// CI/CD settings (additive)
 	BuildGitStrategy           string `json:"build_git_strategy,omitempty" jsonschema:"Git strategy for builds (fetch, clone)"`
@@ -726,7 +726,7 @@ type UpdateInput struct {
 	EnforceAuthChecksOnUploads               *bool   `json:"enforce_auth_checks_on_uploads,omitempty" jsonschema:"Enforce authorization checks on uploads"`
 	ExternalAuthorizationClassificationLabel *string `json:"external_authorization_classification_label,omitempty" tier:"premium" jsonschema:"External authorization classification label. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	WarnAboutPotentiallyUnwantedCharacters   *bool   `json:"warn_about_potentially_unwanted_characters,omitempty" jsonschema:"Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones"`
-	WebBasedCommitSigningEnabled             *bool   `json:"web_based_commit_signing_enabled,omitempty" jsonschema:"Sign the commits made in the GitLab UI. GitLab.com only: GitLab drops it elsewhere, and where the project's group already turns it on"`
+	WebBasedCommitSigningEnabled             *bool   `json:"web_based_commit_signing_enabled,omitempty" build:"ee" jsonschema:"Sign the commits made in the GitLab UI. GitLab.com only: GitLab drops it elsewhere, and where the project's group already turns it on"`
 	SPPRepositoryPipelineAccess              *bool   `json:"spp_repository_pipeline_access,omitempty" tier:"ultimate" jsonschema:"Let the pipelines of the projects a security policy project governs read its policy configuration without a membership"`
 
 	// Access control (additive)
@@ -2180,7 +2180,7 @@ type ListForksInput struct {
 	Statistics               *bool             `json:"statistics,omitempty"                  jsonschema:"Include project statistics in response"`
 	WithProgrammingLanguage  string            `json:"with_programming_language,omitempty"   jsonschema:"Filter by programming language name"`
 	IncludePendingDelete     *bool             `json:"include_pending_delete,omitempty"      jsonschema:"Include forks marked/scheduled for deletion. Default false."`
-	IncludeHidden            *bool             `json:"include_hidden,omitempty"              jsonschema:"Include hidden forks in results"`
+	IncludeHidden            *bool             `json:"include_hidden,omitempty"              build:"ee" jsonschema:"Include hidden forks in results. Needs GitLab Enterprise Edition"`
 	IDAfter                  int64             `json:"id_after,omitempty"                    jsonschema:"Return forks with ID greater than this value"`
 	IDBefore                 int64             `json:"id_before,omitempty"                   jsonschema:"Return forks with ID less than this value"`
 	TopicID                  int64             `json:"topic_id,omitempty"                    jsonschema:"Return forks having the topic with this ID (admin.topic_list lists the IDs). Unlike topic, which takes names, it takes one topic"`
@@ -3435,7 +3435,7 @@ type userProjectFilterInput struct {
 	UpdatedBefore            string            `json:"updated_before,omitempty"     jsonschema:"Return projects last updated on or before this time (ISO 8601 format)"`
 	MarkedForDeletionOn      string            `json:"marked_for_deletion_on,omitempty"      jsonschema:"Return projects marked for deletion on this date (YYYY-MM-DD)"`
 	IncludePendingDelete     *bool             `json:"include_pending_delete,omitempty"      jsonschema:"Include projects marked/scheduled for deletion. Default false."`
-	IncludeHidden            *bool             `json:"include_hidden,omitempty"     jsonschema:"Include hidden projects in results"`
+	IncludeHidden            *bool             `json:"include_hidden,omitempty"     build:"ee" jsonschema:"Include hidden projects in results. Needs GitLab Enterprise Edition"`
 	Active                   *bool             `json:"active,omitempty"             jsonschema:"Limit to active (non-archived, non-pending-deletion) projects"`
 	Imported                 *bool             `json:"imported,omitempty"           jsonschema:"Limit to projects imported from an external source by the current user"`
 	RepositoryStorage        string            `json:"repository_storage,omitempty"          jsonschema:"Limit to projects on the given repository storage shard (admin only)"`

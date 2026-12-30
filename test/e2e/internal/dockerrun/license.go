@@ -89,7 +89,7 @@ func (o *orchestrator) envOrDotenv(key string) string {
 // like an activation code, since ENTERPRISE_LICENSE may hold a legacy key
 // instead.
 func (o *orchestrator) activationCode(runtime string) string {
-	if runtime != "ee" || o.cachedLicense() != "" {
+	if runtime != runtimeEE || o.cachedLicense() != "" {
 		return ""
 	}
 	candidates := []string{cleanValue(o.get("GITLAB_ACTIVATION_CODE")), cleanValue(o.get("ENTERPRISE_LICENSE"))}
@@ -142,7 +142,7 @@ func (o *orchestrator) resolveEnterpriseLicense(runtime string) enterpriseLicens
 func (o *orchestrator) missingLicense(runtime string) error {
 	message := "GITLAB_ENTERPRISE=true requires ENTERPRISE_LICENSE, GITLAB_ACTIVATION_CODE, or " + o.licenseCacheDisplay()
 	switch {
-	case runtime != "ee" && o.activationCode("ee") != "":
+	case runtime != runtimeEE && o.activationCode(runtimeEE) != "":
 		message += "; an activation code is set, and only a run started as ee hands it to GitLab"
 	case o.licenseVariable("GITLAB_ACTIVATION_CODE") != "":
 		message += "; GITLAB_ACTIVATION_CODE is set and is not an activation code, which is 24 letters and digits"

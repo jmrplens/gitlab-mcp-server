@@ -93,13 +93,15 @@ func normalizeBool(value string) bool {
 
 // provisioning is one attempt at provisioning the instance.
 type provisioning struct {
-	o          *orchestrator
-	cfg        *runConfig
-	base       string
-	rootToken  string
-	pat        string
-	enterprise bool
-	envFile    string
+	o         *orchestrator
+	cfg       *runConfig
+	base      string
+	rootToken string
+	pat       string
+	// licensed says the instance is given a license, and with it the features
+	// and seeds only a licensed run reads.
+	licensed bool
+	envFile  string
 }
 
 // provisionGitLab provisions the instance once, and returns why it could not
@@ -122,8 +124,11 @@ func (o *orchestrator) provisionGitLab(ctx context.Context, cfg *runConfig) erro
 	p.rootToken = token
 	fmt.Fprintln(o.stdout, "    Root API token obtained")
 
-	p.enterprise = cfg.runtime == "ee" || normalizeBool(o.envOrDotenv("GITLAB_ENTERPRISE"))
-	if p.enterprise {
+	// A run without a license is asked for by name, so GITLAB_ENTERPRISE, which
+	// the repository .env of a machine with a license may carry, installs none.
+	p.licensed = cfg.runtime == runtimeEE ||
+		(cfg.runtime != runtimeEEFree && normalizeBool(o.envOrDotenv("GITLAB_ENTERPRISE")))
+	if p.licensed {
 		if err := p.activateLicense(ctx); err != nil {
 			return err
 		}
@@ -134,7 +139,7 @@ func (o *orchestrator) provisionGitLab(ctx context.Context, cfg *runConfig) erro
 	if err := p.applyRootSettings(ctx); err != nil {
 		return err
 	}
-	if p.enterprise {
+	if p.licensed {
 		p.enableFeatureFlags(ctx)
 		p.configureLDAP(ctx)
 	}
@@ -156,7 +161,7 @@ func (o *orchestrator) provisionGitLab(ctx context.Context, cfg *runConfig) erro
 		p.seedRegistry(ctx)
 		p.seedMigrations(ctx)
 		p.seedPendingUsers(ctx)
-		if p.enterprise {
+		if p.licensed {
 			p.seedZoektNode(ctx)
 		}
 	} else {
@@ -169,7 +174,7 @@ func (o *orchestrator) provisionGitLab(ctx context.Context, cfg *runConfig) erro
 	fmt.Fprintln(o.stdout, "=== Setup complete ===")
 	fmt.Fprintf(o.stdout, "  User: %s (admin)\n", testUser)
 	fmt.Fprintf(o.stdout, "  Token: %s...\n", p.pat[:min(10, len(p.pat))])
-	fmt.Fprintf(o.stdout, "  Enterprise: %t\n", p.enterprise)
+	fmt.Fprintf(o.stdout, "  Licensed: %t\n", p.licensed)
 	fmt.Fprintf(o.stdout, "  Config: %s\n", envDockerDisplay)
 	return nil
 }
@@ -597,7 +602,7 @@ func (p *provisioning) writeEnvFile() error {
 		"GITLAB_URL=" + p.cfg.gitlabURL,
 		"GITLAB_TOKEN=" + p.pat,
 		"GITLAB_MCP_SKIP_TLS_VERIFY=true",
-		"GITLAB_ENTERPRISE=" + strconv.FormatBool(p.enterprise),
+		"GITLAB_ENTERPRISE=" + strconv.FormatBool(p.licensed),
 		"E2E_MODE=docker",
 		"E2E_FIXTURE_URL=http://e2e-fixture:8080",
 		"E2E_GITLAB_INTERNAL_URL=http://gitlab-e2e",

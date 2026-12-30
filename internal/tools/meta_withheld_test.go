@@ -21,7 +21,7 @@ import (
 // the unfiltered catalog and the ones the tier removed before it was built,
 // and at Ultimate, where the tier removes nothing, the catalog alone.
 func TestMetaActionKeys_IndexesEveryActionANarrowingCanRemove(t *testing.T) {
-	free, err := MetaActionKeys(false, edition.Free)
+	free, err := MetaActionKeys(false, edition.Free, edition.BuildEnterprise)
 	if err != nil {
 		t.Fatalf("MetaActionKeys(Free) error = %v", err)
 	}
@@ -40,7 +40,7 @@ func TestMetaActionKeys_IndexesEveryActionANarrowingCanRemove(t *testing.T) {
 	}
 
 	t.Run("at Ultimate the tier removes nothing", func(t *testing.T) {
-		ultimate, ultimateErr := MetaActionKeys(false, edition.Ultimate)
+		ultimate, ultimateErr := MetaActionKeys(false, edition.Ultimate, edition.BuildEnterprise)
 		if ultimateErr != nil {
 			t.Fatalf("MetaActionKeys(Ultimate) error = %v", ultimateErr)
 		}
@@ -89,11 +89,11 @@ func TestMetaActionKeys_ARouteNameWinsOverAnotherActionsSpelling(t *testing.T) {
 // spelling no route of its tool is named resolves to the action that claims
 // it, which is how the dispatcher reads it too.
 func TestMetaActionKeys_AHistoricalSpellingResolvesToItsAction(t *testing.T) {
-	free, err := MetaActionKeys(false, edition.Free)
+	free, err := MetaActionKeys(false, edition.Free, edition.BuildEnterprise)
 	if err != nil {
 		t.Fatalf("MetaActionKeys(Free) error = %v", err)
 	}
-	catalog, err := SharedBaseCatalog(false, ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	catalog, err := SharedBaseCatalog(false, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("SharedBaseCatalog() error = %v", err)
 	}
@@ -146,7 +146,7 @@ func TestMetaActionKeys_ReportsWhichCatalogItCouldNotRead(t *testing.T) {
 				t.Helper()
 				original := sharedTierRemoved
 				t.Cleanup(func() { sharedTierRemoved = original })
-				sharedTierRemoved = func(bool, edition.Tier) (*actioncatalog.Catalog, error) { return nil, forced }
+				sharedTierRemoved = func(bool, edition.Tier, edition.Build) (*actioncatalog.Catalog, error) { return nil, forced }
 			},
 			want: "index the meta action names the tier removed: ",
 		},
@@ -154,7 +154,7 @@ func TestMetaActionKeys_ReportsWhichCatalogItCouldNotRead(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.arrange(t)
-			keys, err := MetaActionKeys(false, edition.Premium)
+			keys, err := MetaActionKeys(false, edition.Premium, edition.BuildEnterprise)
 			if keys != nil || !errors.Is(err, forced) || !strings.HasPrefix(err.Error(), tc.want) {
 				t.Errorf("MetaActionKeys() = %v, %v, want the forced failure under %q", keys, err, tc.want)
 			}
@@ -170,7 +170,7 @@ func TestMetaActionKeys_ReportsWhichCatalogItCouldNotRead(t *testing.T) {
 func TestMetaActionKeys_AtUltimate_ReadsNothingTheTierRemoved(t *testing.T) {
 	original := sharedTierRemoved
 	reads := 0
-	sharedTierRemoved = func(bool, edition.Tier) (*actioncatalog.Catalog, error) {
+	sharedTierRemoved = func(bool, edition.Tier, edition.Build) (*actioncatalog.Catalog, error) {
 		reads++
 		return actioncatalog.NewCatalog(), nil
 	}
@@ -184,7 +184,7 @@ func TestMetaActionKeys_AtUltimate_ReadsNothingTheTierRemoved(t *testing.T) {
 		{name: "GitLab.com", dotcom: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			keys, err := MetaActionKeys(tc.dotcom, edition.Ultimate)
+			keys, err := MetaActionKeys(tc.dotcom, edition.Ultimate, edition.BuildEnterprise)
 			if err != nil || len(keys) == 0 {
 				t.Errorf("MetaActionKeys(Ultimate) = %d tools, %v; want the base catalog's index", len(keys), err)
 			}
@@ -202,7 +202,7 @@ func TestMetaActionKeys_AtUltimate_ReadsNothingTheTierRemoved(t *testing.T) {
 // excluded by name is not among them (AUT-004).
 func TestSharedMetaCatalog_RecordsWhatTheTierWithheld(t *testing.T) {
 	client := UnboundClient(false)
-	_, withheld, err := SharedMetaCatalog(client, &config.ServerConfig{Tier: edition.Free, ExcludeTools: []string{"project.approval_rule_list"}})
+	_, withheld, err := SharedMetaCatalog(client, &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ExcludeTools: []string{"project.approval_rule_list"}})
 	if err != nil {
 		t.Fatalf("SharedMetaCatalog() error = %v", err)
 	}

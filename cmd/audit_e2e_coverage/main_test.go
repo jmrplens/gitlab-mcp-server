@@ -27,7 +27,7 @@ func fixtureOptions(t *testing.T) options {
 	return options{
 		dir:            t.TempDir(),
 		calls:          callsFixture("ce"),
-		catalogs:       func(edition.Tier) (*servedCatalog, error) { return fixtureCatalog(), nil },
+		catalogs:       func(edition.Tier, edition.Build) (*servedCatalog, error) { return fixtureCatalog(), nil },
 		harnessPath:    fakeHarnessPath,
 		staticPatterns: staticPatterns,
 		exemptions:     map[string]actionExemption{},
@@ -61,7 +61,7 @@ func TestRun_RecordModes_AreNotAUsageError(t *testing.T) {
 	base := options{
 		dir: dir, recordPath: filepath.Join(dir, "e2e-coverage.json"),
 		recordPage: filepath.Join(dir, "e2e-coverage.md"),
-		catalogs:   func(edition.Tier) (*servedCatalog, error) { return fixtureCatalog(), nil },
+		catalogs:   func(edition.Tier, edition.Build) (*servedCatalog, error) { return fixtureCatalog(), nil },
 	}
 	cases := []struct {
 		name string
@@ -434,7 +434,7 @@ func TestRun_Calls_Refusals(t *testing.T) {
 		{name: "no shard", mutate: func(o *options) { o.calls = t.TempDir() }, wantErr: "no calls-*.jsonl shard"},
 		{name: "two runtimes in one directory", mutate: func(o *options) { o.calls = callsFixture("mixed") }, wantErr: "one directory per runtime"},
 		{name: "the catalog cannot be built", mutate: func(o *options) {
-			o.catalogs = func(edition.Tier) (*servedCatalog, error) { return nil, os.ErrNotExist }
+			o.catalogs = func(edition.Tier, edition.Build) (*servedCatalog, error) { return nil, os.ErrNotExist }
 		}, wantErr: "file does not exist"},
 	}
 	for _, tc := range cases {
@@ -472,7 +472,7 @@ func TestRun_Static_OverTheFixtureModule(t *testing.T) {
 		// model evaluation package and the command beside the harness, the
 		// last two loaded as consumers and scanned for no id sites of their
 		// own.
-		"static: 39 id sites in 7 packages, 6 non-constant sites, 7 unused harness exports, 18 findings",
+		"static: 41 id sites in 8 packages, 6 non-constant sites, 7 unused harness exports, 19 findings",
 	} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(stdout, want) {
@@ -568,16 +568,16 @@ func TestRun_Static_CatalogFromBuilder(t *testing.T) {
 	opts.calls = ""
 	opts.static = true
 	opts.dir = fakeModuleDir(t)
-	opts.catalogs = func(tier edition.Tier) (*servedCatalog, error) {
-		if tier != edition.Ultimate {
-			t.Errorf("static catalog built at %s, want ultimate", tier)
+	opts.catalogs = func(tier edition.Tier, build edition.Build) (*servedCatalog, error) {
+		if tier != edition.Ultimate || build != edition.BuildEnterprise {
+			t.Errorf("static catalog built at %s on %s, want ultimate on an Enterprise Edition build", tier, build)
 		}
 		return fixtureCatalog(), nil
 	}
 	if code, _, _ := runFixture(t, opts); code != exitFindings {
 		t.Errorf("run() = %d, want %d: the fixture names actions the fixture catalog lacks", code, exitFindings)
 	}
-	opts.catalogs = func(edition.Tier) (*servedCatalog, error) { return nil, os.ErrClosed }
+	opts.catalogs = func(edition.Tier, edition.Build) (*servedCatalog, error) { return nil, os.ErrClosed }
 	if code, _, stderr := runFixture(t, opts); code != exitUsage || !strings.Contains(stderr, "static:") {
 		t.Errorf("run() with a failing builder = %d, %q; want exit 2", code, stderr)
 	}
@@ -600,7 +600,7 @@ func TestRun_Static_WithCalls_ReachesTheClassification(t *testing.T) {
 	opts.static = true
 	opts.dir = fakeModuleDir(t)
 	opts.staticCatalog = fakeCatalog
-	opts.catalogs = func(edition.Tier) (*servedCatalog, error) {
+	opts.catalogs = func(edition.Tier, edition.Build) (*servedCatalog, error) {
 		catalog := fixtureCatalog()
 		catalog.actions["issue.get"] = catalogAction{id: "issue.get", domain: "issue", readOnly: true, metaTool: "gitlab_issue", individualTool: "gitlab_issue_get"}
 		catalog.ids = append(catalog.ids, "issue.get")
@@ -780,7 +780,7 @@ func TestRun_Baseline_CatalogUnbuildable_IsAUsageError(t *testing.T) {
 	opts := fixtureOptions(t)
 	opts.baseline = callsFixture("ce")
 	builds := 0
-	opts.catalogs = func(edition.Tier) (*servedCatalog, error) {
+	opts.catalogs = func(edition.Tier, edition.Build) (*servedCatalog, error) {
 		builds++
 		if builds > 1 {
 			return nil, errSecondBuild

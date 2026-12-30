@@ -117,6 +117,9 @@ type Client struct {
 	// none or before any read answered; stored before version, as plan is.
 	// See [Client.editionAsRead].
 	enterprise atomic.Pointer[bool]
+	// build is the build GET /license told apart where the version read said
+	// nothing about it, an [edition.Build]. See [Client.ResolveBuild].
+	build atomic.Uint32
 	// versionRefusal is GitLab's sentence when it accepted this client's
 	// credential and refused it /api/v4/version for a fine-grained permission
 	// the token's grant lacks; nil otherwise. See [Client.VersionRefusal].
@@ -926,7 +929,17 @@ func (c *Client) editionUnreadable(ctx context.Context, fallback bool) bool {
 // administrator's token whose license read met a 502 holds whatever the
 // license says, which the read did not learn.
 func (c *Client) tierFromLicense(ctx context.Context) tierStep {
-	lic, _, err := c.inner.License.GetLicense(gl.WithContext(ctx))
+	captureCtx, capture := WithResponseCapture(ctx)
+	lic, resp, err := c.inner.License.GetLicense(gl.WithContext(captureCtx))
+	if resp != nil {
+		// Every answer tells the build as well, a refusal included, since only
+		// Enterprise Edition has this route. The body is the captured one: the
+		// SDK drops a 404's, and decodes the null of an instance without a
+		// license as a license of no plan. One that is not JSON tells nothing.
+		var body json.RawMessage
+		_ = capture.DecodeValue(&body)
+		c.learnBuild(buildFromLicense(resp.StatusCode, body))
+	}
 	if err != nil {
 		unresolved := tierReadUnresolved(err)
 		slog.DebugContext(ctx, "the instance license is not readable with this token, trying the namespace plan",

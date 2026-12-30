@@ -291,8 +291,8 @@ func actionScopeWithheld(action actioncatalog.Action, cfg *config.ServerConfig) 
 	return withheld
 }
 
-// TierWithheld lists every key of an action the licensing tier of cfg removes
-// from the catalog an instance class starts from, each with the lowest tier
+// TierWithheld lists every key of an action the licensing tier or the build of
+// cfg removes from the catalog an instance class starts from, each with the lowest tier
 // that serves it, leaving out every action cfg's exclusions name (issue 956).
 //
 // The tier filter runs while the catalog is built, before anything
@@ -311,13 +311,17 @@ func actionScopeWithheld(action actioncatalog.Action, cfg *config.ServerConfig) 
 // since the catalog the exclusions are otherwise resolved against no longer
 // holds them.
 //
-// The removed actions are read once per tier and instance class for the
+// An action only an Enterprise Edition build has is recorded the same way, as
+// one the build withholds, for an instance that is Community Edition or that
+// has not said which it is.
+//
+// The removed actions are read once per tier, build and instance class for the
 // process; at Ultimate nothing is removed and nothing is read.
 func TierWithheld(dotcom bool, cfg *config.ServerConfig) ([]actioncatalog.TierWithheld, error) {
 	if cfg.Tier >= edition.Ultimate {
 		return nil, nil
 	}
-	removed, err := sharedTierRemoved(dotcom, cfg.Tier)
+	removed, err := sharedTierRemoved(dotcom, cfg.Tier, cfg.Build)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +351,7 @@ func TierWithheld(dotcom bool, cfg *config.ServerConfig) ([]actioncatalog.TierWi
 // deployment then answered that it withholds the action, which sent the model
 // to the operator twice.
 func tierWithheldEntry(action actioncatalog.Action, cfg *config.ServerConfig) actioncatalog.TierWithheld {
-	entry := actioncatalog.TierWithheld{Edition: action.Edition}
+	entry := actioncatalog.TierWithheld{Edition: action.Edition, EnterpriseBuildOnly: action.EnterpriseBuildOnly}
 	if cfg.ReadOnly && !action.ReadOnly {
 		entry.ReadOnlyMode = true
 		return entry
@@ -360,11 +364,12 @@ func tierWithheldEntry(action actioncatalog.Action, cfg *config.ServerConfig) ac
 // reach the failure path of [TierWithheld].
 var sharedTierRemoved = sharedTierRemovedCatalog
 
-// sharedTierRemovedCatalog is the catalog of the actions the tier removes,
-// built once per tier and instance class and shared like the base catalog.
-func sharedTierRemovedCatalog(dotcom bool, tier edition.Tier) (*actioncatalog.Catalog, error) {
-	removed, _, err := ShareCatalog("tier-removed|"+BaseCatalogKey(tier, dotcom, false), func() (*actioncatalog.Catalog, WithheldActions, error) {
-		built, buildErr := tierRemovedCatalog(UnboundClient(dotcom), tier)
+// sharedTierRemovedCatalog is the catalog of the actions the tier and the
+// build remove, built once per tier, build and instance class and shared like
+// the base catalog.
+func sharedTierRemovedCatalog(dotcom bool, tier edition.Tier, build edition.Build) (*actioncatalog.Catalog, error) {
+	removed, _, err := ShareCatalog("tier-removed|"+BaseCatalogKey(tier, build, dotcom, false), func() (*actioncatalog.Catalog, WithheldActions, error) {
+		built, buildErr := tierRemovedCatalog(UnboundClient(dotcom), tier, build)
 		return built, WithheldActions{}, buildErr
 	})
 	return removed, err
@@ -375,7 +380,7 @@ func sharedTierRemovedCatalog(dotcom bool, tier edition.Tier) (*actioncatalog.Ca
 var tierRemovedGroup = groupFromActionSpecGroup
 
 // tierRemovedCatalog builds a catalog of the actions the tier filter removes
-// at tier and nothing else, through the path a served catalog's groups take,
+// at tier and build and nothing else, through the path a served catalog's groups take,
 // so each action carries the ID, the aliases, the individual tool name and the
 // edition a served one would. It is never served, so it is not validated as
 // one: it only names what was removed.
@@ -385,10 +390,10 @@ var tierRemovedGroup = groupFromActionSpecGroup
 // self-managed instance serves, so neither does this one: naming such an
 // action as withheld by the tier would send the operator to pin a tier that
 // still does not serve it (the group credentials inventory, issue 2002).
-func tierRemovedCatalog(client *gitlabclient.Client, tier edition.Tier) (*actioncatalog.Catalog, error) {
+func tierRemovedCatalog(client *gitlabclient.Client, tier edition.Tier, build edition.Build) (*actioncatalog.Catalog, error) {
 	specGroups := forInstanceClass(CollectActionSpecs(client), client.IsGitLabDotCom())
 	catalog := actioncatalog.NewCatalog()
-	for _, specGroup := range tierRemovedSpecGroups(specGroups, tier) {
+	for _, specGroup := range tierRemovedSpecGroups(specGroups, tier, build.Serving(tier, client.IsGitLabDotCom())) {
 		group, err := tierRemovedGroup(specGroup)
 		if err != nil {
 			return nil, fmt.Errorf("build tier-removed group %q: %w", specGroup.ToolName, err)

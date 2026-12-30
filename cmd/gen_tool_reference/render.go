@@ -132,7 +132,7 @@ func renderIndex(ref reference, data domains, lang language, order map[string]in
 	paragraph(&b, lang.generatedNote)
 	paragraph(&b, lang.indexIntro)
 	paragraph(&b, fmt.Sprintf(lang.indexTotals,
-		ref.served[1][edition.Ultimate], ref.served[0][edition.Ultimate], ref.served[0][edition.Premium], ref.served[0][edition.Free]))
+		ref.served[1][edition.Ultimate], ref.served[0][edition.Ultimate], ref.served[0][edition.Premium], ref.unlicensed, ref.served[0][edition.Free]))
 	tools := data.sortedTools()
 	slices.SortStableFunc(tools, func(a, b string) int { return cmp.Compare(order[a], order[b]) })
 	slugs := map[string]string{}
@@ -220,6 +220,10 @@ func availability(group *refGroup, lang language) []string {
 		lines := []string{fmt.Sprintf(lang.servedIntro, total)}
 		for _, tier := range tiers {
 			selfManaged, dotcom := group.served[0][tier], group.served[1][tier]
+			if tier == edition.Free && group.unlicensed > selfManaged {
+				lines = append(lines, fmt.Sprintf(lang.servedBuilds, tierNames[tier], selfManaged, group.unlicensed, dotcom))
+				continue
+			}
 			if selfManaged == dotcom {
 				lines = append(lines, fmt.Sprintf(lang.servedTier, tierNames[tier], selfManaged))
 				continue
@@ -287,11 +291,12 @@ func everywhere(group *refGroup) bool {
 // group's actions call for.
 func actionsIntro(group *refGroup, lang language, version string) string {
 	text := lang.actionsIntro + " " + fmt.Sprintf(lang.requirementIntro, version)
-	destructive, tiered := false, false
+	destructive, tiered, enterprise := false, false, false
 	for _, action := range group.actions {
 		destructive = destructive || action.destructive
 		for _, p := range action.params {
 			tiered = tiered || p.tier > action.tier
+			enterprise = enterprise || p.enterprise
 		}
 	}
 	if destructive {
@@ -300,23 +305,38 @@ func actionsIntro(group *refGroup, lang language, version string) string {
 	if tiered {
 		text += " " + lang.paramTierNote
 	}
+	if enterprise {
+		text += " " + lang.paramEnterpriseNote
+	}
 	return text
 }
 
 // tierLabel is the tier an action is served from, with the mark a table cell
-// carries when one instance class alone serves it: GitLab.com when no
-// self-managed instance does, and GitLab's product name Self-Managed when
-// GitLab.com does not. Both are names, which read the same in every language,
-// so the summary tables of the two languages measure the same.
+// carries when not every instance of the tier serves it: GitLab.com when no
+// self-managed instance does, GitLab's product name Self-Managed when
+// GitLab.com does not, and Enterprise Edition when Community Edition does
+// not. All are names, which read the same in every language, so the summary
+// tables of the two languages measure the same.
 func tierLabel(action *refAction) string {
+	var marks []string
 	if action.dotcomOnly {
-		return tierNames[action.tier] + " (GitLab.com)"
+		marks = append(marks, "GitLab.com")
 	}
 	if action.selfManagedOnly {
-		return tierNames[action.tier] + " (Self-Managed)"
+		marks = append(marks, "Self-Managed")
 	}
-	return tierNames[action.tier]
+	if action.enterpriseOnly {
+		marks = append(marks, enterpriseEdition)
+	}
+	if len(marks) == 0 {
+		return tierNames[action.tier]
+	}
+	return tierNames[action.tier] + " (" + strings.Join(marks, ", ") + ")"
 }
+
+// enterpriseEdition is the name of the build of GitLab an action or a
+// parameter is marked with when Community Edition does not have it.
+const enterpriseEdition = "Enterprise Edition"
 
 // summaryTable lists the group's actions. The tier column is left out when
 // every action carries the same tier, which the availability section already
@@ -370,6 +390,9 @@ func writeAction(b *strings.Builder, action *refAction, lang language, linkTo fu
 	}
 	if action.selfManagedOnly {
 		tier = fmt.Sprintf(lang.factSelfManagedOnly, tier)
+	}
+	if action.enterpriseOnly {
+		tier = fmt.Sprintf(lang.factEnterpriseOnly, tier)
 	}
 	facts = append(facts,
 		fmt.Sprintf(lang.factTier, tier),
@@ -468,7 +491,8 @@ func behavior(action *refAction, lang language) string {
 }
 
 // parameterTable lists an action's parameters. A parameter served from a
-// higher tier than its action carries that tier after its name.
+// higher tier than its action carries that tier after its name, and one only
+// an Enterprise Edition instance reads carries that.
 func parameterTable(action *refAction, lang language) string {
 	headers := []string{lang.columnParameter, lang.columnType, lang.columnMandatory, lang.columnDesc}
 	rows := make([][]string, 0, len(action.params))
@@ -476,6 +500,9 @@ func parameterTable(action *refAction, lang language) string {
 		name := "`" + p.name + "`"
 		if p.tier > action.tier {
 			name += " (" + tierNames[p.tier] + ")"
+		}
+		if p.enterprise {
+			name += " (" + enterpriseEdition + ")"
 		}
 		mandatory := lang.no
 		if p.required {

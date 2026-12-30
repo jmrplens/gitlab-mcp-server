@@ -2293,7 +2293,7 @@ func TestToolSurfaceSnapshotFor_ShareKeyReusesOneSnapshot(t *testing.T) {
 // object; only a server that built its own can show that the shared object is
 // what a server would have built.
 func TestToolManifest_SharedSnapshotServesTheSameBytesAsAPrivateOne(t *testing.T) {
-	catalog, err := gitlabtools.BuildActionCatalog(nil, gitlabtools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	catalog, err := gitlabtools.BuildActionCatalog(nil, gitlabtools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}

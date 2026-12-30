@@ -353,7 +353,7 @@ without one:
 
 ` + "```bash" + `
 make test-e2e-ce            # boots an unlicensed GitLab and runs common + ce
-make test-e2e-ee            # boots a licensed GitLab and runs common + ee
+make test-e2e-ee            # boots a licensed GitLab and runs common + eebuild + ee
 make e2e-coverage-record    # folds both runs into ` + recordRelPath + `
 ` + "```" + `
 

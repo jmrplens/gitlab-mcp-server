@@ -318,11 +318,11 @@ func runtimeKey(editionToken, tier string) string {
 // matchesRuntime reports whether a runtime key satisfies one -runtime
 // selector.
 //
-// Two shorthands stand for the two Docker targets: ce is any community
-// runtime, and ee is an enterprise runtime holding a license. An enterprise
-// image with no license is neither, because neither target produces it, and
-// a reader expecting ee should be told that its shards came from something
-// else. A full edition/tier key matches itself.
+// Three shorthands stand for the three Docker targets: ce is any community
+// runtime, ee is an enterprise runtime holding a license, and ee-free is one
+// without. An enterprise image with no license is never ee, and a reader
+// expecting ee should be told that its shards came from something else. A full
+// edition/tier key matches itself.
 func matchesRuntime(key, selector string) bool {
 	editionToken, tier, found := strings.Cut(key, "/")
 	if !found {
@@ -334,6 +334,9 @@ func matchesRuntime(key, selector string) bool {
 	case "ee":
 		parsed, known := edition.ParseTier(tier)
 		return editionToken == "enterprise" && known && parsed.IsEnterprise()
+	case "ee-free":
+		parsed, known := edition.ParseTier(tier)
+		return editionToken == "enterprise" && known && !parsed.IsEnterprise()
 	default:
 		return key == strings.TrimSpace(selector)
 	}

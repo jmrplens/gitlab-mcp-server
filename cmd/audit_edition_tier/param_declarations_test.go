@@ -414,7 +414,7 @@ func TestBuildReport_DeclaredParams_AreAnsweredAndTheStaleOnesListed(t *testing.
 				`"documented":"premium","offered_at":"free","doc":"doc/api/boards.md","category":"value-level-gate","reason":"only more than one label needs Premium"}]`,
 		},
 		{name: "stale_declarations_at_the_top", fragment: `{"declaration":"project.group_board_update weight","reason":"` + answersNothing + `"}]`},
-		{name: "summary_counts", fragment: `"param_findings":2,"param_findings_answered":1,"stale_param_declarations":3}`},
+		{name: "summary_counts", fragment: `"param_findings":2,"param_findings_answered":1,"stale_param_declarations":3,`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !strings.Contains(string(data), tc.fragment) {
@@ -452,12 +452,13 @@ func TestBuildReport_EveryFindingAnswered_TheDomainNeedsNoWork(t *testing.T) {
 }
 
 // realTierCatalogs builds the three catalogs the report reads, the way
-// buildReport builds them.
+// buildReport builds them, with Free on an Enterprise Edition build, whose
+// schemas hold every parameter Free is offered anywhere.
 func realTierCatalogs(t *testing.T) tierCatalogs {
 	t.Helper()
 	var catalogs tierCatalogs
 	for level, opts := range []tools.ActionCatalogOptions{
-		{Enterprise: false, IncludeMCP: true},
+		{Build: edition.BuildEnterprise, IncludeMCP: true},
 		{Tier: edition.Premium, IncludeMCP: true},
 		{Enterprise: true, IncludeMCP: true},
 	} {

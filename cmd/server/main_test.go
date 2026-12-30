@@ -348,7 +348,7 @@ func newTestMCPServer(t *testing.T) *mcp.Server {
 			Name:    serverName,
 			Version: "test",
 		}, nil)
-		tools.RegisterAll(server, client, edition.Ultimate)
+		tools.RegisterAll(server, client, edition.Ultimate, edition.BuildEnterprise)
 		resources.Register(server, client)
 		prompts.Register(server, client)
 		testMCPServerShared = server
@@ -4424,7 +4424,7 @@ func TestCreateServer_TokenScopeFilter_AppliesOnEverySurface(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			narrow := listedToolNames(t, client, &config.ServerConfig{ToolSurface: tc.surface, TokenScopes: []string{"read_api"}})
+			narrow := listedToolNames(t, client, &config.ServerConfig{ToolSurface: tc.surface, Build: edition.BuildEnterprise, TokenScopes: []string{"read_api"}})
 			if _, listed := narrow[tc.gated]; listed {
 				t.Errorf("%s is listed for a token with no admin_mode", tc.gated)
 			}
@@ -4435,7 +4435,7 @@ func TestCreateServer_TokenScopeFilter_AppliesOnEverySurface(t *testing.T) {
 			// The control that makes the removal mean something: the same
 			// server with admin_mode still offers the tool, so the row above
 			// cannot pass because of a name that was never registered.
-			admin := listedToolNames(t, client, &config.ServerConfig{ToolSurface: tc.surface, TokenScopes: []string{"api", "admin_mode"}})
+			admin := listedToolNames(t, client, &config.ServerConfig{ToolSurface: tc.surface, Build: edition.BuildEnterprise, TokenScopes: []string{"api", "admin_mode"}})
 			if _, listed := admin[tc.gated]; !listed {
 				t.Errorf("%s is not listed for a token with admin_mode either, so the removal proves nothing", tc.gated)
 			}
@@ -5154,7 +5154,7 @@ func TestRegisterConfiguredToolSurfaceWithCatalog_BuildFailures_AreReported(t *t
 			arrange: func(t *testing.T) error {
 				t.Helper()
 				forced := errors.New("forced index failure")
-				replaceRegistrationHook(t, &metaActionKeys, func(bool, edition.Tier) (map[string]map[string]string, error) {
+				replaceRegistrationHook(t, &metaActionKeys, func(bool, edition.Tier, edition.Build) (map[string]map[string]string, error) {
 					return nil, fmt.Errorf("index the meta action names: %w", forced)
 				})
 				return forced
@@ -6708,7 +6708,7 @@ func TestCreateServer_StartupSelfInspection_ListsTheToolsOnce(t *testing.T) {
 func TestRegisterConfiguredToolSurfaceWithCatalog_IndividualPrebuilt_ReportsExclusions(t *testing.T) {
 	client := newMockGitLabClient(t)
 	cfg := &config.ServerConfig{ToolSurface: config.ToolSurfaceIndividual, ExcludeTools: []string{"issue.list"}}
-	prebuilt, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	prebuilt, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog: %v", err)
 	}
@@ -6733,7 +6733,7 @@ func TestRegisterConfiguredToolSurfaceWithCatalog_IndividualPrebuilt_ReportsExcl
 // was built here.
 func TestRegisterConfiguredToolSurfaceWithCatalog_DynamicAndMetaPrebuilt_KeepTheCatalog(t *testing.T) {
 	client := newMockGitLabClient(t)
-	prebuilt, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	prebuilt, err := tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog: %v", err)
 	}
@@ -7833,6 +7833,31 @@ func TestMatchCatalogActions_EachColumnCarriesItsOwnValue(t *testing.T) {
 	}
 	if matches[0] != want {
 		t.Errorf("match = %+v, want %+v", matches[0], want)
+	}
+}
+
+// TestToolSearchDescription_AnActionCommunityEditionLacks_SaysTheBuild covers
+// the mark of the rows a search lists without knowing which build an instance
+// runs, over the catalog a search reads and at a length the table cuts.
+func TestToolSearchDescription_AnActionCommunityEditionLacks_SaysTheBuild(t *testing.T) {
+	catalog, err := buildToolSearchCatalog(edition.Free)
+	if err != nil {
+		t.Fatalf("buildToolSearchCatalog: %v", err)
+	}
+	for id, marked := range map[actioncatalog.ActionID]bool{"admin.license_get": true, "release.evidence_create": true, "release.get": false} {
+		t.Run(string(id), func(t *testing.T) {
+			action, ok := catalog.Action(id)
+			if !ok {
+				t.Fatalf("a search at Free does not list %s", id)
+			}
+			got := toolSearchDescription(action)
+			if strings.HasPrefix(got, toolSearchEnterpriseMark) != marked {
+				t.Errorf("the row reads %q, want the build named: %t", got, marked)
+			}
+			if !strings.HasSuffix(got, truncateDescription(actionSearchDescription(action))) {
+				t.Errorf("the row reads %q, want it to end with the action's own description", got)
+			}
+		})
 	}
 }
 
@@ -11522,19 +11547,40 @@ func TestServeHTTP_RefusesABodyNestedPastTheInboundDepth(t *testing.T) {
 
 // TestServeHTTP_CacheHints_APinnedTier_KeepsTheToolListForAnHour is the other
 // side of the same hint: a tier the operator pinned cannot change while the
-// server runs, so the tool catalog earns the hour the compiled-in catalogs
-// get, where a detected one is held to five minutes by the test above.
+// server runs once the instance said its build, so the tool catalog earns the
+// hour the compiled-in catalogs get, where a detected one is held to five
+// minutes by the test above. While the build is unread the catalog may still
+// move, a pinned tier's too, and it is held to those five minutes.
 func TestServeHTTP_CacheHints_APinnedTier_KeepsTheToolListForAnHour(t *testing.T) {
-	mockGL := newMockGitLabServer(t)
-	cfg := statelessTestConfig(mockGL.URL, true)
-	cfg.Tier, cfg.TierExplicit = edition.Free, true
-	scope, ttlMs := toolsListCacheHint(t, cfg)
+	for _, tc := range []struct {
+		name    string
+		version string
+		want    float64
+	}{
+		{name: "the build read", version: `{"version":"19.7.0-ee","enterprise":true}`, want: 3600000},
+		{name: "the build unread", version: `{"version":"16.0.0"}`, want: 300000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mockGL := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/v4/version" {
+					http.NotFound(w, r)
+					return
+				}
+				w.Header().Set(hdrContentType, mimeJSON)
+				_, _ = w.Write([]byte(tc.version))
+			}))
+			t.Cleanup(mockGL.Close)
+			cfg := statelessTestConfig(mockGL.URL, true)
+			cfg.Tier, cfg.TierExplicit = edition.Free, true
+			scope, ttlMs := toolsListCacheHint(t, cfg)
 
-	if scope != "private" {
-		t.Errorf("cacheScope = %q, want private", scope)
-	}
-	if ttlMs != 3600000 {
-		t.Errorf("ttlMs = %d, want 3600000 for a pinned tier", ttlMs)
+			if scope != "private" {
+				t.Errorf("cacheScope = %q, want private", scope)
+			}
+			if float64(ttlMs) != tc.want {
+				t.Errorf("ttlMs = %v, want %v", ttlMs, tc.want)
+			}
+		})
 	}
 }
 
@@ -17578,11 +17624,11 @@ func blockedHTTPServerOn(t *testing.T, listener net.Listener) *http.Server {
 // origin, the narrowing, the parameter-schema mode and the capability surface,
 // so two configurations that would list different tools never share one.
 func TestManifestShareKey_NamesTheSharedCatalogAndItsNarrowing(t *testing.T) {
-	cfg := &config.ServerConfig{Tier: edition.Free, ReadOnly: true, MetaParamSchema: "compact"}
+	cfg := &config.ServerConfig{Tier: edition.Free, Build: edition.BuildEnterprise, ReadOnly: true, MetaParamSchema: "compact"}
 	if got := manifestShareKey(config.ToolSurfaceMeta, config.CapabilitySurfaceFull, cfg, actioncatalog.NewCatalog()); got != "" {
 		t.Errorf("manifestShareKey(private catalog) = %q, want empty", got)
 	}
-	shared, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: edition.Free, IncludeMCP: true})
+	shared, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}

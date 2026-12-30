@@ -714,7 +714,7 @@ func listingSurfaces(client *gitlabclient.Client) []listingSurface {
 			out = append(out, listingSurface{
 				name: "meta-" + mode + "/" + tier.String(), schemaMode: mode,
 				setup: func(s *mcp.Server) {
-					catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, IncludeMCP: true}))
+					catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true}))
 					tools.RegisterMetaCatalog(s, catalog)
 					tools.RegisterMetaStandaloneTools(s, client)
 				},
@@ -723,11 +723,11 @@ func listingSurfaces(client *gitlabclient.Client) []listingSurface {
 		out = append(out, listingSurface{
 			name: "individual/" + tier.String(), schemaMode: config.MetaParamSchemaOpaque,
 			setup: func(s *mcp.Server) {
-				catalog, _, err := tools.SharedIndividualCatalog(client, &config.ServerConfig{Tier: tier})
+				catalog, _, err := tools.SharedIndividualCatalog(client, &config.ServerConfig{Tier: tier, Build: edition.BuildEnterprise})
 				cmdutil.MustDo(err)
 				tools.RegisterIndividualCatalogTools(s, catalog, tools.IndividualCatalogRegisterOptions{
 					IncludeStandaloneUtilities: true,
-					SchemaCacheKey:             tools.IndividualSchemaCacheKey(tier),
+					SchemaCacheKey:             tools.IndividualSchemaCacheKey(tier, edition.BuildEnterprise),
 				})
 				tools.RegisterMetaStandaloneTools(s, client)
 			},

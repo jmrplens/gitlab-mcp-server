@@ -369,7 +369,7 @@ func judgeSkips(runtime string, skips []recordedSkip, declarations []skipDeclara
 // prove and each skip of the final pass, and a summary line.
 func runCheckSkips(opts options, stdout, stderr io.Writer) int {
 	if !skipRuntimes[opts.runtime] {
-		fmt.Fprintf(stderr, "audit_e2e_coverage: -check-skips needs -runtime ce or ee, the run whose skips it judges, and was given %q\n", opts.runtime)
+		fmt.Fprintf(stderr, "audit_e2e_coverage: -check-skips needs -runtime ce, ee or ee-free, the run whose skips it judges, and was given %q\n", opts.runtime)
 		return exitUsage
 	}
 	if opts.results == "" {

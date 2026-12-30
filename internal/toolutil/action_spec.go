@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 )
 
 // ActionSpec is the canonical metadata contract for one GitLab action.
@@ -33,7 +35,17 @@ type ActionSpec struct {
 	// Dedicated instance and refuses on GitLab.com, the converse of
 	// GitLabDotComOnly: a catalog built for GitLab.com leaves it out. The two
 	// are never both set.
-	SelfManagedOnly        bool
+	SelfManagedOnly bool
+	// EnterpriseBuildOnly marks an action only an Enterprise Edition build of
+	// GitLab has and no license is needed for: GitLab mounts its route or
+	// declares its mutation from the ee/ tree and checks no licensed feature,
+	// so an unlicensed Enterprise Edition instance answers it and a Community
+	// Edition one does not have it. It is not a tier, since both are served at
+	// Free, so Edition is empty on such an action; one that needs Premium or
+	// Ultimate needs the build already. A catalog built for an instance that
+	// is Community Edition, or that has not said which it is, leaves it out
+	// (ADR-0028).
+	EnterpriseBuildOnly    bool
 	OwnerPackage           string
 	IndividualTool         IndividualToolSpec
 	ContentKind            string
@@ -150,6 +162,7 @@ type ActionSpecOptions struct {
 	Edition                string
 	GitLabDotComOnly       bool
 	SelfManagedOnly        bool
+	EnterpriseBuildOnly    bool
 	OwnerPackage           string
 	IndividualTool         IndividualToolSpec
 	ContentKind            string
@@ -193,6 +206,7 @@ func NewActionSpec(name string, route ActionRoute, opts ActionSpecOptions) Actio
 		Edition:                strings.TrimSpace(opts.Edition),
 		GitLabDotComOnly:       opts.GitLabDotComOnly,
 		SelfManagedOnly:        opts.SelfManagedOnly,
+		EnterpriseBuildOnly:    opts.EnterpriseBuildOnly,
 		OwnerPackage:           strings.TrimSpace(opts.OwnerPackage),
 		IndividualTool:         CloneIndividualToolSpec(opts.IndividualTool),
 		ContentKind:            strings.TrimSpace(opts.ContentKind),
@@ -334,6 +348,7 @@ func actionSpecOptionsFromSpec(spec ActionSpec) ActionSpecOptions {
 		Edition:                spec.Edition,
 		GitLabDotComOnly:       spec.GitLabDotComOnly,
 		SelfManagedOnly:        spec.SelfManagedOnly,
+		EnterpriseBuildOnly:    spec.EnterpriseBuildOnly,
 		OwnerPackage:           spec.OwnerPackage,
 		IndividualTool:         spec.IndividualTool,
 		ContentKind:            spec.ContentKind,
@@ -415,6 +430,12 @@ func (spec ActionSpec) Validate() error {
 	}
 	if spec.GitLabDotComOnly && spec.SelfManagedOnly {
 		return fmt.Errorf("action spec %q cannot be GitLab.com-only and self-managed-only", spec.Name)
+	}
+	if spec.EnterpriseBuildOnly && spec.GitLabDotComOnly {
+		return fmt.Errorf("action spec %q cannot be Enterprise-build-only and GitLab.com-only: GitLab.com runs that build and no other instance serves the action", spec.Name)
+	}
+	if spec.EnterpriseBuildOnly && edition.TierFromEdition(spec.Edition) > edition.Free {
+		return fmt.Errorf("action spec %q cannot be Enterprise-build-only and need the %s tier, which needs that build already", spec.Name, spec.Edition)
 	}
 	if err := validateActionSpecPolicies(spec); err != nil {
 		return err

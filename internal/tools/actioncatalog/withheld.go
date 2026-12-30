@@ -33,16 +33,16 @@ type Withheld struct {
 	// apart by who asks for them, which the answer names.
 	byScope    map[string]ScopeWithheld
 	byOperator map[string]struct{}
-	// byTier names the actions the instance's licensing tier removed, each key
-	// with the lowest tier that serves its action and what would still
-	// withhold it once the tier did, and tier and tierPinned are the tier the
-	// session was built for and whether an operator named it. Like the
-	// operator's narrowing it is not the caller's to resolve, and unlike it
-	// the answer allows that a detected tier may be wrong (issue 956).
-	byTier     map[string]TierWithheld
-	tier       edition.Tier
-	tierPinned bool
-	tierKnown  bool
+	// byTier names the actions the instance's licensing tier or its build
+	// removed, each key with the lowest tier that serves its action and what
+	// would still withhold it once the tier did, and served is what the
+	// session was built for: the tier, whether an operator named it, and the
+	// build. Like the operator's narrowing it is not the caller's to resolve,
+	// and unlike it the answer allows that a detected tier may be wrong (issue
+	// 956).
+	byTier      map[string]TierWithheld
+	served      edition.Served
+	servedKnown bool
 	// byCredentialKind names the actions GitLab refuses to the session's
 	// kind of credential whatever its scopes, an OAuth access token's
 	// (issue 1238), each with the scopes the credential lacks for it besides,
@@ -78,24 +78,23 @@ func (w *Withheld) RecordActions(byTokenScope []ScopeWithheld, byOperator []stri
 	w.byOperator = withheldKeySet(byOperator)
 }
 
-// RecordTier records the actions the instance's licensing tier removed, each
-// with the lowest tier that serves its action, together with the tier the
-// session was built for and whether an operator pinned it rather than the
-// server detecting it. An action the operator excluded by name must not be
-// among them (AUT-004).
-func (w *Withheld) RecordTier(byTier []TierWithheld, tier edition.Tier, pinned bool) {
+// RecordTier records the actions the instance's licensing tier or its build
+// removed, each with the lowest tier that serves its action, together with
+// what the session was built for: the tier, whether an operator pinned it
+// rather than the server detecting it, and the build. An action the operator
+// excluded by name must not be among them (AUT-004).
+func (w *Withheld) RecordTier(byTier []TierWithheld, served edition.Served) {
 	w.byTier = withheldTiers(byTier)
-	w.tier = tier
-	w.tierPinned = pinned
-	w.tierKnown = true
+	w.served = served
+	w.servedKnown = true
 }
 
-// SessionTier is the tier the session was built for and whether an operator
-// pinned it, as [Withheld.RecordTier] recorded them, and known false when
-// nothing recorded one. A refusal of a param the tier left out of an
-// action's schema is worded with it (issue 1239).
-func (w *Withheld) SessionTier() (tier edition.Tier, pinned, known bool) {
-	return w.tier, w.tierPinned, w.tierKnown
+// SessionTier is what the session was built for, as [Withheld.RecordTier]
+// recorded it, and known false when nothing recorded it. A refusal of a param
+// the tier or the build left out of an action's schema is worded with it
+// (issue 1239).
+func (w *Withheld) SessionTier() (served edition.Served, known bool) {
+	return w.served, w.servedKnown
 }
 
 // Holds reports whether the catalog carried the action key and one of the
@@ -196,10 +195,23 @@ func (w *Withheld) credentialKindMessage(toolName, action string, withheld Scope
 // The tier it needs, the tier the session was built for and the way out are
 // the words every tier refusal shares, a param a tier left out of an action's
 // schema among them (issue 1239), so they are toolutil's.
+//
+// An action only an Enterprise Edition build has is explained by the build
+// instead, and no license is named for it. On a Community Edition instance
+// neither kind can be had by anything the operator changes, so the answer says
+// which GitLab has it and stops there: it names nothing else that would
+// withhold the action, and does not ask that the capability not be reported
+// missing, since on that instance it is.
 func (w *Withheld) tierWithheldMessage(toolName, action string, withheld TierWithheld) string {
-	message := fmt.Sprintf("%s: action %q exists but is not available: it needs %s, and %s, so a narrowed action surface was built. %s",
-		toolName, action, toolutil.TierRequired(withheld.Edition), toolutil.SessionTierClause(w.tier, w.tierPinned), toolutil.TierWayOut(w.tierPinned))
-	return message + tierAlsoWithheld(withheld) + " Do not report the capability as missing."
+	needs, clause, wayOut := toolutil.TierRequired(withheld.Edition), toolutil.SessionTierClause(w.served), toolutil.TierWayOut(w.served)
+	if withheld.EnterpriseBuildOnly {
+		needs, clause, wayOut = toolutil.TierRequired(toolutil.NeedsEnterpriseBuild), toolutil.SessionBuildClause(w.served.Build), toolutil.BuildWayOut(w.served.Build)
+	}
+	if w.served.Build == edition.BuildCommunity {
+		return fmt.Sprintf("%s: action %q is not available: it needs %s, and %s. %s", toolName, action, needs, clause, wayOut)
+	}
+	return fmt.Sprintf("%s: action %q exists but is not available: it needs %s, and %s, so a narrowed action surface was built. %s", toolName, action, needs, clause, wayOut) +
+		tierAlsoWithheld(withheld) + " Do not report the capability as missing."
 }
 
 // tierAlsoWithheld is the sentence the tier's answer adds when pinning the
@@ -214,13 +226,17 @@ func tierAlsoWithheld(withheld TierWithheld) string {
 	if withheld.ReadOnlyMode {
 		return " This deployment is also read-only, which withholds the action at any tier, so the operator would have to allow writes as well."
 	}
+	served := "the tier serves"
+	if withheld.EnterpriseBuildOnly {
+		served = "the build is known to have"
+	}
 	scope := ScopeWithheld{ByGitLab: withheld.ByGitLab, ByServer: withheld.ByServer}
 	missing := scope.Missing()
 	if len(missing) == 0 {
 		return ""
 	}
 	scopes, _ := scopeWords(missing)
-	return " Once the tier serves it, " + scopeCauses(scope) + ": reauthorize with " + scopes + " as well."
+	return " Once " + served + " it, " + scopeCauses(scope) + ": reauthorize with " + scopes + " as well."
 }
 
 // scopeCauses says who asks for each scope a credential lacks for an action,

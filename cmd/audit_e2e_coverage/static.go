@@ -22,7 +22,7 @@ import (
 // The tree the static gate reads, relative to the module root, and the
 // harness it reads it against.
 const (
-	// gitlabTestDir is the directory the three runtime packages live under.
+	// gitlabTestDir is the directory the runtime packages live under.
 	gitlabTestDir = "test/e2e/gitlab"
 	// harnessImportPath is the harness package every test calls through.
 	harnessImportPath = "github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
@@ -55,12 +55,29 @@ var staticPatterns = []string{
 	"./test/e2e/modeleval/...",
 }
 
-// placements are the three runtime packages and what each may run.
+// placements are the runtime packages and what each may run: common what any
+// instance serves, ce what is said about an instance without a license,
+// eebuild the Free actions only an Enterprise Edition build has, and ee what a
+// license unlocks.
 const (
-	placementCommon = "common"
-	placementCE     = "ce"
-	placementEE     = "ee"
+	placementCommon  = "common"
+	placementCE      = "ce"
+	placementEEBuild = "eebuild"
+	placementEE      = "ee"
 )
+
+// knownPlacements is the set a package under gitlabTestDir must belong to.
+var knownPlacements = map[string]bool{
+	placementCommon: true, placementCE: true, placementEEBuild: true, placementEE: true,
+}
+
+// actionNeed is what an instance has to be for a catalog action to run there.
+type actionNeed struct {
+	// tier is the minimum licensing tier.
+	tier edition.Tier
+	// enterpriseBuild is whether only an Enterprise Edition build has it.
+	enterpriseBuild bool
+}
 
 // staticConfig is one run of the static gate.
 type staticConfig struct {
@@ -70,8 +87,8 @@ type staticConfig struct {
 	harnessPath string
 	// patterns are the packages to load.
 	patterns []string
-	// catalog is every action the gate accepts, with its minimum tier.
-	catalog map[string]edition.Tier
+	// catalog is every action the gate accepts, with what each needs.
+	catalog map[string]actionNeed
 	// ratchet is whether the ratchet is on.
 	ratchet bool
 	// exemptions is the ratchet's declaration table.
@@ -314,14 +331,14 @@ func (r *staticResult) judge(cfg staticConfig, scans []*packageScan) {
 // judgePlacement checks every site of one package against the catalog and
 // the package's placement.
 func (r *staticResult) judgePlacement(cfg staticConfig, scan *packageScan) {
-	if scan.placement != placementCommon && scan.placement != placementCE && scan.placement != placementEE {
+	if !knownPlacements[scan.placement] {
 		r.Findings = append(r.Findings, staticFinding{
 			Kind:    findingPlacement,
-			Message: fmt.Sprintf("package %s is under %s and is not common, ce or ee", scan.pkgPath, gitlabTestDir),
+			Message: fmt.Sprintf("package %s is under %s and is not common, ce, eebuild or ee", scan.pkgPath, gitlabTestDir),
 		})
 	}
 	for _, site := range scan.sites {
-		tier, known := cfg.catalog[site.ID]
+		need, known := cfg.catalog[site.ID]
 		if !known {
 			r.Findings = append(r.Findings, staticFinding{
 				Kind: findingUnknownID, Pos: site.Pos,
@@ -329,7 +346,13 @@ func (r *staticResult) judgePlacement(cfg staticConfig, scan *packageScan) {
 			})
 			continue
 		}
+		tier := need.tier
 		switch {
+		case scan.placement == placementEEBuild && tier > edition.Free:
+			r.Findings = append(r.Findings, staticFinding{
+				Kind: findingTierPlacement, Pos: site.Pos,
+				Message: fmt.Sprintf("%s is %s and %s runs without a license", site.ID, tier, scan.placement),
+			})
 		case scan.placement != placementEE && tier > edition.Free:
 			r.Findings = append(r.Findings, staticFinding{
 				Kind: findingTierPlacement, Pos: site.Pos,
@@ -358,7 +381,7 @@ func (r *staticResult) judgeUltimate(scan *packageScan, site idSite) {
 // judgeExemptions reports the exemption entries that no longer hold.
 func (r *staticResult) judgeExemptions(cfg staticConfig, exercised map[string]map[string]bool) {
 	for id, exemption := range cfg.exemptions {
-		tier, known := cfg.catalog[id]
+		need, known := cfg.catalog[id]
 		switch {
 		case !known:
 			r.Findings = append(r.Findings, staticFinding{
@@ -370,7 +393,7 @@ func (r *staticResult) judgeExemptions(cfg staticConfig, exercised map[string]ma
 				Kind:    findingStaleExemption,
 				Message: fmt.Sprintf("%s is exempted under the unknown category %q", id, exemption.Category),
 			})
-		case canRun(tier, exercised[id]):
+		case canRun(need, exercised[id]):
 			r.Findings = append(r.Findings, staticFinding{
 				Kind:    findingStaleExemption,
 				Message: id + " is exempted and a package that can run it names it",
@@ -398,11 +421,18 @@ func (r *staticResult) judgeRatchet(cfg staticConfig, exercised map[string]map[s
 	}
 }
 
-// canRun reports whether an action of the given tier is named in a package
-// that can run it: any of the three for a Free action, ee for a licensed one.
-func canRun(tier edition.Tier, placements map[string]bool) bool {
-	if tier > edition.Free {
+// canRun reports whether an action is named in a package that can run it: ee
+// for a licensed one, eebuild or ee for a Free one only an Enterprise Edition
+// build has, and any of them for the rest. common and ce may name such a Free
+// action, to assert how Community Edition answers for it, and a scenario that
+// only sees it withheld has not exercised it.
+func canRun(need actionNeed, placements map[string]bool) bool {
+	switch {
+	case need.tier > edition.Free:
 		return placements[placementEE]
+	case need.enterpriseBuild:
+		return placements[placementEEBuild] || placements[placementEE]
+	default:
+		return placements[placementCommon] || placements[placementCE] || placements[placementEEBuild] || placements[placementEE]
 	}
-	return placements[placementCommon] || placements[placementCE] || placements[placementEE]
 }

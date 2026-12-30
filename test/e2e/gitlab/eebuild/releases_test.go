@@ -3,17 +3,16 @@
 
 //go:build e2e
 
-// releases_test.go covers the collection of a release's evidence, which
-// GitLab serves to Premium and Ultimate: queued for a release that exists,
-// and refused for a tag that carries none.
+// releases_test.go covers the collection of a release's evidence, whose route
+// GitLab mounts from its Enterprise Edition code and holds behind no license:
+// queued for a release that exists, and refused for a tag that carries none.
 
-package ee
+package eebuild
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
@@ -39,7 +38,7 @@ func buildReleaseEvidenceFixture(e *harness.Env) releaseEvidenceFixture {
 // listing. GitLab collects the evidence in a background job, so the scenario
 // does not wait for it to appear on the release.
 func TestRelease_EvidenceCreate_QueuesTheCollection(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium)))
+	e := harness.New(t)
 
 	harness.SurfacesWith(e, buildReleaseEvidenceFixture, func(e *harness.Env, surface harness.Surface, f releaseEvidenceFixture) {
 		s := e.On(surface)

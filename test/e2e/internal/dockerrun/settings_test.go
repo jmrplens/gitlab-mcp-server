@@ -171,13 +171,17 @@ func TestRunStatus_FailedEarlierStep_Wins(t *testing.T) {
 	}
 }
 
-// TestFinalPasses_Runtimes_RunTheThrottleProbeLastOnCEAlone holds the final
-// pass table: ce runs the throttle probe last with its switch, and ee runs
-// nothing last.
-func TestFinalPasses_Runtimes_RunTheThrottleProbeLastOnCEAlone(t *testing.T) {
+// TestFinalPasses_Runtimes_RunTheThrottleProbeLastWithoutALicense holds the
+// final pass table: ce and ee-free, which run the ce package, run the throttle
+// probe last with its switch, and ee runs nothing last.
+func TestFinalPasses_Runtimes_RunTheThrottleProbeLastWithoutALicense(t *testing.T) {
 	want := finalPass{Package: "ce", Test: "TestAuthThrottle_InvalidTokens_SpendTheAddressUnauthenticatedAllowance", Switch: "E2E_AUTH_THROTTLE_PROBE"}
-	if got := finalPasses["ce"]; got != want {
-		t.Fatalf("finalPasses[ce] = %+v, want %+v", got, want)
+	for _, runtime := range []string{"ce", "ee-free"} {
+		t.Run(runtime, func(t *testing.T) {
+			if got := finalPasses[runtime]; got != want {
+				t.Fatalf("finalPasses[%s] = %+v, want %+v", runtime, got, want)
+			}
+		})
 	}
 	if _, ok := finalPasses["ee"]; ok {
 		t.Fatal("ee runs a scenario last")

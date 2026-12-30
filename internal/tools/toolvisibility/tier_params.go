@@ -16,23 +16,24 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// ServedAt records the tier the server was built for and whether an operator
-// pinned it, which a refusal of a param the tier left out of an action's
-// schema is worded with ([ToolActions.TierPrunedRefusal]), and which a call
-// the middleware lets through carries for the meta dispatcher
-// ([toolutil.WithSessionTier]). It sets the index in place and returns it,
-// and a nil index is returned as it came.
-func (t *ToolActions) ServedAt(tier edition.Tier, pinned bool) *ToolActions {
+// ServedAt records what the server was built for, the tier, whether an
+// operator pinned it and the build of the instance, which a refusal of a param
+// either left out of an action's schema is worded with
+// ([ToolActions.TierPrunedRefusal]), and which a call the middleware lets
+// through carries for the meta dispatcher ([toolutil.WithSessionTier]). It
+// sets the index in place and returns it, and a nil index is returned as it
+// came.
+func (t *ToolActions) ServedAt(served edition.Served) *ToolActions {
 	if t == nil {
 		return nil
 	}
-	t.tier, t.tierPinned, t.tierKnown = tier, pinned, true
+	t.served, t.servedKnown = served, true
 	return t
 }
 
 // TierPrunedRefusal answers a call to a registered individual or meta tool
 // that sends params its action's tier left out of the served schema
-// ([toolutil.TierPrunedParams]), with the tier each needs (issue 1239). The
+// ([toolutil.TierPrunedParams]), with what each needs (issue 1239). The
 // SDK validates an individual tool's arguments, and a meta tool's in the full
 // and compact modes its definition does, before any handler runs, and both
 // would refuse such a param as an unexpected property, which reads as a typo
@@ -49,7 +50,7 @@ func (t *ToolActions) ServedAt(tier edition.Tier, pinned bool) *ToolActions {
 // it names too: the tool for an individual tool, and tool/action for a meta
 // tool, as the meta dispatcher names the same refusal in its own record.
 func (t *ToolActions) TierPrunedRefusal(name string, arguments json.RawMessage) (refusal *mcp.CallToolResult, callName string) {
-	if !t.tierKnown {
+	if !t.servedKnown {
 		return nil, ""
 	}
 	route, callName, params := t.paramsRoute(name, arguments)
@@ -64,7 +65,7 @@ func (t *ToolActions) TierPrunedRefusal(name string, arguments json.RawMessage) 
 	if len(pruned) == 0 {
 		return nil, ""
 	}
-	return toolutil.TierPrunedParamsRefusal(callName, route, pruned, t.tier, t.tierPinned, true), callName
+	return toolutil.TierPrunedParamsRefusal(callName, route, pruned, t.served, true), callName
 }
 
 // withoutEmptyPruned returns the arguments of a call [ToolActions.TierPrunedRefusal]
@@ -76,7 +77,7 @@ func (t *ToolActions) TierPrunedRefusal(name string, arguments json.RawMessage) 
 // describes the params.
 func (t *ToolActions) withoutEmptyPruned(name string, arguments json.RawMessage) (json.RawMessage, bool) {
 	route, _, params := t.paramsRoute(name, arguments)
-	if !t.tierKnown || !namesAny(params, toolutil.TierPrunedRoots(route)) {
+	if !t.servedKnown || !namesAny(params, toolutil.TierPrunedRoots(route)) {
 		return nil, false
 	}
 	// A number is kept as it was written, since an id can be wider than the

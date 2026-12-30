@@ -37,6 +37,9 @@ type checkGitLab struct {
 	// message when unset.
 	versionStatus int
 	versionBody   string
+	// version, when set, is the version answer in place of one that names no
+	// build.
+	version string
 	// scopes, when set, is what the token's self description reports; unset
 	// leaves it unanswered, which a start reads as detection unavailable.
 	scopes []string
@@ -63,6 +66,10 @@ func (g *checkGitLab) start(t *testing.T) string {
 					body = `{"message":"unavailable"}`
 				}
 				_, _ = w.Write([]byte(body))
+				return
+			}
+			if g.version != "" {
+				_, _ = w.Write([]byte(g.version))
 				return
 			}
 			_, _ = w.Write([]byte(`{"version":"17.0.0","revision":"abcdef"}`))
@@ -143,10 +150,26 @@ func keepDefaultLogger(t *testing.T) {
 // surface, and the number of tools a client's tools/list is answered with.
 func TestRunCheck_AWorkingConfiguration_ReportsWhatAClientIsServed(t *testing.T) {
 	cases := []struct {
-		name string
-		env  map[string]string
-		want []string
+		name    string
+		version string
+		env     map[string]string
+		want    []string
 	}{
+		{
+			name:    "a paid tier pinned on Community Edition",
+			version: `{"version":"19.7.0","enterprise":false}`,
+			env:     map[string]string{"GITLAB_MCP_TIER": "ultimate"},
+			want: []string{
+				"  build     Community Edition\n",
+				"  tier      free, since GitLab Community Edition takes no license; GITLAB_MCP_TIER named ultimate\n",
+			},
+		},
+		{
+			name:    "a tier pinned on Enterprise Edition",
+			version: `{"version":"19.7.0-ee","enterprise":true}`,
+			env:     map[string]string{"GITLAB_MCP_TIER": "free"},
+			want:    []string{"  build     Enterprise Edition\n", "  tier      free, pinned by GITLAB_MCP_TIER\n"},
+		},
 		{
 			name: "the default surface and a detected tier",
 			want: []string{
@@ -167,7 +190,7 @@ func TestRunCheck_AWorkingConfiguration_ReportsWhatAClientIsServed(t *testing.T)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			instance := (&checkGitLab{}).start(t)
+			instance := (&checkGitLab{version: tc.version}).start(t)
 			checkEnv(t, instance)
 			for key, value := range tc.env {
 				t.Setenv(key, value)
@@ -531,7 +554,9 @@ func TestRunCheck_AFineGrainedGrant_ReportsWhatItCannotRead(t *testing.T) {
 	}
 	var out bytes.Buffer
 	report.write(&out)
-	const unreadable = "  version   not readable with this token\n  user      not readable with this token\n"
+	const unreadable = "  version   not readable with this token\n" +
+		"  build     not readable with this token, so what only Enterprise Edition has is withheld at Free\n" +
+		"  user      not readable with this token\n"
 	if !strings.Contains(out.String(), unreadable) {
 		t.Errorf("report does not carry %q:\n%s", unreadable, out.String())
 	}

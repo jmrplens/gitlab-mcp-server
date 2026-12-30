@@ -158,6 +158,20 @@ func TestApplyHTTPEnvOverlay_TierOnlyPins(t *testing.T) {
 		}
 	})
 
+	t.Run("a tier spelled ce pins Free and is still known by its spelling", func(t *testing.T) {
+		hcfg := newOverlayConfig()
+		tier := edition.Free
+		applyHTTPEnvOverlay(hcfg, &config.HTTPEnvOverlay{Tier: &tier, TierExplicit: true, TierSpelledCE: true})
+
+		resolved, explicit, err := resolveHTTPTier(hcfg)
+		if err != nil || resolved != edition.Free || !explicit {
+			t.Fatalf("resolveHTTPTier() = (%s, %t, %v), want Free pinned", resolved, explicit, err)
+		}
+		if cfg := configFromHTTPFlags(hcfg, "", resolved, explicit); !cfg.TierSpelledCE {
+			t.Errorf("TierSpelledCE = false for the tier %q, want the spelling kept", hcfg.tier)
+		}
+	})
+
 	t.Run("non-explicit environment tier leaves detection alone", func(t *testing.T) {
 		hcfg := newOverlayConfig()
 		tier := edition.Free

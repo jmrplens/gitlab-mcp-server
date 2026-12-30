@@ -79,5 +79,5 @@ func evidenceCreateError(err error) error {
 			"collecting release evidence needs the right to create releases, the Developer role or higher")
 	}
 	return toolutil.WrapErrWithStatusHint(opEvidenceCreate, err, http.StatusNotFound,
-		"verify tag_name with release.list; the route exists only on GitLab Premium and Ultimate")
+		"verify tag_name with release.list; the route exists only on GitLab Enterprise Edition")
 }

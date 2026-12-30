@@ -44,7 +44,7 @@ func checkFixture(t *testing.T) (opts options, doc *coverageRecord, pagePath str
 		// Both halves, which is what `make analyze` and a developer ask for;
 		// the tests that are about one half alone turn the other off.
 		checkRecord: true, checkRecordPage: true,
-		catalogs: func(edition.Tier) (*servedCatalog, error) { return fixtureCatalog(), nil },
+		catalogs: func(edition.Tier, edition.Build) (*servedCatalog, error) { return fixtureCatalog(), nil },
 		// No probe by default: whether a revision is reachable from HEAD is
 		// about the repository the test runs in, which is not what any of
 		// these assertions is about.
@@ -429,7 +429,7 @@ func TestCheckRecord_EntryBeforeTheCapabilityGrain_IsANote(t *testing.T) {
 func TestCheckRecord_CatalogDrift_Notes(t *testing.T) {
 	silentProbe(t)
 	opts, doc, _ := checkFixture(t)
-	opts.catalogs = func(edition.Tier) (*servedCatalog, error) {
+	opts.catalogs = func(edition.Tier, edition.Build) (*servedCatalog, error) {
 		catalog := fixtureCatalog()
 		delete(catalog.actions, "issue.list")
 		for i, id := range catalog.ids {
@@ -462,7 +462,7 @@ func TestCheckRecord_CatalogDrift_Notes(t *testing.T) {
 func TestCheckRecord_CatalogUnbuildable_IsAnError(t *testing.T) {
 	silentProbe(t)
 	opts, doc, _ := checkFixture(t)
-	opts.catalogs = func(edition.Tier) (*servedCatalog, error) { return nil, errors.New("no catalog") }
+	opts.catalogs = func(edition.Tier, edition.Build) (*servedCatalog, error) { return nil, errors.New("no catalog") }
 	if _, err := checkRecord(opts, doc, checkClock); err == nil {
 		t.Error("checkRecord() = nil error, want the catalog failure returned")
 	}
@@ -685,7 +685,7 @@ func TestRunCheckRecord_Note_IsPrintedAndDoesNotFail(t *testing.T) {
 func TestRunCheckRecord_CatalogUnbuildable_IsAUsageError(t *testing.T) {
 	silentProbe(t)
 	opts, _, _ := checkFixture(t)
-	opts.catalogs = func(edition.Tier) (*servedCatalog, error) { return nil, errors.New("no catalog") }
+	opts.catalogs = func(edition.Tier, edition.Build) (*servedCatalog, error) { return nil, errors.New("no catalog") }
 
 	var stdout, stderr strings.Builder
 	if code := runCheckRecord(opts, &stdout, &stderr); code != exitUsage {

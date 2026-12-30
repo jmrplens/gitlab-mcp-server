@@ -65,12 +65,6 @@ const (
 	actionDORADeploymentFrequency harness.ActionID = "dora_metrics.deployment_frequency"
 )
 
-// A release's evidence, which GitLab collects on request for Premium and
-// Ultimate.
-const (
-	actionReleaseEvidenceCreate harness.ActionID = "release.evidence_create"
-)
-
 // Dependencies and their exports.
 const (
 	actionDependencyList           harness.ActionID = "dependency.list"
@@ -388,12 +382,9 @@ const (
 	actionGroupPushRuleDelete harness.ActionID = "group.push_rule_delete"
 )
 
-// Billable members and provisioned users.
+// Provisioned users.
 const (
-	actionGroupBillableMembersList           harness.ActionID = "group.group_billable_members_list"
-	actionGroupBillableMemberMembershipsList harness.ActionID = "group.group_billable_member_memberships_list"
-	actionGroupBillableMemberRemove          harness.ActionID = "group.group_billable_member_remove"
-	actionGroupListProvisionedUsers          harness.ActionID = "group.list_provisioned_users"
+	actionGroupListProvisionedUsers harness.ActionID = "group.list_provisioned_users"
 )
 
 // The group members' share and unshare, Free in the catalog and driven here
@@ -492,10 +483,6 @@ const (
 	actionMRDependencyCreate            harness.ActionID = "merge_request.dependency_create"
 	actionMRDependencyDelete            harness.ActionID = "merge_request.dependency_delete"
 )
-
-// The merge request that adds a CI/CD configuration to a project, a route
-// only GitLab's EE codebase mounts (issue 1604).
-const actionMRCreateCIConfig harness.ActionID = "merge_request.create_ci_config"
 
 // The two writes any instance serves, called here for the approvals they can
 // ask for, which only a licensed one applies.
@@ -641,12 +628,6 @@ const (
 	actionAccessRequestGroup     harness.ActionID = "access.request_group"
 	actionAccessRequestListGroup harness.ActionID = "access.request_list_group"
 	actionAccessApproveGroup     harness.ActionID = "access.approve_group"
-)
-
-// The exchange of the request's credential for a short-lived JWT of one
-// modular service, a route only GitLab's EE codebase mounts (issue 1613).
-const (
-	actionAccessTokenExchange harness.ActionID = "access.token_exchange"
 )
 
 // The semantic code search, a search action GitLab serves on Premium and

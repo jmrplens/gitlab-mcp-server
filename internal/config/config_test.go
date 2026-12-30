@@ -936,6 +936,43 @@ func TestServerConfig_CopiesServerScopedFields(t *testing.T) {
 	}
 }
 
+// TestServerConfig_Served_IsWhatTheServerIsBuiltFor verifies the tier, the pin
+// and the build a snapshot is read as, that recording what an instance
+// answered moves the tier and the build and leaves the pin alone, and that no
+// snapshot at all is a Free one of a build nobody read.
+func TestServerConfig_Served_IsWhatTheServerIsBuiltFor(t *testing.T) {
+	cfg := &ServerConfig{Tier: edition.Ultimate, TierExplicit: true}
+	if got, want := cfg.Served(), (edition.Served{Tier: edition.Ultimate, Pinned: true}); got != want {
+		t.Errorf("Served() = %+v, want %+v", got, want)
+	}
+	cfg.SetServed(edition.Served{Tier: edition.Free, Build: edition.BuildCommunity})
+	if got, want := cfg.Served(), (edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildCommunity}); got != want {
+		t.Errorf("Served() = %+v after the instance answered, want %+v", got, want)
+	}
+	if got := (*ServerConfig)(nil).Served(); got != (edition.Served{}) {
+		t.Errorf("Served() = %+v with no configuration, want the zero value", got)
+	}
+}
+
+// TestTierSpelledCE_IsTheOlderSpellingOfFree verifies that the word is read
+// apart from the tier it names, case and spaces aside, and by [Load].
+func TestTierSpelledCE_IsTheOlderSpellingOfFree(t *testing.T) {
+	for value, want := range map[string]bool{"ce": true, " CE ": true, "free": false, "": false, "premium": false} {
+		t.Run(value, func(t *testing.T) {
+			t.Setenv("GITLAB_URL", testGitLabURL)
+			t.Setenv("GITLAB_TOKEN", testGitLabToken)
+			t.Setenv("GITLAB_MCP_TIER", value)
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf(fmtLoadUnexpected, err)
+			}
+			if got := TierSpelledCE(value); got != want || cfg.TierSpelledCE != want {
+				t.Errorf("TierSpelledCE(%q) = %t and Load() reads %t, want %t", value, got, cfg.TierSpelledCE, want)
+			}
+		})
+	}
+}
+
 // TestServerConfig_PersonalTokensRefused_FollowsTheOAuthApplicationPin pins
 // the bit every pool entry reads to word the answer to an action GitLab
 // serves only a personal access token (register rows AUT-009 and ADM-004):

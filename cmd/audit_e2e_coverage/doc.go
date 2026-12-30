@@ -181,7 +181,7 @@
 //
 // -check-skips reads the go test -json stream of one Docker run (-results)
 // and fails on every test whose last run ended skipped that no entry of
-// skip_declarations.go covers for that run's -runtime, ce or ee, and on every
+// skip_declarations.go covers for that run's -runtime, ce, ee or ee-free, and on every
 // entry for that runtime no skip matched. An entry names the package, the test
 // or a test whose every subtest it covers, a fragment the printed reason must
 // contain, a category and a reason, so it excuses one skip for the reason it
@@ -193,7 +193,7 @@
 // verdict that says nothing about the server, so a run could pass while leaving
 // out whatever it liked: the two complete runs of de1ab3b49 ended with eleven
 // skipped tests in seven test functions on CE and ten in five on EE, and
-// nothing read them (issue 1014). make test-e2e-ce and make test-e2e-ee apply
+// nothing read them (issue 1014). The Docker targets apply
 // it through the e2e orchestrator (test/e2e/internal/dockerrun), after the
 // tests, and it decides the status only of a run whose tests passed.
 //

@@ -128,6 +128,15 @@ func TestGoogleCloudScripts_Refusals(t *testing.T) {
 	}
 }
 
+// TestDownloadGoogleCloudScript_PathThatCannotBeBuilt_ReturnsTheError verifies
+// a request client-go cannot build is an error naming the operation.
+func TestDownloadGoogleCloudScript_PathThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	if _, err := downloadGoogleCloudScript(t.Context(), client, "google_cloud_script", "5", "projects/%zz/script", nil); err == nil || !strings.Contains(err.Error(), "google_cloud_script") {
+		t.Errorf("downloadGoogleCloudScript() error = %v, want one naming the operation", err)
+	}
+}
+
 // TestGoogleCloudScripts_RefuseBeforeAnyRequest covers the inputs refused,
 // and a cancelled context, with no request sent.
 func TestGoogleCloudScripts_RefuseBeforeAnyRequest(t *testing.T) {

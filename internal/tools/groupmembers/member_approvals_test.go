@@ -250,6 +250,10 @@ func TestMemberApprovals_GitLabRefusals(t *testing.T) {
 			_, err := Approve(ctx, c, ApproveInput{GroupID: "g/sub", MemberID: 9})
 			return err
 		}},
+		{name: "approve a membership not awaiting", status: http.StatusBadRequest, body: `{"message":"400 Bad request - No memberships found"}`, want: "nothing was changed; list those awaiting approval with group.group_pending_member_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := Approve(ctx, c, ApproveInput{GroupID: "g", MemberID: 9})
+			return err
+		}},
 		{name: "approve all refused otherwise", status: http.StatusInternalServerError, want: "group_member_approve_all", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ApproveAll(ctx, c, ApproveAllInput{GroupID: "g"})
 			return err
@@ -288,6 +292,19 @@ func TestMemberApprovals_GitLabRefusals(t *testing.T) {
 				t.Fatalf("error = %v, want one naming %q", err, tt.want)
 			}
 		})
+	}
+}
+
+// TestMemberApprovals_PathThatCannotBeBuilt_ReturnsTheError verifies the one
+// failure before anything is sent: a request client-go cannot build.
+func TestMemberApprovals_PathThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	const path = "groups/%zz/members"
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	if _, err := doOverride(t.Context(), client, http.MethodPost, path); err == nil {
+		t.Error("doOverride() error = nil, want the error of the request that cannot be built")
+	}
+	if err := sendNoContent(t.Context(), client, "group_member_approve", http.MethodPut, path, nil); err == nil || !strings.Contains(err.Error(), "group_member_approve") {
+		t.Errorf("sendNoContent() error = %v, want one naming the operation", err)
 	}
 }
 

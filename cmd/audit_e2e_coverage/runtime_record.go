@@ -56,7 +56,11 @@ const recordSchemaVersion = 1
 // recordRuntimes are the two runtimes the record is written under, in the
 // order the page lists them.
 //
-// They are the two Docker targets and nothing else: `make test-e2e-gitlab`
+// They are the two Docker targets that between them run every scenario, and
+// nothing else. The third, `make test-e2e-ee-free`, runs what they run on the
+// one kind of instance neither boots, an Enterprise Edition build without a
+// license, so it is a gate on that instance and adds no action to the record:
+// what only eebuild names, `make test-e2e-ee` runs too. `make test-e2e-gitlab`
 // writes a third directory, `self-hosted`, whose instance is the developer's
 // own and whose catalog nobody else can reproduce, so a record holding it
 // would be a claim no checkout could check.

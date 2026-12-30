@@ -142,11 +142,16 @@ func TestProjectMembers_ImportFromAnotherProjectAndListDirect(t *testing.T) {
 			e.T.Errorf("member_direct_list answered %+v, want %s as a Developer", direct.Members, user.Username)
 		}
 		// Both editions declare skip_users and only the Enterprise one applies
-		// it, licensed or not: a Community instance lists the user still.
-		others := memberIDs(harness.Do[members.ListOutput](s, actionMemberDirectList, withParams(params, map[string]any{"skip_users": []int64{user.ID}})).Members)
-		if skipped := !containsID(others, user.ID); len(others) == 0 || skipped != e.Runtime().Enterprise {
-			e.T.Errorf("the direct members with user %d skipped are %v on an instance whose Enterprise flag is %t, want the owner listed and the user left out on Enterprise Edition alone",
-				user.ID, others, e.Runtime().Enterprise)
+		// it, licensed or not: a Community instance would list the user still,
+		// so its session refuses the param rather than send it.
+		skipping := withParams(params, map[string]any{"skip_users": []int64{user.ID}})
+		if !e.Runtime().Enterprise {
+			harness.ExpectToolError(s, actionMemberDirectList, skipping, skipUsersNeedsEnterprise)
+			return
+		}
+		others := memberIDs(harness.Do[members.ListOutput](s, actionMemberDirectList, skipping).Members)
+		if len(others) == 0 || containsID(others, user.ID) {
+			e.T.Errorf("the direct members with user %d skipped are %v, want the owner listed and the user left out", user.ID, others)
 		}
 	})
 }

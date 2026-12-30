@@ -171,7 +171,22 @@ func authorizeDecisions() []Decision {
 			// both answers); a first pass that returned no group asks the
 			// groups themselves without topLevelOnly, under the same page
 			// size and bound.
-			Decided: []string{"issue 900", "issue 952", "issue 1224", "issue 956", "issue 1239", "issue 1782", "issue 1491"},
+			//
+			// ADR-0028 split the build from the tier: whether the instance is
+			// Community or Enterprise Edition is read from GitLab whatever the
+			// operator named, from the version answer and, when that says
+			// nothing, from how the license route is answered (only GitLab's own
+			// 404 body for an unmounted route says Community Edition). Community
+			// Edition takes no license, so it is Free whatever a step left
+			// unread and whatever tier was pinned, which a warning names, and at
+			// Free it is served neither the actions nor the params only an
+			// Enterprise Edition build has. A build nobody read is unknown
+			// authority as well, and it is resolved narrow at Free, where what it
+			// withholds would be a param GitLab ignores in silence, and wide
+			// under a pinned paid tier, where GitLab's own 404 corrects it; it is
+			// warned about and asked again (AUT-010) until it is read. "ce" is an
+			// older spelling of free and names no build.
+			Decided: []string{"issue 900", "issue 952", "issue 1224", "issue 956", "issue 1239", "issue 1782", "issue 1491", "ADR-0028"},
 			Refusals: []Refusal{
 				{Methods: []string{"tools/call"}, Channel: Withheld, Answer: AskOperator, At: withheld},
 				{
@@ -192,6 +207,11 @@ func authorizeDecisions() []Decision {
 				enforce(pkgGitLab, "membershipContext"),
 				enforce(pkgGitLab, "Client.DetectTier"),
 				enforce(pkgGitLab, "Client.ResolveTier"),
+				enforce(pkgGitLab, "Client.DetectPinnedTier"),
+				enforce(pkgGitLab, "Client.ResolvePinnedTier"),
+				enforce(pkgGitLab, "Client.ResolveBuild"),
+				enforce(pkgGitLab, "buildFromLicense"),
+				enforce(pkgTools, "tierServes"),
 				enforce(pkgGitLab, "Client.tierFromInstancePlan"),
 				enforce(pkgGitLab, "Client.membershipStepApplies"),
 				enforce(pkgGitLab, "tierReadUnresolved"),
@@ -463,8 +483,8 @@ func authorizeDecisions() []Decision {
 			// the shape of that tier, with its client, identity and credential
 			// age, under an owner of its own, so its listens are told
 			// credential_reset and its stateful sessions get ADM-007's 404; a
-			// provisional answer no higher than the entry's keeps it, so an
-			// entry changes at most twice. An instance that keeps failing the
+			// provisional answer no higher than the entry's keeps it, so its tier
+			// changes at most twice. An instance that keeps failing the
 			// probe costs GitLab at most one probe per provisional entry per
 			// wait, and the pool bounds the entries. Stdio asks its own
 			// provisional tier again on the same schedule (issue 1822): the
@@ -475,10 +495,17 @@ func authorizeDecisions() []Decision {
 			// list-changed notifications the server already declares, rather than
 			// replacing an entry no stdio session has. The same rule holds: a
 			// provisional answer no higher is kept and asked again, a tier
-			// answered whole is kept and not asked again, and under
-			// GITLAB_MCP_TIER nothing is asked.
+			// answered whole is kept and not asked again.
+			//
+			// ADR-0028: an entry or a process whose instance did not say which
+			// build it is is asked again on the same schedule, whether or not its
+			// tier is provisional and under a pinned tier too, where the build is
+			// the one question asked. It is what decides at Free which actions
+			// and params are served and what a pinned Premium or Ultimate cannot
+			// hold on, so the answer moves the catalog as a tier does, once,
+			// since a build that was read is not asked again.
 			ID: "AUT-010", Question: Authorize, Kind: Lifetime, Class: ClassE, Disposition: Valued,
-			Resource: "how long a provisional tier is served before it is asked again",
+			Resource: "how long a provisional tier, or a build of GitLab nobody read, is served before it is asked again",
 			Key:      KeyEntry, StdioKey: KeyProcess,
 			Values: []string{"TierProvisionalRetry", "TierProvisionalRetryMax"},
 			Source: OptionOnly, Zero: ZeroSelectsDefault,
@@ -490,7 +517,7 @@ func authorizeDecisions() []Decision {
 			// leave a provisional tier served for the entry's life, which is
 			// what the row exists to end.
 			ZeroBy:  "issue 1782",
-			Decided: []string{"issue 1782", "issue 1822"},
+			Decided: []string{"issue 1782", "issue 1822", "ADR-0028"},
 			Refusals: []Refusal{
 				listenEnd("credential_reset", StartOver, refuse(pkgServer, "endOfCredentialReset")),
 			},

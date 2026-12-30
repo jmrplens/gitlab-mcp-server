@@ -551,13 +551,16 @@ func startStubGitLab(t *testing.T, routes ...stubRoute) *httptest.Server {
 const stubGitLabVersion = "18.0.0"
 
 // startStubGitLabAt is [startStubGitLab] reporting version as its release, for
-// a test of what the harness does with the release an instance answers.
+// a test of what the harness does with the release an instance answers. It
+// says it is Community Edition unless a route answers for the license, which
+// that build does not have and is therefore never asked for.
 func startStubGitLabAt(t *testing.T, version string, routes ...stubRoute) *httptest.Server {
 	t.Helper()
 
+	enterprise := slices.ContainsFunc(routes, func(route stubRoute) bool { return strings.HasSuffix(route.pattern, "/api/v4/license") })
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/version", func(w http.ResponseWriter, _ *http.Request) {
-		writeStubJSON(w, map[string]any{"version": version, "revision": "abcdef", "enterprise": false})
+		writeStubJSON(w, map[string]any{"version": version, "revision": "abcdef", "enterprise": enterprise})
 	})
 	// The health check reads /metadata, which GitLab serves with the same
 	// entity as the deprecated /version, while edition detection still reads

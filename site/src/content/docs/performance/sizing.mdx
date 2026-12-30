@@ -107,14 +107,15 @@ of it:
 | Input                | Values in one deployment                                                               |
 | -------------------- | -------------------------------------------------------------------------------------- |
 | Tier                 | 1 with `--tier` pinned; up to 3 (free, premium, ultimate) when detected per credential |
+| GitLab edition       | 1, or 2 for a deployment publishing a Community and an Enterprise Edition instance     |
 | Token scopes         | 2, because only `admin_mode` changes the catalog                                       |
 | Scope detection      | 2, or 1 with `--ignore-scopes`                                                         |
 | `read_api` narrowing | 2, or 1 with `--ignore-scopes`; `--read-only` does not collapse it                     |
 | GitLab.com or not    | 1, or 2 for a deployment publishing both                                               |
 | Everything else      | 1 each; they are process settings                                                      |
 
-A deployment with `--tier` pinned and `--ignore-scopes` produces exactly one
-shape. A typical one produces two to eight, and the worst case is under fifty.
+A deployment with one instance, `--tier` pinned and `--ignore-scopes` produces
+exactly one shape. A typical one produces two to eight, and the worst case is under fifty.
 Each costs one catalog build, which the first `tools/list` of that shape pays:
 0.32 seconds on the dynamic and meta surfaces and 1.28 on individual on the
 reference host, paid once for the process rather than once per credential. A
