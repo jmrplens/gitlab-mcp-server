@@ -88,19 +88,12 @@ type SnippetOutput struct {
 }
 
 // moveExtra is what a snippet storage move sends that
-// gl.SnippetRepositoryStorageMove does not carry: its snippet's author.
+// gl.SnippetRepositoryStorageMove does not carry: its snippet's author, nil
+// when the answer's snippet is null or absent.
 type moveExtra struct {
-	Snippet *struct {
+	Snippet struct {
 		Author *toolutil.UserBasicOutput `json:"author"`
 	} `json:"snippet"`
-}
-
-// author is the snippet author the extra carries, or nil.
-func (x moveExtra) author() *toolutil.UserBasicOutput {
-	if x.Snippet == nil {
-		return nil
-	}
-	return x.Snippet.Author
 }
 
 // capturedMove converts a move client-go decoded with the author its
@@ -286,7 +279,7 @@ func toOutput(m *gl.SnippetRepositoryStorageMove, extra moveExtra) Output {
 			Title:         m.Snippet.Title,
 			Description:   m.Snippet.Description,
 			Visibility:    string(m.Snippet.Visibility),
-			Author:        extra.author(),
+			Author:        extra.Snippet.Author,
 			UpdatedAt:     m.Snippet.UpdatedAt,
 			CreatedAt:     m.Snippet.CreatedAt,
 			ProjectID:     m.Snippet.ProjectID,

@@ -97,10 +97,7 @@ func DownloadMLflowArtifact(ctx context.Context, client *gitlabclient.Client, in
 		}
 		return MLflowArtifactDownloadOutput{}, toolutil.WrapErrWithStatusHint(opDownloadMLflowArtifact, err, http.StatusNotFound, errMLflowArtifactNotFound)
 	}
-	data, err := toolutil.ReadDownload(opDownloadMLflowArtifact, body, errMLflowArtifactTooLarge)
-	if err != nil {
-		return MLflowArtifactDownloadOutput{}, err
-	}
+	data := body.Bytes()
 	return MLflowArtifactDownloadOutput{
 		ProjectID:     in.ProjectID.String(),
 		ModelVersion:  in.ModelVersion,

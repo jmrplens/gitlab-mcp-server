@@ -82,21 +82,15 @@ func FileDownload(ctx context.Context, client *gitlabclient.Client, input FileDo
 		}
 		return FileDownloadOutput{}, toolutil.WrapErrWithStatusHint(opFileDownload, err, http.StatusNotFound, hintFileDownloadNotFound)
 	}
-	data, err := toolutil.ReadDownload(opFileDownload, &body, hintFileDownloadTooLarge)
-	if err != nil {
-		return FileDownloadOutput{}, err
-	}
-	out := FileDownloadOutput{
+	data := body.Bytes()
+	return FileDownloadOutput{
 		ProjectID:     input.ProjectID.String(),
 		PackageID:     input.PackageID,
 		PackageFileID: input.PackageFileID,
+		ContentType:   resp.Header.Get("Content-Type"),
 		SizeBytes:     len(data),
 		ContentBase64: base64.StdEncoding.EncodeToString(data),
-	}
-	if resp != nil && resp.Response != nil {
-		out.ContentType = resp.Header.Get("Content-Type")
-	}
-	return out, nil
+	}, nil
 }
 
 // fileDownloadOptions is the query of the download: the transfer mode the
