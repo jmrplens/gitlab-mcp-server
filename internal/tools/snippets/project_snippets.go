@@ -205,7 +205,7 @@ func ProjectCreate(ctx context.Context, client *gitlabclient.Client, input Proje
 	)
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("project_snippet_create", err, http.StatusBadRequest,
-			"title, file_name, and content are required; visibility must be 'private', 'internal', or 'public'; creating project snippets requires Developer role or higher")
+			"title, file_name, and content are required; visibility must be 'private', 'internal', or 'public'; creating project snippets requires the Reporter role or higher")
 	}
 	out := convertSnippet(snippet)
 	toolutil.FillEmbeddedUsers(captured, &out)
@@ -265,7 +265,7 @@ func ProjectDelete(ctx context.Context, client *gitlabclient.Client, input Proje
 	)
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("project_snippet_delete", err, http.StatusForbidden,
-			"deleting a project snippet requires being the author or Maintainer role")
+			"deleting a project snippet requires being its author with the Reporter role or higher, or the Maintainer role")
 	}
 	return nil
 }

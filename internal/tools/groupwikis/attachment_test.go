@@ -95,7 +95,7 @@ func TestUploadAttachment_Refusal_CarriesTheHint(t *testing.T) {
 		notWant string
 	}{
 		{name: "invalid file", status: http.StatusBadRequest, body: `{"message":"file is invalid"}`, want: hintAttachmentInvalid, notWant: "Developer role"},
-		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, want: "Developer role", notWant: hintAttachmentInvalid},
+		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, want: "the Planner role, or the Developer role or higher, and a Premium or Ultimate license", notWant: hintAttachmentInvalid},
 		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`, want: opUploadAttachment, notWant: "Developer role"},
 	}
 	for _, tt := range tests {

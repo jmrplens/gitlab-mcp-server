@@ -1364,10 +1364,10 @@
 			},
 			"overview": {
 				"en": [
-					"Snippets are pieces of code or text kept outside a repository. Personal snippets belong to the user: list, read, create, update and delete them, read their content or one file of it, list every snippet of the instance (an administrator's), and browse the public ones. Project snippets are the `snippet.project_*` actions. Threaded discussions and notes on a project snippet, and award emoji on a snippet and on its notes, are actions of this group too."
+					"Snippets are pieces of code or text kept outside a repository. Personal snippets belong to the user: list, read, create, update and delete them, read their content or one file of it, list every snippet of the instance (those the user may read), and browse the public ones. Project snippets are the `snippet.project_*` actions. Threaded discussions and notes on a project snippet, and award emoji on a snippet and on its notes, are actions of this group too."
 				],
 				"es": [
-					"Los snippets son fragmentos de código o de texto guardados fuera de un repositorio. Los snippets personales son del usuario: listarlos, leerlos, crearlos, actualizarlos y borrarlos, leer su contenido o un archivo de él, listar todos los snippets de la instancia (cosa de un administrador) y explorar los públicos. Los snippets de proyecto son las acciones `snippet.project_*`. Las discusiones en hilo y las notas de un snippet de proyecto, y los emoji de reacción en un snippet y en sus notas, también son acciones de este grupo."
+					"Los snippets son fragmentos de código o de texto guardados fuera de un repositorio. Los snippets personales son del usuario: listarlos, leerlos, crearlos, actualizarlos y borrarlos, leer su contenido o un archivo de él, listar todos los snippets de la instancia (los que el usuario puede leer) y explorar los públicos. Los snippets de proyecto son las acciones `snippet.project_*`. Las discusiones en hilo y las notas de un snippet de proyecto, y los emoji de reacción en un snippet y en sus notas, también son acciones de este grupo."
 				]
 			},
 			"questions": {

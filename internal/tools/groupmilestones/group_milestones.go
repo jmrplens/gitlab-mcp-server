@@ -378,7 +378,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	m, _, err := client.GL().GroupMilestones.CreateGroupMilestone(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("groupMilestoneCreate", err, http.StatusBadRequest,
-			"title is required and must be unique within the group; start_date and due_date must be YYYY-MM-DD with start_date <= due_date; creating group milestones requires Reporter role or higher")
+			"title is required and must be unique within the group; start_date and due_date must be YYYY-MM-DD with start_date <= due_date; creating group milestones requires the Planner role or higher")
 	}
 	return toOutput(m), nil
 }
@@ -448,7 +448,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	_, err = client.GL().GroupMilestones.DeleteGroupMilestone(string(input.GroupID), globalID, gl.WithContext(ctx))
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("groupMilestoneDelete", err, http.StatusForbidden,
-			"deleting group milestones requires Owner role")
+			"deleting group milestones requires the Planner role or higher")
 	}
 	return nil
 }

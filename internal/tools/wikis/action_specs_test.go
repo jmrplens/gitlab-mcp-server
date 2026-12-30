@@ -11,10 +11,12 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -208,6 +210,45 @@ func TestResolveAttachmentReader_ValidFile(t *testing.T) {
 	}
 	if string(data) != "hello" {
 		t.Errorf("expected 'hello', got %q", string(data))
+	}
+}
+
+// TestRoleTexts_NameThePlannerRole holds what the package says about who may
+// write a wiki to GitLab's role files, where a Planner creates and deletes
+// pages and a Reporter does not, and what it says about who reads an internal
+// note, which a Planner does too.
+func TestRoleTexts_NameThePlannerRole(t *testing.T) {
+	const writers = "the Planner role, or the Developer role or higher"
+	refusing := func(status int) *gitlabclient.Client {
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, status, `{"message":"refused"}`)
+		}))
+	}
+	deleted := Delete(t.Context(), refusing(http.StatusForbidden), DeleteInput{ProjectID: "42", Slug: "home"})
+	_, uploaded := UploadAttachment(t.Context(), refusing(http.StatusBadRequest), UploadAttachmentInput{ProjectID: "42", Filename: "a.png", ContentBase64: "aGVsbG8="})
+	if deleted == nil || uploaded == nil {
+		t.Fatalf("Delete() error = %v, UploadAttachment() error = %v, want both refused", deleted, uploaded)
+	}
+
+	byTool := wikiSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())))
+	noteCreate := byTool["gitlab_wiki_note_create"]
+	properties, _ := noteCreate.Route.InputSchema["properties"].(map[string]any)
+	internal, _ := properties["internal"].(map[string]any)
+	internalText, _ := internal["description"].(string)
+
+	tests := []struct{ name, text, want string }{
+		{"delete refusal", deleted.Error(), "deleting wiki pages requires " + writers},
+		{"upload refusal", uploaded.Error(), "uploading wiki attachments requires " + writers},
+		{"delete usage", byTool["gitlab_wiki_delete"].Usage, "Requires " + writers},
+		{"internal note usage", noteCreate.Usage, "at least the Planner role"},
+		{"internal note parameter", internalText, "at least the Planner role"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !strings.Contains(tt.text, tt.want) {
+				t.Errorf("text = %q, want it to say %q", tt.text, tt.want)
+			}
+		})
 	}
 }
 

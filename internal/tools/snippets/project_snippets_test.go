@@ -20,6 +20,7 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -370,6 +371,46 @@ func TestListAll_APIError(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpected)
 	}
+}
+
+// TestListAll_Forbidden_AsksForNoAdministrator holds a refused list to no
+// suggestion: GitLab answers this route to any signed-in user, so a refusal is
+// about the token and never about the role, and the shared reading of a 403
+// says all there is to say.
+func TestListAll_Forbidden_AsksForNoAdministrator(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+	}))
+	_, err := ListAll(t.Context(), client, ListAllInput{})
+	if err == nil {
+		t.Fatal(errExpected)
+	}
+	if _, hint, found := strings.Cut(err.Error(), "Suggestion: "); found {
+		t.Errorf("hint = %q, want none", hint)
+	}
+}
+
+// TestProjectSnippetWrites_RoleTexts_NameTheReporterRole holds the refused
+// create and delete of a project snippet to the Reporter role, which GitLab
+// lets create one and delete its own.
+func TestProjectSnippetWrites_RoleTexts_NameTheReporterRole(t *testing.T) {
+	refusing := func(status int) *gitlabclient.Client {
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, status, `{"message":"refused"}`)
+		}))
+	}
+	t.Run("create", func(t *testing.T) {
+		_, err := ProjectCreate(t.Context(), refusing(http.StatusBadRequest), ProjectCreateInput{ProjectID: "42", Title: "t", FileName: "f.txt", ContentBody: "hello"})
+		if want := "creating project snippets requires the Reporter role or higher"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %v, want one saying %q", err, want)
+		}
+	})
+	t.Run("delete", func(t *testing.T) {
+		err := ProjectDelete(t.Context(), refusing(http.StatusForbidden), ProjectDeleteInput{ProjectID: "42", SnippetID: 1})
+		if want := "requires being its author with the Reporter role or higher, or the Maintainer role"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %v, want one saying %q", err, want)
+		}
+	})
 }
 
 // TestListAll_WithDateFilters verifies ListAll when with date filters.

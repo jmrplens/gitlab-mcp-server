@@ -1818,6 +1818,26 @@ func TestDelete_APIErrorAfterResolve(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for API failure, got nil")
 	}
+	if want := "deleting group milestones requires the Planner role or higher"; !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want it to say %q", err, want)
+	}
+}
+
+// TestWriteTexts_NameThePlannerRole holds the usage of the delete and the hint
+// of a refused create to Planner, the lowest role GitLab lets write a group's
+// milestones.
+func TestWriteTexts_NameThePlannerRole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"title is taken"}`)
+	}))
+	_, err := Create(t.Context(), client, CreateInput{GroupID: testGroupID, Title: "v1"})
+	if want := "creating group milestones requires the Planner role or higher"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("Create() error = %v, want one saying %q", err, want)
+	}
+	usage := newGroupMilestonesSpecsByTool(t)["gitlab_group_milestone_delete"].Usage
+	if want := "Requires the Planner role or higher."; !strings.Contains(usage, want) {
+		t.Errorf("Usage = %q, want it to say %q", usage, want)
+	}
 }
 
 // TestGetIssues_APIErrorAfterResolve verifies that GetIssuesAfterResolve returns a wrapped error when the GitLab API responds with an error status.

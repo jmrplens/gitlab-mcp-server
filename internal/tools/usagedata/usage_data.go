@@ -253,20 +253,18 @@ type MetricDefinitionsOutput struct {
 // or above the message limit would trade an unbounded read for a response the
 // transport refuses, which answers the caller no better than the read did.
 //
-// This endpoint is admin-only, so it is not the ordinary-tenant exposure the
-// avatar download is. It is bounded for the same reason regardless: an
-// unbounded read of a remote response is a ceiling nobody chose, and being
-// reachable only by an administrator makes it a smaller problem rather than
-// a different one.
+// The endpoint is public and its document is the same for every caller. It is
+// bounded all the same: an unbounded read of a remote response is a ceiling
+// nobody chose.
 const maxMetricDefinitionsBytes = 2 << 20
 
-// GetMetricDefinitions retrieves metric definitions as YAML (admin-only).
+// GetMetricDefinitions retrieves metric definitions as YAML. GitLab serves
+// them to anyone, without a role.
 func GetMetricDefinitions(ctx context.Context, client *gitlabclient.Client, input GetMetricDefinitionsInput) (MetricDefinitionsOutput, error) {
 	reader, _, err := client.GL().UsageData.GetMetricDefinitionsAsYAML(gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"include_paths": input.IncludePaths}))
 	if err != nil {
-		return MetricDefinitionsOutput{}, toolutil.WrapErrWithStatusHint("get_metric_definitions", err, http.StatusForbidden,
-			"requires administrator access; returns YAML metric definitions; self-managed only")
+		return MetricDefinitionsOutput{}, toolutil.WrapErr("get_metric_definitions", err)
 	}
 	defer reader.Close()
 

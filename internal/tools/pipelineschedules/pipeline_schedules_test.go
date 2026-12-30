@@ -1031,7 +1031,7 @@ func TestListTriggeredPipelines_ZeroScheduleID(t *testing.T) {
 // wrong answers.
 func TestScheduleHandlers_EachStatus_CarriesItsOwnHint(t *testing.T) {
 	const (
-		hintOwnerManagesVariables = "only the schedule owner can manage variables"
+		hintOwnerManagesVariables = "only the schedule owner can create or edit its variables, and the project may also limit who can set pipeline variables, which taking ownership does not change. If you are a Maintainer and not the owner, use pipeline.schedule_take_ownership first"
 		hintVariableKeyExists     = "verify the variable key exists on this schedule with pipeline.schedule_get"
 	)
 	ctx := context.Background()
@@ -1044,7 +1044,11 @@ func TestScheduleHandlers_EachStatus_CarriesItsOwnHint(t *testing.T) {
 		hint string
 		call func(client *gitlabclient.Client) error
 	}{
-		{"list/404", http.StatusNotFound, "verify the project exists with project.get and that you have Developer+ role", func(c *gitlabclient.Client) error {
+		{"list/404", http.StatusNotFound, "verify the project exists with project.get; its schedules need the Reporter role or higher unless its pipelines are public", func(c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{ProjectID: "1"})
+			return err
+		}},
+		{"list/403", http.StatusForbidden, "listing pipeline schedules requires the Reporter role or higher, unless the project's pipelines are public", func(c *gitlabclient.Client) error {
 			_, err := List(ctx, c, ListInput{ProjectID: "1"})
 			return err
 		}},
@@ -1097,7 +1101,7 @@ func TestScheduleHandlers_EachStatus_CarriesItsOwnHint(t *testing.T) {
 		{"delete/500 carries no suggestion", http.StatusInternalServerError, "", func(c *gitlabclient.Client) error {
 			return Delete(ctx, c, DeleteInput{ProjectID: "1", ScheduleID: 1})
 		}},
-		{"run/403", http.StatusForbidden, "only the schedule owner can manually trigger a schedule", func(c *gitlabclient.Client) error {
+		{"run/403", http.StatusForbidden, "running a schedule requires the Developer role or higher and, when its ref is protected, the right to run pipelines on that ref; it does not take the schedule's ownership", func(c *gitlabclient.Client) error {
 			_, err := Run(ctx, c, RunInput{ProjectID: "1", ScheduleID: 1})
 			return err
 		}},
@@ -1121,7 +1125,7 @@ func TestScheduleHandlers_EachStatus_CarriesItsOwnHint(t *testing.T) {
 			_, err := CreateVariable(ctx, c, CreateVariableInput{ProjectID: "1", ScheduleID: 1, Key: "K", Value: "V"})
 			return err
 		}},
-		{"create_variable/403", http.StatusForbidden, hintOwnerManagesVariables + ". Take ownership first if you are Maintainer+", func(c *gitlabclient.Client) error {
+		{"create_variable/403", http.StatusForbidden, hintOwnerManagesVariables, func(c *gitlabclient.Client) error {
 			_, err := CreateVariable(ctx, c, CreateVariableInput{ProjectID: "1", ScheduleID: 1, Key: "K", Value: "V"})
 			return err
 		}},
@@ -1129,7 +1133,7 @@ func TestScheduleHandlers_EachStatus_CarriesItsOwnHint(t *testing.T) {
 			_, err := CreateVariable(ctx, c, CreateVariableInput{ProjectID: "1", ScheduleID: 1, Key: "K", Value: "V"})
 			return err
 		}},
-		{"edit_variable/403", http.StatusForbidden, hintOwnerManagesVariables + ". Take ownership first if you are Maintainer+", func(c *gitlabclient.Client) error {
+		{"edit_variable/403", http.StatusForbidden, hintOwnerManagesVariables, func(c *gitlabclient.Client) error {
 			_, err := EditVariable(ctx, c, EditVariableInput{ProjectID: "1", ScheduleID: 1, Key: "K", Value: "V"})
 			return err
 		}},
@@ -1137,7 +1141,7 @@ func TestScheduleHandlers_EachStatus_CarriesItsOwnHint(t *testing.T) {
 			_, err := EditVariable(ctx, c, EditVariableInput{ProjectID: "1", ScheduleID: 1, Key: "K", Value: "V"})
 			return err
 		}},
-		{"delete_variable/403", http.StatusForbidden, hintOwnerManagesVariables, func(c *gitlabclient.Client) error {
+		{"delete_variable/403", http.StatusForbidden, "only the schedule owner or a Maintainer can delete a schedule variable, and the project may also limit who can set pipeline variables", func(c *gitlabclient.Client) error {
 			return DeleteVariable(ctx, c, DeleteVariableInput{ProjectID: "1", ScheduleID: 1, Key: "K"})
 		}},
 		{"delete_variable/404 names the key, not the schedule", http.StatusNotFound, hintVariableKeyExists, func(c *gitlabclient.Client) error {

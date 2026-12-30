@@ -95,22 +95,22 @@ func decorateAuditEventMeta(options *toolutil.ActionSpecOptions, individualTool 
 		options.RelatedActions = []string{actionListInstance, actionGetGroup, actionGetProject}
 		options.IndividualTool.Description = "Get a single instance-level audit event by ID (administrator only). Returns: the audit event with author, entity, event name/type, target details, IP address, and timestamp. See also: gitlab_list_instance_audit_events, gitlab_get_group_audit_event, gitlab_get_project_audit_event."
 	case "gitlab_list_group_audit_events":
-		options.Usage = "List audit events for one group and its subgroups/projects. Use when the prompt asks for a group's security or compliance trail. Identify the group with group_id (ID or URL-encoded path), filter with created_after and created_before (ISO 8601 dates), and paginate with page and per_page. Requires the Owner role plus Premium/Ultimate."
+		options.Usage = "List audit events for one group and its subgroups/projects. Use when the prompt asks for a group's security or compliance trail. Identify the group with group_id (ID or URL-encoded path), filter with created_after and created_before (ISO 8601 dates), and paginate with page and per_page. The Security Manager, Maintainer and Owner roles read every event, the Developer role only its own. Requires Premium/Ultimate."
 		options.Aliases = []string{"list group audit events", "group audit log", "show group audit trail"}
 		options.RelatedActions = []string{actionGetGroup, actionListProject, actionListInstance}
 		options.IndividualTool.Description = "List group-level audit events for a group. Returns: audit events with author, entity, event name/type, details, timestamps, and pagination metadata. See also: gitlab_get_group_audit_event, gitlab_list_project_audit_events, gitlab_list_instance_audit_events."
 	case "gitlab_get_group_audit_event":
-		options.Usage = "Get one exact group-level audit event by group_id plus event_id. Use after a group audit list result or when the prompt already names a concrete group audit event ID. Requires the Owner role plus Premium/Ultimate."
+		options.Usage = "Get one exact group-level audit event by group_id plus event_id. Use after a group audit list result or when the prompt already names a concrete group audit event ID. The Security Manager, Maintainer and Owner roles read every event, the Developer role only its own. Requires Premium/Ultimate."
 		options.Aliases = []string{"get group audit event", "show group audit event", "fetch group audit event"}
 		options.RelatedActions = []string{actionListGroup, actionGetProject, actionGetInstance}
 		options.IndividualTool.Description = "Get a single group-level audit event by group_id and ID. Returns: the audit event with author, entity, event name/type, target details, IP address, and timestamp. See also: gitlab_list_group_audit_events, gitlab_get_project_audit_event, gitlab_get_instance_audit_event."
 	case "gitlab_list_project_audit_events":
-		options.Usage = "List audit events for one project. Use when the prompt asks for a project's security or compliance trail. Identify the project with project_id (ID or URL-encoded path), filter with created_after and created_before (ISO 8601 dates), and paginate with page and per_page. Requires the Maintainer role plus Premium/Ultimate."
+		options.Usage = "List audit events for one project. Use when the prompt asks for a project's security or compliance trail. Identify the project with project_id (ID or URL-encoded path), filter with created_after and created_before (ISO 8601 dates), and paginate with page and per_page. The Security Manager, Maintainer and Owner roles read every event, the Developer role only its own. Requires Premium/Ultimate."
 		options.Aliases = []string{"list project audit events", "project audit log", "show project audit trail"}
 		options.RelatedActions = []string{actionGetProject, actionListGroup, actionListInstance}
 		options.IndividualTool.Description = "List project-level audit events for a project. Returns: audit events with author, entity, event name/type, details, timestamps, and pagination metadata. See also: gitlab_get_project_audit_event, gitlab_list_group_audit_events, gitlab_list_instance_audit_events."
 	case "gitlab_get_project_audit_event":
-		options.Usage = "Get one exact project-level audit event by project_id plus event_id. Use after a project audit list result or when the prompt already names a concrete project audit event ID. Requires the Maintainer role plus Premium/Ultimate."
+		options.Usage = "Get one exact project-level audit event by project_id plus event_id. Use after a project audit list result or when the prompt already names a concrete project audit event ID. The Security Manager, Maintainer and Owner roles read every event, the Developer role only its own. Requires Premium/Ultimate."
 		options.Aliases = []string{"get project audit event", "show project audit event", "fetch project audit event"}
 		options.RelatedActions = []string{actionListProject, actionGetGroup, actionGetInstance}
 		options.IndividualTool.Description = "Get a single project-level audit event by project_id and ID. Returns: the audit event with author, entity, event name/type, target details, IP address, and timestamp. See also: gitlab_list_project_audit_events, gitlab_get_group_audit_event, gitlab_get_instance_audit_event."

@@ -1111,7 +1111,7 @@ func TestGroupWikis_RefusalsCarryTheirOwnOperationAndHint(t *testing.T) {
 		{
 			name: "delete", hinted: http.StatusForbidden, other: http.StatusNotFound,
 			operation: "deleteGroupWikiPage",
-			hint:      "deleting group wiki pages requires Maintainer or Owner role",
+			hint:      "deleting group wiki pages requires the Planner role, or the Developer role or higher",
 			call: func(client *gitlabclient.Client) error {
 				return Delete(context.Background(), client, DeleteInput{GroupID: "mygroup", Slug: "home"})
 			},

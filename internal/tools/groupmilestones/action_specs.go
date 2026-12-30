@@ -173,7 +173,7 @@ var groupMilestoneActionMeta = map[string]groupMilestoneActionMetaEntry{
 		},
 	},
 	"gitlab_group_milestone_delete": {
-		usage:       "Permanently delete a group milestone. Destructive and irreversible. Confirm group_id and milestone_iid before calling. Requires Owner role.",
+		usage:       "Permanently delete a group milestone. Destructive and irreversible. Confirm group_id and milestone_iid before calling. Requires the Planner role or higher.",
 		aliases:     []string{"delete group milestone", "remove group milestone", "destroy group milestone", "drop group milestone"},
 		related:     []string{actionGet, actionList, actionUpdate},
 		description: "Delete a group milestone permanently. Returns: a success confirmation. See also: gitlab_group_milestone_get, gitlab_group_milestone_update.",

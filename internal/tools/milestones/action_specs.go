@@ -188,7 +188,7 @@ func milestoneOptionsForAction(actionName, individualTool string) toolutil.Actio
 			toolutil.SchemaPropertyOverride("state_event", map[string]any{"enum": []any{"close", "activate"}}),
 		}
 	case "milestone_delete":
-		options.Usage = "Delete a milestone from a project by milestone_iid. Requires Maintainer or Owner role."
+		options.Usage = "Delete a milestone from a project by milestone_iid. Requires the Planner role or higher."
 		options.Aliases = []string{"delete milestone", "remove milestone", "destroy milestone", "drop milestone"}
 		options.RelatedActions = []string{actionMilestoneGet, actionMilestoneUpdate, actionMilestoneList}
 		options.IndividualTool.Description = "Delete a milestone permanently from a project by milestone IID. Returns: a success confirmation naming the milestone and project. See also: gitlab_milestone_get, gitlab_milestone_update, gitlab_milestone_list."

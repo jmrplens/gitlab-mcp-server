@@ -308,6 +308,34 @@ func schemaPropertyDescription(t *testing.T, schema map[string]any, propertyName
 	return description
 }
 
+// TestActionSpecs_ScheduleOwnership_IsAskedForOnlyWhereGitLabAsks holds the
+// run and take-ownership usages to GitLab's schedule policy: whoever may
+// create pipelines in the project may run a schedule, while editing one, or
+// writing its variables, takes its ownership. A run that asks for the ownership
+// first sends a model to a destructive call it does not need, one the previous
+// owner cannot undo.
+func TestActionSpecs_ScheduleOwnership_IsAskedForOnlyWhereGitLabAsks(t *testing.T) {
+	byTool := pipelineScheduleSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())))
+	tests := []struct{ tool, want, notWant string }{
+		{"gitlab_pipeline_schedule_run", "Requires the Developer role or higher, not the schedule's ownership", "Only the schedule owner"},
+		{"gitlab_pipeline_schedule_take_ownership", "is a prerequisite for editing schedules owned by others, not for running them", "editing or running"},
+		{"gitlab_pipeline_schedule_update", "Only the schedule owner can edit", "Developer"},
+		{"gitlab_pipeline_schedule_create_variable", "Only the schedule owner can create or edit variables, and only where the project lets them set pipeline variables.", "manage variables"},
+		{"gitlab_pipeline_schedule_edit_variable", "Only the schedule owner can create or edit variables, and only where the project lets them set pipeline variables.", "manage variables"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.tool, func(t *testing.T) {
+			usage := byTool[tt.tool].Usage
+			if !strings.Contains(usage, tt.want) {
+				t.Errorf("Usage = %q, want it to say %q", usage, tt.want)
+			}
+			if strings.Contains(usage, tt.notWant) {
+				t.Errorf("Usage = %q, want it not to say %q", usage, tt.notWant)
+			}
+		})
+	}
+}
+
 // TestPipelineScheduleOptions_UnknownToolKeepsGenericUsage verifies the
 // decorateScheduleMeta no-op path: a tool name with no scheduleActionMeta entry
 // retains the generic placeholder usage rather than panicking.

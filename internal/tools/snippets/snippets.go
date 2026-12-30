@@ -362,7 +362,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	return out, nil
 }
 
-// ListAllInput carries admin-only snippet listing filters and pagination.
+// ListAllInput carries the instance snippet listing filters and pagination.
 // CreatedAfter/CreatedBefore/RepositoryStorage mirror
 // gl.ListAllSnippetsOptions, while the offset pagination maps onto the
 // embedded gl.ListOptions.
@@ -373,7 +373,8 @@ type ListAllInput struct {
 	toolutil.PaginationInput
 }
 
-// ListAll lists all snippets (admin endpoint).
+// ListAll lists every snippet on the instance the caller may read. The route
+// asks only for a signed-in user, so a refusal gets no hint about a role.
 func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInput) (ListOutput, error) {
 	opts := &gl.ListAllSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
@@ -398,8 +399,7 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInpu
 	snippets, resp, err := client.GL().Snippets.ListAllSnippets(opts, gl.WithContext(ctx),
 		toolutil.TimestampParam("created_after", createdAfter), toolutil.TimestampParam("created_before", createdBefore))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("snippet_list_all", err, http.StatusForbidden,
-			"listing all public snippets across the instance requires admin privileges")
+		return ListOutput{}, toolutil.WrapErr("snippet_list_all", err)
 	}
 	out := snippetListOutput(snippets, resp)
 	toolutil.FillEmbeddedUsers(captured, &out)

@@ -464,8 +464,12 @@ func GetVariables(ctx context.Context, client *gitlabclient.Client, input Variab
 	vars, resp, err := client.GL().Pipelines.GetPipelineVariables(string(input.ProjectID), input.PipelineID, gl.WithContext(ctx),
 		toolutil.PaginationRequestOption(toolutil.PaginationInput{Page: input.Page, PerPage: input.PerPage}))
 	if err != nil {
+		if toolutil.IsPermissionRefusal(err) {
+			return VariablesOutput{}, toolutil.WrapErrWithHint("pipelineGetVariables", err,
+				"reading variables requires the Maintainer role or higher, or the Developer role for whoever triggered the pipeline")
+		}
 		return VariablesOutput{}, toolutil.WrapErrWithStatusHint("pipelineGetVariables", err, http.StatusNotFound,
-			"verify pipeline_id with pipeline.list. Reading variables requires Maintainer+ role on the project")
+			"verify pipeline_id with pipeline.list")
 	}
 	out := make([]VariableOutput, len(vars))
 	for i, v := range vars {

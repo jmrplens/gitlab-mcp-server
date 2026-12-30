@@ -459,7 +459,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 
 // Delete removes a project milestone via the GitLab Milestones API
 // (DELETE /projects/:id/milestones/:milestone_id). The IID is resolved
-// to the global ID before the call. Requires Maintainer or Owner role.
+// to the global ID before the call. Requires the Planner role or higher.
 func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput) error {
 	if input.ProjectID == "" {
 		return errors.New("milestoneDelete: project_id is required")
@@ -476,7 +476,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	_, err = client.GL().Milestones.DeleteMilestone(string(input.ProjectID), globalID, gl.WithContext(ctx))
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("milestoneDelete", err, http.StatusForbidden,
-			"deleting milestones requires Maintainer or Owner role")
+			"deleting milestones requires the Planner role or higher")
 	}
 	return nil
 }
