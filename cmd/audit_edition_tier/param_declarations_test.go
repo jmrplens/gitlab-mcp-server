@@ -574,7 +574,9 @@ const (
 	rowSkippedPipeline     = "| `allow_merge_on_skipped_pipeline` | boolean | no | Allow merging merge requests when the pipeline is skipped. Only applies when `only_allow_merge_if_pipeline_succeeds` is `true`. Premium and Ultimate only. |"
 	rowDiscussionsResolved = "| `only_allow_merge_if_all_discussions_are_resolved` | boolean | no | Only allow merging merge requests when all discussions are resolved. When enabled for a group, applies to all projects in the group. Premium and Ultimate only. |"
 	rowRepositoryStorage   = "| `repository_storage` | string | no | Filter by repository storage used by the group (administrators only). Premium and Ultimate only. |"
-	rowMarkedForDeletionOn = "| `marked_for_deletion_on` | date | no | Filter by date when group was marked for deletion. Introduced in GitLab 17.1. Premium and Ultimate only. |"
+	// The page marked this row for the paid tiers until GitLab 19.7, whose page
+	// grades it for none.
+	rowMarkedForDeletionOn = "| `marked_for_deletion_on` | date | no | Filter by date when group was marked for deletion. Introduced in GitLab 17.1. |"
 	rowSecurityReports     = "| `with_security_reports` | boolean | no | Return only projects that have security reports artifacts present in any of their builds. Default is `false`. Ultimate only. |"
 	rowShareGroupAccess    = "| `group_access` | integer | yes | The default `access_level` to assign to the invited group. Possible values: `10` (Guest) to `50` (Owner). On Premium and Ultimate, `5` (Minimal access) is also valid when `id` is a top-level group. |"
 )
@@ -677,6 +679,53 @@ const (
 	routeProjectUpdate        = "PUT /projects/:id"
 )
 
+// TestRunMain_FreePages_GradeTheirPaidActionsRight drives the entry point over
+// Free pages of the domains that hold a paid action their page does not mark,
+// and asserts the action is graded Premium with its reason and matches the
+// tier the catalog gives it. A Free page over an epic or a protected
+// environment would otherwise report a correct tier as a mismatch, and a reader
+// of the report could not tell it from a real one.
+func TestRunMain_FreePages_GradeTheirPaidActionsRight(t *testing.T) {
+	root := fakeModuleRoot(t)
+	// sequential: each step seeds one page of the cache the one run below reads.
+	for _, area := range []string{"deployments", "emoji_reactions", "group_members", "projects", "resource_label_events"} {
+		seedDoc(t, apidocs.CacheDir(root), area, freeBadgeDoc)
+	}
+	t.Chdir(root)
+
+	graded := map[string]actionDetail{}
+	for _, domain := range runReport(t, "-offline").Domains {
+		for _, detail := range domain.ActionDetails {
+			graded[detail.ID] = detail
+		}
+	}
+	for _, id := range []string{
+		"environment.deployment_approve_or_reject",
+		"group.emoji_epic_list", "group.emoji_epic_get", "group.emoji_epic_create", "group.emoji_epic_delete",
+		"group.emoji_epic_note_list", "group.emoji_epic_note_get", "group.emoji_epic_note_create", "group.emoji_epic_note_delete",
+		"group.event_epic_state_list", "group.event_epic_state_get",
+		"group.group_member_override_set", "group.group_member_override_remove",
+		"project.approval_setting_get", "project.approval_setting_rule_create",
+		"project.approval_setting_rule_update", "project.approval_setting_rule_delete",
+	} {
+		t.Run(id, func(t *testing.T) {
+			got := graded[id]
+			if got.Expected != tierPremium.String() || got.Mismatch || got.Note == "" {
+				t.Errorf("%s = expected %q, mismatch %t, note %q, want premium matched with a reason", id, got.Expected, got.Mismatch, got.Note)
+			}
+		})
+	}
+}
+
+// The milestone rows of doc/api/releases/_index.md, as GitLab's page carries
+// them on master on 2026-12-28, and the routes they document.
+const (
+	rowReleaseMilestones   = "| `milestones` | array of string | no | The title of each milestone the release is associated with. [GitLab Premium](https://about.gitlab.com/pricing/) customers can specify group milestones. Cannot be combined with `milestone_ids`. |"
+	rowReleaseMilestoneIDs = "| `milestone_ids` | array of integer | no | The ID of each milestone the release is associated with. In GitLab Premium and Ultimate, you can specify group milestones. Cannot be combined with `milestones`. |"
+	routeReleaseCreate     = "POST /projects/:id/releases"
+	routeReleaseUpdate     = "PUT /projects/:id/releases/:tag_name"
+)
+
 // TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles drives the entry
 // point over a module root whose record names the actions of one page and
 // whose cache holds that page's sections, for each page whose rows issue 1240
@@ -724,7 +773,6 @@ func TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles(t *testing.T) {
 				"group.update extra_shared_runners_minutes_limit": categoryNotGated,
 				"group.update duo_features_enabled":               categoryValueLevelGate,
 				"group.update lock_duo_features_enabled":          categoryValueLevelGate,
-				"group.list marked_for_deletion_on":               categoryNotGated,
 			},
 		},
 		{
@@ -868,6 +916,21 @@ func TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles(t *testing.T) {
 				"project.list marked_for_deletion_on":              categoryNotGated,
 				"project.update auto_duo_code_review_enabled":      categoryValueLevelGate,
 				"project.update duo_code_review_decisions_enabled": categoryValueLevelGate,
+			},
+		},
+		{
+			name:   "releases",
+			area:   "releases/_index",
+			domain: "releases",
+			page: endpointSection("Create a release", routeReleaseCreate, rowReleaseMilestones, rowReleaseMilestoneIDs) +
+				endpointSection("Update a release", routeReleaseUpdate, rowReleaseMilestones, rowReleaseMilestoneIDs),
+			record: []actionrequests.RecordAction{
+				restRecord("release.create", routeReleaseCreate),
+				restRecord("release.update", routeReleaseUpdate),
+			},
+			want: map[string]string{
+				"release.create milestone_ids": categoryValueLevelGate,
+				"release.update milestone_ids": categoryValueLevelGate,
 			},
 		},
 	}

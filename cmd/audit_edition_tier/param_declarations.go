@@ -82,9 +82,6 @@ const (
 	// reasonComputeMinutesOnEveryTier answers the two compute minute limits of
 	// a group create and update.
 	reasonComputeMinutesOnEveryTier = "An administrator sets it on every tier: Enterprise Edition declares it (ee/lib/ee/api/helpers/groups_helpers.rb:29-30 at v19.5.0-ee), the services drop it only for a caller who is not an administrator (ee/app/services/ee/groups/create_service.rb:64-68 and ee/app/services/ee/groups/update_service.rb:80-86), and the quota applies to a top-level group on every tier (Ci::Minutes::Quota#enabled?, ee/app/models/ci/minutes/quota.rb:14-16). Community Edition does not declare it (lib/api/helpers/groups_helpers.rb:54-55), as it declares no Enterprise Edition parameter (issue 1240)."
-	// reasonDeletionDateFilterInCE answers the deletion date filter of the
-	// group list.
-	reasonDeletionDateFilterInCE = "Community Edition declares the filter (lib/api/groups.rb:37 at v19.5.0-ee, whose own description still says Premium and Ultimate), hands it to the finder (lib/api/groups.rb:70-76) and GroupsFinder applies it on every tier (app/finders/groups_finder.rb:123 and 158-162, Group.marked_for_deletion_on in app/models/group.rb:161-164) (issue 1240)."
 	// reasonCustomRoleRemovedOnEveryTier answers the custom role of a project
 	// and a group member edit.
 	reasonCustomRoleRemovedOnEveryTier = "A role ID needs Ultimate: GitLab deletes a member_role_id that is not null where the top-level group's custom_roles feature is not available (EE::Members::UpdateService#handle_member_role_assignment and #member_role_param_allowed?, ee/app/services/ee/members/update_service.rb:88-115 at v19.5.0-ee, and EE::Namespace#custom_roles_enabled?, ee/app/models/ee/namespace.rb:839-841). Null passes on every tier and is assigned with the rest of the params (app/services/members/update_service.rb:51), removing a custom role a member kept from a licensed time, and this server sends 0 as that null. The description says a role ID needs Ultimate and 0 removes one on every tier (issue 1240)."
@@ -117,6 +114,9 @@ const (
 	reasonProjectDeletionDateFilterInCE = "Community Edition declares the filter (lib/api/projects.rb:258 at v19.7.0-ee, whose own description still says Premium and Ultimate), hands it to the finder with no license check (lib/api/helpers.rb:1054-1056) and ProjectsFinder applies it on every tier (app/finders/projects_finder.rb:130 and 260-264, Project.marked_for_deletion_on in app/models/project.rb:765-767)."
 	// reasonSkipLDAPOnEveryTier answers the LDAP filter of the user list.
 	reasonSkipLDAPOnEveryTier = "Enterprise Edition declares skip_ldap (ee/lib/ee/api/helpers/users_helpers.rb:18 at v19.7.0-ee) and EE::UsersFinder#execute applies it with no license check, where the line below asks the license for the auditors filter (ee/app/finders/ee/users_finder.rb:9-10), so an Enterprise Edition instance without a license leaves the LDAP users out. Community Edition ignores the parameter, and the description says so."
+	// reasonGroupMilestoneOfARelease answers the milestone IDs of a release
+	// create and update.
+	reasonGroupMilestoneOfARelease = "Every tier takes the parameter, and what needs Premium is a group milestone: EE::MilestoneRelease#same_project_between_project_milestone_and_group refuses one unless the project has group_milestone_project_releases (ee/app/models/ee/milestone_release.rb:11-21 at v19.7.0-ee), a PREMIUM_FEATURES entry. A project milestone is taken on every tier. The description says so."
 	// reasonOneAssigneeBelowPremium answers the assignees of an issue create.
 	reasonOneAssigneeBelowPremium = "Every tier takes the parameter, and what needs Premium is a second assignee: IssuableBaseService#filter_assignees_using_checks keeps only the first ID unless the issue allows multiple assignees (app/services/issuable_base_service.rb:117-122 at v19.5.0-ee), which Community Edition never does (Issuable#allows_multiple_assignees?, app/models/concerns/issuable.rb:189-191) and Enterprise Edition does where multiple_issue_assignees is licensed (EE::Issue#allows_multiple_assignees?, ee/app/models/ee/issue.rb:195-197), a feature of the starter list every Premium license carries (ee/app/models/gitlab_subscriptions/features.rb:67 and 363). On GitLab.com, whose license carries every feature, the namespace's plan decides (EE::Project#load_licensed_feature_available, ee/app/models/ee/project.rb:1876-1886), so a Free namespace keeps the first as an unlicensed instance does, and the description says both (issue 1240)."
 )
@@ -136,10 +136,11 @@ const (
 // 1280 settled in the schemas: a group's description states the condition
 // beside the 5 it offers, and a project's enum leaves the 5 out. The others are
 // the rows of issue 1240 that GitLab's source at v19.5.0-ee answers with
-// something other than a tier tag, one block per page. The last two blocks are
-// younger: the filter and the setting the project actions took when client-go
-// v3.73.0 modeled them, and the filter user.list took with the params
-// client-go does not model.
+// something other than a tier tag, one block per page. The last three blocks
+// are younger: the filter and the setting the project actions took when
+// client-go v3.73.0 modeled them, the milestone IDs of a release, whose rows
+// GitLab's pages gained after the 19.7 release, and the filter user.list took
+// with the params client-go does not model.
 var declaredParamAnswers = map[string]paramDeclaration{
 	"access.approve_group access_level":    {Documented: tierPremium, Category: categoryValueLevelGate, Values: []int{5}, Reason: reasonMinimalAccessOnAGroup},
 	"access.invite_group access_level":     {Documented: tierPremium, Category: categoryValueLevelGate, Values: []int{5}, Reason: reasonMinimalAccessOnAGroup},
@@ -155,7 +156,6 @@ var declaredParamAnswers = map[string]paramDeclaration{
 	"group.create extra_shared_runners_minutes_limit": {Documented: tierPremium, Category: categoryNotGated, Reason: reasonComputeMinutesOnEveryTier},
 	"group.update shared_runners_minutes_limit":       {Documented: tierPremium, Category: categoryNotGated, Reason: reasonComputeMinutesOnEveryTier},
 	"group.update extra_shared_runners_minutes_limit": {Documented: tierPremium, Category: categoryNotGated, Reason: reasonComputeMinutesOnEveryTier},
-	"group.list marked_for_deletion_on":               {Documented: tierPremium, Category: categoryNotGated, Reason: reasonDeletionDateFilterInCE},
 	"group.update duo_features_enabled":               {Documented: tierPremium, Category: categoryValueLevelGate, Reason: reasonDuoNeedsAPaidTierOrAnAddOn},
 	"group.update lock_duo_features_enabled":          {Documented: tierPremium, Category: categoryValueLevelGate, Reason: reasonDuoNeedsAPaidTierOrAnAddOn},
 
@@ -178,6 +178,9 @@ var declaredParamAnswers = map[string]paramDeclaration{
 
 	"project.list marked_for_deletion_on":              {Documented: tierPremium, Category: categoryNotGated, Reason: reasonProjectDeletionDateFilterInCE},
 	"project.update duo_code_review_decisions_enabled": {Documented: tierUltimate, Category: categoryValueLevelGate, Reason: reasonDuoDecisionsWhereAvailable},
+
+	"release.create milestone_ids": {Documented: tierPremium, Category: categoryValueLevelGate, Reason: reasonGroupMilestoneOfARelease},
+	"release.update milestone_ids": {Documented: tierPremium, Category: categoryValueLevelGate, Reason: reasonGroupMilestoneOfARelease},
 
 	"user.list skip_ldap": {Documented: tierPremium, Category: categoryNotGated, Reason: reasonSkipLDAPOnEveryTier},
 }

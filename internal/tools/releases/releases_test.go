@@ -1477,12 +1477,118 @@ func TestCreate_RefWanted_SaysTheTagDoesNotExist(t *testing.T) {
 	}
 }
 
+// TestUpdateAndDelete_PermissionRefusal_NamesTheRole holds the refusal of the
+// two writes over an existing release to what GitLab asks for: the Developer
+// role (update_release and delete_release in config/authz/roles/developer.yml
+// at v19.7.0-ee) and, for a protected tag, the right to create it
+// (app/policies/release_policy.rb). The delete used to ask for Maintainer, and
+// the update spoke of the role on a 404 alone. Both routes authorize the
+// release before they look at it, so a tag that carries none is refused with
+// the same 403, which is why the tag is named beside the role.
+func TestUpdateAndDelete_PermissionRefusal_NamesTheRole(t *testing.T) {
+	writes := []struct {
+		name string
+		call func(context.Context, *gitlabclient.Client) error
+	}{
+		{"update", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Update(ctx, client, UpdateInput{ProjectID: "42", TagName: "v1.0.0", Name: new("v1")})
+			return err
+		}},
+		{"delete", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Delete(ctx, client, DeleteInput{ProjectID: "42", TagName: "v1.0.0"})
+			return err
+		}},
+	}
+	refusals := []struct {
+		name     string
+		status   int
+		body     string
+		wantHint bool
+	}{
+		{"401 with no token error", http.StatusUnauthorized, `{"message":"401 Unauthorized"}`, true},
+		{"403 with no token error", http.StatusForbidden, `{"message":"403 Forbidden"}`, true},
+		{"401 for a revoked token", http.StatusUnauthorized, `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`, false},
+		{"404 for a project out of reach", http.StatusNotFound, `{"message":"404 Project Not Found"}`, false},
+	}
+	for _, write := range writes {
+		for _, tc := range refusals {
+			t.Run(write.name+"/"+tc.name, func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, tc.status, tc.body)
+				}))
+				err := write.call(t.Context(), client)
+				if err == nil {
+					t.Fatalf("%s error = nil, want the %d reported", write.name, tc.status)
+				}
+				for _, part := range []string{"Developer role or higher", "protected tag", "a tag that has no release", "release.list"} {
+					if got := strings.Contains(err.Error(), part); got != tc.wantHint {
+						t.Errorf("%s error = %q, carries %q = %t, want %t", write.name, err, part, got, tc.wantHint)
+					}
+				}
+				if strings.Contains(err.Error(), "requires Maintainer role") {
+					t.Errorf("%s error = %q, want no Maintainer role asked for", write.name, err)
+				}
+			})
+		}
+	}
+}
+
+// TestNotFound_HintsSayWhatA404Means holds the hint of a 404 to the causes
+// GitLab has for one. A tag with no release is a 403 on an update, so a 404
+// there is a project out of reach or a release whose Git tag is gone
+// (Releases::UpdateService#validate at v19.7.0-ee); a project with no releases
+// lists as an empty 200, and asking such a project for its latest release is a
+// 404 that a project out of reach answers as well.
+func TestNotFound_HintsSayWhatA404Means(t *testing.T) {
+	cases := []struct {
+		name   string
+		call   func(context.Context, *gitlabclient.Client) error
+		want   []string
+		absent []string
+	}{
+		{"update", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Update(ctx, client, UpdateInput{ProjectID: "42", TagName: "v1.0.0", Name: new("v1")})
+			return err
+		}, []string{"project.get", "tag.get"}, []string{"role", "release.list"}},
+		{"list", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := List(ctx, client, ListInput{ProjectID: "42"})
+			return err
+		}, []string{"project.get"}, []string{"no releases"}},
+		{"get latest", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := GetLatest(ctx, client, GetLatestInput{ProjectID: "42"})
+			return err
+		}, []string{"release.create", "project.get"}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+			}))
+			err := tc.call(t.Context(), client)
+			if err == nil {
+				t.Fatal("error = nil, want the 404 reported")
+			}
+			for _, part := range tc.want {
+				if !strings.Contains(err.Error(), part) {
+					t.Errorf("error = %q, want %q in it", err, part)
+				}
+			}
+			for _, part := range tc.absent {
+				if strings.Contains(err.Error(), part) {
+					t.Errorf("error = %q, want no %q in it", err, part)
+				}
+			}
+		})
+	}
+}
+
 // TestCreate_PermissionRefusal_NamesTheRole holds a refusal of a missing
-// permission to the hint naming the role a release needs, at 401 as well as
-// 403: GitLab answers a missing permission with 401 at some routes, so a hint keyed on 403 alone was
-// never shown there. A refusal of the token itself names no role.
+// permission to the hint naming the role a release needs and the right to
+// create a protected tag, at 401 as well as 403: GitLab answers a missing
+// permission with 401 at some routes, so a hint keyed on 403 alone was never
+// shown there. A refusal of the token itself names no role.
 func TestCreate_PermissionRefusal_NamesTheRole(t *testing.T) {
-	const roleHint = "Developer role or higher"
+	const roleHint = "requires Developer role or higher, and for a protected tag the right to create it"
 	for _, tc := range []struct {
 		name     string
 		status   int

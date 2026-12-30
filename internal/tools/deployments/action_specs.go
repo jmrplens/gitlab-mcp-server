@@ -157,6 +157,9 @@ func deploymentOptionsForAction(actionName, individualTool string) toolutil.Acti
 		options.RelatedActions = []string{actionDeploymentGet, actionDeploymentList}
 		options.IndividualTool.Description = "Delete a deployment record by deployment_id within a project. Returns: a confirmation that the deployment was deleted. See also: gitlab_deployment_get, gitlab_deployment_list."
 	case "deployment_approve_or_reject":
+		// GitLab mounts the approval route from its Enterprise Edition alone,
+		// with route_setting :tier, :premium (ee/lib/ee/api/deployments.rb).
+		options.Edition = "premium"
 		options.Usage = "Approve or reject a blocked deployment. Use only when approval workflows require explicit deployment approvals/rejections."
 		options.Aliases = []string{"approve deployment", "reject deployment", "deployment approval"}
 		options.RelatedActions = []string{actionDeploymentGet, actionDeploymentUpdate}

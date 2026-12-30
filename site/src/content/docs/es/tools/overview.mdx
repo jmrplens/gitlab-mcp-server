@@ -302,13 +302,13 @@ Las {stats.meta.base} herramientas que sirve una instancia Free/CE son 28 despac
 
 ### CI/CD
 
-| Meta-herramienta     | Descripción                                                                                                                                              | Acciones clave                                                                 |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `gitlab_pipeline`    | Gestión de pipelines, grupos de recursos, informes de tests, tokens de trigger y programaciones de pipeline                                              | list, get, create, cancel, retry, delete, wait, schedule\_\*, trigger\_\*      |
-| `gitlab_job`         | Gestión de jobs de CI, artefactos, logs, bridges de pipeline y el alcance del CI job token (cancelación forzada admitida)                                | list, get, play, cancel, retry, erase, trace, artifacts, wait, token_scope\_\* |
-| `gitlab_runner`      | Runners de CI/CD, sus tokens de registro y de autenticación, gestores de runners y jobs; controladores de runners con sus scopes y tokens desde Ultimate | list, get, update, remove, jobs, controller\_\*, register, verify              |
-| `gitlab_ci_variable` | Variables de CI/CD a nivel de instancia, grupo y proyecto                                                                                                | list, get, create, update, delete (en cada nivel de alcance)                   |
-| `gitlab_environment` | Entornos, registros de despliegue con sus aprobaciones y merge requests, y periodos de congelación de despliegue; entornos protegidos desde Premium      | list, get, create, update, delete, stop, deployment\_\*, freeze\_\*            |
+| Meta-herramienta     | Descripción                                                                                                                                                        | Acciones clave                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `gitlab_pipeline`    | Gestión de pipelines, grupos de recursos, informes de tests, tokens de trigger y programaciones de pipeline                                                        | list, get, create, cancel, retry, delete, wait, schedule\_\*, trigger\_\*      |
+| `gitlab_job`         | Gestión de jobs de CI, artefactos, logs, bridges de pipeline y el alcance del CI job token (cancelación forzada admitida)                                          | list, get, play, cancel, retry, erase, trace, artifacts, wait, token_scope\_\* |
+| `gitlab_runner`      | Runners de CI/CD, sus tokens de registro y de autenticación, gestores de runners y jobs; controladores de runners con sus scopes y tokens desde Ultimate           | list, get, update, remove, jobs, controller\_\*, register, verify              |
+| `gitlab_ci_variable` | Variables de CI/CD a nivel de instancia, grupo y proyecto                                                                                                          | list, get, create, update, delete (en cada nivel de alcance)                   |
+| `gitlab_environment` | Entornos, registros de despliegue con sus merge requests, y periodos de congelación de despliegue; entornos protegidos y aprobaciones de despliegues desde Premium | list, get, create, update, delete, stop, deployment\_\*, freeze\_\*            |
 
 ### Búsqueda y análisis
 

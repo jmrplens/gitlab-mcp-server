@@ -197,7 +197,8 @@ func releaseMilestonesByID(e *harness.Env, s *harness.Session, release map[strin
 // project per surface, creates a release on the tag, reads and lists it,
 // changes its description, adds an asset link and reads, lists, renames and
 // deletes it, adds two links in one batch, deletes the release and asserts
-// the read afterwards is refused as not found.
+// the read afterwards is refused as not found and the update with the hint
+// that a tag with no release is refused like a missing role.
 //
 // Replaces: TestIndividual_Releases, TestMeta_Releases, TestMeta_ReleaseLinksExtended
 func TestRelease_Lifecycle_CreateGetUpdateListLinksDelete(t *testing.T) {
@@ -259,5 +260,8 @@ func TestRelease_Lifecycle_CreateGetUpdateListLinksDelete(t *testing.T) {
 		}
 		refused := harness.Refused(s, actionReleaseGet, params, harness.FailureNotFound)
 		e.T.Logf("the read after the delete is refused: %s", firstLine(refused))
+		// The update authorizes the release before it looks for it, so GitLab
+		// answers a tag that has none with a 403 rather than a 404.
+		harness.ExpectToolError(s, actionReleaseUpdate, withParams(params, map[string]any{"name": title}), "a tag that has no release")
 	})
 }

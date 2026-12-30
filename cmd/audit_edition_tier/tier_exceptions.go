@@ -47,6 +47,13 @@ const (
 	docDuoEERoute        = "a GitLab Duo route mounted only by GitLab's EE codebase (ee/lib/api/chat.rb, ee/lib/api/code_suggestions.rb, ee/lib/api/ai/llm/git_command.rb): 404 on CE, and GitLab Duo needs Premium or Ultimate"
 	docDuoExternalAgents = "the external agent routes are mounted only by ee/lib/api/ai/external_agents/ and declare route_setting :tier, :premium, behind the ai_catalog licensed feature: 404 on CE"
 
+	docEpicReactionsPremium   = "reactions on an epic and its notes: emoji_reactions.md is page-Free and marks no epic route, while epics are a PREMIUM_FEATURES entry"
+	docEpicStateEventsPremium = "epic state events: resource_state_events.md is page-Free and marks no epic route, while epics are a PREMIUM_FEATURES entry"
+
+	docApprovalSettingsPremium = "the private project approval settings API, on no doc/api page, is mounted only by ee/lib/api/project_approval_settings.rb with route_setting :tier, :premium: 404 on CE"
+
+	docLDAPOverridePremium = "the LDAP override of a group member is mounted only by ee/lib/ee/api/members.rb (404 on CE), and the override applies to a member LDAP group sync added, which ldap_group_sync, a Premium feature, runs"
+
 	docAuditStreamGroup    = "doc/api/graphql/audit_event_streaming_groups.md = Ultimate"
 	docAuditStreamInstance = "doc/api/graphql/audit_event_streaming_instances.md = Ultimate"
 )
@@ -98,6 +105,13 @@ var acceptedTierExceptions = map[string]tierException{
 	"project.approval_rule_update":   {tierPremium, docMRApprovalsPremium},
 	"project.approval_rule_delete":   {tierPremium, docMRApprovalsPremium},
 
+	// The private API behind the approval settings page of a project, which no
+	// doc/api page documents.
+	"project.approval_setting_get":         {tierPremium, docApprovalSettingsPremium},
+	"project.approval_setting_rule_create": {tierPremium, docApprovalSettingsPremium},
+	"project.approval_setting_rule_update": {tierPremium, docApprovalSettingsPremium},
+	"project.approval_setting_rule_delete": {tierPremium, docApprovalSettingsPremium},
+
 	// Pull mirroring — documented on the Premium project_pull_mirroring page,
 	// distinct from the Free remote_mirrors (push) page.
 	"project.pull_mirror_get":       {tierPremium, docPullMirrorPremium},
@@ -122,6 +136,16 @@ var acceptedTierExceptions = map[string]tierException{
 	"group.group_billable_member_remove":           {tierPremium, docBillableMembersPrem},
 	"group.list_provisioned_users":                 {tierPremium, "provisioned users = Premium"},
 
+	// The LDAP override of a group member: group_members.md is page-Free and
+	// marks neither section.
+	"group.group_member_override_set":    {tierPremium, docLDAPOverridePremium},
+	"group.group_member_override_remove": {tierPremium, docLDAPOverridePremium},
+
+	// Deployment approval, the same split on deployments.md: the page is Free
+	// and the 'Approve or reject a deployment' section is Premium, Ultimate,
+	// the route GitLab mounts only from ee/lib/ee/api/deployments.rb.
+	"environment.deployment_approve_or_reject": {tierPremium, "deployments.md 'Approve or reject a deployment' section = Premium override"},
+
 	// Group issue board create/delete — group_boards.md page is Free but the
 	// create/delete sections are Premium-overridden. The delete was missing
 	// here while its action was tagged Free, so the auditor and the catalog
@@ -144,6 +168,19 @@ var acceptedTierExceptions = map[string]tierException{
 	// = Free) but epic-scoped events are Premium (epics are Premium).
 	"group.event_epic_label_get":  {tierPremium, "epic label events = Premium (epics)"},
 	"group.event_epic_label_list": {tierPremium, "epic label events = Premium (epics)"},
+
+	// Epic state events and the reactions on an epic and its notes, the same
+	// split on pages that mark no epic route.
+	"group.event_epic_state_get":   {tierPremium, docEpicStateEventsPremium},
+	"group.event_epic_state_list":  {tierPremium, docEpicStateEventsPremium},
+	"group.emoji_epic_list":        {tierPremium, docEpicReactionsPremium},
+	"group.emoji_epic_get":         {tierPremium, docEpicReactionsPremium},
+	"group.emoji_epic_create":      {tierPremium, docEpicReactionsPremium},
+	"group.emoji_epic_delete":      {tierPremium, docEpicReactionsPremium},
+	"group.emoji_epic_note_list":   {tierPremium, docEpicReactionsPremium},
+	"group.emoji_epic_note_get":    {tierPremium, docEpicReactionsPremium},
+	"group.emoji_epic_note_create": {tierPremium, docEpicReactionsPremium},
+	"group.emoji_epic_note_delete": {tierPremium, docEpicReactionsPremium},
 
 	// Issue iteration & weight resource events — iterations and weight are Premium
 	// issue features (issues.md is page-Free).

@@ -8,6 +8,7 @@ package deployments
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -60,6 +61,40 @@ func TestActionSpecs_MutationErrors(t *testing.T) {
 			}
 			if notFound, ok := result.(deploymentNotFoundOutput); !ok || notFound.Identifier != "ID 31234567 in project 12345678" {
 				t.Fatalf("result = %#v, want deploymentNotFoundOutput naming ID 31234567 in project 12345678", result)
+			}
+		})
+	}
+}
+
+// TestActionSpecs_DeploymentListFilters_SayWhatGitLabAsksBesideThem holds the
+// served text of each date filter, and of the order by finish date, to the
+// combinations DeploymentsFinder#validate accepts (v19.7.0-ee). GitLab answers
+// a 400 to every other one, and the texts used to name a GitLab version
+// instead, which read as filters a current instance does not have.
+func TestActionSpecs_DeploymentListFilters_SayWhatGitLabAsksBesideThem(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	spec := deploymentSpecsByTool(t, ActionSpecs(client))["gitlab_deployment_list"]
+	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+
+	const (
+		withUpdated  = "Needs order_by updated_at, and cannot be combined with finished_after or finished_before"
+		withFinished = "Needs order_by finished_at and status success, and cannot be combined with updated_after or updated_before"
+	)
+	for param, want := range map[string]string{
+		"updated_after":   withUpdated,
+		"updated_before":  withUpdated,
+		"finished_after":  withFinished,
+		"finished_before": withFinished,
+		"order_by":        "finished_at needs finished_after or finished_before, or a status of success, failed or canceled",
+	} {
+		t.Run(param, func(t *testing.T) {
+			property, _ := properties[param].(map[string]any)
+			description, _ := property["description"].(string)
+			if !strings.Contains(description, want) {
+				t.Errorf("%s = %q, want %q in it", param, description, want)
+			}
+			if strings.Contains(description, "GitLab 14") || strings.Contains(description, "GitLab <") {
+				t.Errorf("%s = %q, want no GitLab version in it", param, description)
 			}
 		})
 	}

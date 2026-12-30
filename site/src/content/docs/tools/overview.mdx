@@ -306,7 +306,7 @@ The {stats.meta.base} tools a Free/CE instance serves are 28 domain dispatchers,
 | `gitlab_job`         | CI job management, artifacts, logs, pipeline bridges, and the CI job token scope (force cancel supported)                                            | list, get, play, cancel, retry, erase, trace, artifacts, wait, token_scope\_\* |
 | `gitlab_runner`      | CI/CD runners, their registration and authentication tokens, runner managers and jobs; runner controllers with their scopes and tokens from Ultimate | list, get, update, remove, jobs, controller\_\*, register, verify              |
 | `gitlab_ci_variable` | CI/CD variables at instance, group, and project scope                                                                                                | list, get, create, update, delete (at each scope level)                        |
-| `gitlab_environment` | Environments, deployment records with their approvals and merge requests, and deploy freeze periods; protected environments from Premium             | list, get, create, update, delete, stop, deployment\_\*, freeze\_\*            |
+| `gitlab_environment` | Environments, deployment records with their merge requests, and deploy freeze periods; protected environments and deployment approvals from Premium  | list, get, create, update, delete, stop, deployment\_\*, freeze\_\*            |
 
 ### Search & analysis
 

@@ -13,6 +13,7 @@ package releases_test
 import (
 	"net/http"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
@@ -36,6 +37,34 @@ func TestActionSpecs_AssetLinkType_PublishesTheFourALinkIs(t *testing.T) {
 	testutil.AssertInputEnums(t, schemas, map[string][]string{
 		"create.assets.links.link_type": {"other", "runbook", "image", "package"},
 	})
+}
+
+// TestActionSpecs_MilestoneParams_SayAGroupMilestoneNeedsPremium holds both
+// ways of naming a milestone to the tier a group milestone needs. GitLab gives
+// a release one only where the project has group_milestone_project_releases
+// (ee/app/models/ee/milestone_release.rb at v19.7.0-ee), whether it was asked
+// for by title or by ID, and only the ID said so.
+func TestActionSpecs_MilestoneParams_SayAGroupMilestoneNeedsPremium(t *testing.T) {
+	checked := 0
+	for _, spec := range releases.ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		if spec.Name != "create" && spec.Name != "update" {
+			continue
+		}
+		properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+		for _, param := range []string{"milestones", "milestone_ids"} {
+			checked++
+			t.Run(spec.Name+"/"+param, func(t *testing.T) {
+				property, _ := properties[param].(map[string]any)
+				description, _ := property["description"].(string)
+				if !strings.Contains(description, "A group milestone needs GitLab Premium") {
+					t.Errorf("%s.%s = %q, want the tier of a group milestone in it", spec.Name, param, description)
+				}
+			})
+		}
+	}
+	if checked != 4 {
+		t.Fatalf("checked %d milestone params, want the 2 of create and the 2 of update", checked)
+	}
 }
 
 // TestPublishedActionIDs_NameActionsTheCatalogHolds asserts that every ID this
