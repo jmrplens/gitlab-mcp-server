@@ -341,11 +341,15 @@ type TagAccessLevelOutput struct {
 	DeployKeyID            int64  `json:"deploy_key_id,omitempty"`
 }
 
-// ProtectedTagOutput represents a protected tag.
+// ProtectedTagOutput represents a protected tag. report is what a write found
+// comparing the rule with what it was asked for, which the Markdown writes and
+// marks the answer with. A read has none.
 type ProtectedTagOutput struct {
 	toolutil.HintableOutput
 	Name               string                 `json:"name"`
 	CreateAccessLevels []TagAccessLevelOutput `json:"create_access_levels"`
+
+	report *toolutil.ProtectedRefReport
 }
 
 // ListProtectedTagsInput defines parameters for listing protected tags. It
@@ -373,16 +377,21 @@ type GetProtectedTagInput struct {
 type ProtectTagInput struct {
 	ProjectID         toolutil.StringOrInt `json:"project_id"          jsonschema:"Project ID or URL-encoded path,required"`
 	TagName           string               `json:"tag_name"             jsonschema:"Tag name or wildcard pattern (e.g. 'v*'),required"`
-	CreateAccessLevel *int                 `json:"create_access_level,omitempty" jsonschema:"Role allowed to create the tag (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). Maintainer when left out"`
-	AllowedToCreate   []TagPermission      `json:"allowed_to_create,omitempty"  jsonschema:"Granular create permissions (user_id, group_id, deploy_key_id, access_level)"`
+	CreateAccessLevel *int                 `json:"create_access_level,omitempty" jsonschema:"Role allowed to create the tag (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). Left out: Maintainer, or only the allowed_to_create entries when any is given. Beside an entry the most permissive of the two wins"`
+	AllowedToCreate   []TagPermission      `json:"allowed_to_create,omitempty"  jsonschema:"Who may create the tag, one per entry. Community Edition takes deploy keys alone, from GitLab 18.11. Enterprise Edition also takes what else the entry offers. The most permissive entry wins, so access level 0 closes nothing beside another entry"`
 }
 
 // TagPermission represents a granular permission option for protected tags.
+//
+// Community Edition declares deploy_key_id alone, from 18.11, and drops the
+// rest (lib/api/helpers/protected_tags_helpers.rb). An Enterprise Edition instance
+// takes a role without a license, and refuses a user or a group without
+// Premium (doc/api/protected_tags.md).
 type TagPermission struct {
-	UserID      int64 `json:"user_id,omitempty"      jsonschema:"User ID allowed to create"`
-	GroupID     int64 `json:"group_id,omitempty"      jsonschema:"Group ID allowed to create"`
-	DeployKeyID int64 `json:"deploy_key_id,omitempty" jsonschema:"Deploy key ID allowed to create"`
-	AccessLevel *int  `json:"access_level,omitempty"  jsonschema:"Role allowed to create (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com)"`
+	UserID      int64 `json:"user_id,omitempty"      jsonschema:"User ID allowed to create" tier:"premium"`
+	GroupID     int64 `json:"group_id,omitempty"      jsonschema:"Group ID allowed to create" tier:"premium"`
+	DeployKeyID int64 `json:"deploy_key_id,omitempty" jsonschema:"Deploy key ID allowed to create. The person who created the key may then create the tag as well"`
+	AccessLevel *int  `json:"access_level,omitempty"  jsonschema:"Role allowed to create (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com)" build:"ee"`
 }
 
 // UnprotectTagInput defines parameters for unprotecting a tag.
@@ -448,7 +457,6 @@ func GetProtectedTag(ctx context.Context, client *gitlabclient.Client, input Get
 	return protectedTagOutputFromGL(pt), nil
 }
 
-// ProtectTag protects a repository tag or wildcard pattern.
 // buildTagPermissions converts permission inputs into GitLab API permission options.
 func buildTagPermissions(allowed []TagPermission) *[]*gl.TagsPermissionOptions {
 	perms := make([]*gl.TagsPermissionOptions, len(allowed))
@@ -471,7 +479,11 @@ func buildTagPermissions(allowed []TagPermission) *[]*gl.TagsPermissionOptions {
 	return &perms
 }
 
-// ProtectTag protects tag for the tags package.
+// ProtectTag protects a repository tag or wildcard pattern.
+//
+// GitLab answers 201 to a call it dropped a part of, so the rule it answers is
+// compared with what was asked ([ProtectTagInput.compare]). A rule that was
+// already there is compared the same way.
 func ProtectTag(ctx context.Context, client *gitlabclient.Client, input ProtectTagInput) (ProtectedTagOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ProtectedTagOutput{}, err
@@ -481,6 +493,9 @@ func ProtectTag(ctx context.Context, client *gitlabclient.Client, input ProtectT
 	}
 	if input.TagName == "" {
 		return ProtectedTagOutput{}, errors.New("tagProtect: tag_name is required")
+	}
+	if err := toolutil.CheckCommunityReadsEntries(ctx, client, "tagProtect", input.createAccess(ProtectedTagOutput{})); err != nil {
+		return ProtectedTagOutput{}, err
 	}
 	opts := &gl.ProtectRepositoryTagsOptions{
 		Name: new(input.TagName),
@@ -493,13 +508,13 @@ func ProtectTag(ctx context.Context, client *gitlabclient.Client, input ProtectT
 	}
 	pt, _, err := client.GL().ProtectedTags.ProtectRepositoryTags(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusConflict) {
-			return ProtectedTagOutput{}, toolutil.WrapErrWithHint("tagProtect", err, "a protected tag rule for this name already exists")
+		if isTagAlreadyProtected(err) {
+			return protectedTagAlreadyExists(ctx, client, input, err)
 		}
 		return ProtectedTagOutput{}, toolutil.WrapErrWithStatusHint("tagProtect", err, http.StatusForbidden,
 			"protecting tags requires Maintainer or Owner role; create_access_level must be one of "+toolutil.ProtectedRefAccessLevels.Choices())
 	}
-	return protectedTagOutputFromGL(pt), nil
+	return input.compare(client, toolutil.ProtectedRefCreated, protectedTagOutputFromGL(pt)), nil
 }
 
 // UnprotectTag removes protection from a repository tag.

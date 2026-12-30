@@ -311,10 +311,11 @@ func pushAccessGrants(levels []PushAccess) []Access {
 }
 
 // formatAccessSummary returns the Markdown-safe list of who a kind of grant
-// allows, in GitLab's own words, or the dash when GitLab sent none.
+// allows, in GitLab's own words, or that a protection without any allows
+// nobody.
 func formatAccessSummary(grants []Access) string {
 	if len(grants) == 0 {
-		return absentCell
+		return toolutil.ProtectedRefNobody
 	}
 	descriptions := make([]string, 0, len(grants))
 	for _, g := range grants {

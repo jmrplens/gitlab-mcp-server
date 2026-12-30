@@ -37,7 +37,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_branch_delete_merged — delete all merged branches in a project (destructive).
 		branchSpec("delete_merged", toolutil.DestructiveVoidAction(client, DeleteMerged), "gitlab_branch_delete_merged", false, true),
 		// gitlab_branch_protect — protect a branch with push/merge access levels.
-		branchSpec("protect", toolutil.RouteAction(client, Protect), "gitlab_branch_protect", false, true),
+		branchSpec("protect", toolutil.RouteAction(client, Protect).WithInsteadOfPruned(protectInstead), "gitlab_branch_protect", false, true),
 		// gitlab_branch_unprotect — remove protection from a branch (destructive, idempotent).
 		branchSpec("unprotect", toolutil.DestructiveAction(client, Unprotect), "gitlab_branch_unprotect", false, true),
 		// gitlab_protected_branches_list — list protected branches for a project.
@@ -45,7 +45,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_protected_branch_get — fetch a single protected branch.
 		branchSpec("get_protected", toolutil.RouteAction(client, ProtectedGet), "gitlab_protected_branch_get", true, true),
 		// gitlab_protected_branch_update — update an existing protected branch.
-		branchSpec("update_protected", toolutil.RouteAction(client, ProtectedUpdate), "gitlab_protected_branch_update", false, true),
+		branchSpec("update_protected", toolutil.RouteAction(client, ProtectedUpdate).WithInsteadOfPruned(updateInstead), "gitlab_protected_branch_update", false, true),
 		// gitlab_branch_exists: check whether a branch exists without reading it (HEAD).
 		branchSpec("exists", toolutil.RouteAction(client, Exists), "gitlab_branch_exists", true, true),
 		// gitlab_branch_legacy_protect: protect an existing branch through the branches API.
@@ -148,7 +148,7 @@ func branchSpec(name string, route toolutil.ActionRoute, individualTool string, 
 		options.RelatedActions = []string{actionBranchGetProtected, actionBranchProtect, actionBranchUpdateProtected}
 		options.IndividualTool.Description = "List protected branches and wildcard rules for a project with optional search and offset pagination. Returns: protected rules with push/merge/unprotect access-level arrays and pagination metadata. See also: gitlab_protected_branch_get, gitlab_branch_protect, gitlab_protected_branch_update."
 	case "update_protected":
-		options.Usage = "Update an existing protected branch rule by project_id and branch_name. Use to change allow-force-push, CODEOWNERS approval, rename the rule, replace fine-grained push/merge/unprotect access entries, or let one more role unprotect the branch with unprotect_access_level."
+		options.Usage = "Update an existing protected branch rule by project_id and branch_name. Use to change allow-force-push, add access entries, or remove one by its id with _destroy. An update adds to the rule and never narrows it by itself: to replace a role or a grantee, add the new entry and remove the old one in the same call, with the id branch.get_protected answers. It never renames the rule: another name takes a new rule. On GitLab Community Edition the entries are deploy keys, added from 18.11 and removed from 19.7, and branch.legacy_protect sets Developer or Maintainer as the role that may push to or merge into an existing branch. When GitLab leaves a part of the update out, the answer says which part and is marked as an error, with the rule as it is."
 		options.Aliases = []string{"update protected branch", "change branch protection", "edit branch protection"}
 		options.RelatedActions = []string{actionBranchGetProtected, actionBranchListProtected, actionBranchProtect}
 		// The field's own description says what the update does with the role
@@ -156,7 +156,7 @@ func branchSpec(name string, route toolutil.ActionRoute, individualTool string, 
 		options.InputSchemaOverrides = append(toolutil.BranchPermissionLevelOverrides(),
 			toolutil.UnprotectAccessLevels.SchemaOverride("unprotect_access_level"),
 		)
-		options.IndividualTool.Description = "Update an existing protected branch rule: allow-force-push, CODEOWNERS approval, rename, or fine-grained allowed_to_push/merge/unprotect entries. Returns: the updated rule with its access-level arrays. See also: gitlab_protected_branch_get, gitlab_protected_branches_list, gitlab_branch_protect."
+		options.IndividualTool.Description = "Update an existing protected branch rule: allow-force-push, or access entries added, or removed by id with _destroy. An update adds to the rule, so replacing a role takes both in one call. Returns: the updated rule with its access-level arrays, marked as an error that names the part when GitLab left one out. See also: gitlab_protected_branch_get, gitlab_protected_branches_list, gitlab_branch_protect."
 	case "exists":
 		options.Usage = "Check whether one branch exists by project_id and branch_name without reading it. Use before creating, deleting or opening a merge request from a branch whose presence is uncertain. A project the token cannot see also answers exists=false. Use branch.get for the branch itself."
 		options.Aliases = []string{"branch exists", "check branch exists", "does branch exist", "head branch"}
@@ -171,10 +171,10 @@ func branchSpec(name string, route toolutil.ActionRoute, individualTool string, 
 		}
 	case "legacy_protect":
 		options.Tags = append(options.Tags, "protected_branch")
-		options.Usage = "Protect one existing branch through the branches API with the two developers_can_push and developers_can_merge flags, and get the branch back. It creates the rule of that exact name or updates the one there, and a given flag replaces every push or merge access entry the rule had. Prefer branch.protect for access levels, wildcards, unprotect access or fine-grained entries."
+		options.Usage = "Protect one existing branch through the branches API with the two developers_can_push and developers_can_merge flags, and get the branch back. It creates the rule of that exact name or updates the one there with the protection kept, which is how the role that may push or merge is set to Developer or Maintainer on GitLab Community Edition. A given flag removes every push or merge access entry of the rule there, deploy keys included. On Enterprise Edition true removes the entries at level 30, and false the ones at 30 and 40, where GitLab also stores deploy keys, users, groups and custom roles, so read the rule with branch.get_protected first and use branch.update_protected to keep them. Prefer branch.protect for a new rule with other access levels or a wildcard."
 		options.Aliases = []string{"legacy protect branch", "protect branch developers can push", "allow developers to push", "allow developers to merge"}
 		options.RelatedActions = []string{actionBranchProtect, actionBranchLegacyUnprotect, actionBranchGetProtected}
-		options.IndividualTool.Description = "Protect an existing branch through the branches API, letting Developers push or merge with developers_can_push and developers_can_merge (Maintainers only otherwise). Creates the rule of that exact name or updates it, and a given flag replaces the rule's push or merge access entries. Returns: the branch with its protected and developers_can_push/merge flags. See also: gitlab_branch_protect, gitlab_branch_legacy_unprotect, gitlab_protected_branch_get."
+		options.IndividualTool.Description = "Protect an existing branch through the branches API, letting Developers push or merge with developers_can_push and developers_can_merge (Maintainers only otherwise). Creates the rule of that exact name or updates it in place. A given flag removes the rule's push or merge access entries on Community Edition, and on Enterprise Edition the ones at level 30, with the ones at 40 as well when it is false, deploy keys, users, groups and custom roles among them. Returns: the branch with its protected and developers_can_push/merge flags. See also: gitlab_branch_protect, gitlab_branch_legacy_unprotect, gitlab_protected_branch_get."
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			paramBranchName: {
 				SemanticRole:     "git_branch",
@@ -208,10 +208,10 @@ func branchSpec(name string, route toolutil.ActionRoute, individualTool string, 
 
 func branchProtectOptions(options toolutil.ActionSpecOptions) toolutil.ActionSpecOptions {
 	options.Tags = append(options.Tags, "protected_branch", "access_level")
-	options.Usage = "Protect a branch and set branch protection access levels. Use numeric integers for access levels: 0 means No access, 30 means Developer, 40 means Maintainer, and 60 means Admin (GitLab Self-Managed only)."
+	options.Usage = "Protect a branch or a wildcard and set who may push and merge. Use numeric integers for access levels: 0 means No access, 30 means Developer, 40 means Maintainer, and 60 means Admin (GitLab Self-Managed only). A rule that is already there, as the default branch of a new project has one, is not changed: the answer shows it, and says what of the call it does not hold. When GitLab leaves a part of the call out, the answer names the part and is marked as an error although the rule was created, so read it rather than repeat the call or remove the protection."
 	options.Aliases = []string{"protect branch", "add branch protection", "lock branch"}
 	options.RelatedActions = []string{actionBranchUnprotect, actionBranchGetProtected, actionBranchUpdateProtected}
-	options.IndividualTool.Description = "Protect a branch or wildcard with push/merge/unprotect access levels and optional fine-grained allowed_to_push/merge/unprotect entries. Returns: the protected rule with its access-level arrays. Idempotent: returns the existing rule when the branch is already protected. See also: gitlab_branch_unprotect, gitlab_protected_branch_get, gitlab_protected_branch_update."
+	options.IndividualTool.Description = "Protect a branch or wildcard with push and merge access levels and the access entries the instance takes. Returns: the protected rule with its access-level arrays, marked as an error that names the part when GitLab left one out. Idempotent: a branch already protected is not changed, and the answer says what of the call its rule does not hold. See also: gitlab_branch_unprotect, gitlab_protected_branch_get, gitlab_protected_branch_update."
 	options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 		"push_access_level":  branchProtectionAccessLevelGuidance("push"),
 		"merge_access_level": branchProtectionAccessLevelGuidance("merge"),
@@ -219,9 +219,9 @@ func branchProtectOptions(options toolutil.ActionSpecOptions) toolutil.ActionSpe
 	// doc/api/protected_branches.md "Valid access levels": 0 (push and merge
 	// only, not valid for unprotect), 30, 40 and 60 (GitLab Self-Managed only).
 	options.InputSchemaOverrides = append(toolutil.BranchPermissionLevelOverrides(),
-		branchProtectionAccessLevelSchema("push_access_level", "Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_push entries when any is given.", 0, 30, 40, 60),
-		branchProtectionAccessLevelSchema("merge_access_level", "Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_merge entries when any is given.", 0, 30, 40, 60),
-		branchProtectionAccessLevelSchema("unprotect_access_level", "Access level allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). 0 (No access) is not valid here. Use an integer.", 30, 40, 60),
+		branchProtectionAccessLevelSchema("push_access_level", "Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_push entries when any is given. Beside an entry the most permissive of the two wins.", 0, 30, 40, 60),
+		branchProtectionAccessLevelSchema("merge_access_level", "Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the merge entries of an Enterprise Edition call that gives any. Beside an entry the most permissive of the two wins.", 0, 30, 40, 60),
+		branchProtectionAccessLevelSchema("unprotect_access_level", "Access level allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). 0 (No access) is not valid here. Use an integer. It restricts nothing in a project whose plan is Free, although GitLab stores and answers it.", 30, 40, 60),
 	)
 	return options
 }

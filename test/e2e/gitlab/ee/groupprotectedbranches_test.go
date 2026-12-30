@@ -64,6 +64,16 @@ func TestGroupProtectedBranches_Lifecycle_ProtectListGetUpdateUnprotect(t *testi
 			e.T.Fatalf("protected_branch_protect answered %+v, want the rule %q with force pushes off", protected, wildcard)
 		}
 
+		again := harness.Do[groupprotectedbranches.Output](s, actionGroupProtectedBranchProtect, withParams(params, map[string]any{
+			"name": wildcard, "push_access_level": maintainerAccessLevel,
+		}))
+		if again.ID != protected.ID {
+			e.T.Errorf("protecting %q again answered rule %d, want the rule %d that was there", wildcard, again.ID, protected.ID)
+		}
+		harness.ExpectToolError(s, actionGroupProtectedBranchProtect, withParams(params, map[string]any{
+			"name": wildcard, "push_access_level": developerAccessLevel,
+		}), "nothing was changed")
+
 		listed := harness.Do[groupprotectedbranches.ListOutput](s, actionGroupProtectedBranchList, withParams(params, map[string]any{"search": wildcard}))
 		if !containsBranchName(listed.Branches, wildcard) {
 			e.T.Errorf("the group's protected branches do not hold %q: %v", wildcard, protectedBranchNames(listed.Branches))

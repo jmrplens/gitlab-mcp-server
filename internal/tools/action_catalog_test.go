@@ -1668,9 +1668,13 @@ func TestActionCatalog_GitLabDotComAdministration_IsServedThereAtFree(t *testing
 }
 
 // enterpriseBuildInputs are the params only an Enterprise Edition build takes,
-// with no license needed to send them, by the action that offers them. A
-// Community Edition instance drops every one of them and answers with success.
+// with no license needed to send them, by the action that offers them, one
+// below the root by its path. A Community Edition instance drops every one of
+// them and answers with success.
 var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
+	"branch.protect":            {"allowed_to_push[].access_level", "allowed_to_merge"},
+	"branch.update_protected":   {"allowed_to_push[].access_level", "allowed_to_merge"},
+	"tag.protect":               {"allowed_to_create[].access_level"},
 	"merge_request.list":        {"approved_by_ids", "approved_by_usernames"},
 	"merge_request.list_global": {"approved_by_ids", "approved_by_usernames"},
 	"merge_request.list_group":  {"approved_by_ids", "approved_by_usernames"},
@@ -2440,8 +2444,7 @@ func actionHasInputProp(t *testing.T, catalog *actioncatalog.Catalog, id actionc
 	if !ok {
 		t.Fatalf("%s missing from catalog", id)
 	}
-	props, _ := action.Route.InputSchema["properties"].(map[string]any)
-	_, has := props[prop]
+	_, has := schemaPropertyAt(action.Route.InputSchema, prop)
 	return has
 }
 
@@ -4584,6 +4587,7 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 			"admin.settings_update", "branch.protect", "branch.update_protected",
 			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
 			"project.import_from_file", "project.import_from_s3", "project.import_from_url",
+			"tag.protect",
 		}},
 		{edition.Premium, []string{
 			"admin.settings_update",
@@ -4613,6 +4617,66 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 				t.Errorf("the actions with a value pruned from a list are %v, want %v", got, withListedValue)
 			}
 		})
+	}
+}
+
+// TestProtectedRefWrites_AParamTheInstanceLacks_SaysWhatToSendInstead holds the
+// writes of a protected branch or tag rule, on each build and tier: the
+// refusal of every param one leaves out ends with what the call sends instead
+// and never with the call without it, since a rule that names nobody lets
+// Maintainers. A param of who may push, merge or create, where the action has
+// one that names the role on any instance, is answered with that one.
+func TestProtectedRefWrites_AParamTheInstanceLacks_SaysWhatToSendInstead(t *testing.T) {
+	answered, declared := map[string]bool{}, map[string]bool{}
+	for _, tier := range []edition.Tier{edition.Free, edition.Premium} {
+		for _, build := range []edition.Build{edition.BuildUnknown, edition.BuildCommunity, edition.BuildEnterprise} {
+			served := edition.Served{Tier: tier, Build: build}
+			t.Run(tier.String()+"/"+build.String(), func(t *testing.T) {
+				catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, Build: build, IncludeMCP: true})
+				for _, id := range []actioncatalog.ActionID{
+					"branch.protect", "branch.update_protected", "tag.protect",
+					"group.protected_branch_protect", "group.protected_branch_update",
+				} {
+					// A group's rules are Premium, so Free has no such action.
+					action, _ := catalog.Action(id)
+					for root := range action.Route.InsteadOfPruned {
+						declared[string(id)+" "+root] = true
+					}
+					for path := range action.Route.TierPruned {
+						answered[string(id)+" "+strings.TrimSuffix(strings.SplitN(path, ".", 2)[0], "[]")] = true
+						t.Run(string(id)+"/"+path, func(t *testing.T) { assertAnotherWay(t, action, path, served) })
+					}
+				}
+			})
+		}
+	}
+	if !maps.Equal(answered, declared) {
+		t.Errorf("the params left out are %v, and the answers declared are %v", slices.Sorted(maps.Keys(answered)), slices.Sorted(maps.Keys(declared)))
+	}
+}
+
+// assertAnotherWay judges the refusal of the field at path, which a session
+// served as served does not offer on action.
+func assertAnotherWay(t *testing.T, action actioncatalog.Action, path string, served edition.Served) {
+	t.Helper()
+	levelParams := map[string]string{
+		"branch.protect allowed_to_push":  "push_access_level",
+		"branch.protect allowed_to_merge": "merge_access_level",
+		"tag.protect allowed_to_create":   "create_access_level",
+	}
+	root := strings.TrimSuffix(strings.SplitN(path, ".", 2)[0], "[]")
+	refusal := toolutil.TierPrunedParamsRefusal(string(action.ID), action.Route, []string{path}, served, true)
+	text, _ := refusal.Content[0].(*mcp.TextContent)
+	if strings.Contains(text.Text, "Send the call without") || !strings.HasSuffix(text.Text, action.Route.InsteadOfPruned[root]) {
+		t.Errorf("the refusal advises the call without the param:\n%s", text.Text)
+	}
+	if want := levelParams[string(action.ID)+" "+root]; !strings.Contains(text.Text, want) {
+		t.Errorf("the refusal does not name %s:\n%s", want, text.Text)
+	}
+	// Who may unprotect without the param is not for the refusal to say: the
+	// rule there may already limit it, and the call may limit it another way.
+	if strings.Contains(root, "unprotect") && strings.Contains(text.Text, "every Maintainer") {
+		t.Errorf("the refusal says who may unprotect without the param:\n%s", text.Text)
 	}
 }
 

@@ -985,7 +985,7 @@ func (r *Registry) Execute(ctx context.Context, req *mcp.CallToolRequest, input 
 	}
 
 	handler := r.handlers[entry.Tool]
-	return handler(ctx, req, toolutil.MetaToolInput{Action: entry.Action, Params: params})
+	return handler(toolutil.WithCallName(ctx, executeCallName(entry.ID)), req, toolutil.MetaToolInput{Action: entry.Action, Params: params})
 }
 
 // executeCallName names a dynamic dispatch in a log record, so a refusal reads

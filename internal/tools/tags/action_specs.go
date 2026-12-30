@@ -38,7 +38,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_tag_get_protected — fetch a single protected tag by name.
 		tagSpec("get_protected", toolutil.RouteAction(client, GetProtectedTag), "gitlab_tag_get_protected", true, true),
 		// gitlab_tag_protect — protect a tag (or wildcard pattern) with create access levels.
-		tagSpec("protect", toolutil.RouteAction(client, ProtectTag), "gitlab_tag_protect", false, false),
+		// Idempotent: a name that has a rule is answered with that rule, unchanged.
+		tagSpec("protect", toolutil.RouteAction(client, ProtectTag).WithInsteadOfPruned(protectInstead), "gitlab_tag_protect", false, true),
 		// gitlab_tag_unprotect — remove protection from a tag (destructive).
 		tagSpec("unprotect", toolutil.DestructiveVoidAction(client, UnprotectTag), "gitlab_tag_unprotect", false, true),
 	}
@@ -134,16 +135,16 @@ func tagSpec(name string, route toolutil.ActionRoute, individualTool string, rea
 		options.RelatedActions = []string{actionTagListProtected, actionTagProtect, actionTagUnprotect}
 		options.IndividualTool.Description = "Get a single protected tag or wildcard rule by name. Returns: the protected tag with its create access levels (access level, user, group, and deploy key descriptions). See also: gitlab_tag_list_protected, gitlab_tag_protect, gitlab_tag_unprotect."
 	case "protect":
-		options.Usage = "Protect a tag or wildcard pattern with create access levels. Provide create_access_level for a simple rule, or allowed_to_create for granular user/group/deploy-key permissions."
+		options.Usage = "Protect a tag or wildcard pattern with create access levels. Provide create_access_level for one role, or allowed_to_create for one entry per deploy key or other grantee the instance takes. A name that already has a rule is not changed: the answer shows the rule, and says what of the call it does not hold. When GitLab leaves a part of the call out, the answer names the part and is marked as an error although the rule was created, so read it rather than repeat the call or remove the protection."
 		options.Aliases = []string{"protect tag", "add protected tag", "restrict tag creation"}
 		options.RelatedActions = []string{actionTagUnprotect, actionTagListProtected, "tag.get_protected"}
 		// ProtectedTag::CreateAccessLevel.allowed_access_levels, which
 		// lib/api/protected_tags.rb declares for both at v19.7.0-ee.
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.ProtectedRefAccessLevels.DescribedSchemaOverride("create_access_level", "Role allowed to create the tag, Maintainer when left out"),
+			toolutil.ProtectedRefAccessLevels.DescribedSchemaOverride("create_access_level", "Role allowed to create the tag, Maintainer when left out with no allowed_to_create entry (beside an entry the most permissive of the two wins)"),
 			toolutil.ProtectedRefAccessLevels.DescribedSchemaOverride("allowed_to_create.access_level", "Role allowed to create the tag"),
 		}
-		options.IndividualTool.Description = "Protect a tag or wildcard pattern with create access levels. Returns: the protected tag with its resolved create access levels. See also: gitlab_tag_unprotect, gitlab_tag_list_protected, gitlab_tag_get_protected."
+		options.IndividualTool.Description = "Protect a tag or wildcard pattern with create access levels. Returns: the protected tag with its resolved create access levels, marked as an error that names the part when GitLab left one out. Idempotent: a name already protected is not changed, and the answer says what of the call its rule does not hold. See also: gitlab_tag_unprotect, gitlab_tag_list_protected, gitlab_tag_get_protected."
 	case "unprotect":
 		options.Usage = "Remove protection from a tag or wildcard pattern by name. Destructive. Allows the matched tags to be created or deleted again."
 		options.Aliases = []string{"unprotect tag", "remove tag protection", "delete protected tag"}

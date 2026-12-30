@@ -643,6 +643,42 @@ func TestTierPrunedParamsRefusal_ABuildParam_NamesTheBuildAndNoLicense(t *testin
 	}
 }
 
+// TestTierPrunedParamsRefusal_AParamWithAnotherWay_NamesItAndNotTheBareCall
+// verifies that a route that says what to do without a param it does not serve
+// ends the refusal with that, once for every place of the param, and never with
+// the call sent without it, which on such a route does something else than was
+// asked. A param the route says nothing of keeps the usual ending.
+func TestTierPrunedParamsRefusal_AParamWithAnotherWay_NamesItAndNotTheBareCall(t *testing.T) {
+	const push, merge, bare = "Name the role with push_access_level.", "Name the role with merge_access_level.", "Send the call without"
+	route := ActionRoute{TierPruned: map[string]string{
+		"allowed_to_push[].access_level": NeedsEnterpriseBuild, "allowed_to_push[].user_id": "premium", "allowed_to_merge": NeedsEnterpriseBuild, "weight": "premium",
+	}}.WithInsteadOfPruned(map[string]string{"allowed_to_push": push, "allowed_to_merge": merge})
+	for _, tc := range []struct {
+		name   string
+		pruned []string
+		ends   string
+		silent []string
+	}{
+		{"a member of a list", []string{"allowed_to_push[1].access_level"}, " " + push, []string{bare, merge}},
+		{"two places of one param", []string{"allowed_to_push[0].access_level", "allowed_to_push[1].user_id"}, "version. " + push, []string{bare, merge}},
+		{"two params", []string{"allowed_to_merge", "allowed_to_push[0].access_level"}, merge + " " + push, []string{bare}},
+		{"a param with none beside it", []string{"allowed_to_push[0].access_level", "weight"}, " " + push, []string{bare}},
+		{"a param the route says nothing of", []string{"weight"}, bare + " it to run the action at this tier.", []string{push, merge}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text := TierPrunedParamsRefusal("demo/protect", route, tc.pruned, edition.Served{}, true).Content[0].(*mcp.TextContent).Text
+			if !strings.HasSuffix(text, tc.ends) {
+				t.Errorf("TierPrunedParamsRefusal() = %q, want it to end with %q", text, tc.ends)
+			}
+			for _, unwanted := range tc.silent {
+				if strings.Contains(text, unwanted) {
+					t.Errorf("TierPrunedParamsRefusal() = %q, want it not to say %q", text, unwanted)
+				}
+			}
+		})
+	}
+}
+
 // memberNeedsInput is an input with a free-form object, whose keys no tag can
 // give to a tier or a build.
 type memberNeedsInput struct {

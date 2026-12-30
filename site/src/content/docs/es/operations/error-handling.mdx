@@ -196,6 +196,28 @@ The branch **"feature/old" in project 42** does not exist or is not accessible w
 
 Cualquier otra acción responde a un `404` con un error corriente: la clasificación `not found`, normalmente seguida de una sugerencia que nombra la acción con la que comprobarlo.
 
+## Reglas de protección que GitLab dejó incompletas
+
+GitLab puede responder que una rama o un tag está protegido y dejar fuera una parte de lo que se pidió, sin decirlo. `branch.protect`, `branch.update_protected`, `tag.protect`, `group.protected_branch_protect` y `group.protected_branch_update` comparan la regla que responde GitLab con la llamada. Cuando falta una parte, el resultado lleva `isError: true` y una tarjeta con la regla completa. Ocurre lo mismo cuando el nombre ya tenía una regla que no contiene lo que se pidió:
+
+```markdown
+## Protected Branch: main
+
+- ⚠️ **Already protected, so nothing was changed, and the rule that was there does not hold all that was asked. Do not repeat this call**
+- **Not there**: push_access_level No access
+- **Also in the rule**: allowed_to_push Maintainer
+- **ID**: 12
+- **Push Access Levels**: Maintainer
+- **Merge Access Levels**: Maintainer
+```
+
+- **La regla está en vigor tal como la muestra la tarjeta.** La primera línea dice si la llamada la creó, la cambió o la encontró ya hecha. No repitas la llamada, ni quites la protección para empezar de nuevo.
+- **Not there** enumera lo que se pidió y falta, y **Why** da el motivo cuando el servidor lo conoce.
+- **Not confirmed** enumera lo que la respuesta no puede mostrar, porque GitLab oculta el ID de un grupo o de una deploy key que el token no puede leer. Eso solo no es un error.
+- Un nombre que ya tenía una regla con todo lo que se pidió es un resultado correcto. La tarjeta dice que no se cambió nada.
+
+La comparación abarca lo que la regla guarda, no todo lo que hace. Quién puede desproteger una rama se guarda en GitLab Enterprise Edition sin licencia y en toda regla de un grupo, y GitLab no lo aplica en ninguno de los dos casos.
+
 ## Sugerencias correctivas
 
 Cuando se conoce la corrección de un error, el handler la adjunta. Algunas sugerencias solo acompañan a un estado HTTP concreto (un fallo de validación `422`, un `404`, un `409`), y cualquier otro estado recibe el mensaje de GitLab sin sugerencia; otras acompañan a toda respuesta, que es lo que necesita un error de GraphQL notificado dentro de una respuesta `200`, ya que no lleva código de estado. Un rechazo de GraphQL respondido con un estado de error sí lo lleva, y una sugerencia ligada a un estado lo lee ahí igual que sobre REST. La sugerencia viaja en el texto del error como `Suggestion: ...`, de modo que el asistente de IA puede corregir su solicitud sin llamadas adicionales a la API. Una sugerencia nombra una acción por su ID canónico (`branch.list`), que todas las superficies de herramientas resuelven, y no por un nombre de herramienta, que solo una de ellas registra.

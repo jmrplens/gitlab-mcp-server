@@ -625,7 +625,7 @@ func TestList_NullEntriesInsideRules_AreCountedOnTheCard(t *testing.T) {
 			rules: `{"name":"main","isProtected":true,
 				"branchProtection":{"pushAccessLevels":{"nodes":[` + maintainers + `]},"mergeAccessLevels":{"nodes":[]},"unprotectAccessLevels":{"nodes":[]}},
 				"approvalRules":{"nodes":[]},"externalStatusChecks":{"nodes":[]}}`,
-			want: []string{"| main | ❌ | ✅ | 0 | Maintainers | - | ❌ | ❌ | None | None |"},
+			want: []string{"| main | ❌ | ✅ | 0 | Maintainers | No one (the rule has no entry) | ❌ | ❌ | None | None |"},
 		},
 	}
 	for _, tt := range tests {
@@ -1595,7 +1595,7 @@ func TestFormatListMarkdown_GroupRuleSquashCustomRoleAndCoverage(t *testing.T) {
 
 	want := "## Branch Rules (2)\n\n" +
 		branchRuleTableHeader +
-		"| main | ❌ | ❌ | 0 | - | Merger | ❌ | - | 1 (Coverage-Check) | None |\n" +
+		"| main | ❌ | ❌ | 0 | No one (the rule has no entry) | Merger | ❌ | - | 1 (Coverage-Check) | None |\n" +
 		"| All branches | ❌ | ❌ | 0 | - | - | - | - | None | None |\n" +
 		"\n### Protection for main\n\n" +
 		"- **Created on**: a group\n" +
@@ -1670,7 +1670,7 @@ func TestFormatListMarkdown_PolicyFlagsWithoutGrants(t *testing.T) {
 
 	want := "## Branch Rules (1)\n\n" +
 		branchRuleTableHeader +
-		"| main | ❌ | ❌ | 0 | - | - | ❌ | ❌ | None | None |\n" +
+		"| main | ❌ | ❌ | 0 | No one (the rule has no entry) | No one (the rule has no entry) | ❌ | ❌ | None | None |\n" +
 		"\n### Protection for main\n\n" +
 		"- ⚠️ **Modification would be blocked by a warn-mode policy**\n" +
 		"- ⚠️ **Push would be blocked by a warn-mode policy**\n" +
@@ -1695,7 +1695,7 @@ func TestFormatListMarkdown_GrantsWithoutPolicyFlags(t *testing.T) {
 
 	want := "## Branch Rules (1)\n\n" +
 		branchRuleTableHeader +
-		"| main | ❌ | ❌ | 0 | - | Jane Doe | ❌ | - | None | None |\n" +
+		"| main | ❌ | ❌ | 0 | No one (the rule has no entry) | Jane Doe | ❌ | - | None | None |\n" +
 		"\n### Protection for main\n\n" +
 		"| Grant | Allowed | Detail |\n" +
 		"| --- | --- | --- |\n" +
@@ -1816,15 +1816,15 @@ func TestGrantDetail(t *testing.T) {
 	}
 }
 
-// TestFormatAccessSummary pins the table's summary of one kind of grant: the
-// dash for none, and GitLab's own descriptions joined and escaped otherwise.
+// TestFormatAccessSummary pins the table's summary of one kind of grant: that
+// a protection without any lets nobody, and GitLab's own descriptions joined and escaped otherwise.
 func TestFormatAccessSummary(t *testing.T) {
 	tests := []struct {
 		name   string
 		grants []Access
 		want   string
 	}{
-		{"none", nil, "-"},
+		{"none", nil, "No one (the rule has no entry)"},
 		{"one", []Access{{AccessLevelDescription: "Maintainers"}}, "Maintainers"},
 		{"several, escaped", []Access{{AccessLevelDescription: "Maintainers"}, {AccessLevelDescription: "a|b"}}, "Maintainers, a&#124;b"},
 	}

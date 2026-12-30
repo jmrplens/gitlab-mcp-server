@@ -3717,6 +3717,82 @@ func TestCreateServer_SettingsUpdateOfASettingTheInstanceDoesNotHave_IsRefusedOn
 	}
 }
 
+// TestCreateServer_ProtectWithAnEntryTheInstanceLacks_NamesTheRoleParamOnEverySurface
+// protects a branch and a tag, through every surface, with an entry an
+// instance without a license does not take, on Community Edition and on one
+// whose build is not known: nothing is sent, and the answer names the param
+// that gives the role on any instance and does not advise the call without
+// the entry, which lets Maintainers in.
+func TestCreateServer_ProtectWithAnEntryTheInstanceLacks_NamesTheRoleParamOnEverySurface(t *testing.T) {
+	nobody := []any{map[string]any{"access_level": 0}}
+	protectBranch := confirmedCall{action: "branch.protect", metaTool: "gitlab_branch", metaAction: "protect", individual: "gitlab_branch_protect"}
+	protectTag := confirmedCall{action: "tag.protect", metaTool: "gitlab_tag", metaAction: "protect", individual: "gitlab_tag_protect"}
+	calls := []struct {
+		name string
+		call confirmedCall
+		with map[string]any
+		want string
+	}{
+		{"who may push", protectBranch, map[string]any{"branch_name": "main", "allowed_to_push": nobody}, "push_access_level"},
+		{"who may merge", protectBranch, map[string]any{"branch_name": "main", "allowed_to_merge": nobody}, "merge_access_level"},
+		{"who may create", protectTag, map[string]any{"tag_name": "v*", "allowed_to_create": nobody}, "create_access_level"},
+	}
+	for _, build := range []edition.Build{edition.BuildCommunity, edition.BuildUnknown} {
+		for _, cfg := range settingsUpdateSurfaces() {
+			t.Run(strings.TrimSpace(build.String()+" "+cfg.ToolSurface+" "+cfg.MetaParamSchema), func(t *testing.T) {
+				client, writes := newWriteCounter(t)
+				cfg.CapabilitySurface, cfg.TierExplicit, cfg.Build = config.CapabilitySurfaceMinimal, true, build
+				session := newInMemorySession(t, createServerWithin(t, client, &cfg))
+				for _, tc := range calls {
+					t.Run(tc.name, func(t *testing.T) {
+						tc.call.params = maps.Clone(tc.with)
+						tc.call.params["project_id"] = "42"
+						tool, args := tc.call.arguments(cfg.ToolSurface, false)
+						result, callErr := session.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args})
+						if callErr != nil {
+							t.Fatalf("CallTool() error = %v", callErr)
+						}
+						assertNamesTheRoleParam(t, result, tc.want)
+						if sent := writes.Load(); sent != 0 {
+							t.Errorf("GitLab was sent %d write(s), want none", sent)
+						}
+					})
+				}
+			})
+		}
+	}
+}
+
+// assertNamesTheRoleParam holds a refusal to naming param, which gives the role
+// on any instance, and to not advising the call without the entry.
+func assertNamesTheRoleParam(t *testing.T, result *mcp.CallToolResult, param string) {
+	t.Helper()
+	text := answeredText(result, nil)
+	if !result.IsError || !strings.Contains(text, "nothing was sent") || !strings.Contains(text, "with "+param) || strings.Contains(text, "Send the call without") {
+		t.Errorf("answered %q with isError %t, want a refusal naming %s", text, result.IsError, param)
+	}
+}
+
+// newWriteCounter returns a client of a stand-in GitLab that answers every
+// request with an object holding nothing but an ID, and the count of the POST
+// requests it is sent.
+func newWriteCounter(t *testing.T) (*gitlabclient.Client, *atomic.Int64) {
+	t.Helper()
+	writes := new(atomic.Int64)
+	gitlab := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			writes.Add(1)
+		}
+		testutil.RespondJSON(w, http.StatusOK, `{"id":1}`)
+	}))
+	t.Cleanup(gitlab.Close)
+	client, err := gitlabclient.NewClient(&config.Config{GitLabURL: gitlab.URL, GitLabToken: testToken, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("create the GitLab client: %v", err)
+	}
+	return client, writes
+}
+
 // newSettingsRecorder returns a client of a stand-in GitLab that answers every
 // request with settings holding nothing but an ID, and the channel, with room
 // for updates of them, that receives the body of each update.

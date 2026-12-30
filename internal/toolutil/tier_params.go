@@ -391,6 +391,10 @@ func prunedRoot(path string) string {
 // A param only an Enterprise Edition build has is worded with the build
 // instead ([SessionBuildClause], [BuildWayOut]), since no tier serves it and
 // no license is needed for it; a call sending both kinds is told both.
+//
+// It ends with the call sent without the params, or with what the route says
+// to do instead where that call would do something else than was asked
+// ([ActionRoute.InsteadOfPruned]).
 func TierPrunedParamsRefusal(callName string, route ActionRoute, pruned []string, served edition.Served, known bool) *mcp.CallToolResult {
 	if len(pruned) == 0 {
 		return nil
@@ -422,8 +426,25 @@ func TierPrunedParamsRefusal(callName string, route ActionRoute, pruned []string
 	if byBuild || served.Build == edition.BuildCommunity {
 		schema, run = "the action's schema leaves", "run the action on this instance"
 	}
-	return ErrorResult(fmt.Sprintf("%s: %s, and %s, so %s %s out and nothing was sent. %s Send the call without %s to %s.",
-		callName, strings.Join(needs, " and "), strings.Join(clauses, " and "), schema, pronoun, strings.Join(waysOut, " "), pronoun, run))
+	instead := insteadOfPruned(route, pruned)
+	if len(instead) == 0 {
+		instead = []string{fmt.Sprintf("Send the call without %s to %s.", pronoun, run)}
+	}
+	return ErrorResult(fmt.Sprintf("%s: %s, and %s, so %s %s out and nothing was sent. %s %s",
+		callName, strings.Join(needs, " and "), strings.Join(clauses, " and "), schema, pronoun, strings.Join(waysOut, " "), strings.Join(instead, " ")))
+}
+
+// insteadOfPruned returns what the route says to do without the pruned params
+// a call gave, once for each param and in their order
+// ([ActionRoute.InsteadOfPruned]). It is nil when the route says nothing.
+func insteadOfPruned(route ActionRoute, pruned []string) []string {
+	var instead []string
+	for _, path := range pruned {
+		if way := route.InsteadOfPruned[prunedRoot(paramPathPattern(path))]; way != "" && !slices.Contains(instead, way) {
+			instead = append(instead, way)
+		}
+	}
+	return instead
 }
 
 // TierRequired names what an action or a field needs, as its spec or tag

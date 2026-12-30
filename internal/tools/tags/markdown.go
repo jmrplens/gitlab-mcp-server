@@ -151,10 +151,12 @@ func FormatSignatureMarkdown(out SignatureOutput) *mcp.CallToolResult {
 }
 
 // FormatProtectedTagMarkdownString renders one protected tag rule as a card
-// whose create access levels are the nested collection they are.
+// whose create access levels are the nested collection they are. The answer to
+// a write that found the rule to miss a part of what was asked, or that found
+// it there already, says so ahead of the rule.
 func FormatProtectedTagMarkdownString(out ProtectedTagOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Protected Tag: "+out.Name)
+	c := toolutil.ProtectedRefCard(&b, "Protected Tag: "+out.Name, out.report)
 	if len(out.CreateAccessLevels) == 0 {
 		c.Note("No create access levels are defined, so no one may create this tag.")
 	} else {
@@ -174,16 +176,18 @@ func FormatProtectedTagMarkdownString(out ProtectedTagOutput) string {
 			)
 		}
 	}
-	c.End(
+	c.End(out.report.Hints(
+		toolutil.HintAction(actionTagGetProtected, "check the entry this answer does not confirm, with a token that can read it"),
 		toolutil.HintAction(actionTagListProtected, "see all protected tags"),
 		toolutil.HintAction(actionTagUnprotect, "remove tag protection"),
-	)
+	)...)
 	return b.String()
 }
 
-// FormatProtectedTagMarkdown renders a protected tag as an MCP CallToolResult.
+// FormatProtectedTagMarkdown renders a protected tag as an MCP CallToolResult,
+// marked as an error when the rule misses a part of what the call asked for.
 func FormatProtectedTagMarkdown(out ProtectedTagOutput) *mcp.CallToolResult {
-	return toolutil.ToolResultWithMarkdown(FormatProtectedTagMarkdownString(out))
+	return toolutil.ProtectedRefResult(FormatProtectedTagMarkdownString(out), out.report)
 }
 
 // FormatListProtectedTagsMarkdownString renders a page of protected tags as a
@@ -222,6 +226,6 @@ func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdownString)
 	toolutil.RegisterMarkdown(FormatListMarkdownString)
 	toolutil.RegisterMarkdown(FormatSignatureMarkdownString)
-	toolutil.RegisterMarkdown(FormatProtectedTagMarkdownString)
+	toolutil.RegisterMarkdownResult(FormatProtectedTagMarkdown)
 	toolutil.RegisterMarkdown(FormatListProtectedTagsMarkdownString)
 }

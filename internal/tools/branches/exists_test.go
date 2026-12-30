@@ -91,6 +91,15 @@ func TestExists_Errors(t *testing.T) {
 	}
 }
 
+// TestExists_RequestNotBuilt_ReturnsTheErrorAndSendsNothing holds the check to
+// the error client-go reports when it cannot build the request, rather than
+// answering that the branch is not there.
+func TestExists_RequestNotBuilt_ReturnsTheErrorAndSendsNothing(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := Exists(t.Context(), client, ExistsInput{ProjectID: "42", BranchName: "main"})
+	refused.AssertOnly(t, err, http.MethodHead, "/api/v4/projects/42/repository/branches/main")
+}
+
 // TestExists_CancelledContext_SendsNothing holds the check to a context that
 // already ended: it returns the context's error before building a request.
 func TestExists_CancelledContext_SendsNothing(t *testing.T) {

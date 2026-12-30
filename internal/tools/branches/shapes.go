@@ -4,6 +4,8 @@
 package branches
 
 import (
+	"cmp"
+
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -19,7 +21,11 @@ import (
 //   - BranchAccessDescriptionOutput (gl.BranchAccessDescription), surfaced on
 //     ProtectedOutput.{push,merge,unprotect}_access_levels;
 //   - BranchPermissionInput (gl.BranchPermissionOptions), the nested
-//     allowed_to_{push,merge,unprotect} permission input.
+//     allowed_to_push permission input of an update, and
+//     BranchRolePermissionInput, the allowed_to_{merge,unprotect} one, which
+//     takes no deploy key;
+//   - NewBranchPermissionInput and NewBranchRolePermissionInput, the same two
+//     for a new rule, which has no entry to name.
 
 // CommitOutput is the commit embedded on a branch payload as commit, which
 // lib/api/entities/branch.rb renders with ::API::Entities::Commit. That entity
@@ -98,12 +104,9 @@ type BranchAccessDescriptionOutput struct {
 
 // branchAccessDescriptionsToOutput maps a slice of gl.BranchAccessDescription to
 // the output shape, with the custom role name of each entry taken from the
-// captured extra at the same index, returning nil for an empty or all-nil
-// slice.
+// captured extra at the same index. It never returns nil: a list with no entry
+// is an answer, that nobody may push or merge, and is published as one.
 func branchAccessDescriptionsToOutput(in []*gl.BranchAccessDescription, extras []toolutil.ProtectedRefAccessExtra) []BranchAccessDescriptionOutput {
-	if len(in) == 0 {
-		return nil
-	}
 	out := make([]BranchAccessDescriptionOutput, 0, len(in))
 	for i, d := range in {
 		if d == nil {
@@ -120,25 +123,116 @@ func branchAccessDescriptionsToOutput(in []*gl.BranchAccessDescription, extras [
 			MemberRoleName:         toolutil.MemberRoleNameAt(extras, i),
 		})
 	}
-	if len(out) == 0 {
-		return nil
-	}
 	return out
 }
 
 // BranchPermissionInput mirrors gl.BranchPermissionOptions, a single fine-grained
-// allowed_to_{push,merge,unprotect} permission entry. Each entry grants access
-// either by a coarse access level or by a specific user, group, custom member
-// role, or deploy key. A custom role needs an Ultimate license
+// allowed_to_push permission entry. Each entry grants access either by a coarse
+// access level or by a specific user, group, custom member role, or deploy key.
+//
+// Community Edition declares deploy_key_id from 18.11, id and _destroy from
+// 19.7, and drops the rest (lib/api/helpers/protected_branches_helpers.rb). An
+// Enterprise Edition instance takes a role without a license, and refuses a
+// user or a group without Premium and a custom role without Ultimate
 // (doc/api/protected_branches.md).
 type BranchPermissionInput struct {
-	ID           *int64 `json:"id,omitempty"             jsonschema:"ID of an existing access entry to update"`
-	UserID       *int64 `json:"user_id,omitempty"        jsonschema:"Grant access to a specific user by ID"`
-	GroupID      *int64 `json:"group_id,omitempty"       jsonschema:"Grant access to a specific group by ID"`
+	ID           *int64 `json:"id,omitempty"             jsonschema:"ID of an existing access entry, which the rule lists, to change or to remove"`
+	UserID       *int64 `json:"user_id,omitempty"        jsonschema:"Grant access to a specific user by ID" tier:"premium"`
+	GroupID      *int64 `json:"group_id,omitempty"       jsonschema:"Grant access to a specific group by ID" tier:"premium"`
 	MemberRoleID *int64 `json:"member_role_id,omitempty" jsonschema:"Grant access to a custom member role by ID (Ultimate only)" tier:"ultimate"`
-	DeployKeyID  *int64 `json:"deploy_key_id,omitempty"  jsonschema:"Grant access via a specific deploy key by ID"`
+	DeployKeyID  *int64 `json:"deploy_key_id,omitempty"  jsonschema:"Grant access via a specific deploy key by ID. The person who created the key may then push as well"`
+	AccessLevel  *int   `json:"access_level,omitempty"   jsonschema:"Role granted the access" build:"ee"`
+	Destroy      *bool  `json:"_destroy,omitempty"       jsonschema:"When true, remove the existing access entry that id names"`
+}
+
+// BranchRolePermissionInput is a single allowed_to_merge or
+// allowed_to_unprotect permission entry: what [BranchPermissionInput] is
+// without the deploy key, which pushes and does neither of the two, and which
+// GitLab does not declare there and drops.
+type BranchRolePermissionInput struct {
+	ID           *int64 `json:"id,omitempty"             jsonschema:"ID of an existing access entry, which the rule lists, to change or to remove"`
+	UserID       *int64 `json:"user_id,omitempty"        jsonschema:"Grant access to a specific user by ID" tier:"premium"`
+	GroupID      *int64 `json:"group_id,omitempty"       jsonschema:"Grant access to a specific group by ID" tier:"premium"`
+	MemberRoleID *int64 `json:"member_role_id,omitempty" jsonschema:"Grant access to a custom member role by ID (Ultimate only)" tier:"ultimate"`
 	AccessLevel  *int   `json:"access_level,omitempty"   jsonschema:"Role granted the access"`
-	Destroy      *bool  `json:"_destroy,omitempty"       jsonschema:"When true, remove this existing access entry"`
+	Destroy      *bool  `json:"_destroy,omitempty"       jsonschema:"When true, remove the existing access entry that id names"`
+}
+
+// NewBranchPermissionInput is an allowed_to_push entry of a rule that does not
+// exist yet: what [BranchPermissionInput] is without the id and _destroy, which
+// name an entry a rule already has. The route declares both for a new rule too,
+// answers a bare 404 to the id, and drops the entry _destroy marks.
+type NewBranchPermissionInput struct {
+	UserID       *int64 `json:"user_id,omitempty"        jsonschema:"Grant access to a specific user by ID" tier:"premium"`
+	GroupID      *int64 `json:"group_id,omitempty"       jsonschema:"Grant access to a specific group by ID" tier:"premium"`
+	MemberRoleID *int64 `json:"member_role_id,omitempty" jsonschema:"Grant access to a custom member role by ID (Ultimate only)" tier:"ultimate"`
+	DeployKeyID  *int64 `json:"deploy_key_id,omitempty"  jsonschema:"Grant access via a specific deploy key by ID. The person who created the key may then push as well"`
+	AccessLevel  *int   `json:"access_level,omitempty"   jsonschema:"Role granted the access" build:"ee"`
+}
+
+// NewBranchRolePermissionInput is an allowed_to_merge or allowed_to_unprotect
+// entry of a rule that does not exist yet, as [NewBranchPermissionInput] is an
+// allowed_to_push one.
+type NewBranchRolePermissionInput struct {
+	UserID       *int64 `json:"user_id,omitempty"        jsonschema:"Grant access to a specific user by ID" tier:"premium"`
+	GroupID      *int64 `json:"group_id,omitempty"       jsonschema:"Grant access to a specific group by ID" tier:"premium"`
+	MemberRoleID *int64 `json:"member_role_id,omitempty" jsonschema:"Grant access to a custom member role by ID (Ultimate only)" tier:"ultimate"`
+	AccessLevel  *int   `json:"access_level,omitempty"   jsonschema:"Role granted the access"`
+}
+
+// roleEntryHint says what a deploy key given to a merge or an unprotect list
+// is for, since neither type of their entries has a field for one.
+func roleEntryHint(field string) string {
+	if field != "deploy_key_id" {
+		return ""
+	}
+	return "GitLab takes a deploy key for pushing alone: give it in " + paramAllowedToPush + ", and name who may merge or unprotect by another member of the entry"
+}
+
+// UnknownFieldHint implements [toolutil.UnknownFieldHinter].
+func (ProtectInput) UnknownFieldHint(field string) string {
+	return cmp.Or(toolutil.NewProtectedRefEntryHint(field, actionBranchUpdateProtected), roleEntryHint(field))
+}
+
+// UnknownFieldHint implements [toolutil.UnknownFieldHinter].
+func (ProtectedUpdateInput) UnknownFieldHint(field string) string { return roleEntryHint(field) }
+
+// newPushEntries returns the push entries of a new rule as the ones an update
+// takes, none of them naming one that is there, so both are sent and compared
+// by the same code.
+func newPushEntries(in []NewBranchPermissionInput) []BranchPermissionInput {
+	out := make([]BranchPermissionInput, 0, len(in))
+	for _, p := range in {
+		out = append(out, BranchPermissionInput{
+			UserID: p.UserID, GroupID: p.GroupID, MemberRoleID: p.MemberRoleID, DeployKeyID: p.DeployKeyID, AccessLevel: p.AccessLevel,
+		})
+	}
+	return out
+}
+
+// newRoleEntries does the same with the merge or unprotect entries of a new
+// rule, which have no deploy key.
+func newRoleEntries(in []NewBranchRolePermissionInput) []BranchPermissionInput {
+	out := make([]BranchPermissionInput, 0, len(in))
+	for _, p := range in {
+		out = append(out, BranchPermissionInput{
+			UserID: p.UserID, GroupID: p.GroupID, MemberRoleID: p.MemberRoleID, AccessLevel: p.AccessLevel,
+		})
+	}
+	return out
+}
+
+// withDeployKey returns the entries of a merge or unprotect list as the ones of
+// a push list, none of them with a deploy key, so both are sent and compared by
+// the same code.
+func withDeployKey(in []BranchRolePermissionInput) []BranchPermissionInput {
+	out := make([]BranchPermissionInput, 0, len(in))
+	for _, p := range in {
+		out = append(out, BranchPermissionInput{
+			ID: p.ID, UserID: p.UserID, GroupID: p.GroupID, MemberRoleID: p.MemberRoleID, AccessLevel: p.AccessLevel, Destroy: p.Destroy,
+		})
+	}
+	return out
 }
 
 // branchPermissionOptions maps a slice of BranchPermissionInput to the SDK

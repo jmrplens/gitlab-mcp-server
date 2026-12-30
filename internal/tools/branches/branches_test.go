@@ -1176,16 +1176,24 @@ func TestToOutput_NilCommit(t *testing.T) {
 }
 
 // TestProtectedToOutput_EmptyAccessLevels pins the converter on a rule with no
-// access-level entries: the arrays stay nil rather than becoming empty ones.
-// It calls the converter directly and contacts no GitLab.
+// access-level entries: the lists of who may push and merge are published
+// empty, which says that nobody may, rather than left out. It calls the
+// converter directly and contacts no GitLab.
 func TestProtectedToOutput_EmptyAccessLevels(t *testing.T) {
 	pb := &gl.ProtectedBranch{ID: 1, Name: "main"}
-	out := ProtectedToOutput(pb, toolutil.ProtectedBranchExtra{})
-	if out.PushAccessLevels != nil {
-		t.Errorf("PushAccessLevels = %+v, want nil for empty access levels", out.PushAccessLevels)
+	published, err := json.Marshal(ProtectedToOutput(pb, toolutil.ProtectedBranchExtra{}))
+	if err != nil {
+		t.Fatalf("Marshal() error = %v", err)
 	}
-	if out.MergeAccessLevels != nil {
-		t.Errorf("MergeAccessLevels = %+v, want nil for empty access levels", out.MergeAccessLevels)
+	for _, want := range []string{`"push_access_levels":[]`, `"merge_access_levels":[]`} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(string(published), want) {
+				t.Errorf("the output is %s, want it to hold %s", published, want)
+			}
+		})
+	}
+	if strings.Contains(string(published), "unprotect_access_levels") {
+		t.Errorf("the output is %s, want no unprotect list, which restricts nothing when empty", published)
 	}
 }
 
@@ -2181,21 +2189,20 @@ func TestBranchProtect_SerializesAllOptions(t *testing.T) {
 
 	uid := int64(7)
 	al := 30
-	destroy := true
 	_, err := Protect(context.Background(), client, ProtectInput{
 		ProjectID:            "42",
 		BranchName:           testReleaseWildcard,
 		PushAccessLevel:      new(40),
 		MergeAccessLevel:     new(40),
 		UnprotectAccessLevel: 40,
-		AllowedToPush:        []BranchPermissionInput{{UserID: &uid, AccessLevel: &al}},
-		AllowedToMerge:       []BranchPermissionInput{{AccessLevel: &al}},
-		AllowedToUnprotect:   []BranchPermissionInput{{ID: &uid, Destroy: &destroy}},
+		AllowedToPush:        []NewBranchPermissionInput{{UserID: &uid, AccessLevel: &al}},
+		AllowedToMerge:       []NewBranchRolePermissionInput{{AccessLevel: &al}},
+		AllowedToUnprotect:   []NewBranchRolePermissionInput{{GroupID: new(int64(9))}},
 	})
 	if err != nil {
 		t.Fatalf(fmtProtectErr, err)
 	}
-	for _, want := range []string{`"name":"release/*"`, `"unprotect_access_level":40`, `"allowed_to_push"`, `"user_id":7`, `"allowed_to_merge"`, `"allowed_to_unprotect"`, `"_destroy":true`} {
+	for _, want := range []string{`"name":"release/*"`, `"unprotect_access_level":40`, `"allowed_to_push"`, `"user_id":7`, `"allowed_to_merge"`, `"allowed_to_unprotect"`, `"group_id":9`} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotBody, want) {
 				t.Errorf("request body missing %q\nbody=%s", want, gotBody)
@@ -2204,9 +2211,8 @@ func TestBranchProtect_SerializesAllOptions(t *testing.T) {
 	}
 }
 
-// TestProtectedUpdate_SerializesAllOptions verifies that the new
-// ProtectedUpdateInput fields (name rename and allowed_to_* arrays) are
-// serialized into the PATCH request body.
+// TestProtectedUpdate_SerializesAllOptions verifies that the allowed_to_*
+// arrays of ProtectedUpdateInput are serialized into the PATCH request body.
 func TestProtectedUpdate_SerializesAllOptions(t *testing.T) {
 	var gotBody string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2225,17 +2231,16 @@ func TestProtectedUpdate_SerializesAllOptions(t *testing.T) {
 	_, err := ProtectedUpdate(context.Background(), client, ProtectedUpdateInput{
 		ProjectID:      "42",
 		BranchName:     "main",
-		Name:           "main-renamed",
-		AllowedToPush:  []BranchPermissionInput{{GroupID: &gid, AccessLevel: &al}},
-		AllowedToMerge: []BranchPermissionInput{{AccessLevel: &al}},
-		AllowedToUnprotect: []BranchPermissionInput{{
-			DeployKeyID: &gid,
+		AllowedToPush:  []BranchPermissionInput{{GroupID: &gid, AccessLevel: &al}, {DeployKeyID: &gid}},
+		AllowedToMerge: []BranchRolePermissionInput{{AccessLevel: &al}},
+		AllowedToUnprotect: []BranchRolePermissionInput{{
+			UserID: &gid,
 		}},
 	})
 	if err != nil {
 		t.Fatalf("ProtectedUpdate() unexpected error: %v", err)
 	}
-	for _, want := range []string{`"name":"main-renamed"`, `"allowed_to_push"`, `"group_id":3`, `"allowed_to_merge"`, `"allowed_to_unprotect"`, `"deploy_key_id":3`} {
+	for _, want := range []string{`"allowed_to_push"`, `"group_id":3`, `"allowed_to_merge"`, `"allowed_to_unprotect"`, `"deploy_key_id":3`} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotBody, want) {
 				t.Errorf("request body missing %q\nbody=%s", want, gotBody)
@@ -2319,11 +2324,11 @@ func TestShapeConverters_NilAndEmpty(t *testing.T) {
 	if commitToOutput(nil) != nil {
 		t.Error("commitToOutput(nil) should be nil")
 	}
-	if branchAccessDescriptionsToOutput(nil, nil) != nil {
-		t.Error("branchAccessDescriptionsToOutput(nil) should be nil")
+	if got := branchAccessDescriptionsToOutput(nil, nil); got == nil || len(got) != 0 {
+		t.Errorf("branchAccessDescriptionsToOutput(nil) = %#v, want an empty list", got)
 	}
-	if got := branchAccessDescriptionsToOutput([]*gl.BranchAccessDescription{nil}, nil); got != nil {
-		t.Errorf("all-nil slice should map to nil, got %+v", got)
+	if got := branchAccessDescriptionsToOutput([]*gl.BranchAccessDescription{nil}, nil); got == nil || len(got) != 0 {
+		t.Errorf("a list of nothing maps to %#v, want an empty list", got)
 	}
 	if branchPermissionOptions(nil) != nil {
 		t.Error("branchPermissionOptions(nil) should be nil")
@@ -2331,22 +2336,23 @@ func TestShapeConverters_NilAndEmpty(t *testing.T) {
 }
 
 // TestAccessLevelsSummary verifies the access-level summary names the roles
-// the numbers stand for, and a level GitLab's own table does not name keeps
-// its number, which is the one thing a reader can act on.
+// the numbers stand for, a level GitLab's own table does not name keeps its
+// number, which is the one thing a reader can act on, and a list with no entry
+// says what the caller says of one.
 func TestAccessLevelsSummary(t *testing.T) {
 	cases := []struct {
 		name   string
 		levels []BranchAccessDescriptionOutput
 		want   string
 	}{
-		{"empty", nil, "-"},
+		{"empty", nil, "nobody"},
 		{"roles", []BranchAccessDescriptionOutput{{AccessLevel: 30}, {AccessLevel: 40}}, "Developer, Maintainer"},
 		{"unknown level", []BranchAccessDescriptionOutput{{AccessLevel: 35}}, "Level 35"},
 		{"user entry", []BranchAccessDescriptionOutput{{AccessLevel: 40, UserID: 3}}, "Maintainer (User #3)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := accessLevelsSummary(c.levels); got != c.want {
+			if got := accessLevelsSummary(c.levels, "nobody"); got != c.want {
 				t.Errorf("summary = %q, want %q", got, c.want)
 			}
 		})
@@ -2411,8 +2417,8 @@ func branchSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[string]too
 func TestFormatProtectedMarkdown_Inherited(t *testing.T) {
 	body := "## Protected Branch: main\n\n" +
 		"- **ID**: 1\n" +
-		"- **Push Access Levels**: -\n" +
-		"- **Merge Access Levels**: -\n" +
+		"- **Push Access Levels**: No one (the rule has no entry)\n" +
+		"- **Merge Access Levels**: No one (the rule has no entry)\n" +
 		"- **Unprotect Access Levels**: -\n" +
 		"- **Allow Force Push**: ❌\n" +
 		"- **Code Owner Approval Required**: ❌\n"
@@ -2466,7 +2472,7 @@ func TestProtectedBranches_UnreadableCapturedInherited(t *testing.T) {
 		}},
 		{Name: "protected_update", Call: func() error {
 			client := poisoned(`{"id":1,"name":"main","inherited":"yes"}`)
-			_, err := ProtectedUpdate(context.Background(), client, ProtectedUpdateInput{ProjectID: "42", BranchName: "main", Name: "main-2"})
+			_, err := ProtectedUpdate(context.Background(), client, ProtectedUpdateInput{ProjectID: "42", BranchName: "main"})
 			return err
 		}},
 	})
@@ -2558,7 +2564,7 @@ func TestProtectedBranches_UnreadableCapturedMemberRoleName(t *testing.T) {
 			return err
 		}},
 		{Name: "protected_update", Call: func() error {
-			_, err := ProtectedUpdate(context.Background(), poisoned(branch), ProtectedUpdateInput{ProjectID: "42", BranchName: "main", Name: "main-2"})
+			_, err := ProtectedUpdate(context.Background(), poisoned(branch), ProtectedUpdateInput{ProjectID: "42", BranchName: "main"})
 			return err
 		}},
 	})
@@ -2758,7 +2764,7 @@ func TestProtectedUpdate_UnprotectAccessLevel_IsSentBesideTheEntryItReplaces(t *
 				func(client *gitlabclient.Client) error {
 					_, err := ProtectedUpdate(t.Context(), client, ProtectedUpdateInput{
 						ProjectID: "42", BranchName: "main", UnprotectAccessLevel: tc.level,
-						AllowedToUnprotect: []BranchPermissionInput{{ID: new(int64(31)), Destroy: new(true)}},
+						AllowedToUnprotect: []BranchRolePermissionInput{{ID: new(int64(31)), Destroy: new(true)}},
 					})
 					return err
 				})
@@ -2833,51 +2839,52 @@ func TestBranchProtect_PermissionEntriesReachTheirOwnArrays(t *testing.T) {
 		`{"id":3,"name":"release/*"}`,
 		func(client *gitlabclient.Client) error {
 			_, err := Protect(context.Background(), client, ProtectInput{
-				ProjectID:          "42",
-				BranchName:         testReleaseWildcard,
-				AllowedToPush:      []BranchPermissionInput{{UserID: new(int64(11)), AccessLevel: new(30)}},
-				AllowedToMerge:     []BranchPermissionInput{{GroupID: new(int64(22))}},
-				AllowedToUnprotect: []BranchPermissionInput{{ID: new(int64(33)), Destroy: new(true)}},
+				ProjectID:  "42",
+				BranchName: testReleaseWildcard,
+				AllowedToPush: []NewBranchPermissionInput{
+					{UserID: new(int64(11)), GroupID: new(int64(12)), MemberRoleID: new(int64(13)), DeployKeyID: new(int64(14)), AccessLevel: new(30)},
+				},
+				AllowedToMerge:     []NewBranchRolePermissionInput{{GroupID: new(int64(22))}},
+				AllowedToUnprotect: []NewBranchRolePermissionInput{{UserID: new(int64(31)), GroupID: new(int64(32)), MemberRoleID: new(int64(33)), AccessLevel: new(40)}},
 			})
 			return err
 		})
 
 	assertSingleEntry(t, "allowed_to_push", got.AllowedToPush,
-		permissionRequest{UserID: new(int64(11)), AccessLevel: new(30)})
+		permissionRequest{UserID: new(int64(11)), GroupID: new(int64(12)), MemberRoleID: new(int64(13)), DeployKeyID: new(int64(14)), AccessLevel: new(30)})
 	assertSingleEntry(t, "allowed_to_merge", got.AllowedToMerge,
 		permissionRequest{GroupID: new(int64(22))})
 	assertSingleEntry(t, "allowed_to_unprotect", got.AllowedToUnprotect,
-		permissionRequest{ID: new(int64(33)), Destroy: new(true)})
+		permissionRequest{UserID: new(int64(31)), GroupID: new(int64(32)), MemberRoleID: new(int64(33)), AccessLevel: new(40)})
 }
 
 // TestProtectedUpdate_PermissionEntriesReachTheirOwnArrays holds the update
-// path to the same contract, and pins the rename beside it. The deploy key and
-// the custom member role are exercised here rather than on the protect path so
-// all five ways of naming a principal are covered once between the two.
+// path to the same contract, and pins that no name is sent beside them, since
+// GitLab reads the one in the path. The id and _destroy, which name an entry
+// the rule has, are fields of the update alone.
 func TestProtectedUpdate_PermissionEntriesReachTheirOwnArrays(t *testing.T) {
 	got := captureProtectRequest(t, http.MethodPatch, pathProtectedBranches+"/main",
-		`{"id":1,"name":"main-renamed"}`,
+		`{"id":1,"name":"main"}`,
 		func(client *gitlabclient.Client) error {
 			_, err := ProtectedUpdate(context.Background(), client, ProtectedUpdateInput{
 				ProjectID:          "42",
 				BranchName:         "main",
-				Name:               "main-renamed",
 				AllowedToPush:      []BranchPermissionInput{{DeployKeyID: new(int64(44))}},
-				AllowedToMerge:     []BranchPermissionInput{{GroupID: new(int64(55)), AccessLevel: new(40)}},
-				AllowedToUnprotect: []BranchPermissionInput{{MemberRoleID: new(int64(66))}},
+				AllowedToMerge:     []BranchRolePermissionInput{{GroupID: new(int64(55)), AccessLevel: new(40)}},
+				AllowedToUnprotect: []BranchRolePermissionInput{{ID: new(int64(66)), MemberRoleID: new(int64(77)), Destroy: new(false)}},
 			})
 			return err
 		})
 
-	if got.Name != "main-renamed" {
-		t.Errorf("name = %q, want the rename to reach GitLab", got.Name)
+	if got.Name != "" {
+		t.Errorf("name = %q, want none, since GitLab ignores one", got.Name)
 	}
 	assertSingleEntry(t, "allowed_to_push", got.AllowedToPush,
 		permissionRequest{DeployKeyID: new(int64(44))})
 	assertSingleEntry(t, "allowed_to_merge", got.AllowedToMerge,
 		permissionRequest{GroupID: new(int64(55)), AccessLevel: new(40)})
 	assertSingleEntry(t, "allowed_to_unprotect", got.AllowedToUnprotect,
-		permissionRequest{MemberRoleID: new(int64(66))})
+		permissionRequest{ID: new(int64(66)), MemberRoleID: new(int64(77)), Destroy: new(false)})
 }
 
 // ---------------------------------------------------------------------------

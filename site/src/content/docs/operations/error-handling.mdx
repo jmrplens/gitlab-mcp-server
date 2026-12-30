@@ -196,6 +196,28 @@ The branch **"feature/old" in project 42** does not exist or is not accessible w
 
 Every other action answers a `404` with an ordinary error: the `not found` classification, usually followed by a suggestion naming the action to check with.
 
+## Protection rules GitLab left short
+
+GitLab can answer that a branch or a tag is protected and leave out a part of what was asked, without saying so. `branch.protect`, `branch.update_protected`, `tag.protect`, `group.protected_branch_protect` and `group.protected_branch_update` compare the rule GitLab answers with the call. When a part is missing, the result carries `isError: true` and a card with the whole rule. The same happens when the name already had a rule that does not hold what was asked:
+
+```markdown
+## Protected Branch: main
+
+- ⚠️ **Already protected, so nothing was changed, and the rule that was there does not hold all that was asked. Do not repeat this call**
+- **Not there**: push_access_level No access
+- **Also in the rule**: allowed_to_push Maintainer
+- **ID**: 12
+- **Push Access Levels**: Maintainer
+- **Merge Access Levels**: Maintainer
+```
+
+- **The rule is in force as the card shows it.** The first line says whether the call created it, changed it or found it there. Do not send the call again, and do not remove the protection to start over.
+- **Not there** lists what was asked and is missing, and **Why** gives the reason when the server knows it.
+- **Not confirmed** lists what the answer cannot show, because GitLab hides the ID of a group or a deploy key the token cannot read. That alone is not an error.
+- A name that already had a rule holding everything that was asked is a success. The card says that nothing was changed.
+
+The comparison covers what the rule stores, not everything it does. Who may unprotect a branch is stored on GitLab Enterprise Edition without a license and on every rule of a group, and GitLab applies it on neither.
+
 ## Corrective hints
 
 Where the fix for an error is known, the handler attaches it. Some hints follow only one HTTP status (a `422` validation failure, a `404`, a `409`), and any other status gets GitLab's message with no suggestion; others follow every answer, which is what a GraphQL error reported inside a `200` response needs, since it carries no status code. A GraphQL refusal answered with an error status carries one, and a hint bound to a status reads it there as it does over REST. The suggestion travels in the error text as `Suggestion: ...`, so the AI assistant can correct its request without additional API calls. A hint names an action by its canonical ID (`branch.list`), which every tool surface resolves, rather than by a tool name, which only one of them registers.

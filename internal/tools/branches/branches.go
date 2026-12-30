@@ -62,32 +62,44 @@ type ListOutput struct {
 // gl.ProtectRepositoryBranchesOptions, including the fine-grained
 // allowed_to_{push,merge,unprotect} permission arrays (C-IMPORTS). The branch
 // name or wildcard is accepted on branch_name (the SDK's name field).
+//
+// Community Edition declares neither allowed_to_merge nor allowed_to_unprotect
+// nor unprotect_access_level, and only deploy keys in allowed_to_push, from
+// 18.11, and drops the rest without a word. An Enterprise Edition instance
+// takes a role there without a license, and stores an unprotect level that
+// restricts nothing until the project's plan has the feature, so the tags give
+// each to the instances where it works.
 type ProtectInput struct {
-	ProjectID                 toolutil.StringOrInt    `json:"project_id"                          jsonschema:"Project ID or URL-encoded path,required"`
-	BranchName                string                  `json:"branch_name"                         jsonschema:"Branch name or wildcard (e.g. 'main' or 'release/*'),required"`
-	PushAccessLevel           *int                    `json:"push_access_level,omitempty"         jsonschema:"Access level for push (0=No access 30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). Left out: Maintainer, or only the allowed_to_push entries when any is given"`
-	MergeAccessLevel          *int                    `json:"merge_access_level,omitempty"        jsonschema:"Access level for merge (0=No access 30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). Left out: Maintainer, or only the allowed_to_merge entries when any is given"`
-	UnprotectAccessLevel      int                     `json:"unprotect_access_level,omitempty"    jsonschema:"Access level allowed to unprotect (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). 0 (No access) is not valid here"`
-	AllowForcePush            *bool                   `json:"allow_force_push,omitempty"          jsonschema:"Allow force push to this branch"`
-	AllowedToPush             []BranchPermissionInput `json:"allowed_to_push,omitempty"           jsonschema:"Fine-grained push access entries (by user, group, custom role, deploy key, or access level)"`
-	AllowedToMerge            []BranchPermissionInput `json:"allowed_to_merge,omitempty"          jsonschema:"Fine-grained merge access entries (by user, group, custom role, deploy key, or access level)"`
-	AllowedToUnprotect        []BranchPermissionInput `json:"allowed_to_unprotect,omitempty"      jsonschema:"Fine-grained unprotect access entries (by user, group, custom role, deploy key, or access level)"`
-	CodeOwnerApprovalRequired *bool                   `json:"code_owner_approval_required,omitempty" tier:"premium" jsonschema:"Require CODEOWNERS approval for changes to matching files"`
+	ProjectID                 toolutil.StringOrInt           `json:"project_id"                          jsonschema:"Project ID or URL-encoded path,required"`
+	BranchName                string                         `json:"branch_name"                         jsonschema:"Branch name or wildcard (e.g. 'main' or 'release/*'),required"`
+	PushAccessLevel           *int                           `json:"push_access_level,omitempty"         jsonschema:"Access level for push (0=No access 30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). Left out: Maintainer, or only the allowed_to_push entries when any is given. Beside an entry the most permissive of the two wins"`
+	MergeAccessLevel          *int                           `json:"merge_access_level,omitempty"        jsonschema:"Access level for merge (0=No access 30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). Left out: Maintainer, or only the merge entries of an Enterprise Edition call that gives any. Beside an entry the most permissive of the two wins"`
+	UnprotectAccessLevel      int                            `json:"unprotect_access_level,omitempty"    tier:"premium" jsonschema:"Access level allowed to unprotect (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). 0 (No access) is not valid here. It restricts nothing in a project whose plan is Free, although GitLab stores and answers it"`
+	AllowForcePush            *bool                          `json:"allow_force_push,omitempty"          jsonschema:"Allow force push to this branch"`
+	AllowedToPush             []NewBranchPermissionInput     `json:"allowed_to_push,omitempty"           jsonschema:"Who may push, one per entry. Community Edition takes deploy keys alone, from GitLab 18.11. Enterprise Edition also takes what else the entry offers. The most permissive entry wins, so access level 0 closes nothing beside another entry"`
+	AllowedToMerge            []NewBranchRolePermissionInput `json:"allowed_to_merge,omitempty"          build:"ee" jsonschema:"Who may merge, one per entry. GitLab takes a deploy key for pushing alone. The most permissive entry wins, so access level 0 closes nothing beside another entry"`
+	AllowedToUnprotect        []NewBranchRolePermissionInput `json:"allowed_to_unprotect,omitempty"      tier:"premium" jsonschema:"Who may unprotect, one per entry. GitLab takes a deploy key for pushing alone. The entries restrict nothing in a project whose plan is Free, although GitLab stores and answers them"`
+	CodeOwnerApprovalRequired *bool                          `json:"code_owner_approval_required,omitempty" tier:"premium" jsonschema:"Require CODEOWNERS approval for changes to matching files"`
 }
 
 // ProtectedOutput represents a protected branch. It mirrors gl.ProtectedBranch
 // field-for-field, surfacing the full push/merge/unprotect access-level arrays
 // on their canonical keys (C-IMPORTS).
+//
+// report is what a write found comparing the rule with what it was asked for,
+// which the Markdown writes and marks the answer with. A read has none.
 type ProtectedOutput struct {
 	toolutil.HintableOutput
 	ID                        int64                           `json:"id"`
 	Name                      string                          `json:"name"`
-	PushAccessLevels          []BranchAccessDescriptionOutput `json:"push_access_levels,omitempty"`
-	MergeAccessLevels         []BranchAccessDescriptionOutput `json:"merge_access_levels,omitempty"`
+	PushAccessLevels          []BranchAccessDescriptionOutput `json:"push_access_levels"`
+	MergeAccessLevels         []BranchAccessDescriptionOutput `json:"merge_access_levels"`
 	UnprotectAccessLevels     []BranchAccessDescriptionOutput `json:"unprotect_access_levels,omitempty"`
 	AllowForcePush            bool                            `json:"allow_force_push"`
 	CodeOwnerApprovalRequired bool                            `json:"code_owner_approval_required"`
 	Inherited                 bool                            `json:"inherited"`
+
+	report *toolutil.ProtectedRefReport
 }
 
 // UnprotectInput defines parameters for unprotecting a branch.
@@ -134,6 +146,10 @@ func ProtectedToOutput(b *gl.ProtectedBranch, extra toolutil.ProtectedBranchExtr
 // the Protected Branches API. It configures the push and merge access levels
 // the call names and optionally enables force push. Returns an error if the
 // API call fails.
+//
+// GitLab answers 201 to a call it dropped a part of, so the rule it answers is
+// compared with what was asked ([protectionAsked.compare]). A rule that was
+// already there is compared the same way.
 func Protect(ctx context.Context, client *gitlabclient.Client, input ProtectInput) (ProtectedOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ProtectedOutput{}, err
@@ -144,12 +160,16 @@ func Protect(ctx context.Context, client *gitlabclient.Client, input ProtectInpu
 	if input.BranchName == "" {
 		return ProtectedOutput{}, toolutil.ErrRequiredString("branchProtect", "branch_name")
 	}
+	asked := input.asked()
+	if err := toolutil.CheckCommunityReadsEntries(ctx, client, "branchProtect", asked.lists(ProtectedOutput{})[0]); err != nil {
+		return ProtectedOutput{}, err
+	}
 	opts := &gl.ProtectRepositoryBranchesOptions{
 		Name: new(input.BranchName),
 	}
 	// A level left out stays out: GitLab then gives it Maintainer, or no role
-	// at all beside allowed_to_push or allowed_to_merge entries, while the 0 of
-	// "No access" would admit nobody.
+	// at all beside allowed_to_push or allowed_to_merge entries it reads, while
+	// the 0 of "No access" would admit nobody.
 	if input.PushAccessLevel != nil {
 		opts.PushAccessLevel = new(gl.AccessLevelValue(*input.PushAccessLevel))
 	}
@@ -165,13 +185,12 @@ func Protect(ctx context.Context, client *gitlabclient.Client, input ProtectInpu
 	if input.CodeOwnerApprovalRequired != nil {
 		opts.CodeOwnerApprovalRequired = input.CodeOwnerApprovalRequired
 	}
-	opts.AllowedToPush = branchPermissionOptions(input.AllowedToPush)
-	opts.AllowedToMerge = branchPermissionOptions(input.AllowedToMerge)
-	opts.AllowedToUnprotect = branchPermissionOptions(input.AllowedToUnprotect)
+	opts.AllowedToPush = branchPermissionOptions(asked.pushEntries)
+	opts.AllowedToMerge = branchPermissionOptions(asked.mergeEntries)
+	opts.AllowedToUnprotect = branchPermissionOptions(asked.unprotectEntries)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	b, _, err := client.GL().ProtectedBranches.ProtectRepositoryBranches(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
-		// 409 Conflict means branch is already protected — idempotent success
 		if toolutil.IsHTTPStatus(err, http.StatusConflict) {
 			return protectedBranchAlreadyExists(ctx, client, input, captured, err)
 		}
@@ -182,12 +201,15 @@ func Protect(ctx context.Context, client *gitlabclient.Client, input ProtectInpu
 	if err != nil {
 		return ProtectedOutput{}, toolutil.WrapErr("branchProtect", err)
 	}
-	return ProtectedToOutput(b, extra), nil
+	return asked.compare(ctx, client, toolutil.ProtectedRefCreated, ProtectedToOutput(b, extra)), nil
 }
 
 // protectedBranchAlreadyExists answers the 409 the protect call returns when
-// the rule is already there, by reading the rule that exists and reporting it
-// as the success it amounts to. protectErr is the original refusal, kept so a
+// the rule is already there, by reading the rule that exists and comparing it
+// with what was asked. It is the success it amounts to when it holds all of it,
+// and an answer that says nothing was changed when it does not: GitLab protects
+// the default branch of every new project, so a call that asks for another role
+// on it meets this answer first. protectErr is the original refusal, kept so a
 // failure to read the existing rule is reported as what it is rather than as a
 // bare not-found.
 //
@@ -209,7 +231,7 @@ func protectedBranchAlreadyExists(
 	if err != nil {
 		return ProtectedOutput{}, toolutil.WrapErr("branchProtect", err)
 	}
-	return ProtectedToOutput(existing, extra), nil
+	return input.asked().compare(ctx, client, toolutil.ProtectedRefExisting, ProtectedToOutput(existing, extra)), nil
 }
 
 // UnprotectOutput holds the result of an unprotect operation.
@@ -479,24 +501,29 @@ func ProtectedGet(ctx context.Context, client *gitlabclient.Client, input Protec
 }
 
 // ProtectedUpdateInput defines parameters for updating a protected branch's
-// settings. It mirrors gl.UpdateProtectedBranchOptions, including the rename
-// (name) and the fine-grained allowed_to_{push,merge,unprotect} permission
-// arrays (C-IMPORTS), and adds unprotect_access_level, which those options
-// lack. The branch to update is identified by branch_name; the new name (when
-// renaming the rule) is supplied via the name field.
+// settings. It mirrors gl.UpdateProtectedBranchOptions, including the
+// fine-grained allowed_to_{push,merge,unprotect} permission arrays (C-IMPORTS),
+// and adds unprotect_access_level, which those options lack. The tags give each
+// param to the instances where it works, as on [ProtectInput].
+//
+// It has no name, although the route declares one for a new name and client-go
+// sends it: the route's path is protected_branches/:name, and Grape gives a
+// param of the path over one of the body, so GitLab reads the name the rule has
+// and answers 200 with the rule under it. A name here renames nothing.
 type ProtectedUpdateInput struct {
-	ProjectID                 toolutil.StringOrInt    `json:"project_id"                          jsonschema:"Project ID or URL-encoded path,required"`
-	BranchName                string                  `json:"branch_name"                         jsonschema:"Name of the protected branch to update,required"`
-	Name                      string                  `json:"name,omitempty"                      jsonschema:"New name or wildcard for the protected branch rule (rename)"`
-	AllowForcePush            *bool                   `json:"allow_force_push,omitempty"          jsonschema:"Allow force push to this branch"`
-	CodeOwnerApprovalRequired *bool                   `json:"code_owner_approval_required,omitempty" tier:"premium" jsonschema:"Require CODEOWNERS approval"`
-	AllowedToPush             []BranchPermissionInput `json:"allowed_to_push,omitempty"           jsonschema:"Fine-grained push access entries (by user, group, custom role, deploy key, or access level)"`
-	AllowedToMerge            []BranchPermissionInput `json:"allowed_to_merge,omitempty"          jsonschema:"Fine-grained merge access entries (by user, group, custom role, deploy key, or access level)"`
-	AllowedToUnprotect        []BranchPermissionInput `json:"allowed_to_unprotect,omitempty"      jsonschema:"Fine-grained unprotect access entries (by user, group, custom role, deploy key, or access level)"`
-	UnprotectAccessLevel      int                     `json:"unprotect_access_level,omitempty"    jsonschema:"Role allowed to unprotect the branch as well (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect"`
+	ProjectID                 toolutil.StringOrInt        `json:"project_id"                          jsonschema:"Project ID or URL-encoded path,required"`
+	BranchName                string                      `json:"branch_name"                         jsonschema:"Name of the protected branch to update,required"`
+	AllowForcePush            *bool                       `json:"allow_force_push,omitempty"          jsonschema:"Allow force push to this branch"`
+	CodeOwnerApprovalRequired *bool                       `json:"code_owner_approval_required,omitempty" tier:"premium" jsonschema:"Require CODEOWNERS approval"`
+	AllowedToPush             []BranchPermissionInput     `json:"allowed_to_push,omitempty"           jsonschema:"Entries to add to who may push, and entries to remove by id with _destroy. Community Edition adds deploy keys alone, from GitLab 18.11, and removes an entry of any kind by its id from 19.7. Enterprise Edition also adds what else the entry offers. An added entry narrows nothing while an older one is wider, and a rule left with no push entry lets nobody push"`
+	AllowedToMerge            []BranchRolePermissionInput `json:"allowed_to_merge,omitempty"          build:"ee" jsonschema:"Entries to add to who may merge, to change by id, or to remove by id with _destroy. GitLab takes a deploy key for pushing alone. An added entry narrows nothing while an older one is wider"`
+	AllowedToUnprotect        []BranchRolePermissionInput `json:"allowed_to_unprotect,omitempty"      tier:"premium" jsonschema:"Entries to add to who may unprotect, to change by id, or to remove by id with _destroy. GitLab takes a deploy key for pushing alone. They restrict nothing in a project whose plan is Free, although GitLab stores and answers them"`
+	UnprotectAccessLevel      int                         `json:"unprotect_access_level,omitempty"    tier:"premium" jsonschema:"Role allowed to unprotect the branch as well (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect. It restricts nothing in a project whose plan is Free, although GitLab stores and answers it"`
 }
 
-// ProtectedUpdate updates settings on an existing protected branch.
+// ProtectedUpdate updates settings on an existing protected branch. GitLab
+// answers 200 to an update it dropped a part of, so the rule it answers is
+// compared with what was asked, as [Protect] does.
 func ProtectedUpdate(ctx context.Context, client *gitlabclient.Client, input ProtectedUpdateInput) (ProtectedOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ProtectedOutput{}, err
@@ -507,19 +534,20 @@ func ProtectedUpdate(ctx context.Context, client *gitlabclient.Client, input Pro
 	if input.BranchName == "" {
 		return ProtectedOutput{}, toolutil.ErrRequiredString("protectedBranchUpdate", "branch_name")
 	}
-	opts := &gl.UpdateProtectedBranchOptions{}
-	if input.Name != "" {
-		opts.Name = new(input.Name)
+	asked := input.asked()
+	if err := asked.checkBeforeUpdate(ctx, client, "protectedBranchUpdate"); err != nil {
+		return ProtectedOutput{}, err
 	}
+	opts := &gl.UpdateProtectedBranchOptions{}
 	if input.AllowForcePush != nil {
 		opts.AllowForcePush = input.AllowForcePush
 	}
 	if input.CodeOwnerApprovalRequired != nil {
 		opts.CodeOwnerApprovalRequired = input.CodeOwnerApprovalRequired
 	}
-	opts.AllowedToPush = branchPermissionOptions(input.AllowedToPush)
-	opts.AllowedToMerge = branchPermissionOptions(input.AllowedToMerge)
-	opts.AllowedToUnprotect = branchPermissionOptions(input.AllowedToUnprotect)
+	opts.AllowedToPush = branchPermissionOptions(asked.pushEntries)
+	opts.AllowedToMerge = branchPermissionOptions(asked.mergeEntries)
+	opts.AllowedToUnprotect = branchPermissionOptions(asked.unprotectEntries)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	b, _, err := client.GL().ProtectedBranches.UpdateProtectedBranch(string(input.ProjectID), input.BranchName, opts, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"unprotect_access_level": input.UnprotectAccessLevel}))
@@ -528,14 +556,17 @@ func ProtectedUpdate(ctx context.Context, client *gitlabclient.Client, input Pro
 			return ProtectedOutput{}, toolutil.WrapErrWithHint("protectedBranchUpdate", err,
 				"updating protected branch settings requires Maintainer or Owner role")
 		}
+		if toolutil.IsProtectedRefEntryTaken(err) {
+			return ProtectedOutput{}, toolutil.WrapErrWithHint("protectedBranchUpdate", err, toolutil.ProtectedRefEntryTakenHint(actionBranchGetProtected))
+		}
 		return ProtectedOutput{}, toolutil.WrapErrWithStatusHint("protectedBranchUpdate", err, http.StatusNotFound,
-			"the branch may not be protected. Use branch.protect first")
+			toolutil.ProtectedRefNotFoundHint(actionBranchGetProtected, actionBranchProtect, asked.lists(ProtectedOutput{})...))
 	}
 	extra, err := toolutil.CapturedProtectedBranch(captured)
 	if err != nil {
 		return ProtectedOutput{}, toolutil.WrapErr("protectedBranchUpdate", err)
 	}
-	return ProtectedToOutput(b, extra), nil
+	return asked.compare(ctx, client, toolutil.ProtectedRefUpdated, ProtectedToOutput(b, extra)), nil
 }
 
 // ---------------------------------------------------------------------------

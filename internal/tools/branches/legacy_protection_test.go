@@ -182,6 +182,18 @@ func TestLegacyProtection_Errors(t *testing.T) {
 	}
 }
 
+// TestLegacyProtection_RequestNotBuilt_ReturnsTheErrorAndSendsNothing holds
+// both handlers to the error client-go reports when it cannot build the
+// request, rather than answering an empty branch.
+func TestLegacyProtection_RequestNotBuilt_ReturnsTheErrorAndSendsNothing(t *testing.T) {
+	for name, call := range map[string]legacyCall{"protect": legacyProtectCall, "unprotect": legacyUnprotectCall} {
+		t.Run(name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, call(t.Context(), client, "42", "main"), http.MethodPut, "/api/v4/projects/42/repository/branches/main/"+name)
+		})
+	}
+}
+
 // TestLegacyProtection_CancelledContext_SendsNothing holds both handlers to
 // a context that already ended: each returns the context's error before
 // building a request.

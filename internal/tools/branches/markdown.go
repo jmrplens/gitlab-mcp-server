@@ -93,12 +93,12 @@ func FormatListMarkdown(out ListOutput) string {
 }
 
 // accessLevelsSummary renders the access levels of a protected branch rule as
-// the role names GitLab gives them ("Maintainers, Developers"), or "-" when
+// the role names GitLab gives them ("Maintainers, Developers"), or none when
 // the array is empty. The numbers alone, which this used to print, are a
 // lookup table a reader does not have.
-func accessLevelsSummary(levels []BranchAccessDescriptionOutput) string {
+func accessLevelsSummary(levels []BranchAccessDescriptionOutput, none string) string {
 	if len(levels) == 0 {
-		return "-"
+		return none
 	}
 	parts := make([]string, 0, len(levels))
 	for _, l := range levels {
@@ -132,23 +132,33 @@ func accessLevelLabel(l BranchAccessDescriptionOutput) string {
 	return label
 }
 
-// FormatProtectedMarkdown renders one protected branch rule as a card.
+// FormatProtectedMarkdown renders one protected branch rule as a card. The
+// answer to a write that found the rule to miss a part of what was asked, or
+// that found it there already, says so ahead of the rule.
 func FormatProtectedMarkdown(pb ProtectedOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Protected Branch: "+pb.Name)
+	c := toolutil.ProtectedRefCard(&b, "Protected Branch: "+pb.Name, pb.report)
 	c.Int("ID", pb.ID)
-	c.Field("Push Access Levels", accessLevelsSummary(pb.PushAccessLevels))
-	c.Field("Merge Access Levels", accessLevelsSummary(pb.MergeAccessLevels))
-	c.Field("Unprotect Access Levels", accessLevelsSummary(pb.UnprotectAccessLevels))
+	c.Field("Push Access Levels", accessLevelsSummary(pb.PushAccessLevels, toolutil.ProtectedRefNobody))
+	c.Field("Merge Access Levels", accessLevelsSummary(pb.MergeAccessLevels, toolutil.ProtectedRefNobody))
+	// Without an entry here every Maintainer may unprotect the branch.
+	c.Field("Unprotect Access Levels", accessLevelsSummary(pb.UnprotectAccessLevels, "-"))
 	c.Bool("Allow Force Push", pb.AllowForcePush)
 	c.Bool("Code Owner Approval Required", pb.CodeOwnerApprovalRequired)
 	c.Flag("", "Inherited from the group, not set on the project", pb.Inherited)
-	c.End(
+	c.End(pb.report.Hints(
+		toolutil.HintAction(actionBranchGetProtected, "check the entry this answer does not confirm, with a token that can read it"),
 		toolutil.HintAction(actionBranchGetProtected, "fetch this protection again before updating it"),
 		toolutil.HintAction(actionBranchUpdateProtected, "change protection settings"),
 		toolutil.HintAction(actionBranchUnprotect, "remove branch protection"),
-	)
+	)...)
 	return b.String()
+}
+
+// formatProtectedResult is the result of one protected branch rule, marked as
+// an error when the rule misses a part of what the call asked for.
+func formatProtectedResult(pb ProtectedOutput) *mcp.CallToolResult {
+	return toolutil.ProtectedRefResult(FormatProtectedMarkdown(pb), pb.report)
 }
 
 // FormatProtectedListMarkdown renders a page of protected branch rules as a
@@ -163,8 +173,8 @@ func FormatProtectedListMarkdown(out ProtectedListOutput) string {
 	for _, pb := range out.Branches {
 		b.WriteString(toolutil.MarkdownTableRow(
 			toolutil.EscapeMdTableCell(pb.Name),
-			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.PushAccessLevels)),
-			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.MergeAccessLevels)),
+			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.PushAccessLevels, toolutil.ProtectedRefNobody)),
+			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.MergeAccessLevels, toolutil.ProtectedRefNobody)),
 			toolutil.BoolEmoji(pb.AllowForcePush),
 			toolutil.BoolEmoji(pb.CodeOwnerApprovalRequired),
 		))
@@ -206,6 +216,6 @@ func init() {
 	toolutil.RegisterMarkdownResult(formatBranchNotFound)
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
-	toolutil.RegisterMarkdown(FormatProtectedMarkdown)
+	toolutil.RegisterMarkdownResult(formatProtectedResult)
 	toolutil.RegisterMarkdown(FormatProtectedListMarkdown)
 }

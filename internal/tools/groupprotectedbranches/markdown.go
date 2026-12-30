@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -15,21 +16,36 @@ import (
 
 // FormatOutputMarkdown renders one group protected branch as the card of a
 // single object: its own fields, then each set of access levels as a nested
-// collection under a heading of its own.
+// collection under a heading of its own. The answer to a write that found the
+// rule to miss a part of what was asked, or that found it there already, says
+// so ahead of the rule.
 func FormatOutputMarkdown(out Output) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Protected Branch: "+out.Name)
+	c := toolutil.ProtectedRefCard(&b, "Protected Branch: "+out.Name, out.report)
 	c.Int("ID", out.ID)
 	c.Bool("Allow Force Push", out.AllowForcePush)
 	c.Bool("Code Owner Approval Required", out.CodeOwnerApprovalRequired)
+	if len(out.PushAccessLevels) == 0 {
+		c.Field("Push Access Levels", toolutil.ProtectedRefNobody)
+	}
+	if len(out.MergeAccessLevels) == 0 {
+		c.Field("Merge Access Levels", toolutil.ProtectedRefNobody)
+	}
 	writeAccessLevels(c, "Push Access Levels", out.PushAccessLevels)
 	writeAccessLevels(c, "Merge Access Levels", out.MergeAccessLevels)
 	writeAccessLevels(c, "Unprotect Access Levels", out.UnprotectAccessLevels)
-	c.End(
-		toolutil.HintAction(actionUpdate, "add or remove an allowed user, group or role"),
+	c.End(out.report.Hints(
+		toolutil.HintAction(actionGet, "check the entry this answer does not confirm, with a token that can read it"),
+		toolutil.HintAction(actionUpdate, "add or remove an allowed role"),
 		toolutil.HintAction(actionUnprotect, "remove this protection from every subgroup project"),
-	)
+	)...)
 	return b.String()
+}
+
+// formatOutputResult is the result of one group protected branch, marked as an
+// error when the rule misses a part of what the call asked for.
+func formatOutputResult(out Output) *mcp.CallToolResult {
+	return toolutil.ProtectedRefResult(FormatOutputMarkdown(out), out.report)
 }
 
 // writeAccessLevels writes one set of access levels as a table under the card.
@@ -112,6 +128,6 @@ func FormatListMarkdown(out ListOutput) string {
 }
 
 func init() {
-	toolutil.RegisterMarkdown(FormatOutputMarkdown)
+	toolutil.RegisterMarkdownResult(formatOutputResult)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 }
