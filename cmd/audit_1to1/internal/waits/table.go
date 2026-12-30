@@ -3,7 +3,12 @@
 
 package waits
 
-import "slices"
+import (
+	"fmt"
+	"go/types"
+	"slices"
+	"strings"
+)
 
 // appStatisticsCounts are the eleven fields client-go's ApplicationStatistics
 // declares as int64, every one of which GitLab renders as a delimited string.
@@ -1732,6 +1737,86 @@ var upstreamWaits = []Entry{
 		},
 		Reason: "client-go's Settings and UpdateSettingsOptions do not model zoekt_indexing_enabled, the application setting that turns Zoekt indexing on, so the admin search scenario reads and writes the setting through NewRequest",
 	},
+	{
+		Category: CategoryUpstream,
+		Unseen:   []string{"mergerequests.List", "mergerequests.ListGlobal", "mergerequests.ListGroup"},
+		Predicates: []Predicate{
+			RepeatsKey{Type: "ListProjectMergeRequestsOptions", Field: "ApprovedByUsernames"},
+			RepeatsKey{Type: "ListMergeRequestsOptions", Field: "ApprovedByUsernames"},
+			RepeatsKey{Type: "ListGroupMergeRequestsOptions", Field: "ApprovedByUsernames"},
+		},
+		Reason: "client-go writes approved_by_usernames as the bare key once per username, which GitLab, declaring an array, None or Any there, refuses with a 400, so the three merge request lists send approved_by_usernames[] themselves, and the bare key for None and Any alone",
+	},
+	{
+		Category:   CategoryUpstream,
+		Unseen:     []string{"mrcontextcommits.Delete"},
+		Predicates: []Predicate{RepeatsKey{Type: "DeleteMergeRequestContextCommitsOptions", Field: "Commits"}},
+		Reason:     "client-go writes the commits of the context commit removal as the bare key once per commit, of which GitLab reads the last and answers 204, so the handler sends commits[] itself",
+	},
+	{
+		Category: CategoryUpstream,
+		Unseen:   []string{"issuestatistics.Get", "issuestatistics.GetGroup", "issuestatistics.GetProject"},
+		Predicates: []Predicate{
+			RepeatsKey{Type: "GetIssuesStatisticsOptions", Field: "AssigneeUsername"},
+			RepeatsKey{Type: "GetGroupIssuesStatisticsOptions", Field: "AssigneeUsername"},
+			RepeatsKey{Type: "GetProjectIssuesStatisticsOptions", Field: "AssigneeUsername"},
+		},
+		Reason: "client-go writes assignee_username of the issue statistics as the bare key once per username, of which GitLab reads the last, so the three handlers send assignee_username[] themselves",
+	},
+	{
+		Category:   CategoryUpstream,
+		Unseen:     []string{"projects.ListProjectGroups"},
+		Predicates: []Predicate{RepeatsKey{Type: "ListProjectGroupOptions", Field: "SkipGroups"}},
+		Reason:     "client-go writes skip_groups of a project's groups as the bare key once per group, of which GitLab reads the last, where the same field of ListGroupsOptions joins the ids with commas, so the handler sends the list itself",
+	},
+	{
+		Category:   CategoryUpstream,
+		Unseen:     []string{"projects.ListInvitedGroups"},
+		Predicates: []Predicate{RepeatsKey{Type: "ListProjectInvitedGroupOptions", Field: "Relation"}},
+		Reason:     "client-go writes relation of a project's invited groups as the bare key once per relation, of which GitLab reads the last, where the same field of the group's list joins them with commas, so the handler sends the list itself",
+	},
+}
+
+// listOptions are the go-querystring options that write a list some other way
+// than as the bare key once per item.
+var listOptions = []string{"comma", "space", "semicolon", "brackets", "numbered"}
+
+// RepeatsKey holds while the query encoder writes the list field as the bare
+// key once per item ("commits=a&commits=b"), of which GitLab reads the last or
+// refuses all. It stops holding once the field's tag names the key with the []
+// suffix, joins or numbers the items, or once the type encodes itself.
+//
+// It names no Target, although it is about a field: the site writes the query
+// key and holds no body edit for the walk to find the JSON key in.
+type RepeatsKey struct {
+	Type, Field string
+}
+
+// String spells the predicate.
+func (p RepeatsKey) String() string { return "RepeatsKey{" + p.Type + "." + p.Field + "}" }
+
+// Subject names the struct.
+func (p RepeatsKey) Subject() string { return p.Type }
+
+// Holds evaluates the predicate.
+func (p RepeatsKey) Holds(sdk SDK) (bool, error) {
+	field, err := sdk.field(p.Type, p.Field)
+	if err != nil {
+		return false, err
+	}
+	t := field.v.Type()
+	if pointer, isPointer := t.Underlying().(*types.Pointer); isPointer {
+		t = pointer.Elem()
+	}
+	if !isSliceType(t) {
+		return false, fmt.Errorf("%s.%s is not a list", p.Type, p.Field)
+	}
+	written, _ := field.encoding(EncoderQuery)
+	options := strings.Split(field.tag.Get(EncoderQuery), ",")[1:]
+	joined := field.tag.Get("del") != "" ||
+		slices.ContainsFunc(options, func(option string) bool { return slices.Contains(listOptions, option) })
+	encodesItself, _, _ := types.LookupFieldOrMethod(t, true, sdk.Types, "EncodeValues")
+	return !written.skipped && !joined && !strings.HasSuffix(written.name, "[]") && encodesItself == nil, nil
 }
 
 // rawReasons are the raw requests and request options that wait on nothing

@@ -74,7 +74,7 @@ noop:
 `
 
 // mrExtrasFixture is a request with an issue for its description to close
-// and a commit the request's diff does not carry.
+// and two commits the request's diff does not carry.
 type mrExtrasFixture struct {
 	// mr is the request the context commits, the to-do and the related
 	// issues are read on.
@@ -85,10 +85,14 @@ type mrExtrasFixture struct {
 	// context commits API pins: a commit the repository has and the diff
 	// does not.
 	context fixture.Commit
+	// second is another commit of the same branch. Both are unpinned in one
+	// call, which removed only the last one while the list was sent as a
+	// repeated bare key.
+	second fixture.Commit
 }
 
 // buildMRExtrasFixture creates the project, the issue, the request and the
-// unrelated commit.
+// two unrelated commits.
 func buildMRExtrasFixture(e *harness.Env) mrExtrasFixture {
 	e.T.Helper()
 
@@ -96,7 +100,8 @@ func buildMRExtrasFixture(e *harness.Env) mrExtrasFixture {
 	issue := fixture.NewIssue(e, mr.project, "closed by the merge request")
 	contextBranch := fixture.NewBranch(e, mr.project, e.Name("context"))
 	context := fixture.CommitFile(e, mr.project, contextBranch.Name, "context.txt", "context payload\n", "context commit for the merge request")
-	return mrExtrasFixture{mr: mr, issue: issue, context: context}
+	second := fixture.CommitFile(e, mr.project, contextBranch.Name, "context-second.txt", "second payload\n", "second context commit for the merge request")
+	return mrExtrasFixture{mr: mr, issue: issue, context: context, second: second}
 }
 
 // contextCommitIDs lists the SHAs of the context commits an answer carries.
@@ -144,9 +149,10 @@ func assertCommitWithLinkKeys(e *harness.Env, pinned mrcontextcommits.CreateOutp
 
 // TestMergeRequestExtras_ContextCommitsTodoAndRelatedIssues drives, on
 // every surface and one shared request, the three things that hang off it
-// without consuming it: the unrelated commit is pinned as context, found in
-// the listing with its author's account and its rendered title, which the
-// pin's own answer does not carry, and unpinned; a to-do is raised for the
+// without consuming it: two unrelated commits are pinned as context, found in
+// the listing, one of them held to its author's account and its rendered
+// title, which the pin's own answer does not carry, and unpinned in one call
+// that has to remove both; a to-do is raised for the
 // caller and a second one is refused as already pending; and the description
 // is rewritten to a closing reference, after which the issue it names is
 // waited for among the related issues and the to-do for GitLab to resolve
@@ -169,14 +175,14 @@ func TestMergeRequestExtras_ContextCommitsTodoAndRelatedIssues(t *testing.T) {
 		s := e.On(surface)
 		params := f.mr.params()
 
-		commits := withParams(params, map[string]any{"commits": []string{f.context.SHA}})
+		commits := withParams(params, map[string]any{"commits": []string{f.context.SHA, f.second.SHA}})
 		pinned := harness.Do[mrcontextcommits.CreateOutput](s, actionMergeRequestContextCommitsCreate, commits)
 		if !slices.Contains(contextCommitIDs(pinned.Commits), f.context.SHA) {
 			e.T.Fatalf("context_commits_create answered %v, want the pinned commit %s", contextCommitIDs(pinned.Commits), f.context.ShortID)
 		}
 		listed := harness.Do[mrcontextcommits.ListOutput](s, actionMergeRequestContextCommitsList, params)
-		if !slices.Contains(contextCommitIDs(listed.Commits), f.context.SHA) {
-			e.T.Errorf("the request's context commits do not hold %s: %v", f.context.ShortID, contextCommitIDs(listed.Commits))
+		if ids := contextCommitIDs(listed.Commits); !slices.Contains(ids, f.context.SHA) || !slices.Contains(ids, f.second.SHA) {
+			e.T.Errorf("the request's context commits do not hold %s and %s: %v", f.context.ShortID, f.second.ShortID, ids)
 		}
 		assertCommitWithLinkKeys(e, pinned, listed, f.context.SHA)
 		harness.DoVoid(s, actionMergeRequestContextCommitsDelete, commits)

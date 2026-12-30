@@ -176,6 +176,14 @@ type GetInput struct {
 }
 
 // ListInput defines filters for listing project issues.
+//
+// It offers no negated search, search scope or reaction, and neither do
+// [ListGroupInput] and [ListAllInput]: client-go models not[search], not[in]
+// and not[my_reaction_emoji] on the three lists, GitLab declares none of them
+// (negatable_issue_filter_params in lib/api/issues.rb) and hands its finder
+// the declared params alone, so each one would answer with the whole list.
+// doc/api/issues.md lists the three among what not accepts on the group and
+// the project list, at v19.7.0-ee: the page is wrong, and the code decides.
 type ListInput struct {
 	ProjectID           toolutil.StringOrInt `json:"project_id"                     jsonschema:"Project ID or URL-encoded path,required"`
 	State               string               `json:"state,omitempty"                jsonschema:"Filter by state (opened, closed, all)"`
@@ -187,7 +195,6 @@ type ListInput struct {
 	Scope               string               `json:"scope,omitempty"                jsonschema:"Filter by scope (created_by_me, assigned_to_me, all)"`
 	Search              string               `json:"search,omitempty"               jsonschema:"Search in title and description"`
 	In                  string               `json:"in,omitempty"                   jsonschema:"Fields the search query applies to (title, description, or title,description)"`
-	NotIn               string               `json:"not_in,omitempty"               jsonschema:"Fields the negated search query applies to (title, description)"`
 	AssigneeID          toolutil.StringOrInt `json:"assignee_id,omitempty"          jsonschema:"Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is"`
 	NotAssigneeID       *int64               `json:"not_assignee_id,omitempty"      jsonschema:"Exclude issues assigned to this user ID"`
 	AssigneeUsername    string               `json:"assignee_username,omitempty"    jsonschema:"Filter by assignee username"`
@@ -197,7 +204,6 @@ type ListInput struct {
 	AuthorUsername      string               `json:"author_username,omitempty"      jsonschema:"Filter by author username"`
 	NotAuthorUsername   string               `json:"not_author_username,omitempty"  jsonschema:"Exclude issues authored by this username"`
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (e.g. thumbsup, or None/Any)"`
-	NotMyReactionEmoji  string               `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude issues you reacted to with this emoji"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
 	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, test_case, task, requirement or ticket"`
 	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
@@ -271,9 +277,7 @@ type ListGroupInput struct {
 	NotMilestone        string               `json:"not_milestone,omitempty"        jsonschema:"Milestone title to exclude"`
 	Scope               string               `json:"scope,omitempty"                jsonschema:"Scope (created_by_me, assigned_to_me, all)"`
 	Search              string               `json:"search,omitempty"               jsonschema:"Search in title and description"`
-	NotSearch           string               `json:"not_search,omitempty"           jsonschema:"Exclude issues matching this search text"`
 	In                  string               `json:"in,omitempty"                   jsonschema:"Fields the search query applies to (title, description, or title,description)"`
-	NotIn               string               `json:"not_in,omitempty"               jsonschema:"Fields the negated search query applies to (title, description)"`
 	AssigneeID          toolutil.StringOrInt `json:"assignee_id,omitempty"          jsonschema:"Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is"`
 	NotAssigneeID       *int64               `json:"not_assignee_id,omitempty"      jsonschema:"Exclude issues assigned to this user ID"`
 	AssigneeUsername    string               `json:"assignee_username,omitempty"    jsonschema:"Filter by assignee username"`
@@ -283,7 +287,6 @@ type ListGroupInput struct {
 	AuthorUsername      string               `json:"author_username,omitempty"      jsonschema:"Filter by author username"`
 	NotAuthorUsername   string               `json:"not_author_username,omitempty"  jsonschema:"Exclude issues authored by this username"`
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
-	NotMyReactionEmoji  string               `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude issues you reacted to with this emoji"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
 	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, test_case, task, requirement or ticket"`
 	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
@@ -621,18 +624,22 @@ func optIIDs(iids []int64) *[]int64 {
 	return &iids
 }
 
-// optStrings returns a pointer to a string slice, or nil when empty.
-func optStrings(values []string) *[]string {
-	if len(values) == 0 {
+// oneID puts one ID in the list client-go types the negated author and
+// assignee of the global list as, or returns nil when the caller left it out.
+// GitLab declares each as one integer and reads the last of several.
+func oneID(id *int64) *[]int64 {
+	if id == nil {
 		return nil
 	}
-	return &values
+	return &[]int64{*id}
 }
 
 // List retrieves a paginated list of issues for a GitLab project.
 // Supports filtering by state, labels, milestone, search text, assignee,
 // author, negation filters, iteration, and sorting. Returns the issues with
 // pagination metadata.
+//
+//nolint:dupl // ListInput and ListGroupInput are two published tool schemas whose fields share names, and client-go types their options apart; the only way to share the copy is an embedded input struct, which would reshape both schemas.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ListOutput{}, err
@@ -654,7 +661,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		Scope:               optStr(input.Scope),
 		Search:              optStr(input.Search),
 		In:                  optStr(input.In),
-		NotIn:               optStr(input.NotIn),
 		AssigneeID:          assignee,
 		NotAssigneeID:       input.NotAssigneeID,
 		AssigneeUsername:    optStr(input.AssigneeUsername),
@@ -664,7 +670,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		AuthorUsername:      optStr(input.AuthorUsername),
 		NotAuthorUsername:   optStr(input.NotAuthorUsername),
 		MyReactionEmoji:     optStr(input.MyReactionEmoji),
-		NotMyReactionEmoji:  optStr(input.NotMyReactionEmoji),
 		IIDs:                optIIDs(input.IIDs),
 		IssueType:           optStr(input.IssueType),
 		IterationID:         input.IterationID,
@@ -905,6 +910,8 @@ func parseDueDate(s string) (*gl.ISOTime, error) {
 // ListGroup retrieves a paginated list of issues across the projects of a
 // group that are not archived: GitLab defaults non_archived to true on this
 // route, and client-go does not model it.
+//
+//nolint:dupl // see List: the same copy between a published schema and an option type of its own.
 func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroupInput) (ListGroupOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ListGroupOutput{}, err
@@ -926,9 +933,7 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 		NotMilestone:        optStr(input.NotMilestone),
 		Scope:               optStr(input.Scope),
 		Search:              optStr(input.Search),
-		NotSearch:           optStr(input.NotSearch),
 		In:                  optStr(input.In),
-		NotIn:               optStr(input.NotIn),
 		AssigneeID:          assignee,
 		NotAssigneeID:       input.NotAssigneeID,
 		AssigneeUsername:    optStr(input.AssigneeUsername),
@@ -938,7 +943,6 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 		AuthorUsername:      optStr(input.AuthorUsername),
 		NotAuthorUsername:   optStr(input.NotAuthorUsername),
 		MyReactionEmoji:     optStr(input.MyReactionEmoji),
-		NotMyReactionEmoji:  optStr(input.NotMyReactionEmoji),
 		IIDs:                optIIDs(input.IIDs),
 		IssueType:           optStr(input.IssueType),
 		IterationID:         input.IterationID,
@@ -980,19 +984,16 @@ type ListAllInput struct {
 	NotMilestone        string               `json:"not_milestone,omitempty"        jsonschema:"Milestone title to exclude"`
 	Scope               string               `json:"scope,omitempty"                jsonschema:"Which issues to return: created_by_me (the caller's own, and GitLab's default when scope is omitted), assigned_to_me, or all (every issue the caller can see in a project that is not archived, which GitLab.com may refuse on this list, and if it does, list a group's or a project's issues instead)"`
 	Search              string               `json:"search,omitempty"               jsonschema:"Search in title and description"`
-	NotSearch           string               `json:"not_search,omitempty"           jsonschema:"Exclude issues matching this search text"`
 	In                  string               `json:"in,omitempty"                   jsonschema:"Fields the search query applies to (title, description, or title,description)"`
-	NotIn               string               `json:"not_in,omitempty"               jsonschema:"Fields the negated search query applies to (title, description)"`
 	AssigneeID          toolutil.StringOrInt `json:"assignee_id,omitempty"          jsonschema:"Filter by assignee: a user ID, None for issues nobody is assigned, or Any for issues somebody is"`
-	NotAssigneeID       []int64              `json:"not_assignee_id,omitempty"      jsonschema:"Exclude issues assigned to these user IDs"`
+	NotAssigneeID       *int64               `json:"not_assignee_id,omitempty"      jsonschema:"Exclude issues assigned to this user ID"`
 	AssigneeUsername    string               `json:"assignee_username,omitempty"    jsonschema:"Filter by assignee username"`
 	NotAssigneeUsername string               `json:"not_assignee_username,omitempty" jsonschema:"Exclude issues assigned to this username"`
 	AuthorID            *int64               `json:"author_id,omitempty"            jsonschema:"Filter by author user ID"`
-	NotAuthorID         []int64              `json:"not_author_id,omitempty"        jsonschema:"Exclude issues authored by these user IDs"`
+	NotAuthorID         *int64               `json:"not_author_id,omitempty"        jsonschema:"Exclude issues authored by this user ID"`
 	AuthorUsername      string               `json:"author_username,omitempty"      jsonschema:"Filter by author username"`
 	NotAuthorUsername   string               `json:"not_author_username,omitempty"  jsonschema:"Exclude issues authored by this username"`
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
-	NotMyReactionEmoji  []string             `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude issues you reacted to with these emoji"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
 	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, test_case, task, requirement or ticket"`
 	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
@@ -1065,19 +1066,16 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInpu
 		NotMilestone:        optStr(input.NotMilestone),
 		Scope:               optStr(input.Scope),
 		Search:              optStr(input.Search),
-		NotSearch:           optStr(input.NotSearch),
 		In:                  optStr(input.In),
-		NotIn:               optStr(input.NotIn),
 		AssigneeID:          assignee,
-		NotAssigneeID:       optIIDs(input.NotAssigneeID),
+		NotAssigneeID:       oneID(input.NotAssigneeID),
 		AssigneeUsername:    optStr(input.AssigneeUsername),
 		NotAssigneeUsername: optStr(input.NotAssigneeUsername),
 		AuthorID:            input.AuthorID,
-		NotAuthorID:         optIIDs(input.NotAuthorID),
+		NotAuthorID:         oneID(input.NotAuthorID),
 		AuthorUsername:      optStr(input.AuthorUsername),
 		NotAuthorUsername:   optStr(input.NotAuthorUsername),
 		MyReactionEmoji:     optStr(input.MyReactionEmoji),
-		NotMyReactionEmoji:  optStrings(input.NotMyReactionEmoji),
 		IIDs:                optIIDs(input.IIDs),
 		IssueType:           optStr(input.IssueType),
 		IterationID:         input.IterationID,

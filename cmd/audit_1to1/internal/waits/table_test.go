@@ -68,3 +68,60 @@ func TestCoveredRaw_Table_ReplacesWhatRActionAndTheServiceRuleDeclaredBefore(t *
 		t.Errorf("the table replaces %d services, want 3", len(services))
 	}
 }
+
+// repeatsSource is a stand-in client-go struct with one list field for each
+// way go-querystring writes a list, and one for each way a field is not one.
+const repeatsSource = `package gitlab
+
+type Joined []string
+
+func (j Joined) EncodeValues(key string, v *map[string][]string) error { return nil }
+
+type Options struct {
+	Bare      *[]string ~url:"bare,omitempty"~
+	Slice     []int64   ~url:"slice"~
+	Untagged  []string
+	Suffixed  *[]string ~url:"suffixed[],omitempty"~
+	Comma     []string  ~url:"comma,omitempty,comma"~
+	Space     []string  ~url:"space,space"~
+	Semicolon []string  ~url:"semicolon,semicolon"~
+	Brackets  []string  ~url:"brackets,brackets"~
+	Numbered  []string  ~url:"numbered,numbered"~
+	Delimited *[]int64  ~url:"delimited,omitempty" del:","~
+	Encoded   *Joined   ~url:"encoded,omitempty"~
+	Skipped   []string  ~url:"-"~
+	Scalar    *string   ~url:"scalar,omitempty"~
+}
+`
+
+// TestRepeatsKey_StandInFields_HoldWhileTheQueryRepeatsTheBareKey verifies the
+// predicate behind every list a handler writes into the query itself: a list
+// holds while go-querystring writes it as the bare key once per item, of which
+// GitLab reads the last, and stops holding with a [] suffix, any option or del
+// tag that joins or numbers the items, an encoder of the type's own, or a
+// field the query leaves out. A field that is not a list is an error.
+func TestRepeatsKey_StandInFields_HoldWhileTheQueryRepeatsTheBareKey(t *testing.T) {
+	runPredicateCases(t, SDK{Types: checkSource(t, "gitlab", repeatsSource, nil)}, []predicateCase{
+		{name: "pointer to a list", predicate: RepeatsKey{"Options", "Bare"}, want: true},
+		{name: "list", predicate: RepeatsKey{"Options", "Slice"}, want: true},
+		{name: "list with no tag", predicate: RepeatsKey{"Options", "Untagged"}, want: true},
+		{name: "name with the suffix", predicate: RepeatsKey{"Options", "Suffixed"}},
+		{name: "comma", predicate: RepeatsKey{"Options", "Comma"}},
+		{name: "space", predicate: RepeatsKey{"Options", "Space"}},
+		{name: "semicolon", predicate: RepeatsKey{"Options", "Semicolon"}},
+		{name: "brackets", predicate: RepeatsKey{"Options", "Brackets"}},
+		{name: "numbered", predicate: RepeatsKey{"Options", "Numbered"}},
+		{name: "delimiter tag", predicate: RepeatsKey{"Options", "Delimited"}},
+		{name: "encoder of its own", predicate: RepeatsKey{"Options", "Encoded"}},
+		{name: "left out", predicate: RepeatsKey{"Options", "Skipped"}},
+		{name: "not a list", predicate: RepeatsKey{"Options", "Scalar"}, wantErr: "Options.Scalar is not a list"},
+		{name: "unknown field", predicate: RepeatsKey{"Options", "Gone"}, wantErr: "has no field Gone"},
+	})
+	predicate := RepeatsKey{"Options", "Bare"}
+	if got, want := predicate.String(), "RepeatsKey{Options.Bare}"; got != want {
+		t.Errorf("String() = %q, want %q", got, want)
+	}
+	if got := predicate.Subject(); got != "Options" {
+		t.Errorf("Subject() = %q, want Options", got)
+	}
+}

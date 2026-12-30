@@ -499,7 +499,7 @@ func TestAddMergeRequestToMergeTrain(t *testing.T) {
 		input    AddInput
 		handler  func(t *testing.T, w http.ResponseWriter, r *http.Request)
 		wantErr  bool
-		validate func(t *testing.T, out ListOutput)
+		validate func(t *testing.T, out AddOutput)
 	}{
 		{
 			name:  "adds MR to merge train",
@@ -507,7 +507,7 @@ func TestAddMergeRequestToMergeTrain(t *testing.T) {
 			handler: addMergeTrainSuccessHandler(`[
 					{"id":2,"merge_request":{"id":100,"iid":5,"project_id":42,"title":"Fix bug","state":"opened"},"target_branch":"main","status":"idle","duration":0}
 				]`),
-			validate: func(t *testing.T, out ListOutput) {
+			validate: func(t *testing.T, out AddOutput) {
 				t.Helper()
 				if len(out.Trains) != 1 {
 					t.Fatalf("got %d trains, want 1", len(out.Trains))
@@ -558,6 +558,79 @@ func TestAddMergeRequestToMergeTrain(t *testing.T) {
 			}
 			if tt.validate != nil {
 				tt.validate(t, out)
+			}
+		})
+	}
+}
+
+// TestAddMergeRequestToMergeTrain_OnlyScheduled_SaysSo holds the two answers
+// GitLab gives an add apart. A 201 is a merge request on the train and a 202 is
+// one GitLab adds later, once its checks pass, and the body is the target
+// branch's train in both, so the status is the only thing that tells a caller
+// whether the merge request is among the rows.
+func TestAddMergeRequestToMergeTrain_OnlyScheduled_SaysSo(t *testing.T) {
+	const scheduled = "It is not on the train yet"
+	cases := []struct {
+		name     string
+		status   int
+		body     string
+		want     bool
+		wantRows int
+	}{
+		{"201 with the car", http.StatusCreated, registerTrainsJSON, false, 1},
+		{"202 with another car on the train", http.StatusAccepted, registerTrainsJSON, true, 1},
+		{"202 with an empty train", http.StatusAccepted, `[]`, true, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tc.status, tc.body)
+			}))
+			out, err := AddMergeRequestToMergeTrain(t.Context(), client, AddInput{ProjectID: "42", MergeRequestID: 5, AutoMerge: true})
+			if err != nil {
+				t.Fatalf("AddMergeRequestToMergeTrain() error: %v", err)
+			}
+			if out.Scheduled != tc.want || len(out.Trains) != tc.wantRows {
+				t.Errorf("scheduled = %v with %d row(s), want %v with %d", out.Scheduled, len(out.Trains), tc.want, tc.wantRows)
+			}
+			if md := FormatAddMarkdown(out); strings.Contains(md, scheduled) != tc.want {
+				t.Errorf("the text says the merge request is only scheduled: %v, want %v:\n%s", !tc.want, tc.want, md)
+			}
+		})
+	}
+}
+
+// TestFormatAddMarkdown holds the whole text of each answer to an add: the
+// train as a list draws it when the merge request is on it, and the sentence
+// that it is not when GitLab only scheduled it, with the train under it when
+// the train has any car.
+func TestFormatAddMarkdown(t *testing.T) {
+	cars := []Output{{
+		ID: 2, TargetBranch: "develop", Status: "idle",
+		User:         &toolutil.BasicUserOutput{ID: 2, Username: "dev"},
+		MergeRequest: MergeRequestOutput{IID: 10, Title: "Add feature"},
+	}}
+	const (
+		row       = "| 2 | !10 | Add feature | develop | idle |  | @dev | - |\n"
+		scheduled = "## Merge Request Scheduled for the Merge Train\n\n" +
+			"GitLab adds the merge request to the merge train once its checks pass. It is not on the train yet.\n"
+		next = "\n---\n💡 **Next steps:**\n"
+		wait = "- Use action 'merge_train.get' to see whether the merge request is on the train; it answers not found until then\n" +
+			"- Use action 'merge_request.cancel_auto_merge' to cancel the scheduled addition\n"
+	)
+	cases := []struct {
+		name  string
+		input AddOutput
+		want  string
+	}{
+		{"on the train", AddOutput{Trains: cars}, "## Merge Trains (1)\n\n" + listTableHead + row + listHints},
+		{"scheduled behind another car", AddOutput{Scheduled: true, Trains: cars}, scheduled + "\n## Merge Trains (1)\n\n" + listTableHead + row + next + "- " + toolutil.HintPreserveLinks + "\n" + wait},
+		{"scheduled for an empty train", AddOutput{Scheduled: true}, scheduled + next + wait},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := FormatAddMarkdown(tc.input); got != tc.want {
+				t.Errorf("rendered =\n%q\nwant\n%q", got, tc.want)
 			}
 		})
 	}

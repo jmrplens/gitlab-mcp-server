@@ -50,10 +50,10 @@ type GetInput struct {
 type AddInput struct {
 	ProjectID            toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MergeRequestID       int64                `json:"merge_request_iid" jsonschema:"Merge request internal ID,required"`
-	AutoMerge            bool                 `json:"auto_merge,omitempty" jsonschema:"Enable auto-merge when pipeline succeeds"`
+	AutoMerge            bool                 `json:"auto_merge,omitempty" jsonschema:"Add the merge request to the train once its checks pass, instead of immediately"`
 	SHA                  string               `json:"sha,omitempty" jsonschema:"Head SHA of the merge request to verify"`
 	Squash               bool                 `json:"squash,omitempty" jsonschema:"Squash commits when merging"`
-	WhenPipelineSucceeds bool                 `json:"when_pipeline_succeeds,omitempty" jsonschema:"Deprecated in 17.11. Use auto_merge instead. Merge only when the pipeline succeeds"`
+	WhenPipelineSucceeds bool                 `json:"when_pipeline_succeeds,omitempty" jsonschema:"Deprecated in 17.11. Use auto_merge instead, which does the same"`
 }
 
 // MergeRequestOutput mirrors gl.MergeTrainMergeRequest, the merge request
@@ -89,6 +89,19 @@ type Output struct {
 // ListOutput wraps a list of merge train entries.
 type ListOutput struct {
 	toolutil.HintableOutput
+	Trains     []Output                  `json:"trains"`
+	Pagination toolutil.PaginationOutput `json:"pagination"`
+}
+
+// AddOutput is what an add answers: the train of the merge request's target
+// branch, and whether the merge request is still to be added to it.
+type AddOutput struct {
+	toolutil.HintableOutput
+	// Scheduled is GitLab's 202, which it answers instead of 201 when
+	// auto-merge is set and the merge request has no car yet. The body is the
+	// target branch's train either way, so without it a caller reads other
+	// merge requests, or none, as the result of its own add.
+	Scheduled  bool                      `json:"scheduled,omitempty" jsonschema:"True when GitLab adds the merge request to the train once its checks pass and it is not on it yet"`
 	Trains     []Output                  `json:"trains"`
 	Pagination toolutil.PaginationOutput `json:"pagination"`
 }
@@ -260,13 +273,14 @@ func GetMergeRequestOnMergeTrain(ctx context.Context, client *gitlabclient.Clien
 // (POST /projects/:id/merge_trains/merge_requests/:merge_request_iid).
 // Optional AutoMerge/SHA/Squash parameters forward to the underlying
 // client-go options. Requires the MR to be approved with a passing
-// pipeline; merge trains require a Premium license.
-func AddMergeRequestToMergeTrain(ctx context.Context, client *gitlabclient.Client, input AddInput) (ListOutput, error) {
+// pipeline, unless auto-merge leaves the add for when they are; merge
+// trains require a Premium license.
+func AddMergeRequestToMergeTrain(ctx context.Context, client *gitlabclient.Client, input AddInput) (AddOutput, error) {
 	if input.ProjectID == "" {
-		return ListOutput{}, toolutil.ErrFieldRequired("project_id")
+		return AddOutput{}, toolutil.ErrFieldRequired("project_id")
 	}
 	if input.MergeRequestID <= 0 {
-		return ListOutput{}, toolutil.ErrRequiredInt64("gitlab_add_merge_request_to_merge_train", "merge_request_iid")
+		return AddOutput{}, toolutil.ErrRequiredInt64("gitlab_add_merge_request_to_merge_train", "merge_request_iid")
 	}
 	opts := &gl.AddMergeRequestToMergeTrainOptions{}
 	if input.AutoMerge {
@@ -289,12 +303,13 @@ func AddMergeRequestToMergeTrain(ctx context.Context, client *gitlabclient.Clien
 		// merge train route runs first (:10-12), which is not the merge right,
 		// so only the 401 earns this hint.
 		if toolutil.IsHTTPStatus(err, http.StatusUnauthorized) && toolutil.IsPermissionRefusal(err) {
-			return ListOutput{}, toolutil.WrapErrWithHint("gitlab_add_merge_request_to_merge_train", err,
+			return AddOutput{}, toolutil.WrapErrWithHint("gitlab_add_merge_request_to_merge_train", err,
 				"adding a merge request to a merge train needs the right to merge it into its target branch; read the branch's protection with branch.get_protected")
 		}
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("gitlab_add_merge_request_to_merge_train", err, http.StatusBadRequest, "verify the MR is approved and pipeline passed. Merge trains require Premium license")
+		return AddOutput{}, toolutil.WrapErrWithStatusHint("gitlab_add_merge_request_to_merge_train", err, http.StatusBadRequest, "verify the MR is approved and pipeline passed. Merge trains require Premium license")
 	}
-	return toListOutput("gitlab_add_merge_request_to_merge_train", trains, resp, captured)
+	train, err := toListOutput("gitlab_add_merge_request_to_merge_train", trains, resp, captured)
+	return AddOutput{Scheduled: resp.StatusCode == http.StatusAccepted, Trains: train.Trains, Pagination: train.Pagination}, err
 }
 
 // toListOutput converts a slice of [gl.MergeTrain] entries into a

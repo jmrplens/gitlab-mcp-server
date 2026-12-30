@@ -49,6 +49,13 @@ const (
 	actionMergeTrainGet         harness.ActionID = "merge_train.get"
 )
 
+// The merge request read a scheduled train addition waits on, and the cancel
+// that takes the addition back. Any instance serves both.
+const (
+	actionMRGet             harness.ActionID = "merge_request.get"
+	actionMRCancelAutoMerge harness.ActionID = "merge_request.cancel_auto_merge"
+)
+
 // DORA metrics.
 const (
 	actionDORAMetricsProject harness.ActionID = "dora_metrics.project"
@@ -508,6 +515,15 @@ const (
 // a single reviewer per request.
 const actionMRReviewers harness.ActionID = "merge_request.reviewers"
 
+// The three merge request listings, Free in the catalog and filtered here by
+// the username of an approver, a filter GitLab declares on Enterprise Edition
+// alone.
+const (
+	actionMRList       harness.ActionID = "merge_request.list"
+	actionMRListGroup  harness.ActionID = "merge_request.list_group"
+	actionMRListGlobal harness.ActionID = "merge_request.list_global"
+)
+
 // The licensed reads of the issue tool.
 const (
 	actionIssueWeightEventList    harness.ActionID = "issue.event_issue_weight_list"
@@ -518,6 +534,14 @@ const (
 	actionIterationListGroup      harness.ActionID = "issue.iteration_list_group"
 	actionIssueIterationEventList harness.ActionID = "issue.event_issue_iteration_list"
 	actionIssueIterationEventGet  harness.ActionID = "issue.event_issue_iteration_get"
+)
+
+// The issue counts, Free in the catalog and read here because counting the
+// issues of two assignees is licensed.
+const (
+	actionIssueStatisticsGet        harness.ActionID = "issue.statistics_get"
+	actionIssueStatisticsGetGroup   harness.ActionID = "issue.statistics_get_group"
+	actionIssueStatisticsGetProject harness.ActionID = "issue.statistics_get_project"
 )
 
 // The metric images of an incident, which GitLab's Enterprise Edition mounts

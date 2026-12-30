@@ -252,9 +252,6 @@ func issueListEnumOverrides() []toolutil.InputSchemaOverride {
 		toolutil.SchemaPropertyOverride("in", map[string]any{
 			"enum": []any{"title", "description", "title,description"},
 		}),
-		toolutil.SchemaPropertyOverride("not_in", map[string]any{
-			"enum": []any{"title", "description", "title,description"},
-		}),
 		// The sort_options GitLab declares as the values of order_by on all
 		// three issue list routes, and weight, which only its Enterprise
 		// Edition appends. id is not one of them: Issue's keyset orderings

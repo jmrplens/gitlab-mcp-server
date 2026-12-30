@@ -114,7 +114,19 @@ type GetInput struct {
 	RenderHTML                  *bool                `json:"render_html,omitempty"                    jsonschema:"Return the title and description rendered to HTML"`
 }
 
+// MergeRequestInput names one merge request and nothing else, for the actions
+// whose route takes no option: the auto-merge cancel, the two subscription
+// toggles, the two time-tracking resets and the time statistics.
+type MergeRequestInput struct {
+	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
+}
+
 // ListInput defines filters for listing merge requests.
+//
+// It has no non_archived, although client-go models one: the project list does
+// not declare it and GitLab drops a value sent there, since the project named
+// is the only one whose merge requests can answer.
 type ListInput struct {
 	ProjectID              toolutil.StringOrInt       `json:"project_id"              jsonschema:"Project ID or URL-encoded path,required"`
 	State                  string                     `json:"state,omitempty"         jsonschema:"Filter by state (opened, closed, merged, all)"`
@@ -137,12 +149,11 @@ type ListInput struct {
 	AssigneeID             toolutil.StringOrInt       `json:"assignee_id,omitempty"         jsonschema:"Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is"`
 	ReviewerID             toolutil.StringOrInt       `json:"reviewer_id,omitempty"         jsonschema:"Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one"`
 	ApproverIDs            toolutil.ApproverIDsFilter `json:"approver_ids,omitempty"        tier:"premium" jsonschema:"Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of \"Any\" (has approvers) or \"None\" (has none)"`
-	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)"`
-	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames"`
+	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). A Community Edition instance ignores this filter"`
+	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter"`
 	WithLabelsDetails      *bool                      `json:"with_labels_details,omitempty"        jsonschema:"Include full label details (color, description) in the response"`
 	WithMergeStatusRecheck *bool                      `json:"with_merge_status_recheck,omitempty"  jsonschema:"Asynchronously recalculate each MR's merge_status before returning"`
 	Draft                  *bool                      `json:"draft,omitempty"         jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
-	NonArchived            *bool                      `json:"non_archived,omitempty"  jsonschema:"Return merge requests from non-archived projects only. Default is true"`
 	IIDs                   []int64                    `json:"iids,omitempty"          jsonschema:"Filter by merge request internal IDs"`
 	CreatedAfter           string                     `json:"created_after,omitempty"  jsonschema:"Return MRs created after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)"`
 	CreatedBefore          string                     `json:"created_before,omitempty" jsonschema:"Return MRs created before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)"`
@@ -176,42 +187,41 @@ type ListOutput struct {
 }
 
 type mergeRequestListFilters struct {
-	State               string
-	Labels              []string
-	NotLabels           []string
-	Milestone           string
-	Scope               string
-	Search              string
-	SourceBranch        string
-	TargetBranch        string
-	AuthorUsername      string
-	NotAuthorUsername   string
-	ReviewerUsername    string
-	In                  string
-	MyReactionEmoji     string
-	View                string
-	WIP                 string
-	Environment         string
-	AuthorID            int64
-	AssigneeID          toolutil.StringOrInt
-	ReviewerID          toolutil.StringOrInt
-	ApproverIDs         toolutil.ApproverIDsFilter
-	ApprovedByIDs       toolutil.ApproverIDsFilter
-	ApprovedByUsernames []string
-	WithLabelsDetails   *bool
-	WithMergeRecheck    *bool
-	Draft               *bool
-	NonArchived         *bool
-	CreatedAfter        string
-	CreatedBefore       string
-	UpdatedAfter        string
-	UpdatedBefore       string
-	DeployedAfter       string
-	DeployedBefore      string
-	OrderBy             string
-	Sort                string
-	Page                int
-	PerPage             int
+	State             string
+	Labels            []string
+	NotLabels         []string
+	Milestone         string
+	Scope             string
+	Search            string
+	SourceBranch      string
+	TargetBranch      string
+	AuthorUsername    string
+	NotAuthorUsername string
+	ReviewerUsername  string
+	In                string
+	MyReactionEmoji   string
+	View              string
+	WIP               string
+	Environment       string
+	AuthorID          int64
+	AssigneeID        toolutil.StringOrInt
+	ReviewerID        toolutil.StringOrInt
+	ApproverIDs       toolutil.ApproverIDsFilter
+	ApprovedByIDs     toolutil.ApproverIDsFilter
+	WithLabelsDetails *bool
+	WithMergeRecheck  *bool
+	Draft             *bool
+	NonArchived       *bool
+	CreatedAfter      string
+	CreatedBefore     string
+	UpdatedAfter      string
+	UpdatedBefore     string
+	DeployedAfter     string
+	DeployedBefore    string
+	OrderBy           string
+	Sort              string
+	Page              int
+	PerPage           int
 	mergeAndNegated
 }
 
@@ -262,7 +272,6 @@ type mergeRequestListTarget struct {
 	reviewerID          func(*gl.ReviewerIDValue)
 	approverIDs         func(*gl.ApproverIDsValue)
 	approvedByIDs       func(*gl.ApproverIDsValue)
-	approvedByUsernames func([]string)
 	withLabelsDetails   func(*bool)
 	withMergeRecheck    func(*bool)
 	draft               func(*bool)
@@ -355,10 +364,12 @@ func applyMergeRequestListFilters(input mergeRequestListFilters, target mergeReq
 	if err := setApproverIDs(input.ApproverIDs, target.approverIDs); err != nil {
 		return fmt.Errorf("approver_ids: %w", err)
 	}
+	if err := refuseMoreApprovers(input.ApprovedByIDs); err != nil {
+		return fmt.Errorf("approved_by_ids: %w", err)
+	}
 	if err := setApproverIDs(input.ApprovedByIDs, target.approvedByIDs); err != nil {
 		return fmt.Errorf("approved_by_ids: %w", err)
 	}
-	setStringSlice(input.ApprovedByUsernames, target.approvedByUsernames)
 	if input.WithLabelsDetails != nil {
 		target.withLabelsDetails(input.WithLabelsDetails)
 	}
@@ -452,6 +463,60 @@ func setApproverIDs(value toolutil.ApproverIDsFilter, setter func(*gl.ApproverID
 	return nil
 }
 
+// approvedByUsernames returns what a listing sends as approved_by_usernames:
+// the usernames, or None or Any alone, which GitLab takes as one bare value.
+//
+// client-go writes the list as the bare key once per name, and GitLab reads
+// that as one text, which its array_none_any validator answers with 400
+// unless it is None or Any. So the listings leave the client-go field unset
+// and send this beside their options, as approved_by_usernames[] for a list.
+//
+// None or Any beside a name is refused: GitLab reads either one anywhere in
+// the list as the whole filter and drops the names.
+//
+// More than [maxApprovedBy] names are refused too: GitLab reads the first
+// five and says nothing of the others.
+func approvedByUsernames(usernames []string) (any, error) {
+	for _, username := range usernames {
+		var literal string
+		switch strings.ToLower(strings.TrimSpace(username)) {
+		case "any":
+			literal = toolutil.ApproverAny
+		case "none":
+			literal = toolutil.ApproverNone
+		default:
+			continue
+		}
+		if len(usernames) > 1 {
+			return nil, fmt.Errorf("approved_by_usernames: %q must be the only value; it cannot be combined with usernames", literal)
+		}
+		return literal, nil
+	}
+	if err := refuseMoreApprovers(usernames); err != nil {
+		return nil, fmt.Errorf("approved_by_usernames: %w", err)
+	}
+	return usernames, nil
+}
+
+// maxApprovedBy is how many different users GitLab reads from
+// approved_by_ids and approved_by_usernames (MAX_FILTER_ELEMENTS in
+// app/finders/merge_requests/by_approvals_finder.rb).
+const maxApprovedBy = 5
+
+// refuseMoreApprovers refuses a list of approvers GitLab would cut: it keeps
+// the first five and lists what those approved, so the caller would be
+// answered merge requests that the others did not approve.
+func refuseMoreApprovers[T ~string](approvers []T) error {
+	distinct := map[T]bool{}
+	for _, approver := range approvers {
+		distinct[approver] = true
+	}
+	if len(distinct) > maxApprovedBy {
+		return fmt.Errorf("GitLab reads %d users at most and drops the others, and %d were given", maxApprovedBy, len(distinct))
+	}
+	return nil
+}
+
 func setInt64(value int64, setter func(int64)) {
 	if value != 0 {
 		setter(value)
@@ -542,7 +607,7 @@ type MergeInput struct {
 type ApproveInput struct {
 	ProjectID        toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID            int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
-	SHA              string               `json:"sha,omitempty"         jsonschema:"Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)"`
+	SHA              string               `json:"sha,omitempty"         jsonschema:"Head SHA of the merge request. Approve only if HEAD matches (safety check)"`
 	PublishReview    *bool                `json:"publish_review,omitempty" jsonschema:"Publish all of the caller's pending draft notes on the merge request before approving it. Read them first with mr_review.draft_note_list, since publishing cannot be undone. GitLab reads it from 18.6: an older one ignores it, so it approves and leaves the drafts unpublished"`
 	ApprovalPassword string               `json:"approval_password,omitempty" tier:"premium" secret:"true" jsonschema:"The caller's own GitLab password. Pass it only when the project requires approvers to authenticate again and the user supplied it for this approval. It never works where the group or instance forces SAML sign-in. Treat as secret: do not log or store it, and redact it in telemetry/errors"`
 }
@@ -552,7 +617,6 @@ type ApproveInput struct {
 type UnapproveInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
-	SHA       string               `json:"sha,omitempty"         jsonschema:"Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)"`
 }
 
 // ApproveOutput holds the approval state GitLab answers an approve or an
@@ -865,9 +929,13 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if err != nil {
 		return ListOutput{}, err
 	}
+	approvers, err := approvedByUsernames(input.ApprovedByUsernames)
+	if err != nil {
+		return ListOutput{}, err
+	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mrs, resp, err := client.GL().MergeRequests.ListProjectMergeRequests(string(input.ProjectID), opts, gl.WithContext(ctx),
-		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"source_project_id": input.SourceProjectID}))
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"source_project_id": input.SourceProjectID, "approved_by_usernames": approvers}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("mrList", err, http.StatusNotFound,
 			"verify the project exists with project.get")
@@ -888,12 +956,10 @@ func buildListOptions(input ListInput) (*gl.ListProjectMergeRequestsOptions, err
 	return opts, nil
 }
 
-// projectMRListFilters reads the project list input, field for field what
-// [globalMRListFilters] reads of the global one since both offer the filters
-// client-go v3.33.0 models; see [groupMRListFilters] for why the three are
-// not one function.
-//
-//nolint:dupl // ListInput and ListGlobalInput are two published tool schemas whose fields happen to share names; the only way to share this body is an embedded input struct, which would reshape both schemas.
+// projectMRListFilters reads the project list input: what
+// [globalMRListFilters] reads of the global one, without non_archived, which
+// the project route does not declare; see [groupMRListFilters] for why the
+// three are not one function.
 func projectMRListFilters(input ListInput) mergeRequestListFilters {
 	return mergeRequestListFilters{
 		State: input.State, Labels: input.Labels, NotLabels: input.NotLabels, Milestone: input.Milestone,
@@ -901,9 +967,9 @@ func projectMRListFilters(input ListInput) mergeRequestListFilters {
 		AuthorUsername: input.AuthorUsername, NotAuthorUsername: input.NotAuthorUsername, ReviewerUsername: input.ReviewerUsername,
 		MyReactionEmoji: input.MyReactionEmoji, View: input.View, WIP: input.WIP, Environment: input.Environment,
 		AuthorID: input.AuthorID, AssigneeID: input.AssigneeID, ReviewerID: input.ReviewerID,
-		ApproverIDs: input.ApproverIDs, ApprovedByIDs: input.ApprovedByIDs, ApprovedByUsernames: input.ApprovedByUsernames,
+		ApproverIDs: input.ApproverIDs, ApprovedByIDs: input.ApprovedByIDs,
 		WithLabelsDetails: input.WithLabelsDetails, WithMergeRecheck: input.WithMergeStatusRecheck,
-		Draft: input.Draft, NonArchived: input.NonArchived, CreatedAfter: input.CreatedAfter,
+		Draft: input.Draft, CreatedAfter: input.CreatedAfter,
 		CreatedBefore: input.CreatedBefore, UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
 		DeployedAfter: input.DeployedAfter, DeployedBefore: input.DeployedBefore, In: input.In,
 		OrderBy: input.OrderBy, Sort: input.Sort, Page: input.Page, PerPage: input.PerPage,
@@ -921,9 +987,9 @@ func projectMergeRequestListTarget(opts *gl.ListProjectMergeRequestsOptions) mer
 		search: &opts.Search, sourceBranch: &opts.SourceBranch, targetBranch: &opts.TargetBranch, authorUsername: &opts.AuthorUsername,
 		notAuthorUsername: &opts.NotAuthorUsername, reviewerUsername: &opts.ReviewerUsername, myReactionEmoji: &opts.MyReactionEmoji,
 		view: &opts.View, wip: &opts.WIP, environment: &opts.Environment, authorID: &opts.AuthorID,
-		assigneeID: &opts.AssigneeID, reviewerID: &opts.ReviewerID, approverIDs: &opts.ApproverIDs, approvedByIDs: &opts.ApprovedByIDs, approvedByUsernames: &opts.ApprovedByUsernames,
+		assigneeID: &opts.AssigneeID, reviewerID: &opts.ReviewerID, approverIDs: &opts.ApproverIDs, approvedByIDs: &opts.ApprovedByIDs,
 		withLabelsDetails: &opts.WithLabelsDetails, withMergeRecheck: &opts.WithMergeStatusRecheck,
-		draft: &opts.Draft, nonArchived: &opts.NonArchived, createdAfter: &opts.CreatedAfter, createdBefore: &opts.CreatedBefore,
+		draft: &opts.Draft, createdAfter: &opts.CreatedAfter, createdBefore: &opts.CreatedBefore,
 		updatedAfter: &opts.UpdatedAfter, updatedBefore: &opts.UpdatedBefore, deployedAfter: &opts.DeployedAfter, deployedBefore: &opts.DeployedBefore,
 		orderBy: &opts.OrderBy, sort: &opts.Sort, listOptions: &opts.ListOptions, in: &opts.In,
 		assigneeUsername: &opts.AssigneeUsername, notAssigneeUsername: &opts.NotAssigneeUsername,
@@ -1487,12 +1553,12 @@ type ListGlobalInput struct {
 	AssigneeID             toolutil.StringOrInt       `json:"assignee_id,omitempty"         jsonschema:"Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is"`
 	ReviewerID             toolutil.StringOrInt       `json:"reviewer_id,omitempty"         jsonschema:"Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one"`
 	ApproverIDs            toolutil.ApproverIDsFilter `json:"approver_ids,omitempty"        tier:"premium" jsonschema:"Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of \"Any\" (has approvers) or \"None\" (has none)"`
-	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)"`
-	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames"`
+	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). A Community Edition instance ignores this filter"`
+	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter"`
 	WithLabelsDetails      *bool                      `json:"with_labels_details,omitempty"       jsonschema:"Include full label details (color, description) in the response"`
 	WithMergeStatusRecheck *bool                      `json:"with_merge_status_recheck,omitempty" jsonschema:"Asynchronously recalculate each MR's merge_status before returning"`
 	Draft                  *bool                      `json:"draft,omitempty"           jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
-	NonArchived            *bool                      `json:"non_archived,omitempty"    jsonschema:"Return merge requests from non-archived projects only. Default is true"`
+	NonArchived            *bool                      `json:"non_archived,omitempty"    jsonschema:"Return merge requests from non-archived projects only. Default is false, which includes those of archived projects"`
 	CreatedAfter           string                     `json:"created_after,omitempty"   jsonschema:"Return MRs created after date (ISO 8601)"`
 	CreatedBefore          string                     `json:"created_before,omitempty"  jsonschema:"Return MRs created before date (ISO 8601)"`
 	UpdatedAfter           string                     `json:"updated_after,omitempty"   jsonschema:"Return MRs updated after date (ISO 8601)"`
@@ -1529,9 +1595,13 @@ func ListGlobal(ctx context.Context, client *gitlabclient.Client, input ListGlob
 	if err != nil {
 		return ListOutput{}, err
 	}
+	approvers, err := approvedByUsernames(input.ApprovedByUsernames)
+	if err != nil {
+		return ListOutput{}, err
+	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mrs, resp, err := client.GL().MergeRequests.ListMergeRequests(opts, gl.WithContext(ctx),
-		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"source_project_id": input.SourceProjectID}))
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"source_project_id": input.SourceProjectID, "approved_by_usernames": approvers}))
 	if err != nil {
 		// No scope is a remedy for this 401. GET /merge_requests demands a
 		// user only when scope is not all, and the API guard refuses a token
@@ -1553,8 +1623,6 @@ func buildGlobalListOptions(input ListGlobalInput) (*gl.ListMergeRequestsOptions
 
 // globalMRListFilters reads the global list input; see [groupMRListFilters]
 // for why its twins are not copies of it.
-//
-//nolint:dupl // ListGlobalInput, ListInput and ListGroupInput are published tool schemas whose fields happen to share names; the only way to share this body is an embedded input struct, which would reshape them.
 func globalMRListFilters(input ListGlobalInput) mergeRequestListFilters {
 	return mergeRequestListFilters{
 		State: input.State, Labels: input.Labels, NotLabels: input.NotLabels, Milestone: input.Milestone,
@@ -1562,7 +1630,7 @@ func globalMRListFilters(input ListGlobalInput) mergeRequestListFilters {
 		AuthorUsername: input.AuthorUsername, NotAuthorUsername: input.NotAuthorUsername, ReviewerUsername: input.ReviewerUsername,
 		In: input.In, MyReactionEmoji: input.MyReactionEmoji, View: input.View, WIP: input.WIP,
 		AuthorID: input.AuthorID, AssigneeID: input.AssigneeID, ReviewerID: input.ReviewerID,
-		ApproverIDs: input.ApproverIDs, ApprovedByIDs: input.ApprovedByIDs, ApprovedByUsernames: input.ApprovedByUsernames,
+		ApproverIDs: input.ApproverIDs, ApprovedByIDs: input.ApprovedByIDs,
 		WithLabelsDetails: input.WithLabelsDetails, WithMergeRecheck: input.WithMergeStatusRecheck,
 		Draft: input.Draft, NonArchived: input.NonArchived, CreatedAfter: input.CreatedAfter, CreatedBefore: input.CreatedBefore, UpdatedAfter: input.UpdatedAfter,
 		UpdatedBefore: input.UpdatedBefore, OrderBy: input.OrderBy, Sort: input.Sort, Page: input.Page, PerPage: input.PerPage,
@@ -1582,7 +1650,7 @@ func globalMergeRequestListTarget(opts *gl.ListMergeRequestsOptions) mergeReques
 		notAuthorUsername: &opts.NotAuthorUsername, reviewerUsername: &opts.ReviewerUsername,
 		in:              &opts.In,
 		myReactionEmoji: &opts.MyReactionEmoji, view: &opts.View, wip: &opts.WIP, authorID: &opts.AuthorID,
-		assigneeID: &opts.AssigneeID, reviewerID: &opts.ReviewerID, approverIDs: &opts.ApproverIDs, approvedByIDs: &opts.ApprovedByIDs, approvedByUsernames: &opts.ApprovedByUsernames,
+		assigneeID: &opts.AssigneeID, reviewerID: &opts.ReviewerID, approverIDs: &opts.ApproverIDs, approvedByIDs: &opts.ApprovedByIDs,
 		withLabelsDetails: &opts.WithLabelsDetails, withMergeRecheck: &opts.WithMergeStatusRecheck,
 		draft: &opts.Draft, nonArchived: &opts.NonArchived, createdAfter: &opts.CreatedAfter, createdBefore: &opts.CreatedBefore,
 		updatedAfter: &opts.UpdatedAfter, updatedBefore: &opts.UpdatedBefore, orderBy: &opts.OrderBy, sort: &opts.Sort,
@@ -1618,7 +1686,6 @@ type mergeRequestListTargetFields struct {
 	reviewerID          **gl.ReviewerIDValue
 	approverIDs         **gl.ApproverIDsValue
 	approvedByIDs       **gl.ApproverIDsValue
-	approvedByUsernames **[]string
 	withLabelsDetails   **bool
 	withMergeRecheck    **bool
 	draft               **bool
@@ -1658,8 +1725,7 @@ func newMergeRequestListTarget(fields mergeRequestListTargetFields) mergeRequest
 		environment: setStringPtr(fields.environment), authorID: setInt64Ptr(fields.authorID),
 		assigneeID: setAssigneeIDPtr(fields.assigneeID), reviewerID: setReviewerIDPtr(fields.reviewerID),
 		approverIDs: setApproverIDsPtr(fields.approverIDs), approvedByIDs: setApproverIDsPtr(fields.approvedByIDs),
-		approvedByUsernames: setStringSlicePtr(fields.approvedByUsernames),
-		withLabelsDetails:   setBoolPtr(fields.withLabelsDetails), withMergeRecheck: setBoolPtr(fields.withMergeRecheck),
+		withLabelsDetails: setBoolPtr(fields.withLabelsDetails), withMergeRecheck: setBoolPtr(fields.withMergeRecheck),
 		draft: setBoolPtr(fields.draft), nonArchived: setBoolPtr(fields.nonArchived),
 		createdAfter: setTimePtr(fields.createdAfter), createdBefore: setTimePtr(fields.createdBefore),
 		updatedAfter: setTimePtr(fields.updatedAfter), updatedBefore: setTimePtr(fields.updatedBefore),
@@ -1754,8 +1820,8 @@ type ListGroupInput struct {
 	AssigneeID             toolutil.StringOrInt       `json:"assignee_id,omitempty"         jsonschema:"Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is"`
 	ReviewerID             toolutil.StringOrInt       `json:"reviewer_id,omitempty"         jsonschema:"Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one"`
 	ApproverIDs            toolutil.ApproverIDsFilter `json:"approver_ids,omitempty"        tier:"premium" jsonschema:"Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of \"Any\" (has approvers) or \"None\" (has none)"`
-	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved)"`
-	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames"`
+	ApprovedByIDs          toolutil.ApproverIDsFilter `json:"approved_by_ids,omitempty"     jsonschema:"Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). A Community Edition instance ignores this filter"`
+	ApprovedByUsernames    []string                   `json:"approved_by_usernames,omitempty" jsonschema:"Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of \"Any\" (approved by someone) or \"None\" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter"`
 	WithLabelsDetails      *bool                      `json:"with_labels_details,omitempty"       jsonschema:"Include full label details (color, description) in the response"`
 	WithMergeStatusRecheck *bool                      `json:"with_merge_status_recheck,omitempty" jsonschema:"Asynchronously recalculate each MR's merge_status before returning"`
 	Draft                  *bool                      `json:"draft,omitempty"             jsonschema:"Filter by draft status (true=only drafts, false=only non-drafts)"`
@@ -1797,8 +1863,13 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 	if err != nil {
 		return ListOutput{}, err
 	}
+	approvers, err := approvedByUsernames(input.ApprovedByUsernames)
+	if err != nil {
+		return ListOutput{}, err
+	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	mrs, resp, err := client.GL().MergeRequests.ListGroupMergeRequests(string(input.GroupID), opts, gl.WithContext(ctx))
+	mrs, resp, err := client.GL().MergeRequests.ListGroupMergeRequests(string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"approved_by_usernames": approvers}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("mrListGroup", err, http.StatusNotFound,
 			"verify the group exists with group.get. Use full_path or numeric ID")
@@ -1828,7 +1899,7 @@ func groupMRListFilters(input ListGroupInput) mergeRequestListFilters {
 		AuthorUsername: input.AuthorUsername, NotAuthorUsername: input.NotAuthorUsername, ReviewerUsername: input.ReviewerUsername,
 		In: input.In, MyReactionEmoji: input.MyReactionEmoji, View: input.View, WIP: input.WIP,
 		AuthorID: input.AuthorID, AssigneeID: input.AssigneeID, ReviewerID: input.ReviewerID,
-		ApproverIDs: input.ApproverIDs, ApprovedByIDs: input.ApprovedByIDs, ApprovedByUsernames: input.ApprovedByUsernames,
+		ApproverIDs: input.ApproverIDs, ApprovedByIDs: input.ApprovedByIDs,
 		WithLabelsDetails: input.WithLabelsDetails, WithMergeRecheck: input.WithMergeStatusRecheck,
 		Draft: input.Draft, NonArchived: input.NonArchived, CreatedAfter: input.CreatedAfter, CreatedBefore: input.CreatedBefore, UpdatedAfter: input.UpdatedAfter,
 		UpdatedBefore: input.UpdatedBefore, OrderBy: input.OrderBy, Sort: input.Sort, Page: input.Page, PerPage: input.PerPage,
@@ -1847,7 +1918,7 @@ func groupMergeRequestListTarget(opts *gl.ListGroupMergeRequestsOptions) mergeRe
 		search: &opts.Search, sourceBranch: &opts.SourceBranch, targetBranch: &opts.TargetBranch, authorUsername: &opts.AuthorUsername,
 		notAuthorUsername: &opts.NotAuthorUsername, reviewerUsername: &opts.ReviewerUsername, in: &opts.In,
 		myReactionEmoji: &opts.MyReactionEmoji, view: &opts.View, wip: &opts.WIP, authorID: &opts.AuthorID,
-		assigneeID: &opts.AssigneeID, reviewerID: &opts.ReviewerID, approverIDs: &opts.ApproverIDs, approvedByIDs: &opts.ApprovedByIDs, approvedByUsernames: &opts.ApprovedByUsernames,
+		assigneeID: &opts.AssigneeID, reviewerID: &opts.ReviewerID, approverIDs: &opts.ApproverIDs, approvedByIDs: &opts.ApprovedByIDs,
 		withLabelsDetails: &opts.WithLabelsDetails, withMergeRecheck: &opts.WithMergeStatusRecheck,
 		draft: &opts.Draft, nonArchived: &opts.NonArchived, createdAfter: &opts.CreatedAfter, createdBefore: &opts.CreatedBefore,
 		updatedAfter: &opts.UpdatedAfter, updatedBefore: &opts.UpdatedBefore, orderBy: &opts.OrderBy, sort: &opts.Sort,
@@ -2204,7 +2275,7 @@ const (
 // route: the release an instance reports does not always match the routes it
 // serves, as with a node not yet upgraded or a proxy that does not forward the
 // new path. Other failures are not retried.
-func CancelAutoMerge(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func CancelAutoMerge(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
@@ -2235,7 +2306,7 @@ func CancelAutoMerge(ctx context.Context, client *gitlabclient.Client, input Get
 // no title. A cancel that answers nothing is read back the way
 // toggleSubscription reads back a 304, with a Get of the merge request the
 // caller named.
-func cancelMergeWhenPipelineSucceedsRoute(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func cancelMergeWhenPipelineSucceedsRoute(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	// The capture rides its own context so the fall-back Get below starts from
 	// the caller's, with a capture of its own.
 	callCtx, captured := gitlabclient.WithResponseCapture(ctx)
@@ -2248,7 +2319,7 @@ func cancelMergeWhenPipelineSucceedsRoute(ctx context.Context, client *gitlabcli
 	// merge request leaves nothing to hand back. Read it instead, so the caller
 	// is told the state the cancel left the request in.
 	if mr == nil || mr.IID == 0 {
-		return Get(ctx, client, input)
+		return Get(ctx, client, GetInput{ProjectID: input.ProjectID, MRIID: input.MRIID})
 	}
 	return mergeRequestOutput(opCancelAutoMerge, mr, captured)
 }
@@ -2258,7 +2329,7 @@ func cancelMergeWhenPipelineSucceedsRoute(ctx context.Context, client *gitlabcli
 // read back, and converts it with the fields client-go does not model read off
 // the captured answer. Only a 404 falls back to the deprecated route, whose
 // error is reported if it also fails.
-func cancelAutoMergeRoute(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func cancelAutoMergeRoute(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	callCtx, captured := gitlabclient.WithResponseCapture(ctx)
 	mr, _, err := client.GL().MergeRequests.CancelAutoMerge(string(input.ProjectID), input.MRIID, gl.WithContext(callCtx))
 	if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
@@ -2308,7 +2379,7 @@ type subscriptionCall func(gl.MergeRequestsServiceInterface) func(any, int64, ..
 
 // toggleSubscription is the body Subscribe and Unsubscribe share, which is all
 // of it but the operation name and the method called.
-func toggleSubscription(ctx context.Context, client *gitlabclient.Client, input GetInput, op string, pick subscriptionCall) (Output, error) {
+func toggleSubscription(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput, op string, pick subscriptionCall) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
@@ -2327,7 +2398,7 @@ func toggleSubscription(ctx context.Context, client *gitlabclient.Client, input 
 		// request is already in the requested state, which reaches the decoder
 		// as EOF. The merge request itself is what the caller asked for.
 		if errors.Is(err, io.EOF) || toolutil.IsHTTPStatus(err, http.StatusNotModified) {
-			return Get(ctx, client, input)
+			return Get(ctx, client, GetInput{ProjectID: input.ProjectID, MRIID: input.MRIID})
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintVerifyMR)
 	}
@@ -2336,7 +2407,7 @@ func toggleSubscription(ctx context.Context, client *gitlabclient.Client, input 
 
 // Subscribe subscribes the authenticated user to the given merge request
 // to receive notifications. Returns the updated merge request.
-func Subscribe(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func Subscribe(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	return toggleSubscription(ctx, client, input, "mrSubscribe",
 		func(s gl.MergeRequestsServiceInterface) func(any, int64, ...gl.RequestOptionFunc) (*gl.MergeRequest, *gl.Response, error) {
 			return s.SubscribeToMergeRequest
@@ -2345,7 +2416,7 @@ func Subscribe(ctx context.Context, client *gitlabclient.Client, input GetInput)
 
 // Unsubscribe unsubscribes the authenticated user from the given merge request.
 // Returns the updated merge request.
-func Unsubscribe(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func Unsubscribe(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (Output, error) {
 	return toggleSubscription(ctx, client, input, "mrUnsubscribe",
 		func(s gl.MergeRequestsServiceInterface) func(any, int64, ...gl.RequestOptionFunc) (*gl.MergeRequest, *gl.Response, error) {
 			return s.UnsubscribeFromMergeRequest
@@ -2416,7 +2487,7 @@ func SetTimeEstimate(ctx context.Context, client *gitlabclient.Client, input Set
 }
 
 // ResetTimeEstimate resets the time estimate for a merge request.
-func ResetTimeEstimate(ctx context.Context, client *gitlabclient.Client, input GetInput) (TimeStatsOutput, error) {
+func ResetTimeEstimate(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (TimeStatsOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TimeStatsOutput{}, err
 	}
@@ -2469,7 +2540,7 @@ func AddSpentTime(ctx context.Context, client *gitlabclient.Client, input AddSpe
 }
 
 // ResetSpentTime resets the total spent time for a merge request.
-func ResetSpentTime(ctx context.Context, client *gitlabclient.Client, input GetInput) (TimeStatsOutput, error) {
+func ResetSpentTime(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (TimeStatsOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TimeStatsOutput{}, err
 	}
@@ -2488,7 +2559,7 @@ func ResetSpentTime(ctx context.Context, client *gitlabclient.Client, input GetI
 }
 
 // GetTimeStats retrieves total time tracking statistics for a merge request.
-func GetTimeStats(ctx context.Context, client *gitlabclient.Client, input GetInput) (TimeStatsOutput, error) {
+func GetTimeStats(ctx context.Context, client *gitlabclient.Client, input MergeRequestInput) (TimeStatsOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TimeStatsOutput{}, err
 	}

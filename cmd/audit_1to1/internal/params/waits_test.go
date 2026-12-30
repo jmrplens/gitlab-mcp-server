@@ -4,12 +4,15 @@
 package params
 
 import (
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/sdk"
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/sdkoptions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/requestinventory"
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/sdkroutes"
 )
 
 // sendingMergedAfter makes the stand-in list send merged_after, the filter
@@ -29,6 +32,30 @@ func sendingMergedAfter(t *testing.T, rows []paramDeclaration, sends ...sdk.Unmo
 		return inventory, nil
 	}
 	declarations = func() []paramDeclaration { return append(fixtureDeclarations()[1:], rows...) }
+}
+
+// TestModeledBy_AListRepeatedUnderItsBareKey_IsNotCarriedByAQuery verifies
+// that a list go-querystring repeats under its bare key counts as modeled in a
+// body, which is written with encoding/json, and not in a query, where GitLab
+// reads one item of it.
+func TestModeledBy_AListRepeatedUnderItsBareKey_IsNotCarriedByAQuery(t *testing.T) {
+	labels := sdkoptions.Tag{Name: "labels"}
+	src := sources{sdk: sdkoptions.SDK{
+		Types: map[string]sdkoptions.Type{"ListWidgetsOptions": {Fields: []sdkoptions.Field{
+			{GoName: "Labels", JSON: labels, Query: labels, Many: true, Repeated: true},
+			{GoName: "Search", JSON: sdkoptions.Tag{Name: "search"}, Query: sdkoptions.Tag{Name: "search"}},
+		}}},
+		Methods: map[string]sdkoptions.Method{"Widgets.ListWidgets": {
+			Constructors: []string{sdkroutes.ConstructorNewRequest}, Options: []string{"ListWidgetsOptions"},
+		}},
+	}}
+	for verb, want := range map[string][]string{http.MethodGet: {"search"}, http.MethodPost: {"labels", "search"}} {
+		t.Run(verb, func(t *testing.T) {
+			if got := sortedKeys(src.modeledBy("Widgets.ListWidgets", verb)); !slices.Equal(got, want) {
+				t.Errorf("modeled = %v, want %v", got, want)
+			}
+		})
+	}
 }
 
 // TestRun_AParamSentAheadOfClientGo_IsCoveredUntilClientGoModelsIt verifies
@@ -128,6 +155,11 @@ func TestJudgeWaits_EveryWayASendFails_IsNamed(t *testing.T) {
 			name: "a list client-go models under brackets", rows: awaiting(route, "r", "labels"),
 			sends: []sdk.UnmodeledSend{list("widgets.List", "labels")}, wantUsed: true,
 			want: []string{route + " labels (awaiting-client-go): " + problemModeled},
+		},
+		{
+			name: "a list client-go repeats under its bare key", rows: awaiting(route, "r", "not[labels]"),
+			sends: []sdk.UnmodeledSend{list("widgets.List", "not[labels]")},
+			sites: []string{"widgets.List"}, wantUsed: true,
 		},
 		{
 			name: "the file an upload sends", rows: awaiting("PUT /projects/:id/widgets/avatar", "r", "avatar"),

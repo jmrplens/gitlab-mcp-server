@@ -1456,10 +1456,10 @@ func TestGetParticipants_AnAnswerTheCaptureCannotHold_IsAnError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"username":"alice","locked":"yes"}]`)
 	}))
 
-	_, err := GetParticipants(context.Background(), client, ParticipantsInput{ProjectID: testProjectID, IssueIID: 10})
-	if err == nil || !strings.Contains(err.Error(), "issueGetParticipants") {
-		t.Fatalf("GetParticipants() error = %v, want the operation's error for an undecodable answer", err)
-	}
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{{Name: "issueGetParticipants", Call: func() error {
+		_, err := GetParticipants(context.Background(), client, ParticipantsInput{ProjectID: testProjectID, IssueIID: 10})
+		return err
+	}}})
 }
 
 // TestCreateTodo_APendingTodo_IsReportedAsOne verifies the 304 GitLab answers
@@ -4806,7 +4806,6 @@ func TestList_AdvancedFilters(t *testing.T) {
 				"with_labels_details":    "true",
 				"not[milestone]":         "v2",
 				"in":                     "title",
-				"not[in]":                "description",
 				"assignee_id":            "5",
 				"not[assignee_id]":       "6",
 				"not[assignee_username]": "mallory",
@@ -4814,7 +4813,6 @@ func TestList_AdvancedFilters(t *testing.T) {
 				"not[author_id]":         "8",
 				"not[author_username]":   "carol",
 				"my_reaction_emoji":      "thumbsup",
-				"not[my_reaction_emoji]": "thumbsdown",
 				"issue_type":             "incident",
 				"iteration_id":           "3",
 				"due_date":               "week",
@@ -4847,7 +4845,6 @@ func TestList_AdvancedFilters(t *testing.T) {
 		WithLabelsDetails:   &yes,
 		NotMilestone:        "v2",
 		In:                  "title",
-		NotIn:               "description",
 		AssigneeID:          "5",
 		NotAssigneeID:       &six,
 		NotAssigneeUsername: "mallory",
@@ -4855,7 +4852,6 @@ func TestList_AdvancedFilters(t *testing.T) {
 		NotAuthorID:         &eight,
 		NotAuthorUsername:   "carol",
 		MyReactionEmoji:     "thumbsup",
-		NotMyReactionEmoji:  "thumbsdown",
 		IssueType:           "incident",
 		IterationID:         &iter,
 		DueDate:             "week",
@@ -4870,14 +4866,11 @@ func TestList_AdvancedFilters(t *testing.T) {
 }
 
 // TestListGroup_AdvancedFilters verifies the group issue list forwards the
-// negated search and assignee filters unique to the group endpoint.
+// assignee and iteration filters.
 func TestListGroup_AdvancedFilters(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/10/issues" {
 			q := r.URL.Query()
-			if q.Get("not[search]") != "spam" {
-				t.Errorf("not[search] = %q, want spam", q.Get("not[search]"))
-			}
 			if q.Get("assignee_username") != "alice" {
 				t.Errorf("assignee_username = %q, want alice", q.Get("assignee_username"))
 			}
@@ -4893,7 +4886,6 @@ func TestListGroup_AdvancedFilters(t *testing.T) {
 	iter := int64(4)
 	_, err := ListGroup(context.Background(), client, ListGroupInput{
 		GroupID:          "10",
-		NotSearch:        "spam",
 		AssigneeUsername: "alice",
 		IterationID:      &iter,
 	})
@@ -4902,36 +4894,55 @@ func TestListGroup_AdvancedFilters(t *testing.T) {
 	}
 }
 
-// TestListAll_AdvancedFilters verifies the global issue list forwards the
-// slice-typed negation filters (not[assignee_id], not[author_id],
-// not[my_reaction_emoji]) that are unique to the global endpoint.
-func TestListAll_AdvancedFilters(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == pathGlobalIssues {
-			q := r.URL.Query()
-			if got := q["not[assignee_id]"]; len(got) != 2 {
-				t.Errorf("not[assignee_id] = %v, want 2 values", got)
+// TestListAll_NegatedIDs_GoOutAsOneID holds the two negated ID filters of the
+// global list to one value under each key: client-go types both as lists there,
+// and GitLab declares each as one integer and reads the last of several, so a
+// second ID would drop the first exclusion. The zero is a value the caller
+// gave and goes out as one, as the project and group lists send it.
+func TestListAll_NegatedIDs_GoOutAsOneID(t *testing.T) {
+	cases := []struct {
+		name   string
+		params map[string]any
+		want   map[string]string
+	}{
+		{name: "left out", params: map[string]any{}, want: map[string]string{}},
+		{name: "null", params: map[string]any{"not_assignee_id": nil, "not_author_id": nil}, want: map[string]string{}},
+		{name: "zero", params: map[string]any{"not_assignee_id": 0, "not_author_id": 0}, want: map[string]string{"not[assignee_id]": "0", "not[author_id]": "0"}},
+		{name: "one ID each", params: map[string]any{"not_assignee_id": 7, "not_author_id": 9}, want: map[string]string{"not[assignee_id]": "7", "not[author_id]": "9"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, query := listQueryFixture(t, pathGlobalIssues)
+			input, err := toolutil.UnmarshalParams[ListAllInput](tc.params)
+			if err != nil {
+				t.Fatalf("read the params: %v", err)
 			}
-			if got := q["not[author_id]"]; len(got) != 1 || got[0] != "9" {
-				t.Errorf("not[author_id] = %v, want [9]", got)
+			if _, err = ListAll(t.Context(), client, input); err != nil {
+				t.Fatalf("ListAll() unexpected error: %v", err)
 			}
-			if got := q["not[my_reaction_emoji]"]; len(got) != 1 || got[0] != "thumbsdown" {
-				t.Errorf("not[my_reaction_emoji] = %v, want [thumbsdown]", got)
-			}
-			testutil.RespondJSON(w, http.StatusOK, "["+issueJSONMinimal+"]")
-			return
-		}
-		http.NotFound(w, r)
-	}))
+			assertQuery(t, query, tc.want)
+		})
+	}
+}
 
-	_, err := ListAll(context.Background(), client, ListAllInput{
-		NotAssigneeID:      []int64{1, 2},
-		NotAuthorID:        []int64{9},
-		NotMyReactionEmoji: []string{"thumbsdown"},
-		NotLabels:          []string{"spam"},
-	})
-	if err != nil {
-		t.Fatalf("ListAll() unexpected error: %v", err)
+// TestListAll_FiltersGitLabDoesNotApply_AreRefusedBeforeAnyRequest holds a
+// list of negated IDs, of which GitLab would apply the last, and the negated
+// filters it ignores to a refusal that names the parameter.
+func TestListAll_FiltersGitLabDoesNotApply_AreRefusedBeforeAnyRequest(t *testing.T) {
+	for field, value := range map[string]any{
+		"not_assignee_id":       []int{7, 9},
+		"not_author_id":         []int{7, 9},
+		"not_search":            "crash",
+		"not_in":                "title",
+		"not_my_reaction_emoji": "thumbsup",
+	} {
+		t.Run(field, func(t *testing.T) {
+			spec := issueSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))["gitlab_issue_list_all"]
+			_, err := spec.Route.Handler(t.Context(), map[string]any{field: value})
+			if err == nil || !strings.Contains(err.Error(), field) {
+				t.Errorf("error = %v, want one naming %s", err, field)
+			}
+		})
 	}
 }
 
@@ -5288,18 +5299,24 @@ func TestListMRsRelated_RenderedKeys_DoNotReachTheOutput(t *testing.T) {
 
 // TestListIssueMergeRequests_UndecodableBody_IsTheOperationError verifies a
 // captured body the extra shape cannot decode is returned as the handler's
-// error rather than dropped.
+// error rather than dropped. client-go has no field for either key, so it
+// takes the page and only the capture refuses: merge_status in the read every
+// merge request list makes, changes_count in the one of this list alone.
 func TestListIssueMergeRequests_UndecodableBody_IsTheOperationError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == pathIssue10+"/related_merge_requests" {
-			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"merge_status":7}]`)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	if _, err := ListMRsRelated(context.Background(), client, ListMRsRelatedInput{ProjectID: testProjectID, IssueIID: 10}); err == nil {
-		t.Fatal("error = nil, want the undecodable captured body reported")
+	wrongType := func(key string) testutil.CapturedCase {
+		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet && r.URL.Path == pathIssue10+"/related_merge_requests" {
+				testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"`+key+`":7}]`)
+				return
+			}
+			http.NotFound(w, r)
+		}))
+		return testutil.CapturedCase{Name: key, Call: func() error {
+			_, err := ListMRsRelated(context.Background(), client, ListMRsRelatedInput{ProjectID: testProjectID, IssueIID: 10})
+			return err
+		}}
 	}
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{wrongType("merge_status"), wrongType("changes_count")})
 }
 
 // ---------------------------------------------------------------------------
@@ -5469,33 +5486,27 @@ func TestChangeIssueSubscription_NotModifiedError_FallsBackToGet(t *testing.T) {
 // fail when one of those keys arrives in a shape the extra cannot hold,
 // instead of answering with the SDK's half alone.
 func TestIssueHandlers_ACaptureThatDoesNotDecode_IsAnError(t *testing.T) {
-	for _, testCase := range []struct {
-		name string
-		body string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{"get", `{"id":1,"iid":2,"epic_iid":"first"}`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := Get(ctx, c, GetInput{ProjectID: "1", IssueIID: 2})
-			return err
-		}},
-		{"list", `[{"id":1,"iid":2,"type":5}]`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := List(ctx, c, ListInput{ProjectID: "1"})
-			return err
-		}},
-		{"list group", `[{"id":1,"iid":2,"type":5}]`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListGroup(ctx, c, ListGroupInput{GroupID: "1"})
-			return err
-		}},
-	} {
-		t.Run(testCase.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, http.StatusOK, testCase.body)
-			}))
-			if err := testCase.call(t.Context(), client); err == nil {
-				t.Error("handler succeeded on a captured answer its extra cannot hold")
-			}
-		})
+	answering := func(body string) *gitlabclient.Client {
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, body)
+		}))
 	}
+	one := answering(`{"id":1,"iid":2,"epic_iid":"first"}`)
+	page := answering(`[{"id":1,"iid":2,"type":5}]`)
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "get", Call: func() error {
+			_, err := Get(t.Context(), one, GetInput{ProjectID: "1", IssueIID: 2})
+			return err
+		}},
+		{Name: "list", Call: func() error {
+			_, err := List(t.Context(), page, ListInput{ProjectID: "1"})
+			return err
+		}},
+		{Name: "list group", Call: func() error {
+			_, err := ListGroup(t.Context(), page, ListGroupInput{GroupID: "1"})
+			return err
+		}},
+	})
 }
 
 // TestToBasicOutputs_PairsEachIssueWithItsCapturedRow verifies the converter
@@ -6037,7 +6048,7 @@ func assertQuery(t *testing.T, got map[string][]string, want map[string]string) 
 // of the group listing arrives at GitLab under its own parameter, each carrying
 // a value no other filter carries, and that nothing else is sent.
 //
-// The options are thirty-two straight-line assignments with no branch in them,
+// The options are twenty-nine straight-line assignments with no branch in them,
 // so neither gate can see a filter read from its neighbor: swapping milestone
 // with not[milestone] and dropping created_after both left the suite green,
 // because the one test that set them read nothing back from the request.
@@ -6050,13 +6061,13 @@ func TestListGroup_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 		State:   "closed", Labels: []string{"l1", "l2"}, NotLabels: []string{"l3"},
 		WithLabelsDetails: &details,
 		Milestone:         "m1", NotMilestone: "m2",
-		Scope: "all", Search: "s1", NotSearch: "s2", In: "title", NotIn: "description",
+		Scope: "all", Search: "s1", In: "title",
 		AssigneeID: toolutil.StringOrInt(strconv.FormatInt(assignee, 10)), NotAssigneeID: &notAssignee,
 		AssigneeUsername: "u1", NotAssigneeUsername: "u2",
 		AuthorID: &author, NotAuthorID: &notAuthor,
 		AuthorUsername: "u3", NotAuthorUsername: "u4",
-		MyReactionEmoji: "e1", NotMyReactionEmoji: "e2",
-		IIDs: []int64{35, 36}, IssueType: "incident", IterationID: &iteration,
+		MyReactionEmoji: "e1",
+		IIDs:            []int64{35, 36}, IssueType: "incident", IterationID: &iteration,
 		Confidential: &confidential, DueDate: "week", OrderBy: "weight", Sort: "asc",
 		CreatedAfter: "2026-01-01T00:00:00Z", CreatedBefore: "2026-02-02T00:00:00Z",
 		UpdatedAfter: "2026-03-03T00:00:00Z", UpdatedBefore: "2026-04-04T00:00:00Z",
@@ -6068,11 +6079,11 @@ func TestListGroup_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 	assertQuery(t, query, map[string]string{
 		"state": "closed", "labels": "l1,l2", "not[labels]": "l3", "with_labels_details": "true",
 		"milestone": "m1", "not[milestone]": "m2",
-		"scope": "all", "search": "s1", "not[search]": "s2", "in": "title", "not[in]": "description",
+		"scope": "all", "search": "s1", "in": "title",
 		"assignee_id": "31", "not[assignee_id]": "32", "assignee_username": "u1", "not[assignee_username]": "u2",
 		"author_id": "33", "not[author_id]": "34", "author_username": "u3", "not[author_username]": "u4",
-		"my_reaction_emoji": "e1", "not[my_reaction_emoji]": "e2",
-		"iids[]": "35,36", "issue_type": "incident", "iteration_id": "37",
+		"my_reaction_emoji": "e1",
+		"iids[]":            "35,36", "issue_type": "incident", "iteration_id": "37",
 		"confidential": "false", "due_date": "week", "order_by": "weight", "sort": "asc",
 		"created_after": "2026-01-01T00:00:00Z", "created_before": "2026-02-02T00:00:00Z",
 		"updated_after": "2026-03-03T00:00:00Z", "updated_before": "2026-04-04T00:00:00Z",
@@ -6081,24 +6092,23 @@ func TestListGroup_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 }
 
 // TestListAll_EveryFilter_ReachesItsOwnQueryParameter is the same check for
-// the global listing, whose three negated filters take a list where the
-// project and group listings take one value. Swapping assignee_username with
-// author_username and dropping updated_before both survived the suite.
+// the global listing. Swapping assignee_username with author_username and
+// dropping updated_before both survived the suite.
 func TestListAll_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 	client, query := listQueryFixture(t, pathGlobalIssues)
-	assignee, author, iteration := int64(31), int64(33), int64(37)
+	assignee, notAssignee, author, notAuthor, iteration := int64(31), int64(32), int64(33), int64(34), int64(37)
 	details, confidential := true, false
 	_, err := ListAll(context.Background(), client, ListAllInput{
 		State: "closed", Labels: []string{"l1", "l2"}, NotLabels: []string{"l3"},
 		WithLabelsDetails: &details,
 		Milestone:         "m1", NotMilestone: "m2",
-		Scope: "all", Search: "s1", NotSearch: "s2", In: "title", NotIn: "description",
-		AssigneeID: toolutil.StringOrInt(strconv.FormatInt(assignee, 10)), NotAssigneeID: []int64{32, 38},
+		Scope: "all", Search: "s1", In: "title",
+		AssigneeID: toolutil.StringOrInt(strconv.FormatInt(assignee, 10)), NotAssigneeID: &notAssignee,
 		AssigneeUsername: "u1", NotAssigneeUsername: "u2",
-		AuthorID: &author, NotAuthorID: []int64{34},
+		AuthorID: &author, NotAuthorID: &notAuthor,
 		AuthorUsername: "u3", NotAuthorUsername: "u4",
-		MyReactionEmoji: "e1", NotMyReactionEmoji: []string{"e2", "e3"},
-		IIDs: []int64{35, 36}, IssueType: "incident", IterationID: &iteration,
+		MyReactionEmoji: "e1",
+		IIDs:            []int64{35, 36}, IssueType: "incident", IterationID: &iteration,
 		Confidential: &confidential, DueDate: "week", OrderBy: "weight", Sort: "asc",
 		CreatedAfter: "2026-01-01T00:00:00Z", CreatedBefore: "2026-02-02T00:00:00Z",
 		UpdatedAfter: "2026-03-03T00:00:00Z", UpdatedBefore: "2026-04-04T00:00:00Z",
@@ -6110,11 +6120,11 @@ func TestListAll_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 	assertQuery(t, query, map[string]string{
 		"state": "closed", "labels": "l1,l2", "not[labels]": "l3", "with_labels_details": "true",
 		"milestone": "m1", "not[milestone]": "m2",
-		"scope": "all", "search": "s1", "not[search]": "s2", "in": "title", "not[in]": "description",
-		"assignee_id": "31", "not[assignee_id]": "32,38", "assignee_username": "u1", "not[assignee_username]": "u2",
+		"scope": "all", "search": "s1", "in": "title",
+		"assignee_id": "31", "not[assignee_id]": "32", "assignee_username": "u1", "not[assignee_username]": "u2",
 		"author_id": "33", "not[author_id]": "34", "author_username": "u3", "not[author_username]": "u4",
-		"my_reaction_emoji": "e1", "not[my_reaction_emoji]": "e2,e3",
-		"iids[]": "35,36", "issue_type": "incident", "iteration_id": "37",
+		"my_reaction_emoji": "e1",
+		"iids[]":            "35,36", "issue_type": "incident", "iteration_id": "37",
 		"confidential": "false", "due_date": "week", "order_by": "weight", "sort": "asc",
 		"created_after": "2026-01-01T00:00:00Z", "created_before": "2026-02-02T00:00:00Z",
 		"updated_after": "2026-03-03T00:00:00Z", "updated_before": "2026-04-04T00:00:00Z",

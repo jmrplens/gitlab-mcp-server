@@ -112,6 +112,10 @@ type Field struct {
 	// Many is true when the field is a list, which Grape spells with an
 	// empty subscript between the parent and the key of a nested struct.
 	Many bool
+	// Repeated is true when go-querystring writes the list as the bare key
+	// once per item, which GitLab reads the last of or refuses, so the option
+	// cannot carry the param on a request that sends its options as a query.
+	Repeated bool
 }
 
 // Tag returns how encoder writes the field, encoding/json's for any encoder
@@ -361,10 +365,29 @@ func structFields(structType *ast.StructType) Type {
 				Query:  query,
 				Nested: nested,
 				Many:   many,
+
+				Repeated: many && !query.Hidden && repeatsKey(field.Tag, query.Name),
 			})
 		}
 	}
 	return out
+}
+
+// repeatsKey reports whether go-querystring v1.2.0 writes a list under the
+// bare key once per item: no [] suffix on the name, no option that joins or
+// numbers the items and no del tag.
+func repeatsKey(tag *ast.BasicLit, name string) bool {
+	if strings.HasSuffix(name, "[]") {
+		return false
+	}
+	if tag == nil {
+		return true
+	}
+	value, _ := stringLiteral(tag)
+	options := strings.Split(reflect.StructTag(value).Get(EncoderQuery), ",")[1:]
+	return reflect.StructTag(value).Get("del") == "" && !slices.ContainsFunc(options, func(option string) bool {
+		return slices.Contains([]string{"comma", "space", "semicolon", "brackets", "numbered"}, option)
+	})
 }
 
 // tagFor reads the key one field is written under by encoder and whether it

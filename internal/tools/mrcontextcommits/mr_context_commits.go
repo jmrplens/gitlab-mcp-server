@@ -265,10 +265,12 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	if input.MergeRequest <= 0 {
 		return toolutil.ErrRequiredInt64("delete_mr_context_commits", "merge_request_iid")
 	}
-	opts := &gl.DeleteMergeRequestContextCommitsOptions{
-		Commits: &input.Commits,
-	}
-	_, err := client.GL().MergeRequestContextCommits.DeleteMergeRequestContextCommits(string(input.ProjectID), input.MergeRequest, opts, gl.WithContext(ctx))
+	// The client-go field writes the bare key once per commit in the query of a
+	// DELETE. GitLab reads that as the last commit alone, removes it and
+	// answers success, so the list is sent as commits[] instead.
+	_, err := client.GL().MergeRequestContextCommits.DeleteMergeRequestContextCommits(string(input.ProjectID), input.MergeRequest,
+		&gl.DeleteMergeRequestContextCommitsOptions{}, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"commits": input.Commits}))
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("delete_mr_context_commits", err, http.StatusNotFound, "verify commit SHAs are valid context commits for this MR")
 	}

@@ -7,8 +7,8 @@
 // weight events, listed and read one at a time, the iterations of a project
 // and of its group, and an issue's iteration events; the licensed writes
 // beside them, a work item update removing the iteration and the health
-// status; and the metric images of an incident, uploaded, listed, updated
-// and deleted.
+// status; the issue counts of two assignees; and the metric images of an
+// incident, uploaded, listed, updated and deleted.
 //
 // Every one of them stands on state GitLab records asynchronously, so the
 // first read of each waits; and the iteration reads stand on a fixture
@@ -27,6 +27,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupiterations"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issues"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issuestatistics"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/iterationdata"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/projectiterations"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/resourceevents"
@@ -109,6 +110,79 @@ func TestIssueWeightEvents_TwoChanges_ListTheFinalWeight(t *testing.T) {
 		})
 		if read.ID != final.ID || read.Weight == nil || *read.Weight != finalWeight || read.IssueID != f.issue.ID {
 			e.T.Errorf("weight event get answered %+v, want event %d setting weight %d on issue %d", read, final.ID, finalWeight, f.issue.ID)
+		}
+	})
+}
+
+// assigneeFixture is a group with one project that holds two issues: one
+// assigned to both users, one to the second user alone.
+type assigneeFixture struct {
+	group   fixture.Group
+	project fixture.Project
+	first   fixture.User
+	second  fixture.User
+}
+
+// buildAssigneeFixture creates the two users as members of the project and
+// the two issues, and checks that GitLab kept every assignee it was given.
+func buildAssigneeFixture(e *harness.Env) assigneeFixture {
+	group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("statassignee"))
+	f := assigneeFixture{
+		group:   group,
+		project: fixture.NewProject(e, fixture.WithNamePrefix("statassignee"), fixture.InGroup(group)),
+		first:   fixture.NewUser(e, "statfirst"),
+		second:  fixture.NewUser(e, "statsecond"),
+	}
+	fixture.AddProjectMember(e, f.project, f.first, gl.DeveloperPermissions)
+	fixture.AddProjectMember(e, f.project, f.second, gl.DeveloperPermissions)
+	for _, assignees := range [][]int64{{f.first.ID, f.second.ID}, {f.second.ID}} {
+		created, _, err := e.Client().GL().Issues.CreateIssue(f.project.ID, &gl.CreateIssueOptions{
+			Title: new(e.Name("statassignee")), AssigneeIDs: &assignees,
+		}, gl.WithContext(e.Ctx))
+		if err != nil {
+			e.T.Fatalf("creating an issue assigned to %v: %v", assignees, err)
+		}
+		if len(created.Assignees) != len(assignees) {
+			e.T.Fatalf("issue #%d kept %d assignees, want %d", created.IID, len(created.Assignees), len(assignees))
+		}
+	}
+	return f
+}
+
+// TestIssueStatistics_SeveralAssignees_CountTheIssuesOfAllOfThem counts, at
+// the three scopes on every surface, the issues of each user and the issues
+// of both. The second user is assigned two issues and the pair one, so a
+// request GitLab reads only the last name of counts two for the pair.
+func TestIssueStatistics_SeveralAssignees_CountTheIssuesOfAllOfThem(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	harness.SurfacesWith(e, buildAssigneeFixture, func(e *harness.Env, surface harness.Surface, f assigneeFixture) {
+		s := e.On(surface)
+		for _, read := range []struct {
+			action harness.ActionID
+			scope  map[string]any
+		}{
+			{action: actionIssueStatisticsGetProject, scope: map[string]any{"project_id": f.project.IDParam()}},
+			{action: actionIssueStatisticsGetGroup, scope: map[string]any{"group_id": f.group.IDParam()}},
+			{action: actionIssueStatisticsGet, scope: map[string]any{"scope": "created_by_me"}},
+		} {
+			for _, count := range []struct {
+				name      string
+				usernames []string
+				want      int64
+			}{
+				{name: "first user", usernames: []string{f.first.Username}, want: 1},
+				{name: "second user", usernames: []string{f.second.Username}, want: 2},
+				{name: "both users", usernames: []string{f.first.Username, f.second.Username}, want: 1},
+			} {
+				e.Run(string(read.action)+" "+count.name, func(e *harness.Env) {
+					got := harness.Do[issuestatistics.StatisticsOutput](s.In(e), read.action,
+						withParams(read.scope, map[string]any{"assignee_username": count.usernames}))
+					if got.Statistics.Counts.All != count.want {
+						e.T.Errorf("%s for %v counted %+v, want %d issues", read.action, count.usernames, got.Statistics.Counts, count.want)
+					}
+				})
+			}
 		}
 	})
 }

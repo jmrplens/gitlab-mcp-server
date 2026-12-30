@@ -247,6 +247,38 @@ func TestDelete_Success(t *testing.T) {
 	}
 }
 
+// TestDelete_Commits_AreAllNamedInTheQuery holds that every commit a call names
+// reaches GitLab as an entry of one list. The bare key once per commit is read
+// as the last commit alone, which GitLab then removes and reports as success.
+func TestDelete_Commits_AreAllNamedInTheQuery(t *testing.T) {
+	cases := []struct {
+		name    string
+		commits []string
+	}{
+		{"one commit", []string{testCommitSHA}},
+		{"two commits", []string{testCommitSHA, "def456"}},
+		{"no commit", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertRequestPath(t, r, pathMRContextCommits)
+				q := r.URL.Query()
+				if got := q["commits[]"]; !slices.Equal(got, tc.commits) {
+					t.Errorf("commits[] = %q, want %q", got, tc.commits)
+				}
+				if q.Has("commits") {
+					t.Errorf("query = %q, want no bare commits key", r.URL.RawQuery)
+				}
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			if err := Delete(t.Context(), client, DeleteInput{ProjectID: "1", MergeRequest: 10, Commits: tc.commits}); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+		})
+	}
+}
+
 // TestDelete_Error verifies Delete when error.
 func TestDelete_Error(t *testing.T) {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

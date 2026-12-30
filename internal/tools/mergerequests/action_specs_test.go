@@ -250,6 +250,72 @@ func TestActionSpecs_CancelAutoMerge_DescribesTheNoAutoMergeBehavior(t *testing.
 	}
 }
 
+// TestActionSpecs_NonArchived_FollowsWhatEachRouteDeclares holds the
+// non_archived of the three listings to their routes. GitLab defaults it to
+// false on the global list and to true on the group list, and the project list
+// does not declare it, so a value sent there is dropped without a word.
+func TestActionSpecs_NonArchived_FollowsWhatEachRouteDeclares(t *testing.T) {
+	byTool := mergeRequestSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	for tool, want := range map[string]string{
+		"gitlab_mr_list_global": "Default is false",
+		"gitlab_mr_list_group":  "Default is true",
+	} {
+		t.Run(tool, func(t *testing.T) {
+			if text, _ := servedProperty(t, byTool[tool], "non_archived")["description"].(string); !strings.Contains(text, want) {
+				t.Errorf("non_archived = %q, want it to say %q", text, want)
+			}
+		})
+	}
+	assertNotOffered(t, byTool["gitlab_mr_list"], "non_archived")
+}
+
+// TestActionSpecs_ReadOptions_AreOfferedByTheReadAlone holds the three options
+// of a merge request read to merge_request.get. The actions that take a merge
+// request and nothing else published them as well and sent none to the route
+// they are named for, so a caller asking for the rendered HTML got an answer
+// without it and no word of why.
+func TestActionSpecs_ReadOptions_AreOfferedByTheReadAlone(t *testing.T) {
+	options := []string{"include_diverged_commits_count", "include_rebase_in_progress", "render_html"}
+	byTool := mergeRequestSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	for _, tool := range []string{
+		"gitlab_mr_cancel_auto_merge", "gitlab_mr_subscribe", "gitlab_mr_unsubscribe",
+		"gitlab_mr_reset_time_estimate", "gitlab_mr_reset_spent_time", "gitlab_mr_time_stats",
+	} {
+		t.Run(tool, func(t *testing.T) {
+			assertNotOffered(t, byTool[tool], options...)
+			servedProperty(t, byTool[tool], "project_id")
+			servedProperty(t, byTool[tool], "merge_request_iid")
+		})
+	}
+	for _, option := range options {
+		t.Run("gitlab_mr_get "+option, func(t *testing.T) { servedProperty(t, byTool["gitlab_mr_get"], option) })
+	}
+}
+
+// TestActionSpecs_ApprovalSHA_IsOfferedByTheApproveAlone holds the head SHA
+// guard to merge_request.approve. POST .../unapprove declares no sha, so one
+// sent with a withdrawal looked like a check that nothing made.
+func TestActionSpecs_ApprovalSHA_IsOfferedByTheApproveAlone(t *testing.T) {
+	byTool := mergeRequestSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	assertNotOffered(t, byTool["gitlab_mr_unapprove"], "sha")
+	servedProperty(t, byTool["gitlab_mr_approve"], "sha")
+}
+
+// assertNotOffered holds the served input schema of spec to publishing none of
+// the parameters named, which is what makes a call that sends one be refused.
+func assertNotOffered(t *testing.T, spec toolutil.ActionSpec, names ...string) {
+	t.Helper()
+	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+	if len(properties) == 0 {
+		t.Fatalf("%s input schema carries no properties: %#v", spec.IndividualTool.Name, spec.Route.InputSchema)
+	}
+	for _, name := range names {
+		if _, offered := properties[name]; offered {
+			t.Errorf("%s offers %s, which it never sends or GitLab never reads", spec.IndividualTool.Name, name)
+		}
+	}
+}
+
 // servedProperty returns the schema the served input schema of spec carries
 // for the named parameter, with every override already applied.
 func servedProperty(t *testing.T, spec toolutil.ActionSpec, name string) map[string]any {

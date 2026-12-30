@@ -6,6 +6,7 @@ package issues
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -470,6 +471,49 @@ func TestActionSpecs_IssueLists_PublishDueDateAsTheKeywordsGitLabMatches(t *test
 			}
 			if !slices.Equal(got, dueDateFilterKeywords) {
 				t.Errorf("%s due_date enum = %v, want %v", name, got, dueDateFilterKeywords)
+			}
+		})
+	}
+}
+
+// TestActionSpecs_IssueLists_OfferOnlyTheNegatedFiltersGitLabReads holds the
+// not_ filters of every issue listing to the members GitLab declares in the
+// not[...] hash of its three issue list routes, the negatable_issue_filter_params
+// of lib/api/issues.rb: the finder is handed the declared params alone, so
+// not[search], not[in] and not[my_reaction_emoji] were dropped and the list
+// came back unfiltered. An author and an assignee are declared as one integer
+// each, so a list of them was read as its last ID.
+func TestActionSpecs_IssueLists_OfferOnlyTheNegatedFiltersGitLabReads(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	specs := map[string]toolutil.ActionSpec{}
+	for _, spec := range append(ActionSpecs(client), GroupActionSpecs(client)...) {
+		specs[spec.Name] = spec
+	}
+	want := []string{
+		"not_assignee_id", "not_assignee_username", "not_author_id",
+		"not_author_username", "not_labels", "not_milestone",
+	}
+	for _, name := range []string{specList, specListAll, specListGroup, specGroupIssues} {
+		t.Run(name, func(t *testing.T) {
+			spec, ok := specs[name]
+			if !ok {
+				t.Fatalf("no spec named %q", name)
+			}
+			properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+			var got []string
+			for property := range properties {
+				if strings.HasPrefix(property, "not_") {
+					got = append(got, property)
+				}
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, want) {
+				t.Errorf("%s offers %v, want %v", name, got, want)
+			}
+			for _, field := range []string{"not_assignee_id", "not_author_id"} {
+				if kind := fmt.Sprint(servedProperty(t, spec, field)["type"]); kind != "[null integer]" {
+					t.Errorf("%s %s type = %s, want one integer, the one ID GitLab takes", name, field, kind)
+				}
 			}
 		})
 	}

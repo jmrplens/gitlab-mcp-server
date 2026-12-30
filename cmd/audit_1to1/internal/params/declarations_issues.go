@@ -85,6 +85,12 @@ func issuesDeclarations() []paramDeclaration {
 	// options do not.
 	declared = append(declared, awaiting("GET /groups/:id/issues_statistics", reasonIssueStatistics, slices.Concat(statistics, []string{"in"})...)...)
 	declared = append(declared, awaiting("GET /projects/:id/issues_statistics", reasonIssueStatistics, slices.Concat(statistics, []string{"in"})...)...)
+	for _, route := range []string{"GET /issues_statistics", "GET /groups/:id/issues_statistics", "GET /projects/:id/issues_statistics"} {
+		declared = append(declared, awaiting(route,
+			"client-go's GetIssuesStatisticsOptions, GetGroupIssuesStatisticsOptions and GetProjectIssuesStatisticsOptions write "+
+				"assignee_username as the bare key once per username, of which lib/api/issues.rb reads the last, at v19.7.0-ee",
+			"assignee_username")...)
+	}
 	for _, noteable := range []string{"issues", "merge_requests", "snippets"} {
 		notes := "/projects/:id/" + noteable + "/:noteable_id/notes"
 		declared = append(declared, awaiting("GET "+notes, reasonNotesActivityFilter, "activity_filter")...)

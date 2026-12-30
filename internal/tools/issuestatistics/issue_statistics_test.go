@@ -1022,17 +1022,17 @@ const (
 // would carry one test's addition into the next.
 func extendedStatsQuery() url.Values {
 	return url.Values{
-		"assignee_id":       {"7"},
-		"assignee_username": {"alice"},
-		"author_id":         {"9"},
-		"author_username":   {"octocat"},
-		"confidential":      {"true"},
-		"created_after":     {createdAfterFilter},
-		"created_before":    {createdBeforeFilter},
-		"updated_after":     {updatedAfterFilter},
-		"updated_before":    {updatedBeforeFilter},
-		"iids[]":            {"1", "2"},
-		"my_reaction_emoji": {"thumbsup"},
+		"assignee_id":         {"7"},
+		"assignee_username[]": {"alice"},
+		"author_id":           {"9"},
+		"author_username":     {"octocat"},
+		"confidential":        {"true"},
+		"created_after":       {createdAfterFilter},
+		"created_before":      {createdBeforeFilter},
+		"updated_after":       {updatedAfterFilter},
+		"updated_before":      {updatedBeforeFilter},
+		"iids[]":              {"1", "2"},
+		"my_reaction_emoji":   {"thumbsup"},
 	}
 }
 

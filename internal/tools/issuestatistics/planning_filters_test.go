@@ -98,6 +98,33 @@ func TestStatistics_PlanningFilters_ReachTheQueryAsGitLabReadsThem(t *testing.T)
 	}
 }
 
+// TestStatistics_AssigneeUsername_ReachesTheQueryAsAList holds
+// assignee_username to the spelling Rack reads as a list. client-go writes the
+// bare key once per name and Rack keeps the last of a repeated bare key, so a
+// count for two assignees was the count of the second one alone.
+func TestStatistics_AssigneeUsername_ReachesTheQueryAsAList(t *testing.T) {
+	cases := []struct {
+		name    string
+		filters map[string]any
+		want    url.Values
+	}{
+		{name: "left out", filters: map[string]any{}, want: url.Values{}},
+		{name: "empty", filters: map[string]any{"assignee_username": []string{}}, want: url.Values{}},
+		{name: "one", filters: map[string]any{"assignee_username": []string{"alice"}}, want: url.Values{"assignee_username[]": {"alice"}}},
+		{name: "two", filters: map[string]any{"assignee_username": []string{"alice", "bob"}}, want: url.Values{"assignee_username[]": {"alice", "bob"}}},
+	}
+	for _, action := range statisticsActions() {
+		for _, c := range cases {
+			t.Run(action.name+"/"+c.name, func(t *testing.T) {
+				client := testutil.NewTestClient(t, statsRequest(t, action.path, c.want, commonStatsJSON))
+				if err := action.call(t.Context(), client, action.with(c.filters)); err != nil {
+					t.Fatalf(fmtUnexpErr, err)
+				}
+			})
+		}
+	}
+}
+
 // TestStatistics_CurrentIteration_NeedsAGroupOrAProject holds Current to the
 // two routes that have cadences to read it against: GitLab finds the current
 // iteration from the group or the project, and on the global route counts
