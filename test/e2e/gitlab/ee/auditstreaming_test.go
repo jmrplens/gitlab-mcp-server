@@ -225,7 +225,9 @@ func TestAuditStreaming_GroupDestination_CreateUpdateDelete(t *testing.T) {
 
 		redirect := withParams(target, map[string]any{"url": second})
 		unconfirmed := harness.ExpectToolError(s, actionAuditStreamUpdateGroup, redirect, "confirm=true")
-		assertMentions(e, "the unconfirmed move of the group's destination", unconfirmed, "https://other-siem.invalid", "instead of")
+		// The question breaks the scheme of the addresses it quotes, so that no
+		// client turns one into a link.
+		assertMentions(e, "the unconfirmed move of the group's destination", unconfirmed, "https[:]//other-siem.invalid", "instead of")
 		if kept := listedStream(e, s, actionAuditStreamListGroup, scope, id); kept == nil || kept.URL != first {
 			e.T.Errorf("after the unconfirmed update the destination is %+v, want it still on %s", kept, first)
 		}
