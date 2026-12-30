@@ -125,16 +125,45 @@ func TestListNotes_Errors(t *testing.T) {
 	}
 }
 
-// TestListNotes_UndecodableCapture_IsReported holds the list to reporting an
-// answer whose notes the captured body cannot hold, rather than publishing
-// notes without their author's extra fields.
-func TestListNotes_UndecodableCapture_IsReported(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, `[{"id":7,"author":{"username":["not","a","string"]}}]`)
-	}))
-	if _, err := ListNotes(t.Context(), client, validListNotes); err == nil {
-		t.Fatal("ListNotes() error = nil, want the answer the note type cannot hold reported")
-	}
+// TestNoteReads_UndecodableCapture_IsReported holds both reads to reporting a
+// note the captured body cannot hold, rather than publishing it without what
+// client-go does not model. A string where `imported` is a bool is the shape:
+// client-go's Note has no such field, so its own decode passes.
+func TestNoteReads_UndecodableCapture_IsReported(t *testing.T) {
+	const note = `{"id":300,"body":"first","imported":"yes"}`
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+pathMR1Discussion1Notes, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, "["+note+"]")
+	})
+	mux.HandleFunc("GET "+pathMR1Discussion1Note, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, note)
+	})
+	client := testutil.NewTestClient(t, mux)
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "list", Call: func() error {
+			_, err := ListNotes(t.Context(), client, validListNotes)
+			return err
+		}},
+		{Name: "get", Call: func() error {
+			_, err := GetNote(t.Context(), client, validGetNote)
+			return err
+		}},
+	})
+}
+
+// TestNoteReads_RequestThatCannotBeBuilt_ReturnsTheError holds both reads to
+// the failure that refuses their request before it is sent.
+func TestNoteReads_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	t.Run("list", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := ListNotes(t.Context(), client, validListNotes)
+		refused.AssertOnly(t, err, http.MethodGet, pathMR1Discussion1Notes)
+	})
+	t.Run("get", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := GetNote(t.Context(), client, validGetNote)
+		refused.AssertOnly(t, err, http.MethodGet, pathMR1Discussion1Note)
+	})
 }
 
 // TestListNotes_CancelledContext_SendsNothing holds a call whose context has
@@ -182,8 +211,8 @@ func TestGetNote_Success_ReadsTheNote(t *testing.T) {
 }
 
 // TestGetNote_Errors covers the refusals of the single read: each missing
-// identifier before any request, an answer the captured body cannot hold,
-// and GitLab's refusals with the hint the 404 carries.
+// identifier before any request, an answer client-go cannot decode, and
+// GitLab's refusals with the hint the 404 carries.
 func TestGetNote_Errors(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -198,7 +227,7 @@ func TestGetNote_Errors(t *testing.T) {
 		{name: "missing note_id", input: GetNoteInput{ProjectID: testProjectID, MRIID: 1, DiscussionID: testDiscussionID}, wantText: "note_id"},
 		{name: "not found", input: validGetNote, status: http.StatusNotFound, body: `{"message":"refused"}`, wantText: "mr_review.discussion_note_list"},
 		{name: "bad request", input: validGetNote, status: http.StatusBadRequest, body: `{"message":"refused"}`, wantText: "mrDiscussionNoteGet"},
-		{name: "undecodable capture", input: validGetNote, status: http.StatusOK, body: `{"id":7,"author":{"username":["x"]}}`, wantText: "mrDiscussionNoteGet"},
+		{name: "a body client-go cannot decode", input: validGetNote, status: http.StatusOK, body: `{"id":7,"author":{"username":["x"]}}`, wantText: "mrDiscussionNoteGet"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
