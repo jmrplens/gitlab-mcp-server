@@ -16,16 +16,19 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-const searchTypeSchemaDescription = "Search backend to request: 'basic' is GitLab's default search. With Premium or Ultimate, 'advanced' is the Elasticsearch or OpenSearch one and 'zoekt' exact code search, each of which the instance must have enabled."
+const searchTypeSchemaDescription = "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for."
 
-// searchTypeNeeds says which backends a license pays for: GitLab keeps both
-// advanced search and exact code search to the features of a Premium license
-// (elastic_search and zoekt_code_search in
-// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee), and Community
-// Edition's supported_search_types holds basic alone.
+// searchTypeNeeds says what the backends other than basic need, which is the
+// only one Community Edition's supported_search_types holds. Exact code search
+// is a feature of a Premium license. Advanced search is one too, and an
+// administrator also gets it without a license by turning on GitLab's
+// registration features, which nothing the server reads tells apart, so it is
+// offered to every Enterprise Edition build (zoekt_code_search in
+// STARTER_FEATURES and elastic_search in STARTER_FEATURES_WITH_USAGE_PING, both
+// in ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
 func searchTypeNeeds() map[string]string {
 	return toolutil.ValueNeeds("search_type", map[string]string{
-		string(gl.AdvancedSearch): "premium", string(gl.ZoektSearch): "premium",
+		string(gl.AdvancedSearch): toolutil.NeedsEnterpriseBuild, string(gl.ZoektSearch): "premium",
 	})
 }
 

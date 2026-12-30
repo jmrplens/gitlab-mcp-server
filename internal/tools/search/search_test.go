@@ -2378,7 +2378,7 @@ func requireSearchTypeEnum(t *testing.T, schema map[string]any) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("search_type enum = %#v, want %#v", got, want)
 	}
-	if description := fmt.Sprint(searchType["description"]); !strings.Contains(description, "the instance must have enabled") || !strings.Contains(description, "With Premium or Ultimate, 'advanced'") {
+	if description := fmt.Sprint(searchType["description"]); !strings.Contains(description, "The instance must have enabled") || !strings.Contains(description, "the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate") {
 		t.Fatalf("search_type description lacks what the paid backends need: %q", description)
 	}
 }

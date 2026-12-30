@@ -970,7 +970,7 @@ var projectHookTestEventOverride = toolutil.SchemaEnumOverride("event",
 // projectHookTestNeeds says which of those events a license pays for:
 // vulnerability_events tests a hook with a vulnerability, which only a project
 // with GitLab Ultimate has (vulnerabilities in EE_AVAILABLE_HOOKS and
-// ee/app/services/ee/test_hooks/project_service.rb at v19.7.0-ee).
+// app/services/test_hooks/project_service.rb at v19.7.0-ee).
 var projectHookTestNeeds = toolutil.ValueNeeds("event", map[string]string{"vulnerability_events": "ultimate"})
 
 // projectApprovalRuleTypeOverride pins rule_type to the values the approval

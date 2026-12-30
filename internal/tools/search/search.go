@@ -44,7 +44,7 @@ func validateSearchType(searchType string) error {
 	if slices.Contains(allowedSearchTypes, searchType) {
 		return nil
 	}
-	return fmt.Errorf("invalid search_type %q: use basic or, with GitLab Premium or Ultimate, advanced or zoekt", searchType)
+	return fmt.Errorf("invalid search_type %q: use basic, advanced (GitLab Enterprise Edition) or zoekt (GitLab Premium or Ultimate)", searchType)
 }
 
 // searchOpts builds a [gl.SearchOptions] from pagination, ref, and search type.
@@ -201,7 +201,7 @@ type CodeInput struct {
 	GroupID         toolutil.StringOrInt `json:"group_id,omitempty"   jsonschema:"Group ID or URL-encoded path (optional)"`
 	Query           string               `json:"query"                jsonschema:"Search query text (param 'query' not 'search'),required"`
 	Ref             string               `json:"ref,omitempty"        jsonschema:"Branch or tag name to search in (default: default branch)"`
-	NumContextLines *int64               `json:"num_context_lines,omitempty" tier:"premium" jsonschema:"Lines of context GitLab sends around a code match, up to this many on each side, 0 to 20. Honored by advanced and exact code search (search_type advanced or zoekt), which send 2 and 1 by default, though exact search only from GitLab 19.5. GitLab Enterprise 18.11 and later refuses it on basic search, which a project search of a ref other than the default branch always runs, unless the token carries the mcp scope. Earlier releases and Community Edition ignore it"`
+	NumContextLines *int64               `json:"num_context_lines,omitempty" build:"ee"     jsonschema:"Lines of context GitLab sends around a code match, up to this many on each side, 0 to 20. Honored by advanced and exact code search (search_type advanced or zoekt), which send 2 and 1 by default, though exact search only from GitLab 19.5. GitLab Enterprise 18.11 and later refuses it on basic search, which a project search of a ref other than the default branch always runs, unless the token carries the mcp scope. Earlier releases and Community Edition ignore it"`
 	Regex           *bool                `json:"regex,omitempty"             tier:"premium" jsonschema:"Search the query as a regular expression (true) or as literal text (false). Honored by exact code search alone (search_type zoekt), which reads the query as a regular expression when this is left out. GitLab Enterprise 18.9 and later refuses it on any other backend, false included, and so on a project search of a ref other than the default branch, which always runs basic search, unless the token carries the mcp scope. Earlier releases and Community Edition ignore it"`
 	TypeInput
 	toolutil.PaginationInput

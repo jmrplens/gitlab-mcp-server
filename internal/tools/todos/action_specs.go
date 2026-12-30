@@ -33,26 +33,29 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	}
 }
 
-// paidActions says which reasons for a to-do item only a licensed feature
-// gives: merge trains, approvers, GitLab Duo and Orbit are Premium, and the
-// check-ins of objectives and key results Ultimate. Community Edition's
-// Todo.action_names has none of them (ee/app/models/ee/todo.rb at
-// v19.7.0-ee). approval_required stays, since app/models/todo.rb names it.
+// paidActions says which reasons for a to-do item Community Edition's
+// Todo.action_names does not have (ee/app/models/ee/todo.rb at v19.7.0-ee), and
+// what each needs: merge trains, approvers, the GitLab Duo seats and Orbit are
+// Premium, and the check-ins of objectives and key results Ultimate. A flow of
+// the Duo Agent Platform that waits for an answer needs the build alone, since
+// the platform runs on Free with GitLab Credits. approval_required is not here,
+// since app/models/todo.rb names it.
 func paidActions() map[string]string {
 	return toolutil.ValueNeeds("action", map[string]string{
 		"merge_train_removed": "premium", "added_approver": "premium",
 		"duo_pro_access_granted": "premium", "duo_enterprise_access_granted": "premium",
-		"duo_core_access_granted": "premium", "duo_workflow_input_required": "premium",
+		"duo_core_access_granted": "premium", "duo_workflow_input_required": toolutil.NeedsEnterpriseBuild,
 		"orbit_access_granted": "premium", "okr_checkin_requested": "ultimate",
 	})
 }
 
-// paidTypes says which targets of a to-do item only a licensed feature has.
-// Community Edition's TodosFinder.todo_types refuses each of them
-// (ee/app/finders/ee/todos_finder.rb at v19.7.0-ee).
+// paidTypes says what each target of a to-do item needs that Community
+// Edition's TodosFinder.todo_types refuses (ee/app/finders/ee/todos_finder.rb
+// at v19.7.0-ee): a license, or for a flow of the Duo Agent Platform the build
+// alone, as in [paidActions].
 func paidTypes() map[string]string {
 	return toolutil.ValueNeeds("type", map[string]string{
-		"Epic": "premium", "User": "premium", "Ai::DuoWorkflows::Workflow": "premium",
+		"Epic": "premium", "User": "premium", "Ai::DuoWorkflows::Workflow": toolutil.NeedsEnterpriseBuild,
 		"Vulnerability": "ultimate", "ComplianceManagement::Projects::ComplianceViolation": "ultimate",
 	})
 }

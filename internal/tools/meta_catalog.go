@@ -131,8 +131,10 @@ func (d describedActions) lacksAny() bool {
 
 // matches returns the actions of the group a name stands for, itself or the
 // ones its pattern takes, and how many of them the session holds. A star that
-// marks a required param, "project_id*", is no pattern.
+// marks a required param, "project_id*", is no pattern. A param written with its
+// action, "hook_add.url", stands for the action.
 func (d describedActions) matches(name string) (actions, held int) {
+	name, _, _ = strings.Cut(name, ".")
 	if strings.HasSuffix(name, "*") && !strings.HasSuffix(name, "_*") {
 		return 0, 0
 	}
@@ -258,8 +260,8 @@ func (d describedActions) sentence(sentence string) string {
 
 // listed takes the names the session lacks out of the lists text holds, and
 // reports false when a whole list or an action named alone is one of them. A
-// word such as "delete" names an action in a list of names only: alone it is
-// the verb.
+// word such as "delete" names an action in a list of names, or with a param of
+// it, "delete.force": alone it is the verb.
 func (d describedActions) listed(text string) (kept string, stands bool) {
 	var out strings.Builder
 	written := 0
@@ -270,7 +272,7 @@ func (d describedActions) listed(text string) (kept string, stands bool) {
 			actionListSep.MatchString(text[words[last][1]:words[last+1][0]]) {
 			last++
 		}
-		if last == first && !strings.Contains(wordAt(text, words[first]), "_") {
+		if last == first && !strings.ContainsAny(wordAt(text, words[first]), "_.") {
 			first++
 			continue
 		}

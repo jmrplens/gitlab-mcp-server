@@ -1751,6 +1751,7 @@ var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
 		"model_prompt_cache_enabled", "duo_template_project_id", "enabled_foundational_flows",
 		"create_code_review_flow_consent", "foundational_agents_statuses", "duo_namespace_access_rules",
 	}, groupDuoInputs...),
+	"search.code":                {"num_context_lines"},
 	"group.group_member_edit":    {"member_role_id"},
 	"group.member_direct_list":   {"skip_users", "show_seat_info"},
 	"group.members":              {"show_seat_info"},
@@ -1872,6 +1873,41 @@ func TestActionCatalog_ValuesOfAClosedList_AreOfferedWhereTheInstanceHasThem(t *
 			}
 			if judged == 0 {
 				t.Error("no route says a value needs anything")
+			}
+		})
+	}
+}
+
+// TestActionCatalog_ValuesNoLicenseGates_NeedTheBuildAlone pins the values an
+// Enterprise Edition can have without a license, which a page of GitLab, or the
+// name of the feature, would put at Premium: GitGuardian asks for no license,
+// the GitHub integration and advanced search come with registration features
+// (FEATURES_WITH_USAGE_PING in ee/app/models/gitlab_subscriptions/features.rb),
+// and a flow of the Duo Agent Platform runs on Free with GitLab Credits. Exact
+// code search and workday beside them do need a license.
+func TestActionCatalog_ValuesNoLicenseGates_NeedTheBuildAlone(t *testing.T) {
+	catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate})
+	for _, tc := range []struct {
+		id    actioncatalog.ActionID
+		value string
+		need  string
+	}{
+		{"project.integration_get", "slug=git-guardian", toolutil.NeedsEnterpriseBuild},
+		{"project.integration_get", "slug=github", toolutil.NeedsEnterpriseBuild},
+		{"project.integration_get_group", "slug=workday", "ultimate"},
+		{"search.code", "search_type=advanced", toolutil.NeedsEnterpriseBuild},
+		{"search.code", "search_type=zoekt", "premium"},
+		{"user.todo_list", "action=duo_workflow_input_required", toolutil.NeedsEnterpriseBuild},
+		{"user.todo_list", "type=Ai::DuoWorkflows::Workflow", toolutil.NeedsEnterpriseBuild},
+		{"user.todo_list", "action=duo_pro_access_granted", "premium"},
+	} {
+		t.Run(string(tc.id)+" "+tc.value, func(t *testing.T) {
+			action, ok := catalog.Action(tc.id)
+			if !ok {
+				t.Fatalf("%s is not in the catalog", tc.id)
+			}
+			if got := action.Route.MemberNeeds[tc.value]; got != tc.need {
+				t.Errorf("%s needs %q for %s, want %q", tc.id, got, tc.value, tc.need)
 			}
 		})
 	}
@@ -2493,19 +2529,19 @@ func TestCentralTierFilter_OutputSchemasArePrunedLenientlyPerTier(t *testing.T) 
 // TestCentralTierFilter_SearchCodeContextBound_SurvivesEveryTier verifies that
 // the bound the code search input publishes for num_context_lines, the 0 to 20
 // GitLab Enterprise accepts, reaches the catalog every surface projects from,
-// at each tier that offers it: the advanced and exact code search that honor
-// it are Premium. The input schema is pruned per tier, and a pruning that
+// at each tier: an Enterprise Edition without a license may have the advanced
+// search that honors it. The input schema is pruned per tier, and a pruning that
 // rebuilt the property would lose the bound: a client would then send 21,
 // which the handler refuses only once it is called and the individual tool's
 // schema no longer refuses at all.
 func TestCentralTierFilter_SearchCodeContextBound_SurvivesEveryTier(t *testing.T) {
 	const id = actioncatalog.ActionID("search.code")
 	assertInputsOfferedFrom(t, []tieredInput{
-		{name: "num_context_lines", id: id, field: "num_context_lines", from: edition.Premium},
+		{name: "num_context_lines", id: id, field: "num_context_lines", from: edition.Free},
 		{name: "regex", id: id, field: "regex", from: edition.Premium},
 		{name: "search_type", id: id, field: "search_type", from: edition.Free},
 	})
-	for _, tier := range []edition.Tier{edition.Premium, edition.Ultimate} {
+	for _, tier := range []edition.Tier{edition.Free, edition.Premium, edition.Ultimate} {
 		t.Run(tier.String(), func(t *testing.T) {
 			catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 			properties, _ := actionInputSchema(t, catalog, id)["properties"].(map[string]any)

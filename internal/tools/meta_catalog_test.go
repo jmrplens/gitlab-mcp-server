@@ -296,15 +296,11 @@ func TestMetaDescriptions_EachInstance_NameNoActionItLacks(t *testing.T) {
 func checkNarrowedDescription(t *testing.T, widest, group actioncatalog.Group) int {
 	t.Helper()
 	lacking := 0
-	words := map[string]bool{}
-	for _, word := range actionToken.FindAllString(group.Description, -1) {
-		words[strings.TrimRight(word, ".")] = true
-	}
 	held := group.ActionMap()
 	for _, action := range widest.Actions {
 		if _, routes := held[action.Name]; !routes {
 			lacking++
-			if words[action.Name] {
+			if standsIn(group.Description, action.Name) {
 				t.Errorf("%s describes %s, which this instance does not have", group.ToolName, action.Name)
 			}
 			continue
@@ -315,6 +311,27 @@ func checkNarrowedDescription(t *testing.T, widest, group actioncatalog.Group) i
 		}
 	}
 	return lacking
+}
+
+// standsIn reports whether text writes name with nothing a name can hold on
+// either side of it. It reads the text on its own terms and not with the
+// patterns that cut it, which would pass over the same names twice.
+func standsIn(text, name string) bool {
+	partOfName := func(char byte) bool {
+		return char == '_' || '0' <= char && char <= '9' || 'a' <= char && char <= 'z' || 'A' <= char && char <= 'Z'
+	}
+	for start := 0; ; {
+		at := strings.Index(text[start:], name)
+		if at < 0 {
+			return false
+		}
+		at += start
+		end := at + len(name)
+		if (at == 0 || !partOfName(text[at-1])) && (end == len(text) || !partOfName(text[end])) {
+			return true
+		}
+		start = at + 1
+	}
 }
 
 // TestDescribedActions_Narrow_CutsWhatIsAboutTheActionsLacking verifies each
@@ -345,6 +362,8 @@ func TestDescribedActions_Narrow_CutsWhatIsAboutTheActionsLacking(t *testing.T) 
 		{"a sentence in a parenthesis", "Errors: 400 (hint: send an id. Prefer epic_get), 404.", "Errors: 400 (hint: send an id), 404."},
 		{"a parenthesis that never closes", "Hooks run. Reads get (or epic_get", "Hooks run. "},
 		{"a parenthesis with nothing about them", "Send it (as is (whole)) to hook_add.", "Send it (as is (whole)) to hook_add."},
+		{"a param of one", "- hook_add.url is https.\n- epic_get.iid is the number in the address.\n- Send delete.force to skip it.", "- hook_add.url is https."},
+		{"a dotted word that names no action", "Reads GitLab.com and v1.2, e.g. get.", "Reads GitLab.com and v1.2, e.g. get."},
 		{"a verb is not the action", "Hooks go first, delete them. hook_delete removes one.", "Hooks go first, delete them. "},
 		{"a label with nothing left", "One.\nSide effects: epic_delete closes it.\nTwo.", "One.\nTwo."},
 		{"a section", "Hooks:\n- hook_add: url*\n\nEpics (see epic_get):\n- epic_get: iid*\n- epic_list\n\nErrors: 404.", "Hooks:\n- hook_add: url*\n\nErrors: 404."},
