@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.10.1 | up to 1708 tools | 34 base meta-tools; 55 self-managed enterprise meta-tools; 55 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.10.1 | up to 1701 tools | 34 base meta-tools; 55 self-managed enterprise meta-tools; 55 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -63,7 +63,9 @@ Actions (12): award, create, delete, list, recipients, revoke, unique_users, upd
 
 GitLab self-managed instance administration: settings, license, broadcast messages, system hooks, Sidekiq monitoring, plan limits, OAuth applications, secure files, Terraform states, cluster agents, dependency proxy cache, plus bulk imports (GitLab-to-GitLab migrations) and external imports (GitHub/Bitbucket).
 
-Actions (186): active_context_collection_update, active_context_connection_activate, active_context_connection_deactivate, active_context_connection_list, active_context_dead_queue_clear, active_context_dead_queue_replay, active_context_namespace_update, ai_catalog_seed_external_agents, alert_metric_image_delete, alert_metric_image_list, alert_metric_image_update, alert_metric_image_upload, app_statistics_get, appearance_get, appearance_update, application_create, application_delete, application_list, application_renew_secret, batched_background_migration_get, batched_background_migration_list, batched_background_migration_pause, batched_background_migration_resume, batched_background_operation_get, batched_background_operation_list, batched_background_operation_restart, batched_background_operation_stop, broadcast_message_create, broadcast_message_delete, broadcast_message_get, broadcast_message_list, broadcast_message_update, bulk_import_cancel, bulk_import_entity_failures, bulk_import_entity_get, bulk_import_entity_list, bulk_import_get, bulk_import_list, bulk_import_start, cluster_agent_delete, cluster_agent_get, cluster_agent_list, cluster_agent_register, cluster_agent_token_create, cluster_agent_token_get, cluster_agent_token_list, cluster_agent_token_revoke, cluster_agent_url_config_create, cluster_agent_url_config_delete, cluster_agent_url_config_get, cluster_agent_url_config_list, credit_card_validation_update, custom_attr_delete, custom_attr_get, custom_attr_list, custom_attr_set, data_management_checksum, data_management_checksum_all, data_management_get, data_management_list, db_dictionary_table_get, db_dictionary_table_list, db_migration_mark, db_migration_pending_list, dependency_proxy_delete, elasticsearch_namespace_rollback, elasticsearch_namespace_rollout, error_tracking_create, error_tracking_create_settings, error_tracking_delete, error_tracking_get_settings, error_tracking_list, error_tracking_update_settings, experiment_assignment_create, experiment_assignment_delete, experiment_assignment_get, experiment_cache_delete, experiment_list, feature_delete, feature_list, feature_list_definitions, feature_set, import_bitbucket, import_bitbucket_server, import_cancel_github, import_gists, import_github, import_restore_github_updates, knowledge_graph_namespace_disable, knowledge_graph_namespace_enable, knowledge_graph_namespace_list, license_add, license_delete, license_get, license_get_by_id, license_list, license_refresh_billable_users, license_usage_export, metadata_get, namespace_add_on_purchase_create, namespace_add_on_purchase_get, namespace_add_on_purchase_update, namespace_compute_minutes_create, namespace_compute_minutes_move, namespace_subscription_create, namespace_subscription_get, namespace_subscription_update, namespace_update, offline_export_cancel, offline_export_create, offline_export_get, offline_export_list, offline_import_create, offline_import_list, organization_restore, organization_transfer_users, plan_limits_change, plan_limits_get, search_migration_get, search_migration_list, secure_file_create, secure_file_delete, secure_file_download, secure_file_get, secure_file_list, settings_get, settings_update, sidekiq_compound_metrics, sidekiq_concurrency_limit_delete, sidekiq_concurrency_limit_get, sidekiq_concurrency_limit_set, sidekiq_job_stats, sidekiq_process_metrics, sidekiq_queue_delete, sidekiq_queue_metrics, ssh_cert_create, ssh_cert_delete, ssh_cert_list, storage_limit_exclusion_create, storage_limit_exclusion_delete, storage_limit_exclusion_list, system_hook_add, system_hook_delete, system_hook_delete_custom_header, system_hook_delete_url_variable, system_hook_edit, system_hook_get, system_hook_list, system_hook_set_custom_header, system_hook_set_url_variable, system_hook_test, terraform_state_delete, terraform_state_download, terraform_state_get, terraform_state_list, terraform_state_lock, terraform_state_protection_rule_create, terraform_state_protection_rule_delete, terraform_state_protection_rule_list, terraform_state_protection_rule_update, terraform_state_unlock, terraform_state_version_download, terraform_state_write, terraform_version_delete, token_identify, token_revoke, topic_create, topic_delete, topic_get, topic_list, topic_merge, topic_update, usage_data_increment_counter, usage_data_increment_unique_users, usage_data_metric_definitions, usage_data_non_sql_metrics, usage_data_queries, usage_data_service_ping, usage_data_track_event, usage_data_track_events, zoekt_namespace_update, zoekt_node_list, zoekt_node_namespace_assign, zoekt_node_namespace_list, zoekt_node_namespace_remove, zoekt_project_index
+Actions (179): active_context_collection_update, active_context_connection_activate, active_context_connection_deactivate, active_context_connection_list, active_context_dead_queue_clear, active_context_dead_queue_replay, active_context_namespace_update, ai_catalog_seed_external_agents, alert_metric_image_delete, alert_metric_image_list, alert_metric_image_update, alert_metric_image_upload, app_statistics_get, appearance_get, appearance_update, application_create, application_delete, application_list, application_renew_secret, batched_background_migration_get, batched_background_migration_list, batched_background_migration_pause, batched_background_migration_resume, batched_background_operation_get, batched_background_operation_list, batched_background_operation_restart, batched_background_operation_stop, broadcast_message_create, broadcast_message_delete, broadcast_message_get, broadcast_message_list, broadcast_message_update, bulk_import_cancel, bulk_import_entity_failures, bulk_import_entity_get, bulk_import_entity_list, bulk_import_get, bulk_import_list, bulk_import_start, cluster_agent_delete, cluster_agent_get, cluster_agent_list, cluster_agent_register, cluster_agent_token_create, cluster_agent_token_get, cluster_agent_token_list, cluster_agent_token_revoke, cluster_agent_url_config_create, cluster_agent_url_config_delete, cluster_agent_url_config_get, cluster_agent_url_config_list, credit_card_validation_update, custom_attr_delete, custom_attr_get, custom_attr_list, custom_attr_set, data_management_checksum, data_management_checksum_all, data_management_get, data_management_list, db_dictionary_table_get, db_dictionary_table_list, db_migration_mark, db_migration_pending_list, dependency_proxy_delete, elasticsearch_namespace_rollback, elasticsearch_namespace_rollout, error_tracking_create, error_tracking_create_settings, error_tracking_delete, error_tracking_get_settings, error_tracking_list, error_tracking_update_settings, experiment_assignment_create, experiment_assignment_delete, experiment_assignment_get, experiment_cache_delete, experiment_list, feature_delete, feature_list, feature_list_definitions, feature_set, import_bitbucket, import_bitbucket_server, import_cancel_github, import_gists, import_github, import_restore_github_updates, knowledge_graph_namespace_disable, knowledge_graph_namespace_enable, knowledge_graph_namespace_list, metadata_get, namespace_add_on_purchase_create, namespace_add_on_purchase_get, namespace_add_on_purchase_update, namespace_compute_minutes_create, namespace_compute_minutes_move, namespace_subscription_create, namespace_subscription_get, namespace_subscription_update, namespace_update, offline_export_cancel, offline_export_create, offline_export_get, offline_export_list, offline_import_create, offline_import_list, organization_restore, organization_transfer_users, plan_limits_change, plan_limits_get, search_migration_get, search_migration_list, secure_file_create, secure_file_delete, secure_file_download, secure_file_get, secure_file_list, settings_get, settings_update, sidekiq_compound_metrics, sidekiq_concurrency_limit_delete, sidekiq_concurrency_limit_get, sidekiq_concurrency_limit_set, sidekiq_job_stats, sidekiq_process_metrics, sidekiq_queue_delete, sidekiq_queue_metrics, ssh_cert_create, ssh_cert_delete, ssh_cert_list, storage_limit_exclusion_create, storage_limit_exclusion_delete, storage_limit_exclusion_list, system_hook_add, system_hook_delete, system_hook_delete_custom_header, system_hook_delete_url_variable, system_hook_edit, system_hook_get, system_hook_list, system_hook_set_custom_header, system_hook_set_url_variable, system_hook_test, terraform_state_delete, terraform_state_download, terraform_state_get, terraform_state_list, terraform_state_lock, terraform_state_protection_rule_create, terraform_state_protection_rule_delete, terraform_state_protection_rule_list, terraform_state_protection_rule_update, terraform_state_unlock, terraform_state_version_download, terraform_state_write, terraform_version_delete, token_identify, token_revoke, topic_create, topic_delete, topic_get, topic_list, topic_merge, topic_update, usage_data_increment_counter, usage_data_increment_unique_users, usage_data_metric_definitions, usage_data_non_sql_metrics, usage_data_queries, usage_data_service_ping, usage_data_track_event, usage_data_track_events, zoekt_namespace_update, zoekt_node_list, zoekt_node_namespace_assign, zoekt_node_namespace_list, zoekt_node_namespace_remove, zoekt_project_index
+
+On a self-managed or Dedicated instance instead (7): license_add, license_delete, license_get, license_get_by_id, license_list, license_refresh_billable_users, license_usage_export
 
 ### gitlab_branch
 
@@ -473,7 +475,7 @@ Actions (32): ai_detection_update, archive_export_create, archive_export_downloa
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1701 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -505,7 +507,6 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_add_group_badge: Add a badge to a group.
 - gitlab_add_group_job_token_allowlist: Add a group to a project's CI/CD job token allowlist.
 - gitlab_add_issue_discussion_note: Add a reply note to an existing issue discussion thread.
-- gitlab_add_license: Add a GitLab Enterprise license.
 - gitlab_add_merge_request_to_merge_train: Add a merge request to a merge train.
 - gitlab_add_project_badge: Add a badge to a project.
 - gitlab_add_project_job_token_allowlist: Add a project to a project's CI/CD job token inbound allowlist.
@@ -554,10 +555,6 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_admin_knowledge_graph_namespace_disable: Disable the Knowledge Graph for a namespace.
 - gitlab_admin_knowledge_graph_namespace_enable: Enable the Knowledge Graph for a namespace.
 - gitlab_admin_knowledge_graph_namespace_list: List Knowledge Graph namespaces.
-- gitlab_admin_license_get_by_id: Get a license by id.
-- gitlab_admin_license_list: List all licenses.
-- gitlab_admin_license_refresh_billable_users: Recalculate a license's billable users.
-- gitlab_admin_license_usage_export: Download the license usage export, its license key redacted.
 - gitlab_admin_namespace_add_on_purchase_create: Record a namespace's add-on purchase, through a route GitLab deprecated in 17.7.
 - gitlab_admin_namespace_add_on_purchase_get: Get a namespace's add-on purchase, through a route GitLab deprecated in 17.7.
 - gitlab_admin_namespace_add_on_purchase_update: Update a namespace's add-on purchase, through a route GitLab deprecated in 17.7.
@@ -652,7 +649,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_branch_legacy_protect: Protect an existing branch through the branches API, letting Developers push or merge with developers_can_push and developers_can_merge (Maintainers only otherw...
 - gitlab_branch_legacy_unprotect: Remove the protection rule named exactly as an existing branch through the branches API (idempotent).
 - gitlab_branch_list: List repository branches in one project with optional search/regex filtering, ordering, and offset or keyset pagination.
-- gitlab_branch_protect: Protect a branch or wildcard with push/merge/unprotect access levels and optional fine-grained allowed_to_push/merge/unprotect entries.
+- gitlab_branch_protect: Protect a branch or wildcard with push and merge access levels and the access entries the instance takes.
 - gitlab_branch_unprotect: Remove protection from a branch (idempotent).
 - gitlab_bulk_update_security_attributes: Add, remove, or replace GitLab security attributes on multiple groups and projects via GraphQL.
 - gitlab_cancel_bulk_import: Cancel a bulk import.
@@ -787,7 +784,6 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_delete_instance_member_role: Delete an instance-level custom member role.
 - gitlab_delete_integration: Delete (disable) a project integration by slug.
 - gitlab_delete_issue_discussion_note: Delete a note from an issue discussion thread (destructive).
-- gitlab_delete_license: Delete an instance license.
 - gitlab_delete_mr_context_commits: Remove context commits from a merge request by SHA, detaching them from the review.
 - gitlab_delete_package_protection_rule: Delete a package protection rule from a project by its id (cannot be undone).
 - gitlab_delete_project_alias: Delete a project alias by its exact name (admin-only).
@@ -975,7 +971,6 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_get_job_token_access_settings: Get a project's CI/CD job token access settings.
 - gitlab_get_key_by_fingerprint: Look up an SSH key or deploy key by fingerprint and return the owning user.
 - gitlab_get_key_with_user: Look up an SSH key by its global ID and return the owning user.
-- gitlab_get_license: Get the active instance license.
 - gitlab_get_license_template: Get a single license template by key, optionally substituting project and fullname placeholders.
 - gitlab_get_merge_request_on_merge_train: Get the merge train status of a single merge request. Returns: the merge train entry with the merge request, user, pipeline, target branch, status, and duration...
 - gitlab_get_metadata: Get GitLab instance metadata such as version, revision, KAS endpoints, enterprise edition flag, and the plan the instance is licensed for (GitLab 19.6 and later...
@@ -1041,7 +1036,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_group_approval_rule_update: Update a GitLab group's merge request approval rule (Premium/Ultimate).
 - gitlab_group_archive: Archive a GitLab group, making it and its projects read-only in GitLab.
 - gitlab_group_avatar_download: Download the avatar of a GitLab group.
-- gitlab_group_billable_member_indirect_list: List the indirect memberships of a billable group member, those held through an invited group (Premium/Ultimate).
+- gitlab_group_billable_member_indirect_list: List the indirect memberships of a billable group member, those held through an invited group (GitLab Enterprise Edition).
 - gitlab_group_board_create: Create a new group issue board (Premium/Ultimate).
 - gitlab_group_board_delete: Delete a group issue board permanently (Premium/Ultimate).
 - gitlab_group_board_get: Get a single group issue board by ID.
@@ -1107,8 +1102,8 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_group_markdown_upload_download_by_id: Download a group Markdown upload by its numeric upload ID.
 - gitlab_group_markdown_upload_download_by_secret: Download a group Markdown upload by its 32-character secret and file name.
 - gitlab_group_member_add: Add a user as a direct member of a group.
-- gitlab_group_member_approve: Approve a group membership awaiting approval (Premium/Ultimate).
-- gitlab_group_member_approve_all: Approve every pending membership of a top-level group (Premium/Ultimate).
+- gitlab_group_member_approve: Approve a group membership awaiting approval (GitLab Enterprise Edition).
+- gitlab_group_member_approve_all: Approve every pending membership of a top-level group (GitLab Enterprise Edition).
 - gitlab_group_member_direct_list: List the direct members of a GitLab group.
 - gitlab_group_member_edit: Edit a direct group member's access level, expiry, or custom member role.
 - gitlab_group_member_get: Get a single direct member of a group by user ID.
@@ -1116,7 +1111,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_group_member_override_remove: Remove the LDAP access level override of a group member (Premium/Ultimate).
 - gitlab_group_member_override_set: Set the LDAP access level override of a group member (Premium/Ultimate).
 - gitlab_group_member_remove: Remove a direct member from a group (destructive, requires confirmation).
-- gitlab_group_member_state_update: Update the membership state of a user in a top-level group (Premium/Ultimate).
+- gitlab_group_member_state_update: Update the membership state of a user in a top-level group (GitLab Enterprise Edition).
 - gitlab_group_members_list: List the members of a GitLab group (direct and inherited).
 - gitlab_group_milestone_burndown_events: List the burndown chart events of a group milestone (Premium or higher).
 - gitlab_group_milestone_create: Create a new group milestone.
@@ -1134,13 +1129,13 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_group_organization_user_list: List the users of a GitLab organization.
 - gitlab_group_organization_user_remove: Remove a user from a GitLab organization.
 - gitlab_group_organization_user_update: Update a user's access level in a GitLab organization.
-- gitlab_group_pending_member_list: List the pending members of a top-level group (Premium/Ultimate).
+- gitlab_group_pending_member_list: List the pending members of a top-level group (GitLab Enterprise Edition).
 - gitlab_group_placeholder_reassignment_download: Download a top-level GitLab group's pending placeholder reassignments as CSV.
 - gitlab_group_placeholder_reassignment_upload: Upload a filled-in CSV file to reassign a top-level GitLab group's placeholder users, permanently.
 - gitlab_group_projects: List the projects in a GitLab group.
 - gitlab_group_protected_branch_get: Get a single group-level protected branch by name or wildcard.
 - gitlab_group_protected_branch_list: List group-level protected branches with search and offset pagination.
-- gitlab_group_protected_branch_protect: Protect a group-level branch or wildcard, optionally with per-user, per-group or per-custom-role allowed-to-push, merge, and unprotect entries.
+- gitlab_group_protected_branch_protect: Protect a group-level branch or wildcard, optionally with allowed-to-push, merge, and unprotect entries that each name a role.
 - gitlab_group_protected_branch_unprotect: Unprotect a group-level branch, cascading the removal to all subgroup projects.
 - gitlab_group_protected_branch_update: Update a group-level protected branch, adding or removing (_destroy) allowed-to-push, merge, and unprotect entries.
 - gitlab_group_protected_environment_get: Get a single group-level protected environment by tier name.
@@ -1363,8 +1358,8 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_list_alert_metric_images: List alert metric images.
 - gitlab_list_applications: List instance OAuth applications.
 - gitlab_list_attestations: List SLSA build provenance attestations for a project artifact by subject digest (Ultimate).
-- gitlab_list_billable_group_members: List the billable members of a group (Premium/Ultimate).
-- gitlab_list_billable_member_memberships: List the memberships of a billable group member (Premium/Ultimate).
+- gitlab_list_billable_group_members: List the billable members of a group (GitLab Enterprise Edition).
+- gitlab_list_billable_member_memberships: List the memberships of a billable group member (GitLab Enterprise Edition).
 - gitlab_list_branch_rules: List a project's aggregated branch protection rules by full project path.
 - gitlab_list_broadcast_messages: List instance broadcast messages.
 - gitlab_list_bulk_import_entities: List bulk import entities.
@@ -1819,7 +1814,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_project_upload_download_by_secret: Download a project Markdown upload by its 32-character secret and filename.
 - gitlab_project_upload_list: List all Markdown uploads in a project.
 - gitlab_protected_branch_get: Get a single protected branch or wildcard rule by name.
-- gitlab_protected_branch_update: Update an existing protected branch rule: allow-force-push, CODEOWNERS approval, rename, or fine-grained allowed_to_push/merge/unprotect entries.
+- gitlab_protected_branch_update: Update an existing protected branch rule: allow-force-push, or access entries added, or removed by id with _destroy.
 - gitlab_protected_branches_list: List protected branches and wildcard rules for a project with optional search and offset pagination.
 - gitlab_protected_environment_get: Get a single protected (or wildcard) environment by name.
 - gitlab_protected_environment_list: List protected environments in a project with offset pagination.
@@ -1860,7 +1855,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 - gitlab_release_link_update: Update an existing release asset link by link_id.
 - gitlab_release_list: List releases in a project with pagination.
 - gitlab_release_update: Update an existing release's title, notes, release date, or milestones.
-- gitlab_remove_billable_group_member: Remove a billable member from a group, freeing a seat (Premium/Ultimate, destructive, requires confirmation).
+- gitlab_remove_billable_group_member: Remove a billable member from a group, freeing a seat (GitLab Enterprise Edition, destructive, requires confirmation).
 - gitlab_remove_group_job_token_allowlist: Remove a group from a project's CI/CD job token allowlist.
 - gitlab_remove_project_job_token_allowlist: Remove a project from a project's CI/CD job token inbound allowlist.
 - gitlab_remove_secure_file: Remove a secure file.
@@ -2186,6 +2181,13 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1708 tools, one per operation
 
 Registered on a self-managed or Dedicated Enterprise/Premium instance and not on GitLab.com:
 
+- gitlab_add_license: Add a GitLab Enterprise license.
+- gitlab_admin_license_get_by_id: Get a license by id.
+- gitlab_admin_license_list: List all licenses.
+- gitlab_admin_license_refresh_billable_users: Recalculate a license's billable users.
+- gitlab_admin_license_usage_export: Download the license usage export, its license key redacted.
+- gitlab_delete_license: Delete an instance license.
+- gitlab_get_license: Get the active instance license.
 - gitlab_orbit_exclude_group: Exclude a top-level group of the self-managed or Dedicated instance from GitLab Orbit (Knowledge Graph) indexing by group_path.
 - gitlab_orbit_instance_start_trial: Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and m...
 - gitlab_orbit_unexclude_group: Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) indexing on the self-managed or Dedicated instance by group_path.
