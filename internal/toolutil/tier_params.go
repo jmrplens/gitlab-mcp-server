@@ -329,7 +329,8 @@ func (r *prunedReading) value(last prunedStep, value any) {
 			return
 		}
 	}
-	for _, named := range last.param.values[foldedParamName(SpelledValue(value))] {
+	// A handler may trim the value before it sends it, as it may change its case.
+	for _, named := range last.param.values[foldedParamName(strings.TrimSpace(SpelledValue(value)))] {
 		r.give(&named.places, last, named.suffix)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -273,5 +274,24 @@ func TestWorkItemSortValues_Shape(t *testing.T) {
 				t.Errorf("enum value %q is not uppercase", str)
 			}
 		})
+	}
+}
+
+// TestActionSpecs_APaidSort_IsFoundWithTheSpacesTheHandlerTrims holds the
+// orders a license pays for to the value GitLab receives: both writes trim the
+// sort, so one written with spaces around it is as refused on an instance
+// without the license as the bare one.
+func TestActionSpecs_APaidSort_IsFoundWithTheSpacesTheHandlerTrims(t *testing.T) {
+	byName := specsByName(t)
+	for _, name := range []string{"work_item_saved_view_create", "work_item_saved_view_update"} {
+		for _, sort := range []string{"WEIGHT_ASC", " WEIGHT_ASC "} {
+			t.Run(name+" "+sort, func(t *testing.T) {
+				route := byName[name].Route
+				route.TierPruned = toolutil.TierPrunedInput(route, edition.Free, edition.BuildEnterprise)
+				if got, want := toolutil.TierPrunedParams(route, map[string]any{"sort": sort}), []string{"sort=WEIGHT_ASC"}; !slices.Equal(got, want) {
+					t.Errorf("TierPrunedParams(sort %q) = %v, want %v", sort, got, want)
+				}
+			})
+		}
 	}
 }
