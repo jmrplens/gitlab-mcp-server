@@ -1033,6 +1033,39 @@ func TestUnmarshalParams_UnknownField_IsExplainedByTheInputThatKnowsIt(t *testin
 	}
 }
 
+// TestUnknownFieldRefusal_AnswersOnlyAFieldTheInputExplains verifies the
+// refusal a surface gives before the SDK validates the call: it is the meta
+// dispatcher's own for a field the input explains, below an unread one too,
+// and there is none for params that decode, a field nobody explains, a value of
+// the wrong type, params that do not encode, and a route whose input explains
+// nothing or is not known.
+func TestUnknownFieldRefusal_AnswersOnlyAFieldTheInputExplains(t *testing.T) {
+	hinting := RouteAction(nil, func(context.Context, *gitlabclient.Client, hintingInput) (testOutput, error) {
+		return testOutput{}, nil
+	})
+	plain := RouteAction(nil, func(context.Context, *gitlabclient.Client, testInput) (testOutput, error) { return testOutput{}, nil })
+	for _, tc := range []struct {
+		name   string
+		route  ActionRoute
+		params map[string]any
+		want   string
+	}{
+		{"a field the input explains", hinting, map[string]any{"title": "x"}, `demo: invalid params for this action: json: unknown field "title". Give the title as name`},
+		{"params that decode", hinting, map[string]any{"name": "x"}, ""},
+		{"a field nobody explains", hinting, map[string]any{"label": "x"}, ""},
+		{"a value of the wrong type", hinting, map[string]any{"name": map[string]any{}}, ""},
+		{"params that do not encode", hinting, map[string]any{"title": make(chan int)}, ""},
+		{"an input that explains nothing", plain, map[string]any{"title": "x"}, ""},
+		{"no input type", ActionRoute{}, map[string]any{"title": "x"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := refusalText(UnknownFieldRefusal("demo", tc.route, tc.params)); got != tc.want {
+				t.Errorf("UnknownFieldRefusal() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestCoerceNumericStrings verifies the coercion helper directly.
 func TestCoerceNumericStrings(t *testing.T) {
 	params := map[string]any{

@@ -194,6 +194,12 @@ handler returned without wrapping, and never twice. No role hint follows a
 refusal of the token's grant: `IsPermissionRefusal` is false for all of them,
 and `WrapErrWithHint` (so `WrapErrWithStatusHint` too) drops the handler's
 hint from such a refusal and composes the error as `WrapErrWithMessage` does.
+`WrapErrWithHint` drops it as well from a 403 that refuses the credential, for
+a classic token's scopes (`insufficient_scope`) or for an account the API does
+not serve (`gitlabclient.RefusesTheCredential`), so a hint keyed on the 403
+alone never sends a caller after a role there.
+`TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion` drives every
+action of the catalog against both.
 
 A GraphQL mutation's refusal reaches the errors layer only when the handler
 reads the top-level `errors[]` it arrives in. The payload of a refused

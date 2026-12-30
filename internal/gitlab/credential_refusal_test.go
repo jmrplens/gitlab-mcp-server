@@ -230,6 +230,40 @@ func TestRefusalMayBePermission_CredentialOrOtherAnswers_AreNot(t *testing.T) {
 	}
 }
 
+// TestRefusesTheCredential_ForbiddenAnswers_TellTheTokenAndTheAccountApart
+// verifies which 403 refuses the credential: the two scope codes and every
+// reason the guard gives for an account, on that status alone. A role, a
+// route's refusal in Grape's error member and a page that is no JSON are not.
+func TestRefusesTheCredential_ForbiddenAnswers_TellTheTokenAndTheAccountApart(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		body   string
+		want   bool
+	}{
+		{name: "a missing scope", status: http.StatusForbidden, body: insufficientScopeBody, want: true},
+		{name: "a missing granular scope", status: http.StatusForbidden, body: insufficientGranularBody, want: true},
+		{name: "a missing scope under another status", status: http.StatusUnauthorized, body: insufficientScopeBody},
+		{name: "a missing role", status: http.StatusForbidden, body: plainForbiddenBody},
+		{name: "a route's own refusal", status: http.StatusForbidden, body: `{"error":"403 Forbidden"}`},
+		{name: "a page", status: http.StatusForbidden, body: "<html><body>403 Forbidden</body></html>"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := RefusesTheCredential(tt.status, []byte(tt.body)); got != tt.want {
+				t.Errorf("RefusesTheCredential(%d, %q) = %t, want %t", tt.status, tt.body, got, tt.want)
+			}
+		})
+	}
+	for name, body := range accountRefusalBodies {
+		t.Run(name, func(t *testing.T) {
+			if !RefusesTheCredential(http.StatusForbidden, []byte(body)) {
+				t.Errorf("RefusesTheCredential(403, %q) = false, want true: the guard refused the account", body)
+			}
+		})
+	}
+}
+
 // TestRefusalMayBePermission_CredentialVerdict_NeverAPermission holds the
 // two rules of this file to the one direction they must agree in: every 401
 // [UnauthorizedNamesCredential] says names the credential is one no permission

@@ -68,6 +68,25 @@ func (t *ToolActions) TierPrunedRefusal(name string, arguments json.RawMessage) 
 	return toolutil.TierPrunedParamsRefusal(callName, route, pruned, t.served, true), callName
 }
 
+// unknownFieldRefusal answers a call to a registered individual or meta tool
+// that names a field the input of its action explains
+// ([toolutil.UnknownFieldRefusal]), an entry id given for a branch rule that
+// does not exist yet among them, with that explanation. Only the routes whose
+// input explains one decode the params here, and any other call goes on. It
+// returns the name the refusal calls the call by too, as
+// [ToolActions.TierPrunedRefusal] does.
+func (t *ToolActions) unknownFieldRefusal(name string, arguments json.RawMessage) (refusal *mcp.CallToolResult, callName string) {
+	route, callName, params := t.paramsRoute(name, arguments)
+	if !toolutil.ExplainsUnknownFields(route) {
+		return nil, ""
+	}
+	decoded := map[string]any{}
+	if json.Unmarshal(params, &decoded) != nil {
+		return nil, ""
+	}
+	return toolutil.UnknownFieldRefusal(callName, route, decoded), callName
+}
+
 // withoutEmptyPruned returns the arguments of a call [ToolActions.TierPrunedRefusal]
 // lets through without the members below the root of its params that the tier
 // left out of the served schema and that say nothing
