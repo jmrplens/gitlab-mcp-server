@@ -75,6 +75,10 @@ func TestDownload_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := DownloadByID(ctx, c, DownloadByIDInput{GroupID: "7"})
 			return err
 		}, want: "upload_id"},
+		{name: "by secret without a group", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := DownloadBySecret(ctx, c, DownloadBySecretInput{Secret: "abc", Filename: "a.png"})
+			return err
+		}, want: "group_id"},
 		{name: "by secret without a secret", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := DownloadBySecret(ctx, c, DownloadBySecretInput{GroupID: "7", Filename: "a.png"})
 			return err
@@ -101,52 +105,73 @@ func TestDownload_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// TestDownload_Refusals_CarryTheHint holds a missing upload to the hint
-// naming the listing, and a body above the ceiling to the hint naming the
-// size.
-func TestDownload_Refusals_CarryTheHint(t *testing.T) {
-	t.Run("not found", func(t *testing.T) {
-		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not found"}`)
+// downloadCalls is each download called with valid input.
+var downloadCalls = map[string]func(context.Context, *gitlab.Client) (DownloadOutput, error){
+	"by id": func(ctx context.Context, c *gitlab.Client) (DownloadOutput, error) {
+		return DownloadByID(ctx, c, DownloadByIDInput{GroupID: "7", UploadID: 5})
+	},
+	"by secret": func(ctx context.Context, c *gitlab.Client) (DownloadOutput, error) {
+		return DownloadBySecret(ctx, c, DownloadBySecretInput{GroupID: "7", Secret: "abc", Filename: "a.png"})
+	},
+}
+
+// TestDownload_NotFound_CarriesTheHint holds a missing upload of either
+// download to the hint naming the listing.
+func TestDownload_NotFound_CarriesTheHint(t *testing.T) {
+	for name, call := range downloadCalls {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not found"}`)
+			}))
+			if _, err := call(t.Context(), client); err == nil || !strings.Contains(err.Error(), "group.group_upload_list") {
+				t.Errorf("error = %v, want the listing named", err)
+			}
+		})
+	}
+}
+
+// TestDownload_Ceiling_IsTheLargestUploadReturned holds both downloads to the
+// shared ceiling from both sides: an upload of exactly that many bytes is
+// returned whole, and one byte more is refused with the way out named.
+func TestDownload_Ceiling_IsTheLargestUploadReturned(t *testing.T) {
+	serve := func(t *testing.T, size int) *gitlab.Client {
+		t.Helper()
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(make([]byte, size))
 		}))
-		if _, err := DownloadByID(t.Context(), client, DownloadByIDInput{GroupID: "7", UploadID: 5}); err == nil || !strings.Contains(err.Error(), "group.group_upload_list") {
-			t.Errorf("error = %v, want the listing named", err)
-		}
-	})
-	t.Run("too large", func(t *testing.T) {
-		big := strings.Repeat("x", toolutil.MaxDownloadBytes+1)
-		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(big))
-		}))
-		if _, err := DownloadBySecret(t.Context(), client, DownloadBySecretInput{GroupID: "7", Secret: "abc", Filename: "a.bin"}); err == nil || !strings.Contains(err.Error(), "too large") {
-			t.Errorf("error = %v, want the size named", err)
-		}
-	})
+	}
+	for name, call := range downloadCalls {
+		t.Run(name+" at the ceiling", func(t *testing.T) {
+			out, err := call(t.Context(), serve(t, toolutil.MaxDownloadBytes))
+			if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes {
+				t.Fatalf("got %d bytes, %v, want the %d of the whole upload", out.SizeBytes, err, toolutil.MaxDownloadBytes)
+			}
+		})
+		t.Run(name+" one byte over", func(t *testing.T) {
+			if _, err := call(t.Context(), serve(t, toolutil.MaxDownloadBytes+1)); err == nil || !strings.Contains(err.Error(), hintDownloadTooLarge) {
+				t.Fatalf("error = %v, want the ceiling's hint", err)
+			}
+		})
+	}
 }
 
 // TestDownload_CarriesTheCallersContext holds both requests to the
-// handler's context.
+// handler's context, and a call made after it ended to its error alone,
+// sending nothing.
 func TestDownload_CarriesTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlab.Client) error
-	}{
-		{name: "by id", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := DownloadByID(ctx, c, DownloadByIDInput{GroupID: "7", UploadID: 5})
-			return err
-		}},
-		{name: "by secret", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := DownloadBySecret(ctx, c, DownloadBySecretInput{GroupID: "7", Secret: "abc", Filename: "a.png"})
-			return err
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+	for name, call := range downloadCalls {
+		t.Run(name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = w.Write([]byte("x"))
 			})
-			if err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
+			if _, err := call(ctx, client); !errors.Is(err, context.Canceled) {
 				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+		t.Run(name+" after the context ended", func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if _, err := call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %q alone", err, context.Canceled)
 			}
 		})
 	}
@@ -165,5 +190,9 @@ func TestFormatDownloadMarkdown(t *testing.T) {
 	}
 	if strings.Contains(got, "cG5nLWJ5dGVz") {
 		t.Errorf("the card carries the bytes:\n%s", got)
+	}
+	// An upload named by its secret has no ID to put in the heading.
+	if bySecret := FormatDownloadMarkdown(DownloadOutput{GroupID: "7", Filename: "a.png"}); !strings.Contains(bySecret, "## Group Upload\n") || !strings.Contains(bySecret, "a.png") {
+		t.Errorf("card of an upload without an ID = %s, want the bare heading and the file name", bySecret)
 	}
 }

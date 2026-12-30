@@ -70,10 +70,10 @@ func Download(ctx context.Context, client *gitlabclient.Client, input DownloadIn
 		}
 		return DownloadOutput{}, toolutil.WrapErrWithStatusHint(opDownload, err, http.StatusNotFound, hintDownloadNotFound)
 	}
-	data, err := toolutil.ReadDownload(opDownload, body, hintDownloadTooLarge)
-	if err != nil {
-		return DownloadOutput{}, err
-	}
+	// client-go read the whole body under the ceiling the request carried, so
+	// what is left is a copy out of memory, which neither fails nor exceeds it.
+	data := make([]byte, body.Len())
+	_, _ = body.Read(data)
 	out := DownloadOutput{GroupID: input.GroupID.String(), Relation: input.Relation, SizeBytes: len(data), ContentBase64: base64.StdEncoding.EncodeToString(data)}
 	if input.BatchNumber != nil {
 		out.BatchNumber = *input.BatchNumber

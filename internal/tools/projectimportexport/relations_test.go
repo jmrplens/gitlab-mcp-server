@@ -387,6 +387,10 @@ func TestRelationsAndImports_Refusals_CarryTheirHint(t *testing.T) {
 			_, err := RelationsExportSchedule(ctx, c, RelationsExportScheduleInput{ProjectID: "5"})
 			return err
 		}},
+		{name: "export not found", status: http.StatusNotFound, want: "Owner role", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportSchedule(ctx, c, RelationsExportScheduleInput{ProjectID: "5"})
+			return err
+		}},
 		{name: "export conflict", status: http.StatusConflict, want: "project_relations_export_schedule", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := RelationsExportSchedule(ctx, c, RelationsExportScheduleInput{ProjectID: "5"})
 			return err
@@ -400,6 +404,14 @@ func TestRelationsAndImports_Refusals_CarryTheirHint(t *testing.T) {
 			return err
 		}},
 		{name: "relation import refused", status: http.StatusBadRequest, want: "ci_pipelines", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "eA=="})
+			return err
+		}},
+		{name: "relation import not found", status: http.StatusNotFound, want: "ci_pipelines", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "eA=="})
+			return err
+		}},
+		{name: "relation import forbidden", status: http.StatusForbidden, want: "ci_pipelines", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "eA=="})
 			return err
 		}},
@@ -427,6 +439,14 @@ func TestRelationsAndImports_Refusals_CarryTheirHint(t *testing.T) {
 			_, err := ImportGit(ctx, c, ImportGitInput{ProjectID: "5", ImportURL: "https://x"})
 			return err
 		}},
+		{name: "git import bad request", status: http.StatusBadRequest, want: "empty project", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportGit(ctx, c, ImportGitInput{ProjectID: "5", ImportURL: "https://x"})
+			return err
+		}},
+		{name: "git import forbidden", status: http.StatusForbidden, want: "empty project", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportGit(ctx, c, ImportGitInput{ProjectID: "5", ImportURL: "https://x"})
+			return err
+		}},
 		{name: "git import error", status: http.StatusInternalServerError, want: "project_import_git", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ImportGit(ctx, c, ImportGitInput{ProjectID: "5", ImportURL: "https://x"})
 			return err
@@ -447,11 +467,11 @@ func TestRelationsAndImports_Refusals_CarryTheirHint(t *testing.T) {
 // batch's are published as the names of the states they store: GitLab's
 // entities expose the status columns as stored, and the two models number
 // their states differently. An integer no state stores is kept as its text,
-// and a null status is empty.
+// and a status that is null or left out is empty.
 func TestRelationsExportStatus_IntegerStatuses_AreNamedByTheirState(t *testing.T) {
 	client, _ := newRecorder(t, http.StatusOK,
 		`[{"relation":"issues","status":1,"batched":true,"batches_count":3,"batches":[{"status":2,"batch_number":1},{"status":0,"batch_number":2},{"status":-1,"batch_number":3,"error":"boom"}]},`+
-			`{"relation":"labels","status":-2},{"relation":"milestones","status":0},{"relation":"releases","status":-1},{"relation":"boards","status":7},{"relation":"wikis","status":null}]`)
+			`{"relation":"labels","status":-2},{"relation":"milestones","status":0},{"relation":"releases","status":-1},{"relation":"boards","status":7},{"relation":"wikis","status":null},{"relation":"snippets"}]`)
 	got, err := RelationsExportStatus(t.Context(), client, RelationsExportStatusInput{ProjectID: "5"})
 	if err != nil {
 		t.Fatalf("RelationsExportStatus() error = %v", err)
@@ -460,7 +480,7 @@ func TestRelationsExportStatus_IntegerStatuses_AreNamedByTheirState(t *testing.T
 	for _, r := range got.Relations {
 		statuses = append(statuses, r.Relation+"="+r.Status)
 	}
-	if want := []string{"issues=finished", "labels=pending", "milestones=started", "releases=failed", "boards=7", "wikis="}; !slices.Equal(statuses, want) {
+	if want := []string{"issues=finished", "labels=pending", "milestones=started", "releases=failed", "boards=7", "wikis=", "snippets="}; !slices.Equal(statuses, want) {
 		t.Errorf("statuses = %v, want %v", statuses, want)
 	}
 	batches := make([]string, 0, len(got.Relations[0].Batches))
@@ -627,6 +647,18 @@ func TestSendJSON_UnbuildableRequest_IsReturned(t *testing.T) {
 	}
 }
 
+// TestRelationsExportDownload_ArchiveAtTheCeiling_ComesBackWhole holds an
+// archive of exactly the size one response carries to coming back.
+func TestRelationsExportDownload_ArchiveAtTheCeiling_ComesBackWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes))
+	}))
+	out, err := RelationsExportDownload(t.Context(), client, RelationsExportDownloadInput{ProjectID: "5", Relation: "issues"})
+	if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes {
+		t.Fatalf("archive = %d bytes, %v, want it whole", out.SizeBytes, err)
+	}
+}
+
 // TestRelationsExportDownload_ArchiveOverTheCeiling_SaysWhereToGetIt holds a
 // relation's archive to the size one response carries: one a byte over it is
 // refused with the way to download it from GitLab, and not cut short.
@@ -641,10 +673,19 @@ func TestRelationsExportDownload_ArchiveOverTheCeiling_SaysWhereToGetIt(t *testi
 }
 
 // TestRelationsAndImports_UnexpectedAnswers covers an answer that does not
-// decode, one that is an empty list, and a schedule GitLab answers without a
-// message.
+// decode, an empty body among them, one that is an empty list, a schedule
+// GitLab answers without a message, and an import whose caller said no to the
+// overwrite, which asks for no confirmation.
 func TestRelationsAndImports_UnexpectedAnswers(t *testing.T) {
-	for _, body := range []string{`{"relation":`, `"text"`} {
+	t.Run("overwrite false asks nothing", func(t *testing.T) {
+		t.Setenv("GITLAB_MCP_YOLO_MODE", "")
+		client, rec := newRecorder(t, http.StatusCreated, `{"id":11}`)
+		out, err := ImportFromURL(t.Context(), client, ImportFromURLInput{URL: "https://x", Path: "a", Overwrite: new(false)})
+		if _, hits := rec.request(); err != nil || hits != 1 || out.ID != 11 {
+			t.Fatalf("import = %+v, %v after %d requests, want it started by one", out, err, hits)
+		}
+	})
+	for _, body := range []string{`{"relation":`, `"text"`, ``} {
 		t.Run("status "+body, func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")

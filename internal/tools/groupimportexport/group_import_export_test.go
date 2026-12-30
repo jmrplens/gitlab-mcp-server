@@ -397,16 +397,7 @@ func TestScheduleExport_CancelledContext(t *testing.T) {
 // ExportDownload — canceled context
 // ---------------------------------------------------------------------------.
 
-// TestExportDownload_ReadAllError verifies that ExportDownload returns an error
-// when io.ReadAll fails due to an abruptly closed connection after partial write.
-func TestExportDownload_ReadAllError(t *testing.T) {
-	_, err := exportDownloadOutput(failingReader{})
-	if err == nil {
-		t.Fatal("expected error from failing reader")
-	}
-}
-
-// TestExportDownloadOutput_ArchiveOverTheCeiling_IsRefusedNotTruncated verifies
+// TestExportDownload_ArchiveOverTheCeiling_IsRefusedNotTruncated verifies
 // that the archive this action turns into base64 and copies into a JSON-RPC
 // message is bounded, and that an archive above the bound produces an error
 // naming the way out rather than a partial archive.
@@ -415,7 +406,7 @@ func TestExportDownload_ReadAllError(t *testing.T) {
 // documented next step, so truncating would hand back an answer that looks
 // whole and is not. The exactly-at-the-ceiling case is here because an
 // off-by-one in the limit reader would refuse an archive that fits.
-func TestExportDownloadOutput_ArchiveOverTheCeiling_IsRefusedNotTruncated(t *testing.T) {
+func TestExportDownload_ArchiveOverTheCeiling_IsRefusedNotTruncated(t *testing.T) {
 	tests := []struct {
 		name    string
 		size    int
@@ -427,18 +418,21 @@ func TestExportDownloadOutput_ArchiveOverTheCeiling_IsRefusedNotTruncated(t *tes
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out, err := exportDownloadOutput(bytes.NewReader(make([]byte, tt.size)))
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write(make([]byte, tt.size))
+			}))
+			out, err := ExportDownload(t.Context(), client, ExportDownloadInput{GroupID: "1"})
 			if tt.wantErr {
 				if err == nil {
-					t.Fatalf("exportDownloadOutput(%d bytes) error = nil, want a refusal", tt.size)
+					t.Fatalf("ExportDownload() of %d bytes error = nil, want a refusal", tt.size)
 				}
 				if !strings.Contains(err.Error(), "download it from GitLab directly") {
-					t.Errorf("exportDownloadOutput(%d bytes) error = %v, want it to name the way out", tt.size, err)
+					t.Errorf("ExportDownload() of %d bytes error = %v, want it to name the way out", tt.size, err)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("exportDownloadOutput(%d bytes) error = %v", tt.size, err)
+				t.Fatalf("ExportDownload() of %d bytes error = %v", tt.size, err)
 			}
 			if out.SizeBytes != tt.size {
 				t.Errorf("SizeBytes = %d, want %d", out.SizeBytes, tt.size)
@@ -499,12 +493,6 @@ func TestExportDownload_HTTPShortBodyError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error from io.ReadAll with abruptly closed connection")
 	}
-}
-
-type failingReader struct{}
-
-func (failingReader) Read([]byte) (int, error) {
-	return 0, errors.New("read failed")
 }
 
 // TestImportFile_InvalidArchivePath verifies the ImportFile_InvalidArchivePath handler.

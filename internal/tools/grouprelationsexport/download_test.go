@@ -78,26 +78,66 @@ func TestDownload_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// TestDownload_Refusals_CarryTheHint holds an unfinished export to the hint
-// naming the status listing, and a body above the ceiling to the size.
-func TestDownload_Refusals_CarryTheHint(t *testing.T) {
-	t.Run("not finished", func(t *testing.T) {
+// TestDownload_NotFinished_CarriesTheHint holds an unfinished export to the
+// hint naming the status listing.
+func TestDownload_NotFinished_CarriesTheHint(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not found"}`)
+	}))
+	if _, err := Download(t.Context(), client, DownloadInput{GroupID: "7", Relation: "labels"}); err == nil || !strings.Contains(err.Error(), "group.group_relations_list_status") {
+		t.Errorf("error = %v, want the status listing named", err)
+	}
+}
+
+// TestDownload_Ceiling_IsTheLargestExportReturned holds the download to the
+// shared ceiling from both sides: an export of exactly that many bytes is
+// returned whole, and one byte more is refused with the way out named.
+func TestDownload_Ceiling_IsTheLargestExportReturned(t *testing.T) {
+	serve := func(t *testing.T, size int) (DownloadOutput, error) {
+		t.Helper()
 		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not found"}`)
+			_, _ = w.Write(make([]byte, size))
 		}))
-		if _, err := Download(t.Context(), client, DownloadInput{GroupID: "7", Relation: "labels"}); err == nil || !strings.Contains(err.Error(), "group.group_relations_list_status") {
-			t.Errorf("error = %v, want the status listing named", err)
+		return Download(t.Context(), client, DownloadInput{GroupID: "7", Relation: "labels"})
+	}
+	t.Run("at the ceiling", func(t *testing.T) {
+		out, err := serve(t, toolutil.MaxDownloadBytes)
+		if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes || base64.StdEncoding.EncodedLen(out.SizeBytes) != len(out.ContentBase64) {
+			t.Fatalf("got %d bytes, %v, want the %d of the whole export", out.SizeBytes, err, toolutil.MaxDownloadBytes)
 		}
 	})
-	t.Run("too large", func(t *testing.T) {
-		big := strings.Repeat("x", toolutil.MaxDownloadBytes+1)
-		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(big))
-		}))
-		if _, err := Download(t.Context(), client, DownloadInput{GroupID: "7", Relation: "labels"}); err == nil || !strings.Contains(err.Error(), "too large") {
-			t.Errorf("error = %v, want the size named", err)
+	t.Run("one byte over", func(t *testing.T) {
+		if _, err := serve(t, toolutil.MaxDownloadBytes+1); err == nil || !strings.Contains(err.Error(), hintDownloadTooLarge) {
+			t.Fatalf("error = %v, want the ceiling's hint", err)
 		}
 	})
+}
+
+// TestDownload_WithoutABatch_NamesNone holds a download that named no batch to
+// a query without one and to an output that names none.
+func TestDownload_WithoutABatch_NamesNone(t *testing.T) {
+	var query atomic.Value
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query.Store(r.URL.RawQuery)
+		_, _ = w.Write([]byte("ndjson-gz"))
+	}))
+	out, err := Download(t.Context(), client, DownloadInput{GroupID: "7", Relation: "labels"})
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if query.Load() != "relation=labels" || out.BatchNumber != 0 {
+		t.Errorf("query = %v, output = %+v, want the relation alone", query.Load(), out)
+	}
+}
+
+// TestDownload_OnAnEndedContext_AnswersItsErrorAlone verifies a download
+// called after its context ended answers the context's error with nothing
+// around it, and sends nothing.
+func TestDownload_OnAnEndedContext_AnswersItsErrorAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	if _, err := Download(testutil.CancelledCtx(t), client, DownloadInput{GroupID: "7", Relation: "labels"}); err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("error = %v, want %q alone", err, context.Canceled)
+	}
 }
 
 // TestDownload_CarriesTheCallersContext holds the request to the handler's

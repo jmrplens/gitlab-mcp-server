@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -83,15 +82,10 @@ func ExportDownload(ctx context.Context, client *gitlabclient.Client, input Expo
 		return ExportDownloadOutput{}, toolutil.WrapErrWithStatusHint("download_group_export", err, http.StatusNotFound, "export must be scheduled first with group.group_export_schedule")
 	}
 
-	return exportDownloadOutput(reader)
-}
-
-func exportDownloadOutput(reader io.Reader) (ExportDownloadOutput, error) {
-	data, err := toolutil.ReadDownload("download_group_export", reader, errExportTooLarge)
-	if err != nil {
-		return ExportDownloadOutput{}, err
-	}
-
+	// The body was read whole under that ceiling, so what is left is a copy
+	// out of memory, which neither fails nor exceeds it.
+	data := make([]byte, reader.Len())
+	_, _ = reader.Read(data)
 	return ExportDownloadOutput{
 		ContentBase64: base64.StdEncoding.EncodeToString(data),
 		SizeBytes:     len(data),

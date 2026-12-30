@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -117,31 +116,48 @@ func TestStateFile_Download_NotFound_CarriesTheHint(t *testing.T) {
 	}
 }
 
-// TestStateFile_Download_OverTheCeiling_CarriesTheHint holds a state larger
-// than one response carries to the refusal naming the way out, never a prefix
-// of the document.
-func TestStateFile_Download_OverTheCeiling_CarriesTheHint(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		chunk := make([]byte, 1<<20)
-		for range toolutil.MaxDownloadBytes>>20 + 1 {
-			if _, err := w.Write(chunk); err != nil {
-				return
-			}
-		}
-	}))
-	out, err := Download(t.Context(), client, DownloadInput{ProjectID: "1", Name: "s"})
-	if err == nil || !strings.Contains(err.Error(), hintStateDownloadTooLarge) {
-		t.Errorf("Download() = %d bytes, error = %v, want the refusal with its hint", out.SizeBytes, err)
+// TestStateFile_Downloads_Ceiling_IsTheLargestStateReturned holds both
+// downloads to the shared ceiling from both sides: a state of exactly that
+// many bytes is returned whole, and one byte more is refused with the way out
+// named, never answered as a prefix of the document. The client's own ceiling,
+// below the shared one, is refused the same way.
+func TestStateFile_Downloads_Ceiling_IsTheLargestStateReturned(t *testing.T) {
+	serve := func(t *testing.T, size int) *gitlab.Client {
+		t.Helper()
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(make([]byte, size))
+		}))
 	}
-}
-
-// TestDownloadRefusal_ClientCeiling_CarriesTheHint holds a download the client
-// refused for its size before handing over a body to the same way out as one
-// refused while it was read.
-func TestDownloadRefusal_ClientCeiling_CarriesTheHint(t *testing.T) {
-	err := downloadRefusal(opDownload, fmt.Errorf("get state: %w", gitlab.ErrResponseTooLarge))
-	if !errors.Is(err, gitlab.ErrResponseTooLarge) || !strings.Contains(err.Error(), hintStateDownloadTooLarge) {
-		t.Errorf("downloadRefusal() = %v, want the ceiling with its hint", err)
+	refused := func(t *testing.T, out StateFileOutput, err error) {
+		t.Helper()
+		if !errors.Is(err, gitlab.ErrResponseTooLarge) || !strings.Contains(err.Error(), hintStateDownloadTooLarge) || out.SizeBytes != 0 {
+			t.Errorf("got %d bytes, error = %v, want the ceiling refused with its hint", out.SizeBytes, err)
+		}
+	}
+	for name, call := range map[string]func(context.Context, *gitlab.Client) (StateFileOutput, error){
+		"latest": func(ctx context.Context, c *gitlab.Client) (StateFileOutput, error) {
+			return Download(ctx, c, DownloadInput{ProjectID: "1", Name: "s"})
+		},
+		"version": func(ctx context.Context, c *gitlab.Client) (StateFileOutput, error) {
+			return DownloadVersion(ctx, c, DownloadVersionInput{ProjectID: "1", Name: "s", Serial: 3})
+		},
+	} {
+		t.Run(name+" at the ceiling", func(t *testing.T) {
+			out, err := call(t.Context(), serve(t, toolutil.MaxDownloadBytes))
+			if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes || len(out.Content) != toolutil.MaxDownloadBytes {
+				t.Fatalf("got %d bytes, %v, want the %d of the whole state", out.SizeBytes, err, toolutil.MaxDownloadBytes)
+			}
+		})
+		t.Run(name+" one byte over", func(t *testing.T) {
+			out, err := call(t.Context(), serve(t, toolutil.MaxDownloadBytes+1))
+			refused(t, out, err)
+		})
+		t.Run(name+" over the client's own ceiling", func(t *testing.T) {
+			client := serve(t, 4096)
+			client.SetMaxResponseBytes(1024)
+			out, err := call(t.Context(), client)
+			refused(t, out, err)
+		})
 	}
 }
 
