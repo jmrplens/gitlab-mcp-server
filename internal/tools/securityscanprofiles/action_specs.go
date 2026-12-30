@@ -54,7 +54,7 @@ func targetSchemaOverrides() []toolutil.InputSchemaOverride {
 func attachSpec(name string, route toolutil.ActionRoute, individualTool, description string) toolutil.ActionSpec {
 	options := scanProfileOptions(individualTool, description)
 	options.InputSchemaOverrides = append(targetSchemaOverrides(), toolutil.SchemaEnumOverride("mode", attachModes...))
-	options.Usage = "Attach a security scan profile to one or more projects and/or groups. Supply security_scan_profile_id and at least one of project_ids or group_ids. security_scan_profile_id is either the name of a GitLab default profile (" + DefaultProfileNames + "), for which attach creates the namespace's default profile on the fly, or a persisted profile's numeric ID. " + DefaultProfileFloors + ". " + RefusedByName + ". Targets must belong to a group namespace (not a personal namespace) and share one root namespace. Requires Maintainer or Owner on the targets. A target's other profiles of the same scan type are removed unless mode says otherwise: APPEND keeps them, and FILL_PROFILE_GAPS skips the projects that have one."
+	options.Usage = "Attach a security scan profile to one or more projects and/or groups. Supply security_scan_profile_id and at least one of project_ids or group_ids. security_scan_profile_id is either the name of a GitLab default profile (" + DefaultProfileNames + "), for which attach creates the namespace's default profile on the fly, or a persisted profile's numeric ID. " + DefaultProfileFloors + ". " + RefusedByName + ". Targets must belong to a group namespace (not a personal namespace) and share one root namespace. Requires Maintainer or Owner on the targets. A target's other profiles of the same scan type are removed unless mode says otherwise: APPEND keeps them, and FILL_PROFILE_GAPS skips the projects that have one. Needs GitLab 18.9 or later."
 	options.Aliases = []string{"attach security scan profile", "enable scan profile on project", "assign scan profile to group", "apply security scan configuration"}
 	options.RelatedActions = []string{actionDetach, actionListProjectStatuses, actionProjectGet}
 	return toolutil.NewCreateActionSpec(name, route, options)
@@ -64,7 +64,7 @@ func attachSpec(name string, route toolutil.ActionRoute, individualTool, descrip
 func detachSpec(name string, route toolutil.ActionRoute, individualTool, description string) toolutil.ActionSpec {
 	options := scanProfileOptions(individualTool, description)
 	options.InputSchemaOverrides = targetSchemaOverrides()
-	options.Usage = "Detach a security scan profile from one or more projects and/or groups, disabling that scanning configuration on the targets. Supply security_scan_profile_id (the persisted profile's numeric ID from security_scan_profile.list_project_statuses, not a scan-type name) and at least one of project_ids or group_ids. This is reversible with attach."
+	options.Usage = "Detach a security scan profile from one or more projects and/or groups, disabling that scanning configuration on the targets. Supply security_scan_profile_id (the persisted profile's numeric ID from security_scan_profile.list_project_statuses, not a scan-type name) and at least one of project_ids or group_ids. This is reversible with attach. Needs GitLab 18.9 or later."
 	options.Aliases = []string{"detach security scan profile", "disable scan profile on project", "remove scan profile from group", "unassign security scan configuration"}
 	options.RelatedActions = []string{actionAttach, actionListProjectStatuses, actionProjectGet}
 	return toolutil.NewDeleteActionSpec(name, route, options)
@@ -78,7 +78,7 @@ func listProjectStatusesSpec(name string, route toolutil.ActionRoute, individual
 	// the project_full_path they were asked for, with no pagination block, so
 	// the catalog would derive a detail.
 	options.ContentKind = toolutil.ActionSpecContentList
-	options.Usage = "List the security scan profile statuses for a project by full path (namespace/project). Use this to check which scan profiles are active, pending, failing, or not configured before attaching or detaching, when each last ran and in which job, and what its triggers are set to do."
+	options.Usage = "List the security scan profile statuses for a project by full path (namespace/project). Use this to check which scan profiles are active, pending, failing, or not configured before attaching or detaching, when each last ran and in which job, and what its triggers are set to do. Needs GitLab 19.0 or later."
 	options.Aliases = []string{"list scan profile statuses", "get project scan profile status", "show security scan configuration status", "check scan profile status"}
 	options.RelatedActions = []string{actionAttach, actionDetach, actionVulnList, actionProjectGet}
 	return toolutil.NewReadActionSpec(name, route, options)

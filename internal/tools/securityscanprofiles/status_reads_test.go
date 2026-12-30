@@ -124,7 +124,7 @@ func TestListProjectStatuses_Refusals_ExplainOnlyWhatGitLabAnswered(t *testing.T
 	}{
 		{"request failed", http.StatusNotFound, `{"message":"404 Not Found"}`, []string{"404"}, []string{pathHint, "role", "Ultimate"}},
 		{"document refused", http.StatusOK, `{"errors":[{"message":"Query is too complex"}]}`, []string{"Query is too complex"}, []string{pathHint, "role", "Ultimate"}},
-		{"release with no statuses", http.StatusOK, undefinedFieldBody, []string{"doesn't exist on type"}, []string{pathHint, "role", "Ultimate"}},
+		{"release with no statuses", http.StatusOK, undefinedFieldBody, []string{"doesn't exist on type", "GitLab 19.0 or later"}, []string{pathHint, "role", "Ultimate"}},
 		{"no project", http.StatusOK, `{"data":{"project":null}}`, []string{pathHint}, []string{"role", "Ultimate"}},
 		{"no statuses", http.StatusOK, `{"data":{"project":{"scanProfileStatuses":null}}}`, []string{`"group/project"`, roleOrLicense}, []string{pathHint}},
 	}

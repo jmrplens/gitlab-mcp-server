@@ -35,7 +35,7 @@ const (
 )
 
 // groupRoleUsage is who GitLab lets change the frameworks of a group.
-const groupRoleUsage = "Needs the Owner or Security Manager role in the top-level group."
+const groupRoleUsage = "Needs the Owner or Security Manager role in the top-level group, or a custom role with the admin_compliance_framework permission."
 
 // projectRoleUsage is who GitLab lets set the frameworks of a project. It
 // checks the project there, whose policy asks its own group and not the
@@ -106,7 +106,7 @@ func frameworkListSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_list", editionPremium,
 		"list compliance frameworks", "compliance frameworks of a group", "find a compliance framework by name", "which compliance framework is the default")
 	opts.Tags = append(opts.Tags, "frameworks", "group_compliance_frameworks")
-	opts.Usage = "List the compliance frameworks a group may use, with cursor pagination: those of its top-level group and those of the group the instance manages compliance from. Use search to match a name and read a framework's numeric ID here before any other compliance action. compliance.framework_get returns what one is made of."
+	opts.Usage = "List the compliance frameworks a group may use, with cursor pagination: those of its top-level group and those of the group the instance manages compliance from. Use search to match a name and read a framework's numeric ID here before any other compliance action. compliance.framework_get returns what one is made of. " + releases[opFrameworkList]
 	opts.RelatedActions = []string{actionFrameworkGet, actionFrameworkCreate, actionFrameworkListProject, actionGroupGet}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"namespace_path": namespacePathGuidance()}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("sort", frameworkSorts...)}
@@ -117,7 +117,7 @@ func frameworkListSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func frameworkListProjectSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_list_project", editionPremium,
 		"compliance frameworks of a project", "which compliance frameworks does a project have", "which frameworks apply", "project compliance framework")
-	opts.Usage = "List the compliance frameworks one project carries, with cursor pagination. Needs at least the Reporter role in the project. Read them here before compliance.project_framework_set, which replaces the whole set."
+	opts.Usage = "List the compliance frameworks one project carries, with cursor pagination. Needs at least the Reporter role in the project. Read them here before compliance.project_framework_set, which replaces the whole set. " + releases[opFrameworkListProject]
 	opts.RelatedActions = []string{actionProjectFrameworkSet, actionFrameworkGet, actionFrameworkList, actionProjectGet}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"project_path": {
 		SemanticRole:     "project_full_path",
@@ -133,7 +133,7 @@ func frameworkListProjectSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func frameworkGetSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_get", editionPremium,
 		"show a compliance framework", "requirements of a compliance framework", "projects with a compliance framework", "security policies of a compliance framework")
-	opts.Usage = "Read one compliance framework with its requirements and their controls, the security policies scoped to it and a page of the projects that carry it. first, after, last and before page the projects. Give the path of the top-level group to get every project: with a subgroup's, GitLab may answer only the projects of that subgroup. Requirements and controls exist on Ultimate and are absent for a framework that has none."
+	opts.Usage = "Read one compliance framework with its requirements and their controls, the security policies scoped to it and a page of the projects that carry it. first, after, last and before page the projects. Give the path of the top-level group to get every project: with a subgroup's, GitLab may answer only the projects of that subgroup. Requirements and controls exist on Ultimate and are absent for a framework that has none. " + releases[opFrameworkGet]
 	opts.RelatedActions = []string{actionFrameworkUpdate, actionRequirementCreate, actionRequirementUpdate, actionControlCreate, actionProjectFrameworkSet, actionFrameworkList}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"namespace_path": namespacePathGuidance(), "framework_id": frameworkIDGuidance()}
 	opts.ContentKind = toolutil.ActionSpecContentDetail
@@ -144,7 +144,7 @@ func frameworkGetSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func frameworkCreateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_create", editionPremium,
 		"create a compliance framework", "add a compliance framework to a group", "define a compliance label")
-	opts.Usage = "Create a compliance framework in a top-level group. name, description and color are all required. default=true gives it to every project created in the group from now on, and project_ids to existing ones. Read warnings in the answer: GitLab reports no error for a project it could not add. " + groupRoleUsage + " For a known standard, compliance.framework_create_from_template also creates its requirements."
+	opts.Usage = "Create a compliance framework in a top-level group. name, description and color are all required. default=true gives it to every project created in the group from now on, and project_ids to existing ones. Read warnings in the answer: GitLab reports no error for a project it could not add. " + groupRoleUsage + " For a known standard, compliance.framework_create_from_template also creates its requirements. " + releases[opFrameworkCreate]
 	opts.RelatedActions = []string{actionFrameworkFromTemplate, actionRequirementCreate, actionFrameworkUpdate, actionProjectFrameworkSet, actionFrameworkList}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"namespace_path": namespacePathGuidance()}
 	opts.IndividualTool.Description = "Create a compliance framework in a top-level group. Returns: the framework's fields and warnings for what GitLab left undone. See also: gitlab_compliance_framework_create_from_template, gitlab_compliance_framework_update."
@@ -154,7 +154,7 @@ func frameworkCreateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func frameworkUpdateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_update", editionPremium,
 		"rename a compliance framework", "make a compliance framework the default", "add projects to a compliance framework", "remove projects from a compliance framework")
-	opts.Usage = "Change a compliance framework: a field left out stays as it is. add_project_ids and remove_project_ids change which projects carry it and touch no other framework of theirs. remove_project_ids needs confirm=true (or an approved elicitation prompt), since GitLab deletes the projects' compliance status for the framework: pass it only after the user approves. Read warnings in the answer: GitLab reports no error for a project or a default it could not change. " + groupRoleUsage
+	opts.Usage = "Change a compliance framework: a field left out stays as it is. add_project_ids and remove_project_ids change which projects carry it and touch no other framework of theirs. remove_project_ids needs confirm=true (or an approved elicitation prompt), since GitLab deletes the projects' compliance status for the framework: pass it only after the user approves. Read warnings in the answer: GitLab reports no error for a project or a default it could not change. " + groupRoleUsage + " " + releases[opFrameworkUpdate]
 	opts.RelatedActions = []string{actionFrameworkGet, actionProjectFrameworkSet, actionFrameworkDelete}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"framework_id": frameworkIDGuidance()}
 	opts.IndividualTool.Description = "Update a compliance framework and the projects that carry it. Returns: the framework's fields and warnings for what GitLab left undone. See also: gitlab_compliance_framework_get, gitlab_compliance_project_framework_set."
@@ -198,7 +198,7 @@ func templateListSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_template_list", editionUltimate,
 		"compliance framework templates", "SOC 2 template", "ISO 27001 template", "predefined compliance standards")
 	opts.Tags = append(opts.Tags, "template", "soc", "soc_2_template", "iso_27001_template")
-	opts.Usage = "List the compliance framework templates this GitLab release ships, such as SOC 2, ISO 27001 or NIST standards. With template_id, read one with the requirements and controls it creates. GitLab has them from release 19.1."
+	opts.Usage = "List the compliance framework templates this GitLab release ships, such as SOC 2, ISO 27001 or NIST standards. With template_id, read one with the requirements and controls it creates. " + releases[opTemplateList]
 	opts.RelatedActions = []string{actionFrameworkFromTemplate, actionFrameworkList}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"template_id": templateIDGuidance()}
 	opts.IndividualTool.Description = "List the compliance framework templates GitLab ships, or read one. Returns: id, version, name, description and color per template, and for one template its requirements with their controls. See also: gitlab_compliance_framework_create_from_template."
@@ -209,7 +209,7 @@ func frameworkFromTemplateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_create_from_template", editionUltimate,
 		"create a SOC 2 framework", "create a compliance framework from a template", "import a compliance standard")
 	opts.Tags = append(opts.Tags, "template", "soc", "soc_2_framework", "iso_27001_framework")
-	opts.Usage = "Create a compliance framework in a top-level group from a template GitLab ships, with its requirements and controls. name, description, color and default replace the template's. Read warnings in the answer: GitLab reports no error for a requirement or a control it could not create. " + groupRoleUsage + " GitLab has templates from release 19.1. " + experimentUsage
+	opts.Usage = "Create a compliance framework in a top-level group from a template GitLab ships, with its requirements and controls. name, description, color and default replace the template's. Read warnings in the answer: GitLab reports no error for a requirement or a control it could not create. " + groupRoleUsage + " " + releases[opCreateFromTemplate] + " " + experimentUsage
 	opts.RelatedActions = []string{actionTemplateList, actionFrameworkGet, actionProjectFrameworkSet, actionFrameworkUpdate}
 	opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{"namespace_path": namespacePathGuidance(), "template_id": templateIDGuidance()}
 	opts.IndividualTool.Description = "Create a compliance framework from a template. Returns: the framework's fields, its requirements with their controls, and warnings for what GitLab left out. See also: gitlab_compliance_framework_template_list, gitlab_compliance_framework_get."

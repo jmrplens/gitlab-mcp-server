@@ -13,6 +13,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -328,7 +329,7 @@ func TestRead_NewerField_IsAskedForAndGivenUp(t *testing.T) {
 			Name string `json:"name"`
 		} `json:"namespace"`
 	}
-	const undefined = `{"errors":[{"message":"Field 'name' doesn't exist on type 'Namespace'","extensions":{"code":"undefinedField"}}]}`
+	undefined := undefined("name")
 	flag := []string{"withOld"}
 	tests := []struct {
 		name    string
@@ -357,6 +358,39 @@ func TestRead_NewerField_IsAskedForAndGivenUp(t *testing.T) {
 			}
 			if len(*got) == 2 && strings.Contains((*got)[1].Query, "name @") {
 				t.Errorf("the second document still selects the field: %s", (*got)[1].Query)
+			}
+		})
+	}
+}
+
+// TestReadServed_FlagsOfSeveralReleases_AreGivenUpNewestFirst verifies that a
+// release that has one newer field and not another keeps the one it has, and
+// that the caller is told which ones were asked in the end.
+func TestReadServed_FlagsOfSeveralReleases_AreGivenUpNewestFirst(t *testing.T) {
+	const document = `query($withOld: Boolean, $withNew: Boolean) { namespace(fullPath: "g") { id path @include(if: $withOld) visibility @include(if: $withNew) } }`
+	const answered = `{"data":{"namespace":{"id":"1"}}}`
+	flags := []string{"withOld", "withNew"}
+	tests := []struct {
+		name    string
+		replies []reply
+		want    []string
+	}{
+		{"both served", []reply{{field: "visibility", body: answered}}, flags},
+		{"the older one served", []reply{{field: "visibility", body: undefined("visibility")}, {field: "path", body: answered}}, flags[:1]},
+		{"neither served", []reply{{field: "visibility", body: undefined("visibility")}, {field: "path", body: undefined("path")}, {field: "id", body: answered}}, []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, got := serve(t, tt.replies...)
+			data, said, served, err := readServed[map[string]any](t.Context(), client, "op", document, map[string]any{}, flags)
+			if err != nil || len(said) != 0 || data["namespace"] == nil {
+				t.Fatalf("readServed() = %v, %v, %v, want the answer", data, said, err)
+			}
+			if !slices.Equal(served, tt.want) {
+				t.Errorf("served = %v, want %v", served, tt.want)
+			}
+			if last := (*got)[len(*got)-1].Query; strings.Contains(last, "path") != slices.Contains(tt.want, "withOld") {
+				t.Errorf("the last document does not select what is served: %s", last)
 			}
 		})
 	}

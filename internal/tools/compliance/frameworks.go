@@ -6,6 +6,7 @@ package compliance
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -13,24 +14,25 @@ import (
 
 // queryListFrameworks reads a page of the frameworks a namespace may use: its
 // top-level group's, and those of the group the organization manages
-// compliance from.
+// compliance from. count is GitLab 18.6's.
 const queryListFrameworks = `
-query($fullPath: ID!, $ids: [ComplianceManagementFrameworkID!], $search: String, $sort: ComplianceFrameworkSort, $first: Int, $after: String, $last: Int, $before: String) {
+query($fullPath: ID!, $ids: [ComplianceManagementFrameworkID!], $search: String, $sort: ComplianceFrameworkSort, $first: Int, $after: String, $last: Int, $before: String, $withCount: Boolean!) {
   namespace(fullPath: $fullPath) {
     complianceFrameworks(ids: $ids, search: $search, sort: $sort, first: $first, after: $after, last: $last, before: $before) {
-      count
+      count @include(if: $withCount)
       nodes { id name description color default updatedAt namespaceId editPath }
       pageInfo { hasNextPage hasPreviousPage endCursor startCursor }
     }
   }
 }`
 
-// queryListProjectFrameworks reads a page of the frameworks a project carries.
+// queryListProjectFrameworks reads a page of the frameworks a project carries,
+// with the count of 18.6 as [queryListFrameworks] does.
 const queryListProjectFrameworks = `
-query($fullPath: ID!, $sort: ComplianceFrameworkSort, $first: Int, $after: String, $last: Int, $before: String) {
+query($fullPath: ID!, $sort: ComplianceFrameworkSort, $first: Int, $after: String, $last: Int, $before: String, $withCount: Boolean!) {
   project(fullPath: $fullPath) {
     complianceFrameworks(sort: $sort, first: $first, after: $after, last: $last, before: $before) {
-      count
+      count @include(if: $withCount)
       nodes { id name description color default updatedAt namespaceId editPath }
       pageInfo { hasNextPage hasPreviousPage endCursor startCursor }
     }
@@ -41,9 +43,9 @@ query($fullPath: ID!, $sort: ComplianceFrameworkSort, $first: Int, $after: Strin
 // the projects that carry it. GitLab holds at most 50 requirements in a
 // framework and 5 controls in a requirement, so both come whole; it pages the
 // security policies by 20 and no more, so the rest are said to be missing.
-// hasActiveProjects is GitLab 19.5's.
+// securityPolicies is GitLab 19.0's, and hasActiveProjects 19.5's.
 const queryGetFramework = `
-query($fullPath: ID!, $id: ComplianceManagementFrameworkID!, $first: Int, $after: String, $last: Int, $before: String, $withActiveProjects: Boolean!) {
+query($fullPath: ID!, $id: ComplianceManagementFrameworkID!, $first: Int, $after: String, $last: Int, $before: String, $withSecurityPolicies: Boolean!, $withActiveProjects: Boolean!) {
   namespace(fullPath: $fullPath) {
     complianceFrameworks(id: $id) {
       nodes {
@@ -56,7 +58,7 @@ query($fullPath: ID!, $id: ComplianceManagementFrameworkID!, $first: Int, $after
             }
           }
         }
-        securityPolicies {
+        securityPolicies @include(if: $withSecurityPolicies) {
           nodes {
             name type
             hasActiveProjects @include(if: $withActiveProjects)
@@ -84,9 +86,14 @@ const (
 	opFrameworkGet         = "get_compliance_framework"
 )
 
-// flagActiveProjects is the flag [queryGetFramework] puts the field of 19.5
-// behind.
-const flagActiveProjects = "withActiveProjects"
+// The flags the framework documents put their newer fields behind: the count of
+// both lists, from 18.6, and the two of [queryGetFramework], from 19.0 and
+// 19.5.
+const (
+	flagCount            = "withCount"
+	flagSecurityPolicies = "withSecurityPolicies"
+	flagActiveProjects   = "withActiveProjects"
+)
 
 // What a caller can check when a framework read answers nothing.
 const (
@@ -165,11 +172,12 @@ type ListProjectFrameworksInput struct {
 	toolutil.GraphQLCursorPaginationInput
 }
 
-// ListFrameworksOutput is a page of frameworks.
+// ListFrameworksOutput is a page of frameworks. The total is a pointer because
+// a release before 18.6 does not count them, and no framework is a count.
 type ListFrameworksOutput struct {
 	toolutil.HintableOutput
 	Frameworks []Framework                      `json:"frameworks"`
-	TotalCount int64                            `json:"total_count" jsonschema:"Frameworks that match, in every page"`
+	TotalCount *int64                           `json:"total_count,omitempty" jsonschema:"Frameworks that match, in every page. Absent, and so unknown, before GitLab 18.6"`
 	Pagination toolutil.GraphQLPaginationOutput `json:"pagination"`
 
 	// partial is GitLab's account of a page it answered in part, empty for a
@@ -189,12 +197,13 @@ type GetFrameworkInput struct {
 type GetFrameworkOutput struct {
 	toolutil.HintableOutput
 	Framework
-	Requirements         []FrameworkRequirement           `json:"requirements,omitempty"      jsonschema:"Every requirement of the framework"`
-	SecurityPolicies     []FrameworkPolicy                `json:"security_policies,omitempty" jsonschema:"Security policies scoped to the framework, the first 20"`
-	MoreSecurityPolicies bool                             `json:"more_security_policies,omitempty" jsonschema:"Whether the framework has more security policies than the 20 GitLab answers"`
-	Projects             []ProjectRef                     `json:"projects"                    jsonschema:"Projects that carry the framework, a page of them"`
-	ProjectsCount        int64                            `json:"projects_count"              jsonschema:"Projects that carry the framework, in every page, the ones the token cannot see included. Only those of the subgroup when GitLab limits them to the one namespace_path names"`
-	ProjectsPagination   toolutil.GraphQLPaginationOutput `json:"projects_pagination"`
+	Requirements            []FrameworkRequirement           `json:"requirements,omitempty"              jsonschema:"Every requirement of the framework"`
+	SecurityPolicies        []FrameworkPolicy                `json:"security_policies,omitempty"         jsonschema:"Security policies scoped to the framework, the first 20"`
+	MoreSecurityPolicies    bool                             `json:"more_security_policies,omitempty"    jsonschema:"Whether the framework has more security policies than the 20 GitLab answers"`
+	SecurityPoliciesUnknown bool                             `json:"security_policies_unknown,omitempty" jsonschema:"True on a GitLab before 19.0, which does not answer the security policies of a framework: it may have some"`
+	Projects                []ProjectRef                     `json:"projects"                            jsonschema:"Projects that carry the framework, a page of them"`
+	ProjectsCount           int64                            `json:"projects_count"                      jsonschema:"Projects that carry the framework, in every page, the ones the token cannot see included. Only those of the subgroup when GitLab limits them to the one namespace_path names"`
+	ProjectsPagination      toolutil.GraphQLPaginationOutput `json:"projects_pagination"`
 
 	// partial is GitLab's account of what it answered null in the framework.
 	partial string
@@ -212,10 +221,11 @@ type gqlFramework struct {
 	EditPath    string `json:"editPath"`
 }
 
-// gqlFrameworkPage is a page of frameworks with how many match in all.
+// gqlFrameworkPage is a page of frameworks with how many match in all, null
+// from a release that was not asked.
 type gqlFrameworkPage struct {
 	page[gqlFramework]
-	Count int64 `json:"count"`
+	Count *int64 `json:"count"`
 }
 
 // gqlRequirement is a requirement with its controls.
@@ -388,7 +398,7 @@ func ListFrameworks(ctx context.Context, client *gitlabclient.Client, input List
 	}
 	setText(vars, "search", input.Search)
 	setText(vars, "sort", input.Sort)
-	data, said, err := read[namespaceData[gqlFrameworkPage]](ctx, client, opFrameworkList, queryListFrameworks, vars)
+	data, said, err := read[namespaceData[gqlFrameworkPage]](ctx, client, opFrameworkList, queryListFrameworks, vars, flagCount)
 	if err != nil {
 		return ListFrameworksOutput{}, err
 	}
@@ -410,7 +420,7 @@ func ListProjectFrameworks(ctx context.Context, client *gitlabclient.Client, inp
 	}
 	vars["fullPath"] = path
 	setText(vars, "sort", input.Sort)
-	data, said, err := read[projectData[gqlFrameworkPage]](ctx, client, opFrameworkListProject, queryListProjectFrameworks, vars)
+	data, said, err := read[projectData[gqlFrameworkPage]](ctx, client, opFrameworkListProject, queryListProjectFrameworks, vars, flagCount)
 	if err != nil {
 		return ListFrameworksOutput{}, err
 	}
@@ -454,7 +464,7 @@ func GetFramework(ctx context.Context, client *gitlabclient.Client, input GetFra
 	}
 	vars["fullPath"] = path
 	vars["id"] = toolutil.FormatGID(gidFramework, input.FrameworkID)
-	data, said, err := read[namespaceData[nodes[gqlFrameworkDetail]]](ctx, client, opFrameworkGet, queryGetFramework, vars, flagActiveProjects)
+	data, said, served, err := readServed[namespaceData[nodes[gqlFrameworkDetail]]](ctx, client, opFrameworkGet, queryGetFramework, vars, []string{flagSecurityPolicies, flagActiveProjects})
 	if err != nil {
 		return GetFrameworkOutput{}, err
 	}
@@ -468,19 +478,24 @@ func GetFramework(ctx context.Context, client *gitlabclient.Client, input GetFra
 	if len(found) == 0 || found[0] == nil {
 		return GetFrameworkOutput{}, missing(opFrameworkGet, hintFramework, said)
 	}
-	return found[0].detail(said), nil
+	return found[0].detail(slices.Contains(served, flagSecurityPolicies), said), nil
 }
 
-// detail converts a framework read whole.
-func (f gqlFrameworkDetail) detail(said []toolutil.GraphQLError) GetFrameworkOutput {
+// detail converts a framework read whole. withPolicies says whether this
+// release was asked for the security policies: null is then something GitLab
+// hides, and otherwise something nobody asked.
+func (f gqlFrameworkDetail) detail(withPolicies bool, said []toolutil.GraphQLError) GetFrameworkOutput {
 	out := GetFrameworkOutput{
-		Framework:    f.output(),
-		Requirements: nested(f.Requirements, gqlRequirement.output),
-		Projects:     []ProjectRef{},
+		Framework:               f.output(),
+		Requirements:            nested(f.Requirements, gqlRequirement.output),
+		SecurityPoliciesUnknown: !withPolicies,
+		Projects:                []ProjectRef{},
 	}
 	nulled := requirementNulls(f.Requirements)
 	if f.Policies == nil {
-		nulled++
+		if withPolicies {
+			nulled++
+		}
 	} else {
 		out.SecurityPolicies = toolutil.NestedNodes(f.Policies.Nodes, gqlPolicy.output)
 		out.MoreSecurityPolicies = f.Policies.PageInfo.HasNextPage

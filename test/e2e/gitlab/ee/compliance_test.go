@@ -82,7 +82,7 @@ func TestCompliance_Frameworks_LiveInAGroupAndOnItsProjects(t *testing.T) {
 
 		found := harness.Do[compliance.ListFrameworksOutput](s, actionComplianceFrameworkList,
 			map[string]any{"namespace_path": group.Path, "search": first.Name, "first": 5})
-		if found.TotalCount != 1 || len(found.Frameworks) != 1 || found.Frameworks[0].ID != first.ID {
+		if found.TotalCount == nil || *found.TotalCount != 1 || len(found.Frameworks) != 1 || found.Frameworks[0].ID != first.ID {
 			e.T.Errorf("the search answered %+v, want framework %d alone", found, first.ID)
 		}
 

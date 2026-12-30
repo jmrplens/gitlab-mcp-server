@@ -325,7 +325,7 @@ var vulnerabilityActionMeta = map[string]vulnerabilityActionMetaEntry{
 		overrides:   []toolutil.InputSchemaOverride{getOptionalFields.Override()},
 	},
 	"gitlab_dismiss_vulnerability": {
-		usage:       "Dismiss a vulnerability with a reason (for example a false positive or accepted risk). Use during triage to mark a finding as not actionable.",
+		usage:       "Dismiss a vulnerability with a reason (for example a false positive or accepted risk). Use during triage to mark a finding as not actionable. Dismissing one already dismissed replaces its reason and its comment together and removes whichever is left out, so send both again.",
 		aliases:     []string{"dismiss vulnerability", "mark vulnerability false positive", "ignore vulnerability"},
 		related:     []string{actionVulnGet, actionVulnConfirm, actionVulnResolve, actionVulnRevert},
 		description: "Dismiss a vulnerability with a dismissal reason. Returns: the updated vulnerability with its new dismissed state and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.",

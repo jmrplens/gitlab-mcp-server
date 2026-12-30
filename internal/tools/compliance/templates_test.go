@@ -224,3 +224,16 @@ func TestCreateFrameworkFromTemplate_BadInput_IsRefusedBeforeAnyRequest(t *testi
 		})
 	}
 }
+
+// TestCreateFrameworkFromTemplate_NotAvailable_NamesTheRelease verifies that a
+// GitLab 19.0, which has the mutation in its schema and refuses it while its
+// feature flag is off, is answered with the release that has the templates:
+// the refusal reads like one about the role or the group.
+func TestCreateFrameworkFromTemplate_NotAvailable_NamesTheRelease(t *testing.T) {
+	client, _ := serve(t, reply{
+		field: "createComplianceFrameworkFromTemplate(",
+		body:  `{"data":{"payload":null},"errors":[{"message":"The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`,
+	})
+	_, err := CreateFrameworkFromTemplate(t.Context(), client, CreateFromTemplateInput{NamespacePath: "g", TemplateID: "soc2"})
+	wantError(t, err, opCreateFromTemplate, "GitLab has them from release 19.1")
+}

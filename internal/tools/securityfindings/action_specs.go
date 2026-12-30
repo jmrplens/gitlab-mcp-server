@@ -135,7 +135,7 @@ func listSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	// Only the list carries the plural: asked for the findings of a pipeline,
 	// find offers it before get, whose uuid nothing else answers.
 	opts.Tags = append(opts.Tags, "findings")
-	opts.Usage = "List the security report findings produced by one pipeline run. Filter by severity, scanner, state, or report_type (SAST, DAST, dependency scanning, container scanning, secret detection), sort by severity, and page through results when the prompt asks for a pipeline's scan findings or raw security report output. include adds what is not read by default, such as the severity_overrides people made and the issue_links and merge_request of the vulnerability a finding became. Use vulnerability.pipeline_security_summary first for an aggregate count, then this action for individual findings, and security_finding.get for one of them in full."
+	opts.Usage = "List the security report findings produced by one pipeline run. Filter by severity, scanner, state, or report_type (SAST, DAST, dependency scanning, container scanning, secret detection), sort by severity, and page through results when the prompt asks for a pipeline's scan findings or raw security report output. include adds what is not read by default, such as the severity_overrides people made and the issue_links and merge_request of the vulnerability a finding became. Each finding carries at most 100 severity_overrides and 100 issue_links, and nothing in the list says that it has more: security_finding.get does. Use vulnerability.pipeline_security_summary first for an aggregate count, then this action for individual findings, and security_finding.get for one of them in full."
 	opts.RelatedActions = []string{actionFindingGet, actionVulnList, actionVulnPipelineSummary, actionVulnSeverityCount, actionProjectGet}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 		// PipelineSecurityReportFindingSort has these two values. Without
@@ -184,7 +184,7 @@ func stateConfirmSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func stateDismissSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := changeOptions("gitlab_security_finding_state_dismiss",
 		"dismiss security finding", "ignore a scan finding", "mark finding as false positive")
-	opts.Usage = "Dismiss a security finding by its UUID, with a dismissal_reason and a comment. Use it to triage a finding of a pipeline or a merge request that the default branch does not hold yet. By vulnerability ID, vulnerability.dismiss does the same. Dismissing one already dismissed replaces the reason and the comment given, and keeps the one left out. " + createsVulnerability + " " + maintainerNote + since197
+	opts.Usage = "Dismiss a security finding by its UUID, with a dismissal_reason and a comment. Use it to triage a finding of a pipeline or a merge request that the default branch does not hold yet. Dismissing one already dismissed replaces the reason and the comment given, and keeps the one left out. By vulnerability ID, vulnerability.dismiss dismisses it too, and removes the one left out. " + createsVulnerability + " " + maintainerNote + since197
 	opts.RelatedActions = []string{actionFindingGet, actionFindingStateConfirm, actionFindingStateResolve, actionFindingStateRevert}
 	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 		commentLengthOverride(),

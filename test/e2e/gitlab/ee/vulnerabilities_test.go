@@ -525,6 +525,17 @@ func TestVulnerabilityLifecycle_SASTReport_ReadsAndMovesEveryState(t *testing.T)
 			e.T.Errorf("the dismissal answered state comment %q and reason %q, want %q and USED_IN_TESTS",
 				dismissed.Vulnerability.StateComment, dismissed.Vulnerability.DismissalReason, e2eDismissalComment)
 		}
+		// GitLab writes a dismissal of one already dismissed whole, so what the
+		// call leaves out is removed. The get reads it back, since the answer
+		// of the mutation could hold what GitLab had loaded before it.
+		harness.ExpectToolError(s, actionVulnerabilityDismiss, map[string]any{"id": own.ID, "dismissal_reason": ""}, "dismissal_reason")
+		assertVulnerabilityState(e, actionVulnerabilityDismiss,
+			harness.Do[vulnerabilities.MutationOutput](s, actionVulnerabilityDismiss, map[string]any{"id": own.ID}), own.ID, stateDismissed)
+		repeated := harness.Do[vulnerabilities.GetOutput](s, actionVulnerabilityGet, map[string]any{"id": own.ID}).Vulnerability
+		if repeated.DismissalReason != "" || repeated.StateComment != "" {
+			e.T.Errorf("a second dismissal without a reason or a comment leaves reason %q and comment %q, want neither",
+				repeated.DismissalReason, repeated.StateComment)
+		}
 
 		// GitLab 19.4 keeps answering the reason a vulnerability was dismissed
 		// with after it moves on, so a confirm after the

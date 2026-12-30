@@ -101,11 +101,56 @@ func TestListProjectFrameworks_SendsItsPathAndSort(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListProjectFrameworks() error = %v", err)
 	}
-	if want := (ListFrameworksOutput{Frameworks: []Framework{wantFramework()}, TotalCount: 1, Pagination: wantPage()}); !reflect.DeepEqual(out, want) {
+	if want := (ListFrameworksOutput{Frameworks: []Framework{wantFramework()}, TotalCount: new(int64(1)), Pagination: wantPage()}); !reflect.DeepEqual(out, want) {
 		t.Errorf("out = %+v, want %+v", out, want)
 	}
 	if want := map[string]any{"fullPath": "my-group/app", "sort": "NAME_DESC", "first": float64(20)}; !reflect.DeepEqual((*got)[0].Variables, want) {
 		t.Errorf("variables = %#v, want %#v", (*got)[0].Variables, want)
+	}
+}
+
+// undefined is GitLab's answer to a document that selects a field its release
+// does not have.
+func undefined(field string) string {
+	return `{"errors":[{"message":"Field '` + field + `' doesn't exist on type 'T'","extensions":{"code":"undefinedField"}}]}`
+}
+
+// TestFrameworkLists_ReleaseWithoutTheCount_LeaveTheTotalUnknown verifies both
+// lists against a release before 18.6, which does not count the frameworks: the
+// page is read without the count and has no total, which is not a total of
+// zero.
+func TestFrameworkLists_ReleaseWithoutTheCount_LeaveTheTotalUnknown(t *testing.T) {
+	const connection = `{"complianceFrameworks":{"nodes":[{` + frameworkJSON + `}],` + pageJSON + `}}`
+	want := ListFrameworksOutput{Frameworks: []Framework{wantFramework()}, Pagination: wantPage()}
+	lists := []struct {
+		name, owner string
+		ask         func(context.Context, *gitlabclient.Client) (ListFrameworksOutput, error)
+	}{
+		{"group", "namespace", func(ctx context.Context, client *gitlabclient.Client) (ListFrameworksOutput, error) {
+			return ListFrameworks(ctx, client, ListFrameworksInput{NamespacePath: "g"})
+		}},
+		{"project", "project", func(ctx context.Context, client *gitlabclient.Client) (ListFrameworksOutput, error) {
+			return ListProjectFrameworks(ctx, client, ListProjectFrameworksInput{ProjectPath: "g/p"})
+		}},
+	}
+	for _, list := range lists {
+		t.Run(list.name, func(t *testing.T) {
+			client, got := serve(
+				t,
+				reply{field: " count", body: undefined("count")},
+				reply{field: "complianceFrameworks(", body: `{"data":{"` + list.owner + `":` + connection + `}}`},
+			)
+			out, err := list.ask(t.Context(), client)
+			if err != nil {
+				t.Fatalf("list error = %v", err)
+			}
+			if !reflect.DeepEqual(out, want) {
+				t.Errorf("out = %+v, want %+v", out, want)
+			}
+			if strings.Contains((*got)[1].Query, " count") {
+				t.Errorf("the second document still selects count: %s", (*got)[1].Query)
+			}
+		})
 	}
 }
 
@@ -269,24 +314,48 @@ func TestGetFramework_HiddenPart_IsCounted(t *testing.T) {
 	}
 }
 
-// TestGetFramework_OlderRelease_IsReadWithoutTheNewerField verifies that a
-// release before 19.5, which has no hasActiveProjects, is asked again without
-// it, and that the policy then carries no answer to it.
-func TestGetFramework_OlderRelease_IsReadWithoutTheNewerField(t *testing.T) {
-	client, got := serve(
-		t,
-		reply{field: "hasActiveProjects", body: `{"errors":[{"message":"Field 'hasActiveProjects' doesn't exist","extensions":{"code":"undefinedField"}}]}`},
-		reply{field: "securityPolicies", body: frameworkAnswer(`,"securityPolicies":{"nodes":[{"name":"SAST"}]}`)},
-	)
-	out, err := GetFramework(t.Context(), client, GetFrameworkInput{NamespacePath: "my-group", FrameworkID: 7})
-	if err != nil {
-		t.Fatalf("GetFramework() error = %v", err)
+// TestGetFramework_OlderRelease_IsReadWithoutWhatItLacks verifies what each
+// older release answers: one from 19.0 to 19.4 has the security policies and
+// not whether they apply to an active project, and one before 19.0 has no
+// policies to answer, which is said to be unknown and is not counted as
+// something GitLab hides.
+func TestGetFramework_OlderRelease_IsReadWithoutWhatItLacks(t *testing.T) {
+	const bare = `,"complianceRequirements":{"nodes":[]},"projects":{"count":0,"nodes":[],"pageInfo":{}}`
+	newest := reply{field: "hasActiveProjects", body: undefined("hasActiveProjects")}
+	tests := []struct {
+		name    string
+		replies []reply
+		// left is a field the last document must not select.
+		left string
+		want GetFrameworkOutput
+	}{
+		{
+			"without hasActiveProjects",
+			[]reply{newest, {field: "securityPolicies", body: frameworkAnswer(bare + `,"securityPolicies":{"nodes":[{"name":"SAST"}],"pageInfo":{}}`)}},
+			"hasActiveProjects",
+			GetFrameworkOutput{Framework: wantFramework(), SecurityPolicies: []FrameworkPolicy{{Name: "SAST"}}, Projects: []ProjectRef{}},
+		},
+		{
+			"without securityPolicies",
+			[]reply{newest, {field: "securityPolicies", body: undefined("securityPolicies")}, {field: "complianceRequirements", body: frameworkAnswer(bare)}},
+			"securityPolicies",
+			GetFrameworkOutput{Framework: wantFramework(), SecurityPoliciesUnknown: true, Projects: []ProjectRef{}},
+		},
 	}
-	if want := []FrameworkPolicy{{Name: "SAST"}}; !reflect.DeepEqual(out.SecurityPolicies, want) {
-		t.Errorf("SecurityPolicies = %+v, want %+v", out.SecurityPolicies, want)
-	}
-	if strings.Contains((*got)[1].Query, "hasActiveProjects") {
-		t.Errorf("the second document still selects hasActiveProjects: %s", (*got)[1].Query)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, got := serve(t, tt.replies...)
+			out, err := GetFramework(t.Context(), client, GetFrameworkInput{NamespacePath: "my-group", FrameworkID: 7})
+			if err != nil {
+				t.Fatalf("GetFramework() error = %v", err)
+			}
+			if !reflect.DeepEqual(out, tt.want) {
+				t.Errorf("out = %+v, want %+v", out, tt.want)
+			}
+			if last := (*got)[len(*got)-1].Query; strings.Contains(last, tt.left) {
+				t.Errorf("the last document still selects %s: %s", tt.left, last)
+			}
+		})
 	}
 }
 
@@ -316,8 +385,9 @@ func TestGetFramework_NotAnswered_SaysWhy(t *testing.T) {
 // authenticated caller.
 func TestFrameworkDocuments_StayUnderTheComplexityLimit(t *testing.T) {
 	documents := map[string]string{
-		"list": queryListFrameworks, "list of a project": queryListProjectFrameworks,
-		"get": toolutil.TrimGraphQLDocument(queryGetFramework, map[string]any{"fullPath": "g", "id": "1", "first": 100}, flagActiveProjects),
+		"list":              toolutil.TrimGraphQLDocument(queryListFrameworks, map[string]any{"fullPath": "g", "first": 100}, flagCount),
+		"list of a project": toolutil.TrimGraphQLDocument(queryListProjectFrameworks, map[string]any{"fullPath": "g/p", "first": 100}, flagCount),
+		"get":               toolutil.TrimGraphQLDocument(queryGetFramework, map[string]any{"fullPath": "g", "id": "1", "first": 100}, flagSecurityPolicies, flagActiveProjects),
 	}
 	for name, document := range documents {
 		t.Run(name, func(t *testing.T) {

@@ -91,12 +91,39 @@ func TestStreamSpecs_Usage_SaysWhatTheCallerCannotSee(t *testing.T) {
 			if !strings.Contains(meta.usage, streamExperiment) {
 				t.Error("the usage does not say that the API is an experiment")
 			}
+			if got, want := strings.Contains(meta.usage, "Needs GitLab 18.2 or later."), !strings.HasPrefix(name, "stream_delete_"); got != want {
+				t.Errorf("the usage names GitLab 18.2: %t, want %t", got, want)
+			}
 			if got, want := strings.Contains(meta.usage, streamInstanceEmptyUsage), name == "stream_list_instance"; got != want {
 				t.Errorf("the usage says what an empty list of the instance means: %t, want %t", got, want)
 			}
 			kept := "GitLab writes the old and the new ones to its own audit events"
 			if got, want := strings.Contains(meta.usage, kept), strings.HasPrefix(name, "stream_update_"); got != want {
 				t.Errorf("the usage says that GitLab keeps the changed values: %t, want %t", got, want)
+			}
+		})
+	}
+}
+
+// TestStreamFilterSpecs_Usage_SaysWhichReleaseHoldsEventsBack holds each
+// filter action to the release that applies its filter: an older GitLab takes
+// the call and goes on sending every event, which no answer shows.
+func TestStreamFilterSpecs_Usage_SaysWhichReleaseHoldsEventsBack(t *testing.T) {
+	const applied = "GitLab applies this filter from 18.6."
+	want := map[string]string{
+		"stream_event_allow_add_group": applied, "stream_event_allow_add_instance": applied,
+		"stream_event_allow_remove_group": applied, "stream_event_allow_remove_instance": applied,
+		"stream_namespace_filter_create_group": applied, "stream_namespace_filter_create_instance": applied,
+		"stream_namespace_filter_delete_group": applied, "stream_namespace_filter_delete_instance": applied,
+		"stream_event_deny_add_group":       "Needs GitLab 19.1 or later. On 19.1 the call succeeds and no event is held back unless",
+		"stream_event_deny_remove_group":    "Needs GitLab 19.1 or later. On 19.1 the call succeeds and no event is held back unless",
+		"stream_event_deny_add_instance":    "Needs GitLab 19.6 or later.",
+		"stream_event_deny_remove_instance": "Needs GitLab 19.6 or later.",
+	}
+	for name, meta := range streamFilterMeta {
+		t.Run(name, func(t *testing.T) {
+			if sentence, known := want[name]; !known || !strings.Contains(meta.usage, sentence) {
+				t.Errorf("usage lacks %q: %s", sentence, meta.usage)
 			}
 		})
 	}

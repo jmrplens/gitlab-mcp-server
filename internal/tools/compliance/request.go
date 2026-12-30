@@ -96,16 +96,29 @@ type deletionAnswer struct {
 
 // read sends a query and returns its data with what GitLab said beside it.
 //
-// newer names the flags of the fields a supported release may not have yet.
-// They are asked for first, and the document is sent again without them when
-// GitLab answers that it has no such field, which it says before it runs
-// anything.
+// newer names the flags of the fields a supported release may not have yet, as
+// [readServed] takes them.
 func read[D any](ctx context.Context, client *gitlabclient.Client, op, document string, vars map[string]any, newer ...string) (D, []toolutil.GraphQLError, error) {
-	got, err := query[D](ctx, client, op, document, vars, newer)
-	if len(newer) > 0 && errors.Is(toolutil.GraphQLTopLevelError(op, got.Errors), toolutil.ErrGraphQLFieldNotServed) {
-		got, err = query[D](ctx, client, op, document, vars, nil)
+	data, said, _, err := readServed[D](ctx, client, op, document, vars, newer)
+	return data, said, err
+}
+
+// readServed is [read] for a caller that has to tell a field this release does
+// not have from one GitLab answered null: it also returns the flags of the
+// document GitLab took.
+//
+// newer goes from the oldest release to the newest. All of them are asked for
+// first, and the document is sent again without the newest one left each time
+// GitLab answers that it has no such field, which it says before it runs
+// anything. A release that has only some of them so keeps those.
+func readServed[D any](ctx context.Context, client *gitlabclient.Client, op, document string, vars map[string]any, newer []string) (data D, said []toolutil.GraphQLError, served []string, err error) {
+	served = newer
+	got, err := query[D](ctx, client, op, document, vars, served)
+	for len(served) > 0 && errors.Is(toolutil.GraphQLTopLevelError(op, got.Errors), toolutil.ErrGraphQLFieldNotServed) {
+		served = served[:len(served)-1]
+		got, err = query[D](ctx, client, op, document, vars, served)
 	}
-	return got.Data, got.Errors, err
+	return got.Data, got.Errors, served, err
 }
 
 // query sends a document once, with the selections the flags name.
@@ -141,14 +154,14 @@ func write[O any](ctx context.Context, client *gitlabclient.Client, op, object, 
 	if err != nil {
 		return nil, nil, toolutil.WrapErrWithMessage(op, err)
 	}
-	said := toolutil.GraphQLTopLevelError(op, got.Errors)
 	if got.Data.Payload == nil {
-		return nil, nil, refusedWrite(op, hint, said)
+		return nil, nil, refusedWrite(op, hint, got.Errors)
 	}
 	if refused := toolutil.GraphQLMutationError(op, got.Data.Payload.Errors); refused != nil {
 		return got.Data.Payload.Object, nil, toolutil.WrapErrWithHint(op, refused, hint)
 	}
 	if got.Data.Payload.Object == nil {
+		said := toolutil.GraphQLTopLevelError(op, got.Errors)
 		if said == nil {
 			said = fmt.Errorf("%s: GitLab answered the write without the %s", op, object)
 		}
@@ -168,7 +181,7 @@ func destroy(ctx context.Context, client *gitlabclient.Client, op, hint, documen
 		return toolutil.WrapErrWithMessage(op, err)
 	}
 	if got.Data.Payload == nil {
-		return refusedWrite(op, hint, toolutil.GraphQLTopLevelError(op, got.Errors))
+		return refusedWrite(op, hint, got.Errors)
 	}
 	if refused := toolutil.GraphQLMutationError(op, got.Data.Payload.Errors); refused != nil {
 		return toolutil.WrapErrWithHint(op, refused, hint)
@@ -177,12 +190,14 @@ func destroy(ctx context.Context, client *gitlabclient.Client, op, hint, documen
 }
 
 // refusedWrite is the error of a mutation GitLab answered without a payload:
-// the refusal it wrote, or that it wrote none.
-func refusedWrite(op, hint string, said error) error {
-	if said == nil {
+// the refusal it wrote with the hint [refusalHint] chooses, or that it wrote
+// none.
+func refusedWrite(op, hint string, said []toolutil.GraphQLError) error {
+	refused := toolutil.GraphQLTopLevelError(op, said)
+	if refused == nil {
 		return fmt.Errorf("%s: GitLab answered the mutation with no payload and no error, so whether it ran is unknown", op)
 	}
-	return toolutil.WrapErrWithHint(op, said, hint)
+	return toolutil.WrapErrWithHint(op, refused, refusalHint(op, hint, said))
 }
 
 // saidBeside is the warning of a write GitLab ran and said something beside,
@@ -196,10 +211,10 @@ func saidBeside(op, object string, said []toolutil.GraphQLError) []string {
 }
 
 // missing is the error of a read whose object GitLab answered null: what it
-// said, or not found.
+// said with the hint [refusalHint] chooses, or not found.
 func missing(op, hint string, said []toolutil.GraphQLError) error {
 	if refused := toolutil.GraphQLTopLevelError(op, said); refused != nil {
-		return toolutil.WrapErrWithHint(op, refused, hint)
+		return toolutil.WrapErrWithHint(op, refused, refusalHint(op, hint, said))
 	}
 	return toolutil.WrapErrWithHint(op, gl.ErrNotFound, hint)
 }

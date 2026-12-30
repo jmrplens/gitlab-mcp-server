@@ -18,8 +18,15 @@ func FormatFrameworkListMarkdown(out ListFrameworksOutput) string {
 	if len(out.Frameworks) == 0 {
 		return toolutil.EmptyMessage("compliance frameworks")
 	}
+	heading := toolutil.PaginationOutput{HasMore: out.Pagination.HasNextPage}
+	total := ""
+	if out.TotalCount != nil {
+		heading.TotalItems = *out.TotalCount
+	} else if out.Pagination.HasNextPage || out.Pagination.HasPreviousPage {
+		total = "GitLab counts the frameworks from release 18.6, so how many match in all is unknown until every page is read"
+	}
 	var b strings.Builder
-	toolutil.WriteListHeading(&b, "Compliance Frameworks", len(out.Frameworks), toolutil.PaginationOutput{TotalItems: out.TotalCount})
+	toolutil.WriteListHeading(&b, "Compliance Frameworks", len(out.Frameworks), heading)
 	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "Default", "Description", "Updated"))
 	for _, framework := range out.Frameworks {
 		b.WriteString(toolutil.MarkdownTableRow(
@@ -33,6 +40,7 @@ func FormatFrameworkListMarkdown(out ListFrameworksOutput) string {
 	toolutil.WriteGraphQLPagination(&b, out.Pagination, len(out.Frameworks))
 	toolutil.WriteHints(&b,
 		toolutil.PartialPageHint(out.partial),
+		total,
 		toolutil.HintAction(actionFrameworkGet, "read what a framework is made of and which projects carry it"),
 		toolutil.HintAction(actionProjectFrameworkSet, "choose the frameworks of a project"))
 	return b.String()
@@ -44,6 +52,9 @@ func FormatFrameworkMarkdown(out GetFrameworkOutput) string {
 	c := toolutil.NewCard(&b, frameworkHeading+out.Name)
 	writeFramework(c, out.Framework)
 	c.Int("Projects", out.ProjectsCount)
+	if out.SecurityPoliciesUnknown {
+		c.Field("Security policies", "unknown before GitLab 19.0")
+	}
 	writeRequirements(c, out.Requirements)
 	if len(out.SecurityPolicies) > 0 {
 		table := c.Table("Security Policies", "Name", "Type", "Source", "Inherited", "Active projects")

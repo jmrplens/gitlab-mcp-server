@@ -56,8 +56,8 @@ const DefaultProfileNames = "secret_detection, sast, dependency_scanning, depend
 // [DefaultProfileNames] exists, in the words every text offering the names
 // adds after them, so a caller of an older instance is not handed a name its
 // GitLab refuses. secret_detection is as old as scan profiles themselves
-// (18.7), which is the floor of the whole domain and needs no word of its
-// own. Read from Security::DefaultScanProfilesHelper at every stable branch
+// (18.7), which is before the attach itself ([needsMutations]), so it needs no
+// word of its own. Read from Security::DefaultScanProfilesHelper at every stable branch
 // from 18-7 to 19-5 and on master: sast arrives at 18.10 and
 // dependency_scanning at 18.11, both behind a feature flag until 19.0,
 // dependency_scanning_post_processing at 19.2, the Triage and Remediation
@@ -78,7 +78,16 @@ const RefusedByName = "container_scanning has no default profile, and the bare t
 // The operations every error of the attach and of the list opens with.
 const (
 	attachOperation = "attach security scan profile"
+	detachOperation = "detach security scan profile"
 	listOperation   = "list project scan profile statuses"
+)
+
+// The release each action needs, in the words the error of an older GitLab
+// carries and its usage repeats. GitLab 18.7 has the profiles and no way to use one:
+// the attach and the detach arrived in 18.9 and the statuses in 19.0.
+const (
+	needsMutations = "needs GitLab 18.9 or later"
+	needsStatuses  = "needs GitLab 19.0 or later"
 )
 
 // gidAuthority is the authority every global ID GitLab issues carries, as in
@@ -269,10 +278,7 @@ func Attach(ctx context.Context, client *gitlabclient.Client, input AttachInput)
 		"(not a personal namespace) and share one root namespace; requires Maintainer or Owner on the targets and Ultimate"
 	if input.Mode != "" {
 		if resp, err := attachWithMode(ctx, client, input); err != nil {
-			if requestFailed(resp) {
-				return MutationOutput{}, toolutil.WrapErrWithMessage(attachOperation, err)
-			}
-			return MutationOutput{}, toolutil.WrapErrWithHint(attachOperation, err,
+			return MutationOutput{}, mutationRefusal(attachOperation, resp, err,
 				"mode needs GitLab 19.6, and an older one refuses it: omit it there; "+hint)
 		}
 		return attachedOutput(input), nil
@@ -284,12 +290,31 @@ func Attach(ctx context.Context, client *gitlabclient.Client, input AttachInput)
 		GroupIDs:              input.GroupIDs,
 	}
 	if resp, err := client.GL().SecurityScanProfiles.AttachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
-		if requestFailed(resp) {
-			return MutationOutput{}, toolutil.WrapErrWithMessage(attachOperation, err)
-		}
-		return MutationOutput{}, toolutil.WrapErrWithHint(attachOperation, err, hint)
+		return MutationOutput{}, mutationRefusal(attachOperation, resp, err, hint)
 	}
 	return attachedOutput(input), nil
+}
+
+// mutationRefusal explains a mutation that attached or detached nothing: a
+// request that failed by what failed it, a GitLab without the mutation by the
+// release that has it, and any other refusal by hint.
+func mutationRefusal(operation string, resp *gl.Response, err error, hint string) error {
+	switch {
+	case requestFailed(resp):
+		return toolutil.WrapErrWithMessage(operation, err)
+	case mutationNotServed(err):
+		return toolutil.WrapErrWithHint(operation, err, "the action "+needsMutations+", whatever the role and the IDs are")
+	default:
+		return toolutil.WrapErrWithHint(operation, err, hint)
+	}
+}
+
+// mutationNotServed reports whether GitLab refused a mutation of this package
+// for not having it, or for not having the type of its input. client-go keeps
+// GitLab's messages and drops their codes, so the messages are what is read:
+// the releases that write them are published already and will not change them.
+func mutationNotServed(err error) bool {
+	return toolutil.ContainsAny(err, "doesn't exist on type 'Mutation'", "isn't a defined input type")
 }
 
 // requestFailed reports whether a mutation got no answer from GitLab's GraphQL
@@ -378,10 +403,7 @@ func Detach(ctx context.Context, client *gitlabclient.Client, input DetachInput)
 		GroupIDs:              input.GroupIDs,
 	}
 	if resp, err := client.GL().SecurityScanProfiles.DetachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
-		if requestFailed(resp) {
-			return MutationOutput{}, toolutil.WrapErrWithMessage("detach security scan profile", err)
-		}
-		return MutationOutput{}, toolutil.WrapErrWithHint("detach security scan profile", err,
+		return MutationOutput{}, mutationRefusal(detachOperation, resp, err,
 			"detach requires the persisted profile's numeric ID (from security_scan_profile.list_project_statuses), not a scan-type name; targets must belong to a group namespace and share one root namespace; requires Maintainer or Owner and Ultimate")
 	}
 	return MutationOutput{

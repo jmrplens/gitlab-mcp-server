@@ -11,6 +11,38 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestActionSpecs_RoleTexts_NameTheCustomRolePermission verifies that a usage
+// naming the roles an action takes also names the permission of a custom role
+// that does, and that the writes of a violation, which none gives, name none.
+func TestActionSpecs_RoleTexts_NameTheCustomRolePermission(t *testing.T) {
+	const manage, read = "admin_compliance_framework", "read_compliance_dashboard"
+	want := map[string]string{
+		"framework_create": manage, "framework_update": manage, "framework_delete": manage, "project_framework_set": manage,
+		"framework_create_from_template": manage, "requirement_create": manage, "requirement_update": manage, "requirement_delete": manage,
+		"control_create": manage, "control_update": manage, "control_delete": manage,
+		"violation_list": read, "violation_get": read, "compliance_status_list": read, "compliance_status_list_project": read,
+		"control_status_list_project": read, "framework_coverage_get": read,
+		"violation_update": "", "violation_issue_link_create": "", "violation_issue_link_delete": "",
+	}
+	for _, spec := range ActionSpecs(nil) {
+		permission, judged := want[spec.Name]
+		if !judged {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			if !strings.Contains(spec.Usage, "Security Manager") {
+				t.Fatalf("usage = %q, want the roles in it", spec.Usage)
+			}
+			if permission == "" && strings.Contains(spec.Usage, "custom role") {
+				t.Errorf("usage = %q, want no custom role, since none may change a violation", spec.Usage)
+			}
+			if !strings.Contains(spec.Usage, permission) {
+				t.Errorf("usage = %q, want the permission %s", spec.Usage, permission)
+			}
+		})
+	}
+}
+
 // specKind is what an action of the domain is to a caller.
 type specKind struct {
 	edition     string
