@@ -18,6 +18,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -573,4 +574,47 @@ func workItemSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[string]t
 		byTool[toolName] = spec
 	}
 	return byTool
+}
+
+// TestActionSpecs_AnEditionsTypes_AreNamedWhereTheListAnswersThem holds the
+// types only an Enterprise Edition defines to the two reads that take them. The
+// type list answers each by name with only_available false whatever the license,
+// so an unlicensed Enterprise Edition is let through and Community Edition,
+// which defines none, is not. The item list needs the license, since no work
+// item is of the type without it.
+func TestActionSpecs_AnEditionsTypes_AreNamedWhereTheListAnswersThem(t *testing.T) {
+	routes := map[string]toolutil.ActionRoute{}
+	for _, spec := range ActionSpecs(nil) {
+		routes[spec.Name] = spec.Route
+	}
+	for _, tc := range []struct {
+		name  string
+		build edition.Build
+		tier  edition.Tier
+		// byName and byFilter say whether the instance is let through.
+		byName, byFilter bool
+	}{
+		{name: "Community Edition", build: edition.BuildCommunity, tier: edition.Free},
+		{name: "Enterprise Edition without a license", build: edition.BuildEnterprise, tier: edition.Free, byName: true},
+		{name: "Ultimate", build: edition.BuildEnterprise, tier: edition.Ultimate, byName: true, byFilter: true},
+	} {
+		for _, value := range []string{"EPIC", "KEY_RESULT", "OBJECTIVE", "REQUIREMENT", "TEST_CASE"} {
+			t.Run(tc.name+" "+value, func(t *testing.T) {
+				for _, call := range []struct {
+					action string
+					params map[string]any
+					want   bool
+				}{
+					{specWorkItemTypeList, map[string]any{"name": value, "only_available": false}, tc.byName},
+					{specWorkItemList, map[string]any{"types": []any{value}}, tc.byFilter},
+				} {
+					route := routes[call.action]
+					route.TierPruned = toolutil.TierPrunedInput(route, tc.tier, tc.build)
+					if refused := toolutil.TierPrunedParams(route, call.params); (len(refused) == 0) != call.want {
+						t.Errorf("%s with %v refuses %v, want it let through = %t", call.action, call.params, refused, call.want)
+					}
+				}
+			})
+		}
+	}
 }
