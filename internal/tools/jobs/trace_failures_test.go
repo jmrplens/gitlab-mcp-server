@@ -556,6 +556,143 @@ func TestTraceFailures_CancelledContext_StopsTheScan(t *testing.T) {
 	}
 }
 
+// countedContext is a context that counts how often it is asked whether it has
+// ended, and answers that it has from the canceledAt-th time on.
+type countedContext struct {
+	context.Context
+	asked, canceledAt int
+}
+
+// Err counts the question and answers it.
+func (c *countedContext) Err() error {
+	c.asked++
+	if c.asked >= c.canceledAt {
+		return context.Canceled
+	}
+	return nil
+}
+
+// TestSearchFailures_Context_IsAskedEverySoManyLines verifies how often the
+// scan of a long log looks at its context: before the first line and then once
+// every [failureScanContextEvery] lines, so a call abandoned in the middle of
+// the scan stops there and a scan let run does not pay for the question at
+// every line.
+func TestSearchFailures_Context_IsAskedEverySoManyLines(t *testing.T) {
+	log := strings.Repeat("ok\n", 2*failureScanContextEvery+1)
+	for _, tc := range []struct {
+		name       string
+		canceledAt int
+		wantAsked  int
+		wantErr    error
+	}{
+		{"let run", 10, 3, nil},
+		{"abandoned in the middle", 2, 2, context.Canceled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := &countedContext{Context: t.Context(), canceledAt: tc.canceledAt}
+			if _, err := searchFailures(ctx, log, defaultFailureRegexp); !errors.Is(err, tc.wantErr) {
+				t.Errorf("searchFailures() error = %v, want %v", err, tc.wantErr)
+			}
+			if ctx.asked != tc.wantAsked {
+				t.Errorf("the context was asked %d times over %d lines, want %d", ctx.asked, 2*failureScanContextEvery+1, tc.wantAsked)
+			}
+		})
+	}
+}
+
+// TestJobTrace_AroundFailures_ASmallWindowLeavesItsShareToALargeOne verifies
+// that what a window needs is measured by the text it spans and not by where in
+// the log it stands: beside a window of a few hundred bytes far into the log,
+// one larger than the whole budget is given all that the small one leaves.
+func TestJobTrace_AroundFailures_ASmallWindowLeavesItsShareToALargeOne(t *testing.T) {
+	log := strings.Repeat("x", 60<<10) + "\nFAILED one\n" + strings.Repeat("y", 60<<10) + "\n" + strings.Repeat("ok\n", 200) + "FAILED two\n"
+	_, s := searchOf(t, log, TraceInput{})
+	if len(s.Windows) != 2 {
+		t.Fatalf("answered %d windows, want two", len(s.Windows))
+	}
+	small, large := s.Windows[1], s.Windows[0]
+	if small.Cut || small.Text != strings.Repeat("ok\n", failureWindowContextLines)+"FAILED two" {
+		t.Errorf("the small window is %q, cut %v; want it whole", small.Text, small.Cut)
+	}
+	if want := "FAILED one\n" + strings.Repeat("y", 60<<10) + "\n" + strings.Repeat("ok\n", failureWindowContextLines-1); !large.Cut || large.Text != strings.TrimSuffix(want, "\n") {
+		t.Errorf("the large window carries %d bytes, cut %v; want the %d from its match on, cut", len(large.Text), large.Cut, len(want)-1)
+	}
+}
+
+// onlyWindow is the window a search of text for re opens, which is to be one,
+// and the lines text has.
+func onlyWindow(t *testing.T, text string, re *regexp.Regexp) (w failureWindow, lines int) {
+	t.Helper()
+	var scan failureScan
+	for start := 0; start < len(text); lines++ {
+		end := lineEnd(text, start)
+		if re.MatchString(text[start:end]) {
+			scan.match(lines, start, end)
+		}
+		start = end + 1
+	}
+	if scan.open == nil || len(scan.head) != 0 {
+		t.Fatalf("a search of %q opened %d windows before %+v, want one alone", text, len(scan.head), scan.open)
+	}
+	return *scan.open, lines
+}
+
+// TestFailureWindowText_TightBudgets_KeepTheLinesThatFit verifies, to the
+// byte, what a window larger than its budget keeps: every match when the lines
+// from the first to the last fill the budget exactly, one match when they pass
+// it, that match cut when it passes the budget alone, and the neighbors on
+// whichever side has any, one that fills the budget exactly included.
+func TestFailureWindowText_TightBudgets_KeepTheLinesThatFit(t *testing.T) {
+	const twoMatches = "aa1\nKO2\nbb3\nKO4\ncc5\n"
+	for _, tc := range []struct {
+		name        string
+		text        string
+		budget      int
+		last        bool
+		want        TraceFailureWindow
+		wantLeftOut int
+	}{
+		{"both matches fill the budget", twoMatches, 11, false, TraceFailureWindow{StartLine: 2, EndLine: 4, MatchLine: 2, Text: "KO2\nbb3\nKO4"}, 0},
+		{"a byte less keeps the first match", twoMatches, 10, false, TraceFailureWindow{StartLine: 2, EndLine: 3, MatchLine: 2, Text: "KO2\nbb3"}, 1},
+		{"a byte less keeps the last match of the last window", twoMatches, 10, true, TraceFailureWindow{StartLine: 4, EndLine: 5, MatchLine: 4, Text: "KO4\ncc5"}, 1},
+		{"a match past the budget is cut", twoMatches, 2, false, TraceFailureWindow{StartLine: 2, EndLine: 2, MatchLine: 2, Text: "KO"}, 1},
+		{"and so is the last one of the last window", twoMatches, 2, true, TraceFailureWindow{StartLine: 4, EndLine: 4, MatchLine: 4, Text: "KO"}, 1},
+		{"lines below alone", "KO1\nbb2\ncc3\ndd4\n", 11, false, TraceFailureWindow{StartLine: 1, EndLine: 3, MatchLine: 1, Text: "KO1\nbb2\ncc3"}, 0},
+		{"lines above alone", "aa1\nbb2\ncc3\nKO4\n", 11, false, TraceFailureWindow{StartLine: 2, EndLine: 4, MatchLine: 4, Text: "bb2\ncc3\nKO4"}, 0},
+		{"a line below that fills the budget", "aa1\nKO2\nbb3\n", 7, false, TraceFailureWindow{StartLine: 2, EndLine: 3, MatchLine: 2, Text: "KO2\nbb3"}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			re := regexp.MustCompile("KO")
+			w, lines := onlyWindow(t, tc.text, re)
+			got, leftOut := failureWindowText(tc.text, w, lines, windowSpan(tc.text, w, lines), tc.budget, tc.last, re)
+			tc.want.Cut = true
+			if got != tc.want || leftOut != tc.wantLeftOut {
+				t.Errorf("failureWindowText() = %+v leaving %d matches out, want %+v leaving %d", got, leftOut, tc.want, tc.wantLeftOut)
+			}
+		})
+	}
+}
+
+// TestMatchingLines_CountsEveryLineAndPlacesTheFirst verifies the count over
+// part of a window: where the first match is, whatever follows it, and a last
+// line with nothing in it, which a pattern may match.
+func TestMatchingLines_CountsEveryLineAndPlacesTheFirst(t *testing.T) {
+	for _, tc := range []struct {
+		name, pattern, text string
+		wantN, wantFirst    int
+	}{
+		{"two after a line that does not match", "KO", "ok\nKO\nKO", 2, 1},
+		{"an empty last line", "^$", "ok\nok\n", 1, 2},
+		{"none", "KO", "ok\nok", 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if n, first := matchingLines(tc.text, 0, len(tc.text), regexp.MustCompile(tc.pattern)); n != tc.wantN || first != tc.wantFirst {
+				t.Errorf("matchingLines(%q) = %d with the first at %d, want %d at %d", tc.text, n, first, tc.wantN, tc.wantFirst)
+			}
+		})
+	}
+}
+
 // TestJobTrace_AroundFailures_LastLineWithoutABreak verifies a log whose last
 // line has no line break: the line is searched and its window ends with it.
 func TestJobTrace_AroundFailures_LastLineWithoutABreak(t *testing.T) {
@@ -699,6 +836,9 @@ func TestFormatTraceMarkdown_FailureSearch_NoMatch(t *testing.T) {
 	md := FormatTraceMarkdown(TraceOutput{JobID: 100, FailureSearch: &TraceFailureSearch{Pattern: defaultFailurePattern, LinesSearched: 12, Windows: []TraceFailureWindow{}}})
 	if !strings.Contains(md, "No line searched matched the pattern.") || strings.Contains(md, "```\n") || strings.Contains(md, "not searched") {
 		t.Errorf("FormatTraceMarkdown(no match) = %q, want the no-match note, no fence and no note on the part searched", md)
+	}
+	if strings.Contains(md, "are left out") || strings.Contains(md, "in no window shown") {
+		t.Errorf("FormatTraceMarkdown(no match) = %q, want no note on windows or lines left out", md)
 	}
 }
 
