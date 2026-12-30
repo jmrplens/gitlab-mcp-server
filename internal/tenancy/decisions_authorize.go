@@ -220,6 +220,8 @@ func authorizeDecisions() []Decision {
 				refuse(pkgTools, "filterActionSpecGroupsByTier"),
 				enforce(pkgTools, "pruneSpecFieldsByTier"),
 				enforce(pkgToolutil, "TierPrunedFields"),
+				enforce(pkgToolutil, "TierPrunedInput"),
+				enforce(pkgToolutil, "ServesNeed"),
 				enforce(pkgToolutil, "TierPrunedParams"),
 				enforce(pkgVisibility, "ToolActions.TierPrunedRefusal"),
 				refuse(pkgToolutil, "TierPrunedParamsRefusal"),

@@ -21,10 +21,9 @@ documents it as Free. The contributor reference is
 
 The catalog was filtered by one axis, the licensing tier, whose lowest value is Free. Two
 different GitLab installations are Free: Community Edition, and Enterprise Edition without a
-license, which is what most self-managed instances run. GitLab mounts the routes and declares
-the parameters of its `ee/` directory on the second whatever the license says, and gates only
-some of them by a licensed feature. So "Free" named two catalogs, and one of them had to be
-served wrong.
+license. GitLab mounts the routes and declares the parameters of its `ee/` directory on the
+second whatever the license says, and gates only some of them by a licensed feature. So "Free"
+named two catalogs, and one of them had to be served wrong.
 
 Measured on 2026-12-28 against GitLab 19.7.0, Community and unlicensed Enterprise Edition:
 
@@ -54,8 +53,9 @@ GitLab says that build is running.**
   leaves the question open, how `GET /license` is answered. Enterprise Edition mounts that route
   whatever the license. A `404` counts as Community Edition only with the body GitLab's own API
   gives an unmounted route, since a proxy answers `404` as well.
-- **What declares it**: `ActionSpec.EnterpriseBuildOnly` on an action, and the struct tag
-  `build:"ee"` on an input. A paid tier implies the build, so nothing carries both.
+- **What declares it**: `ActionSpec.EnterpriseBuildOnly` on an action, the struct tag
+  `build:"ee"` on an input, and `ActionRoute.MemberNeeds` on the members of an object the caller
+  fills, which the instance settings are. A paid tier implies the build, so nothing carries both.
 - **Community Edition is Free.** A Premium or Ultimate pinned there is served as Free, with a WARN
   that names the pin. The pin says which license to assume, and that build takes none.
 - **`ce` stays a spelling of `free`** and says nothing about the build. An instance named so that
@@ -90,9 +90,12 @@ GitLab says that build is running.**
 
 ### Positive
 
-- POS-001: Every action and parameter offered on a self-managed Free instance is one that
-  instance has, and a call for another is answered with the build it needs instead of a `404`
-  or an answer to a different question.
+- POS-001: An action or a parameter declared as Enterprise Edition's is not offered on a
+  Community Edition instance, and a call for one is answered with the build it needs instead of a
+  `404` or an answer to a different question. This holds for what is declared: a parameter nobody
+  marked is still offered, and the values of an enum are not narrowed, so `returned_fields` of
+  `issue.work_item_list` and `include` of `issue.work_item_get` name what the instance may lack
+  ([Tier Gating](../tier-gating.md#the-build-of-the-instance)).
 - POS-002: An Enterprise Edition instance without a license is served eleven actions it was
   refused, without any setting.
 - POS-003: The work item actions run on Community Edition.

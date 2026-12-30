@@ -145,6 +145,14 @@ type ActionRoute struct {
 	// still exists, and send it (issue 1239). It is frozen and shared like the
 	// schemas.
 	TierPruned map[string]string
+	// MemberNeeds are the members of a free-form object the input takes that
+	// not every instance has, by their path ("settings.maintenance_mode"),
+	// each with what it needs as TierPruned spells it. A `tier:` or `build:`
+	// tag says it of a field of the input type, and a key of a map has no
+	// field to carry one. The domain declares them ([ActionRoute.WithMemberNeeds])
+	// and the catalog adds to TierPruned the ones its tier or build does not
+	// serve ([TierPrunedInput]). It is frozen and shared like the schemas.
+	MemberNeeds map[string]string
 	// enumGuarded records that the handler already refuses a value outside
 	// an enum no served schema carries ([guardUnservableEnums]), so a spec
 	// rebuilt from this route does not wrap the handler a second time.
@@ -163,6 +171,13 @@ type ParameterGuidance struct {
 // WithParameterGuidance returns a copy of route with merged parameter guidance.
 func (route ActionRoute) WithParameterGuidance(guidance map[string]ParameterGuidance) ActionRoute {
 	route.ParameterGuidance = mergeActionSpecGuidance(route.ParameterGuidance, guidance)
+	return route
+}
+
+// WithMemberNeeds returns a copy of route whose input takes the members needs
+// names only where the instance has what each asks for ([ActionRoute.MemberNeeds]).
+func (route ActionRoute) WithMemberNeeds(needs map[string]string) ActionRoute {
+	route.MemberNeeds = needs
 	return route
 }
 

@@ -39,6 +39,9 @@ type ListInput struct {
 // left out when GitLab answers null, such as the lock of an unlocked state,
 // rather than written as the year one. Everything of the latest version is
 // left out for a state nothing has written yet, whose latestVersion is null.
+// The user a version names is the one that held the state's lock when it was
+// written, so a version pushed without a lock names none
+// (app/models/terraform/state.rb).
 // What 19.5 adds is absent on an older release, which is not asked (see
 // [List]), and the versions are on the get alone. The package's tests hold
 // each field to the schema.

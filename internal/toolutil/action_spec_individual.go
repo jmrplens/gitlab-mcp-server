@@ -6,7 +6,6 @@ package toolutil
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"strconv"
 	"strings"
 
@@ -132,16 +131,6 @@ func individualInputSchema(route ActionRoute) map[string]any {
 	})
 	schema, _ := derived.(map[string]any)
 	return schema
-}
-
-// TypeIdentity names a reflected type unambiguously, package path included,
-// since two packages may declare input types with the same name. It is the
-// form a transform name embeds when the transform depends on a type.
-func TypeIdentity(rt reflect.Type) string {
-	if rt == nil {
-		return ""
-	}
-	return rt.PkgPath() + "." + rt.String()
 }
 
 // NarrowingOnly returns the overrides with every claim removed that would make

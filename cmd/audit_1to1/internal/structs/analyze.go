@@ -208,6 +208,10 @@ const (
 	// no job_title, which client-go v3.18.0 deprecated as a param GitLab
 	// ignores.
 	jobTitleDiscarded = "GitLab discards it: neither POST /users nor PUT /users/:id declares job_title (lib/api/users.rb; gitlab-api-live.json, 19.6.1), so Grape drops the key and a caller who set it changed nothing; client-go v3.18.0 deprecated the option"
+	// userCreateMinutesDropped is the reason the user create input offers
+	// neither compute minutes limit, which client-go's CreateUserOptions
+	// carries.
+	userCreateMinutesDropped = "POST /users declares it among optional_params_ee (ee/lib/ee/api/helpers/users_helpers.rb:11-12 at v19.7.0-ee) and drops it before the user is built: Users::BuildService#build_user_params_for_admin keeps of an administrator's params only the ones admin_create_params lists (app/services/users/build_service.rb, with auditor and composite_identity_enforced added by ee/app/services/ee/users/build_service.rb), which neither limit is among, so a create that set one changed nothing; user.modify offers both, and Users::UpdateService assigns them"
 	// groupLabelPriority is the reason the group label inputs offer no
 	// priority, which client-go's options still carry.
 	groupLabelPriority = "GitLab discards it: neither POST nor PUT /groups/:id/labels declares priority, and the label helper applies one to a project label only, so a caller who set it changed nothing"
@@ -1227,6 +1231,9 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	// route declares the param.
 	"users.CreateInput.job_title": jobTitleDiscarded,
 	"users.ModifyInput.job_title": jobTitleDiscarded,
+	// Both limits are declared on the create and kept by the update alone.
+	"users.CreateInput.shared_runners_minutes_limit":       userCreateMinutesDropped,
+	"users.CreateInput.extra_shared_runners_minutes_limit": userCreateMinutesDropped,
 	// An SDK options field one of the routes it is sent to does not declare.
 	// The three notification updates share one options struct, and GitLab
 	// declares new_epic for the account-wide and the group settings and not

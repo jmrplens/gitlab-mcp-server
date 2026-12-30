@@ -144,7 +144,9 @@ func TestAdmin_SettingsAndAppearance(t *testing.T) {
 // TestAdmin_SettingsBeyondClientGo sets a number, a flag and a text that
 // client-go's options do not model, reads them back, and has an unknown name
 // and a value off a closed list refused without the rest of the patch being
-// applied. The three settings are ones no other test reads.
+// applied. The three settings are ones no other test reads, and every one named
+// here is a setting Community Edition has too: one it lacks is refused for the
+// build before the patch is judged, which the ce package covers.
 func TestAdmin_SettingsBeyondClientGo(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
 	s := e.On(harness.SurfaceMeta)
@@ -179,10 +181,10 @@ func TestAdmin_SettingsBeyondClientGo(t *testing.T) {
 	}
 
 	refused := harness.ExpectToolError(s, actionAdminSettingsUpdate, map[string]any{"settings": map[string]any{
-		"gitea_import_limit": 9, "not_a_setting": true, "duo_availability": "sometimes",
+		"gitea_import_limit": 9, "not_a_setting": true, "logging_field_schema_version": 7,
 	}}, "not_a_setting")
 	assertMentions(e, "the refusal of a value off a closed list", refused,
-		"duo_availability takes one of always_on, default_on, default_off, never_on")
+		"logging_field_schema_version takes one of 0, 1")
 	read = harness.Do[settings.GetOutput](s, actionAdminSettingsGet, nil)
 	if got := read.Settings["gitea_import_limit"]; got != want["gitea_import_limit"] {
 		e.T.Errorf("a refused patch left gitea_import_limit at %v, want %v", got, want["gitea_import_limit"])
@@ -422,15 +424,19 @@ func TestAdmin_FeatureFlags(t *testing.T) {
 		}
 		e.Run(scope.name, func(e *harness.Env) {
 			session := s.In(e)
-			// Both cases set the one flag, and a gate one leaves on it would
-			// be there for the next, so each case asserts its own delete. The
-			// deferred one is for a case that ends before it gets there.
-			adminDeferDelete(e, session, "feature flag "+name, actionAdminFeatureDelete, map[string]any{"name": name})
-			scoped := harness.Do[features.SetOutput](session, actionAdminFeatureSet, map[string]any{"name": name, "value": true, scope.name: scope.value})
+			// Each case has a flag of its own. GitLab answers 204 to a delete
+			// and keeps the flag when the process that answers read the names
+			// of the flags within the minute before this one was set
+			// (Feature.persisted_name? in lib/feature.rb), so a gate set
+			// before could still be there. The deferred delete is for a case
+			// that ends before its own.
+			own := name + "_" + scope.name
+			adminDeferDelete(e, session, "feature flag "+own, actionAdminFeatureDelete, map[string]any{"name": own})
+			scoped := harness.Do[features.SetOutput](session, actionAdminFeatureSet, map[string]any{"name": own, "value": true, scope.name: scope.value})
 			if scoped.Feature.State != "conditional" {
 				e.T.Errorf("feature_set for one %s answered state %q, want conditional", scope.name, scoped.Feature.State)
 			}
-			harness.DoVoid(session, actionAdminFeatureDelete, map[string]any{"name": name})
+			harness.DoVoid(session, actionAdminFeatureDelete, map[string]any{"name": own})
 		})
 	}
 }

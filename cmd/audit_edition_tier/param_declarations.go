@@ -116,6 +116,9 @@ const (
 	reasonProjectDeletionDateFilterInCE = "Community Edition declares the filter (lib/api/projects.rb:258 at v19.7.0-ee, whose own description still says Premium and Ultimate), hands it to the finder with no license check (lib/api/helpers.rb:1054-1056) and ProjectsFinder applies it on every tier (app/finders/projects_finder.rb:130 and 260-264, Project.marked_for_deletion_on in app/models/project.rb:765-767)."
 	// reasonSkipLDAPOnEveryTier answers the LDAP filter of the user list.
 	reasonSkipLDAPOnEveryTier = "Enterprise Edition declares skip_ldap (ee/lib/ee/api/helpers/users_helpers.rb:18 at v19.7.0-ee) and EE::UsersFinder#execute applies it with no license check, where the line below asks the license for the auditors filter (ee/app/finders/ee/users_finder.rb:9-10), so an Enterprise Edition instance without a license leaves the LDAP users out. Community Edition does not declare the parameter, so the field carries the build tag."
+	// reasonUserComputeMinutesOnEveryTier answers the two compute minute limits
+	// of a user update.
+	reasonUserComputeMinutesOnEveryTier = "An administrator sets it on every tier: Enterprise Edition declares it (ee/lib/ee/api/helpers/users_helpers.rb:11-12 at v19.7.0-ee) and Users::UpdateService assigns it with no license check, through the user's delegation to its personal namespace (ee/app/models/ee/user.rb:55-57), where the quota applies on every tier (Ci::Minutes::Quota#enabled?, ee/app/models/ci/minutes/quota.rb:14-16). Community Edition does not declare it, so the field carries the build tag."
 	// reasonGroupMilestoneOfARelease answers the milestone IDs of a release
 	// create and update.
 	reasonGroupMilestoneOfARelease = "Every tier takes the parameter, and what needs Premium is a group milestone: EE::MilestoneRelease#same_project_between_project_milestone_and_group refuses one unless the project has group_milestone_project_releases (ee/app/models/ee/milestone_release.rb:11-21 at v19.7.0-ee), a PREMIUM_FEATURES entry. A project milestone is taken on every tier. The description says so."
@@ -185,6 +188,9 @@ var declaredParamAnswers = map[string]paramDeclaration{
 	"release.update milestone_ids": {Documented: tierPremium, Category: categoryValueLevelGate, Reason: reasonGroupMilestoneOfARelease},
 
 	"user.list skip_ldap": {Documented: tierPremium, Category: categoryNotGated, Reason: reasonSkipLDAPOnEveryTier},
+
+	"user.modify shared_runners_minutes_limit":       {Documented: tierPremium, Category: categoryNotGated, Reason: reasonUserComputeMinutesOnEveryTier},
+	"user.modify extra_shared_runners_minutes_limit": {Documented: tierPremium, Category: categoryNotGated, Reason: reasonUserComputeMinutesOnEveryTier},
 }
 
 // answeredParamFinding is a finding a declaration answers, with the answer.

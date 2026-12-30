@@ -131,11 +131,25 @@ func unconfirmedSettings(patch, answer map[string]any) []string {
 		putBack := spec.resets && patch[key] == nil ||
 			name == "commit_email_hostname" && isUnset(patch[key]) ||
 			name == "enabled_git_access_protocol" && patch[key] == "all" && isUnset(answered)
-		if !present || !putBack && !confirms(patch[key], answered, len(spec.values) > 0) {
+		if !present || !putBack && !confirms(asAnswered(name, patch[key]), answered, len(spec.values) > 0) {
 			unconfirmed = append(unconfirmed, name)
 		}
 	}
 	return unconfirmed
+}
+
+// bytesPerMegabyte is what GitLab multiplies repository_size_limit by.
+const bytesPerMegabyte = 1024 * 1024
+
+// asAnswered is a value sent for a setting in the unit GitLab answers it in.
+// repository_size_limit alone has two: it is sent in megabytes and saved, and
+// answered, in bytes (ee/app/services/ee/application_settings/update_service.rb
+// at v19.7.0-ee).
+func asAnswered(name string, sent any) any {
+	if number, isNumber := asNumber(sent); isNumber && name == "repository_size_limit" {
+		return number * bytesPerMegabyte
+	}
+	return sent
 }
 
 // confirms reports whether answered can be what GitLab says of a setting it
@@ -188,8 +202,10 @@ func wantedNames(names []string) []string {
 // narrowed returns the settings whose name holds one of wanted, what the
 // server knows of every setting so named, one GitLab does not send back
 // included, and the names it has no description of, among them the settings the
-// update takes whether or not GitLab sends them back.
-func narrowed(values map[string]any, wanted []string) (GetOutput, error) {
+// update takes whether or not GitLab sends them back. reasons are the settings
+// this instance does not take, each with why ([notTaken]), which is said of one
+// in front of what it does.
+func narrowed(values map[string]any, wanted []string, reasons map[string]string) (GetOutput, error) {
 	isWanted := func(name string) bool {
 		return slices.ContainsFunc(wanted, func(part string) bool { return strings.Contains(name, part) })
 	}
@@ -215,6 +231,12 @@ func narrowed(values map[string]any, wanted []string) (GetOutput, error) {
 	for name, spec := range known {
 		if isWanted(name) {
 			out.About[name] = spec.describe()
+		}
+	}
+	for name, reason := range reasons {
+		if isWanted(name) {
+			out.About[name] = strings.TrimSpace(reason + " " + out.About[name])
+			delete(undescribed, name)
 		}
 	}
 	out.Undescribed = slices.Sorted(maps.Keys(undescribed))

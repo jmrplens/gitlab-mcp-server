@@ -213,7 +213,7 @@ func baseSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		adminUpdateSpec("topic_update", ownerTopics, toolutil.RouteAction(client, topics.Update), "gitlab_update_topic"),
 		adminDeleteSpec("topic_delete", ownerTopics, toolutil.DestructiveVoidAction(client, topics.Delete), "gitlab_delete_topic"),
 		adminSettingsGetSpec(client),
-		adminUpdateSpec("settings_update", ownerSettings, toolutil.RouteAction(client, settings.Update), "gitlab_update_settings"),
+		adminUpdateSpec("settings_update", ownerSettings, toolutil.RouteAction(client, settings.Update).WithMemberNeeds(settings.EditionNeeds()), "gitlab_update_settings"),
 		adminAppearanceGetSpec(client),
 		adminAppearanceUpdateSpec(client),
 		adminReadSpec("broadcast_message_list", ownerBroadcastMessages, toolutil.RouteAction(client, broadcastmessages.List), "gitlab_list_broadcast_messages"),
@@ -870,10 +870,10 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		},
 	},
 	"gitlab_delete_feature_flag": {
-		usage:       "Delete a feature flag by name (admin only), removing all of its gates and resetting it to its default state.",
+		usage:       "Delete a feature flag by name (admin only), removing all of its gates and resetting it to its default state. GitLab can answer success and keep a flag that was first set less than a minute before, so delete such a flag again a minute later.",
 		aliases:     []string{"delete feature flag", "remove feature toggle", "reset feature gate"},
 		related:     []string{actionFeatureList, actionFeatureSet, actionFeatureListDefs},
-		description: "Delete a feature flag. Returns: a success status. See also: gitlab_set_feature_flag, gitlab_list_features.",
+		description: "Delete a feature flag. Returns: a success status, which GitLab can also give when it kept a flag first set less than a minute before. Delete such a flag again a minute later. See also: gitlab_set_feature_flag, gitlab_list_features.",
 		guidance:    map[string]toolutil.ParameterGuidance{"name": guidanceFeatureFlagName},
 	},
 	"gitlab_get_license": {

@@ -25,7 +25,7 @@ import (
 // GetInput is the input for getting application settings. GitLab answers with
 // every setting and takes no filter; Names narrows what the caller is given.
 type GetInput struct {
-	Names []string `json:"names,omitempty" jsonschema:"Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. Omit for every setting with its value alone."`
+	Names []string `json:"names,omitempty" jsonschema:"Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. One this instance does not take says what it needs. Omit for every setting with its value alone."`
 }
 
 // GetOutput contains the application settings object GitLab answered with, as
@@ -34,7 +34,8 @@ type GetInput struct {
 // as an object and null fails it.
 //
 // About is set for a read of named settings: what the server knows of the ones
-// it describes, those GitLab takes and does not send back included.
+// it describes, those GitLab takes and does not send back included, and what
+// the ones this instance does not take need ([notTaken]).
 type GetOutput struct {
 	toolutil.HintableOutput
 	Settings map[string]any    `json:"settings,omitempty"`
@@ -78,7 +79,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (outp
 
 	published := publishedSettings(values)
 	if wanted := wantedNames(input.Names); len(wanted) > 0 {
-		return narrowed(published, wanted)
+		return narrowed(published, wanted, notTaken(client))
 	}
 	output.Settings = published
 	return output, nil
@@ -90,7 +91,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (outp
 // Settings is a map of setting keys to their new values,
 // matching the JSON field names from the GitLab API (snake_case).
 type UpdateInput struct {
-	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those.,required" secret:"names"`
+	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too, except one only a GitLab edition or tier this instance does not have takes, which is refused with what it needs. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those.,required" secret:"names"`
 }
 
 // UpdateOutput contains the application settings object GitLab answered the

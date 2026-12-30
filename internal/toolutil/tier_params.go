@@ -6,7 +6,6 @@ package toolutil
 import (
 	"context"
 	"fmt"
-	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -66,6 +65,35 @@ func collectTierPruned(rt reflect.Type, tier edition.Tier, build edition.Build, 
 	}
 }
 
+// TierPrunedInput returns everything the catalog prunes from the input schema
+// of route for an instance at tier, running build: the fields the tags of its
+// input type give to a higher tier or to the Enterprise Edition build
+// ([TierPrunedFields]), and the members [ActionRoute.MemberNeeds] does. It is
+// nil when there is nothing.
+func TierPrunedInput(route ActionRoute, tier edition.Tier, build edition.Build) map[string]string {
+	pruned := TierPrunedFields(route.InputType, tier, build)
+	for path, needs := range route.MemberNeeds {
+		if ServesNeed(needs, tier, build) {
+			continue
+		}
+		if pruned == nil {
+			pruned = map[string]string{}
+		}
+		pruned[path] = needs
+	}
+	return pruned
+}
+
+// ServesNeed reports whether an instance at tier, running build, serves what
+// asks for needs, spelled as in [ActionRoute.TierPruned]: a tier, or
+// [NeedsEnterpriseBuild].
+func ServesNeed(needs string, tier edition.Tier, build edition.Build) bool {
+	if needs == NeedsEnterpriseBuild {
+		return build.Serving(tier, false) == edition.BuildEnterprise
+	}
+	return edition.TierFromEdition(needs) <= tier
+}
+
 // TierPrunedParams returns, sorted, the params of a call to route that the
 // served input schema left out for a higher tier ([ActionRoute.TierPruned]),
 // each by the path the call gives it at ("allowed_to_push[1].member_role_id").
@@ -81,8 +109,15 @@ func collectTierPruned(rt reflect.Type, tier edition.Tier, build edition.Build, 
 // A param of the root is refused whatever it holds. One below it is let
 // through while it says nothing, as null, "" and an empty list do in an
 // object a client fills whole: the handler sends no more for it than for one
-// left out. A field of a list's entries is returned for the first
-// [nestedParamsNamed] entries that give it.
+// left out. A member [ActionRoute.MemberNeeds] names is refused whatever it
+// holds, since the handler sends the null of one, which clears it. A field of
+// a list's entries is returned for the first [nestedParamsNamed] entries that
+// give it.
+//
+// Every key and every entry of the params is met once, however many paths the
+// route has, as in [MissingNestedParamsRefusal]: the instance settings have
+// over two hundred, and a request body has room for hundreds of thousands of
+// keys.
 func TierPrunedParams(route ActionRoute, params map[string]any) []string {
 	if len(route.TierPruned) == 0 {
 		return nil
@@ -91,97 +126,178 @@ func TierPrunedParams(route ActionRoute, params map[string]any) []string {
 	if !decodes {
 		given = normalizeParamAliases(stripReservedKeys(params), route.InputType)
 	}
-	var pruned []string
-	for path := range route.TierPruned {
-		places := givenAtPath(given, "", path)
-		pruned = append(pruned, places[:min(len(places), nestedParamsNamed)]...)
-	}
-	slices.Sort(pruned)
-	return slices.Compact(pruned)
+	var reading prunedReading
+	reading.object(newPrunedParams(route), given)
+	slices.Sort(reading.given)
+	return slices.Compact(reading.given)
 }
 
-// givenAtPath returns the places object, itself given at base, holds a value
-// for the field at path, one for each entry of the lists on the way. A key is
-// matched to a field without regard to case, as encoding/json fills the
-// handler's input, and an object sent for a list is its one entry.
-func givenAtPath(object map[string]any, base, path string) []string {
-	field, below, nested := strings.Cut(path, ".")
+// prunedParams are the paths of [ActionRoute.TierPruned] as a tree, one level
+// for each object they go through: what they name in one object, by the
+// [foldedParamName] of each name, since a key is matched to a field without
+// regard to case, as encoding/json fills the handler's input. A name has more
+// than one entry when some paths go through it as a list and others do not.
+type prunedParams map[string][]*prunedParam
+
+// prunedParam is one name of one object in the paths of
+// [ActionRoute.TierPruned].
+type prunedParam struct {
+	// name is the param as the paths spell it, and isList reports that they go
+	// through the entries of it.
+	name   string
+	isList bool
+	// whole reports that a path ends here, and whateverItHolds that it is one
+	// [ActionRoute.MemberNeeds] names, given by a value that says nothing too.
+	whole, whateverItHolds bool
+	// below is what the paths name in the object, or in each entry of the
+	// list, that the param is.
+	below prunedParams
+	// places counts the places of the param the reading has named, no more than
+	// [nestedParamsNamed] of them.
+	places int
+}
+
+// newPrunedParams returns the tree of the paths route's instance does not
+// serve.
+func newPrunedParams(route ActionRoute) prunedParams {
+	params := prunedParams{}
+	for path := range route.TierPruned {
+		fields := strings.Split(path, ".")
+		object := params
+		for _, field := range fields[:len(fields)-1] {
+			object = object.named(field).below
+		}
+		param := object.named(fields[len(fields)-1])
+		_, param.whateverItHolds = route.MemberNeeds[path]
+		param.whole = true
+	}
+	return params
+}
+
+// named returns the param a segment of a path names, added when no path named
+// it before.
+func (params prunedParams) named(field string) *prunedParam {
 	name, isList := strings.CutSuffix(field, listEntries)
-	at := joinParamPath(base, name)
-	var given []string
-	for key, value := range object {
-		if !strings.EqualFold(key, name) {
-			continue
-		}
-		if !nested {
-			if base == "" || !saysNothing(value) {
-				given = append(given, at)
-			}
-			continue
-		}
-		entries := []any{value}
-		if list, ok := listValues(value); ok {
-			entries = list
-		}
-		for index, entry := range entries {
-			member, _ := entry.(map[string]any)
-			place := at
-			if isList {
-				place += "[" + strconv.Itoa(index) + "]"
-			}
-			given = append(given, givenAtPath(member, place, below)...)
+	folded := foldedParamName(name)
+	for _, param := range params[folded] {
+		if param.name == name && param.isList == isList {
+			return param
 		}
 	}
-	return given
+	param := &prunedParam{name: name, isList: isList, below: prunedParams{}}
+	params[folded] = append(params[folded], param)
+	return param
+}
+
+// prunedReading is one reading of a call's params against the [prunedParams]
+// of its route.
+type prunedReading struct {
+	// at is where the object being read is, one step for each object and list
+	// it is in, and empty for the params themselves.
+	at []prunedStep
+	// given are the places the call gives a pruned param at.
+	given []string
+}
+
+// prunedStep is one step of a place: a param, and the entry of it when the
+// path goes through its entries.
+type prunedStep struct {
+	param *prunedParam
+	entry int
+}
+
+// object reads the members of object, each key once, against what the paths
+// name in it.
+func (r *prunedReading) object(params prunedParams, object map[string]any) {
+	for key, value := range object {
+		for _, param := range params[foldedParamName(key)] {
+			r.param(param, value)
+		}
+	}
+}
+
+// param reads the value a call gives param. An object sent for a list is its
+// one entry, and a value below the root that says nothing gives the param only
+// when a path names it whatever it holds.
+func (r *prunedReading) param(param *prunedParam, value any) {
+	if param.whole && (len(r.at) == 0 || param.whateverItHolds || !saysNothing(value)) {
+		r.give(param)
+	}
+	if len(param.below) == 0 {
+		return
+	}
+	entries := []any{value}
+	if list, ok := listValues(value); ok {
+		entries = list
+	}
+	for index, entry := range entries {
+		member, _ := entry.(map[string]any)
+		r.at = append(r.at, prunedStep{param: param, entry: index})
+		r.object(param.below, member)
+		r.at = r.at[:len(r.at)-1]
+	}
+}
+
+// give adds the place param is given at, for the first [nestedParamsNamed] of
+// them.
+func (r *prunedReading) give(param *prunedParam) {
+	if param.places == nestedParamsNamed {
+		return
+	}
+	param.places++
+	var base string
+	for _, step := range r.at {
+		base = joinParamPath(base, step.param.name)
+		if step.param.isList {
+			base += "[" + strconv.Itoa(step.entry) + "]"
+		}
+	}
+	r.given = append(r.given, joinParamPath(base, param.name))
 }
 
 // DropEmptyTierPruned removes from params, the params of a call to route as a
 // client sent them, the members below their root that the served input schema
 // left out, for a higher tier or for the Enterprise Edition build, and that say
-// nothing, which are the ones
-// [TierPrunedParams] lets through, and reports whether there was one. The
-// schema refuses every member it does not hold, whatever its value, and the
-// decoder an empty text or list where the member is of another type, so a
-// caller that runs the call drops them before either reads the params.
+// nothing, which are the ones [TierPrunedParams] lets through, and reports
+// whether there was one. The schema refuses every member it does not hold,
+// whatever its value, and the decoder an empty text or list where the member is
+// of another type, so a caller that runs the call drops them before either
+// reads the params. A member [ActionRoute.MemberNeeds] names is never one of
+// them: its null is a value the handler sends, which the check refuses, and
+// taking it out would answer a call that ran without it.
 func DropEmptyTierPruned(route ActionRoute, params map[string]any) bool {
-	dropped := false
-	for path := range route.TierPruned {
-		root, below, nested := strings.Cut(path, ".")
-		if nested && dropEmptyBelow(params, strings.TrimSuffix(root, listEntries), below) {
-			dropped = true
-		}
+	if len(route.TierPruned) == 0 {
+		return false
 	}
-	return dropped
+	return newPrunedParams(route).dropEmpty(params, true)
 }
 
-// dropEmptyBelow removes the field at path from what object holds under name,
-// in any case of either, an object or the entries of a list, wherever it says
-// nothing, and reports whether it removed one.
-func dropEmptyBelow(object map[string]any, name, path string) bool {
-	field, below, nested := strings.Cut(path, ".")
-	field = strings.TrimSuffix(field, listEntries)
+// dropEmpty removes from object, and from the objects and the entries of the
+// lists below it, what the paths name there and says nothing, and reports
+// whether it removed one. Nothing is removed at the root, where a param is
+// refused whatever it holds.
+func (params prunedParams) dropEmpty(object map[string]any, atRoot bool) bool {
 	dropped := false
 	for key, value := range object {
-		if !strings.EqualFold(key, name) {
-			continue
-		}
-		entries, isList := value.([]any)
-		if !isList {
-			entries = []any{value}
-		}
-		for _, entry := range entries {
-			member, _ := entry.(map[string]any)
-			if nested {
-				if dropEmptyBelow(member, field, below) {
-					dropped = true
-				}
+		for _, param := range params[foldedParamName(key)] {
+			if param.whole && !param.whateverItHolds && !atRoot && saysNothing(value) {
+				delete(object, key)
+				dropped = true
 				continue
 			}
-			before := len(member)
-			maps.DeleteFunc(member, func(given string, held any) bool {
-				return strings.EqualFold(given, field) && saysNothing(held)
-			})
-			dropped = dropped || len(member) < before
+			if len(param.below) == 0 {
+				continue
+			}
+			entries, isList := value.([]any)
+			if !isList {
+				entries = []any{value}
+			}
+			for _, entry := range entries {
+				member, _ := entry.(map[string]any)
+				if param.below.dropEmpty(member, false) {
+					dropped = true
+				}
+			}
 		}
 	}
 	return dropped

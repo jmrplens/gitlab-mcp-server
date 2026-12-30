@@ -52,6 +52,10 @@ func usersDeclarations() []paramDeclaration {
 			"and Users::BuildService#build_user_params_for_admin keeps of an administrator's params only the ones " +
 			"admin_create_params lists (app/services/users/build_service.rb, with auditor and composite_identity_enforced " +
 			"added by ee/app/services/ee/users/build_service.rb), which this one is not among, so the create drops it"
+		reasonUserCreateMinutes = "ee/lib/ee/api/helpers/users_helpers.rb declares both compute minutes limits among the " +
+			"optional_params_ee of POST /users, and Users::BuildService#build_user_params_for_admin keeps of an " +
+			"administrator's params only the ones admin_create_params lists, which neither is among, so the create drops them " +
+			"and only the update assigns them"
 		reasonUserHardDelete = "lib/api/users.rb declares hard_delete on DELETE /users/:id, which lets it remove a group's sole owner " +
 			"and reaches the deletion through user.delete_async(params:), and DeleteUser takes no options, so it cannot send it"
 	)
@@ -92,6 +96,8 @@ func usersDeclarations() []paramDeclaration {
 	declared = append(declared, awaiting("DELETE /users/:id", reasonUserHardDelete, "hard_delete")...)
 	declared = append(declared, awaiting("POST /user/runners", reasonUserRunnerToken, "token_expires_at", "token_rotation_deadline")...)
 	add("POST /users", categoryDeclaredNotApplied, reasonUserCreateEditor, "policy_advanced_editor")
+	add("POST /users", categoryDeclaredNotApplied, reasonUserCreateMinutes,
+		"extra_shared_runners_minutes_limit", "shared_runners_minutes_limit")
 	declared = append(declared, awaiting("PUT /users/:id", reasonUserModify,
 		"color_scheme_id", "discord", "extra_shared_runners_minutes_limit", "github", "group_id_for_saml",
 		"pronouns", "shared_runners_minutes_limit")...)

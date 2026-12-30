@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
@@ -278,6 +279,10 @@ func TestUnconfirmedSettings_AnswersThatDiffer_AreNamedUnlessTheyCanBeTheSame(t 
 		{"one protocol answered empty", "enabled_git_access_protocol", "ssh", "", true},
 		{"a flag answered null", "auto_duo_code_review_enabled", true, nil, true},
 		{"a flag answered in another kind", "auto_duo_code_review_enabled", true, "yes", false},
+		{"megabytes answered in bytes", "repository_size_limit", float64(10), float64(10485760), false},
+		{"no limit answered as none", "repository_size_limit", float64(0), float64(0), false},
+		{"megabytes answered as the number that was sent", "repository_size_limit", float64(10), float64(10), true},
+		{"a size nobody can read", "repository_size_limit", "10", float64(10485760), false},
 		{"an empty list answered empty", "iframe_rendering_allowlist", []any{}, []any{}, false},
 		{"an empty list answered with entries", "iframe_rendering_allowlist", []any{}, []any{"youtube"}, true},
 	} {
@@ -303,6 +308,7 @@ func TestGet_Names_NarrowsTheAnswerAndSaysWhatTheSettingsDo(t *testing.T) {
 		"cube_api_key": "s3cr3t"
 	}`
 	client := testutil.NewTestClient(t, answering(answer))
+	client.SetTier(edition.Ultimate)
 
 	out, err := Get(t.Context(), client, GetInput{Names: []string{" Password_Authentication_Enabled_for ", "cube_api_key", "invite_members", ""}})
 	if err != nil {

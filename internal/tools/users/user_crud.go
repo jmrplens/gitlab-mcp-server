@@ -40,39 +40,37 @@ const deleteUserSoleOwnerHint = "the user is the sole owner of at least one grou
 // the stored job title, and client-go v3.18.0 deprecated both options as ones
 // GitLab ignores.
 type CreateInput struct {
-	Email                          string `json:"email" jsonschema:"The user email address,required"`
-	Name                           string `json:"name" jsonschema:"The user display name,required"`
-	Username                       string `json:"username" jsonschema:"The username,required"`
-	Password                       string `json:"password,omitempty" jsonschema:"The user password (required unless reset_password or force_random_password is set)" secret:"true"`
-	ResetPassword                  *bool  `json:"reset_password,omitempty" jsonschema:"Send a password reset email instead of setting password"`
-	ForceRandomPassword            *bool  `json:"force_random_password,omitempty" jsonschema:"Set a random password instead of requiring one"`
-	SkipConfirmation               *bool  `json:"skip_confirmation,omitempty" jsonschema:"Skip confirmation email and activate user immediately"`
-	Admin                          *bool  `json:"admin,omitempty" jsonschema:"Grant admin privileges"`
-	Auditor                        *bool  `json:"auditor,omitempty" tier:"premium" jsonschema:"Grant auditor privileges (Premium/Ultimate)"`
-	External                       *bool  `json:"external,omitempty" jsonschema:"Mark user as external"`
-	CanCreateGroup                 *bool  `json:"can_create_group,omitempty" jsonschema:"Allow the user to create groups"`
-	PrivateProfile                 *bool  `json:"private_profile,omitempty" jsonschema:"Make the user's profile private"`
-	ViewDiffsFileByFile            *bool  `json:"view_diffs_file_by_file,omitempty" jsonschema:"Show whitespace changes in diffs file by file"`
-	Bio                            string `json:"bio,omitempty" jsonschema:"User bio text"`
-	Location                       string `json:"location,omitempty" jsonschema:"User location"`
-	Organization                   string `json:"organization,omitempty" jsonschema:"User organization"`
-	Pronouns                       string `json:"pronouns,omitempty" jsonschema:"User pronouns"`
-	CommitEmail                    string `json:"commit_email,omitempty" jsonschema:"Email used for commits"`
-	PublicEmail                    string `json:"public_email,omitempty" jsonschema:"Publicly visible email address"`
-	WebsiteURL                     string `json:"website_url,omitempty" jsonschema:"User website URL"`
-	Linkedin                       string `json:"linkedin,omitempty" jsonschema:"LinkedIn account"`
-	Twitter                        string `json:"twitter,omitempty" jsonschema:"Twitter/X account"`
-	Discord                        string `json:"discord,omitempty" jsonschema:"Discord account"`
-	Github                         string `json:"github,omitempty" jsonschema:"GitHub account"`
-	Provider                       string `json:"provider,omitempty" jsonschema:"External provider name (use with extern_uid)"`
-	ExternUID                      string `json:"extern_uid,omitempty" jsonschema:"External UID for the provider"`
-	GroupIDForSAML                 *int64 `json:"group_id_for_saml,omitempty" tier:"premium" jsonschema:"ID of the group whose SAML provider the identity in provider and extern_uid belongs to (Premium/Ultimate)"`
-	ProjectsLimit                  *int64 `json:"projects_limit,omitempty" jsonschema:"Maximum number of projects the user can create"`
-	ThemeID                        *int64 `json:"theme_id,omitempty" jsonschema:"GitLab theme ID for the user's UI"`
-	ColorSchemeID                  *int64 `json:"color_scheme_id,omitempty" jsonschema:"Syntax-highlighting color scheme ID"`
-	SharedRunnersMinutesLimit      *int64 `json:"shared_runners_minutes_limit,omitempty" tier:"premium" jsonschema:"Shared runners minutes limit (admin, Premium/Ultimate)"`
-	ExtraSharedRunnersMinutesLimit *int64 `json:"extra_shared_runners_minutes_limit,omitempty" tier:"premium" jsonschema:"Extra shared runners minutes (admin, Premium/Ultimate)"`
-	Note                           string `json:"note,omitempty" jsonschema:"Admin note about the user"`
+	Email               string `json:"email" jsonschema:"The user email address,required"`
+	Name                string `json:"name" jsonschema:"The user display name,required"`
+	Username            string `json:"username" jsonschema:"The username,required"`
+	Password            string `json:"password,omitempty" jsonschema:"The user password (required unless reset_password or force_random_password is set)" secret:"true"`
+	ResetPassword       *bool  `json:"reset_password,omitempty" jsonschema:"Send a password reset email instead of setting password"`
+	ForceRandomPassword *bool  `json:"force_random_password,omitempty" jsonschema:"Set a random password instead of requiring one"`
+	SkipConfirmation    *bool  `json:"skip_confirmation,omitempty" jsonschema:"Skip confirmation email and activate user immediately"`
+	Admin               *bool  `json:"admin,omitempty" jsonschema:"Grant admin privileges"`
+	Auditor             *bool  `json:"auditor,omitempty" tier:"premium" jsonschema:"Grant auditor privileges (Premium/Ultimate)"`
+	External            *bool  `json:"external,omitempty" jsonschema:"Mark user as external"`
+	CanCreateGroup      *bool  `json:"can_create_group,omitempty" jsonschema:"Allow the user to create groups"`
+	PrivateProfile      *bool  `json:"private_profile,omitempty" jsonschema:"Make the user's profile private"`
+	ViewDiffsFileByFile *bool  `json:"view_diffs_file_by_file,omitempty" jsonschema:"Show whitespace changes in diffs file by file"`
+	Bio                 string `json:"bio,omitempty" jsonschema:"User bio text"`
+	Location            string `json:"location,omitempty" jsonschema:"User location"`
+	Organization        string `json:"organization,omitempty" jsonschema:"User organization"`
+	Pronouns            string `json:"pronouns,omitempty" jsonschema:"User pronouns"`
+	CommitEmail         string `json:"commit_email,omitempty" jsonschema:"Email used for commits"`
+	PublicEmail         string `json:"public_email,omitempty" jsonschema:"Publicly visible email address"`
+	WebsiteURL          string `json:"website_url,omitempty" jsonschema:"User website URL"`
+	Linkedin            string `json:"linkedin,omitempty" jsonschema:"LinkedIn account"`
+	Twitter             string `json:"twitter,omitempty" jsonschema:"Twitter/X account"`
+	Discord             string `json:"discord,omitempty" jsonschema:"Discord account"`
+	Github              string `json:"github,omitempty" jsonschema:"GitHub account"`
+	Provider            string `json:"provider,omitempty" jsonschema:"External provider name (use with extern_uid)"`
+	ExternUID           string `json:"extern_uid,omitempty" jsonschema:"External UID for the provider"`
+	GroupIDForSAML      *int64 `json:"group_id_for_saml,omitempty" tier:"premium" jsonschema:"ID of the group whose SAML provider the identity in provider and extern_uid belongs to (Premium/Ultimate)"`
+	ProjectsLimit       *int64 `json:"projects_limit,omitempty" jsonschema:"Maximum number of projects the user can create"`
+	ThemeID             *int64 `json:"theme_id,omitempty" jsonschema:"GitLab theme ID for the user's UI"`
+	ColorSchemeID       *int64 `json:"color_scheme_id,omitempty" jsonschema:"Syntax-highlighting color scheme ID"`
+	Note                string `json:"note,omitempty" jsonschema:"Admin note about the user"`
 
 	// Avatar is uploaded with the create, which GitLab takes only as a
 	// multipart form.
@@ -170,9 +168,9 @@ type ModifyInput struct {
 	Discord                        *string `json:"discord,omitempty" jsonschema:"Discord user ID, 17 to 20 digits. GitLab refuses a Discord username. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	Github                         *string `json:"github,omitempty" jsonschema:"GitHub username. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	ColorSchemeID                  *int64  `json:"color_scheme_id,omitempty" jsonschema:"Syntax highlighting color scheme of the file viewer: 1 (Light), 2 (Dark), 3 (Solarized Light), 4 (Solarized Dark), 5 (Monokai), 6 (None) or 7 (Dracula)"`
-	PolicyAdvancedEditor           *bool   `json:"policy_advanced_editor,omitempty" build:"ee" jsonschema:"Whether the user edits security policies in the advanced editor. Needs GitLab Enterprise Edition"`
-	SharedRunnersMinutesLimit      *int64  `json:"shared_runners_minutes_limit,omitempty" tier:"premium" jsonschema:"Compute minutes the user's personal namespace may use a month: 0 is unlimited and a greater value is the limit. It replaces the limit inherited from the instance, and this action cannot return the user to inheriting it (Premium/Ultimate)"`
-	ExtraSharedRunnersMinutesLimit *int64  `json:"extra_shared_runners_minutes_limit,omitempty" tier:"premium" jsonschema:"Extra compute minutes for the user's personal namespace, used once the monthly ones run out (Premium/Ultimate)"`
+	PolicyAdvancedEditor           *bool   `json:"policy_advanced_editor,omitempty" build:"ee" jsonschema:"Whether the user edits security policies in the advanced editor. Needs GitLab Enterprise Edition, which alone has that editor"`
+	SharedRunnersMinutesLimit      *int64  `json:"shared_runners_minutes_limit,omitempty" build:"ee" jsonschema:"Compute minutes the user's personal namespace may use a month: 0 is unlimited and a greater value is the limit. It replaces the limit inherited from the instance, and this action cannot return the user to inheriting it. Needs GitLab Enterprise Edition"`
+	ExtraSharedRunnersMinutesLimit *int64  `json:"extra_shared_runners_minutes_limit,omitempty" build:"ee" jsonschema:"Extra compute minutes for the user's personal namespace, used once the monthly ones run out. Needs GitLab Enterprise Edition"`
 	GroupIDForSAML                 *int64  `json:"group_id_for_saml,omitempty" tier:"premium" jsonschema:"ID of the group whose SAML provider the identity in provider and extern_uid belongs to. Send it with both, with provider group_saml. GitLab saves no identity and reports no error for a group without a SAML provider, so read the user's identities back afterwards (Premium/Ultimate)"`
 
 	// Avatar is uploaded with the change, which GitLab takes only as a
@@ -314,39 +312,37 @@ func intPtr(v *int64) *int {
 // from the request.
 func buildCreateUserOptions(input CreateInput) *gl.CreateUserOptions {
 	return &gl.CreateUserOptions{
-		Email:                          new(input.Email),
-		Name:                           new(input.Name),
-		Username:                       new(input.Username),
-		Password:                       strPtr(input.Password),
-		ResetPassword:                  input.ResetPassword,
-		ForceRandomPassword:            input.ForceRandomPassword,
-		SkipConfirmation:               input.SkipConfirmation,
-		Admin:                          input.Admin,
-		Auditor:                        input.Auditor,
-		External:                       input.External,
-		CanCreateGroup:                 input.CanCreateGroup,
-		PrivateProfile:                 input.PrivateProfile,
-		ViewDiffsFileByFile:            input.ViewDiffsFileByFile,
-		Bio:                            strPtr(input.Bio),
-		Location:                       strPtr(input.Location),
-		Organization:                   strPtr(input.Organization),
-		Pronouns:                       strPtr(input.Pronouns),
-		CommitEmail:                    strPtr(input.CommitEmail),
-		PublicEmail:                    strPtr(input.PublicEmail),
-		WebsiteURL:                     strPtr(input.WebsiteURL),
-		Linkedin:                       strPtr(input.Linkedin),
-		Twitter:                        strPtr(input.Twitter),
-		Discord:                        strPtr(input.Discord),
-		Github:                         strPtr(input.Github),
-		Provider:                       strPtr(input.Provider),
-		ExternUID:                      strPtr(input.ExternUID),
-		Note:                           strPtr(input.Note),
-		ProjectsLimit:                  input.ProjectsLimit,
-		ThemeID:                        input.ThemeID,
-		ColorSchemeID:                  intPtr(input.ColorSchemeID),
-		GroupIDForSAML:                 intPtr(input.GroupIDForSAML),
-		SharedRunnersMinutesLimit:      intPtr(input.SharedRunnersMinutesLimit),
-		ExtraSharedRunnersMinutesLimit: intPtr(input.ExtraSharedRunnersMinutesLimit),
+		Email:               new(input.Email),
+		Name:                new(input.Name),
+		Username:            new(input.Username),
+		Password:            strPtr(input.Password),
+		ResetPassword:       input.ResetPassword,
+		ForceRandomPassword: input.ForceRandomPassword,
+		SkipConfirmation:    input.SkipConfirmation,
+		Admin:               input.Admin,
+		Auditor:             input.Auditor,
+		External:            input.External,
+		CanCreateGroup:      input.CanCreateGroup,
+		PrivateProfile:      input.PrivateProfile,
+		ViewDiffsFileByFile: input.ViewDiffsFileByFile,
+		Bio:                 strPtr(input.Bio),
+		Location:            strPtr(input.Location),
+		Organization:        strPtr(input.Organization),
+		Pronouns:            strPtr(input.Pronouns),
+		CommitEmail:         strPtr(input.CommitEmail),
+		PublicEmail:         strPtr(input.PublicEmail),
+		WebsiteURL:          strPtr(input.WebsiteURL),
+		Linkedin:            strPtr(input.Linkedin),
+		Twitter:             strPtr(input.Twitter),
+		Discord:             strPtr(input.Discord),
+		Github:              strPtr(input.Github),
+		Provider:            strPtr(input.Provider),
+		ExternUID:           strPtr(input.ExternUID),
+		Note:                strPtr(input.Note),
+		ProjectsLimit:       input.ProjectsLimit,
+		ThemeID:             input.ThemeID,
+		ColorSchemeID:       intPtr(input.ColorSchemeID),
+		GroupIDForSAML:      intPtr(input.GroupIDForSAML),
 	}
 }
 
