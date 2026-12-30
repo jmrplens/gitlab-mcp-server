@@ -14,29 +14,34 @@ import (
 )
 
 // SetJiraInput is the input for configuring the Jira integration.
+//
+// Two options of gl.SetJiraServiceOptions are left out because GitLab does not
+// act on them. active is overwritten: the PUT of
+// lib/api/integrations/integratable_operations.rb merges active: true into the
+// params, so a false turned Jira on, and only the DELETE turns it off.
+// jira_issue_transition_automatic is a data field of Integrations::Jira that
+// the route does not declare, so Grape drops it.
 type SetJiraInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	URL       string               `json:"url" jsonschema:"Jira instance base URL,required"`
+	URL       string               `json:"url" jsonschema:"Jira instance base URL,required" secret:"url"`
 	// The optional texts and lists are pointers or nil-able slices so the
 	// empty value that removes one reaches GitLab. Integrations::Jira allows
 	// a blank API URL, issue prefix, issue regex and transition ID, and
 	// requires the username only under basic authentication, which it
 	// answers itself (app/models/integrations/jira.rb, issue 1306).
-	Username                     *string  `json:"username,omitempty" jsonschema:"Jira username. Pass an empty string to remove it, which GitLab refuses under basic authentication. Omit the field to leave it untouched"`
-	Password                     string   `json:"password,omitempty" jsonschema:"Jira password or API token. GitLab requires it on every update,required" secret:"true"`
-	Active                       *bool    `json:"active,omitempty" jsonschema:"Enable or disable the integration"`
-	APIURL                       *string  `json:"api_url,omitempty" jsonschema:"Jira API URL (overrides base URL). Pass an empty string to remove it. Omit the field to leave it untouched"`
-	JiraAuthType                 *int64   `json:"jira_auth_type,omitempty" jsonschema:"Jira auth type (0=basic, 1=token)"`
-	JiraIssuePrefix              *string  `json:"jira_issue_prefix,omitempty" jsonschema:"Jira issue key prefix. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	JiraIssueRegex               *string  `json:"jira_issue_regex,omitempty" jsonschema:"Custom regex for Jira issue keys. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	JiraIssueTransitionAutomatic *bool    `json:"jira_issue_transition_automatic,omitempty" jsonschema:"Auto-transition Jira issues"`
-	JiraIssueTransitionID        *string  `json:"jira_issue_transition_id,omitempty" jsonschema:"Jira transition ID. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	CommitEvents                 *bool    `json:"commit_events,omitempty" jsonschema:"Trigger on commit events"`
-	MergeRequestsEvents          *bool    `json:"merge_requests_events,omitempty" jsonschema:"Trigger on merge request events"`
-	CommentOnEventEnabled        *bool    `json:"comment_on_event_enabled,omitempty" jsonschema:"Add comments on Jira issues for events"`
-	IssuesEnabled                *bool    `json:"issues_enabled,omitempty" jsonschema:"Enable Jira issues integration"`
-	ProjectKeys                  []string `json:"project_keys,omitempty" jsonschema:"Jira project keys whose issues GitLab shows and links (used when issues_enabled is true). Pass [] to remove the restriction, so the issues of every Jira project are shown. Omit the field to leave them untouched"`
-	UseInheritedSettings         *bool    `json:"use_inherited_settings,omitempty" jsonschema:"Use inherited settings from group"`
+	Username              *string  `json:"username,omitempty" jsonschema:"Jira username. Pass an empty string to remove it, which GitLab refuses under basic authentication. Omit the field to leave it untouched"`
+	Password              string   `json:"password,omitempty" jsonschema:"Jira password or API token. GitLab requires it on every update,required" secret:"true"`
+	APIURL                *string  `json:"api_url,omitempty" jsonschema:"Jira API URL (overrides base URL). Pass an empty string to remove it. Omit the field to leave it untouched" secret:"url"`
+	JiraAuthType          *int64   `json:"jira_auth_type,omitempty" jsonschema:"Jira authentication type: 0=basic, 1=Jira personal access token (Jira Data Center and Jira Server only), 2=Jira Cloud service account (GitLab 19.0 and later, needs api_url)"`
+	JiraIssuePrefix       *string  `json:"jira_issue_prefix,omitempty" jsonschema:"Jira issue key prefix. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	JiraIssueRegex        *string  `json:"jira_issue_regex,omitempty" jsonschema:"Custom regex for Jira issue keys. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	JiraIssueTransitionID *string  `json:"jira_issue_transition_id,omitempty" jsonschema:"Jira transition ID. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	CommitEvents          *bool    `json:"commit_events,omitempty" jsonschema:"Trigger on commit events"`
+	MergeRequestsEvents   *bool    `json:"merge_requests_events,omitempty" jsonschema:"Trigger on merge request events"`
+	CommentOnEventEnabled *bool    `json:"comment_on_event_enabled,omitempty" jsonschema:"Add comments on Jira issues for events"`
+	IssuesEnabled         *bool    `json:"issues_enabled,omitempty" jsonschema:"Enable Jira issues integration"`
+	ProjectKeys           []string `json:"project_keys,omitempty" jsonschema:"Jira project keys whose issues GitLab shows and links (used when issues_enabled is true). Pass [] to remove the restriction, so the issues of every Jira project are shown. Omit the field to leave them untouched"`
+	UseInheritedSettings  *bool    `json:"use_inherited_settings,omitempty" jsonschema:"Pass true to inherit the settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the project its own settings"`
 	// Fields added in client-go v2.42.0.
 	VulnerabilitiesEnabled      *bool   `json:"vulnerabilities_enabled,omitempty" jsonschema:"Create Jira issues for vulnerabilities"`
 	VulnerabilitiesIssueType    *int64  `json:"vulnerabilities_issuetype,omitempty" jsonschema:"Jira issue type ID used for vulnerability tickets (when vulnerabilities_enabled is true)"`
@@ -60,22 +65,20 @@ func SetJira(ctx context.Context, client *gitlabclient.Client, input SetJiraInpu
 	// Pointer fields are assigned directly: a nil input pointer leaves the
 	// option unset, so a per-field nil check would be redundant.
 	opts := &gl.SetJiraServiceOptions{
-		URL:                          new(input.URL),
-		Active:                       input.Active,
-		JiraAuthType:                 input.JiraAuthType,
-		JiraIssueTransitionAutomatic: input.JiraIssueTransitionAutomatic,
-		CommitEvents:                 input.CommitEvents,
-		MergeRequestsEvents:          input.MergeRequestsEvents,
-		CommentOnEventEnabled:        input.CommentOnEventEnabled,
-		IssuesEnabled:                input.IssuesEnabled,
-		UseInheritedSettings:         input.UseInheritedSettings,
-		VulnerabilitiesEnabled:       input.VulnerabilitiesEnabled,
-		VulnerabilitiesIssueType:     input.VulnerabilitiesIssueType,
-		CustomizeJiraIssueEnabled:    input.CustomizeJiraIssueEnabled,
-		JiraCheckEnabled:             input.JiraCheckEnabled,
-		JiraExistsCheckEnabled:       input.JiraExistsCheckEnabled,
-		JiraAssigneeCheckEnabled:     input.JiraAssigneeCheckEnabled,
-		JiraStatusCheckEnabled:       input.JiraStatusCheckEnabled,
+		URL:                       new(input.URL),
+		JiraAuthType:              input.JiraAuthType,
+		CommitEvents:              input.CommitEvents,
+		MergeRequestsEvents:       input.MergeRequestsEvents,
+		CommentOnEventEnabled:     input.CommentOnEventEnabled,
+		IssuesEnabled:             input.IssuesEnabled,
+		UseInheritedSettings:      input.UseInheritedSettings,
+		VulnerabilitiesEnabled:    input.VulnerabilitiesEnabled,
+		VulnerabilitiesIssueType:  input.VulnerabilitiesIssueType,
+		CustomizeJiraIssueEnabled: input.CustomizeJiraIssueEnabled,
+		JiraCheckEnabled:          input.JiraCheckEnabled,
+		JiraExistsCheckEnabled:    input.JiraExistsCheckEnabled,
+		JiraAssigneeCheckEnabled:  input.JiraAssigneeCheckEnabled,
+		JiraStatusCheckEnabled:    input.JiraStatusCheckEnabled,
 		// The optional texts decide presence by nil, never by emptiness:
 		// an empty one is the caller removing it (issue 1306).
 		Username:                    input.Username,

@@ -160,6 +160,26 @@ func TestBadgeGetRoute_ErrorOtherThan404_IsReturnedRatherThanReportedMissing(t *
 	}
 }
 
+// TestActionSpecs_PreviewWithAName_IsRefused holds both badge previews to
+// refusing a name: GET /projects/:id/badges/render and its group twin declare
+// only link_url and image_url, so GitLab ignored one.
+func TestActionSpecs_PreviewWithAName_IsRefused(t *testing.T) {
+	byTool := badgeSpecsByTool(t, allBadgeActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	for tool, scopeID := range map[string]string{
+		"gitlab_preview_project_badge": "project_id",
+		"gitlab_preview_group_badge":   "group_id",
+	} {
+		t.Run(tool, func(t *testing.T) {
+			_, err := byTool[tool].Route.Handler(t.Context(), map[string]any{
+				scopeID: "1", "link_url": "https://ci.example/%{project_path}", "image_url": "https://img.example/badge.svg", "name": "Coverage",
+			})
+			if err == nil || !strings.Contains(err.Error(), `"name"`) {
+				t.Errorf("Handler() error = %v, want name refused by name", err)
+			}
+		})
+	}
+}
+
 // mapKeys lists a guidance map's keys for a failure message.
 func mapKeys(guidance map[string]toolutil.ParameterGuidance) []string {
 	keys := make([]string, 0, len(guidance))

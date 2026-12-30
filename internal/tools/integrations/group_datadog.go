@@ -176,14 +176,14 @@ type SetGroupDatadogInput struct {
 	// tags not at all and the URL and the site allow_blank, requiring one of
 	// the two, which it answers itself (app/models/integrations/datadog.rb,
 	// issue 1306).
-	APIURL               *string `json:"api_url,omitempty" jsonschema:"Datadog API URL (e.g. https://api.datadoghq.com). Pass an empty string to remove it, which GitLab accepts while datadog_site is set. Omit the field to leave it untouched"`
+	APIURL               *string `json:"api_url,omitempty" jsonschema:"Datadog API URL (e.g. https://api.datadoghq.com). Pass an empty string to remove it, which GitLab accepts while datadog_site is set. Omit the field to leave it untouched" secret:"url"`
 	DatadogEnv           *string `json:"datadog_env,omitempty" jsonschema:"Datadog env tag forwarded with every log/metric. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	DatadogService       *string `json:"datadog_service,omitempty" jsonschema:"Datadog service tag forwarded with every log/metric. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	DatadogSite          *string `json:"datadog_site,omitempty" jsonschema:"Datadog site (e.g. datadoghq.com, datadoghq.eu, us3.datadoghq.com, us5.datadoghq.com, ap1.datadoghq.com). Pass an empty string to remove it, which GitLab accepts while api_url is set. Omit the field to leave it untouched"`
 	DatadogTags          *string `json:"datadog_tags,omitempty" jsonschema:"Comma-separated Datadog tags forwarded with every log/metric. Pass an empty string to remove them. Omit the field to leave them untouched"`
 	DatadogCIVisibility  *bool   `json:"datadog_ci_visibility,omitempty" jsonschema:"Enable Datadog CI Visibility: forward pipeline/job data to Datadog CI Visibility"`
 	ArchiveTraceEvents   *bool   `json:"archive_trace_events,omitempty" jsonschema:"Forward CI job trace events to Datadog"`
-	UseInheritedSettings *bool   `json:"use_inherited_settings,omitempty" jsonschema:"Inherit the Datadog configuration from the closest ancestor group that has one configured (overrides all per-field settings)"`
+	UseInheritedSettings *bool   `json:"use_inherited_settings,omitempty" jsonschema:"Pass true to inherit the Datadog settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the group its own settings"`
 }
 
 // SetGroupDatadogOutput is the output of [SetGroupDatadog].

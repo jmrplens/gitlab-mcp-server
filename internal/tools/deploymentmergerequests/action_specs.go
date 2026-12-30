@@ -17,8 +17,6 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			OpenWorld:      true,
 			OwnerPackage:   "deploymentmergerequests",
 			InputSchemaOverrides: []toolutil.InputSchemaOverride{
-				toolutil.SchemaApproverIDsOverride("approver_ids"),
-				toolutil.SchemaApproverIDsOverride("approved_by_ids"),
 				toolutil.SchemaEnumOverride("state", "opened", "closed", "locked", "merged", "all"),
 				toolutil.SchemaEnumOverride("order_by", "created_at", "updated_at", "merged_at", "label_priority", "priority", "milestone_due", "popularity", "title"),
 				toolutil.SchemaEnumOverride("scope", "created_by_me", "assigned_to_me", "reviews_for_me", "all"),
@@ -27,7 +25,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			IndividualTool: toolutil.IndividualToolSpec{
 				Name:        "gitlab_list_deployment_merge_requests",
 				Title:       toolutil.TitleFromName("gitlab_list_deployment_merge_requests"),
-				Description: "List the merge requests associated with a deployment, with merge-request filtering (state, approval, author, assignee, draft, created date) and offset pagination. Returns: matching merge requests with full metadata (author, assignees, reviewers, labels, milestone, pipelines, time stats, timestamps) and pagination metadata. See also: gitlab_mr_get, gitlab_mr_list, gitlab_deployment_list.",
+				Description: "List the merge requests associated with a deployment, with merge-request filtering (state, author, assignee, draft, created date) and offset pagination. Returns: matching merge requests with full metadata (author, assignees, reviewers, labels, milestone, pipelines, time stats, timestamps) and pagination metadata. See also: gitlab_mr_get, gitlab_mr_list, gitlab_deployment_list.",
 			},
 		}),
 	}

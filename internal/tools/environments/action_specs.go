@@ -172,7 +172,7 @@ func environmentOptionsForAction(actionName, individualTool string) toolutil.Act
 			toolutil.SchemaPropertyOverride("auto_stop_setting", map[string]any{"enum": []any{"always", "with_action"}}),
 		}
 	case actionNameUpdate:
-		options.Usage = "Update an existing environment by environment_id. Use to change its name, description, external URL, tier, cluster agent, Kubernetes namespace, Flux resource path, or auto-stop setting."
+		options.Usage = "Update an existing environment by environment_id. Use to change its description, external URL, tier, cluster agent, Kubernetes namespace, Flux resource path, or auto-stop setting. An environment cannot be renamed. Create one with the new name instead, then stop and delete the old one."
 		options.Aliases = []string{"update environment", "edit environment", "modify environment"}
 		options.RelatedActions = []string{actionEnvironmentGet, actionEnvironmentList, actionEnvironmentStop}
 		options.IndividualTool.Description = "Update an existing environment in a project. Returns: the updated environment with state, tier, external URL, cluster agent, Kubernetes namespace, Flux resource path, and auto-stop settings. See also: gitlab_environment_get, gitlab_environment_list, gitlab_environment_stop."

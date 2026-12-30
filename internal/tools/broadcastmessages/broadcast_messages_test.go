@@ -1111,6 +1111,28 @@ func TestUpdate_EmptyFontAndColor_ReachTheBody(t *testing.T) {
 	}
 }
 
+// TestFontInput_Description_SaysItIsAColor holds the font input of the create
+// and the update to what GitLab takes there: the foreground color of the
+// message as a hex code, which theme replaces, not the name of a typeface.
+func TestFontInput_Description_SaysItIsAColor(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for name, route := range map[string]toolutil.ActionRoute{
+		"create": toolutil.RouteAction(client, Create),
+		"update": toolutil.RouteAction(client, Update),
+	} {
+		t.Run(name, func(t *testing.T) {
+			properties, _ := route.InputSchema["properties"].(map[string]any)
+			font, _ := properties["font"].(map[string]any)
+			description, _ := font["description"].(string)
+			for _, want := range []string{"Text color", "hex code", "theme"} {
+				if !strings.Contains(description, want) {
+					t.Errorf("font is described as %q, want it to name %q", description, want)
+				}
+			}
+		})
+	}
+}
+
 // bodyRecordingClient returns a client whose mock answers one broadcast
 // message for the given method and path, and the body of the request it
 // received. A request to anything else is reported and refused.

@@ -329,7 +329,7 @@ func ListProjectExternalStatusChecks(ctx context.Context, client *gitlabclient.C
 type CreateProjectInput struct {
 	ProjectID          toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
 	Name               string               `json:"name"                  jsonschema:"Name of the external status check,required"`
-	ExternalURL        string               `json:"external_url"          jsonschema:"External URL for the status check,required"`
+	ExternalURL        string               `json:"external_url"          jsonschema:"External URL for the status check,required" secret:"url"`
 	SharedSecret       string               `json:"shared_secret,omitempty" jsonschema:"Shared secret for HMAC verification" secret:"true"`
 	ProtectedBranchIDs []int64              `json:"protected_branch_ids,omitempty" jsonschema:"IDs of protected branches to scope the check to"`
 }
@@ -418,7 +418,7 @@ type UpdateProjectInput struct {
 	ProjectID          toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
 	CheckID            int64                `json:"check_id"              jsonschema:"External status check ID to update,required"`
 	Name               string               `json:"name,omitempty"        jsonschema:"Updated name"`
-	ExternalURL        string               `json:"external_url,omitempty" jsonschema:"Updated external URL"`
+	ExternalURL        string               `json:"external_url,omitempty" jsonschema:"Updated external URL" secret:"url"`
 	SharedSecret       *string              `json:"shared_secret,omitempty" jsonschema:"Updated shared secret for HMAC verification. Pass an empty string to remove it, after which GitLab stops signing its requests. Omit the field to leave it untouched" secret:"true"`
 	ProtectedBranchIDs []int64              `json:"protected_branch_ids,omitempty" jsonschema:"Updated protected branch IDs. Pass [] to scope the check to every branch again. Omit the field to leave them untouched"`
 	// Confirm is declared so the input schema advertises the reserved confirm
