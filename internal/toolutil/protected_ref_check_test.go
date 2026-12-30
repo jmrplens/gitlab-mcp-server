@@ -6,6 +6,7 @@
 package toolutil
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -94,6 +95,19 @@ func TestCompareProtectedRef_AList_FindsWhatIsNotThereAndNothingElse(t *testing.
 			entries: entries(askGroup, ProtectedRefEntry{GroupID: new(int64(66))}), rows: rows(rowHidGroup),
 			missing: []string{"list group 66"}, unconfirmed: []string{"list group 6"},
 		},
+		{
+			name:    "a group the rule shows leaves the hidden one to another",
+			entries: entries(askGroup, ProtectedRefEntry{GroupID: new(int64(66))}), rows: rows(rowHidGroup, rowGroup),
+			unconfirmed: []string{"list group 66"},
+		},
+		{name: "a deploy key dropped is named once", entries: entries(askDeployKey, askDeployKey, askDeployKey), rows: rows(rowMaintainer), missing: []string{"list deploy key 7"}},
+		{name: "a hidden group asked for twice is one that may be there", entries: entries(askGroup, askGroup), rows: rows(rowHidGroup), unconfirmed: []string{"list group 6"}},
+		{
+			name:    "a group asked for twice is named once beside two hidden ones",
+			entries: entries(askGroup, askGroup), rows: rows(rowHidGroup, ProtectedRefRow{ID: 11, AccessLevel: 40, Description: "Group"}),
+			unconfirmed: []string{"list group 6"},
+		},
+		{name: "a role dropped is named once", entries: entries(askMaintainer, askMaintainer), rows: rows(rowDeveloper), missing: []string{"list Maintainer"}},
 		{name: "a hidden group is not a deploy key", entries: entries(askDeployKey), rows: rows(rowHidGroup), missing: []string{"list deploy key 7"}},
 		{name: "a group the rule shows is not another group", entries: entries(askGroup), rows: rows(ProtectedRefRow{GroupID: 66, AccessLevel: 40, Description: "Other team"}), missing: []string{"list group 6"}},
 		{name: "a hidden key may be the key", entries: entries(askDeployKey), rows: rows(rowHidKey), unconfirmed: []string{"list deploy key 7"}},
@@ -168,6 +182,18 @@ func TestCompareProtectedRef_ARuleThatWasThere_SaysWhatElseItHolds(t *testing.T)
 	}
 }
 
+// TestCompareProtectedRef_AGranteeThatIsThere_LeavesTheHiddenOneInTheRule
+// verifies that a group the rule shows does not take the entry of one GitLab
+// hides as well, which would leave that one out of what else the rule holds.
+func TestCompareProtectedRef_AGranteeThatIsThere_LeavesTheHiddenOneInTheRule(t *testing.T) {
+	report := CompareProtectedRef(ProtectedRefExisting, []ProtectedRefAccess{
+		{Param: "allowed_to_push", Entries: []ProtectedRefEntry{askGroup}, Rows: []ProtectedRefRow{rowGroup, rowHidGroup}},
+	})
+	if want := []string{"allowed_to_push Group"}; !slices.Equal(report.Extra, want) {
+		t.Errorf("extra = %q, want %q", report.Extra, want)
+	}
+}
+
 // TestCompareProtectedRef_AValue_IsHeldToTheAnswer verifies the flags and the
 // name of a rule, and that a report knows the params it found missing.
 func TestCompareProtectedRef_AValue_IsHeldToTheAnswer(t *testing.T) {
@@ -193,6 +219,10 @@ func TestCompareProtectedRef_AValue_IsHeldToTheAnswer(t *testing.T) {
 // TestProtectedRefCard_EachOutcome_SaysWhatHappened verifies the card, the
 // error mark and the next steps of each outcome.
 func TestProtectedRefCard_EachOutcome_SaysWhatHappened(t *testing.T) {
+	var parts []string
+	for i := range 13 {
+		parts = append(parts, fmt.Sprintf("part %d", i+1))
+	}
 	tests := []struct {
 		name    string
 		report  *ProtectedRefReport
@@ -221,6 +251,14 @@ func TestProtectedRefCard_EachOutcome_SaysWhatHappened(t *testing.T) {
 		{
 			name: "a part is not confirmed", report: &ProtectedRefReport{Write: ProtectedRefCreated, Unconfirmed: []string{"one"}},
 			says: []string{"Not confirmed", "one", "whose ID GitLab does not show"}, omits: []string{"Not there", "The rule was created"}, hints: []string{"confirm", "usual"},
+		},
+		{
+			name: "ten parts are all named", report: &ProtectedRefReport{Write: ProtectedRefCreated, Missing: parts[:10], NextStep: "next"},
+			isError: true, says: []string{"part 9, part 10\n"}, omits: []string{" more"}, hints: []string{"next"},
+		},
+		{
+			name: "the parts past the tenth are counted", report: &ProtectedRefReport{Write: ProtectedRefCreated, Missing: parts, Unconfirmed: parts[:11], NextStep: "next"},
+			isError: true, says: []string{"**Not there**: part 1, ", "part 10 and 3 more\n", "part 10 and 1 more\n"}, omits: []string{"part 11"}, hints: []string{"next"},
 		},
 	}
 	for _, tc := range tests {

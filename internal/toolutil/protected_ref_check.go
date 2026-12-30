@@ -125,6 +125,8 @@ type ProtectedRefReport struct {
 	// of the entries Extra words, by the param of their list.
 	missed   []string
 	extraIDs map[string][]int64
+	// judged are the parts Missing and Unconfirmed name.
+	judged map[string]bool
 }
 
 // The descriptions GitLab gives an entry of a role
@@ -149,7 +151,7 @@ const ProtectedRefNobody = "No one (the rule has no entry)"
 // was already there always has a report, since its answer has to say that
 // nothing was changed.
 func CompareProtectedRef(write ProtectedRefWrite, lists []ProtectedRefAccess, values ...ProtectedRefValue) *ProtectedRefReport {
-	report := &ProtectedRefReport{Write: write, extraIDs: map[string][]int64{}}
+	report := &ProtectedRefReport{Write: write, extraIDs: map[string][]int64{}, judged: map[string]bool{}}
 	for _, list := range lists {
 		report.compareList(list)
 	}
@@ -182,8 +184,31 @@ func (r *ProtectedRefReport) ExtraIDs(param string) []int64 {
 
 // miss records a part that is not in the rule and the param it belongs to.
 func (r *ProtectedRefReport) miss(param, part string) {
+	if !r.judge(part) {
+		return
+	}
 	r.Missing = append(r.Missing, part)
-	r.missed = append(r.missed, param)
+	if !slices.Contains(r.missed, param) {
+		r.missed = append(r.missed, param)
+	}
+}
+
+// leaveOpen records a part the answer does not show either way.
+func (r *ProtectedRefReport) leaveOpen(part string) {
+	if r.judge(part) {
+		r.Unconfirmed = append(r.Unconfirmed, part)
+	}
+}
+
+// judge reports whether part is still to be recorded, and marks it. One asked
+// for twice is one part of the rule, so what was found of it first stands: the
+// hidden entry that may be a group is not free for the same group again.
+func (r *ProtectedRefReport) judge(part string) bool {
+	if r.judged[part] {
+		return false
+	}
+	r.judged[part] = true
+	return true
 }
 
 // refRows are the stored entries of one list, with those already taken as the
@@ -289,7 +314,7 @@ func (r *ProtectedRefReport) judgeGrantee(param, part string, there, hidden bool
 	switch {
 	case there:
 	case hidden:
-		r.Unconfirmed = append(r.Unconfirmed, part)
+		r.leaveOpen(part)
 	default:
 		r.miss(param, part)
 	}
@@ -311,7 +336,7 @@ func (r *ProtectedRefReport) compareRole(param string, level int, stored *refRow
 		return
 	}
 	if _, unclear := stored.take(func(row ProtectedRefRow) bool { return atLevel(row) && !row.isHidden() }); unclear {
-		r.Unconfirmed = append(r.Unconfirmed, part)
+		r.leaveOpen(part)
 		return
 	}
 	r.miss(param, part)
@@ -432,13 +457,23 @@ func (r *ProtectedRefReport) describe(c *Card) {
 	}
 	c.Warn(protectedRefOutcomes[r.Write], r.Contradicted())
 	c.Flag("", "Already protected, so nothing was changed. This is the rule that was there", r.Write == ProtectedRefExisting && !r.Contradicted())
-	c.Field("Not there", strings.Join(r.Missing, ", "))
+	c.Field("Not there", firstParts(r.Missing))
 	c.Field("Why", r.Reason)
-	c.Field("Not confirmed", strings.Join(r.Unconfirmed, ", "))
+	c.Field("Not confirmed", firstParts(r.Unconfirmed))
 	if len(r.Unconfirmed) > 0 {
 		c.Field("Why not confirmed", "The rule holds an entry whose ID GitLab does not show, as it does for a group or a deploy key this token cannot read")
 	}
 	c.Field("Also in the rule", strings.Join(r.Extra, ", "))
+}
+
+// firstParts joins the first [nestedParamsNamed] parts and counts the rest: a
+// call has room for hundreds of thousands of entries, and the answer is not to
+// be as long as the call.
+func firstParts(parts []string) string {
+	if len(parts) <= nestedParamsNamed {
+		return strings.Join(parts, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(parts[:nestedParamsNamed], ", "), len(parts)-nestedParamsNamed)
 }
 
 // protectedRefOutcomes says, for each way a call leaves a rule, that the rule
