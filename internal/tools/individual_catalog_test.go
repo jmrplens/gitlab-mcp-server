@@ -125,6 +125,45 @@ func TestRegisterIndividualCatalogTools_GoldenSnapshotParity(t *testing.T) {
 	compareSnapshotSlices(t, goldenPath, wantSnapshots, gotSnapshots)
 }
 
+// TestRegisterIndividualCatalogTools_BothBuildsInOneProcess_EachServeTheirOwnSchema
+// registers one tool of a Community Edition instance, of an Enterprise Edition
+// one without a license and of the first again, as an HTTP server of several
+// instances does. The compiled schemas are kept for the process, so a key that
+// named the tier alone would serve the second the schema of the first, and
+// whichever came first in the process the other of the two is the wrong one.
+func TestRegisterIndividualCatalogTools_BothBuildsInOneProcess_EachServeTheirOwnSchema(t *testing.T) {
+	const tool, input = "gitlab_mr_list", "approved_by_ids"
+	for _, tc := range []struct {
+		name  string
+		build edition.Build
+		want  bool
+	}{
+		{name: "Community Edition", build: edition.BuildCommunity},
+		{name: "Enterprise Edition without a license", build: edition.BuildEnterprise, want: true},
+		{name: "Community Edition again", build: edition.BuildCommunity},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: tc.build})
+			server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, &mcp.ServerOptions{SchemaCache: testSchemaCache})
+			RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{
+				AllowedToolNames: []string{tool},
+				SchemaCacheKey:   IndividualSchemaCacheKey(edition.Free, tc.build),
+			})
+			listed := listToolsFromServer(t, server)
+			if len(listed) != 1 {
+				t.Fatalf("listed %d tools, want %s alone", len(listed), tool)
+			}
+			schema, err := json.Marshal(listed[0].InputSchema)
+			if err != nil {
+				t.Fatalf("encode the schema: %v", err)
+			}
+			if got := strings.Contains(string(schema), `"`+input+`":`); got != tc.want {
+				t.Errorf("the schema of %s offers %s = %t, want %t", tool, input, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestRegisterAll_CatalogBackedMatchesCatalogProjectionToolNames covers RegisterAll with table-driven subtests for catalog backed matches catalog projection tool names.
 func TestRegisterAll_CatalogBackedMatchesCatalogProjectionToolNames(t *testing.T) {
 	testCases := []struct {

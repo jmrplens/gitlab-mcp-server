@@ -38,6 +38,8 @@ type buildInstance struct {
 
 	mu    sync.Mutex
 	asked []string
+	// tokens is the token each request carried, in the order of asked.
+	tokens []string
 }
 
 // buildAnswer is one endpoint's answer. A zero status hangs up on the caller.
@@ -55,6 +57,7 @@ func newBuildInstance(t *testing.T, version, license buildAnswer) *buildInstance
 		path := strings.TrimPrefix(r.URL.Path, "/api/v4")
 		instance.mu.Lock()
 		instance.asked = append(instance.asked, path)
+		instance.tokens = append(instance.tokens, r.Header.Get("PRIVATE-TOKEN"))
 		instance.mu.Unlock()
 		answer := buildAnswer{status: http.StatusNotFound, body: `{"message":"404 Not found"}`}
 		switch path {
@@ -84,6 +87,19 @@ func (i *buildInstance) times(path string) int {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	return len(slices.DeleteFunc(slices.Clone(i.asked), func(asked string) bool { return asked != path }))
+}
+
+// tokensOf is the token each request of path carried.
+func (i *buildInstance) tokensOf(path string) []string {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	var tokens []string
+	for at, asked := range i.asked {
+		if asked == path {
+			tokens = append(tokens, i.tokens[at])
+		}
+	}
+	return tokens
 }
 
 // client returns a client of the instance.
@@ -157,8 +173,10 @@ func TestResolveBuild_AnUnansweredVersion_StillAsksTheLicense(t *testing.T) {
 			t.Errorf("ResolveBuild() = %s, want ce", got)
 		}
 	}
-	if got := instance.times("/license"); got != 1 {
-		t.Errorf("the license was asked %d times, want once", got)
+	// One request, and it is the client's own: an instance that answers no
+	// anonymous request would say nothing of its build to one without a token.
+	if got := instance.tokensOf("/license"); !slices.Equal(got, []string{testValidToken}) {
+		t.Errorf("the license was asked with the tokens %q, want once with the client's", got)
 	}
 }
 
@@ -384,6 +402,7 @@ func TestTierResolution_Over_IsWhatASessionIsServedAfterAReread(t *testing.T) {
 		{name: "a lower tier still provisional", got: TierResolution{Provisional: true, Build: edition.BuildEnterprise}, from: edition.Served{Tier: edition.Premium, Build: edition.BuildEnterprise}, want: edition.Served{Tier: edition.Premium, Build: edition.BuildEnterprise}, again: true},
 		{name: "a lower tier read whole", got: TierResolution{Build: edition.BuildEnterprise}, from: edition.Served{Tier: edition.Ultimate, Build: edition.BuildEnterprise}, want: edition.Served{Build: edition.BuildEnterprise}},
 		{name: "a pin on Community Edition", got: TierResolution{Tier: edition.Free, Answered: true, Build: edition.BuildCommunity}, from: edition.Served{Tier: edition.Ultimate, Pinned: true}, want: edition.Served{Pinned: true, Build: edition.BuildCommunity}},
+		{name: "Community Edition read under a tier no re-read lowers", got: TierResolution{Provisional: true, Build: edition.BuildCommunity}, from: edition.Served{Tier: edition.Premium}, want: edition.Served{Build: edition.BuildCommunity}, again: true},
 		{name: "a build read before and not this time", got: TierResolution{Tier: edition.Free, Answered: true}, from: edition.Served{Pinned: true, Build: edition.BuildEnterprise}, want: edition.Served{Pinned: true, Build: edition.BuildEnterprise}, again: true},
 		{name: "a build that stays unread", got: TierResolution{Tier: edition.Free, Answered: true}, from: edition.Served{Pinned: true}, want: edition.Served{Pinned: true}, again: true},
 	}
