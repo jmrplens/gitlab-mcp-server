@@ -314,6 +314,16 @@ func TestNarrowedCallMiddleware_AFieldTheInputExplains_IsAnsweredWithTheReason(t
 			`{"action":"protect","params":{"project_id":"42","branch_name":"main","allowed_to_push":[{"_destroy":true}]}}`,
 			[]string{"gitlab_branch/protect: ", `unknown field "_destroy"`, entryID},
 		},
+		{
+			"individual, beside an empty member of a paid tier", config.ToolSurfaceIndividual, protect,
+			`{"project_id":"42","branch_name":"main","allowed_to_push":[{"access_level":40,"group_id":"","id":7}]}`,
+			[]string{protect + ": ", `unknown field "id"`, entryID},
+		},
+		{
+			"meta, beside an empty member of a paid tier", config.ToolSurfaceMeta, "gitlab_branch",
+			`{"action":"protect","params":{"project_id":"42","branch_name":"main","allowed_to_push":[{"access_level":40,"group_id":"","id":7}]}}`,
+			[]string{"gitlab_branch/protect: ", `unknown field "id"`, entryID},
+		},
 		{"params of the schema", config.ToolSurfaceIndividual, protect, `{"project_id":"42","branch_name":"main"}`, nil},
 		{"a field nobody explains", config.ToolSurfaceIndividual, protect, `{"project_id":"42","branch":"main"}`, nil},
 		{"arguments that are no object", config.ToolSurfaceIndividual, protect, `[1]`, nil},
