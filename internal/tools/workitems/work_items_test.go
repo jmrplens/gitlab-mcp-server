@@ -1891,26 +1891,42 @@ func TestUpdate_Error(t *testing.T) {
 
 // TestUpdate_ReactionBesideAField_ServerErrorSaysToSendItAlone verifies that
 // the 500 GitLab gives a thumbs up sent with a change to the item names the
-// reaction as what to send apart, and that a 500 without a reaction does not.
+// reaction as what to send apart, and that a 500 without a reaction, with
+// another reaction, with the thumbs up alone and to the lookup before the
+// update do not.
 func TestUpdate_ReactionBesideAField_ServerErrorSaysToSendItAlone(t *testing.T) {
+	thumbsUp := &toolutil.WorkItemAwardEmoji{Action: "ADD", Name: "thumbsup"}
 	for _, tc := range []struct {
-		name     string
-		reaction *toolutil.WorkItemAwardEmoji
-		explains bool
+		name         string
+		title        string
+		reaction     *toolutil.WorkItemAwardEmoji
+		lookupFails  bool
+		wantsItAlone bool
 	}{
-		{"with a reaction", &toolutil.WorkItemAwardEmoji{Action: "ADD", Name: "thumbsup"}, true},
-		{"without one", nil, false},
+		{name: "a thumbs up beside a title", title: "x", reaction: thumbsUp, wantsItAlone: true},
+		{name: "no reaction", title: "x"},
+		{name: "another reaction", title: "x", reaction: &toolutil.WorkItemAwardEmoji{Action: "ADD", Name: "tada"}},
+		{name: "a thumbs up alone", reaction: thumbsUp},
+		{name: "the lookup before the update", title: "x", reaction: thumbsUp, lookupFails: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				vars, err := testutil.ParseGraphQLVariables(r)
+				if err != nil {
+					t.Errorf("ParseGraphQLVariables: %v", err)
+				}
+				if _, isUpdate := vars["input"]; !isUpdate && !tc.lookupFails {
+					testutil.RespondJSON(w, http.StatusOK, `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1"}}}}`)
+					return
+				}
 				testutil.RespondJSON(w, http.StatusInternalServerError, `{"errors":[{"message":"Internal server error"}]}`)
 			}))
-			_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 42, Title: "x", AwardEmoji: tc.reaction})
+			_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 42, Title: tc.title, AwardEmoji: tc.reaction})
 			if err == nil {
 				t.Fatal(errExpectedNil)
 			}
-			if got := strings.Contains(err.Error(), "send award_emoji in a call of its own"); got != tc.explains {
-				t.Errorf("the error says to send the reaction alone = %t, want %t: %v", got, tc.explains, err)
+			if got := strings.Contains(err.Error(), "send award_emoji in a call of its own"); got != tc.wantsItAlone {
+				t.Errorf("the error says to send the reaction alone = %t, want %t: %v", got, tc.wantsItAlone, err)
 			}
 		})
 	}

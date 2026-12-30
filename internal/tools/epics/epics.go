@@ -1532,8 +1532,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if askErr := confirmUpdateRemovals(ctx, client, input); askErr != nil {
 		return Output{}, askErr
 	}
+	var thumbsUp toolutil.ThumbsUpWatch
 	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals,
-		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
+		toolutil.WorkItemStatusNameOption(input.StatusName), widgets, thumbsUp.Option(input.AwardEmoji))
 	if err != nil {
 		if input.LockVersion != nil {
 			if refused := toolutil.WorkItemLockRefusal("epicUpdate", resp, err,
@@ -1541,12 +1542,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 				return Output{}, refused
 			}
 		}
-		// An epic counts its thumbs up as any work item does: the count locks
-		// the row, and Rails raises when the call has changed that row already
-		// (Issue#update_upvotes_count in app/models/issue.rb at v19.7.0-ee).
-		if input.AwardEmoji != nil && toolutil.IsHTTPStatus(err, http.StatusInternalServerError) {
-			return Output{}, toolutil.WrapErrWithHint("epicUpdate", err,
-				"GitLab 19.7 fails this way, and saves nothing, when a thumbs up changes in the same call as a field of the epic: send award_emoji in a call of its own")
+		if refused := thumbsUp.Refusal("epicUpdate", err); refused != nil {
+			return Output{}, refused
 		}
 		return Output{}, toolutil.WrapErrWithStatusHint("epicUpdate", err, http.StatusBadRequest,
 			"state_event must be 'close' or 'reopen'; verify iid with group.epic_list")
