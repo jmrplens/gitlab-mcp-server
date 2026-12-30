@@ -117,6 +117,35 @@ func TestUserAgentDetail_Errors(t *testing.T) {
 	}
 }
 
+// TestUserAgentDetail_RequestNotBuilt_EndsTheRead verifies a request the
+// client refuses to build ends each read with that error under its own
+// operation, the read's one request being the refused one.
+func TestUserAgentDetail_RequestNotBuilt_EndsTheRead(t *testing.T) {
+	tests := []struct {
+		op, path string
+		call     func(context.Context, *gitlabclient.Client) error
+	}{
+		{op: "snippet_user_agent_detail", path: "/api/v4/snippets/1/user_agent_detail", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := UserAgentDetail(ctx, client, UserAgentDetailInput{SnippetID: 1})
+			return err
+		}},
+		{op: "project_snippet_user_agent_detail", path: "/api/v4/projects/10/snippets/1/user_agent_detail", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ProjectUserAgentDetail(ctx, client, ProjectUserAgentDetailInput{ProjectID: "10", SnippetID: 1})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, http.MethodGet, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
+	}
+}
+
 // TestUserAgentDetail_CarriesTheCallersContext holds each read's request to
 // the handler's context: a context that ends when the request arrives ends
 // the call.

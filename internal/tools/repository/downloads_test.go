@@ -48,6 +48,24 @@ func TestDownloadArchive_Success_SendsTheQueryAndReturnsTheBytes(t *testing.T) {
 			wantPath:  "/api/v4/projects/group%2Fproject/repository/archive.zip",
 			wantQuery: "exclude_paths=docs%2Fa%2Cdocs%2Fb&include_lfs_blobs=false&path=docs&ref_type=tags&sha=v1",
 		},
+		{
+			name:      "the ref type alone",
+			input:     ArchiveDownloadInput{ProjectID: "42", RefType: "heads"},
+			wantPath:  "/api/v4/projects/42/repository/archive.tar.gz",
+			wantQuery: "ref_type=heads",
+		},
+		{
+			name:      "the excluded paths alone",
+			input:     ArchiveDownloadInput{ProjectID: "42", ExcludePaths: []string{"docs"}},
+			wantPath:  "/api/v4/projects/42/repository/archive.tar.gz",
+			wantQuery: "exclude_paths=docs",
+		},
+		{
+			name:      "the LFS choice alone",
+			input:     ArchiveDownloadInput{ProjectID: "42", IncludeLFSBlobs: &off},
+			wantPath:  "/api/v4/projects/42/repository/archive.tar.gz",
+			wantQuery: "include_lfs_blobs=false",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var requests atomic.Int32
@@ -233,6 +251,22 @@ func TestDownloadSnapshot_Refusals(t *testing.T) {
 			}
 		})
 	}
+	t.Run("exactly at the ceiling is no refusal", func(t *testing.T) {
+		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes))
+		}))
+		if out, err := DownloadSnapshot(t.Context(), client, SnapshotDownloadInput{ProjectID: "42"}); err != nil || out.SizeBytes != toolutil.MaxDownloadBytes {
+			t.Fatalf("DownloadSnapshot() = %d bytes, %v, want the whole snapshot", out.SizeBytes, err)
+		}
+	})
+	t.Run("request not built", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := DownloadSnapshot(t.Context(), client, SnapshotDownloadInput{ProjectID: "42"})
+		refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/42/snapshot")
+		if err == nil || !strings.HasPrefix(err.Error(), opSnapshotDownload+":") {
+			t.Errorf("DownloadSnapshot() error = %v, want it under %q", err, opSnapshotDownload)
+		}
+	})
 	t.Run("no project", func(t *testing.T) {
 		client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 		if _, err := DownloadSnapshot(t.Context(), client, SnapshotDownloadInput{}); err == nil || !strings.Contains(err.Error(), "project_id") {

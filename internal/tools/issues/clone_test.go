@@ -124,6 +124,18 @@ func TestClone_Errors(t *testing.T) {
 	}
 }
 
+// TestClone_RequestNotBuilt_EndsTheClone verifies a request the client refuses
+// to build ends the clone with that error under its operation, the clone's one
+// request being the refused one.
+func TestClone_RequestNotBuilt_EndsTheClone(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := Clone(t.Context(), client, CloneInput{ProjectID: "42", IssueIID: 10, ToProjectID: 99})
+	refused.AssertOnly(t, err, http.MethodPost, cloneRoute)
+	if err == nil || !strings.HasPrefix(err.Error(), "issue_clone:") {
+		t.Errorf("Clone() error = %v, want it under issue_clone", err)
+	}
+}
+
 // TestClone_CarriesTheCallersContext holds the request to the handler's
 // context: a context that ends when the request arrives ends the call.
 func TestClone_CarriesTheCallersContext(t *testing.T) {

@@ -867,6 +867,22 @@ func TestEnvironmentStop_APIError(t *testing.T) {
 	}
 }
 
+// TestEnvironmentWrites_RefusalThatIsNoPermission_CarriesNoRoleAdvice asserts
+// that a delete and a stop GitLab refuses for another reason name the
+// operation and GitLab's message, and leave out the advice about roles.
+func TestEnvironmentWrites_RefusalThatIsNoPermission_CarriesNoRoleAdvice(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusConflict, msgForbiddenBody)
+	}))
+	t.Run("delete", func(t *testing.T) {
+		assertGitLabError(t, Delete(t.Context(), client, DeleteInput{ProjectID: "1", EnvironmentID: 1}), "environmentDelete", "")
+	})
+	t.Run("stop", func(t *testing.T) {
+		_, err := Stop(t.Context(), client, StopInput{ProjectID: "1", EnvironmentID: 1})
+		assertGitLabError(t, err, "environmentStop", "")
+	})
+}
+
 // TestEnvironmentStop_MissingProjectID asserts that Stop refuses a call with no
 // project_id before any request leaves the process, which the forbidding mock
 // is what checks.

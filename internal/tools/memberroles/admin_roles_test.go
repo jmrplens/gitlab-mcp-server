@@ -240,6 +240,27 @@ func TestAdminRoles_Requests_CarryTheHandlersContext(t *testing.T) {
 	}
 }
 
+// TestAdminRoles_RequestNotBuilt_EndsTheAction verifies a request the client
+// refuses to build ends each action with that error under its own operation,
+// the action's one request being the refused one.
+func TestAdminRoles_RequestNotBuilt_EndsTheAction(t *testing.T) {
+	want := map[string]struct{ op, method, path string }{
+		"list":   {opListAdminRoles, http.MethodGet, adminRolesRoute},
+		"create": {opCreateAdminRole, http.MethodPost, adminRolesRoute},
+		"delete": {opDeleteAdminRole, http.MethodDelete, adminRolesRoute + "/7"},
+	}
+	for name, call := range adminRoleCalls() {
+		t.Run(name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := call(t.Context(), client)
+			refused.AssertOnly(t, err, want[name].method, want[name].path)
+			if err == nil || !strings.HasPrefix(err.Error(), want[name].op+":") {
+				t.Errorf("error = %v, want it under %q", err, want[name].op)
+			}
+		})
+	}
+}
+
 // TestAdminRoles_UnreadableCapture_IsAnError verifies an answer the SDK
 // decodes and the capture reader cannot hold is reported rather than
 // published without its admin permissions.

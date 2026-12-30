@@ -102,6 +102,14 @@ func TestBlobBatch_Refusals(t *testing.T) {
 			}
 		})
 	}
+	t.Run("request not built", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := BlobBatch(t.Context(), client, BlobBatchInput{ProjectID: "42", Files: []BlobBatchFileInput{{Path: "a"}}})
+		refused.AssertOnly(t, err, http.MethodPost, "/api/v4/projects/42/repository/blobs/batch")
+		if err == nil || !strings.HasPrefix(err.Error(), opBlobBatch+":") {
+			t.Errorf("BlobBatch() error = %v, want it under %q", err, opBlobBatch)
+		}
+	})
 	t.Run("null answer", func(t *testing.T) {
 		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusOK, `null`)

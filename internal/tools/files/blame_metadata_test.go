@@ -90,6 +90,33 @@ func TestGetBlameMetaData_Errors(t *testing.T) {
 	}
 }
 
+// TestGetBlameMetaData_NoSizeHeader_LeavesTheSizeZero holds an answer without
+// a size to the headers it carries rather than to an error.
+func TestGetBlameMetaData_NoSizeHeader_LeavesTheSizeZero(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Gitlab-File-Name", "main.go")
+	}))
+	out, err := GetBlameMetaData(t.Context(), client, BlameMetaDataInput{ProjectID: "42", FilePath: "main.go", Ref: "main"})
+	if err != nil {
+		t.Fatalf("GetBlameMetaData() error: %v", err)
+	}
+	if out.FileName != "main.go" || out.Size != 0 {
+		t.Errorf("GetBlameMetaData() = %+v, want the file name and no size", out)
+	}
+}
+
+// TestGetBlameMetaData_RequestNotBuilt_EndsTheRead verifies a request the
+// client refuses to build ends the read with that error under its operation,
+// the read's one request being the refused one.
+func TestGetBlameMetaData_RequestNotBuilt_EndsTheRead(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := GetBlameMetaData(t.Context(), client, BlameMetaDataInput{ProjectID: "42", FilePath: "a", Ref: "main"})
+	refused.AssertOnly(t, err, http.MethodHead, "/api/v4/projects/42/repository/files/a/blame")
+	if err == nil || !strings.HasPrefix(err.Error(), opBlameMetadata+":") {
+		t.Errorf("GetBlameMetaData() error = %v, want it under %q", err, opBlameMetadata)
+	}
+}
+
 // TestGetBlameMetaData_CancelledContext_SendsNothing holds a call whose
 // context has already ended to returning at once.
 func TestGetBlameMetaData_CancelledContext_SendsNothing(t *testing.T) {

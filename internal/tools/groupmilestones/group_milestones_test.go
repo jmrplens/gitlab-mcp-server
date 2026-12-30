@@ -1802,24 +1802,28 @@ func TestUpdate_APIErrorAfterResolve(t *testing.T) {
 	}
 }
 
-// TestDelete_APIErrorAfterResolve verifies that DeleteAfterResolve returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
+// TestDelete_APIErrorAfterResolve verifies that a delete GitLab refuses once
+// the milestone was resolved is reported with GitLab's message, and with the
+// role that may delete it only when a permission was refused.
 func TestDelete_APIErrorAfterResolve(t *testing.T) {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v4/groups/10/milestones", func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, `[`+milestoneJSON+`]`)
-	})
-	mux.HandleFunc("DELETE /api/v4/groups/10/milestones/1", func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"server error"}`)
-	})
-	client := testutil.NewTestClient(t, mux)
-	err := Delete(context.Background(), client, DeleteInput{GroupID: testGroupID, MilestoneIID: 1})
-	if err == nil {
-		t.Fatal("expected error for API failure, got nil")
-	}
-	if want := "deleting group milestones requires the Planner role or higher"; !strings.Contains(err.Error(), want) {
-		t.Errorf("error = %v, want it to say %q", err, want)
+	const role = "deleting group milestones requires the Planner role or higher"
+	for status, advised := range map[int]bool{http.StatusForbidden: true, http.StatusConflict: false} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /api/v4/groups/10/milestones", func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `[`+milestoneJSON+`]`)
+			})
+			mux.HandleFunc("DELETE /api/v4/groups/10/milestones/1", func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, status, `{"message":"refused by the test"}`)
+			})
+			err := Delete(t.Context(), testutil.NewTestClient(t, mux), DeleteInput{GroupID: testGroupID, MilestoneIID: 1})
+			if err == nil || !strings.HasPrefix(err.Error(), "groupMilestoneDelete:") || !strings.Contains(err.Error(), "refused by the test") {
+				t.Fatalf("error = %v, want GitLab's message under groupMilestoneDelete", err)
+			}
+			if strings.Contains(err.Error(), role) != advised {
+				t.Errorf("error = %v, want the role named: %t", err, advised)
+			}
+		})
 	}
 }
 

@@ -719,6 +719,26 @@ func TestMilestoneDeleteServer_Error(t *testing.T) {
 	}
 }
 
+// TestDelete_RefusalThatIsNoPermission_NamesNoRole verifies that a delete
+// GitLab refuses for another reason than a permission, once the milestone was
+// resolved, carries GitLab's message without the role that may delete it.
+func TestDelete_RefusalThatIsNoPermission_NamesNoRole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			testutil.RespondJSON(w, http.StatusConflict, `{"message":"refused by the test"}`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":7,"iid":1}]`)
+	}))
+	err := Delete(t.Context(), client, DeleteInput{ProjectID: "42", MilestoneIID: 1})
+	if err == nil || !strings.HasPrefix(err.Error(), "milestoneDelete:") || !strings.Contains(err.Error(), "refused by the test") {
+		t.Fatalf("Delete() error = %v, want GitLab's message under milestoneDelete", err)
+	}
+	if strings.Contains(err.Error(), "Planner role") {
+		t.Errorf("Delete() error = %v, want no role named", err)
+	}
+}
+
 // ---------- GetIssues ----------.
 
 // TestMilestoneGetIssues_Success verifies MilestoneGetIssues when success.

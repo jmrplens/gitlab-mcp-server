@@ -202,6 +202,18 @@ func TestListProjects_PassesTheCallersContext(t *testing.T) {
 	}
 }
 
+// TestListProjects_RequestNotBuilt_EndsTheListing asserts that a request the
+// client refuses to build ends the listing with that error under its
+// operation, the listing's one request being the refused one.
+func TestListProjects_RequestNotBuilt_EndsTheListing(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := ListProjects(t.Context(), client, ListProjectsInput{RunnerID: 10})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/runners/10/projects")
+	if err == nil || !strings.HasPrefix(err.Error(), opListRunnerProjects+":") {
+		t.Errorf("error = %v, want it under %q", err, opListRunnerProjects)
+	}
+}
+
 // TestFormatProjectListMarkdown_RendersTheTable asserts that a page of
 // projects renders as a table whose name links to the project and escapes
 // the pipe it carries, that the footer names the action that goes the other

@@ -247,16 +247,24 @@ func TestDownloadExport_Binary_IsBase64Encoded(t *testing.T) {
 	}
 }
 
-// TestDownloadExport_TooLarge_IsRefusedWithTheWayOut holds a body over the
-// download ceiling to a refusal naming the download link, never a prefix.
+// TestDownloadExport_AtTheCeiling_ComesBackWhole holds a body of exactly the
+// download ceiling to coming back with every byte.
+func TestDownloadExport_AtTheCeiling_ComesBackWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes))
+	}))
+	out, err := DownloadExport(t.Context(), client, ExportGetInput{ExportID: 5})
+	if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes {
+		t.Fatalf("DownloadExport() = %d bytes, %v, want the whole export", out.SizeBytes, err)
+	}
+}
+
+// TestDownloadExport_TooLarge_IsRefusedWithTheWayOut holds a body one byte
+// over the download ceiling to a refusal naming the download link, never a
+// prefix.
 func TestDownloadExport_TooLarge_IsRefusedWithTheWayOut(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		chunk := make([]byte, 1<<20)
-		for range toolutil.MaxDownloadBytes>>20 + 1 {
-			if _, err := w.Write(chunk); err != nil {
-				return
-			}
-		}
+		_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes+1))
 	}))
 	_, err := DownloadExport(t.Context(), client, ExportGetInput{ExportID: 5})
 	if err == nil || !strings.Contains(err.Error(), "too large") {

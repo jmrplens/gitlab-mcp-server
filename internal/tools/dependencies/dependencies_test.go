@@ -586,6 +586,7 @@ func TestDownloadExport_BodyOverTheCeiling_IsRefusedNotTruncated(t *testing.T) {
 		wantErr bool
 	}{
 		{"past the old 1 MiB cut", big, false},
+		{"at the ceiling", `"` + strings.Repeat("x", toolutil.MaxDownloadBytes-2) + `"`, false},
 		{"one byte over the ceiling", strings.Repeat("x", toolutil.MaxDownloadBytes+1), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1266,6 +1267,33 @@ func TestCreateNamespaceExport_UndecodableAnswer_IsAnError(t *testing.T) {
 	}))
 	if _, err := CreateProjectExport(context.Background(), client, CreateProjectExportInput{ProjectID: "42"}); err == nil {
 		t.Fatal("expected an error for an export whose id is not a number")
+	}
+}
+
+// TestCreateNamespaceExport_RequestNotBuilt_EndsTheExport verifies a request
+// the client refuses to build ends each export with that error under its own
+// operation, the export's one request being the refused one.
+func TestCreateNamespaceExport_RequestNotBuilt_EndsTheExport(t *testing.T) {
+	tests := []struct {
+		op, path string
+		call     func(context.Context, *gitlabclient.Client) (ExportOutput, error)
+	}{
+		{"dependencyCreateProjectExport", "/api/v4/projects/42/dependency_list_exports", func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+			return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "42"})
+		}},
+		{"dependencyCreateGroupExport", "/api/v4/groups/7/dependency_list_exports", func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+			return CreateGroupExport(ctx, c, CreateGroupExportInput{GroupID: "7"})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			_, err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, http.MethodPost, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
 	}
 }
 

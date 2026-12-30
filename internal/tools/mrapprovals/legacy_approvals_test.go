@@ -126,6 +126,19 @@ func TestLegacyApprovalsRequiredSet_Refusals_CarryTheHint(t *testing.T) {
 	}
 }
 
+// TestLegacyApprovalsRequiredSet_UndecodableCapture_EndsTheWrite asserts that
+// an answer client-go decodes, whose approval keys hold another type, is
+// reported rather than published as a merge request without approvals.
+func TestLegacyApprovalsRequiredSet_UndecodableCapture_EndsTheWrite(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":700,"iid":7,"approved":"yes"}`)
+	}))
+	_, err := LegacyApprovalsRequiredSet(t.Context(), client, LegacyApprovalsInput{ProjectID: "42", MRIID: 7, ApprovalsRequired: 1})
+	if err == nil || !strings.HasPrefix(err.Error(), opLegacyApprovalsSet+":") || !strings.Contains(err.Error(), "approved") {
+		t.Errorf("error = %v, want one naming the approved key under %q", err, opLegacyApprovalsSet)
+	}
+}
+
 // TestLegacyApprovalsRequiredSet_PassesTheCallersContext asserts that the SDK
 // call carries the caller's context.
 func TestLegacyApprovalsRequiredSet_PassesTheCallersContext(t *testing.T) {

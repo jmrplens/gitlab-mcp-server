@@ -88,6 +88,18 @@ func TestUserAgentDetail_Errors(t *testing.T) {
 	}
 }
 
+// TestUserAgentDetail_RequestNotBuilt_EndsTheRead verifies a request the
+// client refuses to build ends the read with that error under its operation,
+// the read's one request being the refused one.
+func TestUserAgentDetail_RequestNotBuilt_EndsTheRead(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := UserAgentDetail(t.Context(), client, UserAgentDetailInput{ProjectID: "42", IssueIID: 10})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/42/issues/10/user_agent_detail")
+	if err == nil || !strings.HasPrefix(err.Error(), "issue_user_agent_detail:") {
+		t.Errorf("UserAgentDetail() error = %v, want it under issue_user_agent_detail", err)
+	}
+}
+
 // TestUserAgentDetail_CarriesTheCallersContext holds the request to the
 // handler's context.
 func TestUserAgentDetail_CarriesTheCallersContext(t *testing.T) {

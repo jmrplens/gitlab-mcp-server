@@ -107,6 +107,14 @@ func TestHealth_Refusals(t *testing.T) {
 			}
 		})
 	}
+	t.Run("request not built", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := Health(t.Context(), client, HealthInput{ProjectID: "42"})
+		refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/42/repository/health")
+		if err == nil || !strings.HasPrefix(err.Error(), opHealth+":") {
+			t.Errorf("Health() error = %v, want it under %q", err, opHealth)
+		}
+	})
 	t.Run("no project", func(t *testing.T) {
 		client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 		if _, err := Health(t.Context(), client, HealthInput{}); err == nil || !strings.Contains(err.Error(), "project_id") {
@@ -151,5 +159,8 @@ func TestFormatHealthMarkdown(t *testing.T) {
 	}
 	if bare := FormatHealthMarkdown(HealthOutput{ProjectID: "42"}); strings.Contains(bare, "References") || strings.Contains(bare, "Last Full Repack") {
 		t.Errorf("a report without parts rendered sections:\n%s", bare)
+	}
+	if unset := FormatHealthMarkdown(HealthOutput{ProjectID: "42", LastFullRepack: &HealthLastFullRepackOutput{}}); strings.Contains(unset, "Last Full Repack") {
+		t.Errorf("a zero timestamp rendered as a repack:\n%s", unset)
 	}
 }

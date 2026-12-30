@@ -437,6 +437,38 @@ func TestDelete_MissingSnippetID(t *testing.T) {
 	}
 }
 
+// TestSnippetWrites_RefusedPermission_NamesTheAuthor holds the refused update
+// and delete of a snippet to a hint saying whose it must be, and a write
+// refused for another reason to GitLab's error without that advice.
+func TestSnippetWrites_RefusedPermission_NamesTheAuthor(t *testing.T) {
+	calls := map[string]func(context.Context, *gitlabclient.Client) error{
+		"snippet_update": func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Update(ctx, client, UpdateInput{SnippetID: 42, Title: "t"})
+			return err
+		},
+		"snippet_delete": func(ctx context.Context, client *gitlabclient.Client) error {
+			return Delete(ctx, client, DeleteInput{SnippetID: 42})
+		},
+		"project_snippet_update": func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ProjectUpdate(ctx, client, ProjectUpdateInput{ProjectID: "10", SnippetID: 42, Title: "t"})
+			return err
+		},
+	}
+	for op, call := range calls {
+		for status, advised := range map[int]bool{http.StatusForbidden: true, http.StatusConflict: false} {
+			t.Run(op+" "+http.StatusText(status), func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, status, `{"message":"refused"}`)
+				}))
+				err := call(t.Context(), client)
+				if err == nil || !strings.HasPrefix(err.Error(), op+":") || strings.Contains(err.Error(), "author") != advised {
+					t.Errorf("error = %v, want one under %s that names the author: %t", err, op, advised)
+				}
+			})
+		}
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Explore
 // ---------------------------------------------------------------------------.

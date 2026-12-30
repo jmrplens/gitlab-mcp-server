@@ -205,6 +205,41 @@ func TestLDAPGroups_CarryTheCallersContext(t *testing.T) {
 				t.Fatalf("error = %v, want context.Canceled", err)
 			}
 		})
+		t.Run(tt.name+" after the context ended", func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %q alone", err, context.Canceled)
+			}
+		})
+	}
+}
+
+// TestListLDAPGroups_RequestNotBuilt_EndsTheListing verifies a request
+// client-go does not build ends either listing with that error under the
+// listing's name, and is the only one asked for.
+func TestListLDAPGroups_RequestNotBuilt_EndsTheListing(t *testing.T) {
+	tests := []struct {
+		op, path string
+		call     func(context.Context, *gitlab.Client) error
+	}{
+		{op: opListLDAPGroups, path: "/api/v4/ldap/groups", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListLDAPGroups(ctx, c, LDAPGroupsInput{})
+			return err
+		}},
+		{op: opListLDAPGroupsByProv, path: "/api/v4/ldap/ldapmain/groups", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListLDAPGroupsForProvider(ctx, c, LDAPGroupsForProviderInput{Provider: "ldapmain"})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, http.MethodGet, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
 	}
 }
 
@@ -221,6 +256,10 @@ func TestFormatLDAPGroupsMarkdown(t *testing.T) {
 				t.Errorf("table lacks %q:\n%s", want, got)
 			}
 		})
+	}
+	unnamed := FormatLDAPGroupsMarkdown(LDAPGroupsOutput{Groups: []LDAPGroupOutput{{CN: "dev"}}})
+	if !strings.Contains(unnamed, "## LDAP Groups (") {
+		t.Errorf("heading of a listing that named no provider is not the bare title:\n%s", unnamed)
 	}
 	escaped := FormatLDAPGroupsMarkdown(LDAPGroupsOutput{Provider: "<ldap>[main]", Groups: []LDAPGroupOutput{{CN: "dev"}}})
 	if !strings.Contains(escaped, "## LDAP Groups of &lt;ldap>&#91;main] (") {

@@ -13,12 +13,14 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // appBody is one API::Entities::Application, and createdBody the
@@ -89,6 +91,10 @@ func TestApplications_Routes_SendTheVerbPathAndBody(t *testing.T) {
 			_, err := Update(ctx, c, UpdateInput{GroupID: "7", ApplicationID: 3, Name: "CI3", Scopes: "api read_user"})
 			return err
 		}, want: appRequest{method: http.MethodPut, path: "/api/v4/groups/7/applications/3", body: `{"name":"CI3","scopes":"api read_user"}`}},
+		{name: "update the scopes alone", status: http.StatusOK, response: appBody, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Update(ctx, c, UpdateInput{GroupID: "7", ApplicationID: 3, Name: " ", Scopes: "read_api"})
+			return err
+		}, want: appRequest{method: http.MethodPut, path: "/api/v4/groups/7/applications/3", body: `{"scopes":"read_api"}`}},
 		{name: "delete", status: http.StatusNoContent, call: func(ctx context.Context, c *gitlab.Client) error {
 			return Delete(ctx, c, GetInput{GroupID: "7", ApplicationID: 3})
 		}, want: appRequest{method: http.MethodDelete, path: "/api/v4/groups/7/applications/3"}},
@@ -141,6 +147,10 @@ func TestApplications_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := Get(ctx, c, GetInput{GroupID: "7"})
 			return err
 		}, want: paramAppID},
+		{name: "create without a group", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Create(ctx, c, CreateInput{Name: "CI", RedirectURI: "https://ci.example/cb", Scopes: "api"})
+			return err
+		}, want: paramGroupID},
 		{name: "create without scopes", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := Create(ctx, c, CreateInput{GroupID: "7", Name: "CI", RedirectURI: "https://ci.example/cb"})
 			return err
@@ -269,6 +279,62 @@ func TestApplications_CarryTheCallersContext(t *testing.T) {
 			})
 			if err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
 				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+		t.Run(tt.name+" after the context ended", func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %q alone", err, context.Canceled)
+			}
+		})
+	}
+}
+
+// TestActionSpecs_GetMissing_AnswersTheApplicationNotFound holds the get
+// action to answering GitLab's 404 with an output naming the application, and
+// what to verify, rather than with an error.
+func TestActionSpecs_GetMissing_AnswersTheApplicationNotFound(t *testing.T) {
+	var got atomic.Value
+	for _, spec := range ActionSpecs(appClient(t, http.StatusNotFound, `{"message":"404 Not found"}`, &got)) {
+		if spec.Name != nameGet {
+			continue
+		}
+		out, err := spec.Route.Handler(t.Context(), map[string]any{paramGroupID: "acme", paramAppID: 3})
+		if err != nil {
+			t.Fatalf("Handler() error = %v, want the not-found output", err)
+		}
+		missing, ok := out.(toolutil.NamedNotFound)
+		if !ok || missing.Resource != "Group Application" || missing.Identifier != "group_id acme, application_id 3" || !slices.Equal(missing.Hints, []string{hintApplication}) {
+			t.Errorf("Handler() = %#v, want the application named with its hint", out)
+		}
+		return
+	}
+	t.Fatalf("no spec is named %s", nameGet)
+}
+
+// TestActionSpecs_EveryAction_DeclaresItsMetadata holds the five specs to
+// their names, to an individual tool and the owner of their own, and to a
+// usage naming who may call them, aliases, related actions and a description
+// each, with the delete alone destructive.
+func TestActionSpecs_EveryAction_DeclaresItsMetadata(t *testing.T) {
+	wantTools := map[string]string{nameList: toolList, nameGet: toolGet, nameCreate: toolCreate, nameUpdate: toolUpdate, nameDelete: toolDelete}
+	specs := ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)))
+	if len(specs) != len(wantTools) {
+		t.Fatalf("len(ActionSpecs()) = %d, want %d", len(specs), len(wantTools))
+	}
+	for _, spec := range specs {
+		t.Run(spec.Name, func(t *testing.T) {
+			if want := wantTools[spec.Name]; want == "" || spec.IndividualTool.Name != want {
+				t.Errorf("individual tool = %q, want %q", spec.IndividualTool.Name, want)
+			}
+			if spec.OwnerPackage != ownerPackage || spec.Destructive != (spec.Name == nameDelete) {
+				t.Errorf("owner = %q, destructive = %t, want %q and the delete alone destructive", spec.OwnerPackage, spec.Destructive, ownerPackage)
+			}
+			if !strings.HasSuffix(spec.Usage, ownerNote) || spec.IndividualTool.Description == "" {
+				t.Errorf("usage = %q, description = %q, want both, the usage naming the Owner role", spec.Usage, spec.IndividualTool.Description)
+			}
+			if len(spec.Aliases) < 2 || spec.Aliases[0] != spec.IndividualTool.Name || len(spec.RelatedActions) == 0 {
+				t.Errorf("aliases = %q, related = %q, want the tool's name first and at least one of each", spec.Aliases, spec.RelatedActions)
 			}
 		})
 	}

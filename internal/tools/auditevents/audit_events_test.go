@@ -443,6 +443,40 @@ func TestGroupAndProjectReads_Refusals_SayWhoReadsWhichEvents(t *testing.T) {
 	}
 }
 
+// TestAuditEventLists_RefusalThatIsNoPermission_CarriesNoRoleAdvice verifies
+// that a listing GitLab refuses for another reason than a permission carries
+// GitLab's message without the roles that read the events.
+func TestAuditEventLists_RefusalThatIsNoPermission_CarriesNoRoleAdvice(t *testing.T) {
+	calls := map[string]func(context.Context, *gitlabclient.Client) error{
+		"auditListInstance": func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ListInstance(ctx, client, ListInstanceInput{})
+			return err
+		},
+		"auditListGroup": func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ListGroup(ctx, client, ListGroupInput{GroupID: "5"})
+			return err
+		},
+		"auditListProject": func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ListProject(ctx, client, ListProjectInput{ProjectID: "42"})
+			return err
+		},
+	}
+	for op, call := range calls {
+		t.Run(op, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"created_after is invalid"}`)
+			}))
+			err := call(t.Context(), client)
+			if err == nil || !strings.HasPrefix(err.Error(), op+":") || !strings.Contains(err.Error(), "created_after is invalid") {
+				t.Fatalf("error = %v, want GitLab's message under %s", err, op)
+			}
+			if strings.Contains(err.Error(), "Suggestion:") {
+				t.Errorf("error = %v, want no advice about roles", err)
+			}
+		})
+	}
+}
+
 // TestListInstance_APIError verifies that ListInstance returns a wrapped error when the GitLab API responds with an error status.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that the returned error is wrapped and contains a useful hint.

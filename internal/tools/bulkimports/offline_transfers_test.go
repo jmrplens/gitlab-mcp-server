@@ -415,24 +415,84 @@ func TestOfflineCreates_Refusals_SendNothing(t *testing.T) {
 			}
 		})
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := OfflineExportList(ended, client, OfflineExportListInput{}); !errors.Is(err, context.Canceled) {
-		t.Errorf("error on an ended context = %v, want context.Canceled", err)
-	}
-	if _, err := OfflineExportCancel(ended, client, OfflineExportGetInput{ID: 4}); !errors.Is(err, context.Canceled) {
-		t.Errorf("cancel on an ended context = %v, want context.Canceled", err)
+}
+
+// offlineCall is one offline transfer action called with valid input, the
+// operation its errors name and the request it sends.
+type offlineCall struct {
+	name, op, method, path string
+	call                   func(context.Context, *gitlabclient.Client) error
+}
+
+// offlineCalls is every offline transfer action.
+func offlineCalls() []offlineCall {
+	return []offlineCall{
+		{name: "list", op: opOfflineExportList, method: http.MethodGet, path: "/api/v4/offline_exports", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := OfflineExportList(ctx, c, OfflineExportListInput{})
+			return err
+		}},
+		{name: "get", op: opOfflineExportGet, method: http.MethodGet, path: "/api/v4/offline_exports/1", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := OfflineExportGet(ctx, c, OfflineExportGetInput{ID: 1})
+			return err
+		}},
+		{name: "cancel", op: opOfflineExportCancel, method: http.MethodPost, path: "/api/v4/offline_exports/1/cancel", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := OfflineExportCancel(ctx, c, OfflineExportGetInput{ID: 1})
+			return err
+		}},
+		{name: "import list", op: opOfflineImportList, method: http.MethodGet, path: "/api/v4/offline_imports", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := OfflineImportList(ctx, c, OfflineImportListInput{})
+			return err
+		}},
+		{name: "export", op: opOfflineExportCreate, method: http.MethodPost, path: "/api/v4/offline_exports", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := OfflineExportCreate(ctx, c, OfflineExportCreateInput{ObjectStorageInput: awsStorage(), Entities: []OfflineExportEntity{{FullPath: "g"}}})
+			return err
+		}},
+		{name: "import", op: opOfflineImportCreate, method: http.MethodPost, path: "/api/v4/offline_imports", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := OfflineImportCreate(ctx, c, OfflineImportCreateInput{ObjectStorageInput: awsStorage(), ExportPrefix: "e", ImportAll: &OfflineImportAll{DestinationNamespace: "d"}})
+			return err
+		}},
 	}
 }
 
-// TestOfflineRefusals_CarryTheirHints holds GitLab's 404, 422, 429 and 403
-// to the way out each names.
+// TestOfflineRequests_NotBuilt_EndTheAction verifies a request client-go does
+// not build ends the action with that error under the action's name, and is
+// the only one asked for.
+func TestOfflineRequests_NotBuilt_EndTheAction(t *testing.T) {
+	for _, tt := range offlineCalls() {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestOfflineRequests_OnAnEndedContext_AnswerItsErrorAlone verifies every
+// action called after its context ended answers the context's error with
+// nothing around it, and sends nothing.
+func TestOfflineRequests_OnAnEndedContext_AnswerItsErrorAlone(t *testing.T) {
+	for _, tt := range offlineCalls() {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %q alone", err, context.Canceled)
+			}
+		})
+	}
+}
+
+// TestOfflineRefusals_CarryTheirHints holds GitLab's 404, 400, 422, 429 and
+// 403 to the way out each names.
 func TestOfflineRefusals_CarryTheirHints(t *testing.T) {
 	tests := []struct {
 		status int
 		want   string
 	}{
 		{status: http.StatusNotFound, want: "offline_transfer_exports"},
+		{status: http.StatusBadRequest, want: "credentials given"},
 		{status: http.StatusUnprocessableEntity, want: "credentials given"},
 		{status: http.StatusTooManyRequests, want: "Wait before"},
 		{status: http.StatusForbidden, want: "refused"},
@@ -452,36 +512,7 @@ func TestOfflineRefusals_CarryTheirHints(t *testing.T) {
 // TestOfflineRequests_CarryTheCallersContext proves each action hands its
 // context to the request it sends.
 func TestOfflineRequests_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{name: "list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := OfflineExportList(ctx, c, OfflineExportListInput{})
-			return err
-		}},
-		{name: "get", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := OfflineExportGet(ctx, c, OfflineExportGetInput{ID: 1})
-			return err
-		}},
-		{name: "cancel", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := OfflineExportCancel(ctx, c, OfflineExportGetInput{ID: 1})
-			return err
-		}},
-		{name: "import list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := OfflineImportList(ctx, c, OfflineImportListInput{})
-			return err
-		}},
-		{name: "export", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := OfflineExportCreate(ctx, c, OfflineExportCreateInput{ObjectStorageInput: awsStorage(), Entities: []OfflineExportEntity{{FullPath: "g"}}})
-			return err
-		}},
-		{name: "import", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := OfflineImportCreate(ctx, c, OfflineImportCreateInput{ObjectStorageInput: awsStorage(), ExportPrefix: "e", ImportAll: &OfflineImportAll{DestinationNamespace: "d"}})
-			return err
-		}},
-	}
-	for _, tt := range tests {
+	for _, tt := range offlineCalls() {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)

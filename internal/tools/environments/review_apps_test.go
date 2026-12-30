@@ -290,6 +290,26 @@ func TestDeleteReviewApps_BadRequest_NamesTheUnprocessableReviewApps(t *testing.
 	}
 }
 
+// TestUnprocessableReviewApps_ErrorNotFromGitLab_NamesNone asserts that an
+// error that is not GitLab's answer names no review app.
+func TestUnprocessableReviewApps_ErrorNotFromGitLab_NamesNone(t *testing.T) {
+	if got := unprocessableReviewApps(errors.New("connection reset")); got != "" {
+		t.Errorf("unprocessableReviewApps() = %q, want nothing", got)
+	}
+}
+
+// TestDeleteReviewApps_RequestNotBuilt_EndsTheDeletion asserts that a request
+// the client refuses to build ends the deletion with that error under its
+// operation, the deletion's one request being the refused one.
+func TestDeleteReviewApps_RequestNotBuilt_EndsTheDeletion(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := DeleteReviewApps(t.Context(), client, DeleteReviewAppsInput{ProjectID: "42"})
+	refused.AssertOnly(t, err, http.MethodDelete, reviewAppsPath)
+	if err == nil || !strings.HasPrefix(err.Error(), "environmentDeleteReviewApps: ") {
+		t.Errorf("error = %v, want it under the operation", err)
+	}
+}
+
 // TestDeleteReviewApps_PassesTheContext asserts that the request carries the
 // caller's context: cancelled when the request arrives, the call ends in
 // context.Canceled rather than with GitLab's answer.

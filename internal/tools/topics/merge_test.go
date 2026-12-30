@@ -83,6 +83,18 @@ func TestMerge_Refusals_SendNothing(t *testing.T) {
 	}
 }
 
+// TestMerge_RequestNotBuilt_EndsTheMerge verifies a request the client refuses
+// to build ends the merge with that error under its operation, the merge's one
+// request being the refused one.
+func TestMerge_RequestNotBuilt_EndsTheMerge(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := Merge(t.Context(), client, MergeInput{SourceTopicID: 1, TargetTopicID: 2})
+	refused.AssertOnly(t, err, http.MethodPost, "/api/v4/topics/merge")
+	if err == nil || !strings.HasPrefix(err.Error(), opMerge+":") {
+		t.Errorf("error = %v, want it under %q", err, opMerge)
+	}
+}
+
 // TestMerge_CarriesTheCallersContext proves the merge hands its context to
 // the request it sends.
 func TestMerge_CarriesTheCallersContext(t *testing.T) {

@@ -197,32 +197,124 @@ func TestNotes_Refusals_CarryTheHint(t *testing.T) {
 	}
 }
 
-// TestNotes_CarryTheCallersContext holds each kind of request to the
-// handler's context.
-func TestNotes_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlab.Client) error
-	}{
-		{name: "list", call: func(ctx context.Context, c *gitlab.Client) error {
+// noteCall is one of the five note actions called with valid input, and the
+// request it sends.
+type noteCall struct {
+	op, method, path string
+	call             func(context.Context, *gitlab.Client) error
+}
+
+// noteCalls is the five actions on the comments of page 12 of group 7.
+func noteCalls() []noteCall {
+	const notes = "/api/v4/groups/7/wiki_pages/12/notes"
+	return []noteCall{
+		{op: opNoteList, method: http.MethodGet, path: notes, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListNotes(ctx, c, NoteListInput{GroupID: "7", WikiPageMetaID: 12})
 			return err
 		}},
-		{name: "create", call: func(ctx context.Context, c *gitlab.Client) error {
+		{op: opNoteGet, method: http.MethodGet, path: notes + "/100", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetNote(ctx, c, NoteGetInput{GroupID: "7", WikiPageMetaID: 12, NoteID: 100})
+			return err
+		}},
+		{op: opNoteCreate, method: http.MethodPost, path: notes, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := CreateNote(ctx, c, NoteCreateInput{GroupID: "7", WikiPageMetaID: 12, Body: "x"})
 			return err
 		}},
-		{name: "delete", call: func(ctx context.Context, c *gitlab.Client) error {
+		{op: opNoteUpdate, method: http.MethodPut, path: notes + "/100", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateNote(ctx, c, NoteUpdateInput{GroupID: "7", WikiPageMetaID: 12, NoteID: 100, Body: "x"})
+			return err
+		}},
+		{op: opNoteDelete, method: http.MethodDelete, path: notes + "/100", call: func(ctx context.Context, c *gitlab.Client) error {
 			return DeleteNote(ctx, c, NoteDeleteInput{GroupID: "7", WikiPageMetaID: 12, NoteID: 100})
 		}},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+}
+
+// TestNotes_CarryTheCallersContext holds each request to the handler's
+// context, and a call made after it ended to its error alone, sending
+// nothing.
+func TestNotes_CarryTheCallersContext(t *testing.T) {
+	for _, tt := range noteCalls() {
+		t.Run(tt.op, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, noteBody)
 			})
 			if err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
 				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+		t.Run(tt.op+" after the context ended", func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %q alone", err, context.Canceled)
+			}
+		})
+	}
+}
+
+// TestNotes_RequestNotBuilt_EndsTheAction verifies a request the client
+// refuses to build ends each action with that error under its own operation,
+// the action's one request being the refused one.
+func TestNotes_RequestNotBuilt_EndsTheAction(t *testing.T) {
+	for _, tt := range noteCalls() {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestNotes_WithoutAGroup_AreRefusedBeforeAnyRequest holds the four actions
+// on one comment to the two identifiers its path starts with, as the listing
+// is.
+func TestNotes_WithoutAGroup_AreRefusedBeforeAnyRequest(t *testing.T) {
+	calls := map[string]func(context.Context, *gitlab.Client) error{
+		opNoteGet: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetNote(ctx, c, NoteGetInput{WikiPageMetaID: 12, NoteID: 100})
+			return err
+		},
+		opNoteCreate: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := CreateNote(ctx, c, NoteCreateInput{WikiPageMetaID: 12, Body: "x"})
+			return err
+		},
+		opNoteUpdate: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateNote(ctx, c, NoteUpdateInput{WikiPageMetaID: 12, NoteID: 100, Body: "x"})
+			return err
+		},
+		opNoteDelete: func(ctx context.Context, c *gitlab.Client) error {
+			return DeleteNote(ctx, c, NoteDeleteInput{WikiPageMetaID: 12, NoteID: 100})
+		},
+	}
+	for op, call := range calls {
+		t.Run(op, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := call(t.Context(), client); err == nil || !strings.Contains(err.Error(), "group_id") || !strings.HasPrefix(err.Error(), op+":") {
+				t.Errorf("error = %v, want one naming group_id under %q", err, op)
+			}
+		})
+	}
+}
+
+// TestNotes_UndecodableCapture_EndsTheAction verifies an answer client-go
+// decodes and whose keys it does not model hold another type is reported
+// rather than published without them.
+func TestNotes_UndecodableCapture_EndsTheAction(t *testing.T) {
+	const note = `{"id":100,"body":"x","imported":"yes"}`
+	bodies := map[string]string{opNoteList: "[" + note + "]", opNoteGet: note, opNoteCreate: note, opNoteUpdate: note}
+	for _, tt := range noteCalls() {
+		body, decodes := bodies[tt.op]
+		if !decodes {
+			continue
+		}
+		t.Run(tt.op, func(t *testing.T) {
+			var got atomic.Value
+			err := tt.call(t.Context(), noteClient(t, http.StatusOK, body, &got))
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") || !strings.Contains(err.Error(), "decode the captured response") {
+				t.Errorf("error = %v, want the capture's error under %q", err, tt.op)
 			}
 		})
 	}

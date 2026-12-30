@@ -125,6 +125,28 @@ func TestUploadAttachment_CarriesTheCallersContext(t *testing.T) {
 	}
 }
 
+// TestUploadAttachment_OnAnEndedContext_AnswersItsErrorAlone verifies an
+// upload called after its context ended answers the context's error with
+// nothing around it, and sends nothing.
+func TestUploadAttachment_OnAnEndedContext_AnswersItsErrorAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	if _, err := UploadAttachment(testutil.CancelledCtx(t), client, UploadAttachmentInput{GroupID: "acme", Filename: "a.png", ContentBase64: "aGVsbG8="}); err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("error = %v, want %q alone", err, context.Canceled)
+	}
+}
+
+// TestUploadAttachment_RequestNotBuilt_EndsTheUpload verifies a request the
+// client refuses to build ends the upload with that error under its
+// operation, the upload's one request being the refused one.
+func TestUploadAttachment_RequestNotBuilt_EndsTheUpload(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := UploadAttachment(t.Context(), client, UploadAttachmentInput{GroupID: "acme", Filename: "a.png", ContentBase64: "aGVsbG8="})
+	refused.AssertOnly(t, err, http.MethodPost, "/api/v4/groups/acme/wikis/attachments")
+	if err == nil || !strings.HasPrefix(err.Error(), opUploadAttachment+":") {
+		t.Errorf("error = %v, want it under %q", err, opUploadAttachment)
+	}
+}
+
 // TestFormatAttachmentMarkdown covers the card and its next steps.
 func TestFormatAttachmentMarkdown(t *testing.T) {
 	got := FormatAttachmentMarkdown(AttachmentOutput{FileName: "diagram.png", FilePath: "uploads/abc/diagram.png", Branch: "main", Markdown: "![diagram](uploads/abc/diagram.png)"})

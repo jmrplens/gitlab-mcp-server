@@ -139,6 +139,18 @@ func TestList_RefusesBeforeAnyRequest(t *testing.T) {
 	}
 }
 
+// TestList_RequestNotBuilt_EndsTheListing verifies a request the client
+// refuses to build ends the listing with that error under its operation, the
+// listing's one request being the refused one.
+func TestList_RequestNotBuilt_EndsTheListing(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := List(t.Context(), client, ListInput{ProjectID: "1"})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/1/integrations")
+	if err == nil || !strings.HasPrefix(err.Error(), "list_integrations:") {
+		t.Errorf("List() error = %v, want it under list_integrations", err)
+	}
+}
+
 // TestList_CarriesTheCallersContext holds the listing's request to the
 // handler's context.
 func TestList_CarriesTheCallersContext(t *testing.T) {

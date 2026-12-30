@@ -1343,6 +1343,18 @@ func TestProjectFileContent_Errors(t *testing.T) {
 	}
 }
 
+// TestProjectFileContent_RequestNotBuilt_EndsTheRead verifies a request the
+// client refuses to build ends the read with that error under its operation,
+// the read's one request being the refused one.
+func TestProjectFileContent_RequestNotBuilt_EndsTheRead(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := ProjectFileContent(t.Context(), client, ProjectFileContentInput{ProjectID: "10", SnippetID: 42, Ref: "main", FilePath: "a"})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/10/snippets/42/files/main/a/raw")
+	if err == nil || !strings.HasPrefix(err.Error(), "project_snippet_file_content:") {
+		t.Errorf("ProjectFileContent() error = %v, want it under project_snippet_file_content", err)
+	}
+}
+
 // TestProjectFileContent_CarriesTheCallersContext holds the request to the
 // handler's context: a context that ends when the request arrives ends the
 // call.

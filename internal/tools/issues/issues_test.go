@@ -1624,6 +1624,19 @@ func TestListMRsClosing_Success(t *testing.T) {
 	}
 }
 
+// TestListMRsClosing_UndecodableCapture_EndsTheListing verifies an answer
+// client-go decodes, whose keys it does not model hold another type, is
+// reported rather than published without them.
+func TestListMRsClosing_UndecodableCapture_EndsTheListing(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":100,"iid":5,"work_in_progress":"yes"}]`)
+	}))
+	_, err := ListMRsClosing(t.Context(), client, ListMRsClosingInput{ProjectID: testProjectID, IssueIID: 10})
+	if err == nil || !strings.HasPrefix(err.Error(), "issueListMRsClosing:") || !strings.Contains(err.Error(), "work_in_progress") {
+		t.Errorf("ListMRsClosing() error = %v, want one naming work_in_progress under issueListMRsClosing", err)
+	}
+}
+
 // TestListMRsClosing_MissingProject verifies ListMRsClosing when missing project.
 func TestListMRsClosing_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
