@@ -214,9 +214,7 @@ func TestGetSSHKeyForUser_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := GetSSHKeyForUser(ctx, client, GetSSHKeyForUserInput{UserID: 42, KeyID: 1})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestAddSSHKeyForUser_Success verifies adding an SSH key to a specific user.
@@ -305,9 +303,7 @@ func TestAddSSHKeyForUser_CancelledContext(t *testing.T) {
 	_, err := AddSSHKeyForUser(ctx, client, AddSSHKeyForUserInput{
 		UserID: 42, Title: "k", Key: "ssh-rsa X",
 	})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDeleteSSHKeyForUser_Success verifies deleting an SSH key for a specific user.
@@ -377,9 +373,7 @@ func TestDeleteSSHKeyForUser_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := DeleteSSHKeyForUser(ctx, client, DeleteSSHKeyForUserInput{UserID: 42, KeyID: 1})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestListSSHKeysForUser_MissingUserID verifies validation for an empty
@@ -456,9 +450,7 @@ func TestListSSHKeysForUser_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := ListSSHKeysForUser(ctx, client, ListSSHKeysForUserInput{UserID: "42"})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestGetSSHKey_MissingKeyID verifies validation for zero key_id.
@@ -494,9 +486,7 @@ func TestGetSSHKey_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := GetSSHKey(ctx, client, GetSSHKeyInput{KeyID: 1})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestAddSSHKey_WithExpiresAtAndUsageType verifies AddSSHKey with all optional fields.
@@ -746,9 +736,7 @@ func TestAddSSHKey_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := AddSSHKey(ctx, client, AddSSHKeyInput{Title: "k", Key: "ssh-rsa X"})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDeleteSSHKey_MissingKeyID verifies validation for zero key_id.
@@ -784,9 +772,7 @@ func TestDeleteSSHKey_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := DeleteSSHKey(ctx, client, DeleteSSHKeyInput{KeyID: 1})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestFormatSSHKeyMarkdownString_WithData verifies the whole SSH key card.

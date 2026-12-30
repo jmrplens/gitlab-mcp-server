@@ -118,6 +118,17 @@ func TestList_MissingGroupID(t *testing.T) {
 	}
 }
 
+// assertEndedBeforeRequest verifies the error of a call made with an ended
+// context is the context's own and nothing around it. client-go refuses such a
+// request too, later and inside the operation's error, so an assertion that
+// takes any error passes with the handler's own check gone.
+func assertEndedBeforeRequest(t *testing.T, err error) {
+	t.Helper()
+	if err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+	}
+}
+
 // TestList_CancelledContext verifies the List_CancelledContext handler.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that a canceled context aborts the call without contacting GitLab.
@@ -129,9 +140,7 @@ func TestList_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := List(ctx, client, ListInput{GroupID: toolutil.StringOrInt("42")})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestList_APIError verifies that List returns a wrapped error when the GitLab API responds with an error status.
@@ -579,9 +588,7 @@ func TestGet_CancelledContext(t *testing.T) {
 	ctx := testutil.CancelledCtx(t)
 
 	_, err := Get(ctx, client, GetInput{GroupID: toolutil.StringOrInt("42"), UserID: 10})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestGet_APIError verifies that Get returns a wrapped error when the GitLab API responds with an error status.
@@ -668,9 +675,7 @@ func TestDisable2FA_CancelledContext(t *testing.T) {
 		GroupID: toolutil.StringOrInt("42"),
 		UserID:  10,
 	})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDisable2FA_APIError verifies that Disable2FA returns a wrapped error when the GitLab API responds with an error status.
@@ -781,9 +786,7 @@ func TestDelete_CancelledContext(t *testing.T) {
 		GroupID: toolutil.StringOrInt("42"),
 		UserID:  10,
 	})
-	if err == nil {
-		t.Fatal("expected error for cancelled context, got nil")
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDelete_APIError verifies that Delete returns a wrapped error when the GitLab API responds with an error status.
@@ -994,6 +997,12 @@ func TestUpdate_SendsOnlyTheFieldsGiven(t *testing.T) {
 			absent: []string{"name", "projects_limit", "can_create_group"},
 		},
 		{
+			name:   "a false flag only",
+			in:     UpdateInput{CanCreateGroup: new(false)},
+			want:   map[string]string{"can_create_group": "false"},
+			absent: []string{"name", "email", "projects_limit"},
+		},
+		{
 			name:   "a zero limit and a false flag",
 			in:     UpdateInput{ProjectsLimit: new(int64(0)), CanCreateGroup: new(false)},
 			want:   map[string]string{"projects_limit": "0", "can_create_group": "false"},
@@ -1098,15 +1107,26 @@ func TestUpdate_ErrorsCarryTheHintForTheirCause(t *testing.T) {
 	}
 }
 
+// TestUpdate_RequestNotBuilt_EndsTheUpdate verifies that a request that could
+// not be built ends the update in that failure under its own operation, having
+// asked for that one PATCH.
+func TestUpdate_RequestNotBuilt_EndsTheUpdate(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := Update(t.Context(), client, UpdateInput{GroupID: "42", UserID: 10, Name: new("Alice")})
+	refused.AssertOnly(t, err, http.MethodPatch, "/api/v4/groups/42/enterprise_users/10")
+	if err == nil || !strings.HasPrefix(err.Error(), "update enterprise user:") {
+		t.Errorf("Update() error = %v, want one under the update's own name", err)
+	}
+}
+
 // TestUpdate_CancelledContext verifies that a context already cancelled ends
-// the call before anything is sent.
+// the call before anything is sent, with the context's own error and no
+// operation around it.
 func TestUpdate_CancelledContext(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, `{"id":10}`)
-	}))
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	_, err := Update(testutil.CancelledCtx(t), client, UpdateInput{GroupID: "42", UserID: 10, Name: new("Alice")})
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("Update() error = %v, want context.Canceled", err)
+	if err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("Update() error = %v, want %v and nothing around it", err, context.Canceled)
 	}
 }
 

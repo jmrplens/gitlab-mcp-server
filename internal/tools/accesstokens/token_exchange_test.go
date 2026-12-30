@@ -83,8 +83,9 @@ func TestTokenExchange_SendsThePostAndPublishesTheToken(t *testing.T) {
 }
 
 // TestTokenExchange_Errors covers the refusals: a blank audience and a
-// lifetime out of range before any request, and each status the route
-// documents with its own hint.
+// lifetime out of range before any request, each status the route documents
+// with its own hint, a request that could not be built, and a context already
+// ended, which sends nothing and answers the context's error alone.
 func TestTokenExchange_Errors(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -142,14 +143,22 @@ func TestTokenExchange_Errors(t *testing.T) {
 			}
 		})
 	}
+	t.Run("request not built", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := TokenExchange(t.Context(), client, TokenExchangeInput{Audience: "a"})
+		refused.AssertOnly(t, err, http.MethodPost, "/api/v4/token_exchange")
+		if err == nil || !strings.HasPrefix(err.Error(), "token_exchange:") {
+			t.Errorf("error = %v, want one under the exchange's own name", err)
+		}
+	})
 	t.Run("already cancelled", func(t *testing.T) {
 		var requests atomic.Int32
 		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			requests.Add(1)
 			testutil.RespondJSON(w, http.StatusCreated, tokenExchangeJSON)
 		}))
-		if _, err := TokenExchange(testutil.CancelledCtx(t), client, TokenExchangeInput{Audience: "a"}); !errors.Is(err, context.Canceled) {
-			t.Fatalf("error = %v, want context.Canceled", err)
+		if _, err := TokenExchange(testutil.CancelledCtx(t), client, TokenExchangeInput{Audience: "a"}); err == nil || err.Error() != context.Canceled.Error() {
+			t.Fatalf("error = %v, want %v and nothing around it", err, context.Canceled)
 		}
 		if requests.Load() != 0 {
 			t.Errorf("sent %d requests on a cancelled context", requests.Load())

@@ -27,7 +27,8 @@ const (
 // errors with.
 const opTerraformNamespace = "package_group_terraform_module_download"
 
-// terraformGetHeader is the header the location route answers with.
+// terraformGetHeader is the header the location route, and a project's module
+// download asked for the location, answer with.
 const terraformGetHeader = "X-Terraform-Get"
 
 // The hints a refused namespace download carries. The location route reads a
@@ -76,7 +77,7 @@ func GroupTerraformModuleDownload(ctx context.Context, client *gitlabclient.Clie
 	if err != nil {
 		return DownloadOutput{}, err
 	}
-	token := locationToken(header(resp, terraformGetHeader))
+	token := locationToken(resp.Header.Get(terraformGetHeader))
 	if token == "" {
 		return DownloadOutput{}, fmt.Errorf("%s: %s", opTerraformNamespace, hintNamespaceNoToken)
 	}

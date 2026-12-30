@@ -1018,9 +1018,10 @@ func TestPersonalRevokeSelf_APIError(t *testing.T) {
 // Canceled context -- ALL 18 handlers
 // ---------------------------------------------------------------------------.
 
-// TestCancelled_Context verifies the Cancelled_Context handler.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that a canceled context aborts the call without contacting GitLab.
+// TestCancelled_Context verifies that every handler called with an ended
+// context answers its own refusal and not the one of its operation: client-go
+// refuses such a request too, later and inside the operation's error, so an
+// assertion that takes any error passes with the handler's own check gone.
 func TestCancelled_Context(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `{}`)
@@ -1090,8 +1091,8 @@ func TestCancelled_Context(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			err := tc.fn()
-			if err == nil || !strings.Contains(err.Error(), "context cancel") {
-				t.Fatalf("expected context canceled error, got: %v", err)
+			if want := toolutil.WrapErrWithMessage(toolutil.ErrMsgContextCanceled, context.Canceled).Error(); err == nil || err.Error() != want {
+				t.Fatalf("error = %v, want %q", err, want)
 			}
 		})
 	}

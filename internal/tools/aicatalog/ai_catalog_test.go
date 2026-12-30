@@ -3,7 +3,8 @@
 
 // ai_catalog_test.go covers the seed of the AI catalog's external agents:
 // the route it sends, the message it publishes, the hints of GitLab's
-// refusals, an ended context and the context the request carries.
+// refusals, a request that cannot be built, an ended context and the context
+// the request carries.
 package aicatalog
 
 import (
@@ -67,17 +68,24 @@ func TestSeedExternalAgents_Refusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
+// TestSeedExternalAgents_RequestNotBuilt_EndsTheSeed holds the seed to a
+// request that could not be built: it ends in that failure under its own
+// operation, having asked for that one request.
+func TestSeedExternalAgents_RequestNotBuilt_EndsTheSeed(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := SeedExternalAgents(t.Context(), client, SeedInput{})
+	refused.AssertOnly(t, err, http.MethodPost, "/api/v4/admin/ai_catalog/seed_external_agents")
+	if err == nil || !strings.HasPrefix(err.Error(), opSeed+":") {
+		t.Errorf("error = %v, want one under %s", err, opSeed)
+	}
+}
+
 // TestSeedExternalAgents_EndedContext_SendsNothing holds an ended context to
-// its error before any request.
+// its own error, with no operation around it, before any request.
 func TestSeedExternalAgents_EndedContext_SendsNothing(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
-		w.WriteHeader(http.StatusTeapot)
-	}))
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := SeedExternalAgents(ended, client, SeedInput{}); !errors.Is(err, context.Canceled) {
-		t.Errorf("error = %v, want context.Canceled", err)
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	if _, err := SeedExternalAgents(testutil.CancelledCtx(t), client, SeedInput{}); err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
 	}
 }
 

@@ -4,8 +4,8 @@
 // token_test.go covers the identification and revocation of a token: the
 // token travels in the body of both requests and in no URL, the record
 // published carries no token value whatever GitLab sends, the card, the
-// refusals before any request, the hints of GitLab's refusals and the
-// context each request carries.
+// refusals before any request, the hints of GitLab's refusals, a request or
+// a body that cannot be built, and the context each request carries.
 package admintokens
 
 import (
@@ -128,42 +128,112 @@ func TestRefusals_CarryTheirHintsAndNoToken(t *testing.T) {
 	}
 }
 
-// TestRefusals_SendNothing holds a missing token, and an ended context, to a
-// refusal before any request.
+// TestFormatOutputMarkdown_Expired_IsShownOnlyWhenGitLabSaysIt holds the card
+// to the expiry of the token types that report one, and to silence about it
+// for a type that does not.
+func TestFormatOutputMarkdown_Expired_IsShownOnlyWhenGitLabSaysIt(t *testing.T) {
+	tests := []struct {
+		name    string
+		expired *bool
+		want    bool
+	}{
+		{name: "expired", expired: new(true), want: true},
+		{name: "not expired", expired: new(false)},
+		{name: "not reported"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			md := FormatOutputMarkdown(Output{ID: 5, Expired: tt.expired})
+			if got := strings.Contains(md, "Expired"); got != tt.want {
+				t.Errorf("card says it is expired: %t, want %t:\n%s", got, tt.want, md)
+			}
+		})
+	}
+}
+
+// TestSetJSONBody_ABodyThatDoesNotEncode_IsAnError holds the body helper to
+// reporting a value JSON cannot carry, and to leaving the request as it was.
+func TestSetJSONBody_ABodyThatDoesNotEncode_IsAnError(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	req, err := client.GL().NewRequest(http.MethodDelete, tokenPath, nil, nil)
+	if err != nil {
+		t.Fatalf("building the request: %v", err)
+	}
+	var unsupported *json.UnsupportedTypeError
+	if err = setJSONBody(req, make(chan int)); !errors.As(err, &unsupported) {
+		t.Errorf("setJSONBody() = %v, want the encoder's refusal of a channel", err)
+	}
+	if body, bodyErr := req.BodyBytes(); bodyErr != nil || len(body) != 0 || req.Header.Get("Content-Type") != "" {
+		t.Errorf("body = %q, %v, content type %q, want the request untouched", body, bodyErr, req.Header.Get("Content-Type"))
+	}
+}
+
+// TestRefusals_SendNothing holds a missing token to a refusal before any
+// request.
 func TestRefusals_SendNothing(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
-		w.WriteHeader(http.StatusTeapot)
-	}))
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	if _, err := Identify(t.Context(), client, TokenInput{Token: " "}); err == nil || !strings.Contains(err.Error(), paramToken) {
 		t.Errorf("identify without token = %v", err)
 	}
 	if err := Revoke(t.Context(), client, TokenInput{}); err == nil || !strings.Contains(err.Error(), paramToken) {
 		t.Errorf("revoke without token = %v", err)
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := Identify(ended, client, TokenInput{Token: secret}); !errors.Is(err, context.Canceled) {
-		t.Errorf("error on an ended context = %v, want context.Canceled", err)
+}
+
+// tokenAction is one action called with the token it needs, the operation
+// its errors are under and the method it asks GitLab with.
+type tokenAction struct {
+	name, op, method string
+	call             func(context.Context, *gitlabclient.Client) error
+}
+
+// tokenActions are both actions.
+func tokenActions() []tokenAction {
+	return []tokenAction{
+		{name: "identify", op: opIdentify, method: http.MethodPost, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := Identify(ctx, c, TokenInput{Token: secret})
+			return err
+		}},
+		{name: "revoke", op: opRevoke, method: http.MethodDelete, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return Revoke(ctx, c, TokenInput{Token: secret})
+		}},
+	}
+}
+
+// TestRequests_NotBuilt_EndTheAction holds each action to a request that
+// could not be built: it ends in that failure under its own operation, having
+// asked for that one request.
+func TestRequests_NotBuilt_EndTheAction(t *testing.T) {
+	for _, tt := range tokenActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, "/api/v4/admin/token")
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestActions_OnAnEndedContext_AnswerItsErrorAlone holds each action to
+// stopping before it builds a request when its context has already ended:
+// the error is the context's own, with no operation around it.
+func TestActions_OnAnEndedContext_AnswerItsErrorAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, tt := range tokenActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+			}
+		})
 	}
 }
 
 // TestRequests_CarryTheCallersContext proves each action hands its context
 // to the request it sends.
 func TestRequests_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{name: "identify", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := Identify(ctx, c, TokenInput{Token: secret})
-			return err
-		}},
-		{name: "revoke", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			return Revoke(ctx, c, TokenInput{Token: secret})
-		}},
-	}
-	for _, tt := range tests {
+	for _, tt := range tokenActions() {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)

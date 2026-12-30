@@ -56,11 +56,14 @@ func TestCreateProjectAccessToken_MapsTheProvider(t *testing.T) {
 	}
 }
 
-// TestCreateProjectAccessToken_Refusals covers the hint a 404 carries, an
-// error that is not a refusal, the inputs refused before any request and the
-// context the request carries.
+// TestCreateProjectAccessToken_Refusals covers the hint a 404 and a
+// permission refusal carry, an error that is neither, a request that could not
+// be built, the inputs refused before any request and the context the request
+// carries.
 func TestCreateProjectAccessToken_Refusals(t *testing.T) {
-	for status, wantHint := range map[int]bool{http.StatusNotFound: true, http.StatusInternalServerError: false} {
+	for status, wantHint := range map[int]bool{
+		http.StatusNotFound: true, http.StatusForbidden: true, http.StatusUnauthorized: true, http.StatusInternalServerError: false,
+	} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, status, `{"message":"refused"}`)
@@ -74,17 +77,23 @@ func TestCreateProjectAccessToken_Refusals(t *testing.T) {
 			}
 		})
 	}
+	t.Run("request not built", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := CreateProjectAccessToken(t.Context(), client, ProjectAccessTokenInput{ProjectID: "5"})
+		refused.AssertOnly(t, err, http.MethodPost, "/api/v4/projects/5/secrets_manager/access_token")
+		if err == nil || !strings.HasPrefix(err.Error(), opProjectAccessToken+":") {
+			t.Errorf("error = %v, want one under %s", err, opProjectAccessToken)
+		}
+	})
 	var hits atomic.Int32
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
 	}))
-	if _, err := CreateProjectAccessToken(t.Context(), client, ProjectAccessTokenInput{ProjectID: " "}); err == nil {
-		t.Error("error = nil without project_id, want a refusal")
+	if _, err := CreateProjectAccessToken(t.Context(), client, ProjectAccessTokenInput{ProjectID: " "}); err == nil || !strings.Contains(err.Error(), "project_id") {
+		t.Errorf("error without project_id = %v, want one naming it", err)
 	}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := CreateProjectAccessToken(ctx, client, ProjectAccessTokenInput{ProjectID: "5"}); !errors.Is(err, context.Canceled) {
-		t.Errorf("cancelled error = %v, want context.Canceled", err)
+	if _, err := CreateProjectAccessToken(testutil.CancelledCtx(t), client, ProjectAccessTokenInput{ProjectID: "5"}); err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("error on an ended context = %v, want %v and nothing around it", err, context.Canceled)
 	}
 	if hits.Load() != 0 {
 		t.Errorf("%d requests sent, want none", hits.Load())

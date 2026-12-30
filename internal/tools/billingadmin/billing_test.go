@@ -4,8 +4,8 @@
 // billing_test.go covers the thirteen billing actions: the method, route,
 // query and body each sends with the namespace escaped as one segment, what
 // they publish and their tables and cards, the card data that never comes
-// back, the refusals before any request, the hints of GitLab's refusals and
-// the context each request carries.
+// back, the refusals before any request, the hints of GitLab's refusals, a
+// request that cannot be built and the context each request carries.
 package billingadmin
 
 import (
@@ -383,8 +383,8 @@ func TestCreditCardUpdate_Refusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
-// TestRefusals_SendNothing holds every missing or unsafe parameter, and an
-// ended context, to a refusal before any request.
+// TestRefusals_SendNothing holds missing and unsafe parameters to a refusal
+// before any request.
 func TestRefusals_SendNothing(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	card := CreditCardInput{UserID: "2", CreditCardValidatedAt: "2026-12-04T10:00:00Z", ExpirationMonth: 12, ExpirationYear: 2030, HolderName: "h", MaskNumber: "4242", CardType: "visa"}
@@ -447,6 +447,12 @@ func TestRefusals_SendNothing(t *testing.T) {
 		{name: "card with user zero", want: `user_id must be the user's numeric ID`, call: func(ctx context.Context) error {
 			c := card
 			c.UserID = "0"
+			_, err := CreditCardUpdate(ctx, client, c)
+			return err
+		}},
+		{name: "card without month", want: "1 to 12", call: func(ctx context.Context) error {
+			c := card
+			c.ExpirationMonth = 0
 			_, err := CreditCardUpdate(ctx, client, c)
 			return err
 		}},
@@ -517,6 +523,12 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := CreditCardUpdate(ctx, client, c)
 			return err
 		}},
+		{name: "card with a mask holding a dash", want: paramMaskNumber, call: func(ctx context.Context) error {
+			c := card
+			c.MaskNumber = "4-42"
+			_, err := CreditCardUpdate(ctx, client, c)
+			return err
+		}},
 		{name: "card with a mask of non-ASCII digits", want: paramMaskNumber, call: func(ctx context.Context) error {
 			c := card
 			c.MaskNumber = "٤٢" // two Arabic-Indic digits, four bytes
@@ -531,78 +543,179 @@ func TestRefusals_SendNothing(t *testing.T) {
 			}
 		})
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := ExclusionList(ended, client, ExclusionListInput{}); !errors.Is(err, context.Canceled) {
-		t.Errorf("list on an ended context = %v, want context.Canceled", err)
+}
+
+// actionCall is one action with its input bound, its output dropped.
+type actionCall func(context.Context, *gitlabclient.Client) error
+
+// bind binds an action to its input.
+func bind[I, O any](action func(context.Context, *gitlabclient.Client, I) (O, error), input I) actionCall {
+	return func(ctx context.Context, client *gitlabclient.Client) error {
+		_, err := action(ctx, client, input)
+		return err
 	}
-	if _, err := CreditCardUpdate(ended, client, card); !errors.Is(err, context.Canceled) {
-		t.Errorf("card on an ended context = %v, want context.Canceled", err)
+}
+
+// TestRequiredInputs_EachMissing_IsRefusedByName holds every action to its
+// own namespace, add-on and dates: with everything else given, the one that is
+// missing is refused by its name under the action's own operation, and
+// nothing is sent.
+func TestRequiredInputs_EachMissing_IsRefusedByName(t *testing.T) {
+	pack := []MinutesPack{{NumberOfMinutes: 1, ExpiresAt: "2027-01-01", PurchaseXID: "p"}}
+	addOn := AddOnCreateInput{NamespaceID: "8", AddOnName: "a", Quantity: 1, StartedOn: "2026-12-01", ExpiresOn: "2027-01-01", PurchaseXID: "p"}
+	addOnWithout := func(clearField func(*AddOnCreateInput)) actionCall {
+		input := addOn
+		clearField(&input)
+		return bind(AddOnCreate, input)
+	}
+	tests := []struct {
+		name, op, field string
+		call            actionCall
+	}{
+		{name: "subscription get", op: opSubscriptionGet, field: paramNamespaceID, call: bind(SubscriptionGet, SubscriptionGetInput{})},
+		{name: "subscription create", op: opSubscriptionCreate, field: paramNamespaceID, call: bind(SubscriptionCreate, SubscriptionCreateInput{StartDate: "2027-01-01"})},
+		{name: "subscription update", op: opSubscriptionUpdate, field: paramNamespaceID, call: bind(SubscriptionUpdate, SubscriptionUpdateInput{Seats: new(int64(5))})},
+		{name: "namespace update", op: opNamespaceUpdate, field: paramNamespaceID, call: bind(NamespaceUpdate, NamespaceUpdateInput{SharedRunnersMinutesLimit: new(int64(5))})},
+		{name: "minutes create", op: opMinutesCreate, field: paramNamespaceID, call: bind(MinutesCreate, MinutesCreateInput{Packs: pack})},
+		{name: "minutes create, a pack's expiry", op: opMinutesCreate, field: "packs.expires_at", call: bind(MinutesCreate, MinutesCreateInput{NamespaceID: "8", Packs: []MinutesPack{{NumberOfMinutes: 1, PurchaseXID: "p"}}})},
+		{name: "minutes move", op: opMinutesMove, field: paramNamespaceID, call: bind(MinutesMove, MinutesMoveInput{TargetID: "9"})},
+		{name: "exclusion create", op: opExclusionCreate, field: paramNamespaceID, call: bind(ExclusionCreate, ExclusionCreateInput{Reason: "r"})},
+		{name: "exclusion delete", op: opExclusionDelete, field: paramNamespaceID, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			return ExclusionDelete(ctx, client, ExclusionDeleteInput{NamespaceID: " "})
+		}},
+		{name: "add-on get", op: opAddOnGet, field: paramNamespaceID, call: bind(AddOnGet, AddOnGetInput{AddOnName: "a"})},
+		{name: "add-on get, the add-on", op: opAddOnGet, field: paramAddOnName, call: bind(AddOnGet, AddOnGetInput{NamespaceID: "8", AddOnName: " "})},
+		{name: "add-on create", op: opAddOnCreate, field: paramNamespaceID, call: addOnWithout(func(in *AddOnCreateInput) { in.NamespaceID = "" })},
+		{name: "add-on create, the add-on", op: opAddOnCreate, field: paramAddOnName, call: addOnWithout(func(in *AddOnCreateInput) { in.AddOnName = "" })},
+		{name: "add-on create, the start", op: opAddOnCreate, field: "started_on", call: addOnWithout(func(in *AddOnCreateInput) { in.StartedOn = "" })},
+		{name: "add-on create, the expiry", op: opAddOnCreate, field: "expires_on", call: addOnWithout(func(in *AddOnCreateInput) { in.ExpiresOn = "" })},
+		{name: "add-on create, the purchase", op: opAddOnCreate, field: "purchase_xid", call: addOnWithout(func(in *AddOnCreateInput) { in.PurchaseXID = " " })},
+		{name: "add-on update", op: opAddOnUpdate, field: paramNamespaceID, call: bind(AddOnUpdate, AddOnUpdateInput{AddOnName: "a", StartedOn: "2026-12-01", ExpiresOn: "2027-01-01"})},
+		{name: "add-on update, the add-on", op: opAddOnUpdate, field: paramAddOnName, call: bind(AddOnUpdate, AddOnUpdateInput{NamespaceID: "8", StartedOn: "2026-12-01", ExpiresOn: "2027-01-01"})},
+		{name: "add-on update, the expiry", op: opAddOnUpdate, field: "expires_on", call: bind(AddOnUpdate, AddOnUpdateInput{NamespaceID: "8", AddOnName: "a", StartedOn: "2026-12-01"})},
+	}
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(t.Context(), client); err == nil || !strings.HasPrefix(err.Error(), tt.op+": "+tt.field+" is required") {
+				t.Errorf("error = %v, want %s to say that %s is required", err, tt.op, tt.field)
+			}
+		})
+	}
+}
+
+// TestDates_NotADate_AreRefusedByNameAndValue holds the dates of a compute
+// minutes pack, an add-on purchase and a subscription's creation to
+// YYYY-MM-DD: another form is refused naming the input and quoting the value,
+// and nothing is sent.
+func TestDates_NotADate_AreRefusedByNameAndValue(t *testing.T) {
+	tests := []struct {
+		name, field string
+		call        actionCall
+	}{
+		{name: "minutes create", field: "packs.expires_at", call: bind(MinutesCreate, MinutesCreateInput{NamespaceID: "8", Packs: []MinutesPack{{NumberOfMinutes: 1, ExpiresAt: "soon", PurchaseXID: "p"}}})},
+		{name: "add-on create, the start", field: "started_on", call: bind(AddOnCreate, AddOnCreateInput{NamespaceID: "8", AddOnName: "a", Quantity: 1, StartedOn: "soon", ExpiresOn: "2027-01-01", PurchaseXID: "p"})},
+		{name: "add-on create, the expiry", field: "expires_on", call: bind(AddOnCreate, AddOnCreateInput{NamespaceID: "8", AddOnName: "a", Quantity: 1, StartedOn: "2026-12-01", ExpiresOn: "soon", PurchaseXID: "p"})},
+		{name: "add-on update, the start", field: "started_on", call: bind(AddOnUpdate, AddOnUpdateInput{NamespaceID: "8", AddOnName: "a", StartedOn: "soon", ExpiresOn: "2027-01-01"})},
+		{name: "add-on update, the expiry", field: "expires_on", call: bind(AddOnUpdate, AddOnUpdateInput{NamespaceID: "8", AddOnName: "a", StartedOn: "2026-12-01", ExpiresOn: "soon"})},
+		{name: "subscription create, the start", field: "start_date", call: bind(SubscriptionCreate, SubscriptionCreateInput{NamespaceID: "8", StartDate: "soon"})},
+		{name: "subscription create, the end", field: "end_date", call: bind(SubscriptionCreate, SubscriptionCreateInput{NamespaceID: "8", StartDate: "2026-12-01", EndDate: new("soon")})},
+		{name: "subscription update, the start", field: "start_date", call: bind(SubscriptionUpdate, SubscriptionUpdateInput{NamespaceID: "8", StartDate: new("soon")})},
+		{name: "namespace update, the storage's end", field: "additional_purchased_storage_ends_on", call: bind(NamespaceUpdate, NamespaceUpdateInput{NamespaceID: "8", AdditionalPurchasedStorageEndsOn: new("soon")})},
+	}
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(t.Context(), client); err == nil || !strings.HasPrefix(err.Error(), tt.field+" must be a date") || !strings.Contains(err.Error(), `"soon"`) {
+				t.Errorf("error = %v, want one saying that %s must be a date and quoting the value", err, tt.field)
+			}
+		})
+	}
+}
+
+// TestLists_ANullAnswer_IsPublishedEmpty holds the two answers that are lists
+// to publishing an empty one, never null, when GitLab answers null.
+func TestLists_ANullAnswer_IsPublishedEmpty(t *testing.T) {
+	var got atomic.Value
+	exclusions, err := ExclusionList(t.Context(), recordingClient(t, http.StatusOK, "null", nil, &got), ExclusionListInput{})
+	if err != nil || exclusions.Exclusions == nil || len(exclusions.Exclusions) != 0 {
+		t.Errorf("exclusions = %#v, %v, want an empty list", exclusions.Exclusions, err)
+	}
+	minutes, err := MinutesCreate(t.Context(), recordingClient(t, http.StatusCreated, "null", nil, &got),
+		MinutesCreateInput{NamespaceID: "8", Packs: []MinutesPack{{NumberOfMinutes: 1, ExpiresAt: "2027-01-01", PurchaseXID: "p"}}})
+	if err != nil || minutes.Packs == nil || len(minutes.Packs) != 0 {
+		t.Errorf("packs = %#v, %v, want an empty list", minutes.Packs, err)
+	}
+}
+
+// billingAction is one action called with everything it requires, the
+// operation its errors are under and the one request it sends.
+type billingAction struct {
+	name, op, method, path string
+	call                   actionCall
+}
+
+// billingActions are the thirteen actions.
+func billingActions() []billingAction {
+	const namespace = "/api/v4/namespaces/8"
+	return []billingAction{
+		{name: "subscription get", op: opSubscriptionGet, method: http.MethodGet, path: namespace + "/gitlab_subscription", call: bind(SubscriptionGet, SubscriptionGetInput{NamespaceID: "8"})},
+		{name: "subscription create", op: opSubscriptionCreate, method: http.MethodPost, path: namespace + "/gitlab_subscription", call: bind(SubscriptionCreate, SubscriptionCreateInput{NamespaceID: "8", StartDate: "2027-01-01"})},
+		{name: "subscription update", op: opSubscriptionUpdate, method: http.MethodPut, path: namespace + "/gitlab_subscription", call: bind(SubscriptionUpdate, SubscriptionUpdateInput{NamespaceID: "8"})},
+		{name: "namespace update", op: opNamespaceUpdate, method: http.MethodPut, path: namespace, call: bind(NamespaceUpdate, NamespaceUpdateInput{NamespaceID: "8"})},
+		{name: "minutes create", op: opMinutesCreate, method: http.MethodPost, path: namespace + "/minutes", call: bind(MinutesCreate, MinutesCreateInput{NamespaceID: "8", Packs: []MinutesPack{{NumberOfMinutes: 1, ExpiresAt: "2027-01-01", PurchaseXID: "p"}}})},
+		{name: "minutes move", op: opMinutesMove, method: http.MethodPatch, path: namespace + "/minutes/move/9", call: bind(MinutesMove, MinutesMoveInput{NamespaceID: "8", TargetID: "9"})},
+		{name: "exclusion list", op: opExclusionList, method: http.MethodGet, path: "/api/v4/namespaces/storage/limit_exclusions", call: bind(ExclusionList, ExclusionListInput{})},
+		{name: "exclusion create", op: opExclusionCreate, method: http.MethodPost, path: namespace + "/storage/limit_exclusion", call: bind(ExclusionCreate, ExclusionCreateInput{NamespaceID: "8", Reason: "r"})},
+		{name: "exclusion delete", op: opExclusionDelete, method: http.MethodDelete, path: namespace + "/storage/limit_exclusion", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			return ExclusionDelete(ctx, client, ExclusionDeleteInput{NamespaceID: "8"})
+		}},
+		{name: "add-on get", op: opAddOnGet, method: http.MethodGet, path: namespace + "/subscription_add_on_purchase/a", call: bind(AddOnGet, AddOnGetInput{NamespaceID: "8", AddOnName: "a"})},
+		{name: "add-on create", op: opAddOnCreate, method: http.MethodPost, path: namespace + "/subscription_add_on_purchase/a", call: bind(AddOnCreate, AddOnCreateInput{NamespaceID: "8", AddOnName: "a", Quantity: 1, StartedOn: "2027-01-01", ExpiresOn: "2027-01-01", PurchaseXID: "p"})},
+		{name: "add-on update", op: opAddOnUpdate, method: http.MethodPut, path: namespace + "/subscription_add_on_purchase/a", call: bind(AddOnUpdate, AddOnUpdateInput{NamespaceID: "8", AddOnName: "a", StartedOn: "2027-01-01", ExpiresOn: "2027-01-01"})},
+		{name: "credit card", op: opCreditCard, method: http.MethodPut, path: "/api/v4/user/2/credit_card_validation", call: bind(CreditCardUpdate, CreditCardInput{UserID: "2", CreditCardValidatedAt: "2026-12-04T10:00:00Z", ExpirationMonth: 1, ExpirationYear: 2030, HolderName: "h", MaskNumber: "0990", CardType: "v"})},
+	}
+}
+
+// TestRequests_NotBuilt_EndTheAction holds each action to a request that
+// could not be built: it ends in that failure under its own operation, having
+// asked for that one request.
+func TestRequests_NotBuilt_EndTheAction(t *testing.T) {
+	for _, tt := range billingActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestActions_OnAnEndedContext_AnswerItsErrorAlone holds each action to
+// stopping before it builds a request when its context has already ended:
+// the error is the context's own, with no operation around it.
+func TestActions_OnAnEndedContext_AnswerItsErrorAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, tt := range billingActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+			}
+		})
 	}
 }
 
 // TestRequests_CarryTheCallersContext proves each action hands its context
 // to the request it sends.
 func TestRequests_CarryTheCallersContext(t *testing.T) {
-	calls := map[string]func(context.Context, *gitlabclient.Client) error{
-		"subscription get": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := SubscriptionGet(ctx, c, SubscriptionGetInput{NamespaceID: "8"})
-			return err
-		},
-		"subscription create": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := SubscriptionCreate(ctx, c, SubscriptionCreateInput{NamespaceID: "8", StartDate: "2027-01-01"})
-			return err
-		},
-		"subscription update": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := SubscriptionUpdate(ctx, c, SubscriptionUpdateInput{NamespaceID: "8"})
-			return err
-		},
-		"namespace update": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := NamespaceUpdate(ctx, c, NamespaceUpdateInput{NamespaceID: "8"})
-			return err
-		},
-		"minutes create": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := MinutesCreate(ctx, c, MinutesCreateInput{NamespaceID: "8", Packs: []MinutesPack{{NumberOfMinutes: 1, ExpiresAt: "2027-01-01", PurchaseXID: "p"}}})
-			return err
-		},
-		"minutes move": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := MinutesMove(ctx, c, MinutesMoveInput{NamespaceID: "8", TargetID: "9"})
-			return err
-		},
-		"exclusion list": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ExclusionList(ctx, c, ExclusionListInput{})
-			return err
-		},
-		"exclusion create": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ExclusionCreate(ctx, c, ExclusionCreateInput{NamespaceID: "8", Reason: "r"})
-			return err
-		},
-		"exclusion delete": func(ctx context.Context, c *gitlabclient.Client) error {
-			return ExclusionDelete(ctx, c, ExclusionDeleteInput{NamespaceID: "8"})
-		},
-		"add-on get": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := AddOnGet(ctx, c, AddOnGetInput{NamespaceID: "8", AddOnName: "a"})
-			return err
-		},
-		"add-on create": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := AddOnCreate(ctx, c, AddOnCreateInput{NamespaceID: "8", AddOnName: "a", Quantity: 1, StartedOn: "2027-01-01", ExpiresOn: "2027-01-01", PurchaseXID: "p"})
-			return err
-		},
-		"add-on update": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := AddOnUpdate(ctx, c, AddOnUpdateInput{NamespaceID: "8", AddOnName: "a", StartedOn: "2027-01-01", ExpiresOn: "2027-01-01"})
-			return err
-		},
-		"credit card": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := CreditCardUpdate(ctx, c, CreditCardInput{UserID: "2", CreditCardValidatedAt: "2026-12-04T10:00:00Z", ExpirationMonth: 1, ExpirationYear: 2030, HolderName: "h", MaskNumber: "0001", CardType: "v"})
-			return err
-		},
-	}
-	for name, call := range calls {
-		t.Run(name, func(t *testing.T) {
+	for _, tt := range billingActions() {
+		t.Run(tt.name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)
 			})
-			if err := call(ctx, client); !errors.Is(err, context.Canceled) {
+			if err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
 				t.Fatalf("error = %v, want context.Canceled", err)
 			}
 		})

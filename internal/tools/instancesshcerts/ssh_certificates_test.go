@@ -71,6 +71,29 @@ func TestList_SendsThePageAndPublishesTheCertificates(t *testing.T) {
 	}
 }
 
+// TestList_ANullAnswer_IsPublishedEmpty holds the list to publishing an empty
+// one, never null, when GitLab answers null.
+func TestList_ANullAnswer_IsPublishedEmpty(t *testing.T) {
+	var got atomic.Value
+	out, err := List(t.Context(), recordingClient(t, http.StatusOK, "null", nil, &got), ListInput{})
+	if err != nil || out.Certificates == nil || len(out.Certificates) != 0 {
+		t.Errorf("certificates = %#v, %v, want an empty list", out.Certificates, err)
+	}
+}
+
+// TestTruncateKey_ShortensOnlyWhatTheEllipsisWouldShorten holds the key shown
+// on a card to its head only when the head and its ellipsis are shorter than
+// the key: a key as long as the two together is shown whole.
+func TestTruncateKey_ShortensOnlyWhatTheEllipsisWouldShorten(t *testing.T) {
+	whole := strings.Repeat("k", keyHead+3)
+	if got := truncateKey(whole); got != whole {
+		t.Errorf("a key of %d characters is shown as %q, want it whole", len(whole), got)
+	}
+	if got, want := truncateKey(whole+"k"), strings.Repeat("k", keyHead)+"..."; got != want {
+		t.Errorf("a key one character longer is shown as %q, want %q", got, want)
+	}
+}
+
 // TestCreate_SendsTheKeyAndPublishesTheCertificate holds the creation to its
 // body and to the certificate it publishes, and its card to the head of the
 // key.
@@ -131,8 +154,8 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
-// TestRefusals_SendNothing holds every missing parameter, and an ended
-// context, to a refusal before any request.
+// TestRefusals_SendNothing holds every missing parameter to a refusal before
+// any request.
 func TestRefusals_SendNothing(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -161,33 +184,67 @@ func TestRefusals_SendNothing(t *testing.T) {
 			}
 		})
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := List(ended, client, ListInput{}); !errors.Is(err, context.Canceled) {
-		t.Errorf("error on an ended context = %v, want context.Canceled", err)
+}
+
+// certificateAction is one action called with everything it requires, the
+// operation its errors are under and the one request it sends.
+type certificateAction struct {
+	name, op, method, path string
+	call                   func(context.Context, *gitlabclient.Client) error
+}
+
+// certificateActions are the three actions.
+func certificateActions() []certificateAction {
+	const certificates = "/api/v4/admin/ssh_certificates"
+	return []certificateAction{
+		{name: "list", op: opList, method: http.MethodGet, path: certificates, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{})
+			return err
+		}},
+		{name: "create", op: opCreate, method: http.MethodPost, path: certificates, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := Create(ctx, c, CreateInput{Title: "t", Key: "k"})
+			return err
+		}},
+		{name: "delete", op: opDelete, method: http.MethodDelete, path: certificates + "/1", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return Delete(ctx, c, DeleteInput{ID: 1})
+		}},
+	}
+}
+
+// TestRequests_NotBuilt_EndTheAction holds each action to a request that
+// could not be built: it ends in that failure under its own operation, having
+// asked for that one request.
+func TestRequests_NotBuilt_EndTheAction(t *testing.T) {
+	for _, tt := range certificateActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestActions_OnAnEndedContext_AnswerItsErrorAlone holds each action to
+// stopping before it builds a request when its context has already ended:
+// the error is the context's own, with no operation around it.
+func TestActions_OnAnEndedContext_AnswerItsErrorAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, tt := range certificateActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+			}
+		})
 	}
 }
 
 // TestRequests_CarryTheCallersContext proves each action hands its context
 // to the request it sends.
 func TestRequests_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{name: "list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := List(ctx, c, ListInput{})
-			return err
-		}},
-		{name: "create", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := Create(ctx, c, CreateInput{Title: "t", Key: "k"})
-			return err
-		}},
-		{name: "delete", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			return Delete(ctx, c, DeleteInput{ID: 1})
-		}},
-	}
-	for _, tt := range tests {
+	for _, tt := range certificateActions() {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)

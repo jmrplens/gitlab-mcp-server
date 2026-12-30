@@ -266,7 +266,7 @@ func ping(ctx context.Context, client *gitlabclient.Client, path string) (PingOu
 		return PingOutput{}, toolutil.WrapErrWithStatusHint(opConanPing, err, http.StatusNotFound,
 			"GitLab answers 404 for a project it does not find or whose package registry is off")
 	}
-	return PingOutput{Available: true, Capabilities: header(resp, conanCapabilitiesHeader)}, nil
+	return PingOutput{Available: true, Capabilities: resp.Header.Get(conanCapabilitiesHeader)}, nil
 }
 
 // conanFetch is how every Conan download is sent: the token through HTTP

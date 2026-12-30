@@ -21,7 +21,6 @@ import (
 const (
 	errExpAPIFailure     = "expected error for API failure, got nil"
 	errExpValidation     = "expected validation error, got nil"
-	errExpCtxCancel      = "expected context cancellation error, got nil"
 	pathGPGKeys          = "/api/v4/user/gpg_keys"
 	pathGPGKeysUser      = "/api/v4/users/42/gpg_keys"
 	pathGPGKey           = "/api/v4/user/gpg_keys/1"
@@ -525,6 +524,17 @@ func TestFormatMarkdownString(t *testing.T) {
 // These tests verify every handler respects context cancellation and returns
 // an error instead of proceeding with the API call.
 
+// assertEndedBeforeRequest verifies the error of a call made with an ended
+// context is the context's own and nothing around it. client-go refuses such a
+// request too, later and inside the operation's error, so an assertion that
+// takes any error passes with the handler's own check gone.
+func assertEndedBeforeRequest(t *testing.T, err error) {
+	t.Helper()
+	if err == nil || err.Error() != context.Canceled.Error() {
+		t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+	}
+}
+
 // TestList_ContextCancelled verifies that List returns an error when the context is cancelled before the request completes.
 func TestList_ContextCancelled(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -532,9 +542,7 @@ func TestList_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 	_, err := List(ctx, client, ListInput{})
-	if err == nil {
-		t.Fatal(errExpCtxCancel)
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestListForUser_ContextCancelled verifies that ListForUser returns an error when the context is cancelled before the request completes.
@@ -544,9 +552,7 @@ func TestListForUser_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 	_, err := ListForUser(ctx, client, ListForUserInput{UserID: 42})
-	if err == nil {
-		t.Fatal(errExpCtxCancel)
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestGet_ContextCancelled verifies that Get returns an error when the context is cancelled before the request completes.
@@ -556,9 +562,7 @@ func TestGet_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 	_, err := Get(ctx, client, GetInput{KeyID: 1})
-	if err == nil {
-		t.Fatal(errExpCtxCancel)
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestGetForUser_ContextCancelled verifies that GetForUser returns an error when the context is cancelled before the request completes.
@@ -568,9 +572,7 @@ func TestGetForUser_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 	_, err := GetForUser(ctx, client, GetForUserInput{UserID: 42, KeyID: 1})
-	if err == nil {
-		t.Fatal(errExpCtxCancel)
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestAdd_ContextCancelled verifies that Add returns an error when the context is cancelled before the request completes.
@@ -580,9 +582,7 @@ func TestAdd_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 	_, err := Add(ctx, client, AddInput{Key: "-----BEGIN PGP PUBLIC KEY BLOCK-----"})
-	if err == nil {
-		t.Fatal(errExpCtxCancel)
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestAddForUser_ContextCancelled verifies that AddForUser returns an error when the context is cancelled before the request completes.
@@ -592,9 +592,7 @@ func TestAddForUser_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 	_, err := AddForUser(ctx, client, AddForUserInput{UserID: 42, Key: "-----BEGIN PGP PUBLIC KEY BLOCK-----"})
-	if err == nil {
-		t.Fatal(errExpCtxCancel)
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDelete_ContextCancelled verifies that Delete returns an error when the context is cancelled before the request completes.
@@ -604,9 +602,7 @@ func TestDelete_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 	_, err := Delete(ctx, client, DeleteInput{KeyID: 1})
-	if err == nil {
-		t.Fatal(errExpCtxCancel)
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // TestDeleteForUser_ContextCancelled verifies that DeleteForUser returns an error when the context is cancelled before the request completes.
@@ -616,9 +612,7 @@ func TestDeleteForUser_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 	_, err := DeleteForUser(ctx, client, DeleteForUserInput{UserID: 42, KeyID: 1})
-	if err == nil {
-		t.Fatal(errExpCtxCancel)
-	}
+	assertEndedBeforeRequest(t, err)
 }
 
 // --- Missing input validation tests ---

@@ -79,7 +79,13 @@ func TestConcurrencyLimit_Refusals(t *testing.T) {
 	if _, err := GetConcurrencyLimit(t.Context(), client, WorkerClassInput{WorkerClass: " "}); err == nil || !strings.Contains(err.Error(), "worker_class") {
 		t.Errorf("without worker class: %v", err)
 	}
-	if _, err := SetConcurrencyLimit(t.Context(), client, ConcurrencyLimitSetInput{WorkerClass: "W"}); err == nil || !strings.Contains(err.Error(), "limit") {
+	if _, err := SetConcurrencyLimit(t.Context(), client, ConcurrencyLimitSetInput{Limit: 1}); err == nil || !strings.HasPrefix(err.Error(), opConcurrencySet+": worker_class is required") {
+		t.Errorf("set without worker class: %v", err)
+	}
+	if _, err := DeleteConcurrencyLimit(t.Context(), client, WorkerClassInput{}); err == nil || !strings.HasPrefix(err.Error(), opConcurrencyDelete+": worker_class is required") {
+		t.Errorf("delete without worker class: %v", err)
+	}
+	if _, err := SetConcurrencyLimit(t.Context(), client, ConcurrencyLimitSetInput{WorkerClass: "W"}); err == nil || !strings.HasPrefix(err.Error(), opConcurrencySet+": limit is required") {
 		t.Errorf("without limit: %v", err)
 	}
 	if sent.Load() != 0 {
@@ -123,27 +129,65 @@ func TestConcurrencyLimit_PermissionRefusals(t *testing.T) {
 	}
 }
 
-// TestConcurrencyLimit_Requests_CarryTheCallersContext proves each action
-// hands its context to the request it sends.
-func TestConcurrencyLimit_Requests_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{name: "get", call: func(ctx context.Context, c *gitlabclient.Client) error {
+// concurrencyAction is one concurrency limit action called with everything it
+// requires, the operation its errors are under and the method it sends.
+type concurrencyAction struct {
+	name, op, method string
+	call             func(context.Context, *gitlabclient.Client) error
+}
+
+// concurrencyActions are the three actions, each on the worker class W.
+func concurrencyActions() []concurrencyAction {
+	return []concurrencyAction{
+		{name: "get", op: opConcurrencyGet, method: http.MethodGet, call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := GetConcurrencyLimit(ctx, c, WorkerClassInput{WorkerClass: "W"})
 			return err
 		}},
-		{name: "set", call: func(ctx context.Context, c *gitlabclient.Client) error {
+		{name: "set", op: opConcurrencySet, method: http.MethodPut, call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := SetConcurrencyLimit(ctx, c, ConcurrencyLimitSetInput{WorkerClass: "W", Limit: 1})
 			return err
 		}},
-		{name: "delete", call: func(ctx context.Context, c *gitlabclient.Client) error {
+		{name: "delete", op: opConcurrencyDelete, method: http.MethodDelete, call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := DeleteConcurrencyLimit(ctx, c, WorkerClassInput{WorkerClass: "W"})
 			return err
 		}},
 	}
-	for _, tt := range tests {
+}
+
+// TestConcurrencyLimit_Requests_NotBuilt_EndTheAction holds each action to a
+// request that could not be built: it ends in that failure under its own
+// operation, having asked for that one request.
+func TestConcurrencyLimit_Requests_NotBuilt_EndTheAction(t *testing.T) {
+	for _, tt := range concurrencyActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, "/api/v4/admin/sidekiq/concurrency_limits/W")
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestConcurrencyLimit_OnAnEndedContext_AnswersItsErrorAlone holds each
+// action to stopping before it builds a request when its context has already
+// ended: the error is the context's own, with no operation around it.
+func TestConcurrencyLimit_OnAnEndedContext_AnswersItsErrorAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, tt := range concurrencyActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+			}
+		})
+	}
+}
+
+// TestConcurrencyLimit_Requests_CarryTheCallersContext proves each action
+// hands its context to the request it sends.
+func TestConcurrencyLimit_Requests_CarryTheCallersContext(t *testing.T) {
+	for _, tt := range concurrencyActions() {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)

@@ -48,9 +48,9 @@ func TestFormatDictionaryMarkdown_ListAndCard(t *testing.T) {
 // views to their fields, a migration GitLab cannot estimate to a dash, and
 // the lists to their empty messages.
 func TestFormatBatchedMarkdown_MigrationsAndOperations(t *testing.T) {
-	progress := 42.5
+	progress := 42.25
 	migration := BatchedMigration{ID: 12, JobClassName: "Copy", TableName: "events", ColumnName: "id", Status: "active", Progress: &progress, EstimatedTimeRemaining: "1 day"}
-	if md := FormatBatchedMigrationListMarkdown(BatchedMigrationListOutput{Migrations: []BatchedMigration{migration, {ID: 13, Status: "finished"}}}); !strings.Contains(md, "| 12 | Copy | events | active | 42.5% |") || !strings.Contains(md, "| 13 |  |  | finished | - |") {
+	if md := FormatBatchedMigrationListMarkdown(BatchedMigrationListOutput{Migrations: []BatchedMigration{migration, {ID: 13, Status: "finished"}}}); !strings.Contains(md, "| 12 | Copy | events | active | 42.25% |") || !strings.Contains(md, "| 13 |  |  | finished | - |") {
 		t.Errorf("migration list = %s", md)
 	}
 	if md := FormatBatchedMigrationMarkdown(migration); !strings.Contains(md, "#12") || !strings.Contains(md, "1 day") || !strings.Contains(md, actionMigrationList) {

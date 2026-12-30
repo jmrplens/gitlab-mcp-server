@@ -132,8 +132,21 @@ func TestDeleteQueueJobs_PermissionRefusals(t *testing.T) {
 	}
 }
 
+// TestDeleteQueueJobs_RequestNotBuilt_EndsTheDelete holds the delete to a
+// request that could not be built: it ends in that failure under its own
+// operation, having asked for that one request.
+func TestDeleteQueueJobs_RequestNotBuilt_EndsTheDelete(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := DeleteQueueJobs(t.Context(), client, QueueDeleteInput{QueueName: "default", User: "root"})
+	refused.AssertOnly(t, err, http.MethodDelete, "/api/v4/admin/sidekiq/queues/default")
+	if err == nil || !strings.HasPrefix(err.Error(), opQueueDelete+":") {
+		t.Errorf("error = %v, want one under %s", err, opQueueDelete)
+	}
+}
+
 // TestDeleteQueueJobs_CarriesTheCallersContext proves the delete hands its
-// context to the request it sends, and sends nothing on an ended one.
+// context to the request it sends, and sends nothing on an ended one, whose
+// error it answers with no operation around it.
 func TestDeleteQueueJobs_CarriesTheCallersContext(t *testing.T) {
 	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `{}`)
@@ -142,7 +155,7 @@ func TestDeleteQueueJobs_CarriesTheCallersContext(t *testing.T) {
 	if _, err := DeleteQueueJobs(ctx, client, input); !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v, want context.Canceled", err)
 	}
-	if _, err := DeleteQueueJobs(ctx, client, input); !errors.Is(err, context.Canceled) {
-		t.Fatalf("error on the ended context = %v, want context.Canceled", err)
+	if _, err := DeleteQueueJobs(ctx, client, input); err == nil || err.Error() != context.Canceled.Error() {
+		t.Fatalf("error on the ended context = %v, want %v and nothing around it", err, context.Canceled)
 	}
 }

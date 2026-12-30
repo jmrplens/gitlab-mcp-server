@@ -93,6 +93,13 @@ func TestDictionary_Reads_SendTheirRoute(t *testing.T) {
 			t.Errorf("output = %+v", out)
 		}
 	})
+	t.Run("list of none", func(t *testing.T) {
+		var got atomic.Value
+		out, err := ListDictionaryTables(t.Context(), recordingClient(t, http.StatusOK, "null", &got), DictionaryListInput{DatabaseName: "main"})
+		if err != nil || out.Tables == nil || len(out.Tables) != 0 {
+			t.Errorf("output = %#v, error = %v, want an empty list", out, err)
+		}
+	})
 	t.Run("get", func(t *testing.T) {
 		var got atomic.Value
 		out, err := GetDictionaryTable(t.Context(), recordingClient(t, http.StatusOK, `{"table_name":"projects","feature_categories":null,"table_size":"large"}`, &got),
@@ -105,6 +112,14 @@ func TestDictionary_Reads_SendTheirRoute(t *testing.T) {
 		}
 		if out.TableName != "projects" || out.FeatureCategories == nil {
 			t.Errorf("output = %+v, want the table with an empty category list", out)
+		}
+	})
+	t.Run("get with its categories", func(t *testing.T) {
+		var got atomic.Value
+		out, err := GetDictionaryTable(t.Context(), recordingClient(t, http.StatusOK, `{"table_name":"projects","feature_categories":["groups_and_projects"]}`, &got),
+			DictionaryGetInput{DatabaseName: "main", TableName: "projects"})
+		if err != nil || len(out.FeatureCategories) != 1 || out.FeatureCategories[0] != "groups_and_projects" {
+			t.Errorf("output = %+v, error = %v, want the category GitLab sent", out, err)
 		}
 	})
 }
@@ -188,35 +203,45 @@ func TestMaintenance_Refusals_SendNothing(t *testing.T) {
 			}
 		})
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := ListPending(ended, client, PendingInput{}); !errors.Is(err, context.Canceled) {
-		t.Errorf("error on an ended context = %v, want context.Canceled", err)
+}
+
+// maintenanceAction is one action called with everything it requires, the
+// operation its errors are under and the one request it sends.
+type maintenanceAction struct {
+	name, op, method, path string
+	call                   func(context.Context, *gitlabclient.Client) error
+}
+
+// bind binds an action to its input and drops its output.
+func bind[I, O any](action func(context.Context, *gitlabclient.Client, I) (O, error), input I) func(context.Context, *gitlabclient.Client) error {
+	return func(ctx context.Context, client *gitlabclient.Client) error {
+		_, err := action(ctx, client, input)
+		return err
 	}
 }
 
-// TestMaintenance_Requests_CarryTheCallersContext proves each read hands its
-// context to the request it sends.
-func TestMaintenance_Requests_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{name: "pending", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListPending(ctx, c, PendingInput{})
-			return err
-		}},
-		{name: "dictionary list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListDictionaryTables(ctx, c, DictionaryListInput{DatabaseName: "main"})
-			return err
-		}},
-		{name: "dictionary get", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := GetDictionaryTable(ctx, c, DictionaryGetInput{DatabaseName: "main", TableName: "projects"})
-			return err
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+// checkRequests holds each action to three things: a request that could not
+// be built ends it in that failure under its own operation, having asked for
+// that one request; a context that has already ended stops it before it
+// builds one, with the context's own error and no operation around it; and
+// the request it sends carries the caller's context.
+func checkRequests(t *testing.T, actions []maintenanceAction) {
+	t.Helper()
+	for _, tt := range actions {
+		t.Run(tt.name+", request not built", func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+		t.Run(tt.name+", context ended", func(t *testing.T) {
+			if err := tt.call(testutil.CancelledCtx(t), refusingClient(t)); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+			}
+		})
+		t.Run(tt.name+", context carried", func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)
 			})
@@ -225,4 +250,15 @@ func TestMaintenance_Requests_CarryTheCallersContext(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestMaintenance_Requests_BuiltSentAndEnded holds the three reads to what a
+// request that cannot be built and an ended context do to them, and to
+// handing their context to the request they send.
+func TestMaintenance_Requests_BuiltSentAndEnded(t *testing.T) {
+	checkRequests(t, []maintenanceAction{
+		{name: "pending", op: opPendingMigrations, method: http.MethodGet, path: "/api/v4/admin/migrations/pending", call: bind(ListPending, PendingInput{})},
+		{name: "dictionary list", op: opDictionaryTableList, method: http.MethodGet, path: "/api/v4/databases/main/dictionary/tables", call: bind(ListDictionaryTables, DictionaryListInput{DatabaseName: "main"})},
+		{name: "dictionary get", op: opDictionaryTableGet, method: http.MethodGet, path: "/api/v4/admin/databases/main/dictionary/tables/projects", call: bind(GetDictionaryTable, DictionaryGetInput{DatabaseName: "main", TableName: "projects"})},
+	})
 }

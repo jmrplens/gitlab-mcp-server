@@ -9,14 +9,12 @@ package dbmigrations
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
 // The entities the routes answer with: a migration and an operation.
@@ -150,6 +148,20 @@ func TestBatched_Lists_SendTheFilters(t *testing.T) {
 			t.Fatalf("output = %+v, error = %v, want an empty list", out, err)
 		}
 	})
+	t.Run("migrations null", func(t *testing.T) {
+		var got atomic.Value
+		out, err := ListBatchedMigrations(t.Context(), recordingClient(t, http.StatusOK, "null", &got), BatchedListInput{})
+		if err != nil || out.Migrations == nil || len(out.Migrations) != 0 {
+			t.Fatalf("output = %#v, error = %v, want an empty list", out, err)
+		}
+	})
+	t.Run("operations null", func(t *testing.T) {
+		var got atomic.Value
+		out, err := ListBatchedOperations(t.Context(), recordingClient(t, http.StatusOK, "null", &got), BatchedListInput{})
+		if err != nil || out.Operations == nil || len(out.Operations) != 0 {
+			t.Fatalf("output = %#v, error = %v, want an empty list", out, err)
+		}
+	})
 }
 
 // TestBatched_Refusals_CarryTheirHints holds the 400 GitLab answers an
@@ -201,8 +213,8 @@ func TestBatched_Refusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
-// TestBatched_Refusals_SendNothing holds a missing ID and an ended context to
-// a refusal before any request.
+// TestBatched_Refusals_SendNothing holds a missing ID to a refusal before any
+// request.
 func TestBatched_Refusals_SendNothing(t *testing.T) {
 	client := refusingClient(t)
 	if _, err := ResumeBatchedMigration(t.Context(), client, BatchedMigrationInput{}); err == nil || !strings.Contains(err.Error(), "id") {
@@ -211,48 +223,25 @@ func TestBatched_Refusals_SendNothing(t *testing.T) {
 	if _, err := RestartBatchedOperation(t.Context(), client, BatchedOperationInput{}); err == nil || !strings.Contains(err.Error(), "id") {
 		t.Errorf("operation without id: %v", err)
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := ListBatchedMigrations(ended, client, BatchedListInput{}); !errors.Is(err, context.Canceled) {
-		t.Errorf("migration list on an ended context: %v", err)
-	}
-	if _, err := ListBatchedOperations(ended, client, BatchedListInput{}); !errors.Is(err, context.Canceled) {
-		t.Errorf("operation list on an ended context: %v", err)
-	}
 }
 
-// TestBatched_Requests_CarryTheCallersContext proves every action hands its
-// context to the request it sends.
-func TestBatched_Requests_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{name: "migration list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListBatchedMigrations(ctx, c, BatchedListInput{})
-			return err
-		}},
-		{name: "migration pause", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := PauseBatchedMigration(ctx, c, BatchedMigrationInput{ID: 1})
-			return err
-		}},
-		{name: "operation list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListBatchedOperations(ctx, c, BatchedListInput{})
-			return err
-		}},
-		{name: "operation restart", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := RestartBatchedOperation(ctx, c, BatchedOperationInput{ID: 1})
-			return err
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, http.StatusOK, `{}`)
-			})
-			if err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
-				t.Fatalf("error = %v, want context.Canceled", err)
-			}
-		})
-	}
+// TestBatched_Requests_BuiltSentAndEnded holds the eight batched actions to
+// what a request that cannot be built and an ended context do to them, and to
+// handing their context to the request they send.
+func TestBatched_Requests_BuiltSentAndEnded(t *testing.T) {
+	const (
+		migrations = "/api/v4/admin/batched_background_migrations"
+		operations = "/api/v4/admin/batched_background_operations"
+	)
+	migration, operation := BatchedMigrationInput{ID: 1}, BatchedOperationInput{ID: 1}
+	checkRequests(t, []maintenanceAction{
+		{name: "migration list", op: opMigrationList, method: http.MethodGet, path: migrations, call: bind(ListBatchedMigrations, BatchedListInput{})},
+		{name: "migration get", op: opMigrationGet, method: http.MethodGet, path: migrations + "/1", call: bind(GetBatchedMigration, migration)},
+		{name: "migration pause", op: opMigrationPause, method: http.MethodPut, path: migrations + "/1/pause", call: bind(PauseBatchedMigration, migration)},
+		{name: "migration resume", op: opMigrationResume, method: http.MethodPut, path: migrations + "/1/resume", call: bind(ResumeBatchedMigration, migration)},
+		{name: "operation list", op: opOperationList, method: http.MethodGet, path: operations, call: bind(ListBatchedOperations, BatchedListInput{})},
+		{name: "operation get", op: opOperationGet, method: http.MethodGet, path: operations + "/1", call: bind(GetBatchedOperation, operation)},
+		{name: "operation stop", op: opOperationStop, method: http.MethodPut, path: operations + "/1/stop", call: bind(StopBatchedOperation, operation)},
+		{name: "operation restart", op: opOperationRestart, method: http.MethodPut, path: operations + "/1/restart", call: bind(RestartBatchedOperation, operation)},
+	})
 }

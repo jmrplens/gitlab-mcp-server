@@ -68,6 +68,16 @@ func TestList_SendsTheFiltersAndPublishesThePage(t *testing.T) {
 	}
 }
 
+// TestList_ANullAnswer_IsPublishedEmpty holds the list to publishing an empty
+// one, never null, when GitLab answers null.
+func TestList_ANullAnswer_IsPublishedEmpty(t *testing.T) {
+	var got atomic.Value
+	out, err := List(t.Context(), recordingClient(t, http.StatusOK, "null", nil, &got), ListInput{ModelName: "projects"})
+	if err != nil || out.Records == nil || len(out.Records) != 0 {
+		t.Errorf("records = %#v, %v, want an empty list", out.Records, err)
+	}
+}
+
 // TestList_Keyset_SendsThePaginationMode holds a keyset list to sending the
 // mode GitLab pages by keyset with.
 func TestList_Keyset_SendsThePaginationMode(t *testing.T) {
@@ -239,8 +249,8 @@ func TestRefusals_NotFound_NamesARecordOnlyWhereTheRouteNamesOne(t *testing.T) {
 	}
 }
 
-// TestRefusals_SendNothing holds every missing parameter, and an ended
-// context, to a refusal before any request.
+// TestRefusals_SendNothing holds every missing parameter to a refusal before
+// any request.
 func TestRefusals_SendNothing(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -256,6 +266,10 @@ func TestRefusals_SendNothing(t *testing.T) {
 		}},
 		{name: "get without identifier", want: "record_identifier", call: func(ctx context.Context) error {
 			_, err := Get(ctx, client, GetInput{ModelName: "projects"})
+			return err
+		}},
+		{name: "checksum without model", want: "model_name", call: func(ctx context.Context) error {
+			_, err := RecordChecksum(ctx, client, RecordChecksumInput{RecordIdentifier: 1})
 			return err
 		}},
 		{name: "checksum without identifier", want: "record_identifier", call: func(ctx context.Context) error {
@@ -274,38 +288,72 @@ func TestRefusals_SendNothing(t *testing.T) {
 			}
 		})
 	}
-	ended, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := Get(ended, client, GetInput{ModelName: "projects", RecordIdentifier: "1"}); !errors.Is(err, context.Canceled) {
-		t.Errorf("error on an ended context = %v, want context.Canceled", err)
+}
+
+// managementAction is one action called with everything it requires, the
+// operation its errors are under and the one request it sends.
+type managementAction struct {
+	name, op, method, path string
+	call                   func(context.Context, *gitlabclient.Client) error
+}
+
+// managementActions are the four actions, each on the model projects.
+func managementActions() []managementAction {
+	const model = "/api/v4/admin/data_management/projects"
+	return []managementAction{
+		{name: "list", op: opList, method: http.MethodGet, path: model, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{ModelName: "projects"})
+			return err
+		}},
+		{name: "get", op: opGet, method: http.MethodGet, path: model + "/1", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := Get(ctx, c, GetInput{ModelName: "projects", RecordIdentifier: "1"})
+			return err
+		}},
+		{name: "record checksum", op: opRecordChecksum, method: http.MethodPut, path: model + "/1/checksum", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := RecordChecksum(ctx, c, RecordChecksumInput{ModelName: "projects", RecordIdentifier: 1})
+			return err
+		}},
+		{name: "model checksum", op: opModelChecksum, method: http.MethodPut, path: model + "/checksum", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ModelChecksum(ctx, c, ModelChecksumInput{ModelName: "projects"})
+			return err
+		}},
+	}
+}
+
+// TestRequests_NotBuilt_EndTheAction holds each action to a request that
+// could not be built: it ends in that failure under its own operation, having
+// asked for that one request.
+func TestRequests_NotBuilt_EndTheAction(t *testing.T) {
+	for _, tt := range managementActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want one under %s", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestActions_OnAnEndedContext_AnswerItsErrorAlone holds each action to
+// stopping before it builds a request when its context has already ended:
+// the error is the context's own, with no operation around it.
+func TestActions_OnAnEndedContext_AnswerItsErrorAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for _, tt := range managementActions() {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %v and nothing around it", err, context.Canceled)
+			}
+		})
 	}
 }
 
 // TestRequests_CarryTheCallersContext proves each action hands its context
 // to the request it sends.
 func TestRequests_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{name: "list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := List(ctx, c, ListInput{ModelName: "projects"})
-			return err
-		}},
-		{name: "get", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := Get(ctx, c, GetInput{ModelName: "projects", RecordIdentifier: "1"})
-			return err
-		}},
-		{name: "record checksum", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := RecordChecksum(ctx, c, RecordChecksumInput{ModelName: "projects", RecordIdentifier: 1})
-			return err
-		}},
-		{name: "model checksum", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ModelChecksum(ctx, c, ModelChecksumInput{ModelName: "projects"})
-			return err
-		}},
-	}
-	for _, tt := range tests {
+	for _, tt := range managementActions() {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)
