@@ -17,6 +17,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // uploadContent is the content the mock serves.
@@ -66,8 +67,34 @@ func TestDownload_ReadsTheUpload(t *testing.T) {
 	}
 }
 
-// TestDownload_Refusals covers a missing upload, an oversized one and the
-// inputs refused before any request.
+// TestDownload_Ceiling_IsTheLargestUploadReturned holds both downloads to
+// returning an upload of exactly [toolutil.MaxDownloadBytes] whole and to
+// refusing one a byte longer with the hint that names the way out.
+func TestDownload_Ceiling_IsTheLargestUploadReturned(t *testing.T) {
+	serve := func(t *testing.T, size int) *gitlab.Client {
+		t.Helper()
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(make([]byte, size))
+		}))
+	}
+	for name, call := range downloadCalls {
+		t.Run(name+" at the ceiling", func(t *testing.T) {
+			out, err := call(t.Context(), serve(t, toolutil.MaxDownloadBytes))
+			if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes {
+				t.Fatalf("got %d bytes, %v, want the %d of the whole upload", out.SizeBytes, err, toolutil.MaxDownloadBytes)
+			}
+		})
+		t.Run(name+" one byte over", func(t *testing.T) {
+			_, err := call(t.Context(), serve(t, toolutil.MaxDownloadBytes+1))
+			if err == nil || !strings.Contains(err.Error(), hintDownloadTooLarge) {
+				t.Fatalf("error = %v, want the ceiling's hint", err)
+			}
+		})
+	}
+}
+
+// TestDownload_Refusals covers a missing upload, the context each request
+// carries and the inputs refused before any request.
 func TestDownload_Refusals(t *testing.T) {
 	for name, call := range downloadCalls {
 		t.Run(name+" not found", func(t *testing.T) {
@@ -76,14 +103,6 @@ func TestDownload_Refusals(t *testing.T) {
 			}))
 			if _, err := call(t.Context(), client); err == nil || !strings.Contains(err.Error(), "project.upload_list") {
 				t.Fatalf("error = %v, want the hint naming project.upload_list", err)
-			}
-		})
-		t.Run(name+" too large", func(t *testing.T) {
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = w.Write(make([]byte, 33<<20))
-			}))
-			if _, err := call(t.Context(), client); err == nil || !strings.Contains(err.Error(), "larger than the server downloads") {
-				t.Fatalf("error = %v, want the ceiling's hint", err)
 			}
 		})
 		t.Run(name+" context", func(t *testing.T) {

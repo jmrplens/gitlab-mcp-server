@@ -1398,7 +1398,7 @@ func TestGetDomain_ReturnsProjectID(t *testing.T) {
 
 // TestListAllDomains_Domain_LooksUpThatOne verifies that the domain filter
 // reaches the query only when given, and that the 404 GitLab answers a domain
-// nobody holds with says so.
+// nobody holds with says so, which a 404 to a list that named none does not.
 func TestListAllDomains_Domain_LooksUpThatOne(t *testing.T) {
 	client, queries := testutil.RecordQueries(t, `[{"domain":"docs.example.com"}]`)
 	out, err := ListAllDomains(t.Context(), client, ListAllDomainsInput{Domain: "docs.example.com"})
@@ -1420,5 +1420,8 @@ func TestListAllDomains_Domain_LooksUpThatOne(t *testing.T) {
 	}))
 	if _, err = ListAllDomains(t.Context(), missing, ListAllDomainsInput{Domain: "nobody.example.com"}); err == nil || !strings.Contains(err.Error(), "leave domain out") {
 		t.Errorf("ListAllDomains() error = %v, want a hint to leave domain out", err)
+	}
+	if _, err = ListAllDomains(t.Context(), missing, ListAllDomainsInput{}); err == nil || strings.Contains(err.Error(), "leave domain out") {
+		t.Errorf("ListAllDomains() error = %v, want a 404 without a hint about a domain nobody named", err)
 	}
 }
