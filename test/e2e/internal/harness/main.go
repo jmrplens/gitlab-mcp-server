@@ -241,7 +241,7 @@ func (s *runState) prepare() {
 	ctx, cancel := context.WithTimeout(context.Background(), bootstrapTimeout)
 	defer cancel()
 
-	facts, err := probe(ctx, client, url, skipTLSVerify, token)
+	facts, err := probe(ctx, client, url)
 	if err != nil {
 		s.refuse(refusalFatal, unreachableMessage(s.pkg, url, err))
 		return

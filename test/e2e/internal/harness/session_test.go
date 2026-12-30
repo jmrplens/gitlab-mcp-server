@@ -65,7 +65,7 @@ func instanceForStub(t *testing.T, stub *httptest.Server) *instance {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	facts, err := probe(ctx, client, stub.URL, false, stubToken)
+	facts, err := probe(ctx, client, stub.URL)
 	if err != nil {
 		t.Fatalf("probing the stub: %v", err)
 	}

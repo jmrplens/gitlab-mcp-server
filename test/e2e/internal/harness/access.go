@@ -41,9 +41,9 @@ type Runtime struct {
 	URL string
 	// Version is what GET /api/v4/version reported.
 	Version string
-	// Enterprise is that endpoint's own edition flag: an EE image reports
-	// true whether or not a license is installed, which is why it is kept
-	// apart from Tier.
+	// Enterprise says Build is an Enterprise Edition one, whether or not a
+	// license is installed, which is why it is kept apart from Tier. A build
+	// nothing told is not taken for one.
 	Enterprise bool
 	// Build is the build the server under test narrows its catalog by, as the
 	// run's own token read it.

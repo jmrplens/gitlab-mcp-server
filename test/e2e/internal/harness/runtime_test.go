@@ -24,7 +24,6 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/e2erelease"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/netfixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actiongrants"
 )
 
@@ -435,7 +434,7 @@ func TestProbe_ATierLeftUnanswered_FailsTheBootstrap(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
 
-	_, err = probe(ctx, client, stub.URL, false, stubToken)
+	_, err = probe(ctx, client, stub.URL)
 
 	if err == nil || !strings.Contains(err.Error(), "left license") || !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("probe() error = %v, want the unanswered license named and the deadline wrapped", err)
@@ -516,68 +515,33 @@ func TestSettledTier_AStepLeftUnanswered_IsAskedAgainOrRefused(t *testing.T) {
 	}
 }
 
-// TestInstanceIsEnterprise_TheVersionsFlag_IsTakenOnlyWhenTheInstanceSaysIt
-// checks the edition the probe reads off GET /api/v4/version with the run's
-// token: an instance that reports enterprise true is an enterprise build, and
-// every other answer (enterprise false, the field left out as older releases
-// leave it, a body that does not decode, a status other than 200, an address
-// nothing answers, a URL no request can be built from) is Community, since the
-// flag only widens what a refusal message says and must not claim what the
-// instance never said.
-func TestInstanceIsEnterprise_TheVersionsFlag_IsTakenOnlyWhenTheInstanceSaysIt(t *testing.T) {
-	answering := func(status int, body string) string {
-		stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodGet || r.URL.Path != "/api/v4/version" || r.Header.Get("PRIVATE-TOKEN") != stubToken {
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-			w.WriteHeader(status)
-			_, _ = w.Write([]byte(body))
-		}))
-		t.Cleanup(stub.Close)
-		// The trailing slash is trimmed before the path is appended.
-		return stub.URL + "/"
-	}
-	cases := []struct {
-		name string
-		url  string
-		want bool
-	}{
-		{name: "enterprise reported", url: answering(http.StatusOK, `{"version":"18.0.0","enterprise":true}`), want: true},
-		{name: "community reported", url: answering(http.StatusOK, `{"version":"18.0.0","enterprise":false}`)},
-		{name: "the field left out", url: answering(http.StatusOK, `{"version":"18.0.0"}`)},
-		{name: "a body that does not decode", url: answering(http.StatusOK, `{"enterprise":`)},
-		{name: "a status other than 200", url: answering(http.StatusForbidden, `{"enterprise":true}`)},
-		{name: "an address nothing answers", url: netfixture.DeadEndpoint(t)},
-		{name: "a URL no request can be built from", url: "http://[::1"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := instanceIsEnterprise(t.Context(), tc.url, stubToken, false); got != tc.want {
-				t.Errorf("instanceIsEnterprise() = %t, want %t", got, tc.want)
-			}
-		})
-	}
-}
-
 // TestProbe_AnInstancePlan_ConfirmsTheTierFreeIncluded holds what the probe
 // records from GitLab 19.6 on (issue 1491): the instance plan is an answer for
 // any token that may read the metadata, so a free plan is a reading rather
 // than the fallback, and TierConfirmed says so. Before, only a paid license
 // confirmed a tier, and a Community Edition image's Free was recorded as
 // nothing found.
+//
+// The edition a package of an Enterprise Edition build is let in by is the
+// build the same probe read, so an instance that leaves the flag out of its
+// version and is told by its license route is let in too.
 func TestProbe_AnInstancePlan_ConfirmsTheTierFreeIncluded(t *testing.T) {
 	cases := []struct {
-		name      string
-		version   string
+		name    string
+		version string
+		// license is what GET /license refuses with; an instance without one
+		// here answers that the route does not exist.
+		license   string
 		want      edition.Tier
 		build     edition.Build
 		confirmed bool
 	}{
+		{name: "an Enterprise Edition its license route tells", version: `{"version":"18.11.0"}`, license: `{"message":"403 Forbidden"}`, want: edition.Free, build: edition.BuildEnterprise},
 		{name: "a free plan", version: `{"version":"19.6.1","enterprise":false,"plan":"free"}`, want: edition.Free, build: edition.BuildCommunity, confirmed: true},
 		{name: "a free plan without a license", version: `{"version":"19.6.1-ee","enterprise":true,"plan":"free"}`, want: edition.Free, build: edition.BuildEnterprise, confirmed: true},
 		{name: "an ultimate plan", version: `{"version":"19.6.1-ee","enterprise":true,"plan":"ultimate"}`, want: edition.Ultimate, build: edition.BuildEnterprise, confirmed: true},
 		{name: "a release before the plan", version: `{"version":"19.5.5","enterprise":false}`, want: edition.Free, build: edition.BuildCommunity},
+		{name: "a build nothing told", version: `{"version":"18.11.0"}`, license: `<html>refused by a proxy</html>`, want: edition.Free, build: edition.BuildUnknown},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -590,6 +554,13 @@ func TestProbe_AnInstancePlan_ConfirmsTheTierFreeIncluded(t *testing.T) {
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(`{"id":1,"username":"probe"}`))
 			})
+			if tc.license != "" {
+				mux.HandleFunc("GET /api/v4/license", func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusForbidden)
+					_, _ = w.Write([]byte(tc.license))
+				})
+			}
 			stub := httptest.NewServer(mux)
 			t.Cleanup(stub.Close)
 			client, err := gitlabclient.NewClientWithTokenRetries(stub.URL, stubToken, false, true)
@@ -597,7 +568,7 @@ func TestProbe_AnInstancePlan_ConfirmsTheTierFreeIncluded(t *testing.T) {
 				t.Fatalf("building a client for the stub: %v", err)
 			}
 
-			facts, err := probe(t.Context(), client, stub.URL, false, stubToken)
+			facts, err := probe(t.Context(), client, stub.URL)
 			if err != nil {
 				t.Fatalf("probe() error = %v", err)
 			}
@@ -606,6 +577,9 @@ func TestProbe_AnInstancePlan_ConfirmsTheTierFreeIncluded(t *testing.T) {
 			}
 			if facts.Build != tc.build {
 				t.Errorf("probe() build = %s, want %s", facts.Build, tc.build)
+			}
+			if want := tc.build == edition.BuildEnterprise; EnterpriseBuild.satisfies(facts) != want {
+				t.Errorf("the package of an Enterprise Edition build is let in = %t, want %t", !want, want)
 			}
 		})
 	}
