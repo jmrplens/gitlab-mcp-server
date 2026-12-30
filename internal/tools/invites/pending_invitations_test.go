@@ -82,26 +82,76 @@ func TestUpdateInvitation_SendsThePutAndPublishesTheInvitation(t *testing.T) {
 	}
 }
 
-// TestUpdateInvitation_ClearsTheExpiryWithNull verifies an empty expires_at is
-// sent as JSON null, which GitLab reads as removing the expiry, and that a
-// custom role alone is enough to send an update.
-func TestUpdateInvitation_ClearsTheExpiryWithNull(t *testing.T) {
-	var gotBody map[string]any
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		if err := json.Unmarshal(raw, &gotBody); err != nil {
-			t.Errorf("decode body %q: %v", raw, err)
-		}
-		testutil.RespondJSON(w, http.StatusOK, updatedInvitationJSON)
-	}))
-	noExpiry := ""
-	role := int64(12)
-	if _, err := UpdateGroupInvitation(t.Context(), client, UpdateGroupInvitationInput{GroupID: "7", Email: "a@example.com", ExpiresAt: &noExpiry, MemberRoleID: &role}); err != nil {
-		t.Fatalf(fmtUnexpErr, err)
+// TestUpdateInvitation_SendsOnlyWhatTheCallerSet verifies an empty expires_at
+// is sent as JSON null, which GitLab reads as removing the expiry, and that
+// each of the three changes alone is enough to send an update naming it and
+// nothing else.
+func TestUpdateInvitation_SendsOnlyWhatTheCallerSet(t *testing.T) {
+	noExpiry, level, role := "", 30, int64(12)
+	tests := []struct {
+		name  string
+		input UpdateGroupInvitationInput
+		want  map[string]any
+	}{
+		{"expiry removed and role", UpdateGroupInvitationInput{ExpiresAt: &noExpiry, MemberRoleID: &role}, map[string]any{"expires_at": nil, "member_role_id": float64(12)}},
+		{"expiry alone", UpdateGroupInvitationInput{ExpiresAt: &noExpiry}, map[string]any{"expires_at": nil}},
+		{"role alone", UpdateGroupInvitationInput{MemberRoleID: &role}, map[string]any{"member_role_id": float64(12)}},
+		{"level alone", UpdateGroupInvitationInput{AccessLevel: &level}, map[string]any{"access_level": float64(30)}},
 	}
-	want := map[string]any{"expires_at": nil, "member_role_id": float64(12)}
-	if !reflect.DeepEqual(gotBody, want) {
-		t.Errorf("body = %v, want %v", gotBody, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotBody map[string]any
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				raw, _ := io.ReadAll(r.Body)
+				if err := json.Unmarshal(raw, &gotBody); err != nil {
+					t.Errorf("decode body %q: %v", raw, err)
+				}
+				testutil.RespondJSON(w, http.StatusOK, updatedInvitationJSON)
+			}))
+			tt.input.GroupID, tt.input.Email = "7", "a@example.com"
+			if _, err := UpdateGroupInvitation(t.Context(), client, tt.input); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if !reflect.DeepEqual(gotBody, tt.want) {
+				t.Errorf("body = %v, want %v", gotBody, tt.want)
+			}
+		})
+	}
+}
+
+// TestPendingInvitationWrites_RequestNotBuilt_EndsTheWrite verifies a request
+// the client refuses to build ends each write with that error under its own
+// operation, the write's one request being the refused one.
+func TestPendingInvitationWrites_RequestNotBuilt_EndsTheWrite(t *testing.T) {
+	level := 30
+	tests := []struct {
+		op, method, path string
+		call             func(context.Context, *gitlabclient.Client) error
+	}{
+		{op: "project_invite_update", method: http.MethodPut, path: "/api/v4/projects/1/invitations/a@example%2Ecom", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := UpdateProjectInvitation(ctx, client, UpdateProjectInvitationInput{ProjectID: "1", Email: "a@example.com", AccessLevel: &level})
+			return err
+		}},
+		{op: "group_invite_update", method: http.MethodPut, path: "/api/v4/groups/1/invitations/a@example%2Ecom", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := UpdateGroupInvitation(ctx, client, UpdateGroupInvitationInput{GroupID: "1", Email: "a@example.com", AccessLevel: &level})
+			return err
+		}},
+		{op: "project_invite_delete", method: http.MethodDelete, path: "/api/v4/projects/1/invitations/a@example%2Ecom", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			return DeleteProjectInvitation(ctx, client, DeleteProjectInvitationInput{ProjectID: "1", Email: "a@example.com"})
+		}},
+		{op: "group_invite_delete", method: http.MethodDelete, path: "/api/v4/groups/1/invitations/a@example%2Ecom", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			return DeleteGroupInvitation(ctx, client, DeleteGroupInvitationInput{GroupID: "1", Email: "a@example.com"})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
 	}
 }
 

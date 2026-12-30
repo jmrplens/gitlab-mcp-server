@@ -164,6 +164,35 @@ func TestUpdateFeatureFlagSettings_Errors(t *testing.T) {
 	}
 }
 
+// TestFeatureFlagSettings_RequestNotBuilt_EndsTheAction verifies a request the
+// client refuses to build ends each action with that error under its own
+// operation, the action's one request being the refused one.
+func TestFeatureFlagSettings_RequestNotBuilt_EndsTheAction(t *testing.T) {
+	tests := []struct {
+		op, method string
+		call       func(context.Context, *gitlabclient.Client) error
+	}{
+		{op: "feature_flag_settings_get", method: http.MethodGet, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := GetFeatureFlagSettings(ctx, client, GetSettingsInput{ProjectID: "42"})
+			return err
+		}},
+		{op: "feature_flag_settings_update", method: http.MethodPut, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := UpdateFeatureFlagSettings(ctx, client, UpdateSettingsInput{ProjectID: "42", MinimumRole: "owner"})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, "/api/v4/projects/42/feature_flags_settings")
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
+	}
+}
+
 // TestFeatureFlagSettings_Requests_CarryTheHandlersContext proves each
 // settings request carries the caller's context: the context ends when the
 // request reaches the mock, so the handler returns context.Canceled only if

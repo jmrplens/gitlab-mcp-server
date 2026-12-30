@@ -165,6 +165,50 @@ func TestRuleSettingsReads_NotFound_NamesTheLicense(t *testing.T) {
 	}
 }
 
+// TestRuleSettingsReads_RequestNotBuilt_EndTheRead verifies a request the
+// client refuses to build ends each read with that error under its own
+// operation, the read's one request being the refused one.
+func TestRuleSettingsReads_RequestNotBuilt_EndTheRead(t *testing.T) {
+	cases := []struct {
+		op, path string
+		call     func(context.Context, *gitlabclient.Client) error
+	}{
+		{op: opApprovalRuleGet, path: ruleGetPath, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := GetRule(ctx, client, GetRuleInput{ProjectID: "42", MRIID: 7, ApprovalRuleID: 11})
+			return err
+		}},
+		{op: opApprovalSettingMR, path: mrSettingsPath, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := GetMRSettings(ctx, client, MRSettingsInput{ProjectID: "42", MRIID: 7})
+			return err
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tc.call(t.Context(), client)
+			refused.AssertOnly(t, err, http.MethodGet, tc.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tc.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tc.op)
+			}
+		})
+	}
+}
+
+// TestGetMRSettings_NullRule_IsLeftOut asserts that a null among the rules is
+// left out rather than published as an empty rule.
+func TestGetMRSettings_NullRule_IsLeftOut(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"approval_rules_overwritten":false,"rules":[null,{"id":21,"name":"core"}]}`)
+	}))
+	out, err := GetMRSettings(t.Context(), client, MRSettingsInput{ProjectID: "42", MRIID: 7})
+	if err != nil {
+		t.Fatalf("GetMRSettings() unexpected error: %v", err)
+	}
+	if len(out.Rules) != 1 || out.Rules[0].ID != 21 {
+		t.Errorf("Rules = %+v, want rule 21 alone", out.Rules)
+	}
+}
+
 // TestRuleSettingsReads_PassTheCallersContext asserts that both requests carry
 // the caller's context.
 func TestRuleSettingsReads_PassTheCallersContext(t *testing.T) {

@@ -121,12 +121,10 @@ func stateFile(op string, body io.Reader, out StateFileOutput) (StateFileOutput,
 	return out, nil
 }
 
-// downloadRefusal wraps what a download was refused with: the ceiling, or a
-// state or version GitLab does not find.
+// downloadRefusal wraps what GitLab refused a download with, naming the way
+// out of a state or version it does not find. client-go hands the body over
+// unread, so a state above the ceiling is met by [stateFile] and never here.
 func downloadRefusal(op string, err error) error {
-	if toolutil.IsDownloadTooLarge(err) {
-		return toolutil.WrapErrWithHint(op, err, hintStateDownloadTooLarge)
-	}
 	return toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintStateNotFound)
 }
 

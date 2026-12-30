@@ -114,12 +114,11 @@ func DownloadBySecret(ctx context.Context, client *gitlabclient.Client, input Do
 
 // readUpload turns the answer of a download into its bytes: GitLab's
 // refusal into an error with the hint its status names, and the body into
-// bytes read under the ceiling, closed once read.
+// bytes read under the ceiling, closed once read. client-go hands the body
+// over unread, so an upload above the ceiling is met by the read and never by
+// err.
 func readUpload(op string, body io.ReadCloser, err error) ([]byte, error) {
 	if err != nil {
-		if toolutil.IsDownloadTooLarge(err) {
-			return nil, toolutil.WrapErrWithHint(op, err, hintDownloadTooLarge)
-		}
 		return nil, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintDownloadNotFound)
 	}
 	defer body.Close()

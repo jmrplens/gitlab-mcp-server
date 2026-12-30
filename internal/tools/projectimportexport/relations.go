@@ -182,7 +182,7 @@ func RelationsExportStatus(ctx context.Context, client *gitlabclient.Client, inp
 		return RelationsExportStatusOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintRelationsStatus)
 	}
 	var wires []relationExportWire
-	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && trimmed[0] == '{' {
+	if trimmed := bytes.TrimSpace(raw); bytes.HasPrefix(trimmed, []byte("{")) {
 		var one relationExportWire
 		if err = json.Unmarshal(trimmed, &one); err != nil {
 			return RelationsExportStatusOutput{}, toolutil.WrapErr(op, fmt.Errorf("decode the export status: %w", err))

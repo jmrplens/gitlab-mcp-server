@@ -67,6 +67,80 @@ func TestUpload_Form_CarriesTheFile(t *testing.T) {
 	}
 }
 
+// TestUpload_NamedFile_IsSentUnderItsName holds the upload to the file name
+// the caller gave, and an answer GitLab leaves empty to an acknowledgement
+// without a message.
+func TestUpload_NamedFile_IsSentUnderItsName(t *testing.T) {
+	var form atomic.Value
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent, _ := io.ReadAll(r.Body)
+		form.Store(string(sent))
+		testutil.RespondJSON(w, http.StatusCreated, `null`)
+	}))
+	out, err := Upload(t.Context(), client, UploadInput{GroupID: "acme", Filename: "mapped.csv", ContentBase64: "YSxi"})
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if sent := form.Load().(string); !strings.Contains(sent, `name="file"; filename="mapped.csv"`) {
+		t.Errorf("form = %q, want the file under its own name", sent)
+	}
+	if out.GroupID != "acme" || out.Message != "" {
+		t.Errorf("output = %+v, want the group and no message", out)
+	}
+}
+
+// TestDownload_Ceiling_IsTheLargestFileReturned holds the download to the
+// shared ceiling from both sides: a file of exactly that many bytes is
+// returned whole, and one byte more is refused with the way out named.
+func TestDownload_Ceiling_IsTheLargestFileReturned(t *testing.T) {
+	serve := func(t *testing.T, size int) (DownloadOutput, error) {
+		t.Helper()
+		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, strings.Repeat("x", size))
+		}))
+		return Download(t.Context(), client, GroupInput{GroupID: "acme"})
+	}
+	t.Run("at the ceiling", func(t *testing.T) {
+		out, err := serve(t, toolutil.MaxDownloadBytes)
+		if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes || len(out.CSV) != toolutil.MaxDownloadBytes {
+			t.Fatalf("got %d bytes, %v, want the %d of the whole file", out.SizeBytes, err, toolutil.MaxDownloadBytes)
+		}
+	})
+	t.Run("one byte over", func(t *testing.T) {
+		if _, err := serve(t, toolutil.MaxDownloadBytes+1); err == nil || !strings.Contains(err.Error(), hintDownloadLarge) {
+			t.Fatalf("error = %v, want the ceiling's hint", err)
+		}
+	})
+}
+
+// TestActionSpecs_EveryAction_DeclaresItsMetadata holds the two specs to
+// their names, to an individual tool and the owner of their own, and to a
+// usage naming the Owner role, aliases, related actions and a description
+// each, with the upload, which cannot be undone, alone destructive.
+func TestActionSpecs_EveryAction_DeclaresItsMetadata(t *testing.T) {
+	wantTools := map[string]string{nameDownload: toolDownload, nameUpload: toolUpload}
+	specs := ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)))
+	if len(specs) != len(wantTools) {
+		t.Fatalf("len(ActionSpecs()) = %d, want %d", len(specs), len(wantTools))
+	}
+	for _, spec := range specs {
+		t.Run(spec.Name, func(t *testing.T) {
+			if want := wantTools[spec.Name]; want == "" || spec.IndividualTool.Name != want {
+				t.Errorf("individual tool = %q, want %q", spec.IndividualTool.Name, want)
+			}
+			if isUpload := spec.Name == nameUpload; spec.Destructive != isUpload || spec.Route.Destructive != isUpload || spec.OwnerPackage != ownerPackage {
+				t.Errorf("destructive = %t, route %t, owner = %q, want the upload alone destructive and %q", spec.Destructive, spec.Route.Destructive, spec.OwnerPackage, ownerPackage)
+			}
+			if !strings.HasSuffix(spec.Usage, "Requires the Owner role.") || spec.IndividualTool.Description == "" {
+				t.Errorf("usage = %q, description = %q, want both, the usage naming the Owner role", spec.Usage, spec.IndividualTool.Description)
+			}
+			if len(spec.Aliases) < 2 || spec.Aliases[0] != spec.IndividualTool.Name || len(spec.RelatedActions) == 0 {
+				t.Errorf("aliases = %q, related = %q, want the tool's name first and at least one of each", spec.Aliases, spec.RelatedActions)
+			}
+		})
+	}
+}
+
 // TestPlaceholders_InvalidInput_IsRefusedBeforeAnyRequest holds every
 // refusal the handlers make themselves to sending nothing.
 func TestPlaceholders_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
@@ -98,8 +172,7 @@ func TestPlaceholders_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 }
 
 // TestPlaceholders_Refusals_CarryTheHint holds GitLab's refusals to the
-// hints naming the group the routes need, and a body above the ceiling to
-// the size.
+// hints naming the group the routes need.
 func TestPlaceholders_Refusals_CarryTheHint(t *testing.T) {
 	refusing := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusUnprocessableEntity, `{"message":"invalid file"}`)
@@ -109,13 +182,6 @@ func TestPlaceholders_Refusals_CarryTheHint(t *testing.T) {
 	}
 	if _, err := Download(t.Context(), refusing, GroupInput{GroupID: "acme"}); err == nil || !strings.Contains(err.Error(), "direct transfer import") {
 		t.Errorf("download error = %v, want the hint", err)
-	}
-	big := strings.Repeat("x", toolutil.MaxDownloadBytes+1)
-	oversized := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, big)
-	}))
-	if _, err := Download(t.Context(), oversized, GroupInput{GroupID: "acme"}); err == nil || !strings.Contains(err.Error(), "too large") {
-		t.Errorf("download error = %v, want the size named", err)
 	}
 }
 
@@ -185,6 +251,12 @@ func TestPlaceholders_CarryTheCallersContext(t *testing.T) {
 			})
 			if err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
 				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+		t.Run(tt.name+" after the context ended", func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %q alone", err, context.Canceled)
 			}
 		})
 	}

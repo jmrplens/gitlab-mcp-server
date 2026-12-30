@@ -107,6 +107,18 @@ func TestSubscribeJiraConnect_Refusals(t *testing.T) {
 	})
 }
 
+// TestSubscribeJiraConnect_RequestNotBuilt_EndsTheSubscription verifies a
+// request the client refuses to build ends the subscription with that error
+// under its operation, its one request being the refused one.
+func TestSubscribeJiraConnect_RequestNotBuilt_EndsTheSubscription(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := SubscribeJiraConnect(t.Context(), client, JiraConnectSubscribeInput{JWT: "x", NamespacePath: "g"})
+	refused.AssertOnly(t, err, http.MethodPost, "/api/v4/integrations/jira_connect/subscriptions")
+	if err == nil || !strings.HasPrefix(err.Error(), opJiraConnectSubscribe+":") {
+		t.Errorf("error = %v, want it under %q", err, opJiraConnectSubscribe)
+	}
+}
+
 // TestSubscribeJiraConnect_CarriesTheCallersContext holds the request to the
 // handler's context.
 func TestSubscribeJiraConnect_CarriesTheCallersContext(t *testing.T) {

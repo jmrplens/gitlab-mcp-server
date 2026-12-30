@@ -125,13 +125,56 @@ func TestURLConfig_Delete_ReportsTheDelete(t *testing.T) {
 	}
 }
 
-// TestURLConfig_List_Empty_PublishesAnEmptyList holds an empty answer to an
-// empty list rather than a null one.
+// TestURLConfig_List_Empty_PublishesAnEmptyList holds an empty answer, and one
+// that names no list, to an empty list rather than a null one.
 func TestURLConfig_List_Empty_PublishesAnEmptyList(t *testing.T) {
-	var got atomic.Value
-	out, err := ListURLConfigs(t.Context(), urlConfigClient(t, http.StatusOK, "[]", &got), URLConfigListInput{ProjectID: "1", AgentID: 5})
-	if err != nil || out.URLConfigurations == nil || len(out.URLConfigurations) != 0 {
-		t.Errorf("output = %+v, error = %v, want an empty list", out, err)
+	for _, body := range []string{"[]", "null"} {
+		t.Run(body, func(t *testing.T) {
+			var got atomic.Value
+			out, err := ListURLConfigs(t.Context(), urlConfigClient(t, http.StatusOK, body, &got), URLConfigListInput{ProjectID: "1", AgentID: 5})
+			if err != nil || out.URLConfigurations == nil || len(out.URLConfigurations) != 0 {
+				t.Errorf("output = %+v, error = %v, want an empty list", out, err)
+			}
+		})
+	}
+}
+
+// TestURLConfig_RequestNotBuilt_EndsTheAction verifies a request the client
+// refuses to build ends each action with that error under its own operation,
+// the action's one request being the refused one.
+func TestURLConfig_RequestNotBuilt_EndsTheAction(t *testing.T) {
+	const listPath = "/api/v4/projects/1/cluster_agents/5/url_configurations"
+	one := URLConfigInput{ProjectID: "1", AgentID: 5, URLConfigurationID: 3}
+	tests := []struct {
+		op, method, path string
+		call             func(context.Context, *gitlabclient.Client) error
+	}{
+		{op: opURLConfigList, method: http.MethodGet, path: listPath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListURLConfigs(ctx, c, URLConfigListInput{ProjectID: "1", AgentID: 5})
+			return err
+		}},
+		{op: opURLConfigGet, method: http.MethodGet, path: listPath + "/3", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetURLConfig(ctx, c, one)
+			return err
+		}},
+		{op: opURLConfigCreate, method: http.MethodPost, path: listPath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateURLConfig(ctx, c, URLConfigCreateInput{ProjectID: "1", AgentID: 5, URL: "grpcs://a"})
+			return err
+		}},
+		{op: opURLConfigDelete, method: http.MethodDelete, path: listPath + "/3", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DeleteURLConfig(ctx, c, one)
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
 	}
 }
 

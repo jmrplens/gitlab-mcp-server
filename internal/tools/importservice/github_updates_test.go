@@ -139,6 +139,19 @@ func TestRestoreGitHubUpdates_CarriesTheHandlersContext(t *testing.T) {
 	}
 }
 
+// TestRestoreGitHubUpdates_RequestNotBuilt_EndsTheRestore verifies a request
+// the client refuses to build ends the restore with that error under its
+// operation, the restore's one request being the refused one, and without the
+// token the request would have carried.
+func TestRestoreGitHubUpdates_RequestNotBuilt_EndsTheRestore(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := RestoreGitHubUpdates(t.Context(), client, restoreInput)
+	refused.AssertOnly(t, err, http.MethodPost, "/api/v4/projects/g%2Fp/import/github/sync/restore")
+	if err == nil || !strings.HasPrefix(err.Error(), opRestoreGitHubUpdates+":") || strings.Contains(err.Error(), newGitHubToken) {
+		t.Errorf("error = %v, want it under %q and without the token", err, opRestoreGitHubUpdates)
+	}
+}
+
 // TestFormatGitHubUpdatesMarkdown_ListsEachTypeInOrder holds the card to the
 // state, the warning and one escaped row per type of data, sorted.
 func TestFormatGitHubUpdatesMarkdown_ListsEachTypeInOrder(t *testing.T) {

@@ -17,6 +17,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // googleCloudScript is a script of the shape GitLab writes.
@@ -71,34 +72,51 @@ func TestGoogleCloudScripts_SendTheirRouteAndReadTheScript(t *testing.T) {
 
 // TestGetGoogleCloudIntegrationScript_LeftOutRegistryFlag_SendsFalse holds
 // the integration script to sending enable_google_cloud_artifact_registry
-// when the caller leaves it out: GitLab declares at_least_one_of on that one
-// parameter, so a request without it is refused with 400.
+// when the caller leaves it out, as when the caller says false: GitLab
+// declares at_least_one_of on that one parameter, so a request without it is
+// refused with 400.
 func TestGetGoogleCloudIntegrationScript_LeftOutRegistryFlag_SendsFalse(t *testing.T) {
-	var query atomic.Value
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query.Store(r.URL.RawQuery)
-		w.Header().Set("Content-Type", "text/plain")
-		_, _ = w.Write([]byte(googleCloudScript))
-	}))
-	if _, err := GetGoogleCloudIntegrationScript(t.Context(), client, GoogleCloudIntegrationScriptInput{ProjectID: "g/p", GoogleCloudArtifactRegistryProjectID: "gcp-1"}); err != nil {
-		t.Fatalf("error: %v", err)
-	}
-	if got := query.Load(); got != "enable_google_cloud_artifact_registry=false&google_cloud_artifact_registry_project_id=gcp-1" {
-		t.Errorf("query = %v, want enable_google_cloud_artifact_registry=false beside the project", got)
+	for name, enable := range map[string]*bool{"left out": nil, "false": new(false)} {
+		t.Run(name, func(t *testing.T) {
+			var query atomic.Value
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				query.Store(r.URL.RawQuery)
+				w.Header().Set("Content-Type", "text/plain")
+				_, _ = w.Write([]byte(googleCloudScript))
+			}))
+			if _, err := GetGoogleCloudIntegrationScript(t.Context(), client, GoogleCloudIntegrationScriptInput{
+				ProjectID: "g/p", EnableGoogleCloudArtifactRegistry: enable, GoogleCloudArtifactRegistryProjectID: "gcp-1",
+			}); err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			if got := query.Load(); got != "enable_google_cloud_artifact_registry=false&google_cloud_artifact_registry_project_id=gcp-1" {
+				t.Errorf("query = %v, want enable_google_cloud_artifact_registry=false beside the project", got)
+			}
+		})
 	}
 }
 
-// TestGoogleCloudScripts_Refusals covers the hint a 404 carries, an error
-// that is not a refusal, an oversized script and the context each request
-// carries.
+// TestGoogleCloudScripts_Refusals covers the hint a 404 and a refused
+// permission carry, an error that is not a refusal, a script at the ceiling
+// and one over it, and the context each request carries.
 func TestGoogleCloudScripts_Refusals(t *testing.T) {
 	for name, call := range googleCloudCalls {
-		t.Run(name+" not found", func(t *testing.T) {
+		for reason, status := range map[string]int{" not found": http.StatusNotFound, " forbidden": http.StatusForbidden} {
+			t.Run(name+reason, func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, status, `{"message":"refused"}`)
+				}))
+				if _, err := call(t.Context(), client); err == nil || !strings.Contains(err.Error(), "GitLab.com only") {
+					t.Fatalf("error = %v, want the GitLab.com hint", err)
+				}
+			})
+		}
+		t.Run(name+" at the ceiling", func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+				_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes))
 			}))
-			if _, err := call(t.Context(), client); err == nil || !strings.Contains(err.Error(), "GitLab.com only") {
-				t.Fatalf("error = %v, want the GitLab.com hint", err)
+			if out, err := call(t.Context(), client); err != nil || out.SizeBytes != toolutil.MaxDownloadBytes {
+				t.Fatalf("script = %d bytes, %v, want it whole", out.SizeBytes, err)
 			}
 		})
 		t.Run(name+" server error", func(t *testing.T) {
@@ -111,7 +129,7 @@ func TestGoogleCloudScripts_Refusals(t *testing.T) {
 		})
 		t.Run(name+" too large", func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = w.Write(make([]byte, 33<<20))
+				_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes+1))
 			}))
 			if _, err := call(t.Context(), client); err == nil || !strings.Contains(err.Error(), "larger than the server downloads") {
 				t.Fatalf("error = %v, want the ceiling's hint", err)

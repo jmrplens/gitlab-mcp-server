@@ -83,12 +83,11 @@ func Download(ctx context.Context, client *gitlabclient.Client, input GroupInput
 	limited := gitlabclient.WithResponseLimit(ctx, toolutil.MaxDownloadBytes)
 	body, _, err := client.GL().GroupPlaceholderReassignments.DownloadPendingReassignments(input.GroupID.String(), gl.WithContext(limited))
 	if err != nil {
-		if toolutil.IsDownloadTooLarge(err) {
-			return DownloadOutput{}, toolutil.WrapErrWithHint(opDownload, err, hintDownloadLarge)
-		}
 		return DownloadOutput{}, toolutil.WrapErrWithHint(opDownload, err, withOwnerHint(err, hintGroup))
 	}
 	defer body.Close()
+	// client-go hands the body over unread, so a file above the ceiling is met
+	// here and never by the error of the call.
 	data, err := toolutil.ReadDownload(opDownload, body, hintDownloadLarge)
 	if err != nil {
 		return DownloadOutput{}, err

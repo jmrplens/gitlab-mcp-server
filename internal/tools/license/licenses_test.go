@@ -277,6 +277,18 @@ func TestList_ANullEntry_IsLeftOut(t *testing.T) {
 	}
 }
 
+// TestUsageExport_AtTheCeiling_ComesBackWhole holds an export of exactly the
+// download ceiling to coming back with every byte.
+func TestUsageExport_AtTheCeiling_ComesBackWhole(t *testing.T) {
+	const header = "License Key,abc\n\n"
+	var got atomic.Value
+	client := licensesClient(t, http.StatusOK, "csv:"+header+strings.Repeat("x", toolutil.MaxDownloadBytes-len(header)), &got)
+	out, err := UsageExport(t.Context(), client, UsageExportInput{})
+	if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes {
+		t.Errorf("export = %d bytes, %v, want it whole", out.SizeBytes, err)
+	}
+}
+
 // TestUsageExport_OverTheCeiling_IsRefusedWhole holds an export one byte past
 // the download ceiling to an error that says so and publishes nothing of it.
 func TestUsageExport_OverTheCeiling_IsRefusedWhole(t *testing.T) {

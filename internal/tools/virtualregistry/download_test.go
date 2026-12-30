@@ -67,6 +67,18 @@ func TestDownloadMavenFile_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) 
 	}
 }
 
+// TestDownloadMavenFile_AtTheCeiling_ComesBackWhole asserts that a file of
+// exactly the size one response carries comes back with every byte.
+func TestDownloadMavenFile_AtTheCeiling_ComesBackWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes))
+	}))
+	out, err := DownloadMavenFile(t.Context(), client, MavenDownloadInput{RegistryID: 4, Path: "a.jar"})
+	if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes {
+		t.Fatalf("DownloadMavenFile() = %d bytes, %v, want the whole file", out.SizeBytes, err)
+	}
+}
+
 // TestDownloadMavenFile_Refusals_NameTheWayOut asserts that a file GitLab
 // does not find is refused with the feature's hint and one over the ceiling
 // with the way to download it instead.

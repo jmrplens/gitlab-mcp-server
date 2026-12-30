@@ -238,6 +238,10 @@ func TestMemberApprovals_GitLabRefusals(t *testing.T) {
 			_, err := SetOverride(ctx, c, OverrideInput{GroupID: "g", UserID: 5})
 			return err
 		}},
+		{name: "override of a user who is no member", status: http.StatusNotFound, want: "LDAP group link", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := RemoveOverride(ctx, c, OverrideInput{GroupID: "g", UserID: 5})
+			return err
+		}},
 		{name: "override refused otherwise", status: http.StatusInternalServerError, want: "group_member_override_remove", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := RemoveOverride(ctx, c, OverrideInput{GroupID: "g", UserID: 5})
 			return err
@@ -254,6 +258,14 @@ func TestMemberApprovals_GitLabRefusals(t *testing.T) {
 			_, err := Approve(ctx, c, ApproveInput{GroupID: "g", MemberID: 9})
 			return err
 		}},
+		{name: "approve in a missing group", status: http.StatusNotFound, want: "top-level group", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := Approve(ctx, c, ApproveInput{GroupID: "g", MemberID: 9})
+			return err
+		}},
+		{name: "approve all without the role", status: http.StatusForbidden, want: "needs the Owner role", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ApproveAll(ctx, c, ApproveAllInput{GroupID: "g"})
+			return err
+		}},
 		{name: "approve all refused otherwise", status: http.StatusInternalServerError, want: "group_member_approve_all", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ApproveAll(ctx, c, ApproveAllInput{GroupID: "g"})
 			return err
@@ -264,6 +276,18 @@ func TestMemberApprovals_GitLabRefusals(t *testing.T) {
 		}},
 		{name: "pending in a subgroup", status: http.StatusBadRequest, want: "top-level group", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ListPending(ctx, c, PendingListInput{GroupID: "g/sub"})
+			return err
+		}},
+		{name: "pending without the role", status: http.StatusForbidden, want: "needs the Owner role", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListPending(ctx, c, PendingListInput{GroupID: "g"})
+			return err
+		}},
+		{name: "indirect in a subgroup", status: http.StatusBadRequest, want: "top-level group", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListBillableIndirect(ctx, c, BillableIndirectInput{GroupID: "g/sub", UserID: 5})
+			return err
+		}},
+		{name: "indirect without the role", status: http.StatusForbidden, want: "needs the Owner role", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListBillableIndirect(ctx, c, BillableIndirectInput{GroupID: "g", UserID: 5})
 			return err
 		}},
 		{name: "pending of a missing group", status: http.StatusNotFound, want: "group.get", call: func(ctx context.Context, c *gitlabclient.Client) error {
@@ -305,6 +329,35 @@ func TestMemberApprovals_PathThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
 	}
 	if err := sendNoContent(t.Context(), client, "group_member_approve", http.MethodPut, path, nil); err == nil || !strings.Contains(err.Error(), "group_member_approve") {
 		t.Errorf("sendNoContent() error = %v, want one naming the operation", err)
+	}
+}
+
+// TestMemberApprovals_ListRequestNotBuilt_EndsTheListing verifies a request
+// the client refuses to build ends each listing with that error under its own
+// operation, the listing's one request being the refused one.
+func TestMemberApprovals_ListRequestNotBuilt_EndsTheListing(t *testing.T) {
+	tests := []struct {
+		op, path string
+		call     func(context.Context, *gitlabclient.Client) error
+	}{
+		{op: "group_pending_member_list", path: "/api/v4/groups/g/pending_members", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListPending(ctx, c, PendingListInput{GroupID: "g"})
+			return err
+		}},
+		{op: "group_billable_member_indirect_list", path: "/api/v4/groups/g/billable_members/5/indirect", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListBillableIndirect(ctx, c, BillableIndirectInput{GroupID: "g", UserID: 5})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, http.MethodGet, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
 	}
 }
 

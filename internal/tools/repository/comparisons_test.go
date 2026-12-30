@@ -223,6 +223,27 @@ func TestComparisons_GitLabRefusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
+// TestComparisons_RequestNotBuilt_EndsTheRead verifies a request the client
+// refuses to build ends each comparison with that error under its own
+// operation, the comparison's one request being the refused one.
+func TestComparisons_RequestNotBuilt_EndsTheRead(t *testing.T) {
+	paths := map[string]string{
+		opChangedPaths:     "/api/v4/projects/42/repository/changed_paths",
+		opDiffStats:        "/api/v4/projects/42/repository/diff_stats",
+		opDivergingCommits: "/api/v4/projects/42/repository/diverging_commits",
+	}
+	for _, cmp := range comparisons {
+		t.Run(cmp.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := cmp.call(t.Context(), client, "42", "a", "b")
+			refused.AssertOnly(t, err, http.MethodGet, paths[cmp.op])
+			if err == nil || !strings.HasPrefix(err.Error(), cmp.op+":") {
+				t.Errorf("error = %v, want it under %q", err, cmp.op)
+			}
+		})
+	}
+}
+
 // TestComparisons_Context holds each comparison to returning at once on a
 // cancelled context and to carrying the caller's context on its request.
 func TestComparisons_Context(t *testing.T) {

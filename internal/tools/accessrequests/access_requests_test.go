@@ -1823,6 +1823,49 @@ func TestApprove_LevelGitLabWouldNotGrant_IsRefusedBeforeTheApproval(t *testing.
 	}
 }
 
+// TestApprove_UngrantedLevelPastTheSchema_IsRefusedByTheHandler verifies that
+// the handler refuses a level its scope does not grant on its own, without the
+// enum the route checks first, and says the request stays pending and which
+// levels are granted.
+func TestApprove_UngrantedLevelPastTheSchema_IsRefusedByTheHandler(t *testing.T) {
+	project := func(level int) func(context.Context, *gitlabclient.Client) error {
+		return func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ApproveProject(ctx, c, ApproveProjectInput{ProjectID: "10", UserID: 1, AccessLevel: &level})
+			return err
+		}
+	}
+	group := func(level int) func(context.Context, *gitlabclient.Client) error {
+		return func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ApproveGroup(ctx, c, ApproveGroupInput{GroupID: "5", UserID: 1, AccessLevel: &level})
+			return err
+		}
+	}
+	tests := []struct {
+		name string
+		call func(context.Context, *gitlabclient.Client) error
+		want string
+	}{
+		{name: "project no access", call: project(0), want: "access_level 0 is not a level GitLab grants here"},
+		{name: "project minimal access", call: project(5), want: "access_level 5 is not a level GitLab grants here"},
+		{name: "project admin", call: project(60), want: "access_level 60 is not a level GitLab grants here"},
+		{name: "group no access", call: group(0), want: "access_level 0 is not a level GitLab grants here"},
+		{name: "group admin", call: group(60), want: "access_level 60 is not a level GitLab grants here"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.call(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)))
+			if err == nil {
+				t.Fatal("error = nil, want a refusal")
+			}
+			for _, want := range []string{tt.want, "the request stays pending", "omit access_level to grant Developer (30)"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("refusal = %q, want one saying %q", err, want)
+				}
+			}
+		})
+	}
+}
+
 // TestApproveGroup_MinimalAccessLeftPending_IsNotReportedApproved verifies
 // that a Minimal access approval GitLab answers with 201 while the requester
 // is still not a member is answered as an error saying the request is still

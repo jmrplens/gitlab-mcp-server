@@ -2619,6 +2619,18 @@ func TestGetVariable_Refusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
+// TestGetVariable_RequestNotBuilt_EndsTheRead verifies a request the client
+// refuses to build ends the read with that error under its operation, the
+// read's one request being the refused one.
+func TestGetVariable_RequestNotBuilt_EndsTheRead(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := GetVariable(t.Context(), client, GetVariableInput{ProjectID: "42", ScheduleID: 1, Key: "K"})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/42/pipeline_schedules/1/variables/K")
+	if err == nil || !strings.HasPrefix(err.Error(), opGetScheduleVariable+":") {
+		t.Errorf("error = %v, want it under %q", err, opGetScheduleVariable)
+	}
+}
+
 // TestGetVariable_Request_CarriesTheHandlersContext proves the read sends its
 // request with the caller's context, and that a context already cancelled
 // sends nothing.

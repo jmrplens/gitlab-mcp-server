@@ -185,6 +185,10 @@ func TestIdentity_CarriesTheCallersContext(t *testing.T) {
 			_, err := GetIdentity(ctx, c, IdentityInput{GroupID: "7", UID: "old"})
 			return err
 		}},
+		{name: "update", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateIdentity(ctx, c, IdentityUpdateInput{GroupID: "7", UID: "old", ExternUID: "new"})
+			return err
+		}},
 		{name: "delete", call: func(ctx context.Context, c *gitlab.Client) error {
 			return DeleteIdentity(ctx, c, IdentityInput{GroupID: "7", UID: "old"})
 		}},
@@ -196,6 +200,48 @@ func TestIdentity_CarriesTheCallersContext(t *testing.T) {
 			})
 			if err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
 				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+		t.Run(tt.name+" after the context ended", func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %q alone", err, context.Canceled)
+			}
+		})
+	}
+}
+
+// TestIdentity_RequestNotBuilt_EndsTheAction verifies a request the client
+// refuses to build ends each action with that error under its own operation,
+// the action's one request being the refused one.
+func TestIdentity_RequestNotBuilt_EndsTheAction(t *testing.T) {
+	tests := []struct {
+		op, method, path string
+		call             func(context.Context, *gitlab.Client) error
+	}{
+		{op: opIdentityList, method: http.MethodGet, path: "/api/v4/groups/7/saml/identities", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListIdentities(ctx, c, IdentityListInput{GroupID: "7"})
+			return err
+		}},
+		{op: opIdentityGet, method: http.MethodGet, path: "/api/v4/groups/7/saml/old", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetIdentity(ctx, c, IdentityInput{GroupID: "7", UID: "old"})
+			return err
+		}},
+		{op: opIdentityUpdate, method: http.MethodPatch, path: "/api/v4/groups/7/saml/old", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateIdentity(ctx, c, IdentityUpdateInput{GroupID: "7", UID: "old", ExternUID: "new"})
+			return err
+		}},
+		{op: opIdentityDelete, method: http.MethodDelete, path: "/api/v4/groups/7/saml/old", call: func(ctx context.Context, c *gitlab.Client) error {
+			return DeleteIdentity(ctx, c, IdentityInput{GroupID: "7", UID: "old"})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
 			}
 		})
 	}

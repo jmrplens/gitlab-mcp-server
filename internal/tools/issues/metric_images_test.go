@@ -20,7 +20,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // The routes the metric image actions send for incident 10 of project 42 and
@@ -74,6 +76,57 @@ func TestListMetricImages_Empty_IsAnEmptyList(t *testing.T) {
 	}
 	if out.Images == nil || len(out.Images) != 0 {
 		t.Errorf("Images = %#v, want an empty list", out.Images)
+	}
+}
+
+// TestListMetricImages_NullImage_IsLeftOut holds a null among the images to
+// being left out rather than published as an image without a name.
+func TestListMetricImages_NullImage_IsLeftOut(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[null,`+metricImageJSON+`]`)
+	}))
+	out, err := ListMetricImages(t.Context(), client, MetricImageListInput{ProjectID: "42", IssueIID: 10})
+	if err != nil {
+		t.Fatalf("ListMetricImages() error: %v", err)
+	}
+	if len(out.Images) != 1 || out.Images[0].ID != 23 {
+		t.Errorf("Images = %+v, want image 23 alone", out.Images)
+	}
+}
+
+// TestMetricImages_RequestNotBuilt_EndsTheAction verifies a request the client
+// refuses to build ends each of the four actions with that error under its own
+// operation, the action's one request being the refused one.
+func TestMetricImages_RequestNotBuilt_EndsTheAction(t *testing.T) {
+	tests := []struct {
+		op, method, path string
+		call             func(context.Context, *gitlabclient.Client) error
+	}{
+		{op: "issue_metric_image_list", method: http.MethodGet, path: metricImagesRoute, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ListMetricImages(ctx, client, MetricImageListInput{ProjectID: "42", IssueIID: 10})
+			return err
+		}},
+		{op: "issue_metric_image_upload", method: http.MethodPost, path: metricImagesRoute, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := UploadMetricImage(ctx, client, MetricImageUploadInput{ProjectID: "42", IssueIID: 10, Filename: "a.png", ContentBase64: pngBase64})
+			return err
+		}},
+		{op: "issue_metric_image_update", method: http.MethodPut, path: metricImageRoute, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := UpdateMetricImage(ctx, client, MetricImageUpdateInput{ProjectID: "42", IssueIID: 10, MetricImageID: 23, URL: new("https://example.com/m")})
+			return err
+		}},
+		{op: "issue_metric_image_delete", method: http.MethodDelete, path: metricImageRoute, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			return DeleteMetricImage(ctx, client, MetricImageDeleteInput{ProjectID: "42", IssueIID: 10, MetricImageID: 23})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
 	}
 }
 
@@ -354,6 +407,15 @@ func TestFormatMetricImageListMarkdown(t *testing.T) {
 					t.Errorf("rendered list lacks %q:\n%s", want, got)
 				}
 			})
+		}
+		if !strings.Contains(got, toolutil.HintPreserveLinks) {
+			t.Errorf("a list with links does not ask to preserve them:\n%s", got)
+		}
+	})
+	t.Run("images without a link", func(t *testing.T) {
+		got := FormatMetricImageListMarkdown(MetricImageListOutput{IssueIID: 10, Images: []MetricImageOutput{{ID: 25, Filename: "d.png"}}})
+		if !strings.Contains(got, "d.png") || strings.Contains(got, toolutil.HintPreserveLinks) {
+			t.Errorf("a list without a link lacks its image or asks to preserve links:\n%s", got)
 		}
 	})
 }

@@ -81,6 +81,15 @@ func TestApprovalRules_Routes_SendTheRequestAndPublishTheRule(t *testing.T) {
 			method: http.MethodPut, path: "/api/v4/groups/acme/approval_rules/3",
 			body: `{"name":"renamed","approvals_required":2,"rule_type":"regular","user_ids":[7],"group_ids":[9]}`,
 		}},
+		{name: "update the type alone", response: ruleBody, call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+			return Update(ctx, c, UpdateInput{GroupID: "acme", ApprovalRuleID: 3, RuleType: new("any_approver")})
+		}, want: ruleRequest{method: http.MethodPut, path: "/api/v4/groups/acme/approval_rules/3", body: `{"rule_type":"any_approver"}`}},
+		{name: "update to no users", response: ruleBody, call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+			return Update(ctx, c, UpdateInput{GroupID: "acme", ApprovalRuleID: 3, UserIDs: &[]int64{}})
+		}, want: ruleRequest{method: http.MethodPut, path: "/api/v4/groups/acme/approval_rules/3", body: `{"user_ids":[]}`}},
+		{name: "update the groups alone", response: ruleBody, call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+			return Update(ctx, c, UpdateInput{GroupID: "acme", ApprovalRuleID: 3, GroupIDs: &[]int64{9}})
+		}, want: ruleRequest{method: http.MethodPut, path: "/api/v4/groups/acme/approval_rules/3", body: `{"group_ids":[9]}`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -172,23 +181,36 @@ func TestApprovalRules_Refusals_CarryTheHint(t *testing.T) {
 	}
 }
 
-// TestApprovalRules_CarryTheCallersContext holds each request to the
-// handler's context.
-func TestApprovalRules_CarryTheCallersContext(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(context.Context, *gitlab.Client) error
-	}{
-		{name: "list", call: func(ctx context.Context, c *gitlab.Client) error {
+// ruleCall is one approval rule action called with valid input, the operation
+// its errors name and the request it sends.
+type ruleCall struct {
+	name, op, method, path string
+	call                   func(context.Context, *gitlab.Client) error
+}
+
+// ruleCalls is every approval rule action.
+func ruleCalls() []ruleCall {
+	const route = "/api/v4/groups/acme/approval_rules"
+	return []ruleCall{
+		{name: "list", op: opList, method: http.MethodGet, path: route, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := List(ctx, c, ListInput{GroupID: "acme"})
 			return err
 		}},
-		{name: "update", call: func(ctx context.Context, c *gitlab.Client) error {
+		{name: "create", op: opCreate, method: http.MethodPost, path: route, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Create(ctx, c, CreateInput{GroupID: "acme", Name: "x"})
+			return err
+		}},
+		{name: "update", op: opUpdate, method: http.MethodPut, path: route + "/3", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := Update(ctx, c, UpdateInput{GroupID: "acme", ApprovalRuleID: 3, ApprovalsRequired: new(int64(2))})
 			return err
 		}},
 	}
-	for _, tt := range tests {
+}
+
+// TestApprovalRules_CarryTheCallersContext holds each request to the
+// handler's context.
+func TestApprovalRules_CarryTheCallersContext(t *testing.T) {
+	for _, tt := range ruleCalls() {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, ruleBody)
@@ -198,4 +220,71 @@ func TestApprovalRules_CarryTheCallersContext(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestApprovalRules_OnAnEndedContext_AnswerItsErrorAlone verifies every action
+// called after its context ended answers the context's error with nothing
+// around it, and sends nothing.
+func TestApprovalRules_OnAnEndedContext_AnswerItsErrorAlone(t *testing.T) {
+	for _, tt := range ruleCalls() {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %q alone", err, context.Canceled)
+			}
+		})
+	}
+}
+
+// TestApprovalRules_RequestNotBuilt_EndsTheAction verifies a request client-go
+// does not build ends the action with that error under the action's name, and
+// is the only one asked for.
+func TestApprovalRules_RequestNotBuilt_EndsTheAction(t *testing.T) {
+	for _, tt := range ruleCalls() {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, tt.method, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestActionSpecs_EveryAction_DeclaresItsMetadata holds the three specs to
+// their names, to an individual tool and the owner of their own, to the
+// Premium edition, and to a usage naming the feature flag, aliases, related
+// actions and a description each.
+func TestActionSpecs_EveryAction_DeclaresItsMetadata(t *testing.T) {
+	wantTools := map[string]string{nameList: toolList, nameCreate: toolCreate, nameUpdate: toolUpdate}
+	specs := ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)))
+	if len(specs) != len(wantTools) {
+		t.Fatalf("len(ActionSpecs()) = %d, want %d", len(specs), len(wantTools))
+	}
+	schemas := map[string]map[string]any{}
+	for _, spec := range specs {
+		schemas[spec.Name] = spec.Route.InputSchema
+		t.Run(spec.Name, func(t *testing.T) {
+			if want := wantTools[spec.Name]; want == "" || spec.IndividualTool.Name != want {
+				t.Errorf("individual tool = %q, want %q", spec.IndividualTool.Name, want)
+			}
+			if spec.OwnerPackage != ownerPackage || spec.Edition != "premium" || spec.Destructive {
+				t.Errorf("owner = %q, edition = %q, destructive = %t, want %q, premium and none destructive", spec.OwnerPackage, spec.Edition, spec.Destructive, ownerPackage)
+			}
+			if !strings.HasSuffix(spec.Usage, flagNote) || spec.IndividualTool.Description == "" {
+				t.Errorf("usage = %q, description = %q, want both, the usage naming the feature flag", spec.Usage, spec.IndividualTool.Description)
+			}
+			if len(spec.Aliases) < 2 || spec.Aliases[0] != spec.IndividualTool.Name || len(spec.RelatedActions) == 0 {
+				t.Errorf("aliases = %q, related = %q, want the tool's name first and at least one of each", spec.Aliases, spec.RelatedActions)
+			}
+			if _, taken := spec.Route.InputSchema["properties"].(map[string]any)["rule_type"]; taken != (spec.Name != nameList) {
+				t.Errorf("takes rule_type = %t, want it on the two writes alone", taken)
+			}
+		})
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		nameCreate + ".rule_type": {"any_approver", "regular", "report_approver"},
+		nameUpdate + ".rule_type": {"any_approver", "regular", "report_approver"},
+	})
 }

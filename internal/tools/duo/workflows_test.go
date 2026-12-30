@@ -536,6 +536,29 @@ func TestDownloadCeilings_SayHowToGetLess(t *testing.T) {
 	}
 }
 
+// TestDownloadSessionFile_Ceiling_IsTheLargestFileReturned asserts that a file
+// of exactly the size one response carries comes back whole, and one a byte
+// over it is refused with the direct download named.
+func TestDownloadSessionFile_Ceiling_IsTheLargestFileReturned(t *testing.T) {
+	for name, over := range map[string]int{"at the ceiling": 0, "one byte over": 1} {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes+over))
+			}))
+			out, err := DownloadSessionFile(t.Context(), client, SessionFileDownloadInput{WorkflowID: 42, FileID: 3})
+			if over == 0 {
+				if err != nil || out.SizeBytes != toolutil.MaxDownloadBytes {
+					t.Fatalf("DownloadSessionFile() = %d bytes, %v, want the whole file", out.SizeBytes, err)
+				}
+				return
+			}
+			if !toolutil.IsDownloadTooLarge(err) || !strings.Contains(err.Error(), "directly") {
+				t.Fatalf("DownloadSessionFile() = %d bytes, %v, want the ceiling's refusal", out.SizeBytes, err)
+			}
+		})
+	}
+}
+
 // TestToWorkflowOutput_AbsentListsAreEmpty asserts that a flow answered
 // without its privilege lists carries empty lists, not null.
 func TestToWorkflowOutput_AbsentListsAreEmpty(t *testing.T) {

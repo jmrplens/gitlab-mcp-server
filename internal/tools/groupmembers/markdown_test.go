@@ -6,6 +6,7 @@
 package groupmembers
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -112,6 +113,29 @@ func TestFormatBillableMembersMarkdown_ALinkedRowFollowedByALinklessOne_KeepsThe
 		"- Use action 'group.group_billable_member_remove' to remove a removable billable member\n"
 	if got != want {
 		t.Errorf("FormatBillableMembersMarkdown =\n%q\nwant\n%q", got, want)
+	}
+}
+
+// TestFormatPendingMembersMarkdown_LinkedRows_DecideTheHint is the same
+// property for the pending members, where a row without a link is an email
+// invitation nobody has an account for: one linked row anywhere on the page
+// keeps the instruction, and a page of invitations alone leaves it out.
+func TestFormatPendingMembersMarkdown_LinkedRows_DecideTheHint(t *testing.T) {
+	member := PendingMemberOutput{ID: 9, Username: "dev", Name: "Developer", WebURL: "https://gl/dev"}
+	invitation := PendingMemberOutput{ID: 10, Email: "new@example.com", Invited: true}
+	for name, tt := range map[string]struct {
+		members []PendingMemberOutput
+		want    bool
+	}{
+		"a member then an invitation": {[]PendingMemberOutput{member, invitation}, true},
+		"an invitation alone":         {[]PendingMemberOutput{invitation}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := FormatPendingMembersMarkdown(PendingMembersOutput{Members: tt.members})
+			if strings.Contains(got, toolutil.HintPreserveLinks) != tt.want {
+				t.Errorf("the hint to preserve links is shown = %t, want %t:\n%s", !tt.want, tt.want, got)
+			}
+		})
 	}
 }
 

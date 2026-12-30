@@ -156,3 +156,50 @@ func TestBoardLists_CarriesTheCallersContext(t *testing.T) {
 		})
 	}
 }
+
+// TestBoardLists_RequestNotBuilt_EndsTheAction verifies a request client-go
+// does not build ends the action with that error under the action's name, and
+// is the only one asked for.
+func TestBoardLists_RequestNotBuilt_EndsTheAction(t *testing.T) {
+	tests := []struct {
+		op, path string
+		call     func(context.Context, *gitlabclient.Client) error
+	}{
+		{op: "groupEpicBoardListList", path: "/api/v4/groups/g/epic_boards/7/lists", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListLists(ctx, c, ListListsInput{GroupID: "g", BoardID: 7})
+			return err
+		}},
+		{op: "groupEpicBoardListGet", path: "/api/v4/groups/g/epic_boards/7/lists/3", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetList(ctx, c, GetListInput{GroupID: "g", BoardID: 7, ListID: 3})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.op, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := tt.call(t.Context(), client)
+			refused.AssertOnly(t, err, http.MethodGet, tt.path)
+			if err == nil || !strings.HasPrefix(err.Error(), tt.op+":") {
+				t.Errorf("error = %v, want it under %q", err, tt.op)
+			}
+		})
+	}
+}
+
+// TestFormatListItemMarkdown_AbsentFields_AreLeftOut holds the card of a list
+// GitLab sent without a label or a collapsed flag to neither line, and one
+// that carries them to both.
+func TestFormatListItemMarkdown_AbsentFields_AreLeftOut(t *testing.T) {
+	bare := FormatListItemMarkdown(ListOutputItem{BoardID: 7, ID: 3, ListType: "label"})
+	full := FormatListItemMarkdown(ListOutputItem{BoardID: 7, ID: 3, ListType: "label", Label: &ListLabelOutput{Name: "Doing"}, Collapsed: new(false)})
+	for _, line := range []string{"**Label**", "**Collapsed**"} {
+		t.Run(line, func(t *testing.T) {
+			if strings.Contains(bare, line) {
+				t.Errorf("card without the field holds %s:\n%s", line, bare)
+			}
+			if !strings.Contains(full, line) {
+				t.Errorf("card with the field lacks %s:\n%s", line, full)
+			}
+		})
+	}
+}

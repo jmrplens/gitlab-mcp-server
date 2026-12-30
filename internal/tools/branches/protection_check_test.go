@@ -138,6 +138,16 @@ func TestProtect_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 			says:    []string{"allowed_to_unprotect No access"},
 		},
 		{
+			// Community Edition takes allow_force_push, so the edition is not
+			// why it is false.
+			name:    "force push Community Edition answers false",
+			gitlab:  ruleGitLab{version: communityVersion, writeStatus: http.StatusCreated, rule: rule(maintainers)},
+			input:   ProtectInput{AllowForcePush: new(true)},
+			isError: true,
+			says:    []string{"allow_force_push true (GitLab answers false)", "security policy"},
+			silent:  []string{"This GitLab is Community Edition"},
+		},
+		{
 			name:   "already protected as asked",
 			gitlab: ruleGitLab{writeStatus: http.StatusConflict, rule: rule(maintainers)},
 			input:  ProtectInput{PushAccessLevel: new(40), MergeAccessLevel: new(40), AllowForcePush: new(false)},

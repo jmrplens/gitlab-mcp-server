@@ -208,5 +208,23 @@ func TestBodySpellings_CarryTheCallersContext(t *testing.T) {
 				t.Fatalf("error = %v, want context.Canceled", err)
 			}
 		})
+		t.Run(tt.name+" after the context ended", func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := tt.call(testutil.CancelledCtx(t), client); err == nil || err.Error() != context.Canceled.Error() {
+				t.Errorf("error = %v, want %q alone", err, context.Canceled)
+			}
+		})
+	}
+}
+
+// TestUpdateByBody_RequestNotBuilt_EndsTheAction verifies a request client-go
+// does not build ends the update with that error under its name, and is the
+// only one asked for.
+func TestUpdateByBody_RequestNotBuilt_EndsTheAction(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := UpdateByBody(t.Context(), client, UpdateByBodyInput{GroupID: "acme", Name: "bug", Color: "#000000"})
+	refused.AssertOnly(t, err, http.MethodPut, "/api/v4/groups/acme/labels")
+	if err == nil || !strings.HasPrefix(err.Error(), opUpdateByBody+":") {
+		t.Errorf("error = %v, want it under %q", err, opUpdateByBody)
 	}
 }
