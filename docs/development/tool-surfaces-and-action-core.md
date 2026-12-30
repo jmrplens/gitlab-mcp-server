@@ -318,14 +318,21 @@ withheld action's answer (`toolutil.TierRequired`, `SessionTierClause`,
 `toolutil.WithSessionTier`, which the middleware installs from
 `ToolActions.ServedAt`. The pruning and the refusal follow structs and lists,
 so a paid member of an object or of a list's entry is left out of the served
-schema and refused by its path, such as `filters.weight`.
+schema and refused by its path, such as `filters.weight`. One that says nothing
+(`null`, `""` or an empty list) is let through, since the handler sends nothing
+for it. `toolutil.DropEmptyTierPruned` takes it out of the call, in the
+middleware before the SDK holds the arguments to a schema that does not have it,
+and in dynamic execute before the params are decoded, since an empty text is no
+value for a number.
 
 A required member left out of an object or of a list's entry is refused by its
 path too, before the confirmation and before the handler runs.
 `toolutil.MissingNestedParamsRefusal` answers for the meta dispatcher and for
-dynamic execute, which hold a call to its top-level names only without it. The
-members a call may leave out are in `nestedRequiredExemptions`, each with its
-reason.
+dynamic execute, which hold a call to its top-level names only without it. Keys
+that differ in case alone fill one field, one over the other, so they are judged
+as the one value the decoder makes of them. The members a call may leave out are
+in `nestedRequiredExemptions`, each with its reason: such a call is sent, and
+`release.link_create_batch` creates the links that are complete.
 
 Every filter above but one is applied to the catalog, before anything is
 registered, and keyed on what the configuration shape holds. The fine-grained

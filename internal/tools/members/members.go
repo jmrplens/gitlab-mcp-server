@@ -387,7 +387,7 @@ func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (Wr
 	m, resp, err := client.GL().ProjectMembers.EditProjectMember(string(input.ProjectID), input.UserID, opts, gl.WithContext(ctx),
 		toolutil.EditJSONBody(nulls))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		if toolutil.IsPermissionRefusal(err) {
 			return WriteOutput{}, toolutil.WrapErrWithHint("memberEdit", err, "you need at least the same or higher access level as the target member")
 		}
 		return WriteOutput{}, toolutil.WrapErrWithStatusHint("memberEdit", err, http.StatusBadRequest,
@@ -413,8 +413,11 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 			"unassign_issuables": input.UnassignIssuables,
 		}))
 	if err != nil {
-		return toolutil.WrapErrWithStatusHint("memberDelete", err, http.StatusForbidden,
-			"requires Maintainer role; you cannot remove members whose access level equals or exceeds yours; the last Owner of a project cannot be removed")
+		if toolutil.IsPermissionRefusal(err) {
+			return toolutil.WrapErrWithHint("memberDelete", err,
+				"requires Maintainer role; you cannot remove members whose access level equals or exceeds yours; the last Owner of a project cannot be removed")
+		}
+		return toolutil.WrapErrWithMessage("memberDelete", err)
 	}
 	return nil
 }

@@ -3067,15 +3067,14 @@ func ListProjectGroups(ctx context.Context, client *gitlabclient.Client, input L
 	if input.SharedVisibleOnly != nil {
 		opts.SharedVisibleOnly = input.SharedVisibleOnly
 	}
-	// Unguarded because an empty list sends nothing either way: go-querystring
-	// skips an empty slice, so a length check here was a branch no request
-	// could tell apart, and a mutation run left its boundary alive.
-	opts.SkipGroups = new(input.SkipGroups)
 	if input.SharedMinAccessLevel > 0 {
 		opts.SharedMinAccessLevel = new(gl.AccessLevelValue(input.SharedMinAccessLevel))
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	groups, resp, err := client.GL().Projects.ListProjectsGroups(string(input.ProjectID), opts, gl.WithContext(ctx))
+	// The option struct would repeat skip_groups as a bare key once per group,
+	// of which GitLab reads the last, so the list is sent as skip_groups[].
+	groups, resp, err := client.GL().Projects.ListProjectsGroups(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"skip_groups": input.SkipGroups}))
 	if err != nil {
 		return ListProjectGroupsOutput{}, toolutil.WrapErrWithStatusHint("projectListGroups", err, http.StatusNotFound,
 			hintVerifyProjectExists)
@@ -3293,14 +3292,13 @@ func ListInvitedGroups(ctx context.Context, client *gitlabclient.Client, input L
 	if input.MinAccessLevel > 0 {
 		opts.MinAccessLevel = new(gl.AccessLevelValue(input.MinAccessLevel))
 	}
-	// Unguarded for the reason SkipGroups is in ListProjectGroups: an empty
-	// list is skipped by the query encoder and sends nothing either way.
-	opts.Relation = &input.Relation
 	if input.WithCustomAttributes != nil {
 		opts.WithCustomAttributes = input.WithCustomAttributes
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	groups, resp, err := client.GL().Projects.ListProjectsInvitedGroups(string(input.ProjectID), opts, gl.WithContext(ctx))
+	// Sent as relation[] for the reason skip_groups is in ListProjectGroups.
+	groups, resp, err := client.GL().Projects.ListProjectsInvitedGroups(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"relation": input.Relation}))
 	if err != nil {
 		return ListProjectGroupsOutput{}, toolutil.WrapErrWithStatusHint("projectListInvitedGroups", err, http.StatusNotFound,
 			hintVerifyProjectExists)

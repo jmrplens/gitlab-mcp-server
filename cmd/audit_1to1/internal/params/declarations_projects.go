@@ -90,6 +90,14 @@ func projectsDeclarations() []paramDeclaration {
 		"client-go's DeleteMergeRequestContextCommitsOptions writes commits as the bare key once per commit, of which "+
 			"lib/api/merge_requests.rb reads the last, at v19.7.0-ee",
 		"commits")...)
+	declared = append(declared, awaiting("GET /projects/:id/groups",
+		"client-go's ListProjectGroupOptions writes skip_groups as the bare key once per group, of which "+
+			"lib/api/projects.rb reads the last, at v19.7.0-ee",
+		"skip_groups")...)
+	declared = append(declared, awaiting("GET /projects/:id/invited_groups",
+		"client-go's ListProjectInvitedGroupOptions writes relation as the bare key once per relation, of which "+
+			"lib/api/projects.rb reads the last, at v19.7.0-ee",
+		"relation")...)
 	add("GET /projects/:id", categoryDeclaredNotApplied, reasonCustomAttributesGet, "custom_attributes")
 	add("GET /projects/:id/invited_groups", categoryDeclaredNotApplied, reasonCustomAttributesInvited, "custom_attributes")
 	return declared

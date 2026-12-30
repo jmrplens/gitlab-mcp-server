@@ -10462,6 +10462,56 @@ func TestExecute_TierPrunedParam_IsToldApartFromAnUnknownOne(t *testing.T) {
 	}
 }
 
+// TestExecute_AnEmptyTierPrunedMember_IsTakenOutAndTheCallRuns verifies a paid
+// member below the root that says nothing does not stop a call, whatever type
+// it has: a null, an empty text and an empty list for a number, a text and a
+// list, each of which but the null the decoder refuses for some of the three.
+// One that holds a value is refused with its tier, beside an empty one too.
+func TestExecute_AnEmptyTierPrunedMember_IsTakenOutAndTheCallRuns(t *testing.T) {
+	type entry struct {
+		Level  int      `json:"level"`
+		Role   *int64   `json:"role,omitempty"   tier:"ultimate"`
+		Status string   `json:"status,omitempty" tier:"premium"`
+		Fields []string `json:"fields,omitempty" tier:"premium"`
+	}
+	type input struct {
+		Push []entry `json:"push"`
+	}
+	var ran []input
+	route := toolutil.RouteAction(nil, func(_ context.Context, _ *gitlabclient.Client, in input) (map[string]any, error) {
+		ran = append(ran, in)
+		return map[string]any{"ok": true}, nil
+	})
+	route.TierPruned = toolutil.TierPrunedFields(route.InputType, edition.Free)
+	registry := newCatalogRegistry(actioncatalog.FromActionMaps(map[string]toolutil.ActionMap{"gitlab_demo": {"run": route}}), WithTierWithheld(nil, edition.Free, true))
+	execute := func(t *testing.T, member map[string]any) *mcp.CallToolResult {
+		t.Helper()
+		ran = nil
+		result, _, err := registry.Execute(t.Context(), nil, ExecuteInput{Action: "demo.run", Params: map[string]any{"push": []any{member}}})
+		if err != nil || result == nil {
+			t.Fatalf("Execute() = %+v, %v; want a result", result, err)
+		}
+		return result
+	}
+	for name, empty := range map[string]any{"a null": nil, "an empty text": "", "an empty list": []any{}} {
+		for _, member := range []string{"role", "status", "fields"} {
+			t.Run(name+" for "+member, func(t *testing.T) {
+				result := execute(t, map[string]any{"level": 40, member: empty})
+				if want := []input{{Push: []entry{{Level: 40}}}}; result.IsError || !reflect.DeepEqual(ran, want) {
+					t.Errorf("Execute() ran with %+v and answered %q, want it to run once with %+v", ran, textContent(result), want)
+				}
+			})
+		}
+	}
+	t.Run("a value beside an empty one", func(t *testing.T) {
+		result := execute(t, map[string]any{"level": 40, "role": 7, "status": ""})
+		const want = `gitlab_execute_action/demo.run: param "push[0].role" needs GitLab Ultimate, and this deployment is configured for GitLab Free`
+		if text := textContent(result); !result.IsError || !strings.HasPrefix(text, want) || len(ran) != 0 {
+			t.Errorf("Execute() ran with %+v and answered %q, want it refused with %q", ran, text, want)
+		}
+	})
+}
+
 // TestExecute_MissingNestedParam_IsNamedByItsPathBeforeAnythingElse pins what
 // execute answers a call one of whose objects leaves out a required member:
 // the member by its whole path, before a destructive action asks for

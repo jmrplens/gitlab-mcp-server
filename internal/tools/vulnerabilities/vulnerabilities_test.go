@@ -1051,10 +1051,7 @@ func TestDismiss_OmittedOptionsAreNotSent(t *testing.T) {
 func TestDismiss_ReasonOutsideTheEnum_IsRefusedBeforeAnyRequest(t *testing.T) {
 	for _, reason := range []string{"", "WONT_FIX", "false_positive"} {
 		t.Run("reason "+reason, func(t *testing.T) {
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				t.Error("the refused dismissal reached GitLab")
-				w.WriteHeader(http.StatusInternalServerError)
-			}))
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 			_, err := Dismiss(t.Context(), client, DismissInput{ID: "gid://gitlab/Vulnerability/42", DismissalReason: &reason})
 			want := fmt.Sprintf("dismiss_vulnerability: invalid dismissal_reason %q", reason)
 			if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "NOT_APPLICABLE") {

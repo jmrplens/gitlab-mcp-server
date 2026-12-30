@@ -251,8 +251,11 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 
 	_, err := client.GL().Wikis.DeleteWikiPage(string(input.ProjectID), input.Slug, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithStatusHint("wikiDelete", err, http.StatusForbidden,
-			"deleting wiki pages requires the Planner role, or the Developer role or higher")
+		if toolutil.IsPermissionRefusal(err) {
+			return toolutil.WrapErrWithHint("wikiDelete", err,
+				"deleting wiki pages requires the Planner role, or the Developer role or higher")
+		}
+		return toolutil.WrapErrWithMessage("wikiDelete", err)
 	}
 	return nil
 }

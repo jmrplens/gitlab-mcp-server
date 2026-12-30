@@ -236,6 +236,59 @@ func TestTierPrunedParams_NestedMembers_AreReadWhereTheCallGivesThem(t *testing.
 	})
 }
 
+// TestDropEmptyTierPruned_RemovesWhatTheCheckLetsThrough verifies which
+// members are taken out of a call before a schema that does not hold them
+// judges it: a paid one below the root that says nothing, in an object, in
+// any entry of a list and under another case of its name. A served member, a
+// paid one that holds a value and a param of the root stay as they were sent.
+func TestDropEmptyTierPruned_RemovesWhatTheCheckLetsThrough(t *testing.T) {
+	route := ActionRoute{
+		InputType:  reflect.TypeFor[tierNestedInput](),
+		TierPruned: TierPrunedFields(reflect.TypeFor[tierNestedInput](), edition.Free),
+	}
+	route.TierPruned["filters.not.weight"] = "premium"
+	for _, tc := range []struct {
+		name    string
+		params  map[string]any
+		want    map[string]any
+		dropped bool
+	}{
+		{
+			"a null, an empty text and an empty list",
+			map[string]any{"name": "", "Filters": map[string]any{"search": "", "Weight": "", "WEIGHT": nil, "fields": []any{}}},
+			map[string]any{"name": "", "Filters": map[string]any{"search": ""}},
+			true,
+		},
+		{
+			"an object below an object",
+			map[string]any{"filters": map[string]any{"not": map[string]any{"weight": nil}}},
+			map[string]any{"filters": map[string]any{"not": map[string]any{}}},
+			true,
+		},
+		{
+			"the entries of a list",
+			map[string]any{"push": []any{map[string]any{"user_id": nil, "role_id": nil}, "maintainer", map[string]any{"role_id": 2}}},
+			map[string]any{"push": []any{map[string]any{"user_id": nil}, "maintainer", map[string]any{"role_id": 2}}},
+			true,
+		},
+		{
+			"members that hold a value",
+			map[string]any{"filters": map[string]any{"weight": "3", "fields": []any{"a"}}},
+			map[string]any{"filters": map[string]any{"weight": "3", "fields": []any{"a"}}},
+			false,
+		},
+		{"a param of the root", map[string]any{"whole": nil}, map[string]any{"whole": nil}, false},
+		{"a null object", map[string]any{"filters": nil, "push": nil}, map[string]any{"filters": nil, "push": nil}, false},
+		{"no params", nil, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if dropped := DropEmptyTierPruned(route, tc.params); dropped != tc.dropped || !reflect.DeepEqual(tc.params, tc.want) {
+				t.Errorf("DropEmptyTierPruned() = %t and left %v, want %t and %v", dropped, tc.params, tc.dropped, tc.want)
+			}
+		})
+	}
+}
+
 // TestTierPrunedRoots_NamesTheParamsAPrunedFieldSitsIn verifies the names of
 // the root a reader of a call's names alone has to look for.
 func TestTierPrunedRoots_NamesTheParamsAPrunedFieldSitsIn(t *testing.T) {

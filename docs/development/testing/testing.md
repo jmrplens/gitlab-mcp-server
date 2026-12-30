@@ -20,9 +20,9 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 27,731 |
-| Unit test functions                                   | 25,511 |
-| E2E test functions                                    |  2,220 |
+| Total test functions                                  | 27,738 |
+| Unit test functions                                   | 25,517 |
+| E2E test functions                                    |  2,221 |
 | cmd test functions                                    |  6,640 |
 | Test files (internal/)                                |  1,067 |
 | Test files (cmd/)                                     |    566 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,657 | 52.9% |
+| `TestFunc_Scenario` (2-part)           | 14,657 | 52.8% |
 | `TestFunc` (no underscore)             |    960 |  3.5% |
-| `TestFunc_Scenario_Expected` (3+ part) | 12,114 | 43.7% |
+| `TestFunc_Scenario_Expected` (3+ part) | 12,121 | 43.7% |
 
 ## Test Distribution
 
@@ -47,12 +47,12 @@
 
 | Layer                   | Test Functions | Test Files | Description                                                                                     |
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
-| Core packages           |          4,661 |        306 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
-| Tools orchestration     |            491 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (206) |         13,719 |        744 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          2,220 |        552 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| Core packages           |          4,664 |        306 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
+| Tools orchestration     |            492 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
+| Tool sub-packages (206) |         13,721 |        744 | domain-specific GitLab tool handlers                                                            |
+| E2E integration         |          2,221 |        552 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,640 |        566 | server entry point and developer command utilities                                              |
-| **Total**               |     **27,731** |  **2,185** |                                                                                                 |
+| **Total**               |     **27,738** |  **2,185** |                                                                                                 |
 
 ### Core Packages
 
@@ -93,8 +93,8 @@
 | testutil/netfixture      |        12 |   100.0% | Package netfixture gives a test an HTTP address that stops answering without giving its port away.                                                                                                                                                                                                                                  |
 | testutil/serialtypecheck |         6 |   100.0% | Package serialtypecheck makes golang.org/x/tools/go/packages type-check one package at a time in a race build, and does nothing in any other build.                                                                                                                                                                                 |
 | testutil/shardio         |        32 |   100.0% | Package shardio is the shard mechanism the records written by a test process and read back by a command are built on: one shard file per process, one JSON line per record, a directory tree read in one pass, and a line nobody can read reported rather than dropped.                                                             |
-| toolutil                 |     1,657 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
-| **Subtotal**             | **4,661** |          |                                                                                                                                                                                                                                                                                                                                     |
+| toolutil                 |     1,660 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
+| **Subtotal**             | **4,664** |          |                                                                                                                                                                                                                                                                                                                                     |
 
 ### Tool Sub-Packages (Top Domains by Test Count)
 
@@ -104,7 +104,7 @@
 | mergerequests     |   412 |    99.3% |    37 |
 | groups            |   397 |    99.8% |    44 |
 | users             |   373 |    99.6% |    63 |
-| dynamic           |   341 |    99.9% |     2 |
+| dynamic           |   342 |    99.9% |     2 |
 | issues            |   337 |    99.3% |    27 |
 | jobs              |   245 |    99.7% |    18 |
 | search            |   203 |   100.0% |    13 |
@@ -183,7 +183,7 @@
 | dockerfiletemplates      |         24 |          3 |   100.0% |         2 |
 | dorametrics              |         28 |          3 |   100.0% |         3 |
 | duo                      |         55 |          6 |   100.0% |        18 |
-| dynamic                  |        341 |         10 |    99.9% |         2 |
+| dynamic                  |        342 |         10 |    99.9% |         2 |
 | dynamiccatalog           |         14 |          1 |   100.0% |         0 |
 | elicitationtools         |         76 |          2 |   100.0% |         4 |
 | enterpriseusers          |         50 |          3 |    99.5% |         5 |
@@ -320,7 +320,7 @@
 | terraformstates          |         80 |          5 |    98.3% |        13 |
 | todos                    |         52 |          4 |   100.0% |         3 |
 | tokengrantdata           |          8 |          2 |   100.0% |         0 |
-| toolvisibility           |         31 |          4 |   100.0% |         0 |
+| toolvisibility           |         32 |          4 |   100.0% |         0 |
 | topics                   |         34 |          3 |    99.2% |         6 |
 | uploads                  |         58 |          4 |    99.4% |         6 |
 | usagedata                |         47 |          2 |    99.4% |         8 |
@@ -339,7 +339,7 @@
 | workitems                |        176 |          9 |   100.0% |         7 |
 | workitemsavedviews       |         71 |          5 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **13,719** |    **744** |          | **1,697** |
+| **Total**                | **13,721** |    **744** |          | **1,697** |
 
 </details>
 

@@ -6,6 +6,7 @@ package toolutil
 import (
 	"context"
 	"fmt"
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -130,6 +131,57 @@ func givenAtPath(object map[string]any, base, path string) []string {
 		}
 	}
 	return given
+}
+
+// DropEmptyTierPruned removes from params, the params of a call to route as a
+// client sent them, the members below their root that the served input schema
+// left out for a higher tier and that say nothing, which are the ones
+// [TierPrunedParams] lets through, and reports whether there was one. The
+// schema refuses every member it does not hold, whatever its value, and the
+// decoder an empty text or list where the member is of another type, so a
+// caller that runs the call drops them before either reads the params.
+func DropEmptyTierPruned(route ActionRoute, params map[string]any) bool {
+	dropped := false
+	for path := range route.TierPruned {
+		root, below, nested := strings.Cut(path, ".")
+		if nested && dropEmptyBelow(params, strings.TrimSuffix(root, listEntries), below) {
+			dropped = true
+		}
+	}
+	return dropped
+}
+
+// dropEmptyBelow removes the field at path from what object holds under name,
+// in any case of either, an object or the entries of a list, wherever it says
+// nothing, and reports whether it removed one.
+func dropEmptyBelow(object map[string]any, name, path string) bool {
+	field, below, nested := strings.Cut(path, ".")
+	field = strings.TrimSuffix(field, listEntries)
+	dropped := false
+	for key, value := range object {
+		if !strings.EqualFold(key, name) {
+			continue
+		}
+		entries, isList := value.([]any)
+		if !isList {
+			entries = []any{value}
+		}
+		for _, entry := range entries {
+			member, _ := entry.(map[string]any)
+			if nested {
+				if dropEmptyBelow(member, field, below) {
+					dropped = true
+				}
+				continue
+			}
+			before := len(member)
+			maps.DeleteFunc(member, func(given string, held any) bool {
+				return strings.EqualFold(given, field) && saysNothing(held)
+			})
+			dropped = dropped || len(member) < before
+		}
+	}
+	return dropped
 }
 
 // saysNothing reports whether a value is one a handler sends nothing for: a

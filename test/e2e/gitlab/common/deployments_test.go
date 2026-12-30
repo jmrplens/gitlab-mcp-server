@@ -61,14 +61,19 @@ func assertDeploymentDateFilters(e *harness.Env, s *harness.Session, project fix
 	const longAgo = "2020-01-01T00:00:00Z"
 	params := map[string]any{"project_id": project.IDParam()}
 
-	for _, filter := range []map[string]any{
-		{"updated_after": longAgo, "order_by": "updated_at"},
-		{"finished_after": longAgo, "order_by": "finished_at", "status": "success"},
+	for _, filter := range []struct {
+		name   string
+		params map[string]any
+	}{
+		{name: "updated since", params: map[string]any{"updated_after": longAgo, "order_by": "updated_at"}},
+		{name: "finished since", params: map[string]any{"finished_after": longAgo, "order_by": "finished_at", "status": "success"}},
 	} {
-		listed := harness.Do[deployments.ListOutput](s, actionEnvironmentDeploymentList, withParams(params, filter))
-		if !slices.Contains(deploymentIDs(listed.Deployments), created.ID) {
-			e.T.Errorf("the deployments under %v do not hold %d: %v", filter, created.ID, deploymentIDs(listed.Deployments))
-		}
+		e.Run(filter.name, func(e *harness.Env) {
+			listed := harness.Do[deployments.ListOutput](s.In(e), actionEnvironmentDeploymentList, withParams(params, filter.params))
+			if !slices.Contains(deploymentIDs(listed.Deployments), created.ID) {
+				e.T.Errorf("the deployments under %v do not hold %d: %v", filter.params, created.ID, deploymentIDs(listed.Deployments))
+			}
+		})
 	}
 	harness.ExpectToolError(s, actionEnvironmentDeploymentList, withParams(params, map[string]any{"updated_after": longAgo}), "filter requires")
 }

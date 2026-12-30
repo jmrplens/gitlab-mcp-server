@@ -9587,46 +9587,42 @@ func TestListForks_CustomAttributesFilterReachesQuery(t *testing.T) {
 // fails when one of them arrives in a shape its extra cannot hold, rather
 // than answering with the SDK's half alone. The SDK ignores a key it does
 // not model, so the capture is the only thing that can refuse such a body.
+// The projects carry a description_html of the wrong type for that reason: a
+// key client-go comes to model fails its own decode first, and the case would
+// pass without the capture being read.
 func TestProjectHandlers_ACaptureThatDoesNotDecode_IsAnError(t *testing.T) {
-	for _, testCase := range []struct {
-		name string
-		body string
-		call func(context.Context, *gitlabclient.Client) error
-	}{
-		{"get", `{"id":1,"max_pipelines_per_merge_train":"many"}`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := Get(ctx, c, GetInput{ProjectID: "1"})
-			return err
-		}},
-		{"list", `[{"id":1,"repository_object_format":5}]`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := List(ctx, c, ListInput{})
-			return err
-		}},
-		{"forks", `[{"id":1,"repository_object_format":5}]`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListForks(ctx, c, ListForksInput{ProjectID: "1"})
-			return err
-		}},
-		{"user projects", `[{"id":1,"repository_object_format":5}]`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListUserProjects(ctx, c, ListUserProjectsInput{UserID: "7"})
-			return err
-		}},
-		{"project users", `[{"id":3,"username":"u","locked":"yes"}]`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListProjectUsers(ctx, c, ListProjectUsersInput{ProjectID: "1"})
-			return err
-		}},
-		{"starrers", `[{"starred_since":"2026-01-02T00:00:00Z","user":{"id":3,"locked":"yes"}}]`, func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListProjectStarrers(ctx, c, ListProjectStarrersInput{ProjectID: "1"})
-			return err
-		}},
-	} {
-		t.Run(testCase.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, http.StatusOK, testCase.body)
-			}))
-			if err := testCase.call(t.Context(), client); err == nil {
-				t.Error("handler succeeded on a captured answer its extra cannot hold")
-			}
-		})
+	answering := func(body string) *gitlabclient.Client {
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, body)
+		}))
 	}
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "get", Call: func() error {
+			_, err := Get(t.Context(), answering(`{"id":1,"description_html":5}`), GetInput{ProjectID: "1"})
+			return err
+		}},
+		{Name: "list", Call: func() error {
+			_, err := List(t.Context(), answering(`[{"id":1,"description_html":5}]`), ListInput{})
+			return err
+		}},
+		{Name: "forks", Call: func() error {
+			_, err := ListForks(t.Context(), answering(`[{"id":1,"description_html":5}]`), ListForksInput{ProjectID: "1"})
+			return err
+		}},
+		{Name: "user projects", Call: func() error {
+			_, err := ListUserProjects(t.Context(), answering(`[{"id":1,"description_html":5}]`), ListUserProjectsInput{UserID: "7"})
+			return err
+		}},
+		{Name: "project users", Call: func() error {
+			_, err := ListProjectUsers(t.Context(), answering(`[{"id":3,"username":"u","locked":"yes"}]`), ListProjectUsersInput{ProjectID: "1"})
+			return err
+		}},
+		{Name: "starrers", Call: func() error {
+			client := answering(`[{"starred_since":"2026-01-02T00:00:00Z","user":{"id":3,"locked":"yes"}}]`)
+			_, err := ListProjectStarrers(t.Context(), client, ListProjectStarrersInput{ProjectID: "1"})
+			return err
+		}},
+	})
 }
 
 // TestFormatListMarkdown_SimpleRowsRenderWithoutAnArchivedClaim verifies a page
@@ -10069,7 +10065,9 @@ func assertQueryIs(t *testing.T, r *http.Request, want url.Values) {
 // TestProjectListGroups_Filters_ReachTheQuery holds the group listing's
 // filters to the query GitLab receives: every one when all are set, and none
 // when none is, since a minimum access level of zero would narrow the list
-// to nothing GitLab recognizes.
+// to nothing GitLab recognizes. The groups to skip travel as skip_groups[],
+// since GitLab reads the last of a repeated bare key and would skip one group
+// of the several asked for.
 func TestProjectListGroups_Filters_ReachTheQuery(t *testing.T) {
 	for _, testCase := range []struct {
 		name  string
@@ -10089,7 +10087,7 @@ func TestProjectListGroups_Filters_ReachTheQuery(t *testing.T) {
 			},
 			want: url.Values{
 				"search": {"sec"}, "with_shared": {"true"}, "shared_visible_only": {"false"},
-				"skip_groups": {"3", "4"}, "shared_min_access_level": {"30"},
+				"skip_groups[]": {"3", "4"}, "shared_min_access_level": {"30"},
 			},
 		},
 	} {
@@ -10107,7 +10105,8 @@ func TestProjectListGroups_Filters_ReachTheQuery(t *testing.T) {
 }
 
 // TestProjectListInvitedGroups_Filters_ReachTheQuery holds the invited-group
-// listing's filters to the query GitLab receives, every one and none.
+// listing's filters to the query GitLab receives, every one and none, both
+// relations asked for included: a repeated bare key would leave the last.
 func TestProjectListInvitedGroups_Filters_ReachTheQuery(t *testing.T) {
 	for _, testCase := range []struct {
 		name  string
@@ -10126,7 +10125,7 @@ func TestProjectListInvitedGroups_Filters_ReachTheQuery(t *testing.T) {
 				WithCustomAttributes: new(true),
 			},
 			want: url.Values{
-				"search": {"ops"}, "min_access_level": {"20"}, "relation": {"direct", "inherited"},
+				"search": {"ops"}, "min_access_level": {"20"}, "relation[]": {"direct", "inherited"},
 				"with_custom_attributes": {"true"},
 			},
 		},
@@ -10820,8 +10819,7 @@ func TestGetPushRules_EachKeyIsPublishedUnderItsOwnName(t *testing.T) {
 
 // TestEmptyListFilters_SendNoKey holds the three list filters set without a
 // length guard (skip_groups, relation and custom_attributes) to what makes the
-// guard unnecessary: an empty list or map puts nothing on the wire, so a
-// caller who sent none gets the same request as before the guards went.
+// guard unnecessary: an empty list or map puts nothing on the wire.
 func TestEmptyListFilters_SendNoKey(t *testing.T) {
 	var query atomic.Value
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

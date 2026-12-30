@@ -441,19 +441,55 @@ func TestCreate_MissingFullPath(t *testing.T) {
 	}
 }
 
-// TestCreate_APIError verifies that a refused creation names the roles GitLab
-// lets create an epic, the Planner one among them, and the license.
-func TestCreate_APIError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-	_, err := Create(context.Background(), client, CreateInput{FullPath: testFullPath, Title: "Epic"})
-	if err == nil {
-		t.Fatal(errExpectedNil)
-	}
+// epicRefusals are the refusals an epic mutation can be answered with. A
+// role the caller lacks is a 200 whose top-level error says so, since the
+// mutations look the group or the epic up with authorized_find!
+// (app/graphql/mutations/work_items at v19.7.0-ee). A 403 comes from the
+// endpoint's own access check, a blocked account or a scope the token lacks,
+// and no role answers it.
+var epicRefusals = []struct {
+	name     string
+	status   int
+	body     string
+	wantHint bool
+}{
+	{
+		name:     "a role the caller lacks",
+		status:   http.StatusOK,
+		body:     `{"data":{},"errors":[{"message":"The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`,
+		wantHint: true,
+	},
+	{
+		name:   "a mutation GitLab refuses for another reason",
+		status: http.StatusOK,
+		body:   `{"data":{},"errors":[{"message":"Timeout on validation of query"}]}`,
+	},
+	{
+		name:   "an access check of the GraphQL endpoint",
+		status: http.StatusForbidden,
+		body:   `{"errors":[{"message":"Your account has been blocked"}]}`,
+	},
+}
+
+// TestCreate_Refused_NamesTheRolesOnlyForAMissingRole verifies that a creation
+// refused for a role names the roles GitLab lets create an epic, the Planner
+// one among them, and the license, and that no other refusal does. The hint
+// used to be keyed on a 403, which GraphQL never answers a missing role with.
+func TestCreate_Refused_NamesTheRolesOnlyForAMissingRole(t *testing.T) {
 	const want = "requires the Planner role, or Reporter or higher, in the group; epics require GitLab Premium or Ultimate"
-	if !strings.Contains(err.Error(), want) {
-		t.Errorf("error = %v, want %q in it", err, want)
+	for _, tt := range epicRefusals {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := Create(context.Background(), client, CreateInput{FullPath: testFullPath, Title: "Epic"})
+			if err == nil {
+				t.Fatal(errExpectedNil)
+			}
+			if got := strings.Contains(err.Error(), want); got != tt.wantHint {
+				t.Errorf("error = %v, names the roles: %t, want %t", err, got, tt.wantHint)
+			}
+		})
 	}
 }
 
@@ -696,30 +732,43 @@ func TestDelete_MissingFullPath(t *testing.T) {
 	}
 }
 
-// TestDelete_APIError asserts a refused delete is reported with a hint naming
-// everybody GitLab lets delete an epic: the Planner and Owner roles
-// (delete_issue in config/authz/roles/planner.yml at v19.7.0-ee, which Owner
-// inherits) and the member who authored it (app/policies/issue_policy.rb).
-// The usage of the action says the same, and both used to name Owner alone.
-func TestDelete_APIError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-	err := Delete(context.Background(), client, DeleteInput{FullPath: testFullPath, IID: 1})
-	if err == nil {
-		t.Fatal(errExpectedNil)
-	}
-	for name, text := range map[string]string{
-		"hint":  err.Error(),
-		"usage": epicSpecsByTool(t, ActionSpecs(client))["gitlab_epic_delete"].Usage,
-	} {
-		t.Run(name, func(t *testing.T) {
-			for _, part := range []string{"Planner or Owner role in the group", "who authored the epic"} {
-				if !strings.Contains(text, part) {
-					t.Errorf("%s = %q, want %q in it", name, text, part)
+// TestDelete_Refused_NamesWhoMayDeleteOnlyForAMissingRole asserts a delete
+// refused for a role is reported with a hint naming everybody GitLab lets
+// delete an epic: the Planner and Owner roles (delete_issue in
+// config/authz/roles/planner.yml at v19.7.0-ee, which Owner inherits) and the
+// member who authored it (app/policies/issue_policy.rb). No other refusal
+// carries it. The usage of the action says the same, and both used to name
+// Owner alone.
+func TestDelete_Refused_NamesWhoMayDeleteOnlyForAMissingRole(t *testing.T) {
+	const (
+		wantError = "requires the Planner or Owner role in the group, or being a member of it who authored the epic"
+		wantUsage = "the Planner or Owner role in the group unless the user is a member of it who authored the epic"
+	)
+	for _, tt := range epicRefusals {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Errorf("read the request: %v", err)
 				}
+				if tt.status == http.StatusOK && !strings.Contains(string(body), "workItemDelete") {
+					testutil.RespondJSON(w, http.StatusOK, deleteGIDResponseJSON)
+					return
+				}
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			err := Delete(context.Background(), client, DeleteInput{FullPath: testFullPath, IID: 1})
+			if err == nil {
+				t.Fatal(errExpectedNil)
+			}
+			if got := strings.Contains(err.Error(), wantError); got != tt.wantHint {
+				t.Errorf("error = %v, says who may delete: %t, want %t", err, got, tt.wantHint)
 			}
 		})
+	}
+	usage := epicSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))["gitlab_epic_delete"].Usage
+	if !strings.Contains(usage, wantUsage) {
+		t.Errorf("usage = %q, want %q in it", usage, wantUsage)
 	}
 }
 

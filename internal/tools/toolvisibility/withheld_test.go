@@ -157,6 +157,7 @@ func TestNarrowedCallMiddleware_LeavesEveryOtherCallWhereItWasGoing(t *testing.T
 		{name: "an index nothing was attached to", method: methodToolsCall, req: metaCall("gitlab_demo", `{"action":"removed"}`), actions: func() *ToolActions { return bare }},
 		{name: "before registration", method: methodToolsCall, req: metaCall("gitlab_demo", `{"action":"removed"}`), actions: func() *ToolActions { return nil }},
 		{name: "no raw parameters", method: methodToolsCall, req: &mcp.ServerRequest[*mcp.CallToolParams]{Params: &mcp.CallToolParams{Name: "gitlab_demo"}}, actions: func() *ToolActions { return attached }},
+		{name: "a call with no parameters", method: methodToolsCall, req: &mcp.CallToolRequest{}, actions: func() *ToolActions { return attached }},
 		{name: "another method", method: methodToolsList, req: metaCall("gitlab_demo", `{"action":"removed"}`), actions: func() *ToolActions { return attached }},
 	}
 	for _, tc := range cases {

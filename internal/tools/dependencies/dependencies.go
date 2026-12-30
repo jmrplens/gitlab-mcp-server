@@ -312,8 +312,11 @@ func ListDeps(ctx context.Context, client *gitlabclient.Client, input ListInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	deps, resp, err := client.GL().Dependencies.ListProjectDependencies(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("dependencyList", err, http.StatusForbidden,
-			"requires the Reporter role or higher and an Ultimate license (dependency scanning is Ultimate-only); verify project_id with project.list; package_manager filter values: bundler, yarn, npm, maven, composer, pip, etc.")
+		if toolutil.IsPermissionRefusal(err) {
+			return ListOutput{}, toolutil.WrapErrWithHint("dependencyList", err,
+				"requires the Reporter role or higher and an Ultimate license (dependency scanning is Ultimate-only); verify project_id with project.list; package_manager filter values: bundler, yarn, npm, maven, composer, pip, etc.")
+		}
+		return ListOutput{}, toolutil.WrapErrWithMessage("dependencyList", err)
 	}
 	extras, err := toolutil.CapturedDependencies(captured, len(deps))
 	if err != nil {

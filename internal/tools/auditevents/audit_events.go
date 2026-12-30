@@ -216,10 +216,19 @@ func ListInstance(ctx context.Context, client *gitlabclient.Client, input ListIn
 	events, resp, err := client.GL().AuditEvents.ListInstanceAuditEvents(opts, gl.WithContext(ctx),
 		entityFilter(input.EntityType, input.EntityID), toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("auditListInstance", err, http.StatusForbidden,
+		return ListOutput{}, listError("auditListInstance", err,
 			"requires administrator access; self-managed Premium/Ultimate only")
 	}
 	return listOutput(events, resp), nil
+}
+
+// listError words the error of an audit event listing, with hint, which names
+// who may read it, only when GitLab may have refused the caller a permission.
+func listError(op string, err error, hint string) error {
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(op, err, hint)
+	}
+	return toolutil.WrapErrWithMessage(op, err)
 }
 
 // entityFilter adds the entity_type and entity_id filters GET /audit_events
@@ -272,7 +281,7 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 	}
 	events, resp, err := client.GL().AuditEvents.ListGroupAuditEvents(string(input.GroupID), opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("auditListGroup", err, http.StatusForbidden,
+		return ListOutput{}, listError("auditListGroup", err,
 			"the Security Manager, Maintainer and Owner roles read every event, the Developer role only its own; requires Premium/Ultimate; verify group_id with group.list")
 	}
 	return listOutput(events, resp), nil
@@ -311,7 +320,7 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 	}
 	events, resp, err := client.GL().AuditEvents.ListProjectAuditEvents(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("auditListProject", err, http.StatusForbidden,
+		return ListOutput{}, listError("auditListProject", err,
 			"the Security Manager, Maintainer and Owner roles read every event, the Developer role only its own; requires Premium/Ultimate; verify project_id with project.list")
 	}
 	return listOutput(events, resp), nil

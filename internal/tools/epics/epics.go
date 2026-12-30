@@ -1434,7 +1434,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		// WorkItem at the project boundary only, so an epic resolves none for
 		// such a token and is answered null after it exists.
 		return Output{}, toolutil.UnconfirmedWrite(client, resp, "epicCreate", "epic", err,
-			toolutil.WrapErrWithStatusHint("epicCreate", err, http.StatusForbidden,
+			mutationRefusal("epicCreate", err,
 				"creating an epic requires the Planner role, or Reporter or higher, in the group; epics require GitLab Premium or Ultimate"))
 	}
 	return toOutput(wi), nil
@@ -1622,8 +1622,20 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	}
 	_, err := client.GL().WorkItems.DeleteWorkItem(input.FullPath, input.IID, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithStatusHint("epicDelete", err, http.StatusForbidden,
+		return mutationRefusal("epicDelete", err,
 			"deleting an epic requires the Planner or Owner role in the group, or being a member of it who authored the epic")
 	}
 	return nil
+}
+
+// mutationRefusal words the error of an epic mutation, with hint, which names
+// a role, only when GitLab refused the caller a permission. A Work Items
+// mutation answers that with a 200 and a top-level error, so no status names
+// it, and the 401 and 403 of the GraphQL endpoint are its own checks of the
+// token and the account, which no role answers.
+func mutationRefusal(op string, err error, hint string) error {
+	if toolutil.ContainsAny(err, "don't have permission to perform this action") {
+		return toolutil.WrapErrWithHint(op, err, hint)
+	}
+	return toolutil.WrapErrWithMessage(op, err)
 }

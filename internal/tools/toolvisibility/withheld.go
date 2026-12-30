@@ -87,22 +87,25 @@ func (t *ToolActions) withheldAnswer(name, action string) (string, bool) {
 // invalid params. The answer is a tool result returned in the dispatcher's
 // place.
 //
-// A call it lets through carries, for the meta dispatcher, the withheld
-// answer, which the dispatcher consults before it calls an action unknown,
-// and the session's tier, which it words a tier-pruned param's refusal with.
-// actions returns nil until registration is done, which lets every call
-// through.
+// A call it lets through goes on without the pruned members that say nothing,
+// which the individual tools' schemas do not hold ([toolutil.DropEmptyTierPruned]),
+// in a request of its own, since the one it was given is the session's. It
+// carries, for the meta dispatcher, the withheld answer, which the dispatcher
+// consults before it calls an action unknown, and the session's tier, which
+// it words a tier-pruned param's refusal with. actions returns nil until
+// registration is done, which lets every call through.
 func NarrowedCallMiddleware(actions func() *ToolActions) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 			if method != methodToolsCall {
 				return next(ctx, method, req)
 			}
-			raw, _ := req.GetParams().(*mcp.CallToolParamsRaw)
+			call, _ := req.(*mcp.CallToolRequest)
 			index := actions()
-			if raw == nil || index == nil {
+			if call == nil || call.Params == nil || index == nil {
 				return next(ctx, method, req)
 			}
+			raw := call.Params
 			if message, withheld := index.WithheldMessage(raw.Name, raw.Arguments); withheld {
 				toolutil.LogToolRefusal(ctx, nil, raw.Name+"/"+actionArgument(raw.Arguments), toolutil.RefusalUnknownAction)
 				return toolutil.ErrorResult(message), nil
@@ -110,6 +113,12 @@ func NarrowedCallMiddleware(actions func() *ToolActions) mcp.Middleware {
 			if refusal, callName := index.TierPrunedRefusal(raw.Name, raw.Arguments); refusal != nil {
 				toolutil.LogToolRefusal(ctx, nil, callName, toolutil.RefusalInvalidParams)
 				return refusal, nil
+			}
+			if arguments, narrowed := index.withoutEmptyPruned(raw.Name, raw.Arguments); narrowed {
+				params, passed := *raw, *call
+				params.Arguments = arguments
+				passed.Params = &params
+				req = &passed
 			}
 			ctx = toolutil.WithWithheldAnswer(ctx, index.withheldAnswer)
 			if index.tierKnown {
