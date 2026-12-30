@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // pipelineListBody is one page of API::Entities::Package::Pipeline.
@@ -82,7 +83,7 @@ func TestPipelineList_Query(t *testing.T) {
 }
 
 // TestPipelineList_Errors covers the refusals: each missing identifier and a
-// per_page above GitLab's ceiling before any request, and the hint on GitLab's
+// per_page outside GitLab's range before any request, and the hint on GitLab's
 // 404 and 400.
 func TestPipelineList_Errors(t *testing.T) {
 	valid := PipelineListInput{ProjectID: "42", PackageID: 9}
@@ -95,6 +96,7 @@ func TestPipelineList_Errors(t *testing.T) {
 		{name: "missing project_id", input: PipelineListInput{PackageID: 9}, wantText: "project_id"},
 		{name: "missing package_id", input: PipelineListInput{ProjectID: "42"}, wantText: "package_id"},
 		{name: "per_page above twenty", input: PipelineListInput{ProjectID: "42", PackageID: 9, PerPage: 21}, wantText: "between 1 and 20"},
+		{name: "per_page below zero", input: PipelineListInput{ProjectID: "42", PackageID: 9, PerPage: -1}, wantText: "between 1 and 20"},
 		{name: "not found", input: valid, status: http.StatusNotFound, wantText: "build information"},
 		{name: "bad request", input: valid, status: http.StatusBadRequest, wantText: "per_page from 1 to 20"},
 		{name: "server error", input: valid, status: http.StatusInternalServerError, wantText: opPipelineList},
@@ -115,6 +117,14 @@ func TestPipelineList_Errors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPipelineList_RequestThatCannotBeBuilt_ReturnsTheError holds the list to
+// the failure that refuses its request before it is sent.
+func TestPipelineList_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := PipelineList(t.Context(), client, PipelineListInput{ProjectID: "42", PackageID: 9})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/42/packages/9/pipelines")
 }
 
 // TestPipelineList_CarriesTheCallersContext holds the request to the
@@ -150,6 +160,18 @@ func TestFormatPipelineListMarkdown(t *testing.T) {
 					t.Errorf("table lacks %q:\n%s", want, got)
 				}
 			})
+		}
+	})
+	t.Run("a pipeline with no page and no user", func(t *testing.T) {
+		bare := toolutil.PackagePipelineOutput{ID: 32, Status: "failed", Ref: "main"}
+		linked := toolutil.PackagePipelineOutput{ID: 31, Status: "success", Ref: "main", WebURL: "https://gitlab.example.com/g/p/-/pipelines/31"}
+		alone := FormatPipelineListMarkdown(PipelineListOutput{PackageID: 9, Pipelines: []toolutil.PackagePipelineOutput{bare}})
+		if !strings.Contains(alone, "| #32 |") || strings.Contains(alone, toolutil.HintPreserveLinks) {
+			t.Errorf("a list with no link = %s, want the bare id and no hint about links", alone)
+		}
+		mixed := FormatPipelineListMarkdown(PipelineListOutput{PackageID: 9, Pipelines: []toolutil.PackagePipelineOutput{linked, bare}})
+		if !strings.Contains(mixed, "| #32 |") || !strings.Contains(mixed, toolutil.HintPreserveLinks) {
+			t.Errorf("a list with one link = %s, want the hint about links kept past the row without one", mixed)
 		}
 	})
 }

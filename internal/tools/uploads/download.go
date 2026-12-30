@@ -110,9 +110,8 @@ func DownloadBySecret(ctx context.Context, client *gitlabclient.Client, input Do
 // one above the ceiling.
 func readUpload(op string, body io.ReadCloser, resp *gl.Response, err error) (DownloadOutput, error) {
 	if err != nil {
-		if toolutil.IsDownloadTooLarge(err) {
-			return DownloadOutput{}, toolutil.WrapErrWithHint(op, err, hintDownloadTooLarge)
-		}
+		// client-go hands the body over unread, so the ceiling stops the read
+		// below and never the call that answered err.
 		return DownloadOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintDownloadNotFound)
 	}
 	defer body.Close()
@@ -120,11 +119,11 @@ func readUpload(op string, body io.ReadCloser, resp *gl.Response, err error) (Do
 	if err != nil {
 		return DownloadOutput{}, err
 	}
-	out := DownloadOutput{SizeBytes: len(data), ContentBase64: base64.StdEncoding.EncodeToString(data)}
-	if resp != nil && resp.Response != nil {
-		out.ContentType = resp.Header.Get("Content-Type")
-	}
-	return out, nil
+	return DownloadOutput{
+		ContentType:   resp.Header.Get("Content-Type"),
+		SizeBytes:     len(data),
+		ContentBase64: base64.StdEncoding.EncodeToString(data),
+	}, nil
 }
 
 // FormatDownloadMarkdown renders a downloaded upload as the card of one

@@ -113,16 +113,45 @@ func TestListNotes_Errors(t *testing.T) {
 	}
 }
 
-// TestListNotes_UndecodableCapture_IsReported holds the list to reporting an
-// answer whose notes the captured body cannot hold, rather than publishing
-// notes without their author's extra fields.
-func TestListNotes_UndecodableCapture_IsReported(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, `[{"id":7,"author":{"username":["not","a","string"]}}]`)
-	}))
-	if _, err := ListNotes(t.Context(), client, ListNotesInput{ProjectID: "42", SnippetID: 5, DiscussionID: "d1"}); err == nil {
-		t.Fatal("ListNotes() error = nil, want the answer the note type cannot hold reported")
-	}
+// TestNoteReads_UndecodableCapture_IsReported holds both reads to reporting a
+// note the captured body cannot hold, rather than publishing it without what
+// client-go does not model. A string where `imported` is a bool is the shape:
+// client-go's Note has no such field, so its own decode passes.
+func TestNoteReads_UndecodableCapture_IsReported(t *testing.T) {
+	const note = `{"id":7,"body":"first","imported":"yes"}`
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+notesRoute, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, "["+note+"]")
+	})
+	mux.HandleFunc("GET "+noteRoute, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, note)
+	})
+	client := testutil.NewTestClient(t, mux)
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "list", Call: func() error {
+			_, err := ListNotes(t.Context(), client, ListNotesInput{ProjectID: "42", SnippetID: 5, DiscussionID: "d1"})
+			return err
+		}},
+		{Name: "get", Call: func() error {
+			_, err := GetNote(t.Context(), client, GetNoteInput{ProjectID: "42", SnippetID: 5, DiscussionID: "d1", NoteID: 7})
+			return err
+		}},
+	})
+}
+
+// TestNoteReads_RequestThatCannotBeBuilt_ReturnsTheError holds both reads to
+// the failure that refuses their request before it is sent.
+func TestNoteReads_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	t.Run("list", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := ListNotes(t.Context(), client, ListNotesInput{ProjectID: "42", SnippetID: 5, DiscussionID: "d1"})
+		refused.AssertOnly(t, err, http.MethodGet, notesRoute)
+	})
+	t.Run("get", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := GetNote(t.Context(), client, GetNoteInput{ProjectID: "42", SnippetID: 5, DiscussionID: "d1", NoteID: 7})
+		refused.AssertOnly(t, err, http.MethodGet, noteRoute)
+	})
 }
 
 // TestListNotes_CarriesTheCallersContext holds the request to the handler's

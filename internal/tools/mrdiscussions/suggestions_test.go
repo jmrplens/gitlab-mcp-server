@@ -244,6 +244,21 @@ func TestBatchApplySuggestions_Errors(t *testing.T) {
 	})
 }
 
+// TestSuggestions_RequestThatCannotBeBuilt_ReturnsTheError holds both applies
+// to the failure that refuses their request before it is sent.
+func TestSuggestions_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	t.Run("one", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := ApplySuggestion(t.Context(), client, ApplySuggestionInput{SuggestionID: 9})
+		refused.AssertOnly(t, err, http.MethodPut, pathSuggestion9Apply)
+	})
+	t.Run("batch", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := BatchApplySuggestions(t.Context(), client, BatchApplySuggestionsInput{SuggestionIDs: []int64{9}})
+		refused.AssertOnly(t, err, http.MethodPut, pathBatchApply)
+	})
+}
+
 // TestSuggestions_CancelledContext_SendsNothing holds both applies, called
 // with a context that has already ended, to returning at once.
 func TestSuggestions_CancelledContext_SendsNothing(t *testing.T) {

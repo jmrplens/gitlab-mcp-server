@@ -1873,7 +1873,11 @@ func TestGetIssueWeightEvent_Errors(t *testing.T) {
 		{name: "missing weight_event_id", input: GetIssueWeightEventInput{ProjectID: "42", IssueIID: 1}, wantText: "weight_event_id"},
 		{name: "not found", input: valid, status: http.StatusNotFound, body: `{"message":"404 Not found"}`, wantText: "issue.event_issue_weight_list"},
 		{name: "server error", input: valid, status: http.StatusInternalServerError, body: `{"message":"boom"}`, wantText: "gitlab_issue_weight_event_get"},
-		{name: "undecodable weight", input: valid, status: http.StatusOK, body: `{"id":9,"weight":"heavy"}`, wantText: "gitlab_issue_weight_event_get"},
+		{name: "a weight client-go cannot decode", input: valid, status: http.StatusOK, body: `{"id":9,"weight":"heavy"}`, wantText: "cannot unmarshal string"},
+		// client-go models the weight too, so no value of it fails the capture
+		// alone; client-go reads the first JSON value and the capture refuses
+		// what follows it.
+		{name: "an answer the capture cannot hold", input: valid, status: http.StatusOK, body: `{"id":9,"weight":3}{}`, wantText: "decode the captured response"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1891,6 +1895,14 @@ func TestGetIssueWeightEvent_Errors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestGetIssueWeightEvent_RequestThatCannotBeBuilt_ReturnsTheError holds the
+// single read to the failure that refuses its request before it is sent.
+func TestGetIssueWeightEvent_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := GetIssueWeightEvent(t.Context(), client, GetIssueWeightEventInput{ProjectID: "42", IssueIID: 1, WeightEventID: 9})
+	refused.AssertOnly(t, err, http.MethodGet, weightEventRoute)
 }
 
 // TestGetIssueWeightEvent_CarriesTheCallersContext holds the request to the

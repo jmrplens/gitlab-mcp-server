@@ -417,6 +417,60 @@ func TestNotes_Requests_CarryTheCallersContext(t *testing.T) {
 	}
 }
 
+// TestNotes_RequestThatCannotBeBuilt_ReturnsTheError holds each kind of
+// request, the list, one answered with a note and the delete, to the failure
+// that refuses it before it is sent.
+func TestNotes_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	const notesPath = "/api/v4/projects/1/-/work_items/3/notes"
+	tests := []struct {
+		name         string
+		method, path string
+		call         func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "list", method: http.MethodGet, path: notesPath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListProject(ctx, c, ListInput{ProjectID: "1", WorkItemIID: 3})
+			return err
+		}},
+		{name: "create", method: http.MethodPost, path: notesPath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateProject(ctx, c, CreateInput{ProjectID: "1", WorkItemIID: 3, Body: "x"})
+			return err
+		}},
+		{name: "delete", method: http.MethodDelete, path: notesPath + "/11", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return DeleteProject(ctx, c, DeleteInput{ProjectID: "1", WorkItemIID: 3, NoteID: 11})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.method, tt.path)
+		})
+	}
+}
+
+// TestNotes_UndecodableCapture_IsReported holds a page of notes and a single
+// note to reporting one the captured body cannot hold, a string where
+// `imported` is a bool, which client-go's Note does not model.
+func TestNotes_UndecodableCapture_IsReported(t *testing.T) {
+	const note = `{"id":11,"body":"hello","imported":"yes"}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/notes") {
+			testutil.RespondJSON(w, http.StatusOK, "["+note+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, note)
+	}))
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "list", Call: func() error {
+			_, err := ListProject(t.Context(), client, ListInput{ProjectID: "1", WorkItemIID: 3})
+			return err
+		}},
+		{Name: "get", Call: func() error {
+			_, err := GetProject(t.Context(), client, GetInput{ProjectID: "1", WorkItemIID: 3, NoteID: 11})
+			return err
+		}},
+	})
+}
+
 // TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
 // create and an edit, at project and at namespace scope, that GitLab answers
 // with its commands-only 202, a body of quick actions alone that it ran and

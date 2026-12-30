@@ -20,6 +20,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // distributionBody is one API::Entities::Packages::Debian::Distribution.
@@ -293,9 +294,8 @@ func TestDistribution_KeyAndDelete(t *testing.T) {
 	})
 }
 
-// TestDistribution_Errors covers the refusals: a missing container or
-// codename before any request, and the hint each status GitLab refuses with
-// carries.
+// TestDistribution_Errors covers a list that names no container, refused
+// before any request, and the hint each status GitLab refuses with carries.
 func TestDistribution_Errors(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -311,21 +311,6 @@ func TestDistribution_Errors(t *testing.T) {
 			_, err := ListGroup(ctx, c, GroupListInput{})
 			return err
 		}, wantText: "group_id"},
-		{name: "get without codename", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := GetProject(ctx, c, ProjectGetInput{ProjectID: "42"})
-			return err
-		}, wantText: paramCodename},
-		{name: "group key without codename", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := KeyGroup(ctx, c, GroupGetInput{GroupID: "7", Codename: " "})
-			return err
-		}, wantText: paramCodename},
-		{name: "create without project", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := CreateProject(ctx, c, ProjectCreateInput{Codename: "sid"})
-			return err
-		}, wantText: "project_id"},
-		{name: "group delete without codename", call: func(ctx context.Context, c *gitlab.Client) error {
-			return DeleteGroup(ctx, c, GroupGetInput{GroupID: "7"})
-		}, wantText: paramCodename},
 		{name: "not found names the flag", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := GetProject(ctx, c, ProjectGetInput{ProjectID: "42", Codename: "sid"})
 			return err
@@ -371,6 +356,178 @@ func TestDistribution_Errors(t *testing.T) {
 			}
 			if tt.status == 0 && requests.Load() != 0 {
 				t.Errorf("sent %d requests for an input it refuses", requests.Load())
+			}
+		})
+	}
+}
+
+// namedCalls are the ten actions that name a distribution, each called with
+// the container and the codename given, with the parameter that names the
+// container.
+var namedCalls = []struct {
+	name      string
+	container string
+	call      func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error
+}{
+	{name: "project get", container: "project_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		_, err := GetProject(ctx, c, ProjectGetInput{ProjectID: id, Codename: codename})
+		return err
+	}},
+	{name: "group get", container: "group_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		_, err := GetGroup(ctx, c, GroupGetInput{GroupID: id, Codename: codename})
+		return err
+	}},
+	{name: "project key", container: "project_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		_, err := KeyProject(ctx, c, ProjectGetInput{ProjectID: id, Codename: codename})
+		return err
+	}},
+	{name: "group key", container: "group_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		_, err := KeyGroup(ctx, c, GroupGetInput{GroupID: id, Codename: codename})
+		return err
+	}},
+	{name: "project create", container: "project_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		_, err := CreateProject(ctx, c, ProjectCreateInput{ProjectID: id, Codename: codename})
+		return err
+	}},
+	{name: "group create", container: "group_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		_, err := CreateGroup(ctx, c, GroupCreateInput{GroupID: id, Codename: codename})
+		return err
+	}},
+	{name: "project update", container: "project_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		_, err := UpdateProject(ctx, c, ProjectUpdateInput{ProjectID: id, Codename: codename, Label: new("x")})
+		return err
+	}},
+	{name: "group update", container: "group_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		_, err := UpdateGroup(ctx, c, GroupUpdateInput{GroupID: id, Codename: codename, Label: new("x")})
+		return err
+	}},
+	{name: "project delete", container: "project_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		return DeleteProject(ctx, c, ProjectGetInput{ProjectID: id, Codename: codename})
+	}},
+	{name: "group delete", container: "group_id", call: func(ctx context.Context, c *gitlab.Client, id toolutil.StringOrInt, codename string) error {
+		return DeleteGroup(ctx, c, GroupGetInput{GroupID: id, Codename: codename})
+	}},
+}
+
+// TestDistribution_NamedActions_RefuseBeforeAnyRequest holds every action
+// that names a distribution to refusing a missing container, a blank codename
+// and a context that already ended without sending anything.
+func TestDistribution_NamedActions_RefuseBeforeAnyRequest(t *testing.T) {
+	for _, tt := range namedCalls {
+		t.Run(tt.name+" without a container", func(t *testing.T) {
+			err := tt.call(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), "", "sid")
+			if err == nil || !strings.Contains(err.Error(), tt.container) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.container)
+			}
+		})
+		t.Run(tt.name+" with a blank codename", func(t *testing.T) {
+			err := tt.call(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), "42", " ")
+			if err == nil || !strings.Contains(err.Error(), paramCodename) {
+				t.Fatalf("error = %v, want one naming %q", err, paramCodename)
+			}
+		})
+		t.Run(tt.name+" after the context ended", func(t *testing.T) {
+			err := tt.call(testutil.CancelledCtx(t), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), "42", "sid")
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+	}
+}
+
+// TestDistribution_RequestThatCannotBeBuilt_ReturnsTheError holds each kind
+// of request, the list, a JSON answer, the key and the delete, to the failure
+// that refuses it before it is sent.
+func TestDistribution_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	const sidPath = "/api/v4/projects/42/debian_distributions/sid"
+	tests := []struct {
+		name         string
+		method, path string
+		call         func(context.Context, *gitlab.Client) error
+	}{
+		{name: "list", method: http.MethodGet, path: "/api/v4/projects/42/debian_distributions", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListProject(ctx, c, ProjectListInput{ProjectID: "42"})
+			return err
+		}},
+		{name: "update", method: http.MethodPut, path: sidPath, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateProject(ctx, c, ProjectUpdateInput{ProjectID: "42", Codename: "sid", Label: new("x")})
+			return err
+		}},
+		{name: "key", method: http.MethodGet, path: sidPath + "/key.asc", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := KeyProject(ctx, c, ProjectGetInput{ProjectID: "42", Codename: "sid"})
+			return err
+		}},
+		{name: "delete", method: http.MethodDelete, path: sidPath, call: func(ctx context.Context, c *gitlab.Client) error {
+			return DeleteProject(ctx, c, ProjectGetInput{ProjectID: "42", Codename: "sid"})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.method, tt.path)
+		})
+	}
+}
+
+// TestDistribution_Unauthorized_NamesTheTokenKindOnlyInABearerSession holds a
+// 401 to the hint that the routes take no OAuth access token only in a session
+// that sends one: a personal access token refused with 401 is a token GitLab
+// does not accept, whatever its kind, and a 404 to an OAuth session is about
+// the feature flag as it is to any other.
+func TestDistribution_Unauthorized_NamesTheTokenKindOnlyInABearerSession(t *testing.T) {
+	answering := func(status int) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, status, `{"message":"refused"}`)
+		})
+	}
+	tests := []struct {
+		name     string
+		client   *gitlab.Client
+		wantHint bool
+	}{
+		{name: "OAuth session, 401", client: testutil.NewOAuthTestClient(t, answering(http.StatusUnauthorized)), wantHint: true},
+		{name: "OAuth session, 404", client: testutil.NewOAuthTestClient(t, answering(http.StatusNotFound))},
+		{name: "personal access token, 401", client: testutil.NewTestClient(t, answering(http.StatusUnauthorized))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := GetProject(t.Context(), tt.client, ProjectGetInput{ProjectID: "42", Codename: "sid"})
+			if err == nil {
+				t.Fatal("error = nil, want the refusal reported")
+			}
+			if got := strings.Contains(err.Error(), hintUnauthorized); got != tt.wantHint {
+				t.Errorf("error = %v, names the token kind = %t, want %t", err, got, tt.wantHint)
+			}
+		})
+	}
+}
+
+// TestActionSpecs_EveryAction_DeclaresItsMetadata holds the twelve specs to
+// their names, to an individual tool and an owner of their own, and to a
+// usage, aliases, related actions and a description each.
+func TestActionSpecs_EveryAction_DeclaresItsMetadata(t *testing.T) {
+	wantTools := map[string]string{
+		nameList: toolList, nameGet: toolGet, nameKeyGet: toolKeyGet, nameCreate: toolCreate, nameUpdate: toolUpdate, nameDelete: toolDelete,
+		nameGroupList: toolGroupList, nameGroupGet: toolGroupGet, nameGroupKeyGet: toolGroupKeyGet,
+		nameGroupCreate: toolGroupCreate, nameGroupUpdate: toolGroupUpdate, nameGroupDelete: toolGroupDelete,
+	}
+	specs := ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)))
+	if len(specs) != len(wantTools) {
+		t.Fatalf("len(ActionSpecs()) = %d, want %d", len(specs), len(wantTools))
+	}
+	for _, spec := range specs {
+		t.Run(spec.Name, func(t *testing.T) {
+			if want := wantTools[spec.Name]; want == "" || spec.IndividualTool.Name != want {
+				t.Errorf("individual tool = %q, want %q", spec.IndividualTool.Name, want)
+			}
+			if spec.OwnerPackage != ownerPackage {
+				t.Errorf("owner = %q, want %q", spec.OwnerPackage, ownerPackage)
+			}
+			if !strings.HasSuffix(spec.Usage, flagNote) || spec.IndividualTool.Description == "" {
+				t.Errorf("usage = %q, description = %q, want both, the usage naming the feature flag", spec.Usage, spec.IndividualTool.Description)
+			}
+			if len(spec.Aliases) < 2 || spec.Aliases[0] != spec.IndividualTool.Name || len(spec.RelatedActions) == 0 {
+				t.Errorf("aliases = %q, related = %q, want the tool's name first and at least one of each", spec.Aliases, spec.RelatedActions)
 			}
 		})
 	}

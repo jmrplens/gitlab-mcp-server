@@ -710,6 +710,38 @@ func TestUnpublishPages_APIError(t *testing.T) {
 // ListAllDomains -- API error
 // ---------------------------------------------------------------------------.
 
+// TestForbidden_BesideADomain_NamesTheRoleNotTheDomain verifies that a 403 to
+// an update naming a primary domain, or to a list filtered by a domain, names
+// the role the route needs and not the domain's spelling.
+func TestForbidden_BesideADomain_NamesTheRoleNotTheDomain(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+	}))
+	tests := []struct {
+		name     string
+		call     func() error
+		want     string
+		unwanted string
+	}{
+		{name: "update", want: "Maintainer role", unwanted: "scheme included", call: func() error {
+			_, err := UpdatePages(t.Context(), client, UpdatePagesInput{ProjectID: "42", PagesPrimaryDomain: new("https://docs.example.com")})
+			return err
+		}},
+		{name: "list", want: "admin token", unwanted: "check its spelling", call: func() error {
+			_, err := ListAllDomains(t.Context(), client, ListAllDomainsInput{Domain: "docs.example.com"})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.call()
+			if err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(err.Error(), tt.unwanted) {
+				t.Errorf("error = %v, want one naming %q and not %q", err, tt.want, tt.unwanted)
+			}
+		})
+	}
+}
+
 // TestListAllDomains_APIError verifies ListAllDomains when API error.
 func TestListAllDomains_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -1366,7 +1398,7 @@ func TestGetDomain_ReturnsProjectID(t *testing.T) {
 
 // TestListAllDomains_Domain_LooksUpThatOne verifies that the domain filter
 // reaches the query only when given, and that the 404 GitLab answers a domain
-// nobody holds with says so.
+// nobody holds with says so, which a 404 to a list that named none does not.
 func TestListAllDomains_Domain_LooksUpThatOne(t *testing.T) {
 	client, queries := testutil.RecordQueries(t, `[{"domain":"docs.example.com"}]`)
 	out, err := ListAllDomains(t.Context(), client, ListAllDomainsInput{Domain: "docs.example.com"})
@@ -1388,5 +1420,8 @@ func TestListAllDomains_Domain_LooksUpThatOne(t *testing.T) {
 	}))
 	if _, err = ListAllDomains(t.Context(), missing, ListAllDomainsInput{Domain: "nobody.example.com"}); err == nil || !strings.Contains(err.Error(), "leave domain out") {
 		t.Errorf("ListAllDomains() error = %v, want a hint to leave domain out", err)
+	}
+	if _, err = ListAllDomains(t.Context(), missing, ListAllDomainsInput{}); err == nil || strings.Contains(err.Error(), "leave domain out") {
+		t.Errorf("ListAllDomains() error = %v, want a 404 without a hint about a domain nobody named", err)
 	}
 }

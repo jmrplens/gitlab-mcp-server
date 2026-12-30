@@ -49,9 +49,8 @@ func Download(ctx context.Context, client *gitlabclient.Client, input DownloadIn
 	limited := gitlabclient.WithResponseLimit(ctx, toolutil.MaxDownloadBytes)
 	body, _, err := client.GL().SecureFiles.DownloadSecureFile(input.ProjectID.String(), input.FileID, gl.WithContext(limited))
 	if err != nil {
-		if toolutil.IsDownloadTooLarge(err) {
-			return DownloadOutput{}, toolutil.WrapErrWithHint(opDownload, err, hintDownloadTooLarge)
-		}
+		// client-go hands the body over unread, so the ceiling stops the read
+		// below and never this call.
 		return DownloadOutput{}, toolutil.WrapErrWithStatusHint(opDownload, err, http.StatusNotFound, "verify file_id with admin.secure_file_list")
 	}
 	defer func() { _ = body.Close() }()

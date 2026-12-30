@@ -81,21 +81,13 @@ func TestEpicStateEvents_Refusals(t *testing.T) {
 			_, err := GetGroupEpicStateEvent(ctx, c, GetGroupEpicStateEventInput{GroupID: "g", EpicID: 4, StateEventID: 5})
 			return err
 		}},
-		{name: "list with an undecodable capture", status: http.StatusOK, want: "gitlab_epic_state_event_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListGroupEpicStateEvents(ctx, c, ListGroupEpicStateEventsInput{GroupID: "g", EpicID: 4})
-			return err
-		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			handler := testutil.ForbiddenHandler(t)
 			if tt.status != 0 {
 				handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-					body := `{"message":"404 Not found"}`
-					if tt.status == http.StatusOK {
-						body = `[{"id":1,"source_commit":7}]`
-					}
-					testutil.RespondJSON(w, tt.status, body)
+					testutil.RespondJSON(w, tt.status, `{"message":"404 Not found"}`)
 				})
 			}
 			client := testutil.NewTestClient(t, handler)
@@ -104,6 +96,45 @@ func TestEpicStateEvents_Refusals(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestEpicStateEvents_UndecodableCapture_IsReported holds both actions to
+// reporting an event the captured body cannot hold, a source commit that is a
+// number, rather than publishing the event without it.
+func TestEpicStateEvents_UndecodableCapture_IsReported(t *testing.T) {
+	const event = `{"id":5,"state":"closed","source_commit":7}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/resource_state_events") {
+			testutil.RespondJSON(w, http.StatusOK, "["+event+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, event)
+	}))
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "list", Call: func() error {
+			_, err := ListGroupEpicStateEvents(t.Context(), client, ListGroupEpicStateEventsInput{GroupID: "g", EpicID: 4})
+			return err
+		}},
+		{Name: "get", Call: func() error {
+			_, err := GetGroupEpicStateEvent(t.Context(), client, GetGroupEpicStateEventInput{GroupID: "g", EpicID: 4, StateEventID: 5})
+			return err
+		}},
+	})
+}
+
+// TestEpicStateEvents_RequestThatCannotBeBuilt_ReturnsTheError holds both
+// actions to the failure that refuses their request before it is sent.
+func TestEpicStateEvents_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	t.Run("list", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := ListGroupEpicStateEvents(t.Context(), client, ListGroupEpicStateEventsInput{GroupID: "g", EpicID: 4})
+		refused.AssertOnly(t, err, http.MethodGet, "/api/v4/groups/g/epics/4/resource_state_events")
+	})
+	t.Run("get", func(t *testing.T) {
+		client, refused := testutil.NewRefusingClient(t)
+		_, err := GetGroupEpicStateEvent(t.Context(), client, GetGroupEpicStateEventInput{GroupID: "g", EpicID: 4, StateEventID: 5})
+		refused.AssertOnly(t, err, http.MethodGet, "/api/v4/groups/g/epics/4/resource_state_events/5")
+	})
 }
 
 // TestEpicStateEvents_CarriesTheCallersContext holds both actions to sending

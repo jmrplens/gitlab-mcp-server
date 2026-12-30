@@ -245,21 +245,18 @@ func updateSecurityCategory(ctx context.Context, client *gitlabclient.Client, ca
 }
 
 // destroySecurityCategory deletes one category and returns the numeric ids of
-// the attributes GitLab deleted with it, as an empty list rather than nil when
-// there are none, so a category that held no attribute reads as having taken
-// none along. client-go answers a payload GitLab sent as null with no error as
-// a result naming no category, which is read as the category not found, as
-// before the delete moved onto client-go.
+// the attributes GitLab deleted with it, which client-go answers as an empty
+// list rather than nil when there are none, so a category that held no
+// attribute reads as having taken none along. It answers a payload GitLab sent
+// as null with no error as a result naming no category, which is read as the
+// category not found, as before the delete moved onto client-go.
 func destroySecurityCategory(ctx context.Context, client *gitlabclient.Client, categoryID int64) ([]int64, error) {
 	result, _, err := client.GL().SecurityCategories.DestroySecurityCategoryWithResult(categoryID, gl.WithContext(ctx))
 	if err != nil {
 		return nil, err
 	}
-	if result == nil || result.DeletedCategoryID == 0 {
+	if result.DeletedCategoryID == 0 {
 		return nil, gl.ErrNotFound
-	}
-	if result.DeletedAttributeIDs == nil {
-		return []int64{}, nil
 	}
 	return result.DeletedAttributeIDs, nil
 }

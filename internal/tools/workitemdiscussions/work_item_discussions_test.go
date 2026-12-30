@@ -395,6 +395,87 @@ func TestThreads_Requests_CarryTheCallersContext(t *testing.T) {
 	}
 }
 
+// TestThreadsAndNotes_RequestThatCannotBeBuilt_ReturnsTheError holds each
+// kind of request, the two lists, one answered with a thread, one answered
+// with a note and the delete, to the failure that refuses it before it is
+// sent.
+func TestThreadsAndNotes_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	const threadsPath = "/api/v4/projects/1/-/work_items/3/discussions"
+	const notesPath = threadsPath + "/" + threadID + "/notes"
+	tests := []struct {
+		name         string
+		method, path string
+		call         func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "thread list", method: http.MethodGet, path: threadsPath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListProject(ctx, c, ListInput{ProjectID: "1", WorkItemIID: 3})
+			return err
+		}},
+		{name: "thread create", method: http.MethodPost, path: threadsPath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateProject(ctx, c, CreateInput{ProjectID: "1", WorkItemIID: 3, Body: "x"})
+			return err
+		}},
+		{name: "note list", method: http.MethodGet, path: notesPath, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := NoteListProject(ctx, c, NoteListInput{ProjectID: "1", WorkItemIID: 3, DiscussionID: threadID})
+			return err
+		}},
+		{name: "note get", method: http.MethodGet, path: notesPath + "/21", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := NoteGetProject(ctx, c, NoteGetInput{ProjectID: "1", WorkItemIID: 3, DiscussionID: threadID, NoteID: 21})
+			return err
+		}},
+		{name: "note delete", method: http.MethodDelete, path: notesPath + "/21", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return NoteDeleteProject(ctx, c, NoteDeleteInput{ProjectID: "1", WorkItemIID: 3, DiscussionID: threadID, NoteID: 21})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.method, tt.path)
+		})
+	}
+}
+
+// TestThreadsAndNotes_UndecodableCapture_IsReported holds a page of threads,
+// a thread, a page of a thread's notes and a note to reporting a note the
+// captured body cannot hold, a string where `imported` is a bool, which
+// client-go's Note does not model.
+func TestThreadsAndNotes_UndecodableCapture_IsReported(t *testing.T) {
+	const (
+		note   = `{"id":21,"body":"first","imported":"yes"}`
+		thread = `{"id":"` + threadID + `","notes":[` + note + `]}`
+	)
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := note
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/discussions"):
+			body = "[" + thread + "]"
+		case strings.HasSuffix(r.URL.Path, "/discussions/"+threadID):
+			body = thread
+		case strings.HasSuffix(r.URL.Path, "/notes"):
+			body = "[" + note + "]"
+		}
+		testutil.RespondJSON(w, http.StatusOK, body)
+	}))
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
+		{Name: "thread list", Call: func() error {
+			_, err := ListProject(t.Context(), client, ListInput{ProjectID: "1", WorkItemIID: 3})
+			return err
+		}},
+		{Name: "thread get", Call: func() error {
+			_, err := GetProject(t.Context(), client, GetInput{ProjectID: "1", WorkItemIID: 3, DiscussionID: threadID})
+			return err
+		}},
+		{Name: "note list", Call: func() error {
+			_, err := NoteListProject(t.Context(), client, NoteListInput{ProjectID: "1", WorkItemIID: 3, DiscussionID: threadID})
+			return err
+		}},
+		{Name: "note get", Call: func() error {
+			_, err := NoteGetProject(t.Context(), client, NoteGetInput{ProjectID: "1", WorkItemIID: 3, DiscussionID: threadID, NoteID: 21})
+			return err
+		}},
+	})
+}
+
 // TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
 // thread create, a reply and an edit, at project and at namespace scope,
 // that GitLab answers with its commands-only 202, a body of quick actions

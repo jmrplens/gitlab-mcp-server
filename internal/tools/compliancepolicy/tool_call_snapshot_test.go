@@ -81,6 +81,14 @@ func TestGetToolCallSnapshot_MissingProjectOrEndedContext_SendsNothing(t *testin
 	}
 }
 
+// TestGetToolCallSnapshot_RequestThatCannotBeBuilt_ReturnsTheError holds the
+// read to the failure that refuses its request before it is sent.
+func TestGetToolCallSnapshot_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := GetToolCallSnapshot(t.Context(), client, ToolCallSnapshotInput{ProjectID: "team/app"})
+	refused.AssertOnly(t, err, http.MethodGet, snapshotRoute)
+}
+
 // TestGetToolCallSnapshot_CarriesTheHandlersContext proves the request
 // carries the caller's context.
 func TestGetToolCallSnapshot_CarriesTheHandlersContext(t *testing.T) {

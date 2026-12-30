@@ -162,6 +162,14 @@ func TestEvaluateCache_Refusals_CarryTheHintsOfTheEvaluation(t *testing.T) {
 	}
 }
 
+// TestEvaluateCache_RequestThatCannotBeBuilt_ReturnsTheError holds the
+// evaluation to the failure that refuses its request before it is sent.
+func TestEvaluateCache_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := EvaluateCache(t.Context(), client, EvaluateCacheInput{ProjectID: "5", Packages: []CachedPackage{lodash}})
+	refused.AssertOnly(t, err, http.MethodPost, "/api/v4/projects/5/dependency_firewall/evaluate_cache")
+}
+
 // TestEvaluateCache_CarriesTheHandlersContext proves the request carries the
 // caller's context.
 func TestEvaluateCache_CarriesTheHandlersContext(t *testing.T) {

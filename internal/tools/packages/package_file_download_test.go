@@ -101,6 +101,29 @@ func TestFileDownload_Errors(t *testing.T) {
 	}
 }
 
+// TestFileDownload_BodyAtTheCeiling_IsReturnedWhole holds the ceiling to the
+// largest body it lets through: one of exactly [toolutil.MaxDownloadBytes].
+func TestFileDownload_BodyAtTheCeiling_IsReturnedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(make([]byte, toolutil.MaxDownloadBytes))
+	}))
+	out, err := FileDownload(t.Context(), client, FileDownloadInput{ProjectID: "42", PackageID: 9, PackageFileID: 77})
+	if err != nil {
+		t.Fatalf("FileDownload() error = %v, want the body returned", err)
+	}
+	if out.SizeBytes != toolutil.MaxDownloadBytes {
+		t.Errorf("size_bytes = %d, want %d", out.SizeBytes, toolutil.MaxDownloadBytes)
+	}
+}
+
+// TestFileDownload_RequestThatCannotBeBuilt_ReturnsTheError holds the
+// download to the failure that refuses its request before it is sent.
+func TestFileDownload_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := FileDownload(t.Context(), client, FileDownloadInput{ProjectID: "42", PackageID: 9, PackageFileID: 77})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/42/packages/9/package_files/77/download")
+}
+
 // TestFileDownload_CarriesTheCallersContext holds the request to the
 // handler's context.
 func TestFileDownload_CarriesTheCallersContext(t *testing.T) {

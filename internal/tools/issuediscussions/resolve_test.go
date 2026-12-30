@@ -95,7 +95,7 @@ func TestResolve_Errors(t *testing.T) {
 		{name: "forbidden", input: valid, status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantText: "Reporter"},
 		{name: "not found", input: valid, status: http.StatusNotFound, body: `{"message":"404 Discussion Not Found"}`, wantText: "issue.discussion_list"},
 		{name: "server error", input: valid, status: http.StatusInternalServerError, body: `{"message":"boom"}`, wantText: "issue_discussion_resolve"},
-		{name: "undecodable capture", input: valid, status: http.StatusOK, body: `{"id":"d1","notes":[{"id":7,"author":{"username":["x"]}}]}`, wantText: "issue_discussion_resolve"},
+		{name: "a note the capture cannot hold", input: valid, status: http.StatusOK, body: `{"id":"d1","notes":[{"id":7,"imported":"yes"}]}`, wantText: "decode the captured response"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -113,6 +113,14 @@ func TestResolve_Errors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestResolve_RequestThatCannotBeBuilt_ReturnsTheError holds the resolve to
+// the failure that refuses its request before it is sent.
+func TestResolve_RequestThatCannotBeBuilt_ReturnsTheError(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := Resolve(t.Context(), client, ResolveInput{ProjectID: "42", IssueIID: 10, DiscussionID: "d1", Resolved: true})
+	refused.AssertOnly(t, err, http.MethodPut, discussionRoute)
 }
 
 // TestResolve_CarriesTheCallersContext holds the request to the handler's
