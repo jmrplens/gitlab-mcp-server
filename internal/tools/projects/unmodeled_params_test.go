@@ -408,6 +408,19 @@ func TestStartMirroring_PausedMirror_NamesTheForce(t *testing.T) {
 	}
 }
 
+// TestStartMirroring_AnotherRefusal_DoesNotNameTheForce verifies that a 403
+// about anything but a paused mirror is not answered with the force: it would
+// be refused again, and the caller told the mirror had failed.
+func TestStartMirroring_AnotherRefusal_DoesNotNameTheForce(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+	}))
+	err := StartMirroring(t.Context(), client, StartMirroringInput{ProjectID: "42"})
+	if err == nil || strings.Contains(err.Error(), "force true") {
+		t.Fatalf("error = %v, want the refusal without the force", err)
+	}
+}
+
 // TestShareProjectWithGroup_MemberRole_IsSent verifies that the custom role
 // the group's members get reaches the share beside its base access level.
 func TestShareProjectWithGroup_MemberRole_IsSent(t *testing.T) {

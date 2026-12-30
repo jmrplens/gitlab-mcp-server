@@ -142,6 +142,15 @@ func TestApprovalSettingsMarkdown_ApproverGroups_NameGroupGet(t *testing.T) {
 	}
 }
 
+// TestFormatMemberImportMarkdown_EveryMemberImported_NamesNoneLeftOut holds a
+// complete import to a card without the table of members left out.
+func TestFormatMemberImportMarkdown_EveryMemberImported_NamesNoneLeftOut(t *testing.T) {
+	got := FormatMemberImportMarkdown(MemberImportOutput{Status: "success", TotalMembersCount: 2})
+	if strings.Contains(got, "Members not imported") {
+		t.Errorf("a complete import names members left out:\n%s", got)
+	}
+}
+
 // TestFormatMemberImportMarkdown_ListsMembersInOrder holds the reasons to
 // username order, so the same answer renders the same text.
 func TestFormatMemberImportMarkdown_ListsMembersInOrder(t *testing.T) {

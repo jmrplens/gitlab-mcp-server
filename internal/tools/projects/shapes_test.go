@@ -227,6 +227,25 @@ func TestUserGroupNames_NilElements(t *testing.T) {
 	}
 }
 
+// TestProtectedBranchRefsWithInheritance_FewerFlagsThanBranches_LeavesTheRestUnset
+// verifies that each branch takes the flag at its own position, and that one
+// past the last flag keeps none rather than reading beyond them.
+func TestProtectedBranchRefsWithInheritance_FewerFlagsThanBranches_LeavesTheRestUnset(t *testing.T) {
+	refs := protectedBranchRefsWithInheritance(
+		[]*gl.ProtectedBranch{{ID: 1, Name: "main"}, {ID: 2, Name: "stable"}},
+		[]toolutil.ProtectedBranchInheritance{{Inherited: new(true)}},
+	)
+	if len(refs) != 2 {
+		t.Fatalf("protectedBranchRefsWithInheritance() = %d branches, want 2", len(refs))
+	}
+	if refs[0].Inherited == nil || !*refs[0].Inherited {
+		t.Errorf("main inherited = %v, want true", refs[0].Inherited)
+	}
+	if refs[1].Inherited != nil {
+		t.Errorf("stable inherited = %v, want nothing said", *refs[1].Inherited)
+	}
+}
+
 // TestProjectGet_GatedFlags_AreLeftOutWhenGitLabDoesNotSendThem holds the
 // flags GitLab sends only with a license, an edition, a mirror, a fork, a
 // role, from 19.4 or on the routes of one project to the three answers they
