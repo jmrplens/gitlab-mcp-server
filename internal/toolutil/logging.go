@@ -55,13 +55,14 @@ const (
 // identity (any mode), it includes the user in the log output for audit trail
 // purposes.
 //
-// result is what the handler returned, taken so the record can say whether the
-// call actually succeeded. A handler that reports failure in its result rather
-// than as a Go error, which [NotFoundResult] does in every get handler that uses it, used
-// to be logged as "tool call completed" with nothing distinguishing it from a
-// call that worked. An operator could not compute an error rate from this stream,
-// because the stream did not contain one.
-func LogToolCallAll(ctx context.Context, req *mcp.CallToolRequest, tool string, start time.Time, result any, err error) {
+// result is what the client gets, nil when the handler returned err, taken so
+// the record can say whether the call actually succeeded. It is the formatted
+// result and not what the handler returned: a read that found nothing, a
+// protection rule that misses what was asked and a wait that timed out come
+// back as a typed output and no error, and only their formatter marks them as
+// failures. An operator computing an error rate from this stream counted each
+// as a call that worked.
+func LogToolCallAll(ctx context.Context, req *mcp.CallToolRequest, tool string, start time.Time, result *mcp.CallToolResult, err error) {
 	user := ResolveIdentity(ctx, req)
 	if user.IsAuthenticated() {
 		logToolCallWithUser(ctx, tool, start, resultIsError(result), err, user)
@@ -120,15 +121,10 @@ func identityAttrs(user UserIdentity) []any {
 	return attrs
 }
 
-// resultIsError reports whether a handler's return value is an error result.
-//
-// The dispatchers log before formatting, so what they hold is the raw value.
-// When a handler has already built a [mcp.CallToolResult], which is how
-// [NotFoundResult] reports a 404 without raising a Go error, the flag is right
-// there on it.
-func resultIsError(result any) bool {
-	callResult, ok := result.(*mcp.CallToolResult)
-	return ok && callResult != nil && callResult.IsError
+// resultIsError reports whether the result a call is answered with is an error
+// result, and false when there is none.
+func resultIsError(result *mcp.CallToolResult) bool {
+	return result != nil && result.IsError
 }
 
 // logToolCall writes the anonymous form of the record: the tool name, the

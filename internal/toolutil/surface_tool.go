@@ -88,11 +88,12 @@ func surfaceToolHandler(toolName string, route ActionRoute, formatResult FormatR
 		if inputResult, needsInput := InputRequiredResultFromError(err); needsInput {
 			return inputResult, nil, nil
 		}
-		LogToolCallAll(ctx, req, toolName, start, result, err)
 		if err != nil {
+			LogToolCallAll(ctx, req, toolName, start, nil, err)
 			return nil, nil, FineGrainedErrorNote(ctx, route.ActionID, err)
 		}
 		callResult, structured := FinishToolResult(FineGrainedNotes(ctx, route.ActionID, input, formatResult(result), result), result, route, input)
+		LogToolCallAll(ctx, req, toolName, start, callResult, nil)
 		if callResult.IsError {
 			return callResult, nil, nil
 		}

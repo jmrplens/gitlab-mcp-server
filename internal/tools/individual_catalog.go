@@ -422,11 +422,12 @@ func individualCatalogHandler(toolName string, action actioncatalog.Action, form
 		if inputResult, needsInput := toolutil.InputRequiredResultFromError(err); needsInput {
 			return inputResult, nil, nil
 		}
-		toolutil.LogToolCallAll(ctx, req, toolName, start, result, err)
 		if err != nil {
+			toolutil.LogToolCallAll(ctx, req, toolName, start, nil, err)
 			return nil, nil, toolutil.FineGrainedErrorNote(ctx, string(action.ID), err)
 		}
 		callResult, structured := toolutil.FinishToolResult(toolutil.FineGrainedNotes(ctx, string(action.ID), input, formatResult(result), result), result, action.Route, input)
+		toolutil.LogToolCallAll(ctx, req, toolName, start, callResult, nil)
 		if callResult.IsError {
 			return callResult, nil, nil
 		}

@@ -4,10 +4,13 @@
 package tools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -32,6 +35,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dynamic"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelines"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -2537,4 +2541,70 @@ func requiredNames(schema any) []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// TestIndividualAndMetaCalls_AFailureTheFormatterReports_IsLoggedAsOne drives
+// the outputs whose Markdown formatter marks the result as an error, a read that
+// found nothing, a protection rule that misses what was asked and a wait that
+// timed out, and holds the log record to the result the client gets. Their
+// handlers return no error, so a record written before formatting said each of
+// them had worked.
+func TestIndividualAndMetaCalls_AFailureTheFormatterReports_IsLoggedAsOne(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/protected_branches") {
+			testutil.RespondJSON(w, http.StatusCreated, `{"id":1,"name":"main","push_access_levels":[{"id":2,"access_level":40}],"merge_access_levels":[{"id":3,"access_level":40}],"allow_force_push":false}`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Free})
+	catalogAction := func(id actioncatalog.ActionID) actioncatalog.Action {
+		action, ok := catalog.Action(id)
+		if !ok {
+			t.Fatalf("%s is not in the catalog", id)
+		}
+		return action
+	}
+	waited := testIndividualCatalog(t, toolutil.NewActionSpec("wait", toolutil.RouteFunc(
+		func(context.Context, struct{}) (pipelines.WaitOutput, error) {
+			return pipelines.WaitOutput{TimedOut: true}, nil
+		},
+	), toolutil.ActionSpecOptions{
+		OwnerPackage:   "tools",
+		IndividualTool: toolutil.IndividualToolSpec{Name: "gitlab_test_wait", Title: "Test Wait", Description: "Test wait."},
+	})).Actions()[0]
+
+	for _, tc := range []struct {
+		name   string
+		action actioncatalog.Action
+		params map[string]any
+	}{
+		{"a branch that is not there", catalogAction("branch.get"), map[string]any{"project_id": "42", "branch_name": "gone"}},
+		{"a rule that misses what was asked", catalogAction("branch.protect"), map[string]any{"project_id": "42", "branch_name": "main", "push_access_level": 30}},
+		{"a wait that timed out", waited, map[string]any{}},
+	} {
+		for surface, call := range map[string]func() (*mcp.CallToolResult, any, error){
+			"individual": func() (*mcp.CallToolResult, any, error) {
+				return individualCatalogHandler("gitlab_test", tc.action, markdownForResult, IndividualCatalogRegisterOptions{})(t.Context(), nil, maps.Clone(tc.params))
+			},
+			"meta": func() (*mcp.CallToolResult, any, error) {
+				return toolutil.MakeMetaHandler("gitlab_test", toolutil.ActionMap{"run": tc.action.Route}, markdownForResult)(t.Context(), nil, toolutil.MetaToolInput{Action: "run", Params: maps.Clone(tc.params)})
+			},
+		} {
+			t.Run(tc.name+", "+surface, func(t *testing.T) {
+				var buf bytes.Buffer
+				original := slog.Default()
+				slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+				t.Cleanup(func() { slog.SetDefault(original) })
+
+				result, _, err := call()
+				if err != nil || result == nil || !result.IsError {
+					t.Fatalf("result = %+v, %v; want an error result", result, err)
+				}
+				if out := buf.String(); !strings.Contains(out, `"is_error":true`) {
+					t.Errorf("the call is logged as %s, want is_error true", out)
+				}
+			})
+		}
+	}
 }

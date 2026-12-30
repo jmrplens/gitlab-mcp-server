@@ -280,7 +280,7 @@ sequenceDiagram
     TOOL->>GL: GET /api/v4/projects?owned=true
     GL-->>TOOL: JSON response
     TOOL-->>ROUTE: ListOutput
-    META->>META: LogToolCallAll, then FinishToolResult(formatResult(output))
+    META->>META: FinishToolResult(formatResult(output)), then LogToolCallAll
     META-->>MCP: CallToolResult (Markdown + structured output)
     MCP-->>LLM: JSON-RPC response
 ```
@@ -669,8 +669,8 @@ sequenceDiagram
 Structured JSON through `log/slog` to stderr, so stdout carries nothing but
 JSON-RPC on stdio. `toolutil.LogToolCallAll` writes one record per tool call
 with its duration, the caller when one is known, and whether the call failed,
-reading `IsError` off the result so a not-found answered as a result is counted
-as a failure; `toolutil.LogToolRefusal` records a call the server declined.
+reading `IsError` off the formatted result so a not-found answered as a result
+is counted as a failure; `toolutil.LogToolRefusal` records a call the server declined.
 
 ### Pagination
 
