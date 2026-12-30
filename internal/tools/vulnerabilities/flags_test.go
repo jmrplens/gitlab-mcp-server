@@ -47,6 +47,17 @@ func TestUpdateAIDetection_Success(t *testing.T) {
 	}
 }
 
+// TestUpdateAIDetection_TheLargestValuesGitLabTakes_AreSent verifies that the
+// two ceilings are themselves accepted: a confidence of 100, and an origin of
+// 255 characters, counted as characters and not as bytes.
+func TestUpdateAIDetection_TheLargestValuesGitLabTakes_AreSent(t *testing.T) {
+	client, requests := countingClient(t, http.StatusOK, `{"message":"ok"}`)
+	input := AIDetectionUpdateInput{VulnerabilityID: "42", ConfidenceScore: new(int64(100)), Description: "d", Origin: strings.Repeat("ñ", 255)}
+	if _, err := UpdateAIDetection(t.Context(), client, input); err != nil || requests.Load() != 1 {
+		t.Errorf("UpdateAIDetection() error = %v after %d requests, want the result sent", err, requests.Load())
+	}
+}
+
 // TestUpdateAIDetection_Errors covers the refusals before any request and
 // GitLab's.
 func TestUpdateAIDetection_Errors(t *testing.T) {
@@ -65,6 +76,7 @@ func TestUpdateAIDetection_Errors(t *testing.T) {
 		{name: "no description", input: AIDetectionUpdateInput{VulnerabilityID: "42", ConfidenceScore: &score}, want: "description"},
 		{name: "origin too long", input: AIDetectionUpdateInput{VulnerabilityID: "42", ConfidenceScore: &score, Description: "d", Origin: strings.Repeat("o", 256)}, want: "255"},
 		{name: "forbidden", input: valid, status: http.StatusForbidden, want: "Maintainer"},
+		{name: "not found", input: valid, status: http.StatusNotFound, want: aiDetectionHint},
 		{name: "no finding", input: valid, status: http.StatusBadRequest, want: "no current finding"},
 		{name: "server error", input: valid, status: http.StatusInternalServerError, want: "vulnerability_ai_detection_update"},
 	}

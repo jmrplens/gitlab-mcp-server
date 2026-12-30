@@ -72,6 +72,7 @@ func TestVulnerabilityRESTID_ReadsBothSpellings(t *testing.T) {
 		{name: "padded", raw: " 42 ", want: 42},
 		{name: "empty", raw: "", wantErr: "vulnerability_id is required"},
 		{name: "other type", raw: "gid://gitlab/Issue/42", wantErr: "not a vulnerability's global ID"},
+		{name: "zero global ID", raw: "gid://gitlab/Vulnerability/0", wantErr: "not a vulnerability's global ID"},
 		{name: "malformed global ID", raw: "gid://gitlab/Vulnerability/x", wantErr: "not a vulnerability's global ID"},
 		{name: "word", raw: "abc", wantErr: "not a positive numeric ID"},
 		{name: "zero", raw: "0", wantErr: "not a positive numeric ID"},
@@ -157,6 +158,10 @@ func TestIssueLinks_Errors(t *testing.T) {
 			_, err := CreateIssueLink(ctx, c, IssueLinkCreateInput{VulnerabilityID: "42", TargetIssueIID: 7})
 			return err
 		}, status: http.StatusUnprocessableEntity, want: "already linked"},
+		{name: "create not found", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateIssueLink(ctx, c, IssueLinkCreateInput{VulnerabilityID: "42", TargetIssueIID: 7})
+			return err
+		}, status: http.StatusNotFound, want: issueLinkCreateHint},
 		{name: "create server error", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := CreateIssueLink(ctx, c, IssueLinkCreateInput{VulnerabilityID: "42", TargetIssueIID: 7})
 			return err

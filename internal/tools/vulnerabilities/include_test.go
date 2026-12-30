@@ -367,6 +367,26 @@ func TestFormatGetMarkdown_OptionalFields_RenderAfterTheirKind(t *testing.T) {
 	}
 }
 
+// TestFormatGetMarkdown_Scores_AreWrittenWithTheDigitsTheyHave verifies that
+// the custom risk score and the confidence of a flag are written as GitLab
+// holds them, neither rounded to a fixed number of decimals nor padded to one.
+func TestFormatGetMarkdown_Scores_AreWrittenWithTheDigitsTheyHave(t *testing.T) {
+	card := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{
+		BaseItem: BaseItem{ID: "gid://gitlab/Vulnerability/1", Title: "t"},
+		OptionalItem: OptionalItem{
+			CustomRiskScore: new(7.25),
+			Flags:           []FlagItem{{Status: "DETECTED_AS_FP", ConfidenceScore: new(0.875)}, {Status: "NOT_STARTED", ConfidenceScore: new(1.0)}},
+		},
+	}})
+	for _, want := range []string{"- **Custom Risk Score**: 7.25\n", "| DETECTED_AS_FP | 0.875 |", "| NOT_STARTED | 1 |"} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(card, want) {
+				t.Errorf("the card lacks %q:\n%s", want, card)
+			}
+		})
+	}
+}
+
 // collectionNode is a vulnerability whose collections GitLab answered empty,
 // all but the one of field, which it answered with answer.
 func collectionNode(field, answer string) string {

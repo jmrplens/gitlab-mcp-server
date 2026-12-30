@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
@@ -131,6 +133,30 @@ func TestCreateFromFinding_CarriesTheCallersContext(t *testing.T) {
 func TestCreatedVulnerabilityOutput_WithoutProjectOrFinding(t *testing.T) {
 	if out := createdVulnerabilityOutput(nil); out.ID != 0 {
 		t.Errorf("createdVulnerabilityOutput(nil) = %+v, want the zero output", out)
+	}
+}
+
+// TestCreatedVulnerabilityOutput_WebURL_NeedsTheProjectAndTheID verifies that
+// the page of a vulnerability is built only from an answer holding both halves
+// of it: without the project's page or without an ID, the address would name a
+// page that does not exist.
+func TestCreatedVulnerabilityOutput_WebURL_NeedsTheProjectAndTheID(t *testing.T) {
+	const page = "https://gitlab.example.com/g/p"
+	for _, tt := range []struct {
+		name, projectURL string
+		id               int64
+		want             string
+	}{
+		{"both", page + "/", 42, page + "/-/security/vulnerabilities/42"},
+		{"no project page", "", 42, ""},
+		{"no ID", page, 0, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			out := createdVulnerabilityOutput(&gl.ProjectVulnerability{ID: tt.id, Project: &gl.Project{WebURL: tt.projectURL}})
+			if out.WebURL != tt.want {
+				t.Errorf("WebURL = %q, want %q", out.WebURL, tt.want)
+			}
+		})
 	}
 }
 
