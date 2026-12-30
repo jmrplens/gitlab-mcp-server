@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Resources and Prompts Reference
 
-> Version 3.10.1 | up to 1708 tools | 34 base meta-tools; 55 self-managed enterprise meta-tools; 55 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.10.1 | up to 1701 tools | 34 base meta-tools; 55 self-managed enterprise meta-tools; 55 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Resources
 

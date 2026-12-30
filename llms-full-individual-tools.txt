@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.10.1 | up to 1708 tools | 34 base meta-tools; 55 self-managed enterprise meta-tools; 55 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.10.1 | up to 1701 tools | 34 base meta-tools; 55 self-managed enterprise meta-tools; 55 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1708 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1682.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1701 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1674.
 Grouped by domain:
 
 ### access (8 tools)
@@ -274,7 +274,7 @@ Activate a deactivated user. Returns: confirmation with the user ID and action. 
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### add (18 tools)
+### add (17 tools)
 
 #### gitlab_add_commit_discussion_note
 
@@ -388,16 +388,6 @@ Add a reply note to an existing issue discussion thread. Returns: the created no
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
-#### gitlab_add_license
-
-Add a GitLab Enterprise license. Returns: the installed license with plan, expiration, and entitlements. See also: gitlab_get_license, gitlab_delete_license.
-
-**Parameters:**
-
-- `license` (string) (required): The license string (Base64-encoded)
-
-Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
-
 #### gitlab_add_merge_request_to_merge_train
 
 Add a merge request to a merge train. Requires confirmation. Returns: the resulting merge train entries with the merge request, user, pipeline, target branch, status, and duration, and scheduled true when the merge request is not on the train yet and GitLab adds it once its checks pass. See also: gitlab_get_merge_request_on_merge_train, gitlab_list_merge_request_in_merge_train, gitlab_list_project_merge_trains.
@@ -449,7 +439,7 @@ Create a push (remote) mirror on a project. Destructive: the host in url receive
 - `enabled` (boolean): Whether the mirror is enabled
 - `host_keys` (array of strings): SSH host keys for the remote mirror
 - `keep_divergent_refs` (boolean): Keep divergent refs on the remote
-- `mirror_branch_regex` (string): Regex pattern for branches to mirror
+- `mirror_branch_regex` (string): Regex pattern for branches to mirror. Needs GitLab Enterprise Edition
 - `only_protected_branches` (boolean): Mirror only protected branches
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `url` (string) (required): Remote push mirror URL (e.g. https://user:token@example.com/repo.git). URL-embedded credentials are supported only for push mirrors. Treat them as secrets, do not log or store them, and redact tokens or passwords in telemetry/errors
@@ -526,7 +516,7 @@ Add an instance system hook. Requires confirmation. Returns: the created system 
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
-### admin (94 tools)
+### admin (90 tools)
 
 #### gitlab_admin_active_context_collection_update
 
@@ -979,38 +969,6 @@ List Knowledge Graph namespaces. Returns: the enabled namespaces with their root
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-#### gitlab_admin_license_get_by_id
-
-Get a license by id. Returns: the license with plan, dates, licensee, add-ons, user limit and active users. See also: gitlab_admin_license_list, gitlab_delete_license.
-
-**Parameters:**
-
-- `id` (integer) (required): License ID, from admin.license_list
-
-Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
-
-#### gitlab_admin_license_list
-
-List all licenses. Returns: the licenses with id, plan, dates, licensee, add-ons and user limit. See also: gitlab_admin_license_get_by_id, gitlab_get_license.
-
-Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
-
-#### gitlab_admin_license_refresh_billable_users
-
-Recalculate a license's billable users. Returns: GitLab's acceptance. See also: gitlab_admin_license_get_by_id.
-
-**Parameters:**
-
-- `id` (integer) (required): License ID, from admin.license_list
-
-Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
-
-#### gitlab_admin_license_usage_export
-
-Download the license usage export, its license key redacted. With an offline cloud license GitLab records the export in an instance setting. Returns: the CSV content and its size. See also: gitlab_get_license.
-
-Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
-
 #### gitlab_admin_namespace_add_on_purchase_create
 
 Record a namespace's add-on purchase, through a route GitLab deprecated in 17.7. Returns: the purchase with add-on, quantity, dates and purchase ID. See also: gitlab_admin_namespace_add_on_purchase_get.
@@ -1311,7 +1269,7 @@ Delete jobs from a Sidekiq queue. Requires confirmation. Returns: how many jobs 
 
 **Parameters:**
 
-- `ai_resource` (string): AI resource in the jobs' context
+- `ai_resource` (string): AI resource in the jobs' context. Needs GitLab Enterprise Edition
 - `artifact_size` (string): Artifact size in the jobs' context
 - `artifact_used_cdn` (string): Whether the artifact was served from a CDN, in the jobs' context
 - `artifacts_dependencies_count` (string): Number of artifact dependencies in the jobs' context
@@ -2199,13 +2157,13 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_branch_legacy_protect
 
-Protect an existing branch through the branches API, letting Developers push or merge with developers_can_push and developers_can_merge (Maintainers only otherwise). Creates the rule of that exact name or updates it, and a given flag replaces the rule's push or merge access entries. Returns: the branch with its protected and developers_can_push/merge flags. See also: gitlab_branch_protect, gitlab_branch_legacy_unprotect, gitlab_protected_branch_get.
+Protect an existing branch through the branches API, letting Developers push or merge with developers_can_push and developers_can_merge (Maintainers only otherwise).
 
 **Parameters:**
 
 - `branch_name` (string) (required): Name of an existing branch, not a wildcard (branch.protect takes one)
-- `developers_can_merge` (boolean): When true, Developers and Maintainers may merge. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the merge access unchanged, and a given value replaces every merge access entry the rule had
-- `developers_can_push` (boolean): When true, Developers and Maintainers may push. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the push access unchanged, and a given value replaces every push access entry the rule had
+- `developers_can_merge` (boolean): When true, Developers and Maintainers may merge. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the merge access unchanged. A given one removes every merge access entry on Community Edition. On Enterprise Edition true removes the entries at level 30, and false the ones at 30 and 40, where GitLab also stores users, groups and custom roles
+- `developers_can_push` (boolean): When true, Developers and Maintainers may push. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the push access unchanged. A given one removes every push access entry on Community Edition, deploy keys included. On Enterprise Edition true removes the entries at level 30, and false the ones at 30 and 40, where GitLab also stores deploy keys, users, groups and custom roles
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -2241,20 +2199,20 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_branch_protect
 
-Protect a branch or wildcard with push/merge/unprotect access levels and optional fine-grained allowed_to_push/merge/unprotect entries. Returns: the protected rule with its access-level arrays. Idempotent: returns the existing rule when the branch is already protected. See also: gitlab_branch_unprotect, gitlab_protected_branch_get, gitlab_protected_branch_update.
+Protect a branch or wildcard with push and merge access levels and the access entries the instance takes. Returns: the protected rule with its access-level arrays, marked as an error that names the part when GitLab left one out. Idempotent: a branch already protected is not changed, and the answer says what of the call its rule does not hold. See also: gitlab_branch_unprotect, gitlab_protected_branch_get, gitlab_protected_branch_update.
 
 **Parameters:**
 
 - `allow_force_push` (boolean): Allow force push to this branch
-- `allowed_to_merge` (array of objects): Fine-grained merge access entries (by user, group, custom role, deploy key, or access level)
-- `allowed_to_push` (array of objects): Fine-grained push access entries (by user, group, custom role, deploy key, or access level)
-- `allowed_to_unprotect` (array of objects): Fine-grained unprotect access entries (by user, group, custom role, deploy key, or access level)
+- `allowed_to_merge` (array of objects): Who may merge, one per entry. GitLab takes a deploy key for pushing alone. The most permissive entry wins, so access level 0 closes nothing beside another entry
+- `allowed_to_push` (array of objects): Who may push, one per entry. Community Edition takes deploy keys alone, from GitLab 18.11. Enterprise Edition also takes what else the entry offers. The most permissive entry wins, so access level 0 closes nothing beside another entry
+- `allowed_to_unprotect` (array of objects): Who may unprotect, one per entry. GitLab takes a deploy key for pushing alone. The entries restrict nothing in a project whose plan is Free, although GitLab stores and answers them
 - `branch_name` (string) (required): Branch name or wildcard (e.g. 'main' or 'release/*')
 - `code_owner_approval_required` (boolean): Require CODEOWNERS approval for changes to matching files
-- `merge_access_level` (integer): Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_merge entries when any is given.
+- `merge_access_level` (integer): Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the merge entries of an Enterprise Edition call that gives any. Beside an entry the most permissive of the two wins.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `push_access_level` (integer): Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_push entries when any is given.
-- `unprotect_access_level` (integer): Access level allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). 0 (No access) is not valid here. Use an integer.
+- `push_access_level` (integer): Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_push entries when any is given. Beside an entry the most permissive of the two wins.
+- `unprotect_access_level` (integer): Access level allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). 0 (No access) is not valid here. Use an integer. It restricts nothing in a project whose plan is Free, although GitLab stores and answers it.
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -2337,7 +2295,7 @@ Change plan limits. Returns: every limit of the plan after the change, as the re
 - `npm_max_file_size` (integer): Maximum NPM package file size in bytes
 - `nuget_max_file_size` (integer): Maximum NuGet package file size in bytes
 - `pipeline_hierarchy_size` (integer): Maximum number of downstream pipelines in a pipeline's hierarchy tree
-- `plan_name` (string) (required): Plan whose limits are changed. default is the plan of a self-managed instance
+- `plan_name` (string) (required): Plan whose limits are changed. default is the one plan a self-managed instance has
 - `pypi_max_file_size` (integer): Maximum PyPI package file size in bytes
 - `service_desk_outbound_emails_per_day` (integer): Maximum number of outbound Service Desk emails per day, per top-level namespace. 0 for unlimited
 - `service_desk_outbound_emails_per_hour` (integer): Maximum number of outbound Service Desk emails per hour, per top-level namespace. 0 for unlimited
@@ -3761,10 +3719,9 @@ Create a user account. Returns: created user identity and profile summary fields
 - `email` (string) (required): The user email address
 - `extern_uid` (string): External UID for the provider
 - `external` (boolean): Mark user as external
-- `extra_shared_runners_minutes_limit` (integer): Extra shared runners minutes (admin, Premium/Ultimate)
 - `force_random_password` (boolean): Set a random password instead of requiring one
 - `github` (string): GitHub account
-- `group_id_for_saml` (integer): Group ID for SAML provisioning
+- `group_id_for_saml` (integer): ID of the group whose SAML provider the identity in provider and extern_uid belongs to (Premium/Ultimate)
 - `linkedin` (string): LinkedIn account
 - `location` (string): User location
 - `name` (string) (required): The user display name
@@ -3777,7 +3734,6 @@ Create a user account. Returns: created user identity and profile summary fields
 - `provider` (string): External provider name (use with extern_uid)
 - `public_email` (string): Publicly visible email address
 - `reset_password` (boolean): Send a password reset email instead of setting password
-- `shared_runners_minutes_limit` (integer): Shared runners minutes limit (admin, Premium/Ultimate)
 - `skip_confirmation` (boolean): Skip confirmation email and activate user immediately
 - `theme_id` (integer): GitLab theme ID for the user's UI
 - `twitter` (string): Twitter/X account
@@ -3869,7 +3825,7 @@ Deactivate an active user. Returns: confirmation with the user ID and action. Re
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
-### delete (49 tools)
+### delete (48 tools)
 
 #### gitlab_delete_alert_metric_image
 
@@ -4019,7 +3975,7 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_delete_feature_flag
 
-Delete a feature flag. Returns: a success status. See also: gitlab_set_feature_flag, gitlab_list_features.
+Delete a feature flag. Returns: a success status, which GitLab can also give when it kept a flag first set less than a minute before. Delete such a flag again a minute later. See also: gitlab_set_feature_flag, gitlab_list_features.
 
 **Parameters:**
 
@@ -4105,7 +4061,7 @@ Delete (disable) a group integration by slug. Requires Owner role on the group.
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `slug` (string) (required): Integration slug to disable. The API cannot disable jira-cloud-app. slack-slash-commands is taken before GitLab 19.0 alone
+- `slug` (string) (required): Integration slug to disable. The API cannot disable jira-cloud-app. slack-slash-commands is taken before GitLab 19.0 alone. workday and the google-cloud-platform one are on GitLab.com alone
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
@@ -4201,7 +4157,7 @@ Delete (disable) a project integration by slug. gitlab-slack-application is the 
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `slug` (string) (required): Integration slug. The API cannot disable jira-cloud-app. slack-application is an earlier name of gitlab-slack-application. slack-slash-commands is taken before GitLab 19.0 alone
+- `slug` (string) (required): Integration slug. The API cannot disable jira-cloud-app. slack-application is an earlier name of gitlab-slack-application. slack-slash-commands is taken before GitLab 19.0 alone. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or, on a self-managed Enterprise Edition without a license, Service Ping with the paid features it opens turned on
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
@@ -4216,17 +4172,6 @@ Delete a note from an issue discussion thread (destructive). Returns: a deletion
 - `issue_iid` (integer) (required): Issue internal ID
 - `note_id` (integer) (required): Note ID to delete
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-
-Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
-
-#### gitlab_delete_license
-
-Delete an instance license. Returns: a success status. See also: gitlab_get_license, gitlab_add_license.
-
-**Parameters:**
-
-- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
-- `id` (integer) (required): License ID to delete
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
@@ -5241,7 +5186,7 @@ Update a push mirror's attributes (enabled, branch filtering, divergent refs, au
 - `enabled` (boolean): Whether the mirror is enabled
 - `host_keys` (array of strings): SSH host keys for the remote mirror. Pass [] to remove every host key. Omit the field to leave them untouched
 - `keep_divergent_refs` (boolean): Keep divergent refs on the remote
-- `mirror_branch_regex` (string): Regex pattern for branches to mirror. Pass an empty string to remove it, so every branch is mirrored. Omit the field to leave it untouched
+- `mirror_branch_regex` (string): Regex pattern for branches to mirror. Pass an empty string to remove it, so every branch is mirrored. Needs GitLab Enterprise Edition. Omit the field to leave it untouched
 - `mirror_id` (integer) (required): Remote mirror ID
 - `only_protected_branches` (boolean): Mirror only protected branches
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -5393,7 +5338,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_environment_stop
 
-Stop a running environment in a GitLab project. Triggers any on_stop actions defined in CI/CD. Use force=true to stop even if the environment has active deployments. Returns: id, name, slug, state, tier, external_url. See also: gitlab_environment_get.
+Stop a running environment in a GitLab project. Runs the on_stop jobs its CI/CD configuration defines, and force=true stops it without running them. Returns: id, name, slug, state, tier, external_url. See also: gitlab_environment_get.
 
 **Parameters:**
 
@@ -5911,7 +5856,7 @@ Update an existing epic. Supports close/reopen via state_event. Returns: the upd
 
 - `add_label_ids` (array of integers): Global IDs of labels to add
 - `assignee_ids` (array of integers): Global IDs of assignees (empty array to remove all). An ID of 0 or below is refused
-- `award_emoji` (object): Adds, removes or toggles an emoji reaction of the token's user. Ignored without an error when the user may not react
+- `award_emoji` (object): Adds, removes or toggles an emoji reaction of the token's user. Ignored without an error when the user may not react. Change a thumbs up in a call of its own: GitLab 19.7 answers 500 and saves nothing when the same call changes the title, the description, the confidentiality or the time estimate
 - `clear_health_status` (boolean): Set true to remove the health status. Refused beside health_status
 - `color` (string): Epic color (hex format)
 - `confidential` (boolean): Whether the epic is confidential. Ignored without an error when the token's user may not edit the item's metadata
@@ -6259,7 +6204,7 @@ Query the GraphQL endpoint of a Geo site through this site. Returns: the data th
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### get (92 tools)
+### get (91 tools)
 
 #### gitlab_get_appearance
 
@@ -6572,7 +6517,7 @@ Get details of a specific group integration by slug. Requires Owner role on the 
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `slug` (string) (required): Integration slug to read. slack-slash-commands is taken before GitLab 19.0 alone
+- `slug` (string) (required): Integration slug to read. slack-slash-commands is taken before GitLab 19.0 alone. workday and the google-cloud-platform one are on GitLab.com alone
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6689,7 +6634,7 @@ Get details of a specific project integration by slug.
 **Parameters:**
 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `slug` (string) (required): Integration slug. slack-slash-commands is taken before GitLab 19.0 alone
+- `slug` (string) (required): Integration slug. slack-slash-commands is taken before GitLab 19.0 alone. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or, on a self-managed Enterprise Edition without a license, Service Ping with the paid features it opens turned on
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6777,12 +6722,6 @@ Look up an SSH key by its global ID and return the owning user. Returns: the key
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-#### gitlab_get_license
-
-Get the active instance license. Returns: the license with plan, expires_at, user_limit, active_users, and add-ons. See also: gitlab_add_license, gitlab_delete_license.
-
-Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
-
 #### gitlab_get_license_template
 
 Get a single license template by key, optionally substituting project and fullname placeholders. Returns: the license's key, name, nickname, featured flag, source/HTML URLs, description, conditions, permissions, limitations, and rendered content. See also: gitlab_list_license_templates, gitlab_file_create.
@@ -6834,7 +6773,7 @@ Get plan limits for a plan. Returns: every limit GitLab sends (package file size
 
 **Parameters:**
 
-- `plan_name` (string): Plan whose limits are read. Defaults to default, the plan of a self-managed instance
+- `plan_name` (string): Plan whose limits are read. Defaults to default, the one plan a self-managed instance has
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -7089,7 +7028,7 @@ Get the current GitLab application (instance) settings. Returns: the full applic
 
 **Parameters:**
 
-- `names` (array of strings): Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. Omit for every setting with its value alone.
+- `names` (array of strings): Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. One this instance does not take says what it needs. Omit for every setting with its value alone.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -7394,7 +7333,7 @@ Add push rules to a GitLab group. Returns: the created push-rule configuration. 
 
 - `author_email_regex` (string): Regex to validate author email addresses
 - `branch_name_regex` (string): Regex to validate branch names
-- `commit_committer_check` (boolean): Reject commits where committer is not a group member
+- `commit_committer_check` (boolean): Let users push only commits whose committer email is one of their own verified emails
 - `commit_committer_name_check` (boolean): Reject commits where committer name does not match user name
 - `commit_message_negative_regex` (string): Regex that commit messages must NOT match
 - `commit_message_regex` (string): Regex that commit messages must match
@@ -7537,7 +7476,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_billable_member_indirect_list
 
-List the indirect memberships of a billable group member, those held through an invited group (Premium/Ultimate). Returns: each membership's source, access level, dates, plus pagination. See also: gitlab_list_billable_member_memberships, gitlab_list_billable_group_members.
+List the indirect memberships of a billable group member, those held through an invited group (GitLab Enterprise Edition). Returns: each membership's source, access level, dates, plus pagination. See also: gitlab_list_billable_member_memberships, gitlab_list_billable_group_members.
 
 **Parameters:**
 
@@ -7716,12 +7655,12 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 - `emails_enabled` (boolean): Enable email notifications
 - `enabled_git_access_protocol` (string): Allowed Git access protocol (ssh, http, all)
 - `experiment_features_enabled` (boolean): Enable experimental features
-- `extra_shared_runners_minutes_limit` (integer): Extra shared runner compute-minutes (administrators only)
+- `extra_shared_runners_minutes_limit` (integer): Extra shared runner compute-minutes (administrators only). Needs GitLab Enterprise Edition
 - `ldap_access` (integer): Access level the members of ldap_cn get (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Send it with ldap_cn (Premium/Ultimate)
 - `ldap_cn` (string): Common name (CN) of the LDAP group to link to the new group, on the instance's first LDAP server. Send it with ldap_access. For a link by filter or on another server, use group.ldap_link_add once the group exists (Premium/Ultimate)
 - `lfs_enabled` (boolean): Enable Git LFS
 - `lock_resource_access_token_notify_inherited` (boolean): Enforce resource_access_token_notify_inherited for every subgroup
-- `membership_lock` (boolean): Prevent members from being added to projects in this group
+- `membership_lock` (boolean): Prevent members from being added to projects in this group. Needs GitLab Enterprise Edition
 - `mentions_disabled` (boolean): Disable @-mention notifications
 - `name` (string) (required): Group name
 - `organization_id` (integer): Organization ID to create the group in (GitLab.com multi-organization. Defaults to the default organization)
@@ -7732,7 +7671,7 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 - `require_two_factor_authentication` (boolean): Require two-factor authentication for members
 - `resource_access_token_notify_inherited` (boolean): Send the expiry notices of the group's and its projects' access tokens to inherited members too, not to direct members alone
 - `share_with_group_lock` (boolean): Prevent sharing projects in this group with other groups
-- `shared_runners_minutes_limit` (integer): Shared runner compute-minutes limit (administrators only)
+- `shared_runners_minutes_limit` (integer): Shared runner compute-minutes limit (administrators only). Needs GitLab Enterprise Edition
 - `subgroup_creation_level` (string): Who can create subgroups (owner, maintainer)
 - `tool_approval_for_session_availability` (string): Whether a user may approve a tool of a GitLab Duo session once for the whole session: default_on or default_off, which a subgroup and a project can change, or never_on, which turns it off for all of them. GitLab drops it where the group has no GitLab Duo
 - `two_factor_grace_period` (integer): Grace period in hours before two-factor authentication is enforced
@@ -7833,7 +7772,7 @@ Edit a GitLab group's push rules. Relaxing a rule requires confirmation. Returns
 
 - `author_email_regex` (string): Regex to validate author email addresses
 - `branch_name_regex` (string): Regex to validate branch names
-- `commit_committer_check` (boolean): Reject commits where committer is not a group member
+- `commit_committer_check` (boolean): Let users push only commits whose committer email is one of their own verified emails
 - `commit_committer_name_check` (boolean): Reject commits where committer name does not match user name
 - `commit_message_negative_regex` (string): Regex that commit messages must NOT match
 - `commit_message_regex` (string): Regex that commit messages must match
@@ -8528,7 +8467,7 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_group_member_approve
 
-Approve a group membership awaiting approval (Premium/Ultimate). Returns: a confirmation naming the membership. See also: gitlab_group_pending_member_list, gitlab_group_member_approve_all.
+Approve a group membership awaiting approval (GitLab Enterprise Edition). Returns: a confirmation naming the membership. See also: gitlab_group_pending_member_list, gitlab_group_member_approve_all.
 
 **Parameters:**
 
@@ -8539,7 +8478,7 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_member_approve_all
 
-Approve every pending membership of a top-level group (Premium/Ultimate). Returns: a confirmation naming the group. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.
+Approve every pending membership of a top-level group (GitLab Enterprise Edition). Returns: a confirmation naming the group. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.
 
 **Parameters:**
 
@@ -8558,8 +8497,8 @@ List the direct members of a GitLab group. Returns: members with username, acces
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `query` (string): Filter members by name or username
-- `show_seat_info` (boolean): Include seat information for each member (Premium/Ultimate)
-- `skip_users` (array of integers): Leave out the members with these user IDs. Only a GitLab Enterprise Edition instance applies it, and Community Edition ignores it and lists every member
+- `show_seat_info` (boolean): Include seat usage information (is_using_seat) for each member. Needs GitLab Enterprise Edition
+- `skip_users` (array of integers): Leave out the members with these user IDs. Needs GitLab Enterprise Edition
 - `user_ids` (array of integers): Filter the result to the given user IDs
 - `with_saml_identity` (boolean): Limit to the members with a linked SAML identity (Premium/Ultimate). It takes a group with SAML single sign-on and a caller who may see its identities, such as an Owner: GitLab ignores the filter otherwise and lists every member
 
@@ -8640,7 +8579,7 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_group_member_state_update
 
-Update the membership state of a user in a top-level group (Premium/Ultimate). Returns: a confirmation naming the user and the state. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.
+Update the membership state of a user in a top-level group (GitLab Enterprise Edition). Returns: a confirmation naming the user and the state. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.
 
 **Parameters:**
 
@@ -8661,7 +8600,7 @@ List the members of a GitLab group (direct and inherited). Returns: members with
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `query` (string): Filter members by name or username
-- `show_seat_info` (boolean): Include seat information for each member (Premium/Ultimate)
+- `show_seat_info` (boolean): Include seat usage information (is_using_seat) for each member. Needs GitLab Enterprise Edition
 - `state` (string): Limit to the members in this state: awaiting, who still need an approval, or active (Premium/Ultimate)
 - `user_ids` (array of integers): Filter the result to the given user IDs
 
@@ -8882,7 +8821,7 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_pending_member_list
 
-List the pending members of a top-level group (Premium/Ultimate). Returns: each membership's id, the user's name, username and web URL or the invited email, and the invited and approved flags, plus pagination. See also: gitlab_group_member_approve, gitlab_group_member_approve_all.
+List the pending members of a top-level group (GitLab Enterprise Edition). Returns: each membership's id, the user's name, username and web URL or the invited email, and the invited and approved flags, plus pagination. See also: gitlab_group_member_approve, gitlab_group_member_approve_all.
 
 **Parameters:**
 
@@ -8977,22 +8916,22 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_protected_branch_protect
 
-Protect a group-level branch or wildcard, optionally with per-user, per-group or per-custom-role allowed-to-push, merge, and unprotect entries. Returns: the created protected branch with its push, merge, and unprotect access levels and force-push and code-owner-approval flags. See also: gitlab_group_protected_branch_get, gitlab_group_protected_branch_update, gitlab_group_protected_branch_unprotect.
+Protect a group-level branch or wildcard, optionally with allowed-to-push, merge, and unprotect entries that each name a role. Returns: the protected branch with its push, merge, and unprotect access levels and force-push and code-owner-approval flags, marked as an error that names the part when GitLab left one out. Idempotent: a name already protected is not changed, and the answer says what of the call its rule does not hold. See also: gitlab_group_protected_branch_get, gitlab_group_protected_branch_update, gitlab_group_protected_branch_unprotect.
 
 **Parameters:**
 
 - `allow_force_push` (boolean): Allow force push
-- `allowed_to_merge` (array of objects): Users, groups or custom roles allowed to merge
-- `allowed_to_push` (array of objects): Users, groups or custom roles allowed to push
-- `allowed_to_unprotect` (array of objects): Users, groups or custom roles allowed to unprotect
+- `allowed_to_merge` (array of objects): Who may merge, one role per entry. The most permissive entry wins, so access level 0 closes nothing beside another entry
+- `allowed_to_push` (array of objects): Who may push, one role per entry. The most permissive entry wins, so access level 0 closes nothing beside another entry
+- `allowed_to_unprotect` (array of objects): Who may unprotect, one role per entry. GitLab stores and answers them, and they restrict nobody on a group's rule
 - `code_owner_approval_required` (boolean): Require code owner approval
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `merge_access_level` (integer): Role allowed to merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
 - `name` (string) (required): Branch name or wildcard to protect
 - `push_access_level` (integer): Role allowed to push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
-- `unprotect_access_level` (integer): Role allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
+- `unprotect_access_level` (integer): Role allowed to unprotect, which GitLab stores and which restricts nobody on a group's rule: 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
 
-Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_protected_branch_unprotect
 
@@ -9008,19 +8947,18 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_group_protected_branch_update
 
-Update a group-level protected branch, adding or removing (_destroy) allowed-to-push, merge, and unprotect entries. Returns: the updated protected branch with its push, merge, and unprotect access levels and force-push and code-owner-approval flags. See also: gitlab_group_protected_branch_get, gitlab_group_protected_branch_list, gitlab_group_protected_branch_unprotect.
+Update a group-level protected branch, adding or removing (_destroy) allowed-to-push, merge, and unprotect entries. Returns: the updated protected branch with its push, merge, and unprotect access levels and force-push and code-owner-approval flags, marked as an error that names the part when GitLab left one out. See also: gitlab_group_protected_branch_get, gitlab_group_protected_branch_list, gitlab_group_protected_branch_unprotect.
 
 **Parameters:**
 
 - `allow_force_push` (boolean): Allow force push
-- `allowed_to_merge` (array of objects): Users, groups or custom roles allowed to merge
-- `allowed_to_push` (array of objects): Users, groups or custom roles allowed to push
-- `allowed_to_unprotect` (array of objects): Users, groups or custom roles allowed to unprotect
+- `allowed_to_merge` (array of objects): Roles to add to who may merge, entries to change by id, or to remove by id with _destroy. An added role narrows nothing while an older entry is wider
+- `allowed_to_push` (array of objects): Roles to add to who may push, entries to change by id, or to remove by id with _destroy. An added role narrows nothing while an older entry is wider
+- `allowed_to_unprotect` (array of objects): Roles to add to who may unprotect, entries to change by id, or to remove by id with _destroy. GitLab stores and answers them, and they restrict nobody on a group's rule
 - `branch` (string) (required): Branch name or wildcard
 - `code_owner_approval_required` (boolean): Require code owner approval
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `name` (string): New branch name or wildcard
-- `unprotect_access_level` (integer): Role allowed to unprotect the branch as well (30=Developer, 40=Maintainer, 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect
+- `unprotect_access_level` (integer): Role allowed to unprotect the branch as well (30=Developer, 40=Maintainer, 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect. It restricts nobody on a group's rule
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -9600,7 +9538,7 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 - `ai_governance_mcp_auditing_enabled` (boolean): Turn on the auditing of MCP calls (Premium/Ultimate). Applies as ai_governance_dap_dashboard_enabled does
 - `ai_settings_attributes` (object): AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere
 - `allow_merge_on_skipped_pipeline` (boolean): Allow merging when the pipeline is skipped
-- `allow_personal_snippets` (boolean): Allow members to create personal snippets
+- `allow_personal_snippets` (boolean): Allow the group's enterprise users to create personal snippets. Takes effect only on a top-level group of GitLab.com on Premium or Ultimate
 - `allowed_email_domains_list` (string): Comma-separated list of email domains allowed for members (Premium/Ultimate). Pass an empty string to allow every domain again. Omit the field to leave it untouched
 - `amazon_q_auto_review_enabled` (boolean): Review merge requests with Amazon Q. GitLab reads it only on an instance connected to Amazon Q, in a group whose duo_availability is default_on or always_on
 - `auto_ban_user_on_excessive_projects_download` (boolean): Automatically ban users who exceed the unique project download limit (Ultimate)
@@ -9634,7 +9572,7 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 - `enabled_foundational_flows` (array of strings): References of the GitLab-shipped flows that stay on, such as code_review/v1, developer/v1, fix_pipeline/v1 or sast_fp_detection/v1. Set it on the top-level group, whose selection its subgroups follow. Replaces the whole selection, and [] turns every flow off. GitLab drops a reference it does not know, and the whole field where the group has no GitLab Duo. Omit the field to leave the selection untouched
 - `enabled_git_access_protocol` (string): Allowed Git access protocol (ssh, http, all)
 - `experiment_features_enabled` (boolean): Enable experimental features
-- `extra_shared_runners_minutes_limit` (integer): Extra shared runner compute-minutes (administrators only)
+- `extra_shared_runners_minutes_limit` (integer): Extra shared runner compute-minutes (administrators only). Needs GitLab Enterprise Edition
 - `file_template_project_id` (integer): Project ID providing file templates for this group (Premium/Ultimate)
 - `foundational_agents_statuses` (array of objects): Which GitLab-shipped agents are on, for a top-level group. Replaces every stored status: an agent left out goes back to the group's default, and [] sends all of them there. GitLab drops it where the group has no GitLab Duo. Omit the field to leave them untouched
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
@@ -9652,7 +9590,7 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 - `lock_resource_access_token_notify_inherited` (boolean): Enforce resource_access_token_notify_inherited for every subgroup
 - `math_rendering_limits_enabled` (boolean): Enable math rendering limits
 - `max_artifacts_size` (integer): Maximum job artifacts size in MB (administrators only)
-- `membership_lock` (boolean): Prevent members from being added to projects in this group
+- `membership_lock` (boolean): Prevent members from being added to projects in this group. Needs GitLab Enterprise Edition
 - `mentions_disabled` (boolean): Disable @-mention notifications
 - `model_prompt_cache_enabled` (boolean): Let the model provider cache GitLab Duo prompts. GitLab drops it where the group has no GitLab Duo
 - `name` (string): Group name
@@ -9669,7 +9607,7 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 - `resource_access_token_notify_inherited` (boolean): Send the expiry notices of the group's and its projects' access tokens to inherited members too, not to direct members alone
 - `service_access_tokens_expiration_enforced` (boolean): Enforce an expiration date on the tokens of the group's service accounts (Premium/Ultimate)
 - `share_with_group_lock` (boolean): Prevent sharing projects in this group with other groups
-- `shared_runners_minutes_limit` (integer): Shared runner compute-minutes limit (administrators only)
+- `shared_runners_minutes_limit` (integer): Shared runner compute-minutes limit (administrators only). Needs GitLab Enterprise Edition
 - `shared_runners_setting` (string): Shared runners setting (enabled, disabled_and_overridable, disabled_and_unoverridable)
 - `show_diff_preview_in_email` (boolean): Include the diff in merge request notification emails. false turns it off for every subgroup and project
 - `step_up_auth_required_oauth_provider` (string): OAuth provider required for step-up authentication. Pass an empty string to turn step-up authentication off. Omit the field to leave it untouched
@@ -9681,7 +9619,7 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 - `unique_project_download_limit_allowlist` (array of strings): Usernames excluded from the unique project download limit (Ultimate). Pass [] to exclude nobody. Omit the field to leave the list untouched
 - `unique_project_download_limit_interval_in_seconds` (integer): Time window in seconds for the unique project download limit (Ultimate)
 - `visibility` (string): Visibility level (private, internal, public)
-- `web_based_commit_signing_enabled` (boolean): Enable web-based commit signing for projects in this group
+- `web_based_commit_signing_enabled` (boolean): Sign the commits made in the GitLab UI in every project of this group. GitLab.com only: GitLab drops it elsewhere
 - `wiki_access_level` (string): Wiki access level (disabled, private, enabled)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -10012,7 +9950,7 @@ Import a project from an export archive. Overwriting an existing project require
 - `namespace` (string): Namespace to import the project into, a user or group by its ID or path. GitLab deprecates it for namespace_id and namespace_path, which it reads from 18.7. Send only one of the three, and this one to an older instance. With none, the project goes into the caller's own namespace
 - `namespace_id` (integer): ID of the user or group namespace to import the project into. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead
 - `namespace_path` (string): Full path of the user or group namespace to import the project into, such as my-group/subgroup. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead
-- `override_params` (object): Optional project attributes to override on the imported project (mirrors the create-project attributes accepted by override_params[])
+- `override_params` (object): Optional project attributes to override on the imported project. GitLab restores the archive's own feature and Auto DevOps settings after applying these, so an access level, an issues, merge requests, wiki, snippets or container registry toggle, auto_devops_enabled or auto_devops_deploy_strategy given here does not stick where the archive carries its own value: set those with project.update once project.import_status says finished
 - `overwrite` (boolean): If true, overwrite an existing project with the same path, which replaces it whole. Needs the user's approval: confirm=true once they approve, or an elicitation prompt
 - `path` (string) (required): URL path for the imported project
 
@@ -10156,7 +10094,7 @@ Create a new issue in a project. Returns: the created issue with IID, state, lab
 - `due_date` (string): Due date in YYYY-MM-DD format
 - `epic_id` (integer): Epic ID to associate the issue with
 - `iid` (integer): Explicit issue IID to assign (requires admin permissions. Normally GitLab assigns the next IID automatically)
-- `issue_type` (string): Issue type: issue, incident, test_case, task, requirement or ticket
+- `issue_type` (string): Issue type: issue, incident, task or ticket, or another one the schema lists
 - `labels` (array of strings): Label names to apply
 - `merge_request_to_resolve_discussions_of` (integer): MR IID whose unresolved discussions become issues
 - `milestone` (string): Title of a project or ancestor-group milestone to associate, matched exactly (case-sensitive). GitLab leaves the issue without a milestone when no milestone has that title. Mutually exclusive with milestone_id
@@ -10377,7 +10315,7 @@ List the items linked to a group's work item, such as an epic, named by the grou
 - `features` (array of strings): Feature payloads of each linked item to return, such as description, assignees, labels, milestone and start_and_due_date. None is returned unless named
 - `fields` (array of strings): Base fields of each linked item to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out. create_note_email is never returned
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `link_type` (string): Return only links of this type, from the side of this work item: relates_to, blocks or is_blocked_by (the last two need Premium). Every type is returned when it is left out
+- `link_type` (string): Return only links of this type, from the side of this work item. Every type is returned when it is left out
 - `page_token` (string): Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number
 - `per_page` (integer): Items per page, from 1 to 100. Defaults to 20
 - `state` (string): Return only linked items in this state: opened or closed
@@ -10495,7 +10433,7 @@ Create a link between two issues (optionally across projects). Returns: the crea
 **Parameters:**
 
 - `issue_iid` (integer) (required): Source issue IID
-- `link_type` (string): Link type. Defaults to relates_to. The other two need Premium
+- `link_type` (string): How the source issue relates to the target. Defaults to relates_to
 - `project_id` (string or integer) (required): Source project ID or URL-encoded path
 - `target_issue_iid` (string) (required): Target issue IID
 - `target_project_id` (string) (required): Target project ID or path
@@ -10554,7 +10492,7 @@ List issues in one project with filtering and pagination. Returns: matching issu
 - `due_date` (string): Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks
 - `iids` (array of integers): Filter by issue internal IDs
 - `in` (string): Fields the search query applies to (title, description, or title,description)
-- `issue_type` (string): Filter by issue type: issue, incident, test_case, task, requirement or ticket
+- `issue_type` (string): Filter by issue type: issue, incident, task or ticket, or another one the schema lists
 - `iteration_id` (integer): Filter by iteration ID
 - `labels` (array of strings): Label names to filter by
 - `milestone` (string): Milestone title to filter by
@@ -10565,7 +10503,7 @@ List issues in one project with filtering and pagination. Returns: matching issu
 - `not_author_username` (string): Exclude issues authored by this username
 - `not_labels` (array of strings): Label names to exclude
 - `not_milestone` (string): Milestone title to exclude
-- `order_by` (string): Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title, updated_at, or weight, which only GitLab Enterprise Edition accepts
+- `order_by` (string): Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
 - `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
@@ -10597,7 +10535,7 @@ List issues across projects that are not archived: only the ones the caller crea
 - `due_date` (string): Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks
 - `iids` (array of integers): Filter by issue internal IDs
 - `in` (string): Fields the search query applies to (title, description, or title,description)
-- `issue_type` (string): Filter by issue type: issue, incident, test_case, task, requirement or ticket
+- `issue_type` (string): Filter by issue type: issue, incident, task or ticket, or another one the schema lists
 - `iteration_id` (integer): Filter by iteration ID
 - `labels` (array of strings): Label names to filter by
 - `milestone` (string): Milestone title to filter by
@@ -10608,7 +10546,7 @@ List issues across projects that are not archived: only the ones the caller crea
 - `not_author_username` (string): Exclude issues authored by this username
 - `not_labels` (array of strings): Label names to exclude
 - `not_milestone` (string): Milestone title to exclude
-- `order_by` (string): Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title, updated_at, or weight, which only GitLab Enterprise Edition accepts
+- `order_by` (string): Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `scope` (string): Which issues to return: created_by_me (the caller's own, and GitLab's default when scope is omitted), assigned_to_me, or all (every issue the caller can see in a project that is not archived, which GitLab.com may refuse on this list, and if it does, list a group's or a project's issues instead)
@@ -10638,7 +10576,7 @@ List issues across a group. Returns: matching issues from the group's projects t
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `iids` (array of integers): Filter by issue internal IDs
 - `in` (string): Fields the search query applies to (title, description, or title,description)
-- `issue_type` (string): Filter by issue type: issue, incident, test_case, task, requirement or ticket
+- `issue_type` (string): Filter by issue type: issue, incident, task or ticket, or another one the schema lists
 - `iteration_id` (integer): Filter by iteration ID
 - `labels` (array of strings): Label names to filter by
 - `milestone` (string): Milestone title to filter by
@@ -10649,7 +10587,7 @@ List issues across a group. Returns: matching issues from the group's projects t
 - `not_author_username` (string): Exclude issues authored by this username
 - `not_labels` (array of strings): Label names to exclude
 - `not_milestone` (string): Milestone title to exclude
-- `order_by` (string): Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title, updated_at, or weight, which only GitLab Enterprise Edition accepts
+- `order_by` (string): Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `scope` (string): Scope (created_by_me, assigned_to_me, all)
@@ -10998,7 +10936,7 @@ List the items linked to a work item of a namespace named by its ID or full path
 
 - `features` (array of strings): Feature payloads of each linked item to return, such as description, assignees, labels, milestone and start_and_due_date. None is returned unless named
 - `fields` (array of strings): Base fields of each linked item to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out. create_note_email is never returned
-- `link_type` (string): Return only links of this type, from the side of this work item: relates_to, blocks or is_blocked_by (the last two need Premium). Every type is returned when it is left out
+- `link_type` (string): Return only links of this type, from the side of this work item. Every type is returned when it is left out
 - `namespace_id` (string or integer) (required): ID or URL-encoded full path of the namespace that holds the work item: a group's, or a project's full path for a project's work item
 - `page_token` (string): Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number
 - `per_page` (integer): Items per page, from 1 to 100. Defaults to 20
@@ -11401,7 +11339,7 @@ Update a GitLab issue. Supports changing title, description, state (close/reopen
 - `due_date` (string): New due date in YYYY-MM-DD format. Pass an empty string to remove the due date. Omit the field to leave it untouched
 - `epic_id` (integer): Epic ID to associate. Pass 0 to take the issue out of its epic. Omit the field to leave it untouched
 - `issue_iid` (integer) (required): Issue IID (project-scoped internal ID, not 'issue_id')
-- `issue_type` (string): Issue type: issue, incident, test_case, task, requirement or ticket
+- `issue_type` (string): Issue type: issue, incident, task or ticket, or another one the schema lists
 - `labels` (array of strings): Label names that replace all labels on the issue. Pass [] to remove every label. Omit the field to leave them untouched
 - `lock_version` (integer): The lock_version issue.get returned, 0 included. A change of the title or description is refused with 409 when either changed after that read. Omit the field to skip the check. GitLab reads it from 19.7 and ignores it before
 - `milestone` (string): Title of a project or ancestor-group milestone to assign, matched exactly (case-sensitive). GitLab leaves the milestone unchanged when no milestone has that title. Use milestone_id 0 to unset. Mutually exclusive with milestone_id
@@ -11671,7 +11609,7 @@ List the items linked to a project's work item, named by the project and the wor
 
 - `features` (array of strings): Feature payloads of each linked item to return, such as description, assignees, labels, milestone and start_and_due_date. None is returned unless named
 - `fields` (array of strings): Base fields of each linked item to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out. create_note_email is never returned
-- `link_type` (string): Return only links of this type, from the side of this work item: relates_to, blocks or is_blocked_by (the last two need Premium). Every type is returned when it is left out
+- `link_type` (string): Return only links of this type, from the side of this work item. Every type is returned when it is left out
 - `page_token` (string): Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number
 - `per_page` (integer): Items per page, from 1 to 100. Defaults to 20
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -11995,7 +11933,7 @@ Run a manual CI job with optional variable overrides. Returns: the started job s
 **Parameters:**
 
 - `job_id` (integer) (required): Job ID to run
-- `job_inputs` (object): Job input parameters keyed by input name. Values may be string, number, boolean, or array of strings, matching the inputs declared in .gitlab-ci.yml spec:inputs.
+- `job_inputs` (object): Job input parameters keyed by input name. Values may be string, number, boolean, or array of strings, matching the inputs the job declares under its own inputs keyword in .gitlab-ci.yml. A job that declares none runs and ignores them.
 - `job_variables_attributes` (array of objects): Job variables to inject into the manual job run
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
@@ -12007,7 +11945,7 @@ Retry a finished CI job, optionally with other values for the inputs the job dec
 
 **Parameters:**
 
-- `inputs` (object): Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare. Needs GitLab 18.10 or later: 18.6 to 18.9 refuse it with 403, and an older one ignores it and retries the job as it was
+- `inputs` (object): Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare, unless the job declares no inputs at all: then it runs as it is and ignores them. Needs GitLab 18.10 or later: 18.6 to 18.9 refuse it with 403, and an older one ignores it and retries the job as it was
 - `job_id` (integer) (required): Job ID to retry
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
@@ -12193,7 +12131,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_billable_group_members
 
-List the billable members of a group (Premium/Ultimate). Returns: each member's id, username, name, state, email, membership type, removable flag, is_last_owner, last activity, and last login, plus pagination. See also: gitlab_list_billable_member_memberships, gitlab_remove_billable_group_member, gitlab_group_members_list.
+List the billable members of a group (GitLab Enterprise Edition). Returns: each member's id, username, name, state, email, membership type, removable flag, is_last_owner, last activity, and last login, plus pagination. See also: gitlab_list_billable_member_memberships, gitlab_remove_billable_group_member, gitlab_group_members_list.
 
 **Parameters:**
 
@@ -12207,7 +12145,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_billable_member_memberships
 
-List the memberships of a billable group member (Premium/Ultimate). Returns: each membership's source id, source full name, source members URL, access level (numeric + string), created/expiry dates, plus pagination. See also: gitlab_list_billable_group_members, gitlab_remove_billable_group_member, gitlab_group_members_list.
+List the memberships of a billable group member (GitLab Enterprise Edition). Returns: each membership's source id, source full name, source members URL, access level (numeric + string), created/expiry dates, plus pagination. See also: gitlab_list_billable_group_members, gitlab_remove_billable_group_member, gitlab_group_members_list.
 
 **Parameters:**
 
@@ -13281,7 +13219,7 @@ List users with filtering and pagination support. Returns: user summaries includ
 - `provider` (string): Filter by external provider name (use with extern_uid)
 - `public_email` (string): Filter by exact public email address
 - `search` (string): Search users by name or username or email
-- `skip_ldap` (boolean): Exclude users who sign in through LDAP from the result (default false). An instance running GitLab Community Edition ignores it
+- `skip_ldap` (boolean): Exclude users who sign in through LDAP from the result (default false). Needs GitLab Enterprise Edition
 - `sort` (string): Sort order: asc or desc
 - `two_factor` (string): Filter by two-factor authentication status: enabled or disabled.
 - `username` (string): Filter by exact username
@@ -13376,7 +13314,7 @@ List work items in a project or group namespace with filtering and cursor pagina
 - `custom_field` (array of objects): Filter by the options selected in custom fields of the select type
 - `due_after` (string): Match work items due after this timestamp. ISO 8601 date-time such as 2025-01-01T00:00:00Z. A bare date is read as midnight UTC
 - `due_before` (string): Match work items due before this timestamp. ISO 8601 date-time such as 2025-01-01T00:00:00Z. A bare date is read as midnight UTC
-- `exclude_group_work_items` (boolean): Leave out the items that belong to groups, such as epics, and keep the ones that belong to projects. Read for a group full_path only. Needs GitLab 18.4 or later
+- `exclude_group_work_items` (boolean): Leave out the items that belong to groups and keep the ones that belong to projects. Read for a group full_path only. Needs GitLab 18.4 or later
 - `exclude_projects` (boolean): Leave out the items that belong to projects and keep the ones that belong to groups. Read for a group full_path only
 - `first` (integer): Number of items to return (default 20, max 100)
 - `full_path` (string) (required): Full path of the project or group
@@ -13421,7 +13359,7 @@ List work items in a project or group namespace with filtering and cursor pagina
 - `relative_date_filters` (object): Date filters relative to today, resolved by GitLab in the instance's time zone. Each is refused beside the absolute filter of the same name. Needs GitLab 19.6 or later
 - `release_tag` (array of strings): Filter by release tags
 - `release_tag_wildcard_id` (string): Release tag wildcard filter: ANY or NONE
-- `returned_fields` (array of strings): Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets. A GitLab older than 18.9 refuses the default set and any list that names assignees, hierarchy, labels, linkedItems, milestone, startAndDueDate or one of those five, so name the others alone there
+- `returned_fields` (array of strings): Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five paid ones on a Premium or Ultimate instance: color, iteration, status and weight need Premium and healthStatus needs Ultimate. A GitLab older than 18.9 refuses the default set and any list that names assignees, hierarchy, labels, linkedItems, milestone, startAndDueDate or one of those five, so name the others alone there
 - `search` (string): Search in title and description
 - `sort` (string): Sort order, a WorkItemSort enum value such as CREATED_DESC or TITLE_ASC
 - `state` (string): Filter by state (opened/closed/all)
@@ -13672,7 +13610,7 @@ Modify an existing user. Replacing the password, the email address or the extern
 - `email` (string): New email address
 - `extern_uid` (string): External UID for the provider
 - `external` (boolean): Mark or unmark as external
-- `extra_shared_runners_minutes_limit` (integer): Extra compute minutes for the user's personal namespace, used once the monthly ones run out (Premium/Ultimate)
+- `extra_shared_runners_minutes_limit` (integer): Extra compute minutes for the user's personal namespace, used once the monthly ones run out. Needs GitLab Enterprise Edition
 - `github` (string): GitHub username. Pass an empty string to remove it. Omit the field to leave it untouched
 - `group_id_for_saml` (integer): ID of the group whose SAML provider the identity in provider and extern_uid belongs to. Send it with both, with provider group_saml. GitLab saves no identity and reports no error for a group without a SAML provider, so read the user's identities back afterwards (Premium/Ultimate)
 - `linkedin` (string): LinkedIn account. Pass an empty string to remove it. Omit the field to leave it untouched
@@ -13681,13 +13619,13 @@ Modify an existing user. Replacing the password, the email address or the extern
 - `note` (string): New admin note. Pass an empty string to remove it. Omit the field to leave it untouched
 - `organization` (string): New organization. Pass an empty string to remove it. Omit the field to leave it untouched
 - `password` (string): New password
-- `policy_advanced_editor` (boolean): Whether the user edits security policies in the advanced editor. GitLab Community Edition has no such setting
+- `policy_advanced_editor` (boolean): Whether the user edits security policies in the advanced editor. Needs GitLab Enterprise Edition, which alone has that editor
 - `private_profile` (boolean): Set profile as private
 - `projects_limit` (integer): New maximum projects limit
 - `pronouns` (string): User pronouns, at most 50 characters. Pass an empty string to remove them. Omit the field to leave them untouched
 - `provider` (string): External provider name (use with extern_uid)
 - `public_email` (string): Publicly visible email address. Pass an empty string to remove it. Omit the field to leave it untouched
-- `shared_runners_minutes_limit` (integer): Compute minutes the user's personal namespace may use a month: 0 is unlimited and a greater value is the limit. It replaces the limit inherited from the instance, and this action cannot return the user to inheriting it (Premium/Ultimate)
+- `shared_runners_minutes_limit` (integer): Compute minutes the user's personal namespace may use a month: 0 is unlimited and a greater value is the limit. It replaces the limit inherited from the instance, and this action cannot return the user to inheriting it. Needs GitLab Enterprise Edition
 - `skip_reconfirmation` (boolean): Skip reconfirmation on email change
 - `theme_id` (integer): GitLab theme ID for the user's UI
 - `twitter` (string): Twitter/X account. Pass an empty string to remove it. Omit the field to leave it untouched
@@ -14423,8 +14361,8 @@ List merge requests in one project with filtering and pagination. Returns: match
 
 **Parameters:**
 
-- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved). A Community Edition instance ignores this filter
-- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of "Any" (approved by someone) or "None" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter
+- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved). Needs GitLab Enterprise Edition
+- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of "Any" (approved by someone) or "None" (unapproved). Cannot be combined with approved_by_ids. Needs GitLab Enterprise Edition
 - `approver_ids` (array of values): Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of "Any" (has approvers) or "None" (has none)
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is
 - `assignee_username` (array of strings): Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id
@@ -14482,8 +14420,8 @@ List merge requests across projects: only the ones the caller created when scope
 
 **Parameters:**
 
-- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved). A Community Edition instance ignores this filter
-- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of "Any" (approved by someone) or "None" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter
+- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved). Needs GitLab Enterprise Edition
+- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of "Any" (approved by someone) or "None" (unapproved). Cannot be combined with approved_by_ids. Needs GitLab Enterprise Edition
 - `approver_ids` (array of values): Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of "Any" (has approvers) or "None" (has none)
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is
 - `assignee_username` (array of strings): Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id
@@ -14540,8 +14478,8 @@ List merge requests across a group and its projects. Returns: visible MRs with p
 
 **Parameters:**
 
-- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved). A Community Edition instance ignores this filter
-- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of "Any" (approved by someone) or "None" (unapproved). Cannot be combined with approved_by_ids. A Community Edition instance ignores this filter
+- `approved_by_ids` (array of values): Filter by MRs approved by all listed user IDs, 5 at most. Accepts user IDs, or exactly one of "Any" (approved by someone) or "None" (unapproved). Needs GitLab Enterprise Edition
+- `approved_by_usernames` (array of strings): Filter by MRs approved by all listed usernames, 5 at most. Accepts usernames, or exactly one of "Any" (approved by someone) or "None" (unapproved). Cannot be combined with approved_by_ids. Needs GitLab Enterprise Edition
 - `approver_ids` (array of values): Filter by MRs with all listed users as eligible approvers. Accepts user IDs, or exactly one of "Any" (has approvers) or "None" (has none)
 - `assignee_id` (string or integer): Filter by assignee: a user ID, None for merge requests nobody is assigned, or Any for those somebody is
 - `assignee_username` (array of strings): Filter by assignee usernames: MRs assigned to all of them. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate). Cannot be combined with assignee_id
@@ -15084,7 +15022,7 @@ Update the authenticated user's global notification settings. Returns: the updat
 
 **Parameters:**
 
-- `approver` (boolean): Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `approver` (boolean): Notify when an MR the user is eligible to approve is created. Needs GitLab Enterprise Edition
 - `change_reviewer_merge_request` (boolean): Notify when the reviewers of an MR change
 - `close_issue` (boolean): Notify on issue close
 - `close_merge_request` (boolean): Notify on MR close
@@ -15106,9 +15044,9 @@ Update the authenticated user's global notification settings. Returns: the updat
 - `reassign_merge_request` (boolean): Notify on MR reassign
 - `reopen_issue` (boolean): Notify on issue reopen
 - `reopen_merge_request` (boolean): Notify on MR reopen
-- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
-- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
-- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Needs GitLab Enterprise Edition
+- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Needs GitLab Enterprise Edition
+- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Needs GitLab Enterprise Edition
 - `success_pipeline` (boolean): Notify on pipeline success
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -15150,9 +15088,9 @@ Update the authenticated user's notification settings for a group. Returns: the 
 - `reassign_merge_request` (boolean): Notify on MR reassign
 - `reopen_issue` (boolean): Notify on issue reopen
 - `reopen_merge_request` (boolean): Notify on MR reopen
-- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
-- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
-- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Needs GitLab Enterprise Edition
+- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Needs GitLab Enterprise Edition
+- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Needs GitLab Enterprise Edition
 - `success_pipeline` (boolean): Notify on pipeline success
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -15173,7 +15111,7 @@ Update the authenticated user's notification settings for a project. Returns: th
 
 **Parameters:**
 
-- `approver` (boolean): Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `approver` (boolean): Notify when an MR the user is eligible to approve is created. Needs GitLab Enterprise Edition
 - `change_reviewer_merge_request` (boolean): Notify when the reviewers of an MR change
 - `close_issue` (boolean): Notify on issue close
 - `close_merge_request` (boolean): Notify on MR close
@@ -15194,9 +15132,9 @@ Update the authenticated user's notification settings for a project. Returns: th
 - `reassign_merge_request` (boolean): Notify on MR reassign
 - `reopen_issue` (boolean): Notify on issue reopen
 - `reopen_merge_request` (boolean): Notify on MR reopen
-- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
-- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
-- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Needs GitLab Enterprise Edition
+- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Needs GitLab Enterprise Edition
+- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Needs GitLab Enterprise Edition
 - `success_pipeline` (boolean): Notify on pipeline success
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -17065,7 +17003,7 @@ Add push rules to a project. Returns: the created push-rule configuration. See a
 
 - `author_email_regex` (string): Regex to validate author email addresses
 - `branch_name_regex` (string): Regex to validate branch names
-- `commit_committer_check` (boolean): Reject commits where committer is not a project member
+- `commit_committer_check` (boolean): Let users push only commits whose committer email is one of their own verified emails
 - `commit_committer_name_check` (boolean): Reject commits where committer name does not match user name
 - `commit_message_negative_regex` (string): Regex that commit messages must NOT match
 - `commit_message_regex` (string): Regex that commit messages must match
@@ -17624,7 +17562,7 @@ Edit a project's push rules. Relaxing a rule requires confirmation. Returns: the
 
 - `author_email_regex` (string): Regex to validate author email addresses
 - `branch_name_regex` (string): Regex to validate branch names
-- `commit_committer_check` (boolean): Reject commits where committer is not a project member
+- `commit_committer_check` (boolean): Let users push only commits whose committer email is one of their own verified emails
 - `commit_committer_name_check` (boolean): Reject commits where committer name does not match user name
 - `commit_message_negative_regex` (string): Regex that commit messages must NOT match
 - `commit_message_regex` (string): Regex that commit messages must match
@@ -17930,7 +17868,7 @@ Trigger a test event for a project webhook. Returns: a confirmation that the tes
 
 **Parameters:**
 
-- `event` (string) (required): Event type to trigger: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, resource_deploy_token_events, or vulnerability_events
+- `event` (string) (required): Event type to trigger, one the schema lists, such as push_events, merge_requests_events or pipeline_events
 - `hook_id` (integer) (required): Webhook ID to test
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
@@ -17950,7 +17888,7 @@ Import a project from an export archive in AWS S3. Overwriting an existing proje
 - `namespace` (string): Deprecated: use namespace_id or namespace_path. ID or path of the namespace to import into
 - `namespace_id` (integer): ID of the namespace to import into, the caller's own namespace when none is named
 - `namespace_path` (string): Full path of the namespace to import into
-- `override_params` (object): Optional project attributes to override on the imported project (mirrors the create-project attributes accepted by override_params[])
+- `override_params` (object): Optional project attributes to override on the imported project. GitLab restores the archive's own feature and Auto DevOps settings after applying these, so an access level, an issues, merge requests, wiki, snippets or container registry toggle, auto_devops_enabled or auto_devops_deploy_strategy given here does not stick where the archive carries its own value: set those with project.update once project.import_status says finished
 - `overwrite` (boolean): If true, overwrite an existing project with the same path, which replaces it whole. Needs the user's approval: confirm=true once they approve, or an elicitation prompt
 - `path` (string) (required): URL path for the imported project
 - `region` (string) (required): AWS region of the bucket
@@ -17969,7 +17907,7 @@ Import a project from an export archive at a URL. Overwriting an existing projec
 - `namespace` (string): Deprecated: use namespace_id or namespace_path. ID or path of the namespace to import into
 - `namespace_id` (integer): ID of the namespace to import into, the caller's own namespace when none is named
 - `namespace_path` (string): Full path of the namespace to import into
-- `override_params` (object): Optional project attributes to override on the imported project (mirrors the create-project attributes accepted by override_params[])
+- `override_params` (object): Optional project attributes to override on the imported project. GitLab restores the archive's own feature and Auto DevOps settings after applying these, so an access level, an issues, merge requests, wiki, snippets or container registry toggle, auto_devops_enabled or auto_devops_deploy_strategy given here does not stick where the archive carries its own value: set those with project.update once project.import_status says finished
 - `overwrite` (boolean): If true, overwrite an existing project with the same path, which replaces it whole. Needs the user's approval: confirm=true once they approve, or an elicitation prompt
 - `path` (string) (required): URL path for the imported project
 - `url` (string) (required): URL of the project export archive (.tar.gz), which the GitLab server fetches without authentication
@@ -18078,7 +18016,7 @@ List projects accessible to the user with filtering and pagination. Returns: pro
 - `id_after` (integer): Return projects with ID greater than this value
 - `id_before` (integer): Return projects with ID less than this value
 - `imported` (boolean): Limit to projects imported from an external source by the current user
-- `include_hidden` (boolean): Include hidden projects in results (administrators only)
+- `include_hidden` (boolean): Include hidden projects in results (administrators only). Needs GitLab Enterprise Edition
 - `include_pending_delete` (boolean): Include projects that are marked/scheduled for deletion. Default false.
 - `last_activity_after` (string): Return projects with last activity after date (ISO 8601 format)
 - `last_activity_before` (string): Return projects with last activity before date (ISO 8601 format)
@@ -18122,7 +18060,7 @@ List a project's forks. Returns: forked projects with namespace, visibility, and
 - `id_after` (integer): Return forks with ID greater than this value
 - `id_before` (integer): Return forks with ID less than this value
 - `imported` (boolean): Limit to forks imported from an external source by the current user
-- `include_hidden` (boolean): Include hidden forks in results
+- `include_hidden` (boolean): Include hidden forks in results. Needs GitLab Enterprise Edition
 - `include_pending_delete` (boolean): Include forks marked/scheduled for deletion. Default false.
 - `last_activity_after` (string): Return forks with last activity after date (ISO 8601 format)
 - `last_activity_before` (string): Return forks with last activity before date (ISO 8601 format)
@@ -18242,7 +18180,7 @@ List a user's owned projects. Returns: projects with namespace, visibility, and 
 - `id_after` (integer): Return projects with ID greater than this value
 - `id_before` (integer): Return projects with ID less than this value
 - `imported` (boolean): Limit to projects imported from an external source by the current user
-- `include_hidden` (boolean): Include hidden projects in results
+- `include_hidden` (boolean): Include hidden projects in results. Needs GitLab Enterprise Edition
 - `include_pending_delete` (boolean): Include projects marked/scheduled for deletion. Default false.
 - `last_activity_after` (string): Return projects with last activity after date (ISO 8601 format)
 - `last_activity_before` (string): Return projects with last activity before date (ISO 8601 format)
@@ -18287,7 +18225,7 @@ List projects a user starred. Returns: projects with namespace, visibility, and 
 - `id_after` (integer): Return projects with ID greater than this value
 - `id_before` (integer): Return projects with ID less than this value
 - `imported` (boolean): Limit to projects imported from an external source by the current user
-- `include_hidden` (boolean): Include hidden projects in results
+- `include_hidden` (boolean): Include hidden projects in results. Needs GitLab Enterprise Edition
 - `include_pending_delete` (boolean): Include projects marked/scheduled for deletion. Default false.
 - `last_activity_after` (string): Return projects with last activity after date (ISO 8601 format)
 - `last_activity_before` (string): Return projects with last activity before date (ISO 8601 format)
@@ -18374,8 +18312,8 @@ List a project's direct members, without inherited ones. Returns: each member's 
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `query` (string): Filter members by name, email or username
-- `show_seat_info` (boolean): Include seat usage information (is_using_seat) for each member
-- `skip_users` (array of integers): Leave these user IDs out of the results. GitLab Community Edition ignores it
+- `show_seat_info` (boolean): Include seat usage information (is_using_seat) for each member. Needs GitLab Enterprise Edition
+- `skip_users` (array of integers): Leave these user IDs out of the results. Needs GitLab Enterprise Edition
 - `user_ids` (array of integers): Filter the results to only the listed user IDs
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -18437,7 +18375,7 @@ List a project's members (direct plus inherited from parent groups). Returns: ea
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `query` (string): Filter members by name or username
-- `show_seat_info` (boolean): Include seat usage information (is_using_seat) for each member
+- `show_seat_info` (boolean): Include seat usage information (is_using_seat) for each member. Needs GitLab Enterprise Edition
 - `state` (string): Return only the members whose membership is active, or only those awaiting approval to take a seat (Premium). Omitted, GitLab lists both
 - `user_ids` (array of integers): Filter the results to only the listed user IDs
 
@@ -18971,23 +18909,23 @@ Update a project's settings. Returns: the updated project with its current confi
 - `infrastructure_access_level` (string): Infrastructure access level
 - `issue_branch_template` (string): Template for branch names created from issues. Pass an empty string to go back to the default template. Omit the field to leave it untouched
 - `issues_access_level` (string): Issues access level
-- `issues_enabled` (boolean): Enable/disable issues feature (use 'issues_enabled' not 'issues_access_level')
+- `issues_enabled` (boolean): Enable issues feature (deprecated: use issues_access_level)
 - `issues_template` (string): Default issue description template. Pass an empty string to remove it. Omit the field to leave it untouched
-- `jobs_enabled` (boolean): Enable CI/CD jobs
+- `jobs_enabled` (boolean): Enable CI/CD jobs (deprecated: use builds_access_level)
 - `keep_latest_artifact` (boolean): Keep the latest artifact for each pipeline
 - `lfs_enabled` (boolean): Enable Git LFS
 - `max_artifacts_size` (integer): Maximum artifacts size in MB. Pass 0 to go back to the instance's limit. Omit the field to leave it untouched
 - `max_pipelines_per_merge_train` (integer): Maximum number of pipelines a merge train runs in parallel, 1 or more. The limit of the instance's plan applies where it is lower. Pass 0 to go back to the plan's limit. Omit the field to leave it untouched
 - `merge_commit_template` (string): Template for merge commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched
 - `merge_method` (string): Merge method: merge (default merge commit), rebase_merge (rebase then merge commit), or ff (fast-forward, no merge commit).
-- `merge_pipelines_enabled` (boolean): Enable merged results pipelines
+- `merge_pipelines_enabled` (boolean): Enable merged results pipelines. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free whose administrator turned registration features on: anywhere else GitLab ignores it
 - `merge_request_title_regex` (string): Regex that MR titles must match. Pass an empty string to remove it. Omit the field to leave it untouched
 - `merge_request_title_regex_description` (string): Human-readable description for the MR title regex. Pass an empty string to remove it. Omit the field to leave it untouched
 - `merge_requests_access_level` (string): Merge requests access level
-- `merge_requests_enabled` (boolean): Enable merge requests feature
+- `merge_requests_enabled` (boolean): Enable merge requests feature (deprecated: use merge_requests_access_level)
 - `merge_requests_template` (string): Default merge request description template. Pass an empty string to remove it. Omit the field to leave it untouched
 - `merge_train_enforcement` (string): Who may merge a merge request around the merge train: allow_bypass, enforce_for_all_users or enforce_with_owner_override. It has no effect unless merge trains are enabled
-- `merge_trains_enabled` (boolean): Enable merge trains
+- `merge_trains_enabled` (boolean): Enable merge trains. Needs merged results pipelines, which merge_pipelines_enabled turns on
 - `merge_trains_skip_train_allowed` (boolean): Allow skipping the merge train
 - `mirror` (boolean): Enable pull mirroring from import_url. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead
 - `mirror_branch_regex` (string): Only mirror branches matching this regex. Pass an empty string to remove it, so every branch is mirrored. GitLab before 19.6 refuses an update carrying this field alone, so send it beside another setting. Omit the field to leave it untouched. Deprecated by GitLab on this route: use project.pull_mirror_configure instead
@@ -19012,7 +18950,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `printing_merge_request_link_enabled` (boolean): Show the create-merge-request link after pushing
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `protect_merge_request_pipelines` (boolean): Prevent merge request pipeline settings from being modified by users with lower permissions
-- `public_builds` (boolean): Enable public access to pipelines
+- `public_builds` (boolean): Enable public access to pipelines (deprecated: use public_jobs)
 - `public_jobs` (boolean): Enable public access to pipelines
 - `releases_access_level` (string): Releases access level
 - `remove_avatar` (boolean): Remove the project's avatar. To replace it instead, use project.upload_avatar
@@ -19043,7 +18981,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `warn_about_potentially_unwanted_characters` (boolean): Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones
 - `web_based_commit_signing_enabled` (boolean): Sign the commits made in the GitLab UI. GitLab.com only: GitLab drops it elsewhere, and where the project's group already turns it on
 - `wiki_access_level` (string): Wiki access level
-- `wiki_enabled` (boolean): Enable wiki feature
+- `wiki_enabled` (boolean): Enable wiki feature (deprecated: use wiki_access_level)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -19148,19 +19086,18 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_protected_branch_update
 
-Update an existing protected branch rule: allow-force-push, CODEOWNERS approval, rename, or fine-grained allowed_to_push/merge/unprotect entries. Returns: the updated rule with its access-level arrays. See also: gitlab_protected_branch_get, gitlab_protected_branches_list, gitlab_branch_protect.
+Update an existing protected branch rule: allow-force-push, or access entries added, or removed by id with _destroy. An update adds to the rule, so replacing a role takes both in one call. Returns: the updated rule with its access-level arrays, marked as an error that names the part when GitLab left one out. See also: gitlab_protected_branch_get, gitlab_protected_branches_list, gitlab_branch_protect.
 
 **Parameters:**
 
 - `allow_force_push` (boolean): Allow force push to this branch
-- `allowed_to_merge` (array of objects): Fine-grained merge access entries (by user, group, custom role, deploy key, or access level)
-- `allowed_to_push` (array of objects): Fine-grained push access entries (by user, group, custom role, deploy key, or access level)
-- `allowed_to_unprotect` (array of objects): Fine-grained unprotect access entries (by user, group, custom role, deploy key, or access level)
+- `allowed_to_merge` (array of objects): Entries to add to who may merge, to change by id, or to remove by id with _destroy. GitLab takes a deploy key for pushing alone. An added entry narrows nothing while an older one is wider
+- `allowed_to_push` (array of objects): Entries to add to who may push, and entries to remove by id with _destroy. Community Edition adds deploy keys alone, from GitLab 18.11, and removes an entry of any kind by its id from 19.7. Enterprise Edition also adds what else the entry offers. An added entry narrows nothing while an older one is wider, and a rule left with no push entry lets nobody push
+- `allowed_to_unprotect` (array of objects): Entries to add to who may unprotect, to change by id, or to remove by id with _destroy. GitLab takes a deploy key for pushing alone. They restrict nothing in a project whose plan is Free, although GitLab stores and answers them
 - `branch_name` (string) (required): Name of the protected branch to update
 - `code_owner_approval_required` (boolean): Require CODEOWNERS approval
-- `name` (string): New name or wildcard for the protected branch rule (rename)
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `unprotect_access_level` (integer): Role allowed to unprotect the branch as well (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect
+- `unprotect_access_level` (integer): Role allowed to unprotect the branch as well (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect. It restricts nothing in a project whose plan is Free, although GitLab stores and answers it
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -19704,7 +19641,7 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_remove_billable_group_member
 
-Remove a billable member from a group, freeing a seat (Premium/Ultimate, destructive, requires confirmation). Returns: a removal confirmation. See also: gitlab_list_billable_group_members, gitlab_list_billable_member_memberships, gitlab_group_members_list.
+Remove a billable member from a group, freeing a seat (GitLab Enterprise Edition, destructive, requires confirmation). Returns: a removal confirmation. See also: gitlab_list_billable_group_members, gitlab_list_billable_member_memberships, gitlab_group_members_list.
 
 **Parameters:**
 
@@ -20757,7 +20694,7 @@ Search code blobs across global, group, or project scope.
 - `query` (string) (required): Search query text (param 'query' not 'search')
 - `ref` (string): Branch or tag name to search in (default: default branch)
 - `regex` (boolean): Search the query as a regular expression (true) or as literal text (false). Honored by exact code search alone (search_type zoekt), which reads the query as a regular expression when this is left out. GitLab Enterprise 18.9 and later refuses it on any other backend, false included, and so on a project search of a ref other than the default branch, which always runs basic search, unless the token carries the mcp scope. Earlier releases and Community Edition ignore it
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20773,7 +20710,7 @@ Search commit messages across global, group, or project scope. Returns: matching
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query string
 - `ref` (string): Branch or tag whose commits a project search reads (default: the default branch). Group and instance searches do not take it
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20806,7 +20743,7 @@ Search issues across global, group, or project scope. Returns: matching issues w
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query text (param 'query' not 'search')
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 - `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -20823,7 +20760,7 @@ Search merge requests across global, group, or project scope. Returns: matching 
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query text (param 'query' not 'search')
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 - `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -20839,7 +20776,7 @@ Search milestones across global, group, or project scope. Returns: matching mile
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query string
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20853,7 +20790,7 @@ Search note bodies within one project. Returns: matching notes with body, author
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string) (required): Project ID or URL-encoded path
 - `query` (string) (required): Search query string
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20868,7 +20805,7 @@ Search projects globally or within a group by name, path, or description. Return
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `query` (string) (required): Search query string
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 - `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -20896,7 +20833,7 @@ Search snippet titles globally. Returns: matching snippets with title, file name
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `query` (string) (required): Search query string
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20912,7 +20849,7 @@ Search users across global, group, or project scope. Returns: matching users wit
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query string
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 - `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -20929,7 +20866,7 @@ Search wiki blobs across global, group, or project scope. Returns: the file of e
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query string
 - `ref` (string): Branch or tag of the wiki repository a project search reads (default: the default branch). Group and instance searches do not take it
-- `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `search_type` (string): Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -21138,7 +21075,7 @@ Configure (create or update) any group integration by slug, passing the integrat
 - `config` (object): Integration configuration parameters as documented for the chosen slug in doc/api/group_integrations.md (sent verbatim as the request body). For example workday expects people_report_url, workforce_units_report_url and token_url, all three https, with client_id, client_secret and refresh_token. From GitLab 19.7 telegram also takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables. GitLab ignores all of it for an integration that already inherits its settings, unless it carries use_inherited_settings false
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `slug` (string) (required): Integration slug to configure (e.g. slack, jira, harbor). A group also takes workday, which a project does not: on a top-level group of GitLab.com with Ultimate, from GitLab 19.7, while the workday_integration feature flag is on. See doc/api/group_integrations.md for the supported list and each integration's config fields
+- `slug` (string) (required): Integration slug to configure (e.g. slack, jira, harbor). A group also takes workday, which a project does not: on a top-level group of GitLab.com with Ultimate, from GitLab 19.7, while the workday_integration feature flag is on. The google-cloud-platform one is on GitLab.com alone as well. See doc/api/group_integrations.md for the supported list and each integration's config fields
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
@@ -21151,7 +21088,7 @@ Configure (create or update) any project integration by slug, passing the integr
 - `config` (object): Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password. From GitLab 19.7 a chat integration also takes filter, the rules that narrow which events it posts about, telegram takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables. GitLab ignores all of it for an integration that already inherits its settings, unless it carries use_inherited_settings false
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `slug` (string) (required): Integration slug to configure (e.g. slack, harbor, jenkins, google-play). See doc/api/integrations.md for the full list and each integration's config fields
+- `slug` (string) (required): Integration slug to configure (e.g. slack, harbor, jenkins, google-play). See doc/api/integrations.md for the full list and each integration's config fields. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or, on a self-managed Enterprise Edition without a license, Service Ping with the paid features it opens turned on
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
@@ -21165,12 +21102,12 @@ Configure the Jira integration for a project. Sets up the connection to a Jira i
 - `comment_on_event_enabled` (boolean): Add comments on Jira issues for events
 - `commit_events` (boolean): Trigger on commit events
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
-- `customize_jira_issue_enabled` (boolean): Customize the Jira issue created for vulnerabilities
+- `customize_jira_issue_enabled` (boolean): Customize the Jira issue created for vulnerabilities (Ultimate)
 - `issues_enabled` (boolean): Enable Jira issues integration
 - `jira_allowed_statuses_as_string` (string): Comma-separated list of allowed Jira statuses (used with jira_status_check_enabled). Pass an empty string to remove them. Omit the field to leave them untouched
 - `jira_assignee_check_enabled` (boolean): Require the referenced Jira issue to have an assignee
 - `jira_auth_type` (integer): Jira authentication type: 0=basic, 1=Jira personal access token (Jira Data Center and Jira Server only), 2=Jira Cloud service account (GitLab 19.0 and later, needs api_url)
-- `jira_check_enabled` (boolean): Require commits/MRs to reference a Jira issue
+- `jira_check_enabled` (boolean): Require commits/MRs to reference a Jira issue. Needs GitLab Enterprise Edition
 - `jira_exists_check_enabled` (boolean): Require that the referenced Jira issue exists
 - `jira_issue_prefix` (string): Jira issue key prefix. Pass an empty string to remove it. Omit the field to leave it untouched
 - `jira_issue_regex` (string): Custom regex for Jira issue keys. Pass an empty string to remove it. Omit the field to leave it untouched
@@ -21184,7 +21121,7 @@ Configure the Jira integration for a project. Sets up the connection to a Jira i
 - `url` (string) (required): Jira instance base URL
 - `use_inherited_settings` (boolean): Pass true to inherit the settings of the closest parent group that has them, or of the instance. GitLab then ignores every other value of the call. An integration that already inherits keeps doing so when this is omitted, so pass false to give the project its own settings
 - `username` (string): Jira username. Pass an empty string to remove it, which GitLab refuses under basic authentication. Omit the field to leave it untouched
-- `vulnerabilities_enabled` (boolean): Create Jira issues for vulnerabilities
+- `vulnerabilities_enabled` (boolean): Create Jira issues for vulnerabilities (Ultimate)
 - `vulnerabilities_issuetype` (integer): Jira issue type ID used for vulnerability tickets (when vulnerabilities_enabled is true)
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
@@ -21698,16 +21635,16 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_tag_protect
 
-Protect a tag or wildcard pattern with create access levels. Returns: the protected tag with its resolved create access levels. See also: gitlab_tag_unprotect, gitlab_tag_list_protected, gitlab_tag_get_protected.
+Protect a tag or wildcard pattern with create access levels. Returns: the protected tag with its resolved create access levels, marked as an error that names the part when GitLab left one out. Idempotent: a name already protected is not changed, and the answer says what of the call its rule does not hold. See also: gitlab_tag_unprotect, gitlab_tag_list_protected, gitlab_tag_get_protected.
 
 **Parameters:**
 
-- `allowed_to_create` (array of objects): Granular create permissions (user_id, group_id, deploy_key_id, access_level)
-- `create_access_level` (integer): Role allowed to create the tag, Maintainer when left out: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
+- `allowed_to_create` (array of objects): Who may create the tag, one per entry. Community Edition takes deploy keys alone, from GitLab 18.11. Enterprise Edition also takes what else the entry offers. The most permissive entry wins, so access level 0 closes nothing beside another entry
+- `create_access_level` (integer): Role allowed to create the tag, Maintainer when left out with no allowed_to_create entry (beside an entry the most permissive of the two wins): 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `tag_name` (string) (required): Tag name or wildcard pattern (e.g. 'v*')
 
-Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_tag_unprotect
 
@@ -21748,7 +21685,7 @@ List the authenticated user's to-do items with optional filtering and pagination
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (integer): Filter by project ID
 - `state` (string): Filter by state: pending or done (default: pending)
-- `type` (string): Filter by target type, for example Issue, MergeRequest, Commit, Epic, Project or Namespace (a group)
+- `type` (string): Filter by target type, for example Issue, MergeRequest, Commit, Project or Namespace (a group)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -22155,7 +22092,7 @@ Update GitLab application settings, any of those GitLab 19.7 takes. Returns: the
 
 **Parameters:**
 
-- `settings` (object) (required): Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those.
+- `settings` (object) (required): Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too, except one only a GitLab edition or tier this instance does not have takes, which is refused with what it needs. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those.
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -22197,7 +22134,7 @@ Update an existing work item by namespace path and IID. Returns: the updated wor
 - `add_label_ids` (array of integers): Global IDs of labels to add
 - `agent_plan` (object): Plan an agent wrote for an issue or a task, and how ready it is to be carried out. Ignored without an error when the token's user may not edit it. Needs GitLab 19.0 or later
 - `assignee_ids` (array of integers): Global IDs of assignees. Replaces the current assignees. Pass an empty array [] to remove every assignee. An ID of 0 or below is refused. Omit the field to leave assignees untouched
-- `award_emoji` (object): Adds, removes or toggles an emoji reaction of the token's user. Ignored without an error when the user may not react
+- `award_emoji` (object): Adds, removes or toggles an emoji reaction of the token's user. Ignored without an error when the user may not react. Change a thumbs up in a call of its own: GitLab 19.7 answers 500 and saves nothing when the same call changes the title, the description, the confidentiality or the time estimate
 - `clear_health_status` (boolean): Set true to remove the health status. Refused beside health_status
 - `color` (string): Color hex code (e.g. #fefefe)
 - `confidential` (boolean): Whether the work item is confidential. Ignored without an error when the token's user may not edit the item's metadata
@@ -22418,7 +22355,7 @@ Update the current user's preferences. Returns: every preference after the updat
 - `mobile_push_working_hours_start` (integer): Start of the working hours as minutes after midnight, 0 to 1439 (540 is 09:00)
 - `mobile_push_working_hours_time_zone` (string): IANA time zone the working hours are defined in, such as Europe/Berlin
 - `pass_user_identities_to_ci_jwt` (boolean): If true, passes the user's external identities to CI jobs as part of a JSON web token
-- `policy_advanced_editor` (boolean): If true, enables the advanced editor of security policies
+- `policy_advanced_editor` (boolean): If true, enables the advanced editor of security policies. Needs GitLab Enterprise Edition, which alone has that editor
 - `show_whitespace_in_diffs` (boolean): If true, the user sees whitespace changes in diffs
 - `view_diffs_file_by_file` (boolean): If true, the user sees only one file diff per page
 
@@ -23997,9 +23934,68 @@ Update a work item saved view by numeric ID. Returns: the updated view with id, 
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### Self-managed only (3 tools)
+### Self-managed only (10 tools)
 
 Registered on a self-managed or Dedicated Enterprise/Premium instance and not on GitLab.com.
+
+#### gitlab_add_license
+
+Add a GitLab Enterprise license. Returns: the installed license with plan, expiration, and entitlements. See also: gitlab_get_license, gitlab_delete_license.
+
+**Parameters:**
+
+- `license` (string) (required): The license string (Base64-encoded)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_admin_license_get_by_id
+
+Get a license by id. Returns: the license with plan, dates, licensee, add-ons, user limit and active users. See also: gitlab_admin_license_list, gitlab_delete_license.
+
+**Parameters:**
+
+- `id` (integer) (required): License ID, from admin.license_list
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_admin_license_list
+
+List all licenses. Returns: the licenses with id, plan, dates, licensee, add-ons and user limit. See also: gitlab_admin_license_get_by_id, gitlab_get_license.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_admin_license_refresh_billable_users
+
+Recalculate a license's billable users. Returns: GitLab's acceptance. See also: gitlab_admin_license_get_by_id.
+
+**Parameters:**
+
+- `id` (integer) (required): License ID, from admin.license_list
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_admin_license_usage_export
+
+Download the license usage export, its license key redacted. With an offline cloud license GitLab records the export in an instance setting. Returns: the CSV content and its size. See also: gitlab_get_license.
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_delete_license
+
+Delete an instance license. Returns: a success status. See also: gitlab_get_license, gitlab_add_license.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `id` (integer) (required): License ID to delete
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_get_license
+
+Get the active instance license. Returns: the license with plan, expires_at, user_limit, active_users, and add-ons. See also: gitlab_add_license, gitlab_delete_license.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_orbit_exclude_group
 

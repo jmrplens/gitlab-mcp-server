@@ -30,206 +30,206 @@ Algunas funciones de nivel de proyecto también son acciones de este grupo: los 
 
 Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 186:
 
-- **Free**: 139
-- **Premium**: 182
-- **Ultimate**: 186
+- **Free**: 132 en Community Edition, 139 en una instancia Enterprise Edition sin licencia, 140 en GitLab.com
+- **Premium**: 174 en una instancia autogestionada, 175 en GitLab.com
+- **Ultimate**: 178 en una instancia autogestionada, 179 en GitLab.com
 
 Solo se lista para un token que tenga `admin_mode`: el servidor quita el grupo de todas las superficies a un token cuyos ámbitos conoce y que no lo tiene.
 
-Acciones de solo lectura: 75 de 186, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 75 de las 186.
+Acciones de solo lectura, las que conserva un despliegue en modo de solo lectura: 72 de las 178 que sirve una instancia autogestionada, y 72 de las 179 que sirve GitLab.com. A un token con `read_api` y sin `api` se le sirven 72 de las 178 en una instancia autogestionada, y 71 de las 179 en GitLab.com.
 
 ## Acciones
 
-La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
+La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)). Un parámetro seguido de Enterprise Edition entre paréntesis se sirve en toda instancia Enterprise Edition y en GitLab.com, con licencia o sin ella, y no en Community Edition, donde no tiene efecto. Un valor seguido de un nivel entre paréntesis solo se ofrece a partir de ese nivel, y uno seguido de Enterprise Edition, en toda instancia que no sea Community Edition.
 
-| Acción                                                                                         | Nivel    | Individual                                            |
-| ---------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------- |
-| [`admin.active_context_collection_update`](#adminactive_context_collection_update)             | Premium  | `gitlab_admin_active_context_collection_update`       |
-| [`admin.active_context_connection_activate`](#adminactive_context_connection_activate)         | Premium  | `gitlab_admin_active_context_connection_activate`     |
-| [`admin.active_context_connection_deactivate`](#adminactive_context_connection_deactivate)     | Premium  | `gitlab_admin_active_context_connection_deactivate`   |
-| [`admin.active_context_connection_list`](#adminactive_context_connection_list)                 | Premium  | `gitlab_admin_active_context_connection_list`         |
-| [`admin.active_context_dead_queue_clear`](#adminactive_context_dead_queue_clear)               | Premium  | `gitlab_admin_active_context_dead_queue_clear`        |
-| [`admin.active_context_dead_queue_replay`](#adminactive_context_dead_queue_replay)             | Premium  | `gitlab_admin_active_context_dead_queue_replay`       |
-| [`admin.active_context_namespace_update`](#adminactive_context_namespace_update)               | Premium  | `gitlab_admin_active_context_namespace_update`        |
-| [`admin.ai_catalog_seed_external_agents`](#adminai_catalog_seed_external_agents)               | Premium  | `gitlab_admin_ai_catalog_seed_external_agents`        |
-| [`admin.alert_metric_image_delete`](#adminalert_metric_image_delete)                           | Free     | `gitlab_delete_alert_metric_image`                    |
-| [`admin.alert_metric_image_list`](#adminalert_metric_image_list)                               | Free     | `gitlab_list_alert_metric_images`                     |
-| [`admin.alert_metric_image_update`](#adminalert_metric_image_update)                           | Free     | `gitlab_update_alert_metric_image`                    |
-| [`admin.alert_metric_image_upload`](#adminalert_metric_image_upload)                           | Free     | `gitlab_upload_alert_metric_image`                    |
-| [`admin.app_statistics_get`](#adminapp_statistics_get)                                         | Free     | `gitlab_get_application_statistics`                   |
-| [`admin.appearance_get`](#adminappearance_get)                                                 | Free     | `gitlab_get_appearance`                               |
-| [`admin.appearance_update`](#adminappearance_update)                                           | Free     | `gitlab_update_appearance`                            |
-| [`admin.application_create`](#adminapplication_create)                                         | Free     | `gitlab_create_application`                           |
-| [`admin.application_delete`](#adminapplication_delete)                                         | Free     | `gitlab_delete_application`                           |
-| [`admin.application_list`](#adminapplication_list)                                             | Free     | `gitlab_list_applications`                            |
-| [`admin.application_renew_secret`](#adminapplication_renew_secret)                             | Free     | `gitlab_renew_application_secret`                     |
-| [`admin.batched_background_migration_get`](#adminbatched_background_migration_get)             | Free     | `gitlab_admin_batched_background_migration_get`       |
-| [`admin.batched_background_migration_list`](#adminbatched_background_migration_list)           | Free     | `gitlab_admin_batched_background_migration_list`      |
-| [`admin.batched_background_migration_pause`](#adminbatched_background_migration_pause)         | Free     | `gitlab_admin_batched_background_migration_pause`     |
-| [`admin.batched_background_migration_resume`](#adminbatched_background_migration_resume)       | Free     | `gitlab_admin_batched_background_migration_resume`    |
-| [`admin.batched_background_operation_get`](#adminbatched_background_operation_get)             | Free     | `gitlab_admin_batched_background_operation_get`       |
-| [`admin.batched_background_operation_list`](#adminbatched_background_operation_list)           | Free     | `gitlab_admin_batched_background_operation_list`      |
-| [`admin.batched_background_operation_restart`](#adminbatched_background_operation_restart)     | Free     | `gitlab_admin_batched_background_operation_restart`   |
-| [`admin.batched_background_operation_stop`](#adminbatched_background_operation_stop)           | Free     | `gitlab_admin_batched_background_operation_stop`      |
-| [`admin.broadcast_message_create`](#adminbroadcast_message_create)                             | Free     | `gitlab_create_broadcast_message`                     |
-| [`admin.broadcast_message_delete`](#adminbroadcast_message_delete)                             | Free     | `gitlab_delete_broadcast_message`                     |
-| [`admin.broadcast_message_get`](#adminbroadcast_message_get)                                   | Free     | `gitlab_get_broadcast_message`                        |
-| [`admin.broadcast_message_list`](#adminbroadcast_message_list)                                 | Free     | `gitlab_list_broadcast_messages`                      |
-| [`admin.broadcast_message_update`](#adminbroadcast_message_update)                             | Free     | `gitlab_update_broadcast_message`                     |
-| [`admin.bulk_import_cancel`](#adminbulk_import_cancel)                                         | Free     | `gitlab_cancel_bulk_import`                           |
-| [`admin.bulk_import_entity_failures`](#adminbulk_import_entity_failures)                       | Free     | `gitlab_list_bulk_import_entity_failures`             |
-| [`admin.bulk_import_entity_get`](#adminbulk_import_entity_get)                                 | Free     | `gitlab_get_bulk_import_entity`                       |
-| [`admin.bulk_import_entity_list`](#adminbulk_import_entity_list)                               | Free     | `gitlab_list_bulk_import_entities`                    |
-| [`admin.bulk_import_get`](#adminbulk_import_get)                                               | Free     | `gitlab_get_bulk_import`                              |
-| [`admin.bulk_import_list`](#adminbulk_import_list)                                             | Free     | `gitlab_list_bulk_imports`                            |
-| [`admin.bulk_import_start`](#adminbulk_import_start)                                           | Free     | `gitlab_start_bulk_import`                            |
-| [`admin.cluster_agent_delete`](#admincluster_agent_delete)                                     | Free     | `gitlab_delete_cluster_agent`                         |
-| [`admin.cluster_agent_get`](#admincluster_agent_get)                                           | Free     | `gitlab_get_cluster_agent`                            |
-| [`admin.cluster_agent_list`](#admincluster_agent_list)                                         | Free     | `gitlab_list_cluster_agents`                          |
-| [`admin.cluster_agent_register`](#admincluster_agent_register)                                 | Free     | `gitlab_register_cluster_agent`                       |
-| [`admin.cluster_agent_token_create`](#admincluster_agent_token_create)                         | Free     | `gitlab_create_cluster_agent_token`                   |
-| [`admin.cluster_agent_token_get`](#admincluster_agent_token_get)                               | Free     | `gitlab_get_cluster_agent_token`                      |
-| [`admin.cluster_agent_token_list`](#admincluster_agent_token_list)                             | Free     | `gitlab_list_cluster_agent_tokens`                    |
-| [`admin.cluster_agent_token_revoke`](#admincluster_agent_token_revoke)                         | Free     | `gitlab_revoke_cluster_agent_token`                   |
-| [`admin.cluster_agent_url_config_create`](#admincluster_agent_url_config_create)               | Ultimate | `gitlab_admin_cluster_agent_url_config_create`        |
-| [`admin.cluster_agent_url_config_delete`](#admincluster_agent_url_config_delete)               | Ultimate | `gitlab_admin_cluster_agent_url_config_delete`        |
-| [`admin.cluster_agent_url_config_get`](#admincluster_agent_url_config_get)                     | Ultimate | `gitlab_admin_cluster_agent_url_config_get`           |
-| [`admin.cluster_agent_url_config_list`](#admincluster_agent_url_config_list)                   | Ultimate | `gitlab_admin_cluster_agent_url_config_list`          |
-| [`admin.credit_card_validation_update`](#admincredit_card_validation_update)                   | Free     | `gitlab_admin_credit_card_validation_update`          |
-| [`admin.custom_attr_delete`](#admincustom_attr_delete)                                         | Free     | `gitlab_delete_custom_attribute`                      |
-| [`admin.custom_attr_get`](#admincustom_attr_get)                                               | Free     | `gitlab_get_custom_attribute`                         |
-| [`admin.custom_attr_list`](#admincustom_attr_list)                                             | Free     | `gitlab_list_custom_attributes`                       |
-| [`admin.custom_attr_set`](#admincustom_attr_set)                                               | Free     | `gitlab_set_custom_attribute`                         |
-| [`admin.data_management_checksum`](#admindata_management_checksum)                             | Premium  | `gitlab_admin_data_management_checksum`               |
-| [`admin.data_management_checksum_all`](#admindata_management_checksum_all)                     | Premium  | `gitlab_admin_data_management_checksum_all`           |
-| [`admin.data_management_get`](#admindata_management_get)                                       | Premium  | `gitlab_admin_data_management_get`                    |
-| [`admin.data_management_list`](#admindata_management_list)                                     | Premium  | `gitlab_admin_data_management_list`                   |
-| [`admin.db_dictionary_table_get`](#admindb_dictionary_table_get)                               | Free     | `gitlab_admin_db_dictionary_table_get`                |
-| [`admin.db_dictionary_table_list`](#admindb_dictionary_table_list)                             | Free     | `gitlab_admin_db_dictionary_table_list`               |
-| [`admin.db_migration_mark`](#admindb_migration_mark)                                           | Free     | `gitlab_mark_migration`                               |
-| [`admin.db_migration_pending_list`](#admindb_migration_pending_list)                           | Free     | `gitlab_admin_db_migration_pending_list`              |
-| [`admin.dependency_proxy_delete`](#admindependency_proxy_delete)                               | Free     | `gitlab_purge_dependency_proxy`                       |
-| [`admin.elasticsearch_namespace_rollback`](#adminelasticsearch_namespace_rollback)             | Premium  | `gitlab_admin_elasticsearch_namespace_rollback`       |
-| [`admin.elasticsearch_namespace_rollout`](#adminelasticsearch_namespace_rollout)               | Premium  | `gitlab_admin_elasticsearch_namespace_rollout`        |
-| [`admin.error_tracking_create`](#adminerror_tracking_create)                                   | Free     | `gitlab_create_error_tracking_client_key`             |
-| [`admin.error_tracking_create_settings`](#adminerror_tracking_create_settings)                 | Free     | `gitlab_admin_error_tracking_create_settings`         |
-| [`admin.error_tracking_delete`](#adminerror_tracking_delete)                                   | Free     | `gitlab_delete_error_tracking_client_key`             |
-| [`admin.error_tracking_get_settings`](#adminerror_tracking_get_settings)                       | Free     | `gitlab_get_error_tracking_settings`                  |
-| [`admin.error_tracking_list`](#adminerror_tracking_list)                                       | Free     | `gitlab_list_error_tracking_client_keys`              |
-| [`admin.error_tracking_update_settings`](#adminerror_tracking_update_settings)                 | Free     | `gitlab_enable_disable_error_tracking`                |
-| [`admin.experiment_assignment_create`](#adminexperiment_assignment_create)                     | Premium  | `gitlab_admin_experiment_assignment_create`           |
-| [`admin.experiment_assignment_delete`](#adminexperiment_assignment_delete)                     | Premium  | `gitlab_admin_experiment_assignment_delete`           |
-| [`admin.experiment_assignment_get`](#adminexperiment_assignment_get)                           | Premium  | `gitlab_admin_experiment_assignment_get`              |
-| [`admin.experiment_cache_delete`](#adminexperiment_cache_delete)                               | Premium  | `gitlab_admin_experiment_cache_delete`                |
-| [`admin.experiment_list`](#adminexperiment_list)                                               | Premium  | `gitlab_admin_experiment_list`                        |
-| [`admin.feature_delete`](#adminfeature_delete)                                                 | Free     | `gitlab_delete_feature_flag`                          |
-| [`admin.feature_list`](#adminfeature_list)                                                     | Free     | `gitlab_list_features`                                |
-| [`admin.feature_list_definitions`](#adminfeature_list_definitions)                             | Free     | `gitlab_list_feature_definitions`                     |
-| [`admin.feature_set`](#adminfeature_set)                                                       | Free     | `gitlab_set_feature_flag`                             |
-| [`admin.import_bitbucket`](#adminimport_bitbucket)                                             | Free     | `gitlab_import_from_bitbucket_cloud`                  |
-| [`admin.import_bitbucket_server`](#adminimport_bitbucket_server)                               | Free     | `gitlab_import_from_bitbucket_server`                 |
-| [`admin.import_cancel_github`](#adminimport_cancel_github)                                     | Free     | `gitlab_cancel_github_import`                         |
-| [`admin.import_gists`](#adminimport_gists)                                                     | Free     | `gitlab_import_github_gists`                          |
-| [`admin.import_github`](#adminimport_github)                                                   | Free     | `gitlab_import_from_github`                           |
-| [`admin.import_restore_github_updates`](#adminimport_restore_github_updates)                   | Premium  | `gitlab_admin_import_restore_github_updates`          |
-| [`admin.knowledge_graph_namespace_disable`](#adminknowledge_graph_namespace_disable)           | Premium  | `gitlab_admin_knowledge_graph_namespace_disable`      |
-| [`admin.knowledge_graph_namespace_enable`](#adminknowledge_graph_namespace_enable)             | Premium  | `gitlab_admin_knowledge_graph_namespace_enable`       |
-| [`admin.knowledge_graph_namespace_list`](#adminknowledge_graph_namespace_list)                 | Premium  | `gitlab_admin_knowledge_graph_namespace_list`         |
-| [`admin.license_add`](#adminlicense_add)                                                       | Free     | `gitlab_add_license`                                  |
-| [`admin.license_delete`](#adminlicense_delete)                                                 | Free     | `gitlab_delete_license`                               |
-| [`admin.license_get`](#adminlicense_get)                                                       | Free     | `gitlab_get_license`                                  |
-| [`admin.license_get_by_id`](#adminlicense_get_by_id)                                           | Free     | `gitlab_admin_license_get_by_id`                      |
-| [`admin.license_list`](#adminlicense_list)                                                     | Free     | `gitlab_admin_license_list`                           |
-| [`admin.license_refresh_billable_users`](#adminlicense_refresh_billable_users)                 | Free     | `gitlab_admin_license_refresh_billable_users`         |
-| [`admin.license_usage_export`](#adminlicense_usage_export)                                     | Free     | `gitlab_admin_license_usage_export`                   |
-| [`admin.metadata_get`](#adminmetadata_get)                                                     | Free     | `gitlab_get_metadata`                                 |
-| [`admin.namespace_add_on_purchase_create`](#adminnamespace_add_on_purchase_create)             | Premium  | `gitlab_admin_namespace_add_on_purchase_create`       |
-| [`admin.namespace_add_on_purchase_get`](#adminnamespace_add_on_purchase_get)                   | Premium  | `gitlab_admin_namespace_add_on_purchase_get`          |
-| [`admin.namespace_add_on_purchase_update`](#adminnamespace_add_on_purchase_update)             | Premium  | `gitlab_admin_namespace_add_on_purchase_update`       |
-| [`admin.namespace_compute_minutes_create`](#adminnamespace_compute_minutes_create)             | Premium  | `gitlab_admin_namespace_compute_minutes_create`       |
-| [`admin.namespace_compute_minutes_move`](#adminnamespace_compute_minutes_move)                 | Premium  | `gitlab_admin_namespace_compute_minutes_move`         |
-| [`admin.namespace_subscription_create`](#adminnamespace_subscription_create)                   | Premium  | `gitlab_admin_namespace_subscription_create`          |
-| [`admin.namespace_subscription_get`](#adminnamespace_subscription_get)                         | Premium  | `gitlab_admin_namespace_subscription_get`             |
-| [`admin.namespace_subscription_update`](#adminnamespace_subscription_update)                   | Premium  | `gitlab_admin_namespace_subscription_update`          |
-| [`admin.namespace_update`](#adminnamespace_update)                                             | Premium  | `gitlab_admin_namespace_update`                       |
-| [`admin.offline_export_cancel`](#adminoffline_export_cancel)                                   | Free     | `gitlab_admin_offline_export_cancel`                  |
-| [`admin.offline_export_create`](#adminoffline_export_create)                                   | Free     | `gitlab_admin_offline_export_create`                  |
-| [`admin.offline_export_get`](#adminoffline_export_get)                                         | Free     | `gitlab_admin_offline_export_get`                     |
-| [`admin.offline_export_list`](#adminoffline_export_list)                                       | Free     | `gitlab_admin_offline_export_list`                    |
-| [`admin.offline_import_create`](#adminoffline_import_create)                                   | Free     | `gitlab_admin_offline_import_create`                  |
-| [`admin.offline_import_list`](#adminoffline_import_list)                                       | Free     | `gitlab_admin_offline_import_list`                    |
-| [`admin.organization_restore`](#adminorganization_restore)                                     | Free     | `gitlab_admin_organization_restore`                   |
-| [`admin.organization_transfer_users`](#adminorganization_transfer_users)                       | Free     | `gitlab_admin_organization_transfer_users`            |
-| [`admin.plan_limits_change`](#adminplan_limits_change)                                         | Free     | `gitlab_change_plan_limits`                           |
-| [`admin.plan_limits_get`](#adminplan_limits_get)                                               | Free     | `gitlab_get_plan_limits`                              |
-| [`admin.search_migration_get`](#adminsearch_migration_get)                                     | Premium  | `gitlab_admin_search_migration_get`                   |
-| [`admin.search_migration_list`](#adminsearch_migration_list)                                   | Premium  | `gitlab_admin_search_migration_list`                  |
-| [`admin.secure_file_create`](#adminsecure_file_create)                                         | Free     | `gitlab_create_secure_file`                           |
-| [`admin.secure_file_delete`](#adminsecure_file_delete)                                         | Free     | `gitlab_remove_secure_file`                           |
-| [`admin.secure_file_download`](#adminsecure_file_download)                                     | Free     | `gitlab_admin_secure_file_download`                   |
-| [`admin.secure_file_get`](#adminsecure_file_get)                                               | Free     | `gitlab_show_secure_file`                             |
-| [`admin.secure_file_list`](#adminsecure_file_list)                                             | Free     | `gitlab_list_secure_files`                            |
-| [`admin.settings_get`](#adminsettings_get)                                                     | Free     | `gitlab_get_settings`                                 |
-| [`admin.settings_update`](#adminsettings_update)                                               | Free     | `gitlab_update_settings`                              |
-| [`admin.sidekiq_compound_metrics`](#adminsidekiq_compound_metrics)                             | Free     | `gitlab_get_sidekiq_compound_metrics`                 |
-| [`admin.sidekiq_concurrency_limit_delete`](#adminsidekiq_concurrency_limit_delete)             | Free     | `gitlab_admin_sidekiq_concurrency_limit_delete`       |
-| [`admin.sidekiq_concurrency_limit_get`](#adminsidekiq_concurrency_limit_get)                   | Free     | `gitlab_admin_sidekiq_concurrency_limit_get`          |
-| [`admin.sidekiq_concurrency_limit_set`](#adminsidekiq_concurrency_limit_set)                   | Free     | `gitlab_admin_sidekiq_concurrency_limit_set`          |
-| [`admin.sidekiq_job_stats`](#adminsidekiq_job_stats)                                           | Free     | `gitlab_get_sidekiq_job_stats`                        |
-| [`admin.sidekiq_process_metrics`](#adminsidekiq_process_metrics)                               | Free     | `gitlab_get_sidekiq_process_metrics`                  |
-| [`admin.sidekiq_queue_delete`](#adminsidekiq_queue_delete)                                     | Free     | `gitlab_admin_sidekiq_queue_delete`                   |
-| [`admin.sidekiq_queue_metrics`](#adminsidekiq_queue_metrics)                                   | Free     | `gitlab_get_sidekiq_queue_metrics`                    |
-| [`admin.ssh_cert_create`](#adminssh_cert_create)                                               | Free     | `gitlab_admin_ssh_cert_create`                        |
-| [`admin.ssh_cert_delete`](#adminssh_cert_delete)                                               | Free     | `gitlab_admin_ssh_cert_delete`                        |
-| [`admin.ssh_cert_list`](#adminssh_cert_list)                                                   | Free     | `gitlab_admin_ssh_cert_list`                          |
-| [`admin.storage_limit_exclusion_create`](#adminstorage_limit_exclusion_create)                 | Premium  | `gitlab_admin_storage_limit_exclusion_create`         |
-| [`admin.storage_limit_exclusion_delete`](#adminstorage_limit_exclusion_delete)                 | Premium  | `gitlab_admin_storage_limit_exclusion_delete`         |
-| [`admin.storage_limit_exclusion_list`](#adminstorage_limit_exclusion_list)                     | Premium  | `gitlab_admin_storage_limit_exclusion_list`           |
-| [`admin.system_hook_add`](#adminsystem_hook_add)                                               | Free     | `gitlab_add_system_hook`                              |
-| [`admin.system_hook_delete`](#adminsystem_hook_delete)                                         | Free     | `gitlab_delete_system_hook`                           |
-| [`admin.system_hook_delete_custom_header`](#adminsystem_hook_delete_custom_header)             | Free     | `gitlab_admin_system_hook_delete_custom_header`       |
-| [`admin.system_hook_delete_url_variable`](#adminsystem_hook_delete_url_variable)               | Free     | `gitlab_delete_system_hook_url_variable`              |
-| [`admin.system_hook_edit`](#adminsystem_hook_edit)                                             | Free     | `gitlab_edit_system_hook`                             |
-| [`admin.system_hook_get`](#adminsystem_hook_get)                                               | Free     | `gitlab_get_system_hook`                              |
-| [`admin.system_hook_list`](#adminsystem_hook_list)                                             | Free     | `gitlab_list_system_hooks`                            |
-| [`admin.system_hook_set_custom_header`](#adminsystem_hook_set_custom_header)                   | Free     | `gitlab_admin_system_hook_set_custom_header`          |
-| [`admin.system_hook_set_url_variable`](#adminsystem_hook_set_url_variable)                     | Free     | `gitlab_set_system_hook_url_variable`                 |
-| [`admin.system_hook_test`](#adminsystem_hook_test)                                             | Free     | `gitlab_test_system_hook`                             |
-| [`admin.terraform_state_delete`](#adminterraform_state_delete)                                 | Free     | `gitlab_delete_terraform_state`                       |
-| [`admin.terraform_state_download`](#adminterraform_state_download)                             | Free     | `gitlab_admin_terraform_state_download`               |
-| [`admin.terraform_state_get`](#adminterraform_state_get)                                       | Free     | `gitlab_get_terraform_state`                          |
-| [`admin.terraform_state_list`](#adminterraform_state_list)                                     | Free     | `gitlab_list_terraform_states`                        |
-| [`admin.terraform_state_lock`](#adminterraform_state_lock)                                     | Free     | `gitlab_lock_terraform_state`                         |
-| [`admin.terraform_state_protection_rule_create`](#adminterraform_state_protection_rule_create) | Free     | `gitlab_admin_terraform_state_protection_rule_create` |
-| [`admin.terraform_state_protection_rule_delete`](#adminterraform_state_protection_rule_delete) | Free     | `gitlab_admin_terraform_state_protection_rule_delete` |
-| [`admin.terraform_state_protection_rule_list`](#adminterraform_state_protection_rule_list)     | Free     | `gitlab_admin_terraform_state_protection_rule_list`   |
-| [`admin.terraform_state_protection_rule_update`](#adminterraform_state_protection_rule_update) | Free     | `gitlab_admin_terraform_state_protection_rule_update` |
-| [`admin.terraform_state_unlock`](#adminterraform_state_unlock)                                 | Free     | `gitlab_unlock_terraform_state`                       |
-| [`admin.terraform_state_version_download`](#adminterraform_state_version_download)             | Free     | `gitlab_admin_terraform_state_version_download`       |
-| [`admin.terraform_state_write`](#adminterraform_state_write)                                   | Free     | `gitlab_admin_terraform_state_write`                  |
-| [`admin.terraform_version_delete`](#adminterraform_version_delete)                             | Free     | `gitlab_delete_terraform_state_version`               |
-| [`admin.token_identify`](#admintoken_identify)                                                 | Free     | `gitlab_admin_token_identify`                         |
-| [`admin.token_revoke`](#admintoken_revoke)                                                     | Free     | `gitlab_admin_token_revoke`                           |
-| [`admin.topic_create`](#admintopic_create)                                                     | Free     | `gitlab_create_topic`                                 |
-| [`admin.topic_delete`](#admintopic_delete)                                                     | Free     | `gitlab_delete_topic`                                 |
-| [`admin.topic_get`](#admintopic_get)                                                           | Free     | `gitlab_get_topic`                                    |
-| [`admin.topic_list`](#admintopic_list)                                                         | Free     | `gitlab_list_topics`                                  |
-| [`admin.topic_merge`](#admintopic_merge)                                                       | Free     | `gitlab_admin_topic_merge`                            |
-| [`admin.topic_update`](#admintopic_update)                                                     | Free     | `gitlab_update_topic`                                 |
-| [`admin.usage_data_increment_counter`](#adminusage_data_increment_counter)                     | Free     | `gitlab_admin_usage_data_increment_counter`           |
-| [`admin.usage_data_increment_unique_users`](#adminusage_data_increment_unique_users)           | Free     | `gitlab_admin_usage_data_increment_unique_users`      |
-| [`admin.usage_data_metric_definitions`](#adminusage_data_metric_definitions)                   | Free     | `gitlab_get_metric_definitions`                       |
-| [`admin.usage_data_non_sql_metrics`](#adminusage_data_non_sql_metrics)                         | Free     | `gitlab_get_non_sql_metrics`                          |
-| [`admin.usage_data_queries`](#adminusage_data_queries)                                         | Free     | `gitlab_get_usage_queries`                            |
-| [`admin.usage_data_service_ping`](#adminusage_data_service_ping)                               | Free     | `gitlab_get_service_ping`                             |
-| [`admin.usage_data_track_event`](#adminusage_data_track_event)                                 | Free     | `gitlab_track_event`                                  |
-| [`admin.usage_data_track_events`](#adminusage_data_track_events)                               | Free     | `gitlab_track_events`                                 |
-| [`admin.zoekt_namespace_update`](#adminzoekt_namespace_update)                                 | Premium  | `gitlab_admin_zoekt_namespace_update`                 |
-| [`admin.zoekt_node_list`](#adminzoekt_node_list)                                               | Premium  | `gitlab_admin_zoekt_node_list`                        |
-| [`admin.zoekt_node_namespace_assign`](#adminzoekt_node_namespace_assign)                       | Premium  | `gitlab_admin_zoekt_node_namespace_assign`            |
-| [`admin.zoekt_node_namespace_list`](#adminzoekt_node_namespace_list)                           | Premium  | `gitlab_admin_zoekt_node_namespace_list`              |
-| [`admin.zoekt_node_namespace_remove`](#adminzoekt_node_namespace_remove)                       | Premium  | `gitlab_admin_zoekt_node_namespace_remove`            |
-| [`admin.zoekt_project_index`](#adminzoekt_project_index)                                       | Premium  | `gitlab_admin_zoekt_project_index`                    |
+| Acción                                                                                         | Nivel                                   | Individual                                            |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------- |
+| [`admin.active_context_collection_update`](#adminactive_context_collection_update)             | Premium                                 | `gitlab_admin_active_context_collection_update`       |
+| [`admin.active_context_connection_activate`](#adminactive_context_connection_activate)         | Premium                                 | `gitlab_admin_active_context_connection_activate`     |
+| [`admin.active_context_connection_deactivate`](#adminactive_context_connection_deactivate)     | Premium                                 | `gitlab_admin_active_context_connection_deactivate`   |
+| [`admin.active_context_connection_list`](#adminactive_context_connection_list)                 | Premium                                 | `gitlab_admin_active_context_connection_list`         |
+| [`admin.active_context_dead_queue_clear`](#adminactive_context_dead_queue_clear)               | Premium                                 | `gitlab_admin_active_context_dead_queue_clear`        |
+| [`admin.active_context_dead_queue_replay`](#adminactive_context_dead_queue_replay)             | Premium                                 | `gitlab_admin_active_context_dead_queue_replay`       |
+| [`admin.active_context_namespace_update`](#adminactive_context_namespace_update)               | Premium                                 | `gitlab_admin_active_context_namespace_update`        |
+| [`admin.ai_catalog_seed_external_agents`](#adminai_catalog_seed_external_agents)               | Premium                                 | `gitlab_admin_ai_catalog_seed_external_agents`        |
+| [`admin.alert_metric_image_delete`](#adminalert_metric_image_delete)                           | Free                                    | `gitlab_delete_alert_metric_image`                    |
+| [`admin.alert_metric_image_list`](#adminalert_metric_image_list)                               | Free                                    | `gitlab_list_alert_metric_images`                     |
+| [`admin.alert_metric_image_update`](#adminalert_metric_image_update)                           | Free                                    | `gitlab_update_alert_metric_image`                    |
+| [`admin.alert_metric_image_upload`](#adminalert_metric_image_upload)                           | Free                                    | `gitlab_upload_alert_metric_image`                    |
+| [`admin.app_statistics_get`](#adminapp_statistics_get)                                         | Free                                    | `gitlab_get_application_statistics`                   |
+| [`admin.appearance_get`](#adminappearance_get)                                                 | Free                                    | `gitlab_get_appearance`                               |
+| [`admin.appearance_update`](#adminappearance_update)                                           | Free                                    | `gitlab_update_appearance`                            |
+| [`admin.application_create`](#adminapplication_create)                                         | Free                                    | `gitlab_create_application`                           |
+| [`admin.application_delete`](#adminapplication_delete)                                         | Free                                    | `gitlab_delete_application`                           |
+| [`admin.application_list`](#adminapplication_list)                                             | Free                                    | `gitlab_list_applications`                            |
+| [`admin.application_renew_secret`](#adminapplication_renew_secret)                             | Free                                    | `gitlab_renew_application_secret`                     |
+| [`admin.batched_background_migration_get`](#adminbatched_background_migration_get)             | Free                                    | `gitlab_admin_batched_background_migration_get`       |
+| [`admin.batched_background_migration_list`](#adminbatched_background_migration_list)           | Free                                    | `gitlab_admin_batched_background_migration_list`      |
+| [`admin.batched_background_migration_pause`](#adminbatched_background_migration_pause)         | Free                                    | `gitlab_admin_batched_background_migration_pause`     |
+| [`admin.batched_background_migration_resume`](#adminbatched_background_migration_resume)       | Free                                    | `gitlab_admin_batched_background_migration_resume`    |
+| [`admin.batched_background_operation_get`](#adminbatched_background_operation_get)             | Free                                    | `gitlab_admin_batched_background_operation_get`       |
+| [`admin.batched_background_operation_list`](#adminbatched_background_operation_list)           | Free                                    | `gitlab_admin_batched_background_operation_list`      |
+| [`admin.batched_background_operation_restart`](#adminbatched_background_operation_restart)     | Free                                    | `gitlab_admin_batched_background_operation_restart`   |
+| [`admin.batched_background_operation_stop`](#adminbatched_background_operation_stop)           | Free                                    | `gitlab_admin_batched_background_operation_stop`      |
+| [`admin.broadcast_message_create`](#adminbroadcast_message_create)                             | Free                                    | `gitlab_create_broadcast_message`                     |
+| [`admin.broadcast_message_delete`](#adminbroadcast_message_delete)                             | Free                                    | `gitlab_delete_broadcast_message`                     |
+| [`admin.broadcast_message_get`](#adminbroadcast_message_get)                                   | Free                                    | `gitlab_get_broadcast_message`                        |
+| [`admin.broadcast_message_list`](#adminbroadcast_message_list)                                 | Free                                    | `gitlab_list_broadcast_messages`                      |
+| [`admin.broadcast_message_update`](#adminbroadcast_message_update)                             | Free                                    | `gitlab_update_broadcast_message`                     |
+| [`admin.bulk_import_cancel`](#adminbulk_import_cancel)                                         | Free                                    | `gitlab_cancel_bulk_import`                           |
+| [`admin.bulk_import_entity_failures`](#adminbulk_import_entity_failures)                       | Free                                    | `gitlab_list_bulk_import_entity_failures`             |
+| [`admin.bulk_import_entity_get`](#adminbulk_import_entity_get)                                 | Free                                    | `gitlab_get_bulk_import_entity`                       |
+| [`admin.bulk_import_entity_list`](#adminbulk_import_entity_list)                               | Free                                    | `gitlab_list_bulk_import_entities`                    |
+| [`admin.bulk_import_get`](#adminbulk_import_get)                                               | Free                                    | `gitlab_get_bulk_import`                              |
+| [`admin.bulk_import_list`](#adminbulk_import_list)                                             | Free                                    | `gitlab_list_bulk_imports`                            |
+| [`admin.bulk_import_start`](#adminbulk_import_start)                                           | Free                                    | `gitlab_start_bulk_import`                            |
+| [`admin.cluster_agent_delete`](#admincluster_agent_delete)                                     | Free                                    | `gitlab_delete_cluster_agent`                         |
+| [`admin.cluster_agent_get`](#admincluster_agent_get)                                           | Free                                    | `gitlab_get_cluster_agent`                            |
+| [`admin.cluster_agent_list`](#admincluster_agent_list)                                         | Free                                    | `gitlab_list_cluster_agents`                          |
+| [`admin.cluster_agent_register`](#admincluster_agent_register)                                 | Free                                    | `gitlab_register_cluster_agent`                       |
+| [`admin.cluster_agent_token_create`](#admincluster_agent_token_create)                         | Free                                    | `gitlab_create_cluster_agent_token`                   |
+| [`admin.cluster_agent_token_get`](#admincluster_agent_token_get)                               | Free                                    | `gitlab_get_cluster_agent_token`                      |
+| [`admin.cluster_agent_token_list`](#admincluster_agent_token_list)                             | Free                                    | `gitlab_list_cluster_agent_tokens`                    |
+| [`admin.cluster_agent_token_revoke`](#admincluster_agent_token_revoke)                         | Free                                    | `gitlab_revoke_cluster_agent_token`                   |
+| [`admin.cluster_agent_url_config_create`](#admincluster_agent_url_config_create)               | Ultimate                                | `gitlab_admin_cluster_agent_url_config_create`        |
+| [`admin.cluster_agent_url_config_delete`](#admincluster_agent_url_config_delete)               | Ultimate                                | `gitlab_admin_cluster_agent_url_config_delete`        |
+| [`admin.cluster_agent_url_config_get`](#admincluster_agent_url_config_get)                     | Ultimate                                | `gitlab_admin_cluster_agent_url_config_get`           |
+| [`admin.cluster_agent_url_config_list`](#admincluster_agent_url_config_list)                   | Ultimate                                | `gitlab_admin_cluster_agent_url_config_list`          |
+| [`admin.credit_card_validation_update`](#admincredit_card_validation_update)                   | Free                                    | `gitlab_admin_credit_card_validation_update`          |
+| [`admin.custom_attr_delete`](#admincustom_attr_delete)                                         | Free                                    | `gitlab_delete_custom_attribute`                      |
+| [`admin.custom_attr_get`](#admincustom_attr_get)                                               | Free                                    | `gitlab_get_custom_attribute`                         |
+| [`admin.custom_attr_list`](#admincustom_attr_list)                                             | Free                                    | `gitlab_list_custom_attributes`                       |
+| [`admin.custom_attr_set`](#admincustom_attr_set)                                               | Free                                    | `gitlab_set_custom_attribute`                         |
+| [`admin.data_management_checksum`](#admindata_management_checksum)                             | Premium                                 | `gitlab_admin_data_management_checksum`               |
+| [`admin.data_management_checksum_all`](#admindata_management_checksum_all)                     | Premium                                 | `gitlab_admin_data_management_checksum_all`           |
+| [`admin.data_management_get`](#admindata_management_get)                                       | Premium                                 | `gitlab_admin_data_management_get`                    |
+| [`admin.data_management_list`](#admindata_management_list)                                     | Premium                                 | `gitlab_admin_data_management_list`                   |
+| [`admin.db_dictionary_table_get`](#admindb_dictionary_table_get)                               | Free                                    | `gitlab_admin_db_dictionary_table_get`                |
+| [`admin.db_dictionary_table_list`](#admindb_dictionary_table_list)                             | Free                                    | `gitlab_admin_db_dictionary_table_list`               |
+| [`admin.db_migration_mark`](#admindb_migration_mark)                                           | Free                                    | `gitlab_mark_migration`                               |
+| [`admin.db_migration_pending_list`](#admindb_migration_pending_list)                           | Free                                    | `gitlab_admin_db_migration_pending_list`              |
+| [`admin.dependency_proxy_delete`](#admindependency_proxy_delete)                               | Free                                    | `gitlab_purge_dependency_proxy`                       |
+| [`admin.elasticsearch_namespace_rollback`](#adminelasticsearch_namespace_rollback)             | Premium                                 | `gitlab_admin_elasticsearch_namespace_rollback`       |
+| [`admin.elasticsearch_namespace_rollout`](#adminelasticsearch_namespace_rollout)               | Premium                                 | `gitlab_admin_elasticsearch_namespace_rollout`        |
+| [`admin.error_tracking_create`](#adminerror_tracking_create)                                   | Free                                    | `gitlab_create_error_tracking_client_key`             |
+| [`admin.error_tracking_create_settings`](#adminerror_tracking_create_settings)                 | Free                                    | `gitlab_admin_error_tracking_create_settings`         |
+| [`admin.error_tracking_delete`](#adminerror_tracking_delete)                                   | Free                                    | `gitlab_delete_error_tracking_client_key`             |
+| [`admin.error_tracking_get_settings`](#adminerror_tracking_get_settings)                       | Free                                    | `gitlab_get_error_tracking_settings`                  |
+| [`admin.error_tracking_list`](#adminerror_tracking_list)                                       | Free                                    | `gitlab_list_error_tracking_client_keys`              |
+| [`admin.error_tracking_update_settings`](#adminerror_tracking_update_settings)                 | Free                                    | `gitlab_enable_disable_error_tracking`                |
+| [`admin.experiment_assignment_create`](#adminexperiment_assignment_create)                     | Free (GitLab.com)                       | `gitlab_admin_experiment_assignment_create`           |
+| [`admin.experiment_assignment_delete`](#adminexperiment_assignment_delete)                     | Free (GitLab.com)                       | `gitlab_admin_experiment_assignment_delete`           |
+| [`admin.experiment_assignment_get`](#adminexperiment_assignment_get)                           | Free (GitLab.com)                       | `gitlab_admin_experiment_assignment_get`              |
+| [`admin.experiment_cache_delete`](#adminexperiment_cache_delete)                               | Free (GitLab.com)                       | `gitlab_admin_experiment_cache_delete`                |
+| [`admin.experiment_list`](#adminexperiment_list)                                               | Free (GitLab.com)                       | `gitlab_admin_experiment_list`                        |
+| [`admin.feature_delete`](#adminfeature_delete)                                                 | Free                                    | `gitlab_delete_feature_flag`                          |
+| [`admin.feature_list`](#adminfeature_list)                                                     | Free                                    | `gitlab_list_features`                                |
+| [`admin.feature_list_definitions`](#adminfeature_list_definitions)                             | Free                                    | `gitlab_list_feature_definitions`                     |
+| [`admin.feature_set`](#adminfeature_set)                                                       | Free                                    | `gitlab_set_feature_flag`                             |
+| [`admin.import_bitbucket`](#adminimport_bitbucket)                                             | Free                                    | `gitlab_import_from_bitbucket_cloud`                  |
+| [`admin.import_bitbucket_server`](#adminimport_bitbucket_server)                               | Free                                    | `gitlab_import_from_bitbucket_server`                 |
+| [`admin.import_cancel_github`](#adminimport_cancel_github)                                     | Free                                    | `gitlab_cancel_github_import`                         |
+| [`admin.import_gists`](#adminimport_gists)                                                     | Free                                    | `gitlab_import_github_gists`                          |
+| [`admin.import_github`](#adminimport_github)                                                   | Free                                    | `gitlab_import_from_github`                           |
+| [`admin.import_restore_github_updates`](#adminimport_restore_github_updates)                   | Premium                                 | `gitlab_admin_import_restore_github_updates`          |
+| [`admin.knowledge_graph_namespace_disable`](#adminknowledge_graph_namespace_disable)           | Premium                                 | `gitlab_admin_knowledge_graph_namespace_disable`      |
+| [`admin.knowledge_graph_namespace_enable`](#adminknowledge_graph_namespace_enable)             | Premium                                 | `gitlab_admin_knowledge_graph_namespace_enable`       |
+| [`admin.knowledge_graph_namespace_list`](#adminknowledge_graph_namespace_list)                 | Premium                                 | `gitlab_admin_knowledge_graph_namespace_list`         |
+| [`admin.license_add`](#adminlicense_add)                                                       | Free (Self-Managed, Enterprise Edition) | `gitlab_add_license`                                  |
+| [`admin.license_delete`](#adminlicense_delete)                                                 | Free (Self-Managed, Enterprise Edition) | `gitlab_delete_license`                               |
+| [`admin.license_get`](#adminlicense_get)                                                       | Free (Self-Managed, Enterprise Edition) | `gitlab_get_license`                                  |
+| [`admin.license_get_by_id`](#adminlicense_get_by_id)                                           | Free (Self-Managed, Enterprise Edition) | `gitlab_admin_license_get_by_id`                      |
+| [`admin.license_list`](#adminlicense_list)                                                     | Free (Self-Managed, Enterprise Edition) | `gitlab_admin_license_list`                           |
+| [`admin.license_refresh_billable_users`](#adminlicense_refresh_billable_users)                 | Free (Self-Managed, Enterprise Edition) | `gitlab_admin_license_refresh_billable_users`         |
+| [`admin.license_usage_export`](#adminlicense_usage_export)                                     | Free (Self-Managed, Enterprise Edition) | `gitlab_admin_license_usage_export`                   |
+| [`admin.metadata_get`](#adminmetadata_get)                                                     | Free                                    | `gitlab_get_metadata`                                 |
+| [`admin.namespace_add_on_purchase_create`](#adminnamespace_add_on_purchase_create)             | Premium                                 | `gitlab_admin_namespace_add_on_purchase_create`       |
+| [`admin.namespace_add_on_purchase_get`](#adminnamespace_add_on_purchase_get)                   | Premium                                 | `gitlab_admin_namespace_add_on_purchase_get`          |
+| [`admin.namespace_add_on_purchase_update`](#adminnamespace_add_on_purchase_update)             | Premium                                 | `gitlab_admin_namespace_add_on_purchase_update`       |
+| [`admin.namespace_compute_minutes_create`](#adminnamespace_compute_minutes_create)             | Premium                                 | `gitlab_admin_namespace_compute_minutes_create`       |
+| [`admin.namespace_compute_minutes_move`](#adminnamespace_compute_minutes_move)                 | Premium                                 | `gitlab_admin_namespace_compute_minutes_move`         |
+| [`admin.namespace_subscription_create`](#adminnamespace_subscription_create)                   | Premium                                 | `gitlab_admin_namespace_subscription_create`          |
+| [`admin.namespace_subscription_get`](#adminnamespace_subscription_get)                         | Premium                                 | `gitlab_admin_namespace_subscription_get`             |
+| [`admin.namespace_subscription_update`](#adminnamespace_subscription_update)                   | Premium                                 | `gitlab_admin_namespace_subscription_update`          |
+| [`admin.namespace_update`](#adminnamespace_update)                                             | Premium                                 | `gitlab_admin_namespace_update`                       |
+| [`admin.offline_export_cancel`](#adminoffline_export_cancel)                                   | Free                                    | `gitlab_admin_offline_export_cancel`                  |
+| [`admin.offline_export_create`](#adminoffline_export_create)                                   | Free                                    | `gitlab_admin_offline_export_create`                  |
+| [`admin.offline_export_get`](#adminoffline_export_get)                                         | Free                                    | `gitlab_admin_offline_export_get`                     |
+| [`admin.offline_export_list`](#adminoffline_export_list)                                       | Free                                    | `gitlab_admin_offline_export_list`                    |
+| [`admin.offline_import_create`](#adminoffline_import_create)                                   | Free                                    | `gitlab_admin_offline_import_create`                  |
+| [`admin.offline_import_list`](#adminoffline_import_list)                                       | Free                                    | `gitlab_admin_offline_import_list`                    |
+| [`admin.organization_restore`](#adminorganization_restore)                                     | Free                                    | `gitlab_admin_organization_restore`                   |
+| [`admin.organization_transfer_users`](#adminorganization_transfer_users)                       | Free                                    | `gitlab_admin_organization_transfer_users`            |
+| [`admin.plan_limits_change`](#adminplan_limits_change)                                         | Free                                    | `gitlab_change_plan_limits`                           |
+| [`admin.plan_limits_get`](#adminplan_limits_get)                                               | Free                                    | `gitlab_get_plan_limits`                              |
+| [`admin.search_migration_get`](#adminsearch_migration_get)                                     | Premium                                 | `gitlab_admin_search_migration_get`                   |
+| [`admin.search_migration_list`](#adminsearch_migration_list)                                   | Premium                                 | `gitlab_admin_search_migration_list`                  |
+| [`admin.secure_file_create`](#adminsecure_file_create)                                         | Free                                    | `gitlab_create_secure_file`                           |
+| [`admin.secure_file_delete`](#adminsecure_file_delete)                                         | Free                                    | `gitlab_remove_secure_file`                           |
+| [`admin.secure_file_download`](#adminsecure_file_download)                                     | Free                                    | `gitlab_admin_secure_file_download`                   |
+| [`admin.secure_file_get`](#adminsecure_file_get)                                               | Free                                    | `gitlab_show_secure_file`                             |
+| [`admin.secure_file_list`](#adminsecure_file_list)                                             | Free                                    | `gitlab_list_secure_files`                            |
+| [`admin.settings_get`](#adminsettings_get)                                                     | Free                                    | `gitlab_get_settings`                                 |
+| [`admin.settings_update`](#adminsettings_update)                                               | Free                                    | `gitlab_update_settings`                              |
+| [`admin.sidekiq_compound_metrics`](#adminsidekiq_compound_metrics)                             | Free                                    | `gitlab_get_sidekiq_compound_metrics`                 |
+| [`admin.sidekiq_concurrency_limit_delete`](#adminsidekiq_concurrency_limit_delete)             | Free                                    | `gitlab_admin_sidekiq_concurrency_limit_delete`       |
+| [`admin.sidekiq_concurrency_limit_get`](#adminsidekiq_concurrency_limit_get)                   | Free                                    | `gitlab_admin_sidekiq_concurrency_limit_get`          |
+| [`admin.sidekiq_concurrency_limit_set`](#adminsidekiq_concurrency_limit_set)                   | Free                                    | `gitlab_admin_sidekiq_concurrency_limit_set`          |
+| [`admin.sidekiq_job_stats`](#adminsidekiq_job_stats)                                           | Free                                    | `gitlab_get_sidekiq_job_stats`                        |
+| [`admin.sidekiq_process_metrics`](#adminsidekiq_process_metrics)                               | Free                                    | `gitlab_get_sidekiq_process_metrics`                  |
+| [`admin.sidekiq_queue_delete`](#adminsidekiq_queue_delete)                                     | Free                                    | `gitlab_admin_sidekiq_queue_delete`                   |
+| [`admin.sidekiq_queue_metrics`](#adminsidekiq_queue_metrics)                                   | Free                                    | `gitlab_get_sidekiq_queue_metrics`                    |
+| [`admin.ssh_cert_create`](#adminssh_cert_create)                                               | Free                                    | `gitlab_admin_ssh_cert_create`                        |
+| [`admin.ssh_cert_delete`](#adminssh_cert_delete)                                               | Free                                    | `gitlab_admin_ssh_cert_delete`                        |
+| [`admin.ssh_cert_list`](#adminssh_cert_list)                                                   | Free                                    | `gitlab_admin_ssh_cert_list`                          |
+| [`admin.storage_limit_exclusion_create`](#adminstorage_limit_exclusion_create)                 | Free (GitLab.com)                       | `gitlab_admin_storage_limit_exclusion_create`         |
+| [`admin.storage_limit_exclusion_delete`](#adminstorage_limit_exclusion_delete)                 | Free (GitLab.com)                       | `gitlab_admin_storage_limit_exclusion_delete`         |
+| [`admin.storage_limit_exclusion_list`](#adminstorage_limit_exclusion_list)                     | Free (GitLab.com)                       | `gitlab_admin_storage_limit_exclusion_list`           |
+| [`admin.system_hook_add`](#adminsystem_hook_add)                                               | Free                                    | `gitlab_add_system_hook`                              |
+| [`admin.system_hook_delete`](#adminsystem_hook_delete)                                         | Free                                    | `gitlab_delete_system_hook`                           |
+| [`admin.system_hook_delete_custom_header`](#adminsystem_hook_delete_custom_header)             | Free                                    | `gitlab_admin_system_hook_delete_custom_header`       |
+| [`admin.system_hook_delete_url_variable`](#adminsystem_hook_delete_url_variable)               | Free                                    | `gitlab_delete_system_hook_url_variable`              |
+| [`admin.system_hook_edit`](#adminsystem_hook_edit)                                             | Free                                    | `gitlab_edit_system_hook`                             |
+| [`admin.system_hook_get`](#adminsystem_hook_get)                                               | Free                                    | `gitlab_get_system_hook`                              |
+| [`admin.system_hook_list`](#adminsystem_hook_list)                                             | Free                                    | `gitlab_list_system_hooks`                            |
+| [`admin.system_hook_set_custom_header`](#adminsystem_hook_set_custom_header)                   | Free                                    | `gitlab_admin_system_hook_set_custom_header`          |
+| [`admin.system_hook_set_url_variable`](#adminsystem_hook_set_url_variable)                     | Free                                    | `gitlab_set_system_hook_url_variable`                 |
+| [`admin.system_hook_test`](#adminsystem_hook_test)                                             | Free                                    | `gitlab_test_system_hook`                             |
+| [`admin.terraform_state_delete`](#adminterraform_state_delete)                                 | Free                                    | `gitlab_delete_terraform_state`                       |
+| [`admin.terraform_state_download`](#adminterraform_state_download)                             | Free                                    | `gitlab_admin_terraform_state_download`               |
+| [`admin.terraform_state_get`](#adminterraform_state_get)                                       | Free                                    | `gitlab_get_terraform_state`                          |
+| [`admin.terraform_state_list`](#adminterraform_state_list)                                     | Free                                    | `gitlab_list_terraform_states`                        |
+| [`admin.terraform_state_lock`](#adminterraform_state_lock)                                     | Free                                    | `gitlab_lock_terraform_state`                         |
+| [`admin.terraform_state_protection_rule_create`](#adminterraform_state_protection_rule_create) | Free                                    | `gitlab_admin_terraform_state_protection_rule_create` |
+| [`admin.terraform_state_protection_rule_delete`](#adminterraform_state_protection_rule_delete) | Free                                    | `gitlab_admin_terraform_state_protection_rule_delete` |
+| [`admin.terraform_state_protection_rule_list`](#adminterraform_state_protection_rule_list)     | Free                                    | `gitlab_admin_terraform_state_protection_rule_list`   |
+| [`admin.terraform_state_protection_rule_update`](#adminterraform_state_protection_rule_update) | Free                                    | `gitlab_admin_terraform_state_protection_rule_update` |
+| [`admin.terraform_state_unlock`](#adminterraform_state_unlock)                                 | Free                                    | `gitlab_unlock_terraform_state`                       |
+| [`admin.terraform_state_version_download`](#adminterraform_state_version_download)             | Free                                    | `gitlab_admin_terraform_state_version_download`       |
+| [`admin.terraform_state_write`](#adminterraform_state_write)                                   | Free                                    | `gitlab_admin_terraform_state_write`                  |
+| [`admin.terraform_version_delete`](#adminterraform_version_delete)                             | Free                                    | `gitlab_delete_terraform_state_version`               |
+| [`admin.token_identify`](#admintoken_identify)                                                 | Free                                    | `gitlab_admin_token_identify`                         |
+| [`admin.token_revoke`](#admintoken_revoke)                                                     | Free                                    | `gitlab_admin_token_revoke`                           |
+| [`admin.topic_create`](#admintopic_create)                                                     | Free                                    | `gitlab_create_topic`                                 |
+| [`admin.topic_delete`](#admintopic_delete)                                                     | Free                                    | `gitlab_delete_topic`                                 |
+| [`admin.topic_get`](#admintopic_get)                                                           | Free                                    | `gitlab_get_topic`                                    |
+| [`admin.topic_list`](#admintopic_list)                                                         | Free                                    | `gitlab_list_topics`                                  |
+| [`admin.topic_merge`](#admintopic_merge)                                                       | Free                                    | `gitlab_admin_topic_merge`                            |
+| [`admin.topic_update`](#admintopic_update)                                                     | Free                                    | `gitlab_update_topic`                                 |
+| [`admin.usage_data_increment_counter`](#adminusage_data_increment_counter)                     | Free                                    | `gitlab_admin_usage_data_increment_counter`           |
+| [`admin.usage_data_increment_unique_users`](#adminusage_data_increment_unique_users)           | Free                                    | `gitlab_admin_usage_data_increment_unique_users`      |
+| [`admin.usage_data_metric_definitions`](#adminusage_data_metric_definitions)                   | Free                                    | `gitlab_get_metric_definitions`                       |
+| [`admin.usage_data_non_sql_metrics`](#adminusage_data_non_sql_metrics)                         | Free                                    | `gitlab_get_non_sql_metrics`                          |
+| [`admin.usage_data_queries`](#adminusage_data_queries)                                         | Free                                    | `gitlab_get_usage_queries`                            |
+| [`admin.usage_data_service_ping`](#adminusage_data_service_ping)                               | Free                                    | `gitlab_get_service_ping`                             |
+| [`admin.usage_data_track_event`](#adminusage_data_track_event)                                 | Free                                    | `gitlab_track_event`                                  |
+| [`admin.usage_data_track_events`](#adminusage_data_track_events)                               | Free                                    | `gitlab_track_events`                                 |
+| [`admin.zoekt_namespace_update`](#adminzoekt_namespace_update)                                 | Premium                                 | `gitlab_admin_zoekt_namespace_update`                 |
+| [`admin.zoekt_node_list`](#adminzoekt_node_list)                                               | Premium                                 | `gitlab_admin_zoekt_node_list`                        |
+| [`admin.zoekt_node_namespace_assign`](#adminzoekt_node_namespace_assign)                       | Premium                                 | `gitlab_admin_zoekt_node_namespace_assign`            |
+| [`admin.zoekt_node_namespace_list`](#adminzoekt_node_namespace_list)                           | Premium                                 | `gitlab_admin_zoekt_node_namespace_list`              |
+| [`admin.zoekt_node_namespace_remove`](#adminzoekt_node_namespace_remove)                       | Premium                                 | `gitlab_admin_zoekt_node_namespace_remove`            |
+| [`admin.zoekt_project_index`](#adminzoekt_project_index)                                       | Premium                                 | `gitlab_admin_zoekt_project_index`                    |
 
 ### `admin.active_context_collection_update`
 
@@ -561,10 +561,10 @@ Sin parámetros.
 - **Token de grano fino**: Batched Background Migration: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                                                                | Requerido | Descripción                                                                            |
-| ---------- | ------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
-| `id`       | `integer`                                                           | sí        | Batched background migration ID, as admin.batched_background_migration_list returns it |
-| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database the migration runs on. Defaults to main                                       |
+| Parámetro  | Tipo                                                                                               | Requerido | Descripción                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
+| `id`       | `integer`                                                                                          | sí        | Batched background migration ID, as admin.batched_background_migration_list returns it |
+| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database the migration runs on. Defaults to main                                       |
 
 ### `admin.batched_background_migration_list`
 
@@ -577,10 +577,10 @@ Sin parámetros.
 - **Token de grano fino**: Batched Background Migration: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro        | Tipo                                                                | Requerido | Descripción                                                                        |
-| ---------------- | ------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
-| `database`       | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database to read. Defaults to main                                                 |
-| `job_class_name` | `string`                                                            | no        | Return only those of this job class, such as CopyColumnUsingBackgroundMigrationJob |
+| Parámetro        | Tipo                                                                                               | Requerido | Descripción                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
+| `database`       | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database to read. Defaults to main                                                 |
+| `job_class_name` | `string`                                                                                           | no        | Return only those of this job class, such as CopyColumnUsingBackgroundMigrationJob |
 
 ### `admin.batched_background_migration_pause`
 
@@ -593,10 +593,10 @@ Sin parámetros.
 - **Token de grano fino**: Batched Background Migration: Run en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
-| Parámetro  | Tipo                                                                | Requerido | Descripción                                                                            |
-| ---------- | ------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
-| `id`       | `integer`                                                           | sí        | Batched background migration ID, as admin.batched_background_migration_list returns it |
-| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database the migration runs on. Defaults to main                                       |
+| Parámetro  | Tipo                                                                                               | Requerido | Descripción                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
+| `id`       | `integer`                                                                                          | sí        | Batched background migration ID, as admin.batched_background_migration_list returns it |
+| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database the migration runs on. Defaults to main                                       |
 
 ### `admin.batched_background_migration_resume`
 
@@ -609,10 +609,10 @@ Sin parámetros.
 - **Token de grano fino**: Batched Background Migration: Run en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro  | Tipo                                                                | Requerido | Descripción                                                                            |
-| ---------- | ------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
-| `id`       | `integer`                                                           | sí        | Batched background migration ID, as admin.batched_background_migration_list returns it |
-| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database the migration runs on. Defaults to main                                       |
+| Parámetro  | Tipo                                                                                               | Requerido | Descripción                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
+| `id`       | `integer`                                                                                          | sí        | Batched background migration ID, as admin.batched_background_migration_list returns it |
+| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database the migration runs on. Defaults to main                                       |
 
 ### `admin.batched_background_operation_get`
 
@@ -625,10 +625,10 @@ Sin parámetros.
 - **Token de grano fino**: Batched Background Operation: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                                                                | Requerido | Descripción                                                                                                                                |
-| ---------- | ------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`       | `integer`                                                           | sí        | Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1 |
-| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database the operation runs on. Defaults to main                                                                                           |
+| Parámetro  | Tipo                                                                                               | Requerido | Descripción                                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`       | `integer`                                                                                          | sí        | Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1 |
+| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database the operation runs on. Defaults to main                                                                                           |
 
 ### `admin.batched_background_operation_list`
 
@@ -641,10 +641,10 @@ Sin parámetros.
 - **Token de grano fino**: Batched Background Operation: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro        | Tipo                                                                | Requerido | Descripción                                                                        |
-| ---------------- | ------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
-| `database`       | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database to read. Defaults to main                                                 |
-| `job_class_name` | `string`                                                            | no        | Return only those of this job class, such as CopyColumnUsingBackgroundMigrationJob |
+| Parámetro        | Tipo                                                                                               | Requerido | Descripción                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
+| `database`       | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database to read. Defaults to main                                                 |
+| `job_class_name` | `string`                                                                                           | no        | Return only those of this job class, such as CopyColumnUsingBackgroundMigrationJob |
 
 ### `admin.batched_background_operation_restart`
 
@@ -657,10 +657,10 @@ Sin parámetros.
 - **Token de grano fino**: Batched Background Operation: Run en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro  | Tipo                                                                | Requerido | Descripción                                                                                                                                |
-| ---------- | ------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`       | `integer`                                                           | sí        | Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1 |
-| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database the operation runs on. Defaults to main                                                                                           |
+| Parámetro  | Tipo                                                                                               | Requerido | Descripción                                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`       | `integer`                                                                                          | sí        | Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1 |
+| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database the operation runs on. Defaults to main                                                                                           |
 
 ### `admin.batched_background_operation_stop`
 
@@ -673,10 +673,10 @@ Sin parámetros.
 - **Token de grano fino**: Batched Background Operation: Run en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
-| Parámetro  | Tipo                                                                | Requerido | Descripción                                                                                                                                |
-| ---------- | ------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`       | `integer`                                                           | sí        | Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1 |
-| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database the operation runs on. Defaults to main                                                                                           |
+| Parámetro  | Tipo                                                                                               | Requerido | Descripción                                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`       | `integer`                                                                                          | sí        | Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1 |
+| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database the operation runs on. Defaults to main                                                                                           |
 
 ### `admin.broadcast_message_create`
 
@@ -1285,10 +1285,10 @@ Sin parámetros.
 - **Token de grano fino**: Database Dictionary: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro       | Tipo                                                                | Requerido | Descripción                                                                        |
-| --------------- | ------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
-| `database_name` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | sí        | Database whose tables are listed                                                   |
-| `table_size`    | `string` (`small`, `medium`, `large`, `over_limit`)                 | no        | Return only tables of this size classification: small, medium, large or over_limit |
+| Parámetro       | Tipo                                                                                               | Requerido | Descripción                                                                        |
+| --------------- | -------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
+| `database_name` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | sí        | Database whose tables are listed                                                   |
+| `table_size`    | `string` (`small`, `medium`, `large`, `over_limit`)                                                | no        | Return only tables of this size classification: small, medium, large or over_limit |
 
 ### `admin.db_migration_mark`
 
@@ -1301,10 +1301,10 @@ Sin parámetros.
 - **Token de grano fino**: Database Migration: Mark en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
-| Parámetro  | Tipo                                                                | Requerido | Descripción                                         |
-| ---------- | ------------------------------------------------------------------- | --------- | --------------------------------------------------- |
-| `version`  | `integer`                                                           | sí        | Migration version number to mark as successful      |
-| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database the migration belongs to. Defaults to main |
+| Parámetro  | Tipo                                                                                               | Requerido | Descripción                                         |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------- |
+| `version`  | `integer`                                                                                          | sí        | Migration version number to mark as successful      |
+| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database the migration belongs to. Defaults to main |
 
 ### `admin.db_migration_pending_list`
 
@@ -1317,9 +1317,9 @@ Sin parámetros.
 - **Token de grano fino**: Database Migration: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                                                                | Requerido | Descripción                                          |
-| ---------- | ------------------------------------------------------------------- | --------- | ---------------------------------------------------- |
-| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo`, `embedding`) | no        | Database to read the migrations of. Defaults to main |
+| Parámetro  | Tipo                                                                                               | Requerido | Descripción                                          |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------- |
+| `database` | `string` (`main`, `ci`, `sec`, `pm`, `mr_diff`, `geo` (Premium), `embedding` (Enterprise Edition)) | no        | Database to read the migrations of. Defaults to main |
 
 ### `admin.dependency_proxy_delete`
 
@@ -1471,7 +1471,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `experiment_assignment_create`
 - **Herramienta individual**: `gitlab_admin_experiment_assignment_create`
-- **Nivel**: Premium
+- **Nivel**: Free, solo GitLab.com
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Experiment Assignment: Create en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
@@ -1488,7 +1488,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `experiment_assignment_delete`
 - **Herramienta individual**: `gitlab_admin_experiment_assignment_delete`
-- **Nivel**: Premium
+- **Nivel**: Free, solo GitLab.com
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Experiment Assignment: Delete en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
@@ -1504,7 +1504,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `experiment_assignment_get`
 - **Herramienta individual**: `gitlab_admin_experiment_assignment_get`
-- **Nivel**: Premium
+- **Nivel**: Free, solo GitLab.com
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Experiment: Read en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
@@ -1520,7 +1520,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `experiment_cache_delete`
 - **Herramienta individual**: `gitlab_admin_experiment_cache_delete`
-- **Nivel**: Premium
+- **Nivel**: Free, solo GitLab.com
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Experiment Cache: Delete en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
@@ -1535,7 +1535,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `experiment_list`
 - **Herramienta individual**: `gitlab_admin_experiment_list`
-- **Nivel**: Premium
+- **Nivel**: Free, solo GitLab.com
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Experiment: Read en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
@@ -1544,7 +1544,7 @@ Sin parámetros.
 
 ### `admin.feature_delete`
 
-> Delete a feature flag. Returns: a success status. See also: [`admin.feature_set`](#adminfeature_set), [`admin.feature_list`](#adminfeature_list).
+> Delete a feature flag. Returns: a success status, which GitLab can also give when it kept a flag first set less than a minute before. Delete such a flag again a minute later. See also: [`admin.feature_set`](#adminfeature_set), [`admin.feature_list`](#adminfeature_list).
 
 - **Meta-herramienta**: `gitlab_admin`, acción `feature_delete`
 - **Herramienta individual**: `gitlab_delete_feature_flag`
@@ -1768,7 +1768,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `license_add`
 - **Herramienta individual**: `gitlab_add_license`
-- **Nivel**: Free
+- **Nivel**: Free, solo autogestionada y Dedicated, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: License: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
@@ -1783,7 +1783,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `license_delete`
 - **Herramienta individual**: `gitlab_delete_license`
-- **Nivel**: Free
+- **Nivel**: Free, solo autogestionada y Dedicated, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: License: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
@@ -1798,7 +1798,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `license_get`
 - **Herramienta individual**: `gitlab_get_license`
-- **Nivel**: Free
+- **Nivel**: Free, solo autogestionada y Dedicated, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: License: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
@@ -1811,7 +1811,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `license_get_by_id`
 - **Herramienta individual**: `gitlab_admin_license_get_by_id`
-- **Nivel**: Free
+- **Nivel**: Free, solo autogestionada y Dedicated, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: License: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
@@ -1826,7 +1826,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `license_list`
 - **Herramienta individual**: `gitlab_admin_license_list`
-- **Nivel**: Free
+- **Nivel**: Free, solo autogestionada y Dedicated, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: License: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
@@ -1839,7 +1839,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `license_refresh_billable_users`
 - **Herramienta individual**: `gitlab_admin_license_refresh_billable_users`
-- **Nivel**: Free
+- **Nivel**: Free, solo autogestionada y Dedicated, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: License Billable User: Refresh en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
@@ -1854,7 +1854,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `license_usage_export`
 - **Herramienta individual**: `gitlab_admin_license_usage_export`
-- **Nivel**: Free
+- **Nivel**: Free, solo autogestionada y Dedicated, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: License: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
@@ -2201,38 +2201,38 @@ Sin parámetros.
 - **Token de grano fino**: Plan Limit: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro                               | Tipo                                                                                                                                                             | Requerido | Descripción                                                                                                                           |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `plan_name`                             | `string` (`default`, `free`, `bronze`, `silver`, `premium`, `gold`, `ultimate`, `ultimate_trial`, `ultimate_trial_paid_customer`, `premium_trial`, `opensource`) | sí        | Plan whose limits are changed. default is the plan of a self-managed instance                                                         |
-| `cargo_max_file_size`                   | `integer`                                                                                                                                                        | no        | Maximum Cargo package file size in bytes                                                                                              |
-| `ci_active_jobs`                        | `integer`                                                                                                                                                        | no        | Total number of jobs in currently active pipelines                                                                                    |
-| `ci_instance_level_variables`           | `integer`                                                                                                                                                        | no        | Maximum number of instance-level CI/CD variables that can be defined                                                                  |
-| `ci_needs_size_limit`                   | `integer`                                                                                                                                                        | no        | Maximum number of needs dependencies a job can have                                                                                   |
-| `ci_pipeline_schedules`                 | `integer`                                                                                                                                                        | no        | Maximum number of pipeline schedules                                                                                                  |
-| `ci_pipeline_size`                      | `integer`                                                                                                                                                        | no        | Maximum number of jobs in a single pipeline                                                                                           |
-| `ci_project_subscriptions`              | `integer`                                                                                                                                                        | no        | Maximum number of pipeline subscriptions to and from a project                                                                        |
-| `ci_registered_group_runners`           | `integer`                                                                                                                                                        | no        | Maximum number of runners created or active in a group during the past seven days                                                     |
-| `ci_registered_project_runners`         | `integer`                                                                                                                                                        | no        | Maximum number of runners created or active in a project during the past seven days                                                   |
-| `conan_max_file_size`                   | `integer`                                                                                                                                                        | no        | Maximum Conan package file size in bytes                                                                                              |
-| `dotenv_size`                           | `integer`                                                                                                                                                        | no        | Maximum size of a dotenv artifact in bytes                                                                                            |
-| `dotenv_variables`                      | `integer`                                                                                                                                                        | no        | Maximum number of variables in a dotenv artifact                                                                                      |
-| `enforcement_limit`                     | `integer`                                                                                                                                                        | no        | Maximum storage size for the root namespace enforcement, in MiB                                                                       |
-| `generic_packages_max_file_size`        | `integer`                                                                                                                                                        | no        | Maximum generic package file size in bytes                                                                                            |
-| `helm_max_file_size`                    | `integer`                                                                                                                                                        | no        | Maximum Helm chart file size in bytes                                                                                                 |
-| `maven_max_file_size`                   | `integer`                                                                                                                                                        | no        | Maximum Maven package file size in bytes                                                                                              |
-| `max_pipelines_per_merge_train`         | `integer`                                                                                                                                                        | no        | Maximum number of parallel pipelines per merge train                                                                                  |
-| `notification_limit`                    | `integer`                                                                                                                                                        | no        | Maximum storage size for the root namespace notifications, in MiB                                                                     |
-| `npm_max_file_size`                     | `integer`                                                                                                                                                        | no        | Maximum NPM package file size in bytes                                                                                                |
-| `nuget_max_file_size`                   | `integer`                                                                                                                                                        | no        | Maximum NuGet package file size in bytes                                                                                              |
-| `pipeline_hierarchy_size`               | `integer`                                                                                                                                                        | no        | Maximum number of downstream pipelines in a pipeline's hierarchy tree                                                                 |
-| `pypi_max_file_size`                    | `integer`                                                                                                                                                        | no        | Maximum PyPI package file size in bytes                                                                                               |
-| `service_desk_outbound_emails_per_day`  | `integer`                                                                                                                                                        | no        | Maximum number of outbound Service Desk emails per day, per top-level namespace. 0 for unlimited                                      |
-| `service_desk_outbound_emails_per_hour` | `integer`                                                                                                                                                        | no        | Maximum number of outbound Service Desk emails per hour, per top-level namespace. 0 for unlimited                                     |
-| `storage_size_limit`                    | `integer`                                                                                                                                                        | no        | Maximum storage size for the root namespace, in MiB                                                                                   |
-| `terraform_module_max_file_size`        | `integer`                                                                                                                                                        | no        | Maximum Terraform module file size in bytes                                                                                           |
-| `web_hook_calls`                        | `integer`                                                                                                                                                        | no        | Maximum number of times a webhook can be called per minute, per top-level namespace. 0 for unlimited                                  |
-| `web_hook_calls_low`                    | `integer`                                                                                                                                                        | no        | Maximum number of times a webhook can be called per minute, per top-level namespace (the low limit, GitLab.com only). 0 for unlimited |
-| `web_hook_calls_mid`                    | `integer`                                                                                                                                                        | no        | Maximum number of times a webhook can be called per minute, per top-level namespace (the mid limit, GitLab.com only). 0 for unlimited |
+| Parámetro                               | Tipo                                                                                                                                                                                                                                                                                                                                                                               | Requerido | Descripción                                                                                                                           |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `plan_name`                             | `string` (`default`, `free` (Enterprise Edition), `bronze` (Enterprise Edition), `silver` (Enterprise Edition), `premium` (Enterprise Edition), `gold` (Enterprise Edition), `ultimate` (Enterprise Edition), `ultimate_trial` (Enterprise Edition), `ultimate_trial_paid_customer` (Enterprise Edition), `premium_trial` (Enterprise Edition), `opensource` (Enterprise Edition)) | sí        | Plan whose limits are changed. default is the one plan a self-managed instance has                                                    |
+| `cargo_max_file_size`                   | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum Cargo package file size in bytes                                                                                              |
+| `ci_active_jobs`                        | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Total number of jobs in currently active pipelines                                                                                    |
+| `ci_instance_level_variables`           | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of instance-level CI/CD variables that can be defined                                                                  |
+| `ci_needs_size_limit`                   | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of needs dependencies a job can have                                                                                   |
+| `ci_pipeline_schedules`                 | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of pipeline schedules                                                                                                  |
+| `ci_pipeline_size`                      | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of jobs in a single pipeline                                                                                           |
+| `ci_project_subscriptions`              | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of pipeline subscriptions to and from a project                                                                        |
+| `ci_registered_group_runners`           | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of runners created or active in a group during the past seven days                                                     |
+| `ci_registered_project_runners`         | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of runners created or active in a project during the past seven days                                                   |
+| `conan_max_file_size`                   | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum Conan package file size in bytes                                                                                              |
+| `dotenv_size`                           | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum size of a dotenv artifact in bytes                                                                                            |
+| `dotenv_variables`                      | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of variables in a dotenv artifact                                                                                      |
+| `enforcement_limit`                     | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum storage size for the root namespace enforcement, in MiB                                                                       |
+| `generic_packages_max_file_size`        | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum generic package file size in bytes                                                                                            |
+| `helm_max_file_size`                    | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum Helm chart file size in bytes                                                                                                 |
+| `maven_max_file_size`                   | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum Maven package file size in bytes                                                                                              |
+| `max_pipelines_per_merge_train`         | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of parallel pipelines per merge train                                                                                  |
+| `notification_limit`                    | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum storage size for the root namespace notifications, in MiB                                                                     |
+| `npm_max_file_size`                     | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum NPM package file size in bytes                                                                                                |
+| `nuget_max_file_size`                   | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum NuGet package file size in bytes                                                                                              |
+| `pipeline_hierarchy_size`               | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of downstream pipelines in a pipeline's hierarchy tree                                                                 |
+| `pypi_max_file_size`                    | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum PyPI package file size in bytes                                                                                               |
+| `service_desk_outbound_emails_per_day`  | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of outbound Service Desk emails per day, per top-level namespace. 0 for unlimited                                      |
+| `service_desk_outbound_emails_per_hour` | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of outbound Service Desk emails per hour, per top-level namespace. 0 for unlimited                                     |
+| `storage_size_limit`                    | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum storage size for the root namespace, in MiB                                                                                   |
+| `terraform_module_max_file_size`        | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum Terraform module file size in bytes                                                                                           |
+| `web_hook_calls`                        | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of times a webhook can be called per minute, per top-level namespace. 0 for unlimited                                  |
+| `web_hook_calls_low`                    | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of times a webhook can be called per minute, per top-level namespace (the low limit, GitLab.com only). 0 for unlimited |
+| `web_hook_calls_mid`                    | `integer`                                                                                                                                                                                                                                                                                                                                                                          | no        | Maximum number of times a webhook can be called per minute, per top-level namespace (the mid limit, GitLab.com only). 0 for unlimited |
 
 ### `admin.plan_limits_get`
 
@@ -2245,9 +2245,9 @@ Sin parámetros.
 - **Token de grano fino**: Plan Limit: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro   | Tipo                                                                                                                                                             | Requerido | Descripción                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------ |
-| `plan_name` | `string` (`default`, `free`, `bronze`, `silver`, `premium`, `gold`, `ultimate`, `ultimate_trial`, `ultimate_trial_paid_customer`, `premium_trial`, `opensource`) | no        | Plan whose limits are read. Defaults to default, the plan of a self-managed instance |
+| Parámetro   | Tipo                                                                                                                                                                                                                                                                                                                                                                               | Requerido | Descripción                                                                               |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------- |
+| `plan_name` | `string` (`default`, `free` (Enterprise Edition), `bronze` (Enterprise Edition), `silver` (Enterprise Edition), `premium` (Enterprise Edition), `gold` (Enterprise Edition), `ultimate` (Enterprise Edition), `ultimate_trial` (Enterprise Edition), `ultimate_trial_paid_customer` (Enterprise Edition), `premium_trial` (Enterprise Edition), `opensource` (Enterprise Edition)) | no        | Plan whose limits are read. Defaults to default, the one plan a self-managed instance has |
 
 ### `admin.search_migration_get`
 
@@ -2371,9 +2371,9 @@ Sin parámetros.
 - **Token de grano fino**: Application Setting: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro | Tipo       | Requerido | Descripción                                                                                                                                                                                                                     |
-| --------- | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `names`   | `string[]` | no        | Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. Omit for every setting with its value alone. |
+| Parámetro | Tipo       | Requerido | Descripción                                                                                                                                                                                                                                                                         |
+| --------- | ---------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `names`   | `string[]` | no        | Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. One this instance does not take says what it needs. Omit for every setting with its value alone. |
 
 ### `admin.settings_update`
 
@@ -2386,9 +2386,9 @@ Sin parámetros.
 - **Token de grano fino**: Application Setting: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro  | Tipo     | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---------- | -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings` | `object` | sí        | Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those. |
+| Parámetro  | Tipo     | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------- | -------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings` | `object` | sí        | Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too, except one only a GitLab edition or tier this instance does not have takes, which is refused with what it needs. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those. |
 
 ### `admin.sidekiq_compound_metrics`
 
@@ -2487,41 +2487,41 @@ Sin parámetros.
 - **Token de grano fino**: Sidekiq Job: Drop en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
-| Parámetro                         | Tipo     | Requerido | Descripción                                                                                           |
-| --------------------------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `queue_name`                      | `string` | sí        | Name of the Sidekiq queue to delete jobs from, such as default or mailers                             |
-| `ai_resource`                     | `string` | no        | AI resource in the jobs' context                                                                      |
-| `artifact_size`                   | `string` | no        | Artifact size in the jobs' context                                                                    |
-| `artifact_used_cdn`               | `string` | no        | Whether the artifact was served from a CDN, in the jobs' context                                      |
-| `artifacts_dependencies_count`    | `string` | no        | Number of artifact dependencies in the jobs' context                                                  |
-| `artifacts_dependencies_size`     | `string` | no        | Size of the artifact dependencies in the jobs' context                                                |
-| `bulk_import_entity_id`           | `string` | no        | ID of the bulk import entity in the jobs' context                                                     |
-| `caller_id`                       | `string` | no        | Endpoint or background job that scheduled the jobs, such as ProjectsController\#create or PostReceive |
-| `client_id`                       | `string` | no        | ID of the client whose request scheduled the jobs                                                     |
-| `client_name`                     | `string` | no        | Client whose request scheduled the jobs, such as vscode                                               |
-| `client_type`                     | `string` | no        | Kind of client whose request scheduled the jobs, such as browser, ide or mobile                       |
-| `client_version`                  | `string` | no        | Release of the client whose request scheduled the jobs                                                |
-| `feature_category`                | `string` | no        | Feature category of the jobs, such as team_planning or code_review                                    |
-| `gl_root_namespace_id`            | `string` | no        | ID of the root namespace                                                                              |
-| `gl_user_id`                      | `string` | no        | ID of the GitLab user in the job's context                                                            |
-| `job_id`                          | `string` | no        | ID of the CI job in the jobs' context                                                                 |
-| `kubernetes_agent_id`             | `string` | no        | ID of the agent for Kubernetes in the jobs' context                                                   |
-| `merge_action_status`             | `string` | no        | Merge action status in the jobs' context                                                              |
-| `mvcc_manifest`                   | `string` | no        | MVCC manifest in the jobs' context                                                                    |
-| `organization_id`                 | `string` | no        | ID of the organization                                                                                |
-| `pipeline_id`                     | `string` | no        | ID of the CI pipeline in the jobs' context                                                            |
-| `project`                         | `string` | no        | Full path of the project the jobs were scheduled from                                                 |
-| `related_class`                   | `string` | no        | Class related to the jobs                                                                             |
-| `remote_ip`                       | `string` | no        | Address of the request that scheduled the jobs                                                        |
-| `root_caller_id`                  | `string` | no        | Endpoint or background job at the root of the chain that scheduled the jobs                           |
-| `root_namespace`                  | `string` | no        | Root namespace of the project                                                                         |
-| `scoped_user`                     | `string` | no        | Username of the user the jobs act for                                                                 |
-| `scoped_user_id`                  | `string` | no        | ID of the user the jobs act for                                                                       |
-| `sidekiq_destination_shard_redis` | `string` | no        | Redis shard the jobs were routed to                                                                   |
-| `subscription_plan`               | `string` | no        | Subscription plan of the root namespace, GitLab.com only                                              |
-| `user`                            | `string` | no        | Username of the user who scheduled the jobs                                                           |
-| `user_id`                         | `string` | no        | ID of the user who scheduled the jobs                                                                 |
-| `worker_class`                    | `string` | no        | Class of the jobs' worker, such as PostReceive or MergeWorker                                         |
+| Parámetro                                | Tipo     | Requerido | Descripción                                                                                           |
+| ---------------------------------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `queue_name`                             | `string` | sí        | Name of the Sidekiq queue to delete jobs from, such as default or mailers                             |
+| `ai_resource` (Enterprise Edition)       | `string` | no        | AI resource in the jobs' context. Needs GitLab Enterprise Edition                                     |
+| `artifact_size`                          | `string` | no        | Artifact size in the jobs' context                                                                    |
+| `artifact_used_cdn`                      | `string` | no        | Whether the artifact was served from a CDN, in the jobs' context                                      |
+| `artifacts_dependencies_count`           | `string` | no        | Number of artifact dependencies in the jobs' context                                                  |
+| `artifacts_dependencies_size`            | `string` | no        | Size of the artifact dependencies in the jobs' context                                                |
+| `bulk_import_entity_id`                  | `string` | no        | ID of the bulk import entity in the jobs' context                                                     |
+| `caller_id`                              | `string` | no        | Endpoint or background job that scheduled the jobs, such as ProjectsController\#create or PostReceive |
+| `client_id`                              | `string` | no        | ID of the client whose request scheduled the jobs                                                     |
+| `client_name`                            | `string` | no        | Client whose request scheduled the jobs, such as vscode                                               |
+| `client_type`                            | `string` | no        | Kind of client whose request scheduled the jobs, such as browser, ide or mobile                       |
+| `client_version`                         | `string` | no        | Release of the client whose request scheduled the jobs                                                |
+| `feature_category`                       | `string` | no        | Feature category of the jobs, such as team_planning or code_review                                    |
+| `gl_root_namespace_id`                   | `string` | no        | ID of the root namespace                                                                              |
+| `gl_user_id`                             | `string` | no        | ID of the GitLab user in the job's context                                                            |
+| `job_id`                                 | `string` | no        | ID of the CI job in the jobs' context                                                                 |
+| `kubernetes_agent_id`                    | `string` | no        | ID of the agent for Kubernetes in the jobs' context                                                   |
+| `merge_action_status`                    | `string` | no        | Merge action status in the jobs' context                                                              |
+| `mvcc_manifest`                          | `string` | no        | MVCC manifest in the jobs' context                                                                    |
+| `organization_id`                        | `string` | no        | ID of the organization                                                                                |
+| `pipeline_id`                            | `string` | no        | ID of the CI pipeline in the jobs' context                                                            |
+| `project`                                | `string` | no        | Full path of the project the jobs were scheduled from                                                 |
+| `related_class`                          | `string` | no        | Class related to the jobs                                                                             |
+| `remote_ip`                              | `string` | no        | Address of the request that scheduled the jobs                                                        |
+| `root_caller_id`                         | `string` | no        | Endpoint or background job at the root of the chain that scheduled the jobs                           |
+| `root_namespace`                         | `string` | no        | Root namespace of the project                                                                         |
+| `scoped_user`                            | `string` | no        | Username of the user the jobs act for                                                                 |
+| `scoped_user_id`                         | `string` | no        | ID of the user the jobs act for                                                                       |
+| `sidekiq_destination_shard_redis`        | `string` | no        | Redis shard the jobs were routed to                                                                   |
+| `subscription_plan` (Enterprise Edition) | `string` | no        | Subscription plan of the root namespace, GitLab.com only                                              |
+| `user`                                   | `string` | no        | Username of the user who scheduled the jobs                                                           |
+| `user_id`                                | `string` | no        | ID of the user who scheduled the jobs                                                                 |
+| `worker_class`                           | `string` | no        | Class of the jobs' worker, such as PostReceive or MergeWorker                                         |
 
 ### `admin.sidekiq_queue_metrics`
 
@@ -2589,7 +2589,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `storage_limit_exclusion_create`
 - **Herramienta individual**: `gitlab_admin_storage_limit_exclusion_create`
-- **Nivel**: Premium
+- **Nivel**: Free, solo GitLab.com
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Namespace Storage Limit Exclusion: Create en instancia (ofrecido solo al administrador y en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
@@ -2605,7 +2605,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `storage_limit_exclusion_delete`
 - **Herramienta individual**: `gitlab_admin_storage_limit_exclusion_delete`
-- **Nivel**: Premium
+- **Nivel**: Free, solo GitLab.com
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Namespace Storage Limit Exclusion: Delete en instancia (ofrecido solo al administrador y en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
@@ -2620,7 +2620,7 @@ Sin parámetros.
 
 - **Meta-herramienta**: `gitlab_admin`, acción `storage_limit_exclusion_list`
 - **Herramienta individual**: `gitlab_admin_storage_limit_exclusion_list`
-- **Nivel**: Premium
+- **Nivel**: Free, solo GitLab.com
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Namespace Storage Limit Exclusion: Read en instancia (ofrecido solo al administrador y en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente

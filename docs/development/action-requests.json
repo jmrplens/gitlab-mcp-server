@@ -9342,6 +9342,19 @@
       "requests": [
         {
           "kind": "rest",
+          "route": "GET /version",
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.ReadVersion"
+          ],
+          "directives": [
+            "optional: the version is asked only while no read of it has answered, and is kept from the first answer on"
+          ],
+          "declaration": "outside-client-go"
+        },
+        {
+          "kind": "rest",
           "route": "POST /projects/:id/protected_branches",
           "placeholders": {
             "id": "project_id"
@@ -9374,7 +9387,7 @@
       ],
       "paths": [
         [
-          0
+          1
         ]
       ]
     },
@@ -9612,6 +9625,19 @@
       "requests": [
         {
           "kind": "rest",
+          "route": "GET /version",
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.ReadVersion"
+          ],
+          "directives": [
+            "optional: the version is asked only while no read of it has answered, and is kept from the first answer on"
+          ],
+          "declaration": "outside-client-go"
+        },
+        {
+          "kind": "rest",
           "route": "PATCH /projects/:id/protected_branches/:name",
           "placeholders": {
             "id": "project_id",
@@ -9629,7 +9655,7 @@
       ],
       "paths": [
         [
-          0
+          1
         ]
       ]
     },
@@ -19885,6 +19911,22 @@
           ],
           "sdk_methods": [
             "GroupProtectedBranches.ProtectRepositoryBranches"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/protected_branches/:name",
+          "placeholders": {
+            "id": "group_id",
+            "name": "name"
+          },
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "groupprotectedbranches.protectedBranchAlreadyExists"
+          ],
+          "sdk_methods": [
+            "GroupProtectedBranches.GetProtectedBranch"
           ]
         }
       ],
@@ -39846,7 +39888,7 @@
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
-            "projectimportexport.RelationsExportDownload"
+            "projectimportexport.sendJSON"
           ]
         }
       ],
@@ -47968,6 +48010,19 @@
       "requests": [
         {
           "kind": "rest",
+          "route": "GET /version",
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.ReadVersion"
+          ],
+          "directives": [
+            "optional: the version is asked only while no read of it has answered, and is kept from the first answer on"
+          ],
+          "declaration": "outside-client-go"
+        },
+        {
+          "kind": "rest",
           "route": "POST /projects/:id/protected_tags",
           "placeholders": {
             "id": "project_id"
@@ -47980,11 +48035,27 @@
           "sdk_methods": [
             "ProtectedTags.ProtectRepositoryTags"
           ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/protected_tags/:name",
+          "placeholders": {
+            "id": "project_id",
+            "name": "tag_name"
+          },
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "tags.protectedTagAlreadyExists"
+          ],
+          "sdk_methods": [
+            "ProtectedTags.GetProtectedTag"
+          ]
         }
       ],
       "paths": [
         [
-          0
+          1
         ]
       ]
     },

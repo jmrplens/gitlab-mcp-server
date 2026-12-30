@@ -27,7 +27,7 @@ Una release envuelve un tag con sus notas, hitos y recursos descargables. Estas 
 
 Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 14:
 
-- **Free**: 13
+- **Free**: 13 en Community Edition, 14 en una instancia Enterprise Edition sin licencia, 14 en GitLab.com
 - **Premium**: 14
 - **Ultimate**: 14
 
@@ -37,22 +37,22 @@ Acciones de solo lectura: 6 de 14, las que conserva un despliegue en modo de sol
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
 
-| Acción                                                   | Nivel   | Individual                         |
-| -------------------------------------------------------- | ------- | ---------------------------------- |
-| [`release.asset_download`](#releaseasset_download)       | Free    | `gitlab_release_asset_download`    |
-| [`release.create`](#releasecreate)                       | Free    | `gitlab_release_create`            |
-| [`release.delete`](#releasedelete)                       | Free    | `gitlab_release_delete`            |
-| [`release.evidence_create`](#releaseevidence_create)     | Premium | `gitlab_release_evidence_create`   |
-| [`release.get`](#releaseget)                             | Free    | `gitlab_release_get`               |
-| [`release.get_latest`](#releaseget_latest)               | Free    | `gitlab_release_latest`            |
-| [`release.link_create`](#releaselink_create)             | Free    | `gitlab_release_link_create`       |
-| [`release.link_create_batch`](#releaselink_create_batch) | Free    | `gitlab_release_link_create_batch` |
-| [`release.link_delete`](#releaselink_delete)             | Free    | `gitlab_release_link_delete`       |
-| [`release.link_get`](#releaselink_get)                   | Free    | `gitlab_release_link_get`          |
-| [`release.link_list`](#releaselink_list)                 | Free    | `gitlab_release_link_list`         |
-| [`release.link_update`](#releaselink_update)             | Free    | `gitlab_release_link_update`       |
-| [`release.list`](#releaselist)                           | Free    | `gitlab_release_list`              |
-| [`release.update`](#releaseupdate)                       | Free    | `gitlab_release_update`            |
+| Acción                                                   | Nivel                     | Individual                         |
+| -------------------------------------------------------- | ------------------------- | ---------------------------------- |
+| [`release.asset_download`](#releaseasset_download)       | Free                      | `gitlab_release_asset_download`    |
+| [`release.create`](#releasecreate)                       | Free                      | `gitlab_release_create`            |
+| [`release.delete`](#releasedelete)                       | Free                      | `gitlab_release_delete`            |
+| [`release.evidence_create`](#releaseevidence_create)     | Free (Enterprise Edition) | `gitlab_release_evidence_create`   |
+| [`release.get`](#releaseget)                             | Free                      | `gitlab_release_get`               |
+| [`release.get_latest`](#releaseget_latest)               | Free                      | `gitlab_release_latest`            |
+| [`release.link_create`](#releaselink_create)             | Free                      | `gitlab_release_link_create`       |
+| [`release.link_create_batch`](#releaselink_create_batch) | Free                      | `gitlab_release_link_create_batch` |
+| [`release.link_delete`](#releaselink_delete)             | Free                      | `gitlab_release_link_delete`       |
+| [`release.link_get`](#releaselink_get)                   | Free                      | `gitlab_release_link_get`          |
+| [`release.link_list`](#releaselink_list)                 | Free                      | `gitlab_release_link_list`         |
+| [`release.link_update`](#releaselink_update)             | Free                      | `gitlab_release_link_update`       |
+| [`release.list`](#releaselist)                           | Free                      | `gitlab_release_list`              |
+| [`release.update`](#releaseupdate)                       | Free                      | `gitlab_release_update`            |
 
 ### `release.asset_download`
 
@@ -118,7 +118,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_release`, acción `evidence_create`
 - **Herramienta individual**: `gitlab_release_evidence_create`
-- **Nivel**: Premium
+- **Nivel**: Free, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `api`
 - **Token de grano fino**: Release: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#release))
 - **Comportamiento**: escribe, no idempotente

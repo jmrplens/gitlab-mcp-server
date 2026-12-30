@@ -168,21 +168,21 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `tag.protect`
 
-> Protect a tag or wildcard pattern with create access levels. Returns: the protected tag with its resolved create access levels. See also: [`tag.unprotect`](#tagunprotect), [`tag.list_protected`](#taglist_protected), [`tag.get_protected`](#tagget_protected).
+> Protect a tag or wildcard pattern with create access levels. Returns: the protected tag with its resolved create access levels, marked as an error that names the part when GitLab left one out. Idempotent: a name already protected is not changed, and the answer says what of the call its rule does not hold. See also: [`tag.unprotect`](#tagunprotect), [`tag.list_protected`](#taglist_protected), [`tag.get_protected`](#tagget_protected).
 
 - **Meta-herramienta**: `gitlab_tag`, acción `protect`
 - **Herramienta individual**: `gitlab_tag_protect`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Tag: Protect en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#tag))
-- **Comportamiento**: escribe, no idempotente
+- **Token de grano fino**: Tag: Protect en proyecto. Algunas llamadas también necesitan: Metadata: Read en instancia; Protected Tag: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#tag))
+- **Comportamiento**: escribe, idempotente
 
-| Parámetro             | Tipo                              | Requerido | Descripción                                                                                                                       |
-| --------------------- | --------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `project_id`          | `string/integer`                  | sí        | Project ID or URL-encoded path                                                                                                    |
-| `tag_name`            | `string`                          | sí        | Tag name or wildcard pattern (e.g. 'v\*')                                                                                         |
-| `allowed_to_create`   | `object[]`                        | no        | Granular create permissions (user_id, group_id, deploy_key_id, access_level)                                                      |
-| `create_access_level` | `integer` (`0`, `30`, `40`, `60`) | no        | Role allowed to create the tag, Maintainer when left out: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com). |
+| Parámetro             | Tipo                              | Requerido | Descripción                                                                                                                                                                                                                                          |
+| --------------------- | --------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`          | `string/integer`                  | sí        | Project ID or URL-encoded path                                                                                                                                                                                                                       |
+| `tag_name`            | `string`                          | sí        | Tag name or wildcard pattern (e.g. 'v\*')                                                                                                                                                                                                            |
+| `allowed_to_create`   | `object[]`                        | no        | Who may create the tag, one per entry. Community Edition takes deploy keys alone, from GitLab 18.11. Enterprise Edition also takes what else the entry offers. The most permissive entry wins, so access level 0 closes nothing beside another entry |
+| `create_access_level` | `integer` (`0`, `30`, `40`, `60`) | no        | Role allowed to create the tag, Maintainer when left out with no allowed_to_create entry (beside an entry the most permissive of the two wins): 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).                              |
 
 ### `tag.unprotect`
 
