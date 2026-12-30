@@ -28,23 +28,23 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		integrationReadSpec("integration_list", toolutil.RouteAction(client, List), "gitlab_list_integrations",
 			"List all integrations (services) configured for a project, including their active status.\n\nReturns: JSON array of integration items with id, title, slug, and active flag.\n\nSee also: gitlab_get_integration, gitlab_set_jira_integration, gitlab_delete_integration."),
-		integrationReadSpec("integration_get", toolutil.RouteAction(client, Get), "gitlab_get_integration",
+		integrationReadSpec("integration_get", toolutil.RouteAction(client, Get).WithMemberNeeds(slugNeeds(projectIntegrationSlugs)), "gitlab_get_integration",
 			"Get details of a specific project integration by slug.\n\nReturns: JSON with integration details.\n\nSee also: gitlab_list_integrations, gitlab_delete_integration."),
-		integrationDeleteSpec("integration_delete", toolutil.DestructiveAction(client, deleteOutput), "gitlab_delete_integration",
+		integrationDeleteSpec("integration_delete", toolutil.DestructiveAction(client, deleteOutput).WithMemberNeeds(slugNeeds(projectIntegrationDeleteSlugs)), "gitlab_delete_integration",
 			"Delete (disable) a project integration by slug. gitlab-slack-application is the GitLab for Slack app.\n\nReturns: confirmation message.\n\nSee also: gitlab_list_integrations, gitlab_get_integration."),
 		integrationCreateSpec("integration_set_jira", toolutil.RouteAction(client, SetJira), "gitlab_set_jira_integration",
 			"Configure the Jira integration for a project. Sets up the connection to a Jira instance with URL, credentials, and event triggers. Requires confirmation.\n\nReturns: JSON with the configured Jira integration details.\n\nSee also: gitlab_list_integrations, gitlab_get_integration."),
-		integrationCreateSpec("integration_set", toolutil.RouteAction(client, SetIntegration), "gitlab_set_integration",
+		integrationCreateSpec("integration_set", toolutil.RouteAction(client, SetIntegration).WithMemberNeeds(slugNeeds(projectIntegrationSlugs)), "gitlab_set_integration",
 			"Configure (create or update) any project integration by slug, passing the integration's documented parameters in a free-form `config` object. Use this generic action for integrations without a dedicated tool (e.g. slack, harbor, jenkins, google-play, apple-app-store, prometheus, microsoft-teams, mattermost, discord).\n\nCommon slugs: "+commonIntegrationSlugs+".\n\nThe `config` object is sent verbatim as the request body. See doc/api/integrations.md for the exact fields each integration accepts (for example slack expects `webhook`. Harbor expects `url`, `project_name`, `username`, `password`). Requires confirmation.\n\nReturns: JSON with the resulting integration details.\n\nSee also: gitlab_get_integration, gitlab_list_integrations, gitlab_delete_integration, gitlab_set_jira_integration."),
 
 		// Generic group-level integration actions (group integration API mirrors the project one).
 		groupIntegrationReadSpec("integration_list_group", toolutil.RouteAction(client, ListGroupIntegrations), "gitlab_list_group_integrations",
 			"List all active integrations configured on a group. Requires Owner role (some integrations require GitLab Premium/Ultimate).\n\nReturns: JSON array of group integration items with id, title, slug, and active flag.\n\nSee also: gitlab_get_group_integration, gitlab_set_group_integration, gitlab_delete_group_integration."),
-		groupIntegrationReadSpec("integration_get_group", toolutil.RouteAction(client, GetGroupIntegration), "gitlab_get_group_integration",
+		groupIntegrationReadSpec("integration_get_group", toolutil.RouteAction(client, GetGroupIntegration).WithMemberNeeds(slugNeeds(groupIntegrationSlugs)), "gitlab_get_group_integration",
 			"Get details of a specific group integration by slug. Requires Owner role on the group.\n\nReturns: JSON with the group integration details.\n\nSee also: gitlab_list_group_integrations, gitlab_set_group_integration, gitlab_delete_group_integration."),
-		groupIntegrationCreateSpec("integration_set_group", toolutil.RouteAction(client, SetGroupIntegration), "gitlab_set_group_integration",
+		groupIntegrationCreateSpec("integration_set_group", toolutil.RouteAction(client, SetGroupIntegration).WithMemberNeeds(slugNeeds(groupIntegrationSlugs)), "gitlab_set_group_integration",
 			"Configure (create or update) any group integration by slug, passing the integration's documented parameters in a free-form `config` object. Requires Owner role on the group (some integrations require GitLab Premium/Ultimate).\n\nThe `config` object is sent verbatim as the request body. See doc/api/group_integrations.md and doc/api/integrations.md for the per-integration fields. Requires confirmation.\n\nReturns: JSON with the resulting group integration details.\n\nSee also: gitlab_get_group_integration, gitlab_list_group_integrations, gitlab_delete_group_integration."),
-		groupIntegrationDeleteSpec("integration_delete_group", toolutil.DestructiveAction(client, deleteGroupIntegrationOutput), "gitlab_delete_group_integration",
+		groupIntegrationDeleteSpec("integration_delete_group", toolutil.DestructiveAction(client, deleteGroupIntegrationOutput).WithMemberNeeds(slugNeeds(groupIntegrationDeleteSlugs)), "gitlab_delete_group_integration",
 			"Delete (disable) a group integration by slug. Requires Owner role on the group.\n\nReturns: confirmation message.\n\nSee also: gitlab_list_group_integrations, gitlab_get_group_integration, gitlab_set_group_integration."),
 
 		// Group-level Datadog integration (requires GitLab Premium/Ultimate on self-managed EE or GitLab.com).

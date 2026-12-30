@@ -10,12 +10,24 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-const searchTypeSchemaDescription = "Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance."
+const searchTypeSchemaDescription = "Search backend to request: 'basic' is GitLab's default search. With Premium or Ultimate, 'advanced' is the Elasticsearch or OpenSearch one and 'zoekt' exact code search, each of which the instance must have enabled."
+
+// searchTypeNeeds says which backends a license pays for: GitLab keeps both
+// advanced search and exact code search to the features of a Premium license
+// (elastic_search and zoekt_code_search in
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee), and Community
+// Edition's supported_search_types holds basic alone.
+func searchTypeNeeds() map[string]string {
+	return toolutil.ValueNeeds("search_type", map[string]string{
+		string(gl.AdvancedSearch): "premium", string(gl.ZoektSearch): "premium",
+	})
+}
 
 func searchTypeEnumValues() []any {
 	values := make([]any, 0, len(allowedSearchTypes))
@@ -56,7 +68,7 @@ func searchSchemaPanic(operation string, err error) {
 }
 
 func searchRoute[T, R any](client *gitlabclient.Client, fn func(context.Context, *gitlabclient.Client, T) (R, error)) toolutil.ActionRoute {
-	route := toolutil.RouteAction(client, fn)
+	route := toolutil.RouteAction(client, fn).WithMemberNeeds(searchTypeNeeds())
 	route.InputSchema = searchInputSchemaMap[T]()
 	return route
 }

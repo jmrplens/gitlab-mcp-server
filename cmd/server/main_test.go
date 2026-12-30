@@ -3252,10 +3252,11 @@ func TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums(t *testing.T) {
 // under $defs in the compact and full modes of the meta surface, and what
 // gitlab_find_action answers on the dynamic one. It reads a parameter that
 // takes one value and one that takes a list, whose values sit on its elements,
-// which the compact mode dropped. Where the surface holds a call to its
-// schema, a value outside the set is refused there with the set, before
-// anything is asked of GitLab: the mock answers every request with a 404, so a
-// call that got through would say so instead.
+// which the compact mode dropped. The links that say what blocks what are
+// Premium, so a Free instance is served the one it has. Where the surface holds
+// a call to its schema, a value outside the set is refused there with the set,
+// before anything is asked of GitLab: the mock answers every request with a
+// 404, so a call that got through would say so instead.
 func TestCreateServer_ClosedInputs_ServeTheirValuesOnEverySurface(t *testing.T) {
 	client := newMockGitLabClient(t)
 	links := []any{"relates_to", "blocks", "is_blocked_by"}
@@ -3310,6 +3311,11 @@ func TestCreateServer_ClosedInputs_ServeTheirValuesOnEverySurface(t *testing.T) 
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			free := newInMemorySession(t, mustCreateServer(t, client, &tc.cfg))
+			if got := servedEnum(tc.link(t, free), "link_type"); !reflect.DeepEqual(got, links[:1]) {
+				t.Errorf("link_type is served at Free with %v, want %v", got, links[:1])
+			}
+			tc.cfg.Tier = edition.Premium
 			session := newInMemorySession(t, mustCreateServer(t, client, &tc.cfg))
 			if got := servedEnum(tc.link(t, session), "link_type"); !reflect.DeepEqual(got, links) {
 				t.Errorf("link_type is served with %v, want %v", got, links)

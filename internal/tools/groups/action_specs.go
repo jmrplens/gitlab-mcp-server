@@ -128,11 +128,11 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_group_hook_delete_url_variable — delete a URL variable from a group webhook (Premium/Ultimate, destructive).
 		groupPremiumSpec(groupDeleteSpec("hook_delete_url_variable", toolutil.DestructiveVoidAction(client, DeleteHookURLVariable), toolGroupHookDelURLVar)),
 		// gitlab_group_hook_test — trigger a test group hook event (Premium/Ultimate).
-		groupPremiumSpec(groupUpdateSpec("hook_test", toolutil.RouteAction(client, TestHookOutput), toolGroupHookTest)),
+		groupPremiumSpec(groupUpdateSpec("hook_test", toolutil.RouteAction(client, TestHookOutput).WithMemberNeeds(toolutil.ValueNeeds("trigger", map[string]string{"vulnerability_events": "ultimate"})), toolGroupHookTest)),
 		// gitlab_group_hook_resend_event — resend a specific group hook event (Premium/Ultimate).
 		groupPremiumSpec(groupUpdateSpec("hook_resend_event", toolutil.RouteAction(client, ResendHookEventOutput), toolGroupHookResend)),
 		// gitlab_group_share_with_group — share a group with another group (Groups API).
-		groupCreateSpec("share_with_group", toolutil.RouteAction(client, ShareGroupWithGroup), "gitlab_group_share_with_group"),
+		groupCreateSpec("share_with_group", toolutil.RouteAction(client, ShareGroupWithGroup).WithMemberNeeds(toolutil.GroupAccessLevels.LevelNeeds("group_access")), "gitlab_group_share_with_group"),
 		// gitlab_group_unshare_from_group — revoke a group-to-group share (Groups API, destructive).
 		groupDeleteSpec("unshare_from_group", toolutil.DestructiveVoidAction(client, UnshareGroupFromGroup), "gitlab_group_unshare_from_group"),
 		// gitlab_group_shared_projects_list — list projects shared with a group.

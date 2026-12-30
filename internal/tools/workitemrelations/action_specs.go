@@ -92,6 +92,9 @@ type list struct {
 	premium bool
 	// overrides are the enums of the list's own filters.
 	overrides []toolutil.InputSchemaOverride
+	// needs says which values of those enums a license pays for
+	// ([toolutil.ActionRoute.WithMemberNeeds]).
+	needs map[string]string
 }
 
 // The nine lists, and the slice that lists them in the order the specs do.
@@ -142,6 +145,9 @@ var (
 			toolutil.SchemaEnumOverride("state", "opened", "closed"),
 			toolutil.SchemaEnumOverride("link_type", "relates_to", "blocks", "is_blocked_by"),
 		},
+		// No blocking link exists without the license, so filtering by one
+		// is Premium too (EE's WorkItems::RelatedWorkItemLink at v19.7.0-ee).
+		needs: toolutil.ValueNeeds("link_type", map[string]string{"blocks": editionPremium, "is_blocked_by": editionPremium}),
 	}
 	linkedResourcesList = list{
 		stem:    stemLinkedResources,
@@ -206,7 +212,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 
 // spec builds the read spec of the action name, the list l at the scope s.
 func spec(name string, route toolutil.ActionRoute, l list, s scope) toolutil.ActionSpec {
-	return toolutil.NewReadActionSpec(name, route, options(name, l, s))
+	return toolutil.NewReadActionSpec(name, route.WithMemberNeeds(l.needs), options(name, l, s))
 }
 
 // options builds the spec options of the action name, the list l at the

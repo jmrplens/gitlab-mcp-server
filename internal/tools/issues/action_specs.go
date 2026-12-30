@@ -126,18 +126,18 @@ const (
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		// gitlab_issue_create — open a new issue in a project.
-		issueCreateSpec(specCreate, toolutil.RouteAction(client, Create), "gitlab_issue_create"),
+		issueCreateSpec(specCreate, toolutil.RouteAction(client, Create).WithMemberNeeds(issueTypeNeeds()), "gitlab_issue_create"),
 		// gitlab_issue_get — fetch a single issue by IID (returns a structured not-found result on 404).
 		issueReadSpec(specGet, toolutil.RouteAction(client, getWithEmbeddedResource), "gitlab_issue_get"),
 		// gitlab_issue_get_by_id — fetch a single issue by its global database ID.
 		issueReadSpec(specGetByID, toolutil.RouteAction(client, GetByID), "gitlab_issue_get_by_id"),
 		// gitlab_issue_list — list project issues with optional filtering and pagination.
-		issueReadSpec(specList, toolutil.RouteAction(client, List), "gitlab_issue_list"),
+		issueReadSpec(specList, issueListRoute(toolutil.RouteAction(client, List)), "gitlab_issue_list"),
 		// gitlab_issue_list_all: list issues across projects, the caller's own
 		// unless scope names another (GitLab's default is created_by_me).
-		issueReadSpec(specListAll, toolutil.RouteAction(client, ListAll), "gitlab_issue_list_all"),
+		issueReadSpec(specListAll, issueListRoute(toolutil.RouteAction(client, ListAll)), "gitlab_issue_list_all"),
 		// gitlab_issue_list_group — list issues across a group and its projects.
-		issueReadSpec(specListGroup, toolutil.RouteAction(client, ListGroup), toolIssueListGroup),
+		issueReadSpec(specListGroup, issueListRoute(toolutil.RouteAction(client, ListGroup)), toolIssueListGroup),
 		// gitlab_issue_update — update issue fields; supports close/reopen via state_event.
 		issueUpdateActionSpec(client),
 		// gitlab_issue_delete — permanently delete an issue (destructive, requires confirmation).
@@ -220,7 +220,7 @@ func deleteOutput(ctx context.Context, client *gitlabclient.Client, input Delete
 func GroupActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		// gitlab_issue_list_group — list issues across a group's projects.
-		groupIssueReadSpec(specGroupIssues, toolutil.RouteAction(client, ListGroup), toolIssueListGroup),
+		groupIssueReadSpec(specGroupIssues, issueListRoute(toolutil.RouteAction(client, ListGroup)), toolIssueListGroup),
 	}
 }
 
@@ -229,6 +229,23 @@ func GroupActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 // base work item types less epic, key_result and objective (lib/api/issues.rb:113
 // and :133 at v19.6.1-ee, issue 1670).
 var issueTypes = []string{"issue", "incident", "test_case", "task", "requirement", "ticket"}
+
+// issueTypeNeeds says which of [issueTypes] a license pays for: requirements
+// and test cases are Ultimate. GitLab takes the name without the license and
+// makes an ordinary issue of it (Issues::BuildService and
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
+func issueTypeNeeds() map[string]string {
+	return toolutil.ValueNeeds("issue_type", map[string]string{"requirement": "ultimate", "test_case": "ultimate"})
+}
+
+// issueListRoute is the route of an issue list, with the values of its closed
+// lists a license pays for: the types and the order by weight, which only
+// Enterprise Edition appends to the route's sort_options and only a license
+// fills.
+func issueListRoute(route toolutil.ActionRoute) toolutil.ActionRoute {
+	return route.WithMemberNeeds(issueTypeNeeds()).
+		WithMemberNeeds(toolutil.ValueNeeds("order_by", map[string]string{"weight": editionPremium}))
+}
 
 // issueTypeEnumOverride constrains issue_type to [issueTypes].
 func issueTypeEnumOverride() toolutil.InputSchemaOverride {
@@ -611,7 +628,7 @@ func issueUpdateActionSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 		issueTypeEnumOverride(),
 		severityEnumOverride(),
 	}
-	return toolutil.NewUpdateActionSpec(specUpdate, toolutil.RouteAction(client, Update), options)
+	return toolutil.NewUpdateActionSpec(specUpdate, toolutil.RouteAction(client, Update).WithMemberNeeds(issueTypeNeeds()), options)
 }
 
 // severityEnumOverride constrains severity to the values

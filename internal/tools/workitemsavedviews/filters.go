@@ -71,7 +71,7 @@ type Filters struct {
 	State                      string              `json:"state,omitempty"                         jsonschema:"Work item state: opened, closed, locked, or all"`
 	Status                     *StatusFilter       `json:"status,omitempty"                        tier:"premium" jsonschema:"Filter by the work item status widget value"`
 	Subscribed                 string              `json:"subscribed,omitempty"                    jsonschema:"Subscription state of the authenticated user: EXPLICITLY_SUBSCRIBED, EXPLICITLY_UNSUBSCRIBED"`
-	Types                      []string            `json:"types,omitempty"                         jsonschema:"Work item type names to match, e.g. ISSUE, TASK, EPIC"`
+	Types                      []string            `json:"types,omitempty"                         jsonschema:"Work item type names to match, e.g. ISSUE, INCIDENT, TASK"`
 	UpdatedAfter               string              `json:"updated_after,omitempty"                 jsonschema:"Match work items updated after this timestamp (ISO 8601)"`
 	UpdatedBefore              string              `json:"updated_before,omitempty"                jsonschema:"Match work items updated before this timestamp (ISO 8601)"`
 	Weight                     string              `json:"weight,omitempty"                        tier:"premium" jsonschema:"Weight to match"`

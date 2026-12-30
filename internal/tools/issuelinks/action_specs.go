@@ -30,17 +30,25 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_issue_link_get — fetch a single issue link by its ID.
 		toolutil.NewReadActionSpec("link_get", toolutil.RouteAction(client, Get), getOptions()),
 		// gitlab_issue_link_create — create a link between two issues (optionally across projects).
-		toolutil.NewCreateActionSpec("link_create", toolutil.RouteAction(client, Create), createOptions()),
+		toolutil.NewCreateActionSpec("link_create", toolutil.RouteAction(client, Create).WithMemberNeeds(linkTypeNeeds()), createOptions()),
 		// gitlab_issue_link_delete — remove an existing issue link (destructive, requires confirmation).
 		toolutil.NewDeleteActionSpec("link_delete", toolutil.DestructiveAction(client, deleteOutput), deleteOptions()),
 	}
+}
+
+// linkTypeNeeds says which types of link a license pays for: only Enterprise
+// Edition adds the blocking ones to those GitLab takes, and it refuses them
+// without the blocked_issues feature
+// (ee/app/services/ee/issue_links/create_service.rb at v19.7.0-ee).
+func linkTypeNeeds() map[string]string {
+	return toolutil.ValueNeeds("link_type", map[string]string{"blocks": "premium", "is_blocked_by": "premium"})
 }
 
 // listOptions returns the metadata for gitlab_issue_link_list.
 func listOptions() toolutil.ActionSpecOptions {
 	return toolutil.ActionSpecOptions{
 		Aliases: []string{"gitlab_issue_link_list", "list issue links", "show linked issues", "list related issues", "issue relations"},
-		Usage:   "List every issue linked to a source issue (relates_to, blocks, is_blocked_by). Use after locating the source issue with issue.get or issue.list to inspect its relationships, then issue.link_get for one link's details.",
+		Usage:   "List every issue linked to a source issue, with the type of each link. Use after locating the source issue with issue.get or issue.list to inspect its relationships, then issue.link_get for one link's details.",
 		Tags:    []string{"issue", "link"},
 		ParameterGuidance: map[string]toolutil.ParameterGuidance{
 			fieldProjectID: {
@@ -100,7 +108,7 @@ func getOptions() toolutil.ActionSpecOptions {
 func createOptions() toolutil.ActionSpecOptions {
 	return toolutil.ActionSpecOptions{
 		Aliases:        []string{"gitlab_issue_link_create", "link issues", "create issue link", "add issue relation", "block issue", "relate issues"},
-		Usage:          "Create a relationship from a source issue to a target issue, optionally across projects. Pick link_type relates_to (default), blocks, or is_blocked_by. Use issue.link_list afterward to confirm.",
+		Usage:          "Create a relationship from a source issue to a target issue, optionally across projects. link_type is relates_to unless another is named: blocks and is_blocked_by need Premium or Ultimate. Use issue.link_list afterward to confirm.",
 		Tags:           []string{"issue", "link"},
 		RelatedActions: []string{actionLinkList, actionLinkGet, actionLinkDelete, actionIssueGet},
 		ParameterGuidance: map[string]toolutil.ParameterGuidance{
@@ -126,7 +134,7 @@ func createOptions() toolutil.ActionSpecOptions {
 			},
 			"link_type": {
 				SemanticRole:     "link_type",
-				ValueSource:      "One of relates_to (default), blocks, is_blocked_by.",
+				ValueSource:      "One of the types the schema lists. relates_to is the default, and the blocking ones need Premium or Ultimate.",
 				CommonConfusions: []string{"Omit for a plain relates_to relationship."},
 			},
 		},

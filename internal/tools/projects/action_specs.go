@@ -91,7 +91,7 @@ func ActionSpecs(client *gitlabclient.Client, enterprise bool) []toolutil.Action
 		projectHookAddSpec("hook_add", toolutil.RouteAction(client, AddHook), "gitlab_project_hook_add", tagWebhook),
 		projectMutationSpec("hook_edit", toolutil.RouteAction(client, EditHook), "gitlab_project_hook_edit", tagWebhook),
 		projectDestructiveUpdateSpec("hook_delete", toolutil.RouteAction(client, DeleteHookOutput), "gitlab_project_hook_delete", tagWebhook),
-		projectMutationSpec("hook_test", toolutil.RouteAction(client, TriggerTestHook), "gitlab_project_hook_test", tagWebhook),
+		projectMutationSpec("hook_test", toolutil.RouteAction(client, TriggerTestHook).WithMemberNeeds(projectHookTestNeeds), "gitlab_project_hook_test", tagWebhook),
 		projectReadSpec("list_user_projects", toolutil.RouteAction(client, ListUserProjects), "gitlab_project_list_user_projects", tagUser),
 		projectReadSpec("list_users", toolutil.RouteAction(client, ListProjectUsers), "gitlab_project_list_users", tagUser),
 		projectReadSpec("list_groups", toolutil.RouteAction(client, ListProjectGroups), "gitlab_project_list_groups", tagGroup),
@@ -966,6 +966,12 @@ var projectHookTestEventOverride = toolutil.SchemaEnumOverride("event",
 	"merge_requests_events", "job_events", "pipeline_events", "wiki_page_events", "releases_events",
 	"milestone_events", "emoji_events", "resource_access_token_events", "resource_deploy_token_events",
 	"vulnerability_events")
+
+// projectHookTestNeeds says which of those events a license pays for:
+// vulnerability_events tests a hook with a vulnerability, which only a project
+// with GitLab Ultimate has (vulnerabilities in EE_AVAILABLE_HOOKS and
+// ee/app/services/ee/test_hooks/project_service.rb at v19.7.0-ee).
+var projectHookTestNeeds = toolutil.ValueNeeds("event", map[string]string{"vulnerability_events": "ultimate"})
 
 // projectApprovalRuleTypeOverride pins rule_type to the values the approval
 // rules API documents for POST /projects/:id/approval_rules. report_approver is

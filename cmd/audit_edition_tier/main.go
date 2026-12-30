@@ -28,8 +28,8 @@ import (
 // (param_rows_joined and param_findings, issue 1233), and 3 since it reads
 // the answers to them: param_findings keeps the findings no declaration
 // answers, beside param_findings_answered and stale_param_declarations
-// (issue 1240), and 4 since build_mark_findings.
-const schemaVersion = 4
+// (issue 1240), 4 since build_mark_findings, and 5 since paid_value_findings.
+const schemaVersion = 5
 
 // tier is the canonical 3-tier licensing level, mirroring internal/edition.Tier
 // but kept local so the auditor has no dependency on runtime config.
@@ -200,6 +200,10 @@ type report struct {
 	// BuildMarkFindings lists the exceptions that take the build of GitLab an
 	// action needs for a license, or the reverse ([checkBuildMarks]).
 	BuildMarkFindings []buildMarkFinding `json:"build_mark_findings,omitempty"`
+	// PaidValueFindings lists the values of a closed list a tier is offered
+	// without having ([checkPaidValues]). A stale entry of
+	// [everyInstanceValues] is the unit suite's to find.
+	PaidValueFindings []paidValueFinding `json:"paid_value_findings,omitempty"`
 	Domains           []domainReport     `json:"domains"`
 }
 
@@ -222,6 +226,8 @@ type reportSummary struct {
 	StaleParamDeclarations int `json:"stale_param_declarations"`
 	// BuildMarkFindings counts the exceptions that take a build for a license.
 	BuildMarkFindings int `json:"build_mark_findings"`
+	// PaidValueFindings counts the values offered to a tier that lacks them.
+	PaidValueFindings int `json:"paid_value_findings"`
 }
 
 // domainReport summarizes one owner domain (one doc area).
@@ -458,6 +464,8 @@ func buildReport(ctx context.Context, res *docResolver) (*report, error) {
 	rep.Summary.StaleParamDeclarations = len(stale)
 	rep.BuildMarkFindings = checkBuildMarks(eeCatalog.Actions(), acceptedTierExceptions)
 	rep.Summary.BuildMarkFindings = len(rep.BuildMarkFindings)
+	rep.PaidValueFindings, _ = checkPaidValues(tierCatalogs{ceCatalog, premiumCatalog, eeCatalog}, everyInstanceValues)
+	rep.Summary.PaidValueFindings = len(rep.PaidValueFindings)
 	return rep, nil
 }
 

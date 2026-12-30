@@ -45,7 +45,7 @@ type EmailParticipantFields struct {
 // lists.
 type LinkedItemFilter struct {
 	State    string   `json:"state,omitempty"     jsonschema:"Return only linked items in this state: opened or closed"`
-	LinkType string   `json:"link_type,omitempty" jsonschema:"Return only links of this type, from the side of this work item: relates_to, blocks or is_blocked_by (the last two need Premium). Every type is returned when it is left out"`
+	LinkType string   `json:"link_type,omitempty" jsonschema:"Return only links of this type, from the side of this work item. Every type is returned when it is left out"`
 	Fields   []string `json:"fields,omitempty"    jsonschema:"Base fields of each linked item to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out. create_note_email is never returned"`
 	Features []string `json:"features,omitempty"  jsonschema:"Feature payloads of each linked item to return, such as description, assignees, labels, milestone and start_and_due_date. None is returned unless named"`
 }

@@ -452,6 +452,42 @@ func TestPruneSchemaProperties_ShapesTheSchemaCanTake(t *testing.T) {
 	})
 }
 
+// TestPruneSchemaProperties_AValueOfAParam_LeavesItsListAndItsText verifies
+// that a value left out goes from the closed list of its param, at the root or
+// below an object, and from the choices the description writes, that the shared
+// schema is not written to, and that a param with no closed list stays as it
+// was.
+func TestPruneSchemaProperties_AValueOfAParam_LeavesItsListAndItsText(t *testing.T) {
+	t.Run("a value of a param, and the choice its description writes", func(t *testing.T) {
+		closed := func(description string, values ...any) map[string]any {
+			return map[string]any{"properties": map[string]any{
+				"level": map[string]any{"type": "integer", "enum": values, "description": description},
+				"link":  map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []any{"RELATED"}}}},
+			}}
+		}
+		schema := closed("Role: 5=Minimal access (only on a top-level group), 10=Guest, 15=Planner", 5, 10, float64(15))
+		asMap(asMap(asMap(schema["properties"])["link"])["properties"])["type"] = map[string]any{"enum": []any{"RELATED", "BLOCKS"}}
+		pruned := pruneSchemaProperties(schema, map[string]bool{
+			toolutil.ValuePath("level", "5"): true, toolutil.ValuePath("level", "15"): true,
+			toolutil.ValuePath("link.type", "BLOCKS"): true, toolutil.ValuePath("other", "10"): true,
+		}, false)
+
+		if want := closed("Role: 10=Guest, 15=Planner", 10); !reflect.DeepEqual(pruned, want) {
+			t.Errorf("pruned = %v, want %v", pruned, want)
+		}
+		if got := asMap(asMap(schema["properties"])["level"])["enum"]; !reflect.DeepEqual(got, []any{5, 10, float64(15)}) {
+			t.Errorf("the shared schema now offers %v, want it left as it was", got)
+		}
+	})
+
+	t.Run("a value of a param that closes no list", func(t *testing.T) {
+		schema := map[string]any{"properties": map[string]any{"slug": map[string]any{"type": "string", "description": "github=x, "}}}
+		if pruned := pruneSchemaProperties(schema, map[string]bool{toolutil.ValuePath("slug", "github"): true}, false); !reflect.DeepEqual(pruned, schema) {
+			t.Errorf("pruned = %v, want it as it was", pruned)
+		}
+	})
+}
+
 // TestPruneOverrideValues_LeavesOutWhatTheInstanceLacks verifies that what an
 // override writes over a property is pruned as the property is, in the object
 // it is and in the entries of the list it is, and that the very map comes back
@@ -474,6 +510,32 @@ func TestPruneOverrideValues_LeavesOutWhatTheInstanceLacks(t *testing.T) {
 				t.Errorf("pruneOverrideValues() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestGuidanceWithoutValues_CutsTheChoicesTheInstanceLacks verifies that the
+// guidance of a param loses the choices written for the values left out, that
+// nothing else of it and no other param's changes, that the guidance given is
+// not written to, and that the very map comes back when no value of a guided
+// param is left out.
+func TestGuidanceWithoutValues_CutsTheChoicesTheInstanceLacks(t *testing.T) {
+	const levels = "One of 5=Minimal access, 10=Guest, 15=Planner"
+	guidance := map[string]toolutil.ParameterGuidance{
+		"level": {ValueSource: levels, SemanticRole: "role"}, "other": {ValueSource: levels},
+	}
+	got := guidanceWithoutValues(guidance, map[string]string{"level=5": "premium", "level=10": "premium", "unguided=5": "premium", "other": "premium"})
+	want := map[string]toolutil.ParameterGuidance{
+		"level": {ValueSource: "One of 15=Planner", SemanticRole: "role"}, "other": {ValueSource: levels},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("guidanceWithoutValues() = %+v, want %+v", got, want)
+	}
+	if guidance["level"].ValueSource != levels {
+		t.Errorf("the guidance given now reads %q, want it left as it was", guidance["level"].ValueSource)
+	}
+	same := guidanceWithoutValues(guidance, map[string]string{"unguided=5": "premium", "level": "premium"})
+	if reflect.ValueOf(same).Pointer() != reflect.ValueOf(guidance).Pointer() {
+		t.Error("guidanceWithoutValues() copied the guidance with nothing to cut")
 	}
 }
 
@@ -1765,10 +1827,74 @@ func TestActionCatalog_EnterpriseBuildInputs_AreOfferedByTheBuildAndNotByTheTier
 			continue
 		}
 		for field, needs := range action.Route.TierPruned {
-			if needs == toolutil.NeedsEnterpriseBuild && !slices.Contains(enterpriseBuildInputs[action.ID], field) {
+			// One value of a param is held by the test of the closed lists.
+			_, _, isValue := toolutil.CutValuePath(field)
+			if needs == toolutil.NeedsEnterpriseBuild && !isValue && !slices.Contains(enterpriseBuildInputs[action.ID], field) {
 				t.Errorf("%s %q is pruned for the build and is not in the table", action.ID, field)
 			}
 		}
+	}
+}
+
+// openValueParams are the params a route says one value of needs something and
+// whose schema closes no list of them: a call of either names an integration,
+// whose slug the schema leaves open because GitLab adds one with every
+// release. The refusal of the value is held all the same.
+var openValueParams = []string{"slug"}
+
+// TestActionCatalog_ValuesOfAClosedList_AreOfferedWhereTheInstanceHasThem holds
+// every value a route says not every instance takes to the instances that take
+// it (FA-D1): on each build and tier the served enum offers it, or the call that
+// sends it is refused, and never both or neither. The description and the
+// guidance of the param do not write a level the enum lost, since no client is
+// served an enum of integers and the text is where it reads one.
+func TestActionCatalog_ValuesOfAClosedList_AreOfferedWhereTheInstanceHasThem(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		opts ActionCatalogOptions
+	}{
+		{name: "Community Edition", opts: ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity}},
+		{name: "a build nobody read", opts: ActionCatalogOptions{Tier: edition.Free}},
+		{name: "Enterprise Edition without a license", opts: ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise}},
+		{name: "Premium", opts: ActionCatalogOptions{Tier: edition.Premium}},
+		{name: "Ultimate", opts: ActionCatalogOptions{Tier: edition.Ultimate}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			judged := 0
+			for _, action := range mustBuildActionCatalog(t, nil, tc.opts).Actions() {
+				for path, need := range action.Route.MemberNeeds {
+					if _, _, isValue := toolutil.CutValuePath(path); !isValue {
+						continue
+					}
+					judged++
+					assertValueOfferedWhereServed(t, action, path, toolutil.ServesNeed(need, tc.opts.Tier, tc.opts.Build))
+				}
+			}
+			if judged == 0 {
+				t.Error("no route says a value needs anything")
+			}
+		})
+	}
+}
+
+// assertValueOfferedWhereServed holds one value of action, named by its path,
+// to whether the instance serves it: its schema offers it, a call sending it
+// goes on, and the text of its param writes it when it is a level, or none of
+// the three.
+func assertValueOfferedWhereServed(t *testing.T, action actioncatalog.Action, path string, serves bool) {
+	t.Helper()
+	param, value, _ := toolutil.CutValuePath(path)
+	property, offered := schemaPropertyAt(action.Route.InputSchema, path)
+	if offered != serves && !slices.Contains(openValueParams, param) {
+		t.Errorf("%s offers %s = %t, want %t", action.ID, path, offered, serves)
+	}
+	if refused := action.Route.TierPruned[path] == action.Route.MemberNeeds[path]; refused == serves {
+		t.Errorf("%s refuses %s = %t, want %t", action.ID, path, refused, !serves)
+	}
+	texts := fmt.Sprint(property["description"], " ", action.Route.ParameterGuidance[param].ValueSource)
+	written := strings.Contains(strings.ReplaceAll(texts, "(", " "), " "+value+"=")
+	if _, err := strconv.Atoi(value); err == nil && written != serves {
+		t.Errorf("%s writes the level of %s = %t, want %t: %s", action.ID, path, written, serves, texts)
 	}
 }
 
@@ -4538,13 +4664,18 @@ func assertNestedRequired(t *testing.T, action actioncatalog.Action, field prese
 }
 
 // schemaPropertyAt returns the property of schema at path, a field's path as
-// ActionRoute.TierPruned spells it, and whether there is one. The path of a
-// value of a list is there when the list takes that value.
+// ActionRoute.TierPruned spells it, and whether there is one. The path of one
+// value is there when the property, or each entry of the list it is, takes that
+// value, and what comes back is the property.
 func schemaPropertyAt(schema map[string]any, path string) (map[string]any, bool) {
-	if list, value, listed := strings.Cut(path, toolutil.ListValuePath("", "")); listed {
-		property, served := schemaPropertyAt(schema, list)
-		values, _ := asMap(property["items"])["enum"].([]any)
-		return property, served && slices.Contains(values, any(value))
+	if param, value, isValue := toolutil.CutValuePath(path); isValue {
+		property, served := schemaPropertyAt(schema, param)
+		closed := property
+		if strings.HasSuffix(param, "[]") {
+			closed = asMap(property["items"])
+		}
+		values, _ := closed["enum"].([]any)
+		return property, served && slices.ContainsFunc(values, func(member any) bool { return toolutil.SpelledValue(member) == value })
 	}
 	name, below, nested := strings.Cut(path, ".")
 	property, served := asMap(schema["properties"])[strings.TrimSuffix(name, "[]")].(map[string]any)
@@ -4585,7 +4716,7 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 	}{
 		{edition.Free, []string{
 			"admin.settings_update", "branch.protect", "branch.update_protected",
-			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
+			"issue.work_item_create", "issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
 			"project.import_from_file", "project.import_from_s3", "project.import_from_url",
 			"tag.protect",
 		}},
@@ -4741,9 +4872,15 @@ func assertTierPruned(t *testing.T, action actioncatalog.Action, whole map[strin
 		t.Errorf("the schema of this tier offers %s", path)
 	}
 	fill := clearingFill(property, probedFile)
-	place, value, listed := strings.Cut(path, toolutil.ListValuePath("", ""))
-	if listed {
-		fill = []any{value}
+	place, value, isValue := toolutil.CutValuePath(path)
+	if isValue {
+		fill = value
+		if number, err := strconv.ParseFloat(value, 64); err == nil {
+			fill = number
+		}
+		if strings.HasSuffix(place, "[]") {
+			fill = []any{fill}
+		}
 	}
 	names := strings.Split(strings.ReplaceAll(place, "[]", ""), ".")
 	params := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, fill, true)
@@ -4762,8 +4899,11 @@ func assertTierPruned(t *testing.T, action actioncatalog.Action, whole map[strin
 	for name, nothing := range map[string]any{"null": nil, "an empty text": "", "an empty list": []any{}} {
 		t.Run(name, func(t *testing.T) {
 			empty := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, nothing, true)
-			if got := toolutil.TierPrunedParams(action.Route, empty); (got != nil) != member {
-				t.Errorf("refused for %v, want it refused = %t", got, member)
+			// A param one value of is left out is served, so a call that gives
+			// it nothing is not refused for that value.
+			want := member && !isValue
+			if got := toolutil.TierPrunedParams(action.Route, empty); (got != nil) != want {
+				t.Errorf("refused for %v, want it refused = %t", got, want)
 			}
 		})
 	}

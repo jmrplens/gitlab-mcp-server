@@ -2838,7 +2838,7 @@ func DeleteHook(ctx context.Context, client *gitlabclient.Client, input DeleteHo
 type TriggerTestHookInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	HookID    int64                `json:"hook_id" jsonschema:"Webhook ID to test,required"`
-	Event     string               `json:"event" jsonschema:"Event type to trigger: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, resource_deploy_token_events, or vulnerability_events,required"`
+	Event     string               `json:"event" jsonschema:"Event type to trigger, one the schema lists, such as push_events, merge_requests_events or pipeline_events,required"`
 }
 
 // TriggerTestHookOutput holds the result of triggering a test webhook.
@@ -2859,7 +2859,7 @@ func TriggerTestHook(ctx context.Context, client *gitlabclient.Client, input Tri
 		return TriggerTestHookOutput{}, errors.New("projectTriggerTestHook: hook_id is required. Use project.hook_list to find webhook IDs for the project")
 	}
 	if input.Event == "" {
-		return TriggerTestHookOutput{}, errors.New("projectTriggerTestHook: event is required. Valid events: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, resource_deploy_token_events, vulnerability_events")
+		return TriggerTestHookOutput{}, errors.New("projectTriggerTestHook: event is required. Valid events: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, resource_deploy_token_events, and with GitLab Ultimate vulnerability_events")
 	}
 	_, err := client.GL().Projects.TriggerTestProjectHook(string(input.ProjectID), input.HookID, gl.ProjectHookEvent(input.Event), gl.WithContext(ctx))
 	if err != nil {

@@ -37,7 +37,7 @@ type FilterInputs struct {
 	VerificationStatus    string   `json:"verification_status,omitempty" tier:"ultimate" jsonschema:"Filter requirements by their verification status: PASSED, FAILED or MISSING. Only requirements come back"`
 	IncludeArchived       *bool    `json:"include_archived,omitempty" jsonschema:"Include the items of archived projects. Read for a group full_path only: GitLab ignores it for a project. Needs GitLab 18.5 or later"`
 	ExcludeProjects       *bool    `json:"exclude_projects,omitempty" jsonschema:"Leave out the items that belong to projects and keep the ones that belong to groups. Read for a group full_path only"`
-	ExcludeGroupWorkItems *bool    `json:"exclude_group_work_items,omitempty" jsonschema:"Leave out the items that belong to groups, such as epics, and keep the ones that belong to projects. Read for a group full_path only. Needs GitLab 18.4 or later"`
+	ExcludeGroupWorkItems *bool    `json:"exclude_group_work_items,omitempty" jsonschema:"Leave out the items that belong to groups and keep the ones that belong to projects. Read for a group full_path only. Needs GitLab 18.4 or later"`
 	toolutil.WorkItemFilterInputs
 }
 

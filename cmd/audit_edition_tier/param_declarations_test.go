@@ -502,9 +502,9 @@ const approvalPage = "## Approve an access request\n\n" +
 // TestRunMain_RealTable_AnswersTheApprovalsMinimalAccessRow drives the entry
 // point over a module root whose record names both approvals and whose cache
 // holds their section, so the table runMain hands the report is the real one:
-// the group approval's row is answered as a value-level gate its description
-// states, the project approval's as a gated value its schema leaves out, and
-// no declaration of the real table is stale.
+// both rows are answered as a gated value the schema leaves out, the group
+// approval's below Premium and the project approval's on every tier, and no
+// declaration of the real table is stale.
 func TestRunMain_RealTable_AnswersTheApprovalsMinimalAccessRow(t *testing.T) {
 	root := fakeModuleRoot(t)
 	seedRecord(t, root,
@@ -528,7 +528,7 @@ func TestRunMain_RealTable_AnswersTheApprovalsMinimalAccessRow(t *testing.T) {
 		got[answered.Action+" "+answered.Param] = answered.Category
 	}
 	want := map[string]string{
-		"access.approve_group access_level":   categoryValueLevelGate,
+		"access.approve_group access_level":   categoryGatedValueNotOffered,
 		"access.approve_project access_level": categoryGatedValueNotOffered,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -778,7 +778,7 @@ func TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles(t *testing.T) {
 				restRecord("group.share_with_group", "POST /groups/:id/share"),
 			},
 			want: map[string]string{
-				"group.share_with_group group_access":             categoryValueLevelGate,
+				"group.share_with_group group_access":             categoryGatedValueNotOffered,
 				"group.create membership_lock":                    categoryNotGated,
 				"group.create shared_runners_minutes_limit":       categoryNotGated,
 				"group.create extra_shared_runners_minutes_limit": categoryNotGated,
@@ -800,8 +800,8 @@ func TestRunMain_RealTable_AnswersTheRowsGitLabsSourceSettles(t *testing.T) {
 				restRecord("group.group_member_edit", routeGroupMemberEdit),
 			},
 			want: map[string]string{
-				"group.group_member_add access_level":    categoryValueLevelGate,
-				"group.group_member_edit access_level":   categoryValueLevelGate,
+				"group.group_member_add access_level":    categoryGatedValueNotOffered,
+				"group.group_member_edit access_level":   categoryGatedValueNotOffered,
 				"group.group_member_edit member_role_id": categoryValueLevelGate,
 			},
 		},

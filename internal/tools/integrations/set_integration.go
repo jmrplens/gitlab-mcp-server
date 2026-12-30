@@ -17,13 +17,14 @@ import (
 // commonIntegrationSlugs documents the integration slugs accepted by the
 // generic set/get/delete endpoints. The list is illustrative, not exhaustive:
 // GitLab adds new integrations over time and the PUT endpoint accepts any
-// currently-supported slug. See doc/api/integrations.md for the authoritative
-// per-integration parameter reference. The slugs are joined from a list
+// currently-supported slug. It names none of [editionSlugs], since every
+// session reads it whatever its edition. See doc/api/integrations.md for the
+// authoritative per-integration parameter reference. The slugs are joined from a list
 // rather than concatenated as a constant, which mutation testing reports as
 // arithmetic no test covers.
 var commonIntegrationSlugs = strings.Join([]string{
 	"slack", "jira", "discord", "mattermost", "microsoft-teams", "telegram",
-	"datadog", "jenkins", "harbor", "drone-ci", "github", "emails-on-push", "pipelines-email",
+	"datadog", "jenkins", "harbor", "drone-ci", "emails-on-push", "pipelines-email",
 	"external-wiki", "custom-issue-tracker", "matrix", "redmine", "youtrack",
 	"slack-slash-commands", "mattermost-slash-commands", "google-play", "apple-app-store",
 	"prometheus", "bamboo", "buildkite", "campfire", "confluence", "packagist", "pivotaltracker",

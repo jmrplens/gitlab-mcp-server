@@ -28,7 +28,7 @@ import (
 
 // TypeInput defines the optional GitLab search backend selector.
 type TypeInput struct {
-	SearchType string `json:"search_type,omitempty" jsonschema:"Search backend to request: basic, advanced, or zoekt"`
+	SearchType string `json:"search_type,omitempty" jsonschema:"Search backend to request"`
 }
 
 var allowedSearchTypes = []string{
@@ -44,7 +44,7 @@ func validateSearchType(searchType string) error {
 	if slices.Contains(allowedSearchTypes, searchType) {
 		return nil
 	}
-	return fmt.Errorf("invalid search_type %q: use one of basic, advanced, or zoekt", searchType)
+	return fmt.Errorf("invalid search_type %q: use basic or, with GitLab Premium or Ultimate, advanced or zoekt", searchType)
 }
 
 // searchOpts builds a [gl.SearchOptions] from pagination, ref, and search type.

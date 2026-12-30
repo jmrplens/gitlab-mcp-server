@@ -150,8 +150,9 @@ type ActionRoute struct {
 	// not every instance has, by their path ("settings.maintenance_mode"),
 	// each with what it needs as TierPruned spells it. A `tier:` or `build:`
 	// tag says it of a field of the input type, and a key of a map has no
-	// field to carry one. No tag reaches one value of a list closed by an enum
-	// either, so one is named here too, by [ListValuePath]. The domain declares
+	// field to carry one. No tag reaches one value of a param closed by an enum
+	// either, so one is named here too, by [ValuePath], or by [ListValuePath]
+	// where the param is a list of them. The domain declares
 	// them ([ActionRoute.WithMemberNeeds]) and the catalog adds to TierPruned the
 	// ones its tier or build does not serve ([TierPrunedInput]). It is frozen and
 	// shared like the schemas.
@@ -186,9 +187,13 @@ func (route ActionRoute) WithParameterGuidance(guidance map[string]ParameterGuid
 }
 
 // WithMemberNeeds returns a copy of route whose input takes the members needs
-// names only where the instance has what each asks for ([ActionRoute.MemberNeeds]).
+// names only where the instance has what each asks for ([ActionRoute.MemberNeeds]),
+// beside the ones the route already named.
 func (route ActionRoute) WithMemberNeeds(needs map[string]string) ActionRoute {
-	route.MemberNeeds = needs
+	merged := make(map[string]string, len(route.MemberNeeds)+len(needs))
+	maps.Copy(merged, route.MemberNeeds)
+	maps.Copy(merged, needs)
+	route.MemberNeeds = merged
 	return route
 }
 

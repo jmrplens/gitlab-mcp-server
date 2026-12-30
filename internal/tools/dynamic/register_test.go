@@ -10462,6 +10462,54 @@ func TestExecute_TierPrunedParam_IsToldApartFromAnUnknownOne(t *testing.T) {
 	}
 }
 
+// TestFindAndExecute_AValueTheTierLacks_IsNeitherOfferedNorSent verifies the
+// two tools of the surface agree on one value of a closed list: at Free the
+// schema find returns leaves it out and execute refuses it with the license it
+// needs before the handler runs, and at Premium it is offered.
+func TestFindAndExecute_AValueTheTierLacks_IsNeitherOfferedNorSent(t *testing.T) {
+	const action, value = "issue.link_create", "is_blocked_by"
+	served := func(t *testing.T, tier edition.Tier) (*Registry, string) {
+		t.Helper()
+		catalog, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise})
+		if err != nil {
+			t.Fatalf("BuildActionCatalog() error = %v", err)
+		}
+		registry := newCatalogRegistry(catalog, WithTierWithheld(nil, edition.Served{Tier: tier, Build: edition.BuildEnterprise}))
+		_, found, err := registry.Find(t.Context(), nil, FindInput{Query: "create issue link", Limit: 10})
+		if err != nil {
+			t.Fatalf("Find() error = %v", err)
+		}
+		for _, result := range found.Results {
+			if result.ID == action {
+				text, marshalErr := json.Marshal(result.InputSchema)
+				if marshalErr != nil {
+					t.Fatalf("encoding what find answered: %v", marshalErr)
+				}
+				return registry, string(text)
+			}
+		}
+		t.Fatalf("find answered no %s", action)
+		return nil, ""
+	}
+
+	registry, found := served(t, edition.Free)
+	if strings.Contains(found, value) {
+		t.Errorf("find at Free = %s, want it without %s", found, value)
+	}
+	result, _, err := registry.Execute(t.Context(), nil, ExecuteInput{Action: action, Params: map[string]any{
+		"project_id": "1", "issue_iid": 1, "target_project_id": "1", "target_issue_iid": 2, "link_type": value,
+	}})
+	if err != nil || result == nil || !result.IsError {
+		t.Fatalf("Execute() = %+v, %v; want a tool error", result, err)
+	}
+	if text := textContent(result); !strings.Contains(text, value) || !strings.Contains(text, "needs GitLab Premium or Ultimate") {
+		t.Errorf("Execute() text = %q, want the value refused with its tier", text)
+	}
+	if _, found = served(t, edition.Premium); !strings.Contains(found, value) {
+		t.Errorf("find at Premium = %s, want it to offer %s", found, value)
+	}
+}
+
 // TestExecute_AnEmptyTierPrunedMember_IsTakenOutAndTheCallRuns verifies a paid
 // member below the root that says nothing does not stop a call, whatever type
 // it has: a null, an empty text and an empty list for a number, a text and a

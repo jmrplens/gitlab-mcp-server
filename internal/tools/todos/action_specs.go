@@ -25,12 +25,36 @@ const (
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		// gitlab_todo_list — list pending (or filtered) to-do items for the authenticated user.
-		userTodoReadSpec("todo_list", toolutil.RouteAction(client, List), "gitlab_todo_list"),
+		userTodoReadSpec("todo_list", toolutil.RouteAction(client, List).WithMemberNeeds(paidActions()).WithMemberNeeds(paidTypes()), "gitlab_todo_list"),
 		// gitlab_todo_mark_done — mark a single to-do item as done.
 		userTodoUpdateSpec("todo_mark_done", toolutil.RouteAction(client, MarkDone), "gitlab_todo_mark_done"),
 		// gitlab_todo_mark_all_done — mark every pending to-do item as done.
 		userTodoMarkAllDoneSpec("todo_mark_all_done", toolutil.RouteAction(client, MarkAllDone), "gitlab_todo_mark_all_done"),
 	}
+}
+
+// paidActions says which reasons for a to-do item only a licensed feature
+// gives: merge trains, approvers, GitLab Duo and Orbit are Premium, and the
+// check-ins of objectives and key results Ultimate. Community Edition's
+// Todo.action_names has none of them (ee/app/models/ee/todo.rb at
+// v19.7.0-ee). approval_required stays, since app/models/todo.rb names it.
+func paidActions() map[string]string {
+	return toolutil.ValueNeeds("action", map[string]string{
+		"merge_train_removed": "premium", "added_approver": "premium",
+		"duo_pro_access_granted": "premium", "duo_enterprise_access_granted": "premium",
+		"duo_core_access_granted": "premium", "duo_workflow_input_required": "premium",
+		"orbit_access_granted": "premium", "okr_checkin_requested": "ultimate",
+	})
+}
+
+// paidTypes says which targets of a to-do item only a licensed feature has.
+// Community Edition's TodosFinder.todo_types refuses each of them
+// (ee/app/finders/ee/todos_finder.rb at v19.7.0-ee).
+func paidTypes() map[string]string {
+	return toolutil.ValueNeeds("type", map[string]string{
+		"Epic": "premium", "User": "premium", "Ai::DuoWorkflows::Workflow": "premium",
+		"Vulnerability": "ultimate", "ComplianceManagement::Projects::ComplianceViolation": "ultimate",
+	})
 }
 
 // userTodoMarkAllDoneSpec is an update that asks for confirmation. Marking

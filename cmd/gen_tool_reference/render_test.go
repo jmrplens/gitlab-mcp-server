@@ -438,6 +438,10 @@ func TestActionsIntro_Notes_FollowTheGroupsActions(t *testing.T) {
 	if got := actionsIntro(notes, english, "19.4.1"); got != intro+" "+english.destructiveNote+" "+english.paramTierNote {
 		t.Errorf("actionsIntro() = %q, want both notes", got)
 	}
+	values := &refGroup{actions: []*refAction{{params: []param{{markedValues: true}, {}}}}}
+	if got := actionsIntro(values, spanish, "19.4.1"); !strings.HasSuffix(got, " "+spanish.paramValueNote) {
+		t.Errorf("actionsIntro() = %q, want it to end with the note on the values", got)
+	}
 }
 
 func TestBehavior_AnnotationCombinations_AreNamed(t *testing.T) {

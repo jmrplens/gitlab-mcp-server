@@ -18,6 +18,7 @@ import (
 	"crypto/sha1" //nolint:gosec // G505: git names a blob by its SHA-1, and the path match assertion computes that name.
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -25,6 +26,7 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/resources"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/search"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
@@ -37,9 +39,19 @@ const (
 	searchWait     = 120 * time.Second
 )
 
-// The search_type values the search tools publish, spelled as the schema
-// enumerates them and in that order.
+// The search_type values there are, spelled as the schema enumerates them and in
+// that order.
 var searchTypes = []string{"basic", "advanced", "zoekt"}
+
+// servedSearchTypes is what the schema a session is served enumerates of them:
+// a license pays for every one but the first, so an unlicensed instance is
+// offered that one alone.
+func servedSearchTypes(s *harness.Session) []string {
+	if s.Tier() == edition.Free {
+		return searchTypes[:1]
+	}
+	return searchTypes
+}
 
 // searchTermLength is how much of a fixture's name the scopes whose backend
 // matches a substring are asked for.
@@ -475,11 +487,11 @@ func TestSearchType_Basic_IsAcceptedAndAnswers(t *testing.T) {
 
 // TestSearchType_InvalidValue_IsRefusedNamingTheChoices sends a
 // search_type no backend is called on every surface and reads a refusal
-// that names the parameter and the three values it takes. Who refuses
-// depends on the surface, and both answers are held to the same wording:
-// the individual tool's schema enumerates the values, so the SDK refuses
-// the argument before the handler runs, while the dispatchers validate
-// only the required parameters and the handler refuses the value itself.
+// that names the parameter and the values it takes. Who refuses depends on
+// the surface: the individual tool's schema enumerates the values the
+// instance has, so the SDK refuses the argument before the handler runs and
+// names those, while the dispatchers validate only the required parameters
+// and the handler refuses the value itself, naming all three.
 //
 // Replaces: TestSearchType_InvalidValueFails
 func TestSearchType_InvalidValue_IsRefusedNamingTheChoices(t *testing.T) {
@@ -490,20 +502,22 @@ func TestSearchType_InvalidValue_IsRefusedNamingTheChoices(t *testing.T) {
 		params := map[string]any{"query": "anything", "search_type": "semantic"}
 
 		var refusal string
+		named := searchTypes
 		if surface == harness.SurfaceIndividual {
-			refusal = harness.Refused(s, actionSearchCode, params, harness.FailureInvalidParams)
+			refusal, named = harness.Refused(s, actionSearchCode, params, harness.FailureInvalidParams), servedSearchTypes(s)
 		} else {
 			refusal = harness.ExpectToolError(s, actionSearchCode, params, "search_type")
 		}
-		assertMentions(e, "the refusal of search_type=semantic", refusal, append([]string{"search_type"}, searchTypes...)...)
+		assertMentions(e, "the refusal of search_type=semantic", refusal, append([]string{"search_type"}, named...)...)
 	})
 }
 
 // TestSearchType_PublishedSchema_EnumeratesTheValues reads the code
 // scope's entry of the tools manifest on every surface and checks the
-// input schema it publishes constrains search_type to the three values, in
-// order: the schema is what a client validates against before calling, and
-// a value dropped from it would only be refused on the wire.
+// input schema it publishes constrains search_type to the values the
+// instance has, in order: the schema is what a client validates against
+// before calling, a value dropped from it would only be refused on the wire,
+// and one the instance has no license for is not offered.
 //
 // Replaces: TestSearchType_SchemasExposeEnum
 func TestSearchType_PublishedSchema_EnumeratesTheValues(t *testing.T) {
@@ -523,8 +537,8 @@ func TestSearchType_PublishedSchema_EnumeratesTheValues(t *testing.T) {
 			e.T.Fatalf("the schema of %s publishes no search_type: %v", detail.ID, properties)
 		}
 		got := enumValues(property["enum"])
-		if strings.Join(got, ",") != strings.Join(searchTypes, ",") {
-			e.T.Errorf("the schema of %s enumerates search_type as %v, want %v", detail.ID, got, searchTypes)
+		if want := servedSearchTypes(s); !slices.Equal(got, want) {
+			e.T.Errorf("the schema of %s enumerates search_type as %v, want %v", detail.ID, got, want)
 		}
 	})
 }

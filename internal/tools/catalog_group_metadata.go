@@ -35,6 +35,10 @@ type metaToolSnapshot struct {
 // package init.
 var catalogMetaToolDescriptions = loadCatalogMetaToolDescriptions()
 
+// catalogMetaToolActions is every action of each meta tool the snapshot
+// describes, read from the guidance it writes one line of for each.
+var catalogMetaToolActions = loadCatalogMetaToolActions(catalogMetaToolDescriptions)
+
 // catalogIndividualToolDescriptions is the in-memory map keyed by
 // individual tool name that the catalog builder consults for the
 // individual-tool surface. Populated from individualToolSnapshotJSON at
@@ -59,6 +63,27 @@ func loadCatalogMetaToolDescriptions() map[string]string {
 		descriptions[snapshot.Name] = snapshot.Description
 	}
 	return descriptions
+}
+
+// loadCatalogMetaToolActions returns the actions each description of a meta
+// tool gives guidance on. The snapshot is written over the widest self-managed
+// catalog, so what a session holds of a group is a part of them.
+func loadCatalogMetaToolActions(descriptions map[string]string) map[string]map[string]bool {
+	byTool := make(map[string]map[string]bool, len(descriptions))
+	for tool, description := range descriptions {
+		_, guidance, _ := strings.Cut(description, "\nAction guidance:\n")
+		actions := map[string]bool{}
+		for line := range strings.SplitSeq(guidance, "\n") {
+			entry, isEntry := strings.CutPrefix(line, "- ")
+			if !isEntry {
+				break
+			}
+			name, _, _ := strings.Cut(entry, ":")
+			actions[name] = true
+		}
+		byTool[tool] = actions
+	}
+	return byTool
 }
 
 // loadCatalogIndividualToolDescriptions parses

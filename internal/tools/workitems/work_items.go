@@ -586,7 +586,7 @@ type CreateInput struct {
 // CreateLinkedItems specifies work items to link during creation.
 type CreateLinkedItems struct {
 	WorkItemIDs []int64 `json:"work_item_ids" jsonschema:"Global IDs of work items to link,required"`
-	LinkType    string  `json:"link_type" jsonschema:"Link type: BLOCKS, BLOCKED_BY, or RELATED,required"`
+	LinkType    string  `json:"link_type" jsonschema:"How the new work item relates to the ones it links. RELATED is a plain relation,required"`
 }
 
 // Create creates a new work item.

@@ -291,12 +291,13 @@ func everywhere(group *refGroup) bool {
 // group's actions call for.
 func actionsIntro(group *refGroup, lang language, version string) string {
 	text := lang.actionsIntro + " " + fmt.Sprintf(lang.requirementIntro, version)
-	destructive, tiered, enterprise := false, false, false
+	destructive, tiered, enterprise, marked := false, false, false, false
 	for _, action := range group.actions {
 		destructive = destructive || action.destructive
 		for _, p := range action.params {
 			tiered = tiered || p.tier > action.tier
 			enterprise = enterprise || p.enterprise
+			marked = marked || p.markedValues
 		}
 	}
 	if destructive {
@@ -307,6 +308,9 @@ func actionsIntro(group *refGroup, lang language, version string) string {
 	}
 	if enterprise {
 		text += " " + lang.paramEnterpriseNote
+	}
+	if marked {
+		text += " " + lang.paramValueNote
 	}
 	return text
 }

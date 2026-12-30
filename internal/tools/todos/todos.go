@@ -23,7 +23,7 @@ type ListInput struct {
 	ProjectID int64  `json:"project_id,omitempty" jsonschema:"Filter by project ID"`
 	GroupID   int64  `json:"group_id,omitempty"   jsonschema:"Filter by group ID"`
 	State     string `json:"state,omitempty"      jsonschema:"Filter by state: pending or done (default: pending)"`
-	Type      string `json:"type,omitempty"       jsonschema:"Filter by target type, for example Issue, MergeRequest, Commit, Epic, Project or Namespace (a group)"`
+	Type      string `json:"type,omitempty"       jsonschema:"Filter by target type, for example Issue, MergeRequest, Commit, Project or Namespace (a group)"`
 }
 
 // MarkDoneInput defines parameters for marking a single to-do item as done.

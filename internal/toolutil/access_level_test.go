@@ -121,6 +121,55 @@ func TestAccessLevelSet_Choices_NamesEachLevelOnceAndWhereMinimalAccessIsGranted
 	}
 }
 
+// TestAccessLevelSet_LevelNeeds_NamesMinimalAccessWhereATopLevelGroupGrantsIt
+// verifies that Minimal access is what a license pays for in the sets that offer
+// it on a top-level group alone, by the path of the value in the param, and that
+// no other set names a level: an LDAP link and a custom role are Premium and
+// Ultimate actions whole.
+func TestAccessLevelSet_LevelNeeds_NamesMinimalAccessWhereATopLevelGroupGrantsIt(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		set  AccessLevelSet
+		want map[string]string
+	}{
+		{"group", GroupAccessLevels, map[string]string{"group_access=5": "premium"}},
+		{"project", ProjectAccessLevels, map[string]string{}},
+		{"ldap", LDAPGroupLinkAccessLevels, map[string]string{}},
+		{"custom role bases", CustomRoleBaseAccessLevels, map[string]string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.set.LevelNeeds("group_access"); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("LevelNeeds() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestWithoutChoices_CutsTheLevelAndItsConditionAlone verifies that a level
+// leaves the text with its role and the condition beside it, that a level whose
+// digits end another one's does not take that one, and that a text without the
+// level is the text given.
+func TestWithoutChoices_CutsTheLevelAndItsConditionAlone(t *testing.T) {
+	whole := "Access level (" + GroupAccessLevels.Choices() + "). A group grants no other level"
+	for _, tc := range []struct {
+		name string
+		text string
+		drop map[string]bool
+		want string
+	}{
+		{"the one with a condition", whole, map[string]bool{"5": true}, "Access level (" + ProjectAccessLevels.Choices() + "). A group grants no other level"},
+		{"two of them", "1=One, 2=Two (twice, or so), 12=Twelve", map[string]bool{"1": true, "2": true}, "12=Twelve"},
+		{"one not written", whole, map[string]bool{"7": true}, whole},
+		{"none", whole, nil, whole},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := WithoutChoices(tc.text, tc.drop); got != tc.want {
+				t.Errorf("WithoutChoices() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestAccessLevelSet_SchemaOverride_PublishesTheSetAsAnIntegerEnum verifies
 // the override an action applies to a level parameter: an integer enum of
 // the set, which also drops the null a pointer field is reflected with, since

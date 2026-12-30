@@ -64,8 +64,58 @@ func TestSchemaType_EverySchemaShape_RendersItsType(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := schemaType(tt.property); got != tt.want {
+			if got := schemaType(tt.property, nil); got != tt.want {
 				t.Errorf("schemaType() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestParameters_AValueNotEveryInstanceTakes_CarriesWhatItNeeds verifies that a
+// value of a closed list is marked with the tier or the build it asks for, of a
+// text, a number and a list alike, and that one the parameter's own tier or
+// build already implies is not, since every reader who has the parameter has
+// that value.
+func TestParameters_AValueNotEveryInstanceTakes_CarriesWhatItNeeds(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		property   map[string]any
+		tier       edition.Tier
+		enterprise bool
+		needs      map[string]string
+		want       string
+		marked     bool
+	}{
+		{
+			name: "a text", property: map[string]any{"type": "string", "enum": []any{"asc", "weight", "health"}},
+			needs: map[string]string{"p=weight": "premium", "p=health": "ultimate"}, want: "`string` (`asc`, `weight` (Premium), `health` (Ultimate))", marked: true,
+		},
+		{
+			name: "a number", property: map[string]any{"type": "integer", "enum": []any{5, float64(10)}},
+			needs: map[string]string{"p=5": "premium"}, want: "`integer` (`5` (Premium), `10`)", marked: true,
+		},
+		{
+			name: "of a list, by the build", property: map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": []any{"a", "b"}}},
+			needs: map[string]string{"p[]=b": toolutil.NeedsEnterpriseBuild}, want: "`string[]` (`a`, `b` (Enterprise Edition))", marked: true,
+		},
+		{
+			name: "implied by the tier of the parameter", property: map[string]any{"type": "string", "enum": []any{"weight"}}, tier: edition.Premium,
+			needs: map[string]string{"p=weight": "premium"}, want: "`string` (`weight`)",
+		},
+		{
+			name: "implied by the build of the parameter", property: map[string]any{"type": "string", "enum": []any{"b"}}, enterprise: true,
+			needs: map[string]string{"p=b": toolutil.NeedsEnterpriseBuild}, want: "`string` (`b`)",
+		},
+		{
+			name: "of another parameter", property: map[string]any{"type": "string", "enum": []any{"weight"}},
+			needs: map[string]string{"q=weight": "premium", "p.weight": "premium"}, want: "`string` (`weight`)",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			schema := map[string]any{"properties": map[string]any{"p": tc.property}}
+			params, _, _ := parameters(schema, map[string]edition.Tier{"p": tc.tier}, map[string]bool{"p": tc.enterprise}, tc.needs)
+			if len(params) != 1 || params[0].typ != tc.want || params[0].markedValues != tc.marked {
+				t.Errorf("parameters() = %+v, want %s, marked %t", params, tc.want, tc.marked)
 			}
 		})
 	}
@@ -82,7 +132,7 @@ func TestParameters_Schema_RequiredFirstThenByName(t *testing.T) {
 		"required": []any{"zeta", "mid"},
 		"anyOf":    []any{map[string]any{"required": []any{"alpha"}}, map[string]any{"required": []any{"beta", "zeta"}}},
 	}
-	params, oneOf, _ := parameters(schema, map[string]edition.Tier{"beta": edition.Premium}, nil)
+	params, oneOf, _ := parameters(schema, map[string]edition.Tier{"beta": edition.Premium}, nil, nil)
 	var order []string
 	for _, p := range params {
 		order = append(order, p.name)
@@ -140,7 +190,7 @@ func TestParameters_Alternatives_ReadAsFindAndTheManifestReadThem(t *testing.T) 
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			_, oneOf, exclusive := parameters(tc.schema, nil, nil)
+			_, oneOf, exclusive := parameters(tc.schema, nil, nil, nil)
 			if !slices.EqualFunc(oneOf, tc.want, slices.Equal[[]string]) {
 				t.Errorf("oneOf = %v, want %v", oneOf, tc.want)
 			}
@@ -152,7 +202,7 @@ func TestParameters_Alternatives_ReadAsFindAndTheManifestReadThem(t *testing.T) 
 }
 
 func TestParameters_NoAlternatives_HasNoOneOf(t *testing.T) {
-	_, oneOf, exclusive := parameters(schemaOf(nil, "a"), nil, nil)
+	_, oneOf, exclusive := parameters(schemaOf(nil, "a"), nil, nil, nil)
 	if oneOf != nil || exclusive {
 		t.Errorf("oneOf = %v, exclusive = %t, want nil and false", oneOf, exclusive)
 	}

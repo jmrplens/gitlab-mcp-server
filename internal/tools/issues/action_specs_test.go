@@ -556,12 +556,16 @@ func TestActionSpecs_IssueLists_PublishOrderByAsTheFieldsGitLabSortsBy(t *testin
 			description, _ := orderBy["description"].(string)
 			named := snakeCaseWords(description)
 			for _, field := range gitlabIssueOrderByFields {
-				if !named[field] {
-					t.Errorf("%s order_by description = %q, want it to name %s", name, description, field)
+				// The description is one for every instance, so it leaves the
+				// value a license pays for to the enum, which the catalog
+				// prunes.
+				need, paid := spec.Route.MemberNeeds[toolutil.ValuePath("order_by", field)]
+				if named[field] == paid {
+					t.Errorf("%s order_by description = %q, want it to name %s = %t", name, description, field, !paid)
 				}
-			}
-			if !strings.Contains(description, "weight, which only GitLab Enterprise Edition accepts") {
-				t.Errorf("%s order_by description = %q, want it to say only GitLab Enterprise Edition accepts weight", name, description)
+				if paid != (field == "weight") || paid && need != "premium" {
+					t.Errorf("%s order_by=%s needs %q, want weight alone to need premium", name, field, need)
+				}
 			}
 		})
 	}

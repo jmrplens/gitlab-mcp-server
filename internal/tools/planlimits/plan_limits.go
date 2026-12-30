@@ -119,7 +119,7 @@ type LimitChange struct {
 
 // GetInput is the input for getting current plan limits.
 type GetInput struct {
-	PlanName string `json:"plan_name,omitempty" jsonschema:"Plan whose limits are read. Defaults to default, the plan of a self-managed instance"`
+	PlanName string `json:"plan_name,omitempty" jsonschema:"Plan whose limits are read. Defaults to default, the one plan a self-managed instance has"`
 }
 
 // GetOutput is the output for getting current plan limits.
@@ -184,7 +184,7 @@ func capturedPlanLimit(op string, limits *gl.PlanLimit, captured *gitlabclient.R
 // ChangePlanLimitOptions models the twenty-one beside the package file sizes
 // from v3.35.0.
 type ChangeInput struct {
-	PlanName                         string `json:"plan_name" jsonschema:"Plan whose limits are changed. default is the plan of a self-managed instance,required"`
+	PlanName                         string `json:"plan_name" jsonschema:"Plan whose limits are changed. default is the one plan a self-managed instance has,required"`
 	ConanMaxFileSize                 *int64 `json:"conan_max_file_size,omitempty" jsonschema:"Maximum Conan package file size in bytes"`
 	GenericPackagesMaxFileSize       *int64 `json:"generic_packages_max_file_size,omitempty" jsonschema:"Maximum generic package file size in bytes"`
 	HelmMaxFileSize                  *int64 `json:"helm_max_file_size,omitempty" jsonschema:"Maximum Helm chart file size in bytes"`

@@ -2378,8 +2378,8 @@ func requireSearchTypeEnum(t *testing.T, schema map[string]any) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("search_type enum = %#v, want %#v", got, want)
 	}
-	if !strings.Contains(fmt.Sprint(searchType["description"]), "enabled on the GitLab instance") {
-		t.Fatalf("search_type description lacks backend availability hint: %#v", searchType["description"])
+	if description := fmt.Sprint(searchType["description"]); !strings.Contains(description, "the instance must have enabled") || !strings.Contains(description, "With Premium or Ultimate, 'advanced'") {
+		t.Fatalf("search_type description lacks what the paid backends need: %q", description)
 	}
 }
 

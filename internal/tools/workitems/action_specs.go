@@ -65,9 +65,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_get_work_item — fetch a single work item by namespace path and IID.
 		workItemReadSpec(specWorkItemGet, toolutil.RouteAction(client, Get).WithMemberNeeds(toolutil.WorkItemIncludeNeeds()), "gitlab_get_work_item"),
 		// gitlab_list_work_items — list work items for a project or group with cursor pagination.
-		workItemReadSpec(specWorkItemList, toolutil.RouteAction(client, List).WithMemberNeeds(returnedFieldNeeds()), "gitlab_list_work_items"),
+		workItemReadSpec(specWorkItemList, listRoute(client), "gitlab_list_work_items"),
 		// gitlab_create_work_item — create a new work item under a namespace.
-		workItemCreateSpec(specWorkItemCreate, toolutil.RouteAction(client, Create), "gitlab_create_work_item"),
+		workItemCreateSpec(specWorkItemCreate, toolutil.RouteAction(client, Create).WithMemberNeeds(linkTypeNeeds()), "gitlab_create_work_item"),
 		// gitlab_update_work_item — update an existing work item's fields, status, or labels.
 		workItemUpdateSpec(specWorkItemUpdate, toolutil.RouteAction(client, Update), "gitlab_update_work_item"),
 		// gitlab_convert_work_item: change a work item's type, which removes what the new type has no widget for (destructive).
@@ -75,8 +75,37 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_delete_work_item — permanently delete a work item by IID (destructive).
 		workItemDeleteSpec(specWorkItemDelete, toolutil.DestructiveAction(client, deleteOutput), "gitlab_delete_work_item"),
 		// gitlab_list_work_item_types — list system-defined and custom work item types for a namespace.
-		workItemReadSpec(specWorkItemTypeList, toolutil.RouteAction(client, ListWorkItemTypes), "gitlab_list_work_item_types"),
+		workItemReadSpec(specWorkItemTypeList, toolutil.RouteAction(client, ListWorkItemTypes).WithMemberNeeds(toolutil.ValueNeeds("name", paidIssueTypes)), "gitlab_list_work_item_types"),
 	}
+}
+
+// listRoute is the route of the work item list, with the values of its closed
+// lists an instance may not have: fields to return, orders and types.
+func listRoute(client *gitlabclient.Client) toolutil.ActionRoute {
+	return toolutil.RouteAction(client, List).
+		WithMemberNeeds(returnedFieldNeeds()).
+		WithMemberNeeds(toolutil.WorkItemSortNeeds()).
+		WithMemberNeeds(toolutil.ValueNeeds("types[]", paidIssueTypes)).
+		WithMemberNeeds(toolutil.ValueNeeds("not_types[]", paidIssueTypes))
+}
+
+// paidIssueTypes are the values of [issueTypeValues] a license pays for, each
+// with its tier: epics are Premium, and requirements, test cases, objectives
+// and key results Ultimate. Without the license no work item is of the type
+// (ee/app/models/work_items/types_framework/system_defined/definitions and
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
+var paidIssueTypes = map[string]string{
+	"EPIC": "premium", "KEY_RESULT": "ultimate", "OBJECTIVE": "ultimate",
+	"REQUIREMENT": "ultimate", "TEST_CASE": "ultimate",
+}
+
+// linkTypeNeeds says which types of a new work item's links a license pays
+// for: GitLab offers the blocking ones where it has the blocked_work_items
+// feature, and refuses them with an error elsewhere
+// (ee/app/services/ee/work_items/related_work_item_links/create_service.rb at
+// v19.7.0-ee).
+func linkTypeNeeds() map[string]string {
+	return toolutil.ValueNeeds("linked_items.link_type", map[string]string{"BLOCKED_BY": "premium", "BLOCKS": "premium"})
 }
 
 // deleteOutput adapts the void [Delete] handler into the catalog DeleteOutput contract

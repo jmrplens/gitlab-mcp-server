@@ -101,6 +101,24 @@ func TestNarrowedCallMiddleware_TierPrunedParam_IsAnsweredWithItsTier(t *testing
 			want:      individualTool(t, "admin.settings_update") + ": " + strings.Replace(sentence, "assignee_id", "settings.npm_package_requests_forwarding", 1),
 			logged:    individualTool(t, "admin.settings_update"),
 		},
+		{
+			name: "individual, one value of a param", surface: config.ToolSurfaceIndividual, tool: individualTool(t, "issue.link_create"),
+			arguments: `{"project_id":"42","issue_iid":1,"target_project_id":"42","target_issue_iid":"2","link_type":"blocks"}`,
+			want:      individualTool(t, "issue.link_create") + ": " + strings.Replace(sentence, "assignee_id", "link_type=blocks", 1),
+			logged:    individualTool(t, "issue.link_create"),
+		},
+		{
+			name: "individual, a level", surface: config.ToolSurfaceIndividual, tool: individualTool(t, "group.group_member_add"),
+			arguments: `{"group_id":"42","user_id":1,"access_level":5}`,
+			want:      individualTool(t, "group.group_member_add") + ": " + strings.Replace(sentence, "assignee_id", "access_level=5", 1),
+			logged:    individualTool(t, "group.group_member_add"),
+		},
+		{
+			name: "meta, one value of a list", surface: config.ToolSurfaceMeta, tool: "gitlab_issue",
+			arguments: `{"action":"work_item_list","params":{"full_path":"g","types":["ISSUE","EPIC"]}}`,
+			want:      "gitlab_issue/work_item_list: " + strings.Replace(sentence, "assignee_id", "types[1]=EPIC", 1),
+			logged:    "gitlab_issue/work_item_list",
+		},
 	}
 	reached := &mcp.CallToolResult{}
 	next := func(context.Context, string, mcp.Request) (mcp.Result, error) { return reached, nil }
