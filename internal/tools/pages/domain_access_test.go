@@ -52,6 +52,7 @@ func TestCheckAccess_ReadsTheAnswer(t *testing.T) {
 		{name: "allowed", status: http.StatusOK},
 		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`},
 		{name: "token refused with 403", status: http.StatusForbidden, body: `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`, wantErr: opPagesAccess},
+		{name: "refused with a plain 401", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, wantErr: opPagesAccess},
 		{name: "not found", status: http.StatusNotFound, body: `{"message":"404 Project Not Found"}`, wantErr: "project.get"},
 		{name: "server error", status: http.StatusInternalServerError, body: `{"message":"boom"}`, wantErr: "boom"},
 	}
