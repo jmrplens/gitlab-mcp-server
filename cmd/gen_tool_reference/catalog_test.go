@@ -433,6 +433,7 @@ func TestAssemble_WhatCommunityEditionLacks_IsMarkedWithTheBuild(t *testing.T) {
 	})
 	narrow := testAction("list", "gitlab_widget_list", func(action *actioncatalog.Action) {
 		action.Route.InputSchema = schemaOf(nil, "project_id")
+		action.Route.TierPruned = map[string]string{"approver": toolutil.NeedsEnterpriseBuild}
 	})
 	collect := testAction("graph", "gitlab_widget_graph", func(action *actioncatalog.Action) {
 		action.Route.InputSchema = schemaOf(nil, "tag")
@@ -499,8 +500,65 @@ func TestAssemble_RealCatalog_EnterpriseBuildActions_AreLabeled(t *testing.T) {
 		})
 	}
 	for _, p := range actionByID(t, ref, "merge_request.list").params {
-		if want := strings.HasPrefix(p.name, "approved_by_"); p.enterprise != want {
-			t.Errorf("merge_request.list %s is marked with the build: %t, want %t", p.name, p.enterprise, want)
+		if want := strings.HasPrefix(p.name, "approved_by_"); (p.need == toolutil.NeedsEnterpriseBuild) != want {
+			t.Errorf("merge_request.list %s asks for %q, want the build = %t", p.name, p.need, want)
+		}
+	}
+}
+
+// TestAssemble_RealCatalog_RegistrationFeaturesAndGitLabDotCom_AreMarked
+// verifies how the pages mark, in the catalog this binary builds, what an
+// Enterprise Edition without a license has once registration features are on
+// and what GitLab.com alone has: actions, parameters and values, with the note
+// that explains each mark in both languages.
+func TestAssemble_RealCatalog_RegistrationFeaturesAndGitLabDotCom_AreMarked(t *testing.T) {
+	ref := mustRealReference(t)
+	wiki := actionByID(t, ref, "group.wiki_list")
+	if got, want := tierLabel(wiki), "Premium (Registration Features)"; got != want {
+		t.Errorf("group.wiki_list is labeled %q, want %q", got, want)
+	}
+	for id, marks := range map[string][]string{
+		"project.update":                   {"`mirror` (Premium, Registration Features)", "`web_based_commit_signing_enabled` (GitLab.com)", "`visibility` |"},
+		"group.wiki_list":                  {"`group_id` |"},
+		"search.code":                      {"`num_context_lines` (Premium, Registration Features)", "`advanced` (Premium, Registration Features)"},
+		"project.integration_delete":       {"`google-cloud-platform-artifact-registry` (GitLab.com)", "`github` (Premium, Registration Features)"},
+		"project.integration_delete_group": {"`workday` (Ultimate, GitLab.com)"},
+	} {
+		t.Run(id, func(t *testing.T) {
+			// The columns are padded, so the spaces are folded first.
+			table := strings.Join(strings.Fields(parameterTable(actionByID(t, ref, id), english)), " ")
+			for _, mark := range marks {
+				if !strings.Contains(table, mark) {
+					t.Errorf("the parameters of %s do not read %q", id, mark)
+				}
+			}
+		})
+	}
+	for _, lang := range []language{english, spanish} {
+		t.Run(lang.code, func(t *testing.T) {
+			assertInstanceNotes(t, ref, lang, "gitlab_group", true)
+			assertInstanceNotes(t, ref, lang, "gitlab_branch", false)
+			var section strings.Builder
+			writeAction(&section, wiki, lang, func(string) string { return "" })
+			if want := fmt.Sprintf(lang.factTier, fmt.Sprintf(lang.factRegistration, "Premium")); !strings.Contains(section.String(), want) {
+				t.Errorf("group.wiki_list reads %q, want %q in it", section.String(), want)
+			}
+		})
+	}
+}
+
+// assertInstanceNotes checks whether the page of a group opens with the notes on
+// registration features and on GitLab.com.
+func assertInstanceNotes(t *testing.T, ref reference, lang language, tool string, want bool) {
+	t.Helper()
+	at := slices.IndexFunc(ref.groups, func(group *refGroup) bool { return group.tool == tool })
+	if at < 0 {
+		t.Fatalf("the reference has no group %s", tool)
+	}
+	intro := actionsIntro(ref.groups[at], lang, "19.7")
+	for _, note := range []string{lang.registrationNote, lang.dotcomNote} {
+		if strings.Contains(intro, note) != want {
+			t.Errorf("the page of %s opens with %q; it holds %q = %t, want %t", tool, intro, note, !want, want)
 		}
 	}
 }

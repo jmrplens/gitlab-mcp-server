@@ -87,9 +87,11 @@ type list struct {
 	// aliases are the phrases a caller asks for the list with, each narrowed
 	// by the scope's word.
 	aliases []string
-	// premium is true for a list only GitLab's EE codebase mounts at every
-	// scope.
-	premium bool
+	// registration is true for a list only GitLab's EE codebase mounts, of
+	// links made with a feature registration features open as well
+	// (feature_flags_related_issues in
+	// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
+	registration bool
 	// overrides are the enums of the list's own filters.
 	overrides []toolutil.InputSchemaOverride
 	// needs says which values of those enums a license pays for
@@ -131,10 +133,11 @@ var (
 	}
 	featureFlagsList = list{
 		stem:    stemFeatureFlags,
-		usage:   "List the feature flags linked to %s. Premium: only GitLab's EE codebase serves the route.",
+		usage:   "List the feature flags linked to %s.",
 		returns: "each flag's id, name, whether it is active, its path and its reference, with pagination",
 		aliases: []string{"feature flags linked to work item", "work item feature flags", "flags tied to work item"},
-		premium: true,
+
+		registration: true,
 	}
 	linkedItemsList = list{
 		stem:    stemLinkedItems,
@@ -210,9 +213,14 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	}
 }
 
-// spec builds the read spec of the action name, the list l at the scope s.
+// spec builds the read spec of the action name, the list l at the scope s. The
+// license the scope needs comes first: no registration feature opens an epic.
 func spec(name string, route toolutil.ActionRoute, l list, s scope) toolutil.ActionSpec {
-	return toolutil.NewReadActionSpec(name, route.WithMemberNeeds(l.needs), options(name, l, s))
+	built := toolutil.NewReadActionSpec(name, route.WithMemberNeeds(l.needs), options(name, l, s))
+	if l.registration && s.edition == "" {
+		return built.AsRegistrationFeature("")
+	}
+	return built
 }
 
 // options builds the spec options of the action name, the list l at the
@@ -223,17 +231,13 @@ func options(name string, l list, s scope) toolutil.ActionSpecOptions {
 	for _, phrase := range l.aliases {
 		aliases = append(aliases, phrase+" in "+s.aliasWord)
 	}
-	edition := s.edition
-	if l.premium {
-		edition = editionPremium
-	}
 	return toolutil.ActionSpecOptions{
 		Aliases:              aliases,
 		Tags:                 []string{"issue", "work_item"},
 		Usage:                usage(l, s),
 		RelatedActions:       relatedActions[name].related,
 		OpenWorld:            true,
-		Edition:              edition,
+		Edition:              s.edition,
 		OwnerPackage:         ownerPackage,
 		InputSchemaOverrides: l.overrides,
 		IndividualTool: toolutil.IndividualToolSpec{

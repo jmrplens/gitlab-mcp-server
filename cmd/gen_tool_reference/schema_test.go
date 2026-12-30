@@ -78,13 +78,13 @@ func TestSchemaType_EverySchemaShape_RendersItsType(t *testing.T) {
 // that value.
 func TestParameters_AValueNotEveryInstanceTakes_CarriesWhatItNeeds(t *testing.T) {
 	for _, tc := range []struct {
-		name       string
-		property   map[string]any
-		tier       edition.Tier
-		enterprise bool
-		needs      map[string]string
-		want       string
-		marked     bool
+		name     string
+		property map[string]any
+		tier     edition.Tier
+		asked    string
+		needs    map[string]string
+		want     string
+		marked   bool
 	}{
 		{
 			name: "a text", property: map[string]any{"type": "string", "enum": []any{"asc", "weight", "health"}},
@@ -103,8 +103,17 @@ func TestParameters_AValueNotEveryInstanceTakes_CarriesWhatItNeeds(t *testing.T)
 			needs: map[string]string{"p=weight": "premium"}, want: "`string` (`weight`)",
 		},
 		{
-			name: "implied by the build of the parameter", property: map[string]any{"type": "string", "enum": []any{"b"}}, enterprise: true,
+			name: "implied by the build of the parameter", property: map[string]any{"type": "string", "enum": []any{"b"}}, asked: toolutil.NeedsEnterpriseBuild,
 			needs: map[string]string{"p=b": toolutil.NeedsEnterpriseBuild}, want: "`string` (`b`)",
+		},
+		{
+			name: "by registration features and by GitLab.com", property: map[string]any{"type": "string", "enum": []any{"github", "advanced", "workday", "google"}},
+			needs: map[string]string{
+				"p=github": toolutil.NeedsRegistrationFeatures, "p=advanced": toolutil.NeedsInstanceRegistrationFeatures,
+				"p=workday": toolutil.NeedsGitLabDotComUltimate, "p=google": toolutil.NeedsGitLabDotCom,
+			},
+			want:   "`string` (`github` (Premium, Registration Features), `advanced` (Premium, Registration Features), `workday` (Ultimate, GitLab.com), `google` (GitLab.com))",
+			marked: true,
 		},
 		{
 			name: "of another parameter", property: map[string]any{"type": "string", "enum": []any{"weight"}},
@@ -113,8 +122,8 @@ func TestParameters_AValueNotEveryInstanceTakes_CarriesWhatItNeeds(t *testing.T)
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			schema := map[string]any{"properties": map[string]any{"p": tc.property}}
-			params, _, _ := parameters(schema, map[string]edition.Tier{"p": tc.tier}, map[string]bool{"p": tc.enterprise}, tc.needs)
-			if len(params) != 1 || params[0].typ != tc.want || params[0].markedValues != tc.marked {
+			params, _, _ := parameters(schema, map[string]edition.Tier{"p": tc.tier}, map[string]string{"p": tc.asked}, tc.needs)
+			if len(params) != 1 || params[0].typ != tc.want || (len(params[0].valueNeeds) > 0) != tc.marked {
 				t.Errorf("parameters() = %+v, want %s, marked %t", params, tc.want, tc.marked)
 			}
 		})

@@ -23,6 +23,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/projects"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // ownerPackage is the OwnerPackage every spec of this domain declares, and
@@ -57,8 +58,8 @@ func ultimateCatalog(t *testing.T) *actioncatalog.Catalog {
 // requirements access level stored among them, to the tier that has them: the
 // create, the create for a user and the edit leave each out of what they offer
 // below it and refuse a call that gives one, naming the tier. Merged results
-// pipelines need the Enterprise Edition build and no tier, because one without
-// a license keeps them too while its registration features are on.
+// pipelines are offered to an Enterprise Edition without a license as well,
+// which keeps them while its registration features are on.
 func TestProjectWrites_PaidSettings_AreOfferedFromTheirTier(t *testing.T) {
 	shared := map[string]string{
 		"merge_request_title_regex":             "premium",
@@ -80,7 +81,7 @@ func TestProjectWrites_PaidSettings_AreOfferedFromTheirTier(t *testing.T) {
 		// mergedResults is what merge_pipelines_enabled needs there.
 		mergedResults string
 	}{
-		{name: "Community Edition", build: edition.BuildCommunity, mergedResults: "ee"},
+		{name: "Community Edition", build: edition.BuildCommunity, mergedResults: toolutil.NeedsRegistrationFeatures},
 		{name: "Enterprise Edition without a license", build: edition.BuildEnterprise},
 	} {
 		t.Run(instance.name, func(t *testing.T) {

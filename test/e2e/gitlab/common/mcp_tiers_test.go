@@ -42,7 +42,8 @@ const (
 //
 // On the dynamic surface the manifest names every action gitlab_execute_action
 // can run, so it is held to the session's served set exactly and every entry
-// is held at or below the runtime's tier; a licensed runtime must list an
+// is held at or below the runtime's tier, unless registration features open it
+// on the instance's build; a licensed runtime must list an
 // action above Free, or the license bought nothing. On the other two the
 // manifest describes registered tools, and those are held to tools/list.
 //
@@ -82,7 +83,9 @@ func TestTier_ServedSetMatchesCatalog(t *testing.T) {
 }
 
 // assertDynamicEntriesAreTheServedSet holds the dynamic manifest's action
-// entries to the session's served set, both ways, and each entry to the tier.
+// entries to the session's served set, both ways, and each entry to the tier,
+// but for the paid ones an unlicensed Enterprise Edition is served because an
+// administrator can open them there.
 func assertDynamicEntriesAreTheServedSet(e *harness.Env, s *harness.Session, manifest resources.ToolSurfaceManifest) {
 	e.T.Helper()
 	rt := e.Runtime()
@@ -106,6 +109,9 @@ func assertDynamicEntriesAreTheServedSet(e *harness.Env, s *harness.Session, man
 			// no verb can call, which is the harness failing to reach
 			// something the server serves.
 			e.T.Errorf("the manifest lists %s, and the harness projection does not know it", id)
+			continue
+		}
+		if !rt.Tier.AtLeast(tier) && e.ServedByRegistrationFeatures(id) {
 			continue
 		}
 		if !rt.Tier.AtLeast(tier) {

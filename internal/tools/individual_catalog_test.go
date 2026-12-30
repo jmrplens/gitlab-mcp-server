@@ -128,37 +128,49 @@ func TestRegisterIndividualCatalogTools_GoldenSnapshotParity(t *testing.T) {
 // TestRegisterIndividualCatalogTools_BothBuildsInOneProcess_EachServeTheirOwnSchema
 // registers one tool of a Community Edition instance, of an Enterprise Edition
 // one without a license and of the first again, as an HTTP server of several
-// instances does. The compiled schemas are kept for the process, so a key that
-// named the tier alone would serve the second the schema of the first, and
-// whichever came first in the process the other of the two is the wrong one.
+// instances does, and then one of a licensed self-managed instance, of
+// GitLab.com at the same tier and of the first again. The compiled schemas are
+// kept for the process, so a key that named the tier alone would serve the
+// second of each three the schema of the first, and whichever came first in the
+// process the other of the two is the wrong one.
 func TestRegisterIndividualCatalogTools_BothBuildsInOneProcess_EachServeTheirOwnSchema(t *testing.T) {
-	const tool, input = "gitlab_mr_list", "approved_by_ids"
+	const listTool, enterpriseInput = "gitlab_mr_list", "approved_by_ids"
+	const updateTool, dotComInput = "gitlab_group_update", "web_based_commit_signing_enabled"
 	for _, tc := range []struct {
-		name  string
-		build edition.Build
-		want  bool
+		name        string
+		tool, input string
+		tier        edition.Tier
+		build       edition.Build
+		want        bool
 	}{
-		{name: "Community Edition", build: edition.BuildCommunity},
-		{name: "Enterprise Edition without a license", build: edition.BuildEnterprise, want: true},
-		{name: "Community Edition again", build: edition.BuildCommunity},
+		{name: "Community Edition", tool: listTool, input: enterpriseInput, build: edition.BuildCommunity},
+		{name: "Enterprise Edition without a license", tool: listTool, input: enterpriseInput, build: edition.BuildEnterprise, want: true},
+		{name: "Community Edition again", tool: listTool, input: enterpriseInput, build: edition.BuildCommunity},
+		{name: "Ultimate", tool: updateTool, input: dotComInput, tier: edition.Ultimate, build: edition.BuildEnterprise},
+		{name: "GitLab.com Ultimate", tool: updateTool, input: dotComInput, tier: edition.Ultimate, build: edition.BuildGitLabDotCom, want: true},
+		{name: "Ultimate again", tool: updateTool, input: dotComInput, tier: edition.Ultimate, build: edition.BuildEnterprise},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: tc.build})
+			var client *gitlabclient.Client
+			if tc.build == edition.BuildGitLabDotCom {
+				client = newGitLabDotComClient(t)
+			}
+			catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: tc.tier, Build: tc.build})
 			server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, &mcp.ServerOptions{SchemaCache: testSchemaCache})
 			RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{
-				AllowedToolNames: []string{tool},
-				SchemaCacheKey:   IndividualSchemaCacheKey(edition.Free, tc.build),
+				AllowedToolNames: []string{tc.tool},
+				SchemaCacheKey:   IndividualSchemaCacheKey(tc.tier, tc.build),
 			})
 			listed := listToolsFromServer(t, server)
 			if len(listed) != 1 {
-				t.Fatalf("listed %d tools, want %s alone", len(listed), tool)
+				t.Fatalf("listed %d tools, want %s alone", len(listed), tc.tool)
 			}
 			schema, err := json.Marshal(listed[0].InputSchema)
 			if err != nil {
 				t.Fatalf("encode the schema: %v", err)
 			}
-			if got := strings.Contains(string(schema), `"`+input+`":`); got != tc.want {
-				t.Errorf("the schema of %s offers %s = %t, want %t", tool, input, got, tc.want)
+			if got := strings.Contains(string(schema), `"`+tc.input+`":`); got != tc.want {
+				t.Errorf("the schema of %s offers %s = %t, want %t", tc.tool, tc.input, got, tc.want)
 			}
 		})
 	}

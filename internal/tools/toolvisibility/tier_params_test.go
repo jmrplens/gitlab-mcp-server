@@ -36,10 +36,10 @@ func freeIndex(t *testing.T, surface string) *ToolActions {
 	return NewToolActions(surface, catalog).ServedAt(edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise})
 }
 
-// boardUpdateTool is the individual tool project.board_update is served as.
-func boardUpdateTool(t *testing.T) string {
+// boardListTool is the individual tool project.board_list_create is served as.
+func boardListTool(t *testing.T) string {
 	t.Helper()
-	return individualTool(t, "project.board_update")
+	return individualTool(t, "project.board_list_create")
 }
 
 // individualTool is the individual tool a Free action is served as.
@@ -69,7 +69,7 @@ func dispatchMeta(ctx context.Context, t *testing.T, name string, routes tooluti
 }
 
 // TestNarrowedCallMiddleware_TierPrunedParam_IsAnsweredWithItsTier drives the
-// middleware with the Free catalog's index and checks a board update sending
+// middleware with the Free catalog's index and checks a new board list sending
 // the Premium assignee_id is answered with the tier it needs on the
 // individual surface, where the SDK would refuse it as an unexpected property,
 // and on meta, where the middleware leaves it to the dispatcher, and logged
@@ -77,7 +77,7 @@ func dispatchMeta(ctx context.Context, t *testing.T, name string, routes tooluti
 // call sending only served params is passed on with the session's tier for the
 // dispatcher.
 func TestNarrowedCallMiddleware_TierPrunedParam_IsAnsweredWithItsTier(t *testing.T) {
-	individual := boardUpdateTool(t)
+	individual := boardListTool(t)
 	const sentence = `param "assignee_id" needs GitLab Premium or Ultimate, and this deployment is configured for GitLab Free, so the action's schema at this tier leaves it out and nothing was sent.`
 	cases := []struct {
 		name      string
@@ -93,8 +93,8 @@ func TestNarrowedCallMiddleware_TierPrunedParam_IsAnsweredWithItsTier(t *testing
 		},
 		{
 			name: "meta", surface: config.ToolSurfaceMeta, tool: "gitlab_project",
-			arguments: `{"action":"board_update","params":{"project_id":"42","board_id":7,"assignee_id":5}}`, want: "gitlab_project/board_update: " + sentence,
-			logged: "gitlab_project/board_update",
+			arguments: `{"action":"board_list_create","params":{"project_id":"42","board_id":7,"assignee_id":5}}`, want: "gitlab_project/board_list_create: " + sentence,
+			logged: "gitlab_project/board_list_create",
 		},
 		{
 			name: "meta, below the root", surface: config.ToolSurfaceMeta, tool: "gitlab_issue",
@@ -167,11 +167,11 @@ func TestNarrowedCallMiddleware_TierPrunedParam_IsAnsweredWithItsTier(t *testing
 		var handed *mcp.CallToolResult
 		dispatch := func(ctx context.Context, _ string, _ mcp.Request) (mcp.Result, error) {
 			handler := toolutil.MakeMetaHandler("gitlab_project", index.groups["gitlab_project"].routes, nil)
-			handed, _, _ = handler(ctx, &mcp.CallToolRequest{}, toolutil.MetaToolInput{Action: "board_update", Params: map[string]any{"project_id": "42", "board_id": 7, "weight": 3}})
+			handed, _, _ = handler(ctx, &mcp.CallToolRequest{}, toolutil.MetaToolInput{Action: "board_list_create", Params: map[string]any{"project_id": "42", "board_id": 7, "milestone_id": 3}})
 			return handed, nil
 		}
 		if _, err := NarrowedCallMiddleware(func() *ToolActions { return index })(dispatch)(context.Background(), methodToolsCall,
-			metaCall("gitlab_project", `{"action":"board_update","params":{"project_id":"42","board_id":7}}`)); err != nil {
+			metaCall("gitlab_project", `{"action":"board_list_create","params":{"project_id":"42","board_id":7}}`)); err != nil {
 			t.Fatalf("NarrowedCallMiddleware error = %v", err)
 		}
 		if text := handed.Content[0].(*mcp.TextContent).Text; !strings.Contains(text, "this deployment is configured for GitLab Free") {
@@ -355,13 +355,13 @@ func TestToolActions_TierPrunedRefusal_LeavesEveryOtherCallAlone(t *testing.T) {
 		tool      string
 		arguments string
 	}{
-		{name: "only served params", index: individual, tool: boardUpdateTool(t), arguments: `{"project_id":"42","board_id":7}`},
+		{name: "only served params", index: individual, tool: boardListTool(t), arguments: `{"project_id":"42","board_id":7}`},
 		{name: "only served members of an object with pruned ones", index: individual, tool: individualTool(t, "issue.work_item_saved_view_create"), arguments: `{"filters":{"search":"x","weight":""}}`},
-		{name: "a meta tool, whose dispatcher answers", index: meta, tool: "gitlab_project", arguments: `{"action":"board_update","params":{"assignee_id":5}}`},
-		{name: "a pruned name the arguments cannot decode", index: individual, tool: boardUpdateTool(t), arguments: `{"assignee_id":5,}`},
-		{name: "arguments that are no object", index: individual, tool: boardUpdateTool(t), arguments: `"assignee_id"`},
+		{name: "a meta tool, whose dispatcher answers", index: meta, tool: "gitlab_project", arguments: `{"action":"board_list_create","params":{"assignee_id":5}}`},
+		{name: "a pruned name the arguments cannot decode", index: individual, tool: boardListTool(t), arguments: `{"assignee_id":5,}`},
+		{name: "arguments that are no object", index: individual, tool: boardListTool(t), arguments: `"assignee_id"`},
 		{name: "a tool this index runs no route of", index: individual, tool: "gitlab_nothing", arguments: `{"assignee_id":5}`},
-		{name: "an index nothing told the tier", index: untold, tool: boardUpdateTool(t), arguments: `{"assignee_id":5}`},
+		{name: "an index nothing told the tier", index: untold, tool: boardListTool(t), arguments: `{"assignee_id":5}`},
 		{name: "a route nothing was pruned from", index: individual, tool: individualTool(t, "branch.get"), arguments: `{"assignee_id":5}`},
 	}
 	for _, tc := range cases {

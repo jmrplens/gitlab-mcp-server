@@ -463,6 +463,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("tool count: %d", len(result.Tools))
+		// 1190 = 1162 + the twenty-eight actions of
+		// [registrationFeatureActions].
 		// 1162 = 1151 + the eleven actions of [enterpriseBuildActions] that
 		// were Premium before the build was read: the other seven, the
 		// license actions, were among the 1151.
@@ -511,7 +513,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1162
+		const expectedTools = 1190
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -523,8 +525,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 
 // TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools checks a
 // Community Edition instance is served what an unlicensed Enterprise Edition
-// one is without the eighteen actions of [enterpriseBuildActions], and that
-// an instance nobody could read is served no more than that.
+// one is without the eighteen actions of [enterpriseBuildActions] and the
+// twenty-eight of [registrationFeatureActions], and that an instance nobody
+// could read is served no more than that.
 func TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools(t *testing.T) {
 	client := newTestClient(t, auditHandler())
 	registered := func(build edition.Build) []string {
@@ -536,12 +539,12 @@ func TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools(t *testin
 	for _, build := range []edition.Build{edition.BuildCommunity, edition.BuildUnknown} {
 		t.Run(build.String(), func(t *testing.T) {
 			names := registered(build)
-			// 1144 = 1162 of the Free tier on Enterprise Edition −18.
+			// 1144 = 1190 of the Free tier on Enterprise Edition −18 −28.
 			const expectedTools = 1144
 			if len(names) != expectedTools {
 				t.Errorf("tool count = %d, want %d", len(names), expectedTools)
 			}
-			for _, absent := range []string{"gitlab_get_license", "gitlab_release_evidence_create"} {
+			for _, absent := range []string{"gitlab_get_license", "gitlab_release_evidence_create", "gitlab_group_wiki_list"} {
 				if slices.Contains(names, absent) || !slices.Contains(onEnterprise, absent) {
 					t.Errorf("%s is registered here, %t, and on an Enterprise Edition build, %t: want it on the second alone",
 						absent, slices.Contains(names, absent), slices.Contains(onEnterprise, absent))

@@ -182,20 +182,40 @@ type publishedField struct {
 	scalar bool
 }
 
-// publishedFields reads the input schema of every action the catalogs hold,
-// each action once, from the first catalog that holds it.
+// publishedFields reads the input schema of every action the catalogs hold.
+//
+// A field two catalogs hold publishes the values of both, because a build is
+// offered only what it has: GitLab.com alone takes the workday integration, so
+// the self-managed catalog leaves it out, and the route lists it. A field
+// either one leaves open publishes no set.
 func publishedFields(built []*actioncatalog.Catalog) map[string]map[string]publishedField {
 	byAction := map[string]map[string]publishedField{}
 	for _, catalog := range built {
 		for _, action := range catalog.Actions() {
 			id := string(action.ID)
-			if _, seen := byAction[id]; seen {
-				continue
+			if byAction[id] == nil {
+				byAction[id] = map[string]publishedField{}
 			}
-			byAction[id] = inputFields(action.Route.InputSchema)
+			for name, field := range inputFields(action.Route.InputSchema) {
+				if known, seen := byAction[id][name]; seen {
+					field.enum = bothEnums(known.enum, field.enum)
+				}
+				byAction[id][name] = field
+			}
 		}
 	}
 	return byAction
+}
+
+// bothEnums returns the values of two enums of one field, sorted and without
+// repeats, and nil when either is open.
+func bothEnums(a, b []string) []string {
+	if a == nil || b == nil {
+		return nil
+	}
+	both := slices.Concat(a, b)
+	sort.Strings(both)
+	return slices.Compact(both)
 }
 
 // inputFields reads the properties of one input schema, those of the objects

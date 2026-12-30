@@ -19,12 +19,11 @@ import (
 
 // TierPrunedFields returns the input fields of rt an instance at tier, running
 // build, does not serve ([FieldsAbove]), each with what it needs: the tier its
-// `tier:` struct tag asks for ("premium" or "ultimate"), or
-// [NeedsEnterpriseBuild] for one its `build:` tag gives to the Enterprise
-// Edition build. It is nil when there are none. A field is named by its path
-// in JSON names: weight at the root, filters.not.weight below two objects,
-// allowed_to_push[].member_role_id in the entries of a list. Nothing below a
-// field that is named is named again.
+// `tier:` struct tag asks for ("premium" or "ultimate"), or the need its
+// `build:` tag names, such as [NeedsEnterpriseBuild]. It is nil when there are
+// none. A field is named by its path in JSON names: weight at the root,
+// filters.not.weight below two objects, allowed_to_push[].member_role_id in the
+// entries of a list. Nothing below a field that is named is named again.
 //
 // They are what the catalog prunes from the action's served input schema at
 // that tier, computed once when the catalog is built and carried on the route
@@ -67,9 +66,8 @@ func collectTierPruned(rt reflect.Type, tier edition.Tier, build edition.Build, 
 
 // TierPrunedInput returns everything the catalog prunes from the input schema
 // of route for an instance at tier, running build: the fields the tags of its
-// input type give to a higher tier or to the Enterprise Edition build
-// ([TierPrunedFields]), and the members [ActionRoute.MemberNeeds] does. It is
-// nil when there is nothing.
+// input type give to another instance ([TierPrunedFields]), and the members
+// [ActionRoute.MemberNeeds] does. It is nil when there is nothing.
 func TierPrunedInput(route ActionRoute, tier edition.Tier, build edition.Build) map[string]string {
 	pruned := TierPrunedFields(route.InputType, tier, build)
 	for path, needs := range route.MemberNeeds {
@@ -82,16 +80,6 @@ func TierPrunedInput(route ActionRoute, tier edition.Tier, build edition.Build) 
 		pruned[path] = needs
 	}
 	return pruned
-}
-
-// ServesNeed reports whether an instance at tier, running build, serves what
-// asks for needs, spelled as in [ActionRoute.TierPruned]: a tier, or
-// [NeedsEnterpriseBuild].
-func ServesNeed(needs string, tier edition.Tier, build edition.Build) bool {
-	if needs == NeedsEnterpriseBuild {
-		return build.Serving(tier, false) == edition.BuildEnterprise
-	}
-	return edition.TierFromEdition(needs) <= tier
 }
 
 // TierPrunedParams returns, sorted, the params of a call to route that the
@@ -482,9 +470,10 @@ func prunedRoot(path string) string {
 // it, and asks the operator to set the tier the instance has. It is nil when
 // pruned names none.
 //
-// A param only an Enterprise Edition build has is worded with the build
-// instead ([SessionBuildClause], [BuildWayOut]), since no tier serves it and
-// no license is needed for it; a call sending both kinds is told both.
+// A param that needs something else of the instance, its build, registration
+// features or GitLab.com itself, is worded with that instead; a call sending
+// more than one kind is told each, with the params it is about
+// ([NeedsRefusal]).
 //
 // It ends with the call sent without the params, or with another value where
 // the call gives a param a value it cannot have here ([ValuePath]), which a
@@ -495,39 +484,24 @@ func TierPrunedParamsRefusal(callName string, route ActionRoute, pruned []string
 	if len(pruned) == 0 {
 		return nil
 	}
-	needs := make([]string, 0, len(pruned))
-	byTier, byBuild := false, false
+	named, needs := make([]string, 0, len(pruned)), make([]string, 0, len(pruned))
 	for _, name := range pruned {
 		needed := route.TierPruned[paramPathPattern(name)]
-		needs = append(needs, fmt.Sprintf("param %q needs %s", name, TierRequired(needed)))
-		byBuild = byBuild || needed == NeedsEnterpriseBuild
-		byTier = byTier || needed != NeedsEnterpriseBuild
+		named = append(named, fmt.Sprintf("param %q needs %s", name, TierRequired(needed)))
+		needs = append(needs, needed)
 	}
-	pronoun := "it"
-	if len(pruned) > 1 {
-		pronoun = "them"
-	}
-	var clauses, waysOut []string
-	if byTier {
-		clause, wayOut := "this session's tier does not serve "+pronoun, "If the instance is licensed for "+pronoun+", ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier."
-		if known {
-			clause, wayOut = SessionTierClause(served), TierWayOut(served)
-		}
-		clauses, waysOut = append(clauses, clause), append(waysOut, wayOut)
-	}
-	if byBuild && (!byTier || served.Build != edition.BuildCommunity) {
-		clauses, waysOut = append(clauses, SessionBuildClause(served.Build)), append(waysOut, BuildWayOut(served.Build))
-	}
-	schema, run := "the action's schema at this tier leaves", "run the action at this tier"
-	if byBuild || served.Build == edition.BuildCommunity {
-		schema, run = "the action's schema leaves", "run the action on this instance"
+	pronoun := pronounFor(len(pruned))
+	clauses, waysOut, tierAlone := NeedsRefusal(needs, pruned, served, known)
+	schema, run := "the action's schema leaves", "run the action on this instance"
+	if tierAlone {
+		schema, run = "the action's schema at this tier leaves", "run the action at this tier"
 	}
 	instead := insteadOfPruned(route, pruned)
 	if len(instead) == 0 {
 		instead = []string{fmt.Sprintf("%s to %s.", insteadOfNothing(pruned, pronoun), run)}
 	}
 	return ErrorResult(fmt.Sprintf("%s: %s, and %s, so %s %s out and nothing was sent. %s %s",
-		callName, strings.Join(needs, " and "), strings.Join(clauses, " and "), schema, pronoun, strings.Join(waysOut, " "), strings.Join(instead, " ")))
+		callName, strings.Join(named, " and "), strings.Join(clauses, ", and "), schema, pronoun, strings.Join(waysOut, " "), strings.Join(instead, " ")))
 }
 
 // insteadOfNothing is what a refusal says to send where the route says nothing
@@ -556,21 +530,6 @@ func insteadOfPruned(route ActionRoute, pruned []string) []string {
 	return instead
 }
 
-// TierRequired names what an action or a field needs, as its spec or tag
-// spells it ("premium", "ultimate" or [NeedsEnterpriseBuild]), the way every
-// refusal names it: "GitLab Premium or Ultimate", "GitLab Ultimate", or
-// "GitLab Enterprise Edition".
-func TierRequired(needs string) string {
-	switch {
-	case needs == NeedsEnterpriseBuild:
-		return "GitLab Enterprise Edition"
-	case edition.TierFromEdition(needs) == edition.Ultimate:
-		return "GitLab Ultimate"
-	default:
-		return "GitLab Premium or Ultimate"
-	}
-}
-
 // SessionTierClause says which tier the session was built for and how it was
 // chosen: "this deployment is configured for GitLab Free" when an operator
 // pinned it, "this instance's tier was detected as GitLab Free" when the
@@ -592,23 +551,23 @@ func SessionTierClause(served edition.Served) string {
 // can change the tier, so it asks the operator, to configure the tier the
 // instance has where it was pinned, and to pin it where the detection was
 // wrong. A Community Edition instance has no tier to configure, so there it
-// says which GitLab has what was asked for.
-func TierWayOut(served edition.Served) string {
+// says which GitLab has what was asked for, which pronoun stands for.
+func TierWayOut(served edition.Served, pronoun string) string {
 	if served.Build == edition.BuildCommunity {
-		return "GitLab Enterprise Edition has it with a license for that tier."
+		return "GitLab Enterprise Edition has " + pronoun + " with a license for that tier."
 	}
 	if served.Pinned {
-		return "If the instance is licensed for it, ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier."
+		return "If the instance is licensed for " + pronoun + ", ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier."
 	}
-	return "If the instance is licensed for it, the detection was wrong: ask the operator to pin the tier with GITLAB_MCP_TIER or --tier."
+	return "If the instance is licensed for " + pronoun + ", the detection was wrong: ask the operator to pin the tier with GITLAB_MCP_TIER or --tier."
 }
 
-// SessionBuildClause says why a session is not served what only an Enterprise
-// Edition build has: the instance is Community Edition, or nothing has said
-// which of the two it is.
-func SessionBuildClause(build edition.Build) string {
+// SessionBuildClause says why a session is not served subject, which only an
+// Enterprise Edition build has: the instance is Community Edition, or nothing
+// has said which of the two it is.
+func SessionBuildClause(build edition.Build, subject string) string {
 	if build == edition.BuildCommunity {
-		return "this GitLab is Community Edition, which does not have it"
+		return "this GitLab is Community Edition, which does not have " + subject
 	}
 	return "this server could not read whether this GitLab is Community or Enterprise Edition"
 }
@@ -617,10 +576,10 @@ func SessionBuildClause(build edition.Build) string {
 // that is Community Edition has none but another GitLab, so it says that no
 // license is needed there, which keeps the reader from asking for one. One
 // that did not say which it is may answer later, and answers a token that may
-// read its version.
-func BuildWayOut(build edition.Build) string {
+// read its version. pronoun stands for what was asked for.
+func BuildWayOut(build edition.Build, pronoun string) string {
 	if build == edition.BuildCommunity {
-		return "GitLab Enterprise Edition has it, without a license as well."
+		return "GitLab Enterprise Edition has " + pronoun + ", without a license as well."
 	}
 	return "The server asks the instance again while it runs; if this answer stays, ask the operator for a token that may read the instance's version."
 }

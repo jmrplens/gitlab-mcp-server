@@ -88,10 +88,16 @@ func TestAcceptedTierExceptions_TheCatalog_TakesNoBuildForALicense(t *testing.T)
 	}
 }
 
+// buildTags are the values the schema filter reads of a build tag.
+var buildTags = []string{
+	toolutil.NeedsEnterpriseBuild, toolutil.NeedsRegistrationFeatures, toolutil.NeedsInstanceRegistrationFeatures,
+	toolutil.NeedsGitLabDotCom, toolutil.NeedsGitLabDotComUltimate,
+}
+
 // tagProblems walks the fields of rt at every depth and returns what is wrong
-// with their build tags: a value other than the one the schema filter reads,
-// which would leave the field offered to Community Edition without a word, or a
-// tier beside it, which needs an Enterprise Edition build already.
+// with their build tags: a value other than the ones the schema filter reads,
+// which would leave the field offered to every instance without a word, or a
+// tier beside it, which each of those values says already.
 func tagProblems(rt reflect.Type, seen map[reflect.Type]bool) []string {
 	for rt != nil && (rt.Kind() == reflect.Pointer || rt.Kind() == reflect.Slice || rt.Kind() == reflect.Map) {
 		rt = rt.Elem()
@@ -103,7 +109,7 @@ func tagProblems(rt reflect.Type, seen map[reflect.Type]bool) []string {
 	var problems []string
 	for field := range rt.Fields() {
 		build, tagged := field.Tag.Lookup("build")
-		if tagged && build != toolutil.NeedsEnterpriseBuild {
+		if tagged && !slices.Contains(buildTags, build) {
 			problems = append(problems, rt.String()+"."+field.Name+" has the build "+build)
 		}
 		if tier := field.Tag.Get("tier"); tagged && tier != "" {
@@ -122,6 +128,7 @@ func TestTagProblems_WrongTags_AreEachFound(t *testing.T) {
 		Value string `build:"premium"`
 		Both  string `build:"ee" tier:"premium"`
 		Fine  string `build:"ee"`
+		Cloud string `build:"gitlab.com"`
 	}
 	type root struct {
 		Self  *root
@@ -133,9 +140,9 @@ func TestTagProblems_WrongTags_AreEachFound(t *testing.T) {
 	}
 }
 
-// TestCatalogTypes_BuildTags_AreTheOneTheFilterReads holds the build tag of
+// TestCatalogTypes_BuildTags_AreTheOnesTheFilterReads holds the build tag of
 // every input and output of the catalog, nested members included.
-func TestCatalogTypes_BuildTags_AreTheOneTheFilterReads(t *testing.T) {
+func TestCatalogTypes_BuildTags_AreTheOnesTheFilterReads(t *testing.T) {
 	catalog, err := tools.BuildActionCatalog(nil, tools.ActionCatalogOptions{Enterprise: true})
 	if err != nil {
 		t.Fatalf("build the catalog: %v", err)

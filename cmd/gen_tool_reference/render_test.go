@@ -10,6 +10,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // testPages renders the synthetic reference and data file.
@@ -438,9 +439,18 @@ func TestActionsIntro_Notes_FollowTheGroupsActions(t *testing.T) {
 	if got := actionsIntro(notes, english, "19.4.1"); got != intro+" "+english.destructiveNote+" "+english.paramTierNote {
 		t.Errorf("actionsIntro() = %q, want both notes", got)
 	}
-	values := &refGroup{actions: []*refAction{{params: []param{{markedValues: true}, {}}}}}
-	if got := actionsIntro(values, spanish, "19.4.1"); !strings.HasSuffix(got, " "+spanish.paramValueNote) {
-		t.Errorf("actionsIntro() = %q, want it to end with the note on the values", got)
+	for need, want := range map[string]string{
+		"premium":                          english.paramValueNote,
+		toolutil.NeedsEnterpriseBuild:      english.paramValueNote,
+		toolutil.NeedsRegistrationFeatures: english.paramValueNote + " " + english.registrationNote,
+		toolutil.NeedsGitLabDotCom:         english.paramValueNote + " " + english.dotcomNote,
+	} {
+		t.Run("a value that needs "+need, func(t *testing.T) {
+			values := &refGroup{actions: []*refAction{{params: []param{{valueNeeds: []string{need}}, {}}}}}
+			if got := actionsIntro(values, english, "19.4.1"); got != intro+" "+want {
+				t.Errorf("actionsIntro() = %q, want the notes on the values alone", got)
+			}
+		})
 	}
 }
 

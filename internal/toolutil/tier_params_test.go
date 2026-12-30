@@ -574,7 +574,7 @@ func TestTierPrunedParamsRefusal_WordsEachParamAndTheSessionTier(t *testing.T) {
 		},
 		{
 			name: "two params, a pinned Premium tier", pruned: []string{"assignee_id", "health_status"}, tier: edition.Premium, pinned: true, known: true,
-			want: `demo/update: param "assignee_id" needs GitLab Premium or Ultimate and param "health_status" needs GitLab Ultimate, and this deployment is configured for GitLab Premium, so the action's schema at this tier leaves them out and nothing was sent. If the instance is licensed for it, ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier. Send the call without them to run the action at this tier.`,
+			want: `demo/update: param "assignee_id" needs GitLab Premium or Ultimate and param "health_status" needs GitLab Ultimate, and this deployment is configured for GitLab Premium, so the action's schema at this tier leaves them out and nothing was sent. If the instance is licensed for them, ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier. Send the call without them to run the action at this tier.`,
 		},
 		{
 			name: "a tier nothing told", pruned: []string{"health_status"},
@@ -737,7 +737,7 @@ func TestTierPrunedParamsRefusal_ABuildParam_NamesTheBuildAndNoLicense(t *testin
 		},
 		{
 			name: "both on Community Edition", pruned: []string{"approved_by_ids", "weight"}, served: community,
-			want: `demo/list: param "approved_by_ids" needs GitLab Enterprise Edition and param "weight" needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license, so the action's schema leaves them out and nothing was sent. GitLab Enterprise Edition has it with a license for that tier. Send the call without them to run the action on this instance.`,
+			want: `demo/list: param "approved_by_ids" needs GitLab Enterprise Edition and param "weight" needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license, so the action's schema leaves them out and nothing was sent. GitLab Enterprise Edition has them with a license for that tier. Send the call without them to run the action on this instance.`,
 		},
 		{
 			name: "a build nobody read", pruned: []string{"approved_by_ids"},
@@ -745,7 +745,7 @@ func TestTierPrunedParamsRefusal_ABuildParam_NamesTheBuildAndNoLicense(t *testin
 		},
 		{
 			name: "both on a build nobody read", pruned: []string{"approved_by_ids", "weight"},
-			want: `this instance's tier was detected as GitLab Free and this server could not read whether this GitLab is Community or Enterprise Edition, so the action's schema leaves them out and nothing was sent. If the instance is licensed for it, the detection was wrong: ask the operator to pin the tier with GITLAB_MCP_TIER or --tier. The server asks the instance again`,
+			want: `this instance's tier was detected as GitLab Free, and this server could not read whether this GitLab is Community or Enterprise Edition, so the action's schema leaves them out and nothing was sent. For "weight": If the instance is licensed for it, the detection was wrong: ask the operator to pin the tier with GITLAB_MCP_TIER or --tier. For "approved_by_ids": The server asks the instance again`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

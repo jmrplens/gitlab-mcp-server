@@ -135,7 +135,7 @@ func HookEventList(ctx context.Context, client *gitlabclient.Client, input HookE
 			return HookEventListOutput{}, toolutil.WrapErrWithHint(op, err, "group hooks need the Owner role on the group")
 		}
 		return HookEventListOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
-			"verify hook_id with group.hook_list; group hooks need GitLab Premium or Ultimate")
+			"verify group_id with group.get and hook_id with group.hook_list")
 	}
 	out := HookEventListOutput{HookID: input.HookID, Events: make([]HookEventOutput, 0, len(events)), Pagination: toolutil.PaginationFromResponse(resp)}
 	for _, e := range events {

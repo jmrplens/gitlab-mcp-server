@@ -73,6 +73,10 @@ type language struct {
 	paramEnterpriseNote string
 	// paramValueNote explains the same marks after a value of a parameter.
 	paramValueNote string
+	// registrationNote and dotcomNote explain the other two marks, wherever
+	// the page shows them.
+	registrationNote string
+	dotcomNote       string
 
 	columnAction     string
 	columnTier       string
@@ -97,7 +101,10 @@ type language struct {
 	// factEnterpriseOnly is the same for a Free action Community Edition does
 	// not have.
 	factEnterpriseOnly string
-	factBehavior       string
+	// factRegistration is the same for a licensed action registration
+	// features open without the license.
+	factRegistration string
+	factBehavior     string
 
 	// factClassic is the line of the scope a classic or OAuth token needs:
 	// classicReadAPI or classicAPI, then classicGroupScopes naming the scopes
@@ -241,6 +248,8 @@ var english = language{
 	paramTierNote:       "A parameter followed by a tier in parentheses is served only from that tier on.",
 	paramEnterpriseNote: "A parameter followed by Enterprise Edition in parentheses is served by every Enterprise Edition instance and by GitLab.com, with or without a license, and not on Community Edition, where it has no effect.",
 	paramValueNote:      "A value followed by a tier in parentheses is offered only from that tier on, and one followed by Enterprise Edition on every instance but a Community Edition one.",
+	registrationNote:    "Registration Features beside Premium means that a self-managed Enterprise Edition on Free is served it too, and that GitLab gives it there only once an administrator turns [registration features](https://docs.gitlab.com/administration/settings/usage_statistics/#registration-features-program) on.",
+	dotcomNote:          "GitLab.com in parentheses means that GitLab.com alone has it, and that no other instance is offered it.",
 
 	columnAction:     "Action",
 	columnTier:       "Tier",
@@ -260,6 +269,7 @@ var english = language{
 	factDotcomOnly:      "%s, GitLab.com only",
 	factSelfManagedOnly: "%s, self-managed and Dedicated only",
 	factEnterpriseOnly:  "%s, Enterprise Edition build only, with or without a license",
+	factRegistration:    "%s, or a self-managed Enterprise Edition on Free with registration features turned on",
 	factBehavior:        "- **Behavior**: %s",
 
 	factClassic:                "- **Classic or OAuth token**: %s",
@@ -330,6 +340,8 @@ var spanish = language{
 	paramTierNote:       "Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.",
 	paramEnterpriseNote: "Un parámetro seguido de Enterprise Edition entre paréntesis se sirve en toda instancia Enterprise Edition y en GitLab.com, con licencia o sin ella, y no en Community Edition, donde no tiene efecto.",
 	paramValueNote:      "Un valor seguido de un nivel entre paréntesis solo se ofrece a partir de ese nivel, y uno seguido de Enterprise Edition, en toda instancia que no sea Community Edition.",
+	registrationNote:    "Registration Features junto a Premium quiere decir que también se le sirve a una Enterprise Edition autogestionada en Free, y que GitLab lo da allí solo cuando un administrador activa las [funciones de registro](https://docs.gitlab.com/administration/settings/usage_statistics/#registration-features-program).",
+	dotcomNote:          "GitLab.com entre paréntesis quiere decir que solo GitLab.com lo tiene, y que no se ofrece a ninguna otra instancia.",
 
 	columnAction:     "Acción",
 	columnTier:       "Nivel",
@@ -349,6 +361,7 @@ var spanish = language{
 	factDotcomOnly:      "%s, solo GitLab.com",
 	factSelfManagedOnly: "%s, solo autogestionada y Dedicated",
 	factEnterpriseOnly:  "%s, solo Enterprise Edition, con licencia o sin ella",
+	factRegistration:    "%s, o una Enterprise Edition autogestionada en Free con las funciones de registro activadas",
 	factBehavior:        "- **Comportamiento**: %s",
 
 	factClassic:                "- **Token clásico u OAuth**: %s",

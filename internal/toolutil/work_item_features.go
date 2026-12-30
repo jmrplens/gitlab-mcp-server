@@ -343,7 +343,7 @@ type WorkItemDevelopmentFeature struct {
 	ClosingMergeRequests        *WorkItemFeaturePage[WorkItemClosingMergeRequest] `json:"closing_merge_requests,omitempty" gql:"closingMergeRequests(first: 20)"`
 	RelatedMergeRequests        *WorkItemFeaturePage[WorkItemFeatureMergeRequest] `json:"related_merge_requests,omitempty" gql:"relatedMergeRequests(first: 20)"`
 	RelatedBranches             *WorkItemFeaturePage[WorkItemRelatedBranch]       `json:"related_branches,omitempty" gql:"relatedBranches(first: 20)" jsonschema:"Branches that name the item and have no merge request. Left out for a fine-grained token that may not read branches"`
-	FeatureFlags                *WorkItemFeaturePage[WorkItemFeatureFlag]         `json:"feature_flags,omitempty" gql:"featureFlags(first: 20)" tier:"premium"`
+	FeatureFlags                *WorkItemFeaturePage[WorkItemFeatureFlag]         `json:"feature_flags,omitempty" gql:"featureFlags(first: 20)" build:"registration"`
 }
 
 // WorkItemClosingMergeRequest is a merge request that closes the item.

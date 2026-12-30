@@ -293,7 +293,7 @@ func TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut(t *testing.T) {
 		issue := fixture.NewIssue(e, project, e.Name("item"))
 		params := map[string]any{"full_path": project.Path, "work_item_iid": issue.IID}
 
-		for _, widget := range workItemWidgetsOf(e.Runtime().Tier) {
+		for _, widget := range workItemWidgetsOf(e.Runtime().Tier, e.Runtime().Build) {
 			e.Run(widget, func(e *harness.Env) {
 				read := harness.Do[workitems.ReadOutput](s.In(e), actionWorkItemGet, withParams(params, map[string]any{"include": []string{widget}}))
 				if read.WorkItem.IID != issue.IID || read.Features == nil {
@@ -311,19 +311,14 @@ func TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut(t *testing.T) {
 }
 
 // workItemWidgetsOf are the widgets a read can include on an instance of the
-// tier, by the tier each one's field of [toolutil.WorkItemFeatures] is tagged
-// with, which is what the server offers them by.
-func workItemWidgetsOf(tier edition.Tier) []string {
-	names := toolutil.WorkItemFeatureNames()
-	features := reflect.TypeFor[toolutil.WorkItemFeatures]()
-	kept := names[:0]
-	for i, name := range names {
-		// A field with no tag reads as Free, which every instance has.
-		if needs, _ := edition.ParseTier(features.Field(i).Tag.Get("tier")); tier.AtLeast(needs) {
-			kept = append(kept, name)
-		}
-	}
-	return kept
+// tier and the build, by what each one's field of [toolutil.WorkItemFeatures]
+// is tagged as needing, which is what the server offers them by.
+func workItemWidgetsOf(tier edition.Tier, build edition.Build) []string {
+	above := toolutil.FieldsAbove(reflect.TypeFor[toolutil.WorkItemFeatures](), tier, build)
+	return slices.DeleteFunc(toolutil.WorkItemFeatureNames(), func(name string) bool {
+		_, withheld := above[name]
+		return withheld
+	})
 }
 
 // labeledItems is a project with two issues, the first of them labeled.

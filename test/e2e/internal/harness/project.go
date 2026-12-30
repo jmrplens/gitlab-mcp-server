@@ -113,6 +113,10 @@ type projectedAction struct {
 	// minimumTier is the licensing tier the action needs, read from the
 	// catalog's Edition annotation.
 	minimumTier edition.Tier
+	// registrationFeature says a self-managed Enterprise Edition is served the
+	// action below that tier too, since an administrator can open it there by
+	// turning registration features on.
+	registrationFeature bool
 }
 
 // projection is one instance's reading of the catalog: every action it serves,
@@ -202,6 +206,8 @@ func buildProjection(tier edition.Tier, dotcom bool) (*projection, error) {
 				destructive: action.Destructive,
 				readOnly:    action.ReadOnly,
 				minimumTier: edition.TierFromEdition(action.Edition),
+
+				registrationFeature: action.RegistrationFeatures,
 			}
 			if standalone {
 				// The meta surface registers it under its own declared name,
@@ -248,19 +254,37 @@ func (p *projection) lookup(id ActionID) (projectedAction, bool) {
 // self-managed instance, since no tier adds it there. The standalone utilities
 // are in the catalog it reads, at Free, so every action the dynamic surface
 // lists has an answer here.
+//
+// The tier is the one a license gives the action at, and
+// [Env.ServedByRegistrationFeatures] says whether the instance has it without.
 func (e *Env) ActionTier(id ActionID) (edition.Tier, bool) {
+	e.T.Helper()
+
+	action, known := e.wholeCatalogAction(id)
+	return action.minimumTier, known
+}
+
+// ServedByRegistrationFeatures reports whether this instance is served the
+// action whatever its tier, because it is a self-managed Enterprise Edition,
+// whose administrator can open the action by turning registration features on.
+func (e *Env) ServedByRegistrationFeatures(id ActionID) bool {
+	e.T.Helper()
+
+	action, _ := e.wholeCatalogAction(id)
+	return action.registrationFeature && e.Runtime().Build == edition.BuildEnterprise
+}
+
+// wholeCatalogAction reads one action's projection at the highest tier, and
+// whether the catalog has the action at all.
+func (e *Env) wholeCatalogAction(id ActionID) (projectedAction, bool) {
 	e.T.Helper()
 
 	projected, err := newProjection(edition.Ultimate, e.inst.client.IsGitLabDotCom())
 	if err != nil {
 		e.T.Fatalf("building the catalog projection: %v", err)
-		return edition.Free, false
+		return projectedAction{}, false
 	}
-	action, known := projected.lookup(id)
-	if !known {
-		return edition.Free, false
-	}
-	return action.minimumTier, true
+	return projected.lookup(id)
 }
 
 // toolCall is one tools/call: the tool to name and the arguments to send.

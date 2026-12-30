@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
@@ -32,13 +33,13 @@ const unmountedRouteError = "404 Not Found"
 const licenseBodyBytes = 64 << 10
 
 // Build returns the build of the instance as far as it is known, asking
-// nothing. GitLab.com is Enterprise Edition. Anywhere else the version answer
+// nothing. GitLab.com is told by its host. Anywhere else the version answer
 // says it (its enterprise field, or the -ee a version ends with),
 // and where that says nothing, what [Client.ResolveBuild] learned from the
 // license route.
 func (c *Client) Build() edition.Build {
-	if c.IsGitLabDotCom() {
-		return edition.BuildEnterprise
+	if c.runsGitLabDotCom() {
+		return edition.BuildGitLabDotCom
 	}
 	if enterprise := c.enterprise.Load(); enterprise != nil {
 		if *enterprise {
@@ -50,6 +51,19 @@ func (c *Client) Build() edition.Build {
 		return edition.BuildEnterprise
 	}
 	return edition.Build(c.build.Load()) //#nosec G115 -- only an edition.Build is stored
+}
+
+// runsGitLabDotCom reports whether the instance is GitLab.com as GitLab itself
+// decides it for the features it gives no other instance (Gitlab.com? in
+// lib/gitlab.rb): by its host, or by one below it, which is how GitLab runs its
+// staging instances. A GitLab reached through another host is not told from a
+// self-managed one.
+func (c *Client) runsGitLabDotCom() bool {
+	if c.IsGitLabDotCom() {
+		return true
+	}
+	address, err := url.Parse(c.baseURL)
+	return err == nil && strings.HasSuffix(strings.ToLower(address.Hostname()), "."+GitLabDotComHost)
 }
 
 // ResolveBuild returns the build of the instance, asking GitLab for what is

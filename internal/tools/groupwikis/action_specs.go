@@ -24,7 +24,11 @@ const (
 	actionGroupWikiNoteDelete = "group.wiki_note_delete"
 )
 
-// ActionSpecs returns canonical specs for group wiki actions.
+// ActionSpecs returns canonical specs for group wiki actions. A group wiki is a
+// feature of Premium that registration features open as well (group_wikis in
+// PREMIUM_FEATURES_WITH_USAGE_PING in
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee), which each of
+// them says.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		groupWikiReadSpec("wiki_list", toolutil.RouteAction(client, List), "gitlab_group_wiki_list"),
@@ -44,32 +48,31 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 func groupWikiReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := groupWikiOptions(individualTool)
 	decorateGroupWikiMeta(&options, individualTool)
-	return toolutil.NewReadActionSpec(name, route, options)
+	return toolutil.NewReadActionSpec(name, route, options).AsRegistrationFeature("")
 }
 
 func groupWikiCreateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := groupWikiOptions(individualTool)
 	decorateGroupWikiMeta(&options, individualTool)
-	return toolutil.NewCreateActionSpec(name, route, options)
+	return toolutil.NewCreateActionSpec(name, route, options).AsRegistrationFeature("")
 }
 
 func groupWikiUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := groupWikiOptions(individualTool)
 	decorateGroupWikiMeta(&options, individualTool)
-	return toolutil.NewUpdateActionSpec(name, route, options)
+	return toolutil.NewUpdateActionSpec(name, route, options).AsRegistrationFeature("")
 }
 
 func groupWikiDeleteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := groupWikiOptions(individualTool)
 	decorateGroupWikiMeta(&options, individualTool)
-	return toolutil.NewDeleteActionSpec(name, route, options)
+	return toolutil.NewDeleteActionSpec(name, route, options).AsRegistrationFeature("")
 }
 
 func groupWikiOptions(individualTool string) toolutil.ActionSpecOptions {
 	return toolutil.ActionSpecOptions{
 		Aliases: []string{individualTool}, Usage: "Use to execute groupwikis domain action.", Tags: []string{"group", "wiki"},
 		RelatedActions: []string{"group.get"},
-		Edition:        "premium",
 		OpenWorld:      true,
 		OwnerPackage:   "groupwikis",
 		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
@@ -126,10 +129,10 @@ type groupWikiActionMetaEntry struct {
 // so they remain distinct from the project-level gitlab_wiki_* tools.
 var groupWikiActionMeta = map[string]groupWikiActionMetaEntry{
 	"gitlab_group_wiki_list": {
-		usage:       "List the wiki pages of a group (GitLab Premium). Set with_content only when the page bodies are needed, since it returns the full content of every page.",
+		usage:       "List the wiki pages of a group. Set with_content only when the page bodies are needed, since it returns the full content of every page.",
 		aliases:     []string{"list group wiki pages", "show group wiki", "find group wiki pages"},
 		related:     []string{actionGroupWikiGet, actionGroupWikiCreate, "group.get"},
-		description: "List a group's wiki pages (GitLab Premium). Returns: each page's title, slug, and format (plus content when with_content is set), with hints to read or create pages. See also: gitlab_group_wiki_get, gitlab_group_wiki_create.",
+		description: "List a group's wiki pages. Returns: each page's title, slug, and format (plus content when with_content is set), with hints to read or create pages. See also: gitlab_group_wiki_get, gitlab_group_wiki_create.",
 	},
 	"gitlab_group_wiki_get": {
 		usage:       "Fetch one group wiki page by its slug. Use after group.wiki_list to read a page's content, optionally rendering HTML or retrieving a specific version SHA.",
@@ -138,7 +141,7 @@ var groupWikiActionMeta = map[string]groupWikiActionMetaEntry{
 		description: "Get a single group wiki page by slug. Returns: the page title, slug, format, content, and encoding. See also: gitlab_group_wiki_list, gitlab_group_wiki_edit, gitlab_group_wiki_delete.",
 	},
 	"gitlab_group_wiki_create": {
-		usage:       "Create a new wiki page in a group (GitLab Premium). Provide a title and content. Set format to markdown, rdoc, asciidoc, or org when the default markdown is not wanted, and front_matter for a displayed title or other YAML front matter.",
+		usage:       "Create a new wiki page in a group. Provide a title and content. Set format to markdown, rdoc, asciidoc, or org when the default markdown is not wanted, and front_matter for a displayed title or other YAML front matter.",
 		aliases:     []string{"create group wiki page", "add group wiki page", "new group wiki page"},
 		related:     []string{actionGroupWikiList, actionGroupWikiGet, actionGroupWikiEdit},
 		description: "Create a new group wiki page. Returns: the created page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_edit, gitlab_group_wiki_list.",
@@ -156,37 +159,37 @@ var groupWikiActionMeta = map[string]groupWikiActionMetaEntry{
 		description: "Delete a group wiki page permanently. Returns: a success confirmation for the removed page. See also: gitlab_group_wiki_get, gitlab_group_wiki_list.",
 	},
 	"gitlab_group_wiki_note_list": {
-		usage:       "List the comments (notes) on a group wiki page, system notes included (GitLab Premium). Pass the page's wiki_page_meta_id, which group.wiki_get answers, never its slug. Filter with activity_filter, order with order_by and sort, and page with page and per_page.",
+		usage:       "List the comments (notes) on a group wiki page, system notes included. Pass the page's wiki_page_meta_id, which group.wiki_get answers, never its slug. Filter with activity_filter, order with order_by and sort, and page with page and per_page.",
 		aliases:     []string{"list group wiki page comments", "show group wiki page notes", "read group wiki page discussion"},
 		related:     []string{actionGroupWikiNoteGet, actionGroupWikiNoteCreate, actionGroupWikiGet},
 		description: "List the notes (comments) on a group wiki page. Returns: notes with author, body, system flag, and pagination metadata. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_create, gitlab_group_wiki_get.",
 	},
 	"gitlab_group_wiki_note_get": {
-		usage:       "Get one comment on a group wiki page by params.note_id, with the page's wiki_page_meta_id (GitLab Premium).",
+		usage:       "Get one comment on a group wiki page by params.note_id, with the page's wiki_page_meta_id.",
 		aliases:     []string{"get group wiki page comment", "show group wiki page note", "fetch group wiki page note"},
 		related:     []string{actionGroupWikiNoteList, actionGroupWikiNoteUpdate, actionGroupWikiNoteDelete},
 		description: "Get a single note on a group wiki page by its ID. Returns: the note with author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_update, gitlab_group_wiki_note_delete.",
 	},
 	"gitlab_group_wiki_note_create": {
-		usage:       "Add a comment (note) to a group wiki page (GitLab Premium). Pass the page's wiki_page_meta_id, which group.wiki_get and group.wiki_create answer, never its slug. Set internal to show the comment only to group members with at least the Planner role.",
+		usage:       "Add a comment (note) to a group wiki page. Pass the page's wiki_page_meta_id, which group.wiki_get and group.wiki_create answer, never its slug. Set internal to show the comment only to group members with at least the Planner role.",
 		aliases:     []string{"comment on group wiki page", "add group wiki page comment", "post group wiki page note"},
 		related:     []string{actionGroupWikiGet, actionGroupWikiNoteList, actionGroupWikiNoteGet},
 		description: "Add a comment (note) to a group wiki page. Returns: the created note with id, author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_get, gitlab_group_wiki_get.",
 	},
 	"gitlab_group_wiki_note_update": {
-		usage:       "Replace the body of a comment on a group wiki page (GitLab Premium). Only the note's author or a Maintainer or Owner can edit it, and system notes cannot be edited.",
+		usage:       "Replace the body of a comment on a group wiki page. Only the note's author or a Maintainer or Owner can edit it, and system notes cannot be edited.",
 		aliases:     []string{"edit group wiki page comment", "update group wiki page note", "amend group wiki page comment"},
 		related:     []string{actionGroupWikiNoteGet, actionGroupWikiNoteList, actionGroupWikiNoteDelete},
 		description: "Update a group wiki page note's body. Returns: the updated note with its new body and updated_at timestamp. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_list, gitlab_group_wiki_note_delete.",
 	},
 	"gitlab_group_wiki_note_delete": {
-		usage:       "Permanently delete a comment on a group wiki page (GitLab Premium). Destructive and irreversible. Only the note's author or a Maintainer or Owner can delete it, and system notes cannot be deleted. Requires explicit confirmation.",
+		usage:       "Permanently delete a comment on a group wiki page. Destructive and irreversible. Only the note's author or a Maintainer or Owner can delete it, and system notes cannot be deleted. Requires explicit confirmation.",
 		aliases:     []string{"delete group wiki page comment", "remove group wiki page note", "delete group wiki page note"},
 		related:     []string{actionGroupWikiNoteGet, actionGroupWikiNoteList, actionGroupWikiGet},
 		description: "Delete a group wiki page note permanently. Returns: a success confirmation. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_list.",
 	},
 	"gitlab_group_wiki_upload_attachment": {
-		usage:       "Upload a file to a group wiki's uploads folder so it can be referenced from group wiki pages (GitLab Premium). Provide either content_base64 or file_path, plus a filename and optional branch.",
+		usage:       "Upload a file to a group wiki's uploads folder so it can be referenced from group wiki pages. Provide either content_base64 or file_path, plus a filename and optional branch.",
 		aliases:     []string{"upload group wiki attachment", "attach file to group wiki", "add group wiki attachment"},
 		related:     []string{actionGroupWikiEdit, actionGroupWikiGet, actionGroupWikiList},
 		description: "Upload an attachment to a group wiki repository. Returns: the attachment file name, file path, branch, URL, and ready-to-paste Markdown link. See also: gitlab_group_wiki_edit, gitlab_group_wiki_get.",

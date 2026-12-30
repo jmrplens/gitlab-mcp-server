@@ -209,7 +209,7 @@ func nobodyPushes(report *toolutil.ProtectedRefReport) string {
 // An instance whose build is not known is served none.
 func updateTakesRoles(client *gitlabclient.Client) bool {
 	build := client.Build()
-	return build.Serving(build.TierOn(client.Tier()), client.IsGitLabDotCom()) == edition.BuildEnterprise
+	return build.Serving(build.TierOn(client.Tier()), client.IsGitLabDotCom()).IsEnterprise()
 }
 
 // legacySets reports whether the branches API can give a push or a merge the

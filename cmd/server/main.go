@@ -1807,7 +1807,7 @@ func unansweredStdioStart(ctx context.Context, client *gitlabclient.Client, cfg 
 	if resolution.Build == edition.BuildUnknown {
 		gitlabclient.WarnUnreadBuild(ctx, cfg.Tier)
 	}
-	if resolution.Build == edition.BuildEnterprise && cfg.TierSpelledCE {
+	if resolution.Build.IsEnterprise() && cfg.TierSpelledCE {
 		gitlabclient.NoteTierSpelledCE(ctx)
 	}
 	return resolution
@@ -5713,13 +5713,22 @@ func toolSearchCallHint(surface string) string {
 // not have.
 const toolSearchEnterpriseMark = "[Enterprise Edition build only] "
 
+// toolSearchRegistrationMark opens the row of a licensed action a self-managed
+// Enterprise Edition also has without the license, once an administrator turns
+// registration features on.
+const toolSearchRegistrationMark = "[Premium, or Enterprise Edition with registration features] "
+
 // toolSearchDescription is what a row says of an action, on one line.
 func toolSearchDescription(action actioncatalog.Action) string {
 	description := truncateDescription(actionSearchDescription(action))
-	if action.EnterpriseBuildOnly {
+	switch {
+	case action.EnterpriseBuildOnly:
 		return toolSearchEnterpriseMark + description
+	case action.RegistrationFeatures:
+		return toolSearchRegistrationMark + description
+	default:
+		return description
 	}
-	return description
 }
 
 // truncateDescription keeps the table one line per action.
@@ -5777,7 +5786,8 @@ func toolSearchSettings(hcfg *httpConfig) (surface string, tier edition.Tier, er
 
 // buildToolSearchCatalog builds the catalog a search reads. It asks no
 // instance which build it runs, so it holds what only Enterprise Edition has
-// and the rows of those actions say so ([toolSearchEnterpriseMark]).
+// and the rows of those actions say so ([toolSearchEnterpriseMark],
+// [toolSearchRegistrationMark]).
 func buildToolSearchCatalog(tier edition.Tier) (*actioncatalog.Catalog, error) {
 	catalog, err := buildActionCatalog(nil, gitlabtools.ActionCatalogOptions{
 		Tier:       tier,

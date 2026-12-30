@@ -3,6 +3,8 @@
 
 package actioncatalog
 
+import "github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+
 // TierWithheld is one action key the instance's licensing tier withheld, with
 // the lowest tier that serves the action, as its spec spells it ("premium" or
 // "ultimate"). The key is a canonical action ID or an alias that resolved to
@@ -26,6 +28,9 @@ type TierWithheld struct {
 	// only an Enterprise Edition build has it, and no license is needed for it
 	// there ([toolutil.ActionSpec.EnterpriseBuildOnly]). Edition is empty then.
 	EnterpriseBuildOnly bool
+	// RegistrationFeatures says a self-managed Enterprise Edition would serve
+	// the action without the tier ([toolutil.ActionSpec.RegistrationFeatures]).
+	RegistrationFeatures bool
 	// ReadOnlyMode says the deployment's read-only mode withholds the action
 	// too, since it writes. Where it is set the scopes below are empty, as the
 	// filters file such a write under the operator whatever scope the
@@ -35,4 +40,16 @@ type TierWithheld struct {
 	// action, as [ScopeWithheld] names them.
 	ByGitLab []string
 	ByServer []string
+}
+
+// needs is what the action needs, as [toolutil.ServesNeed] reads it.
+func (t TierWithheld) needs() string {
+	switch {
+	case t.EnterpriseBuildOnly:
+		return toolutil.NeedsEnterpriseBuild
+	case t.RegistrationFeatures:
+		return toolutil.NeedsRegistrationFeatures
+	default:
+		return t.Edition
+	}
 }

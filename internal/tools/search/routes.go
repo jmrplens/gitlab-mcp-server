@@ -16,19 +16,18 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-const searchTypeSchemaDescription = "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for."
+const searchTypeSchemaDescription = "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for."
 
 // searchTypeNeeds says what the backends other than basic need, which is the
 // only one Community Edition's supported_search_types holds. Exact code search
-// is a feature of a Premium license. Advanced search is one too, and an
-// administrator also gets it without a license by turning on GitLab's
-// registration features, which nothing the server reads tells apart, so it is
-// offered to every Enterprise Edition build (zoekt_code_search in
-// STARTER_FEATURES and elastic_search in STARTER_FEATURES_WITH_USAGE_PING, both
-// in ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
+// is a feature of a Premium license. Advanced search is one too, which
+// registration features open without a license, and GitLab asks the instance
+// for it rather than a project (zoekt_code_search in STARTER_FEATURES and
+// elastic_search in STARTER_FEATURES_WITH_USAGE_PING, both in
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
 func searchTypeNeeds() map[string]string {
 	return toolutil.ValueNeeds("search_type", map[string]string{
-		string(gl.AdvancedSearch): toolutil.NeedsEnterpriseBuild, string(gl.ZoektSearch): "premium",
+		string(gl.AdvancedSearch): toolutil.NeedsInstanceRegistrationFeatures, string(gl.ZoektSearch): "premium",
 	})
 }
 

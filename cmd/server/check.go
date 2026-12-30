@@ -134,6 +134,8 @@ func checkBuildLine(build edition.Build) string {
 		return "Community Edition"
 	case edition.BuildEnterprise:
 		return "Enterprise Edition"
+	case edition.BuildGitLabDotCom:
+		return "GitLab.com, which runs Enterprise Edition"
 	default:
 		return "not readable with this token, so what only Enterprise Edition has is withheld at Free"
 	}

@@ -48,8 +48,8 @@ var boardMetaByTool = map[string]boardMeta{
 		related:     []string{actionBoardGet, "project.board_update", actionBoardList},
 	},
 	"gitlab_board_update": {
-		description: "Update an issue board's name or list visibility, and on Premium and Ultimate its scope (assignee, milestone, labels, weight). Returns: the updated board with its project, scope, and lists. See also: gitlab_board_get, gitlab_board_delete, gitlab_board_list.",
-		usage:       "Rename an issue board or toggle its Open and Closed columns, and on Premium and Ultimate retune its assignee, milestone, label, and weight scope.",
+		description: "Update an issue board's name or list visibility, and where scoped boards are available its scope (assignee, milestone, labels, weight). Returns: the updated board with its project, scope, and lists. See also: gitlab_board_get, gitlab_board_delete, gitlab_board_list.",
+		usage:       "Rename an issue board or toggle its Open and Closed columns, and where scoped boards are available retune its assignee, milestone, label, and weight scope.",
 		aliases:     []string{"rename an issue board", "change board scope filters", "edit a kanban board's settings"},
 		related:     []string{actionBoardGet, "project.board_delete", actionBoardList},
 	},

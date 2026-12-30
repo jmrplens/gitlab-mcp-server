@@ -53,6 +53,9 @@ type settingSpec struct {
 	// tier is the lowest license the setting works on, and empty for one
 	// every instance takes.
 	tier string
+	// registration is set beside tier where registration features, which an
+	// administrator turns on, give the feature without that license.
+	registration bool
 	// values are the texts a kindText setting is held to, numbers the whole
 	// numbers a kindWhole one is, and both are empty when GitLab closes no
 	// list.
@@ -113,6 +116,11 @@ func smallestKey(keyType string, more ...string) settingSpec {
 
 // premium marks a setting that needs a Premium license.
 func (s settingSpec) premium() settingSpec { s.tier = tierPremium; return s }
+
+// orRegistration marks a setting whose license registration features stand in
+// for (the *_WITH_USAGE_PING lists of
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
+func (s settingSpec) orRegistration() settingSpec { s.registration = true; return s }
 
 // ultimate marks a setting that needs an Ultimate license.
 func (s settingSpec) ultimate() settingSpec { s.tier = tierUltimate; return s }
@@ -199,10 +207,14 @@ func (s settingSpec) takes() string {
 	return takes
 }
 
-// does is what the setting does, and the license it needs.
+// does is what the setting does, and the license it needs, or what stands in
+// for it.
 func (s settingSpec) does() string {
-	if s.tier == "" {
+	switch {
+	case s.tier == "":
 		return s.about
+	case s.registration:
+		return s.about + " " + s.tier + " license, or registration features turned on."
 	}
 	return s.about + " " + s.tier + " license."
 }
@@ -396,12 +408,12 @@ var unmodeledSettings = map[string]settingSpec{
 	"duo_workflow_oauth_application_id":            whole("ID of the OAuth application GitLab Duo Agent Platform signs in with. GitLab creates that application and sets this itself when the platform is set up.").premium().orNull(),
 	"duo_workflows_default_image_registry":         text("Container registry the image of a GitLab Duo flow is pulled from, unless the flow or its project names an image. A value with a path is read as a whole image unless it ends in /. Ignored on GitLab.com.").premium().orNull(),
 	"dynamic_client_registration_enabled":          flag("Lets OAuth clients such as MCP clients register themselves. False stops that and deletes, in the background, every OAuth application registered that way, which signs their users out."),
-	"elastic_migration_worker_enabled":             flag("Runs the migrations of the advanced search index in the background.").premium(),
-	"elasticsearch_advanced_search_pause_indexing": flag("Pauses the indexing of advanced search. Changes wait in the queue until it is false again.").premium(),
-	"elasticsearch_aws_role_arn":                   text("ARN of the AWS role advanced search assumes to reach its cluster.").premium().orNull(),
-	"elasticsearch_client_adapter":                 text("HTTP adapter of the Elasticsearch client. The default is typhoeus.", "typhoeus", "net_http").premium(),
-	"elasticsearch_code_scope":                     flag("Offers code in advanced search. False deletes all code from the index, which has to be built again after it is true once more.").premium(),
-	"elasticsearch_indexing_timeout_minutes":       whole("Minutes one advanced search indexing job may take. The default is 30.").premium(),
+	"elastic_migration_worker_enabled":             flag("Runs the migrations of the advanced search index in the background.").premium().orRegistration(),
+	"elasticsearch_advanced_search_pause_indexing": flag("Pauses the indexing of advanced search. Changes wait in the queue until it is false again.").premium().orRegistration(),
+	"elasticsearch_aws_role_arn":                   text("ARN of the AWS role advanced search assumes to reach its cluster.").premium().orRegistration().orNull(),
+	"elasticsearch_client_adapter":                 text("HTTP adapter of the Elasticsearch client. The default is typhoeus.", "typhoeus", "net_http").premium().orRegistration(),
+	"elasticsearch_code_scope":                     flag("Offers code in advanced search. False deletes all code from the index, which has to be built again after it is true once more.").premium().orRegistration(),
+	"elasticsearch_indexing_timeout_minutes":       whole("Minutes one advanced search indexing job may take. The default is 30.").premium().orRegistration(),
 	"email_otp_enabled":                            flag("Offers one-time passwords by email as a second factor. Git then refuses the password of a user the code is required of, while access tokens keep working. Needs require_email_verification_on_account_locked and working outbound email, since a user who depends on it cannot sign in while email does not arrive."),
 	"enable_language_server_restrictions":          flag("Refuses GitLab Language Server clients older than minimum_language_server_version. It counts only on GitLab Dedicated, or while GitLab's enforce_language_server_version feature flag is on."),
 	"enabled_expanded_logging":                     flag("Logs in full what users send to GitLab Duo models and what the models answer, self-hosted or not, and the calls made to GitLab's own MCP server.").premium(),
@@ -424,7 +436,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"global_search_code_enabled":                                        flag("Offers code in global search.").premium(),
 	"global_search_commits_enabled":                                     flag("Offers commits in global search.").premium(),
 	"global_search_groups_enabled":                                      flag("Offers groups in global search."),
-	"global_search_limited_indexing_enabled":                            flag("Uses advanced search for global search while its indexing is limited to some namespaces, whose content is then all it finds.").premium(),
+	"global_search_limited_indexing_enabled":                            flag("Uses advanced search for global search while its indexing is limited to some namespaces, whose content is then all it finds.").premium().orRegistration(),
 	"global_search_merge_requests_enabled":                              flag("Offers merge requests in global search."),
 	"global_search_snippet_titles_enabled":                              flag("Offers snippet titles in global search."),
 	"global_search_users_enabled":                                       flag("Offers users in global search."),

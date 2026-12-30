@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -177,17 +178,23 @@ func checkPaidValues(catalogs tierCatalogs, kept map[string]string) (findings []
 	return findings, stale
 }
 
+// servedAt reports whether the catalog read for at, that of a self-managed
+// Enterprise Edition instance, may offer what asks for need.
+func servedAt(at tier, need string) bool {
+	return toolutil.ServesNeed(need, edition.TierFromEdition(at.String()), edition.BuildEnterprise)
+}
+
 // valueProblem says why at should not be offered value of action, or returns ""
 // ([checkPaidValues]). elsewhere is what the routes of the whole catalog say
 // each value needs.
 func valueProblem(at tier, action actioncatalog.Action, value offeredValue, elsewhere map[string]string) string {
 	if need, declared := action.Route.MemberNeeds[value.path()]; declared {
-		if at < parseEditionTier(need) {
+		if !servedAt(at, need) {
 			return "its route says it needs " + need
 		}
 		return ""
 	}
-	if need := elsewhere[value.declaration()]; at < parseEditionTier(need) {
+	if need := elsewhere[value.declaration()]; need != "" && !servedAt(at, need) {
 		return "another action's route says the value needs " + need + ", and this one's says nothing of it"
 	}
 	if at == tierFree && paidFeatureWord.MatchString(value.value) {

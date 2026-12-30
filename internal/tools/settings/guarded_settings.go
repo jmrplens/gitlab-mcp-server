@@ -88,7 +88,7 @@ var guardedSettings = map[string]settingSpec{
 		"True needs external_authorization_service_default_label, in the patch or set before."),
 	"inactive_resource_access_tokens_delete_after_days": whole("Days after which a project or group access token that expired or was revoked is deleted with its bot user. " +
 		"A lower value also deletes the ones already past it."),
-	"maintenance_mode": flag("Refuses every write to the instance, over the web, the API and Git, until it is false again. This route keeps answering.").premium(),
+	"maintenance_mode": flag("Refuses every write to the instance, over the web, the API and Git, until it is false again. This route keeps answering.").premium().orRegistration(),
 	"max_personal_access_token_lifetime": whole("Longest life of an access token, in days. Setting or lowering it revokes the tokens that expire later, " +
 		"the one this server uses included.").ultimate().orNull(),
 	"max_ssh_key_lifetime":                    whole("Longest life of an SSH key, in days. Refuses every SSH key in use that has no expiry date, or a later one than this allows.").ultimate().orNull(),
@@ -127,7 +127,7 @@ var guardedUnmodeledSettings = []string{
 // is not. The served schema leaves them out; a read of the setting describes
 // them.
 var misreadSettings = map[string]settingSpec{
-	"repository_size_limit": whole("Size limit of each repository. It is sent in megabytes and answered in bytes, so the number read here is not the one to send. 0 sets no limit.").premium(),
+	"repository_size_limit": whole("Size limit of each repository. It is sent in megabytes and answered in bytes, so the number read here is not the one to send. 0 sets no limit.").premium().orRegistration(),
 }
 
 // knownSettings are the settings the server can describe, by name.

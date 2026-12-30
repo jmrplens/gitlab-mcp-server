@@ -20,6 +20,10 @@ type GetPullMirrorInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 }
 
+// pullMirrorNeedHint says what pull mirroring needs, for every refusal that may
+// mean the project has none of it.
+const pullMirrorNeedHint = "Pull mirroring needs " + toolutil.RegistrationFeaturesNeed
+
 // PullMirrorOutput holds pull mirror configuration details.
 type PullMirrorOutput struct {
 	toolutil.HintableOutput
@@ -74,7 +78,7 @@ func GetPullMirror(ctx context.Context, client *gitlabclient.Client, input GetPu
 		if isNotMirrored(err) {
 			return PullMirrorOutput{}, toolutil.WrapErrWithHint("projectGetPullMirror", err, "configure pull mirroring first with project.pull_mirror_configure, then retry project.pull_mirror_get")
 		}
-		return PullMirrorOutput{}, toolutil.WrapErrWithStatusHint("projectGetPullMirror", err, http.StatusNotFound, "verify project_id with project.get. Pull mirroring requires Premium license")
+		return PullMirrorOutput{}, toolutil.WrapErrWithStatusHint("projectGetPullMirror", err, http.StatusNotFound, "verify project_id with project.get. "+pullMirrorNeedHint)
 	}
 	return pullMirrorToOutput(details), nil
 }
@@ -138,7 +142,7 @@ func ConfigurePullMirror(ctx context.Context, client *gitlabclient.Client, input
 	}
 	details, _, err := client.GL().Projects.ConfigureProjectPullMirror(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
-		return PullMirrorOutput{}, toolutil.WrapErrWithStatusHint("projectConfigurePullMirror", err, http.StatusBadRequest, "verify project_id and mirror_url are correct. Pull mirroring requires Premium license")
+		return PullMirrorOutput{}, toolutil.WrapErrWithStatusHint("projectConfigurePullMirror", err, http.StatusBadRequest, "verify project_id and mirror_url are correct. "+pullMirrorNeedHint)
 	}
 	return pullMirrorToOutput(details), nil
 }

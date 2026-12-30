@@ -194,7 +194,7 @@ const graphQLTag = "gql"
 type graphQLSelection struct {
 	strings.Builder
 	// community says the selection is for Community Edition, whose schema has
-	// no field a license pays for.
+	// no field a license pays for or another edition alone has.
 	community bool
 }
 
@@ -210,7 +210,7 @@ func (b *graphQLSelection) writeObject(t reflect.Type) {
 	}
 	b.WriteString(" {")
 	for field := range t.Fields() {
-		if !b.community || field.Tag.Get("tier") == "" {
+		if !b.community || field.Tag.Get("tier") == "" && field.Tag.Get("build") == "" {
 			b.writeField(field)
 		}
 	}

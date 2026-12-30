@@ -138,8 +138,8 @@ type ActionRoute struct {
 	// ("weight", "filters.not.weight", "allowed_to_push[].member_role_id"),
 	// the catalog pruned from InputSchema because their `tier:` tag asks for a
 	// tier above the one the catalog was built at, each with that tier, or
-	// because their `build:` tag asks for an Enterprise Edition build the
-	// catalog was not built for, each with [NeedsEnterpriseBuild]
+	// because their `build:` tag asks for something else of the instance, such
+	// as [NeedsEnterpriseBuild] or [NeedsGitLabDotCom], each with that need
 	// ([TierPrunedFields]). The catalog sets it once, when it prunes, so a
 	// dispatcher refuses a call sending one with what it needs before
 	// anything is sent, rather than decode it into InputType, where the field
@@ -636,39 +636,28 @@ func FieldTiers(rt reflect.Type) map[string]string {
 	return fieldTags(rt, "tier")
 }
 
-// FieldBuilds returns a map from top-level JSON field name to the build of
-// GitLab declared via the `build:"ee"` struct tag on the input/output type rt,
-// read as [FieldTiers] reads its own tag. The tag marks a field only an
-// Enterprise Edition build has and no license is needed for, so it is not one
-// a tier can express: a Community Edition instance and an Enterprise Edition
-// one without a license are both served at Free, and only the second takes it
-// (ADR-0028).
+// FieldBuilds returns a map from top-level JSON field name to what the `build:`
+// struct tag on the input/output type rt says the field needs of the instance,
+// read as [FieldTiers] reads its own tag: [NeedsEnterpriseBuild] or one of the
+// needs beside it. The tag marks a field no tier can express: a Community
+// Edition instance and an Enterprise Edition one without a license are both
+// served at Free, and only the second takes a field of that build, while
+// GitLab.com alone takes some whatever the tier (ADR-0028).
 func FieldBuilds(rt reflect.Type) map[string]string {
 	return fieldTags(rt, "build")
 }
 
-// NeedsEnterpriseBuild is what [TierPrunedFields] and [ActionRoute.TierPruned]
-// hold for a field only an Enterprise Edition build has, beside the tiers they
-// hold for the others, and the one value the `build:` tag takes.
-const NeedsEnterpriseBuild = "ee"
-
 // FieldsAbove returns the top-level JSON fields of rt an instance at tier,
-// running build, does not serve, each with what it needs: the tier its `tier:`
-// tag asks for, or [NeedsEnterpriseBuild] for its `build:` tag. It is empty
-// when the instance serves them all.
+// running build, does not serve, each with what it needs, as its `tier:` or its
+// `build:` tag spells it ([ServesNeed]). It is empty when the instance serves
+// them all.
 func FieldsAbove(rt reflect.Type, tier edition.Tier, build edition.Build) map[string]string {
 	above := map[string]string{}
-	for name, needs := range FieldTiers(rt) {
-		if edition.TierFromEdition(needs) > tier {
-			above[name] = needs
-		}
-	}
-	if build.Serving(tier, false) == edition.BuildEnterprise {
-		return above
-	}
-	for name, needs := range FieldBuilds(rt) {
-		if needs == NeedsEnterpriseBuild {
-			above[name] = needs
+	for _, tagged := range []map[string]string{FieldTiers(rt), FieldBuilds(rt)} {
+		for name, needs := range tagged {
+			if !ServesNeed(needs, tier, build) {
+				above[name] = needs
+			}
 		}
 	}
 	return above

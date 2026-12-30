@@ -203,15 +203,20 @@ func servedOnInstanceClass(spec toolutil.ActionSpec, dotcom bool) bool {
 
 // tierServes reports whether an instance at tier, running build, serves the
 // action spec declares: its minimum tier, from [toolutil.ActionSpec.Edition]
-// via [edition.TierFromEdition], is at most tier, and an action only an
-// Enterprise Edition build has is served by that build alone. It is the one
+// via [edition.TierFromEdition], is at most tier, an action only an Enterprise
+// Edition build has is served by that build alone, and one of the registration
+// features is served by a self-managed one whatever the tier. It is the one
 // rule the tier filter and the record of what it removed share, so the two
 // cannot disagree about an action.
 func tierServes(tier edition.Tier, build edition.Build, spec toolutil.ActionSpec) bool {
-	if spec.EnterpriseBuildOnly && build != edition.BuildEnterprise {
-		return false
+	switch {
+	case spec.EnterpriseBuildOnly:
+		return toolutil.ServesNeed(toolutil.NeedsEnterpriseBuild, tier, build)
+	case spec.RegistrationFeatures && toolutil.ServesNeed(toolutil.NeedsRegistrationFeatures, edition.Free, build):
+		return true
+	default:
+		return toolutil.ServesNeed(spec.Edition, tier, build)
 	}
-	return edition.TierFromEdition(spec.Edition) <= tier
 }
 
 // tierRemovedSpecGroups returns, group by group, the actions
@@ -302,13 +307,14 @@ func pruneOverrideValues(override toolutil.InputSchemaOverride, pruned map[strin
 	return values
 }
 
-// schemaLevel names what a schema is pruned by: the tier, and at Free whether
-// the instance is an Enterprise Edition build. A Community Edition build and
-// one nobody read lose the same fields, so they share one name and the schemas
-// compiled under it ([IndividualSchemaCacheKey]). Two catalogs whose schemas
-// differ never share one.
+// schemaLevel names what a schema is pruned by: the tier, whether the instance
+// is GitLab.com, and at Free whether it is another Enterprise Edition build. A
+// Community Edition build and one nobody read lose the same fields, so they
+// share one name and the schemas compiled under it
+// ([IndividualSchemaCacheKey]). Two catalogs whose schemas differ never share
+// one.
 func schemaLevel(tier edition.Tier, build edition.Build) string {
-	if tier == edition.Free && build == edition.BuildEnterprise {
+	if build == edition.BuildGitLabDotCom || tier == edition.Free && build == edition.BuildEnterprise {
 		return tier.String() + "+" + build.String()
 	}
 	return tier.String()

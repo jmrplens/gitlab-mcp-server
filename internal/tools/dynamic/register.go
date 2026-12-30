@@ -1407,6 +1407,10 @@ func optionalParams(schema map[string]any) []string {
 	return dedupeSortedStrings(optional)
 }
 
+// schemaPropertyDescriptions returns the words of each property's description.
+// The condition of an input registration features open is left out of them: it
+// says where the input is available and nothing about what the action does,
+// while its words are those of a runner's registration.
 func schemaPropertyDescriptions(schema map[string]any) []string {
 	properties := actionSchemaProperties(schema)
 	if len(properties) == 0 {
@@ -1419,6 +1423,7 @@ func schemaPropertyDescriptions(schema map[string]any) []string {
 			continue
 		}
 		description, _ := property["description"].(string)
+		description = strings.ReplaceAll(description, toolutil.RegistrationFeaturesNeed, "")
 		if strings.TrimSpace(description) == "" { // missing, non-string and blank alike
 			continue
 		}

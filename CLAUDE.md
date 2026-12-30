@@ -60,7 +60,7 @@
 
 | Metric                    | Count                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| MCP Tools (individual)    | By instance tier: ~1144 Free/CE (~1162 on an unlicensed Enterprise Edition); ~1514 Premium; ~1674 Ultimate (self-managed) / ~1701 on GitLab.com Ultimate with Orbit |
+| MCP Tools (individual)    | By instance tier: ~1144 Free/CE (~1190 on an unlicensed Enterprise Edition); ~1514 Premium; ~1674 Ultimate (self-managed) / ~1701 on GitLab.com Ultimate with Orbit |
 | Catalog groups            | By instance tier: 29 Free/CE; 39 Premium; 50 Ultimate                                                       |
 | Meta-mode tools           | 34 base (Free/CE) / 44 Premium / 55 Ultimate, self-managed and GitLab.com alike, since `gitlab_orbit` is served on both with different actions (issue 2083); `gitlab_server` is served on every one of them and is counted here |
 | Dynamic-mode tools        | 2 dynamic tools (`gitlab_find_action`, `gitlab_execute_action`) — see Dynamic toolset mode below |

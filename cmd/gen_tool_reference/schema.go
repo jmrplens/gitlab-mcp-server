@@ -28,36 +28,72 @@ type param struct {
 	name     string
 	typ      string
 	required bool
-	tier     edition.Tier
-	// enterprise is a parameter Community Edition drops, which every
-	// Enterprise Edition instance reads without a license.
-	enterprise bool
-	// markedValues says that typ marks a value with what it needs, since not
-	// every instance that serves the parameter takes it.
-	markedValues bool
-	description  string
+	// tier is the license the parameter needs, and need what it asks of the
+	// instance besides, spelled as [toolutil.ActionRoute.TierPruned] spells it
+	// and empty when it asks nothing.
+	tier edition.Tier
+	need string
+	// valueNeeds are what the values typ marks ask for, in order, since not
+	// every instance that serves the parameter takes them.
+	valueNeeds  []string
+	description string
 }
 
-// needNames are what a value needs as the pages name it, by the spelling of
-// [toolutil.ActionRoute.MemberNeeds].
-var needNames = map[string]string{
-	"premium": tierNames[edition.Premium], "ultimate": tierNames[edition.Ultimate],
-	toolutil.NeedsEnterpriseBuild: enterpriseEdition,
+// registrationFeatures is GitLab's name for what gives a self-managed
+// Enterprise Edition some licensed features without the license.
+const registrationFeatures = "Registration Features"
+
+// needMarks are what a parameter asks of the instance besides a license, as
+// the pages mark it.
+var needMarks = map[string]string{
+	toolutil.NeedsEnterpriseBuild:              enterpriseEdition,
+	toolutil.NeedsRegistrationFeatures:         registrationFeatures,
+	toolutil.NeedsInstanceRegistrationFeatures: registrationFeatures,
+	toolutil.NeedsGitLabDotCom:                 gitLabDotCom,
+	toolutil.NeedsGitLabDotComUltimate:         gitLabDotCom,
+}
+
+// needTier is the license need asks for, where the instance has nothing that
+// stands in for it.
+func needTier(need string) edition.Tier {
+	switch need {
+	case toolutil.NeedsRegistrationFeatures, toolutil.NeedsInstanceRegistrationFeatures:
+		return edition.Premium
+	case toolutil.NeedsGitLabDotComUltimate:
+		return edition.Ultimate
+	default:
+		return edition.TierFromEdition(need)
+	}
+}
+
+// markFor names the tier a parameter or a value needs, when above is lower
+// than it, and what else it asks of the instance.
+func markFor(tier, above edition.Tier, need string) string {
+	var marks []string
+	if tier > above {
+		marks = append(marks, tierNames[tier])
+	}
+	if mark := needMarks[need]; mark != "" {
+		marks = append(marks, mark)
+	}
+	return strings.Join(marks, ", ")
 }
 
 // valueMarks returns the mark of each value of the parameter called name that
-// some instance serving the parameter does not take, by the value: what needs
-// says it asks for, where the tier and the build the parameter is served from
-// do not have it.
-func valueMarks(name string, needs map[string]string, served edition.Served) map[string]string {
-	marks := map[string]string{}
+// some instance serving the parameter does not take, by the value, and what
+// those values ask for: what needs says each asks for, where the tier and the
+// build the parameter is served from do not have it.
+func valueMarks(name string, needs map[string]string, served edition.Served) (marks map[string]string, asked []string) {
+	marks = map[string]string{}
 	for path, need := range needs {
 		param, value, isValue := toolutil.CutValuePath(path)
 		if isValue && strings.TrimSuffix(param, "[]") == name && !toolutil.ServesNeed(need, served.Tier, served.Build) {
-			marks[value] = needNames[need]
+			marks[value] = markFor(needTier(need), edition.Free, need)
+			asked = append(asked, need)
 		}
 	}
-	return marks
+	slices.Sort(asked)
+	return marks, slices.Compact(asked)
 }
 
 // properties is the properties object of an input schema, or nil.
@@ -85,9 +121,10 @@ func stringList(value any) []string {
 // beside them, and whether it needs exactly one of them. All three are
 // actioncatalog's reading, the one gitlab_find_action and gitlab://tools
 // publish, so the page states the requirement a model is told at run time.
-// tiers is the lowest tier at which each parameter is served, and needs what
-// each member and value not every instance takes asks for.
-func parameters(schema map[string]any, tiers map[string]edition.Tier, enterprise map[string]bool, needs map[string]string) (params []param, oneOf [][]string, exclusive bool) {
+// tiers is the license each parameter needs, asked what it asks of the
+// instance besides, and needs what each member and value not every instance
+// takes asks for.
+func parameters(schema map[string]any, tiers map[string]edition.Tier, asked, needs map[string]string) (params []param, oneOf [][]string, exclusive bool) {
 	required := map[string]bool{}
 	for _, name := range actioncatalog.RequiredParams(schema) {
 		required[name] = true
@@ -96,18 +133,18 @@ func parameters(schema map[string]any, tiers map[string]edition.Tier, enterprise
 		property, _ := raw.(map[string]any)
 		description, _ := property["description"].(string)
 		build := edition.BuildCommunity
-		if enterprise[name] {
+		if asked[name] != "" {
 			build = edition.BuildEnterprise
 		}
-		marks := valueMarks(name, needs, edition.Served{Tier: tiers[name], Build: build})
+		marks, valueNeeds := valueMarks(name, needs, edition.Served{Tier: tiers[name], Build: build})
 		params = append(params, param{
-			name:         name,
-			typ:          schemaType(property, marks),
-			required:     required[name],
-			tier:         tiers[name],
-			enterprise:   enterprise[name],
-			markedValues: len(marks) > 0,
-			description:  strings.TrimSuffix(description, requiredSuffix),
+			name:        name,
+			typ:         schemaType(property, marks),
+			required:    required[name],
+			tier:        tiers[name],
+			need:        asked[name],
+			valueNeeds:  valueNeeds,
+			description: strings.TrimSuffix(description, requiredSuffix),
 		})
 	}
 	slices.SortFunc(params, func(a, b param) int {

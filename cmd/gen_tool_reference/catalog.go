@@ -6,6 +6,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -162,11 +163,15 @@ type refAction struct {
 	// enterpriseOnly is a Free action Community Edition does not have, which
 	// every Enterprise Edition instance serves without a license.
 	enterpriseOnly bool
-	readOnly       bool
-	destructive    bool
-	idempotent     bool
-	description    string
-	params         []param
+	// registration is a licensed action a self-managed Enterprise Edition
+	// also has without the license, once an administrator turns registration
+	// features on.
+	registration bool
+	readOnly     bool
+	destructive  bool
+	idempotent   bool
+	description  string
+	params       []param
 	// oneOf lists the alternative parameter sets of which the schema requires
 	// at least one, beside the parameters it always requires, each holding
 	// what it adds to them (actioncatalog.RequiredParamAlternatives), and
@@ -191,12 +196,12 @@ type refAction struct {
 	fineGrained *finegrained.Description
 
 	// latest is the widest build's copy of the action, and paramTiers the
-	// lowest tier at which each of its parameters is served, with
-	// paramEnterprise naming the ones Community Edition alone lacks at Free.
-	// All are read once every build has been seen.
-	latest          actioncatalog.Action
-	paramTiers      map[string]edition.Tier
-	paramEnterprise map[string]bool
+	// license each of its parameters needs, with paramNeeds holding what a
+	// build that left a parameter out said it asks for. All are read once
+	// every build has been seen.
+	latest     actioncatalog.Action
+	paramTiers map[string]edition.Tier
+	paramNeeds map[string]string
 }
 
 // classIndex is the index of an instance class in the served counts.
@@ -268,8 +273,12 @@ func (a *assembly) fold(b build, group actioncatalog.Group) {
 		ra := a.actions[string(action.ID)]
 		if ra == nil {
 			ra = &refAction{
-				id: string(action.ID), tier: b.tier, dotcomOnly: true, selfManagedOnly: true, enterpriseOnly: b.unlicensed,
-				paramTiers: map[string]edition.Tier{}, paramEnterprise: map[string]bool{},
+				id: string(action.ID), tier: b.tier, dotcomOnly: true, selfManagedOnly: true,
+				enterpriseOnly: b.unlicensed && !action.RegistrationFeatures, registration: action.RegistrationFeatures,
+				paramTiers: map[string]edition.Tier{}, paramNeeds: map[string]string{},
+			}
+			if ra.registration {
+				ra.tier = edition.TierFromEdition(action.Edition)
 			}
 			a.actions[ra.id] = ra
 			rg.actions = append(rg.actions, ra)
@@ -277,10 +286,10 @@ func (a *assembly) fold(b build, group actioncatalog.Group) {
 		ra.dotcomOnly = ra.dotcomOnly && b.dotcom
 		ra.selfManagedOnly = ra.selfManagedOnly && !b.dotcom
 		ra.latest = action
+		maps.Copy(ra.paramNeeds, action.Route.TierPruned)
 		for name := range properties(action.Route.InputSchema) {
 			if _, seen := ra.paramTiers[name]; !seen {
-				ra.paramTiers[name] = b.tier
-				ra.paramEnterprise[name] = b.unlicensed && !ra.enterpriseOnly
+				ra.paramTiers[name] = max(b.tier, ra.tier, needTier(ra.paramNeeds[name]))
 			}
 		}
 	}
@@ -318,6 +327,6 @@ func (ra *refAction) finish(group *refGroup, surfaces surfaceNames, index map[st
 		return fmt.Errorf("%s: the individual surface registers no tool %q", ra.id, ra.individual)
 	}
 	ra.description = servedDescription(action, index)
-	ra.params, ra.oneOf, ra.exclusive = parameters(action.Route.InputSchema, ra.paramTiers, ra.paramEnterprise, action.Route.MemberNeeds)
+	ra.params, ra.oneOf, ra.exclusive = parameters(action.Route.InputSchema, ra.paramTiers, ra.paramNeeds, action.Route.MemberNeeds)
 	return nil
 }

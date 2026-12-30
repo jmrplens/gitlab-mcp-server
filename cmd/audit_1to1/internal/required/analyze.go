@@ -168,7 +168,9 @@ func buildReport(root string, opts Options) (Report, error) {
 
 // schemasByAction returns the input schema of every action the catalogs hold,
 // each action once, from the first catalog that holds it: the self-managed
-// build before the GitLab.com one, which agree on every action both hold.
+// build before the GitLab.com one. Of an action both hold they differ only in
+// optional params and in values one of them lacks, which is not what is asked
+// here.
 func schemasByAction(built []*actioncatalog.Catalog) map[string]map[string]any {
 	schemas := map[string]map[string]any{}
 	for _, catalog := range built {

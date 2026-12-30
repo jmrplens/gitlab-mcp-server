@@ -13,7 +13,9 @@ import (
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/actionrequests"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // paramFinding is one request parameter GitLab documents for a paid tier that
@@ -105,6 +107,11 @@ func readActionRoutes(root string) (map[string][]string, error) {
 // Ultimate instance are served. The tier filter prunes a parameter tagged for
 // a higher tier out of the lower tiers' schemas, so this is what a client of
 // each tier is offered rather than what the input struct declares.
+//
+// One parameter is recorded above the schema that carries it: a paid one that
+// an Enterprise Edition without a license is served because an administrator
+// may turn registration features on. GitLab's pages mark it for Premium, which
+// is what it is, and its description states the condition.
 func offeredTiers(free, premium, ultimate *actioncatalog.Catalog) map[string]map[string]tier {
 	offered := map[string]map[string]tier{}
 	for _, level := range []struct {
@@ -113,6 +120,10 @@ func offeredTiers(free, premium, ultimate *actioncatalog.Catalog) map[string]map
 	}{{tierFree, free}, {tierPremium, premium}, {tierUltimate, ultimate}} {
 		for _, action := range level.catalog.Actions() {
 			properties, _ := action.Route.InputSchema["properties"].(map[string]any)
+			var needs map[string]string
+			if level.tier == tierFree {
+				needs = toolutil.TierPrunedInput(action.Route, edition.Free, edition.BuildCommunity)
+			}
 			for name := range properties {
 				params := offered[string(action.ID)]
 				if params == nil {
@@ -120,12 +131,24 @@ func offeredTiers(free, premium, ultimate *actioncatalog.Catalog) map[string]map
 					offered[string(action.ID)] = params
 				}
 				if _, seen := params[name]; !seen {
-					params[name] = level.tier
+					params[name] = max(level.tier, tierOfNeed(needs[name]))
 				}
 			}
 		}
 	}
 	return offered
+}
+
+// tierOfNeed is the tier GitLab's pages mark something for that asks for need:
+// Premium for what registration features open, and Free for the rest an
+// instance without a license may be served.
+func tierOfNeed(need string) tier {
+	switch need {
+	case toolutil.NeedsRegistrationFeatures, toolutil.NeedsInstanceRegistrationFeatures:
+		return tierPremium
+	default:
+		return tierFree
+	}
 }
 
 // parseParamSections splits an API page into its sections and keeps, for each

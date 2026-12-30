@@ -314,8 +314,11 @@ func TestProjection_TierDecidesWhatExists(t *testing.T) {
 			continue
 		}
 		licensed++
-		if _, known := free.lookup(id); known {
-			t.Errorf("%s needs %s and is in the Free catalog", id, action.minimumTier)
+		// The projection is an Enterprise Edition build's, which is served
+		// below the tier what registration features open.
+		if _, known := free.lookup(id); known != action.registrationFeature {
+			t.Errorf("%s needs %s, registration features open it = %t, and in the Free catalog = %t",
+				id, action.minimumTier, action.registrationFeature, known)
 		}
 	}
 	if licensed == 0 {
@@ -361,6 +364,35 @@ func TestActionTier_ReadsTheWholeCatalog(t *testing.T) {
 			}
 			if above := tier > edition.Free; above != testCase.wantAbove {
 				t.Errorf("ActionTier(%s) = %s, want above Free = %t", testCase.id, tier, testCase.wantAbove)
+			}
+		})
+	}
+}
+
+// TestServedByRegistrationFeatures_IsTheEnterpriseEditionsAlone asks, for a
+// paid action registration features open and for one they do not, on each build
+// an instance may run: Enterprise Edition alone is served the first below its
+// tier.
+func TestServedByRegistrationFeatures_IsTheEnterpriseEditionsAlone(t *testing.T) {
+	cases := []struct {
+		id    ActionID
+		build edition.Build
+		want  bool
+	}{
+		{id: "group.wiki_list", build: edition.BuildEnterprise, want: true},
+		{id: "group.wiki_list", build: edition.BuildCommunity},
+		{id: "group.wiki_list", build: edition.BuildGitLabDotCom},
+		{id: "group.wiki_list", build: edition.BuildUnknown},
+		{id: "group.epic_list", build: edition.BuildEnterprise},
+		{id: "not_a_domain.not_an_action", build: edition.BuildEnterprise},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.id.String()+" on "+string(testCase.build), func(t *testing.T) {
+			inst := stubInstance(t)
+			inst.facts.Build = testCase.build
+
+			if got := newEnv(t, inst).ServedByRegistrationFeatures(testCase.id); got != testCase.want {
+				t.Errorf("ServedByRegistrationFeatures(%s) on build %q = %t, want %t", testCase.id, testCase.build, got, testCase.want)
 			}
 		})
 	}

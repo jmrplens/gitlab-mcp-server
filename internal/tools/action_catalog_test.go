@@ -1241,9 +1241,10 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedFreeEnterpriseBuildCatalogActions is what the same tier serves on
-	// an Enterprise Edition build: the base and the eighteen actions
-	// [enterpriseBuildActions] names.
-	expectedFreeEnterpriseBuildCatalogActions = expectedBaseDynamicCatalogActions + 18
+	// an Enterprise Edition build: the base, the eighteen actions
+	// [enterpriseBuildActions] names and the twenty-eight
+	// [registrationFeatureActions] does.
+	expectedFreeEnterpriseBuildCatalogActions = expectedBaseDynamicCatalogActions + 18 + 28
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier
 	// on Community Edition)
 	// dynamic catalog actions. 1148 = 1155 −7 admin.license_*, which only an
@@ -1669,7 +1670,7 @@ var enterpriseBuildActions = map[actioncatalog.ActionID]bool{
 // them: absent at Free from a Community Edition instance and from one whose
 // build nobody read, present at every tier on an Enterprise Edition build, and
 // GitLab.com's only where GitLab documents them there. No other action moves
-// with the build.
+// with the build but the ones registration features open there.
 func TestActionCatalog_EnterpriseBuildOnly_IsServedByTheBuildAndNotByTheTier(t *testing.T) {
 	dotcom := newGitLabDotComClient(t)
 	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity})
@@ -1701,7 +1702,7 @@ func TestActionCatalog_EnterpriseBuildOnly_IsServedByTheBuildAndNotByTheTier(t *
 	for _, action := range free.Actions() {
 		_, onCommunity := community.Action(action.ID)
 		_, onUnread := unread.Action(action.ID)
-		if _, marked := enterpriseBuildActions[action.ID]; !marked && (!onCommunity || !onUnread) {
+		if _, marked := enterpriseBuildActions[action.ID]; !marked && !action.RegistrationFeatures && (!onCommunity || !onUnread) {
 			t.Errorf("%s is withheld by the build (Community Edition %t, unread %t) and is not among the actions that build alone has", action.ID, onCommunity, onUnread)
 		}
 	}
@@ -1746,7 +1747,7 @@ var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
 	}, groupDuoInputs...),
 	"group.update": append([]string{
 		"membership_lock", "shared_runners_minutes_limit", "extra_shared_runners_minutes_limit",
-		"duo_features_enabled", "lock_duo_features_enabled", "web_based_commit_signing_enabled",
+		"duo_features_enabled", "lock_duo_features_enabled",
 		"amazon_q_auto_review_enabled", "auto_duo_code_review_enabled", "duo_code_review_decisions_enabled",
 		"duo_code_review_level_allowed", "duo_code_review_default_level", "duo_core_features_enabled",
 		"model_prompt_cache_enabled", "duo_template_project_id", "enabled_foundational_flows",
@@ -1763,7 +1764,7 @@ var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
 	"project.create_for_user":    {"auto_duo_code_review_enabled"},
 	"project.update": {
 		"auto_duo_code_review_enabled", "duo_code_review_decisions_enabled", "duo_code_review_level_allowed",
-		"duo_code_review_default_level", "web_based_commit_signing_enabled", "merge_pipelines_enabled",
+		"duo_code_review_default_level",
 	},
 	"project.list":               {"include_hidden"},
 	"project.list_forks":         {"include_hidden"},
@@ -1787,7 +1788,177 @@ var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
 		"service_account_failed_pipeline", "service_account_fixed_pipeline", "service_account_success_pipeline",
 	},
 	"user.preferences_update":    {"policy_advanced_editor"},
-	"admin.sidekiq_queue_delete": {"ai_resource", "subscription_plan"},
+	"admin.sidekiq_queue_delete": {"ai_resource"},
+}
+
+// registrationFeatureActions are the paid actions GitLab also gives a
+// self-managed Enterprise Edition without a license once an administrator turns
+// registration features on: repository_mirrors, group_webhooks, group_wikis and
+// feature_flags_related_issues, all among the features with _WITH_USAGE_PING in
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee.
+var registrationFeatureActions = []actioncatalog.ActionID{
+	"project.pull_mirror_get", "project.pull_mirror_configure", "project.start_mirroring",
+	"group.hook_list", "group.hook_get", "group.hook_add", "group.hook_edit", "group.hook_delete", "group.hook_test",
+	"group.hook_resend_event", "group.hook_event_list",
+	"group.hook_set_custom_header", "group.hook_delete_custom_header",
+	"group.hook_set_url_variable", "group.hook_delete_url_variable",
+	"group.wiki_list", "group.wiki_get", "group.wiki_create", "group.wiki_edit", "group.wiki_delete",
+	"group.wiki_note_list", "group.wiki_note_get", "group.wiki_note_create", "group.wiki_note_update", "group.wiki_note_delete",
+	"group.wiki_upload_attachment",
+	// Not the group's list: a group's work items are epics, which need the
+	// license whatever is turned on.
+	"issue.work_item_feature_flag_list", "issue.namespace_work_item_feature_flag_list",
+}
+
+// registrationFeatureInputs are the params of the same kind, by the action that
+// offers them: the features above with merge_pipelines, scoped_issue_board,
+// group_ip_restriction and custom_file_templates_for_namespace.
+var registrationFeatureInputs = map[actioncatalog.ActionID][]string{
+	"project.create":          {"mirror", "mirror_trigger_builds"},
+	"project.create_for_user": {"mirror", "mirror_trigger_builds"},
+	"project.update": {
+		"mirror", "mirror_trigger_builds", "mirror_user_id", "only_mirror_protected_branches",
+		"mirror_overwrites_diverged_branches", "mirror_branch_regex", "import_url", "confirm", "merge_pipelines_enabled",
+	},
+	"project.board_update":     {"assignee_id", "milestone_id", "labels", "weight"},
+	"group.group_board_update": {"assignee_id", "milestone_id", "labels", "weight"},
+	"group.create":             {"wiki_access_level"},
+	"group.update":             {"wiki_access_level", "ip_restriction_ranges", "file_template_project_id"},
+	"group.list":               {"repository_storage"},
+	"group.subgroups":          {"repository_storage"},
+	// The two lists of a group share one input.
+	"group.subgroup_direct_list":    {"repository_storage"},
+	"template.project_template_get": {"source_template_project_id"},
+}
+
+// gitLabDotComInputs are the params GitLab gives GitLab.com alone, whatever the
+// license of another instance (Gitlab::Saas), by the action that offers them.
+var gitLabDotComInputs = map[actioncatalog.ActionID][]string{
+	"group.update":               {"web_based_commit_signing_enabled"},
+	"project.update":             {"web_based_commit_signing_enabled"},
+	"admin.sidekiq_queue_delete": {"subscription_plan"},
+}
+
+// needCatalogs are the catalogs of the instances a need tells apart, by name.
+func needCatalogs(t *testing.T) map[string]*actioncatalog.Catalog {
+	t.Helper()
+	hosted := newGitLabDotComClient(t)
+	return map[string]*actioncatalog.Catalog{
+		"ce":              mustBuildActionCatalog(t, nil, ActionCatalogOptions{Build: edition.BuildCommunity}),
+		"unread":          mustBuildActionCatalog(t, nil, ActionCatalogOptions{}),
+		"ee":              mustBuildActionCatalog(t, nil, ActionCatalogOptions{Build: edition.BuildEnterprise}),
+		"premium":         mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Premium}),
+		"ultimate":        mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate}),
+		"dotcom":          mustBuildActionCatalog(t, hosted, ActionCatalogOptions{}),
+		"dotcom ultimate": mustBuildActionCatalog(t, hosted, ActionCatalogOptions{Tier: edition.Ultimate}),
+	}
+}
+
+// TestActionCatalog_RegistrationFeatures_AreOfferedToAnUnlicensedEnterpriseEdition
+// holds what registration features open to the instances that may have it: an
+// unlicensed Enterprise Edition, whose administrator may have turned them on,
+// and a paid tier, and never Community Edition, an instance whose build nobody
+// read or a free GitLab.com group, whose plan GitLab asks besides. The mark and
+// the need are held to the tables both ways, and every action says its
+// condition.
+func TestActionCatalog_RegistrationFeatures_AreOfferedToAnUnlicensedEnterpriseEdition(t *testing.T) {
+	catalogs := needCatalogs(t)
+	served := map[string]bool{"ee": true, "premium": true, "ultimate": true, "dotcom ultimate": true}
+	for name, catalog := range catalogs {
+		t.Run(name, func(t *testing.T) {
+			for _, id := range registrationFeatureActions {
+				if _, ok := catalog.Action(id); ok != served[name] {
+					t.Errorf("%s is served = %t, want %t", id, ok, served[name])
+				}
+			}
+			assertInputsOffered(t, catalog, registrationFeatureInputs, served[name])
+		})
+	}
+	assertRegistrationFeaturesMarked(t, catalogs)
+}
+
+// assertInputsOffered checks that a catalog offers every input of a table, or
+// none of them.
+func assertInputsOffered(t *testing.T, catalog *actioncatalog.Catalog, inputs map[actioncatalog.ActionID][]string, want bool) {
+	t.Helper()
+	for id, fields := range inputs {
+		for _, field := range fields {
+			if got := actionHasInputProp(t, catalog, id, field); got != want {
+				t.Errorf("%s offers %q = %t, want %t", id, field, got, want)
+			}
+		}
+	}
+}
+
+// assertRegistrationFeaturesMarked holds the marks and the needs of the
+// catalogs to the tables of registration features, and every marked action to
+// saying its condition.
+func assertRegistrationFeaturesMarked(t *testing.T, catalogs map[string]*actioncatalog.Catalog) {
+	t.Helper()
+	for _, action := range catalogs["ultimate"].Actions() {
+		if marked := slices.Contains(registrationFeatureActions, action.ID); marked != action.RegistrationFeatures {
+			t.Errorf("%s is marked as a registration feature = %t, want %t", action.ID, action.RegistrationFeatures, marked)
+		}
+		if action.RegistrationFeatures && (!strings.Contains(action.Usage, "registration features") || !strings.Contains(action.IndividualTool.Description, "registration features")) {
+			t.Errorf("%s does not say in its usage and its description that registration features open it", action.ID)
+		}
+	}
+	for _, action := range catalogs["ce"].Actions() {
+		for field, needs := range action.Route.TierPruned {
+			_, _, isValue := toolutil.CutValuePath(field)
+			if needs == toolutil.NeedsRegistrationFeatures && !isValue && !slices.Contains(registrationFeatureInputs[action.ID], field) {
+				t.Errorf("%s %q is pruned as a registration feature and is not in the table", action.ID, field)
+			}
+		}
+	}
+}
+
+// TestActionCatalog_WhatGitLabDotComAloneHas_IsOfferedNowhereElse holds what
+// Gitlab::Saas keeps to GitLab.com to that instance: no self-managed one is
+// offered it, whatever its license, and a call sending it anyway is refused
+// with words that say so and ask nobody for a license. GitLab.com keeps it.
+func TestActionCatalog_WhatGitLabDotComAloneHas_IsOfferedNowhereElse(t *testing.T) {
+	catalogs := needCatalogs(t)
+	const workday, registry, federation = "slug=workday", "slug=google-cloud-platform-artifact-registry", "slug=google-cloud-platform-workload-identity-federation"
+	values := map[actioncatalog.ActionID][]string{
+		"project.integration_get":          {registry, federation},
+		"project.integration_set":          {registry, federation},
+		"project.integration_delete":       {registry, federation},
+		"project.integration_get_group":    {workday, federation},
+		"project.integration_set_group":    {workday, federation},
+		"project.integration_delete_group": {workday, federation},
+	}
+	for name, catalog := range catalogs {
+		t.Run(name, func(t *testing.T) {
+			hosted := strings.HasPrefix(name, "dotcom")
+			assertInputsOffered(t, catalog, gitLabDotComInputs, hosted)
+			assertValuesRefused(t, catalog, values, func(path string) bool {
+				return !hosted || (path == workday && name != "dotcom ultimate")
+			})
+		})
+	}
+	action, _ := catalogs["ultimate"].Action("project.integration_set_group")
+	refusal := toolutil.TierPrunedParamsRefusal("gitlab_project/integration_set_group", action.Route, []string{workday}, edition.Served{Tier: edition.Ultimate, Pinned: true, Build: edition.BuildEnterprise}, true)
+	text := refusal.Content[0].(*mcp.TextContent).Text
+	if !strings.Contains(text, "this instance is not GitLab.com") || strings.Contains(text, "GITLAB_MCP_TIER") || strings.Contains(text, "without a license as well") {
+		t.Errorf("the refusal of workday on a licensed self-managed instance reads %q", text)
+	}
+}
+
+// assertValuesRefused checks which of the values of a table a catalog refuses.
+func assertValuesRefused(t *testing.T, catalog *actioncatalog.Catalog, values map[actioncatalog.ActionID][]string, want func(path string) bool) {
+	t.Helper()
+	for id, paths := range values {
+		action, ok := catalog.Action(id)
+		if !ok {
+			t.Fatalf("%s is not in the catalog", id)
+		}
+		for _, path := range paths {
+			if _, refused := action.Route.TierPruned[path]; refused != want(path) {
+				t.Errorf("%s refuses %s = %t, want %t", id, path, refused, want(path))
+			}
+		}
+	}
 }
 
 // groupDuoInputs are the GitLab Duo settings a group create and a group update
@@ -1879,14 +2050,16 @@ func TestActionCatalog_ValuesOfAClosedList_AreOfferedWhereTheInstanceHasThem(t *
 	}
 }
 
-// TestActionCatalog_ValuesNoLicenseGates_NeedTheBuildAlone pins the values an
-// Enterprise Edition can have without a license, which a page of GitLab, or the
-// name of the feature, would put at Premium: GitGuardian asks for no license,
-// the GitHub integration and advanced search come with registration features
+// TestActionCatalog_ValuesNoTierAloneGates_SayWhatTheyNeed pins the values an
+// instance can have without the license a page of GitLab, or the name of the
+// feature, would put them at: GitGuardian asks for none, the GitHub integration
+// and advanced search come with registration features as well
 // (FEATURES_WITH_USAGE_PING in ee/app/models/gitlab_subscriptions/features.rb),
-// and a flow of the Duo Agent Platform runs on Free with GitLab Credits. Exact
-// code search and workday beside them do need a license.
-func TestActionCatalog_ValuesNoLicenseGates_NeedTheBuildAlone(t *testing.T) {
+// the first asked of the project and the second of the instance, and a flow of
+// the Duo Agent Platform runs on Free with GitLab Credits. Exact code search
+// beside them does need a license, and workday and the Google Cloud ones are
+// GitLab.com's, the first with Ultimate.
+func TestActionCatalog_ValuesNoTierAloneGates_SayWhatTheyNeed(t *testing.T) {
 	catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate})
 	for _, tc := range []struct {
 		id    actioncatalog.ActionID
@@ -1894,9 +2067,10 @@ func TestActionCatalog_ValuesNoLicenseGates_NeedTheBuildAlone(t *testing.T) {
 		need  string
 	}{
 		{"project.integration_get", "slug=git-guardian", toolutil.NeedsEnterpriseBuild},
-		{"project.integration_get", "slug=github", toolutil.NeedsEnterpriseBuild},
-		{"project.integration_get_group", "slug=workday", "ultimate"},
-		{"search.code", "search_type=advanced", toolutil.NeedsEnterpriseBuild},
+		{"project.integration_get", "slug=github", toolutil.NeedsRegistrationFeatures},
+		{"project.integration_get", "slug=google-cloud-platform-artifact-registry", toolutil.NeedsGitLabDotCom},
+		{"project.integration_get_group", "slug=workday", toolutil.NeedsGitLabDotComUltimate},
+		{"search.code", "search_type=advanced", toolutil.NeedsInstanceRegistrationFeatures},
 		{"search.code", "search_type=zoekt", "premium"},
 		{"user.todo_list", "action=duo_workflow_input_required", toolutil.NeedsEnterpriseBuild},
 		{"user.todo_list", "type=Ai::DuoWorkflows::Workflow", toolutil.NeedsEnterpriseBuild},
@@ -2006,16 +2180,19 @@ func TestActionCatalog_PremiumTierHidesUltimate(t *testing.T) {
 // TestCentralTierFilter_Invariants is a doc-grounded structural guardrail on the
 // central tier filter. It asserts the filter's defining invariants directly from
 // the catalog (no reliance on description text): a Free instance exposes no
-// action carrying a paid Edition, a Premium instance exposes no Ultimate-only
-// action, and a curated set of landmark actions land in exactly the right tiers.
+// action carrying a paid Edition, but for the ones an unlicensed Enterprise
+// Edition has with registration features turned on, a Premium instance exposes
+// no Ultimate-only action, and a curated set of landmark actions land in
+// exactly the right tiers.
 func TestCentralTierFilter_Invariants(t *testing.T) {
 	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	premium := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Premium, IncludeMCP: true})
 	ultimate := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
 
-	// Invariant 1: a Free catalog contains no action with a paid Edition.
+	// Invariant 1: a Free catalog contains no action with a paid Edition that
+	// registration features do not open.
 	for _, a := range free.Actions() {
-		if edition.TierFromEdition(a.Edition) != edition.Free {
+		if edition.TierFromEdition(a.Edition) != edition.Free && !a.RegistrationFeatures {
 			t.Errorf("Free catalog leaks paid action %s (Edition=%q)", a.ID, a.Edition)
 		}
 	}
@@ -2084,17 +2261,21 @@ func TestCentralTierFilter_Invariants(t *testing.T) {
 }
 
 // TestCentralTierFilter_BoardScopeInputsArePremium holds the board inputs
-// GitLab documents as Premium and Ultimate only to the tier the input schema
-// serves them from (issue 1233). doc/api/boards.md and doc/api/group_boards.md
-// mark the assignee, milestone, labels and weight a board update scopes the
-// board to, and the assignee, milestone, iteration and status a list create
-// makes a column of, "Premium and Ultimate only". A Free instance updates the
+// GitLab documents as Premium and Ultimate only to the instances the input
+// schema serves them on (issue 1233). doc/api/boards.md and
+// doc/api/group_boards.md mark the assignee, milestone, labels and weight a
+// board update scopes the board to, and the assignee, milestone, iteration and
+// status a list create makes a column of, "Premium and Ultimate only". The scope
+// is also a registration feature (scoped_issue_board), so an Enterprise Edition
+// without a license is offered it and Community Edition is not; the columns are
+// Premium on both. A Free instance updates the
 // board and leaves out the scope it was asked for, and refuses a list create
 // that names no label, so a Free schema offering them invites a call whose
 // answer is either a silent omission or a refusal. The fields beside them that
 // every tier takes stay on the Free schema, which is what tells a tag on the
 // right fields from a tag on the whole input.
 func TestCentralTierFilter_BoardScopeInputsArePremium(t *testing.T) {
+	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity, IncludeMCP: true})
 	free := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	premium := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Premium, IncludeMCP: true})
 	const (
@@ -2108,18 +2289,21 @@ func TestCentralTierFilter_BoardScopeInputsArePremium(t *testing.T) {
 		id          actioncatalog.ActionID
 		field       string
 		premiumOnly bool
+		// registration marks an input an unlicensed Enterprise Edition is
+		// offered and Community Edition is not.
+		registration bool
 	}{
-		{name: "board_update_assignee_id", id: projectBoardUpdate, field: "assignee_id", premiumOnly: true},
-		{name: "board_update_milestone_id", id: projectBoardUpdate, field: "milestone_id", premiumOnly: true},
-		{name: "board_update_labels", id: projectBoardUpdate, field: "labels", premiumOnly: true},
-		{name: "board_update_weight", id: projectBoardUpdate, field: "weight", premiumOnly: true},
+		{name: "board_update_assignee_id", id: projectBoardUpdate, field: "assignee_id", registration: true},
+		{name: "board_update_milestone_id", id: projectBoardUpdate, field: "milestone_id", registration: true},
+		{name: "board_update_labels", id: projectBoardUpdate, field: "labels", registration: true},
+		{name: "board_update_weight", id: projectBoardUpdate, field: "weight", registration: true},
 		{name: "board_update_name", id: projectBoardUpdate, field: "name"},
 		{name: "board_update_hide_backlog_list", id: projectBoardUpdate, field: "hide_backlog_list"},
 		{name: "board_update_hide_closed_list", id: projectBoardUpdate, field: "hide_closed_list"},
-		{name: "group_board_update_assignee_id", id: groupBoardUpdate, field: "assignee_id", premiumOnly: true},
-		{name: "group_board_update_milestone_id", id: groupBoardUpdate, field: "milestone_id", premiumOnly: true},
-		{name: "group_board_update_labels", id: groupBoardUpdate, field: "labels", premiumOnly: true},
-		{name: "group_board_update_weight", id: groupBoardUpdate, field: "weight", premiumOnly: true},
+		{name: "group_board_update_assignee_id", id: groupBoardUpdate, field: "assignee_id", registration: true},
+		{name: "group_board_update_milestone_id", id: groupBoardUpdate, field: "milestone_id", registration: true},
+		{name: "group_board_update_labels", id: groupBoardUpdate, field: "labels", registration: true},
+		{name: "group_board_update_weight", id: groupBoardUpdate, field: "weight", registration: true},
 		{name: "group_board_update_name", id: groupBoardUpdate, field: "name"},
 		{name: "group_board_update_hide_backlog_list", id: groupBoardUpdate, field: "hide_backlog_list"},
 		{name: "group_board_update_hide_closed_list", id: groupBoardUpdate, field: "hide_closed_list"},
@@ -2138,6 +2322,9 @@ func TestCentralTierFilter_BoardScopeInputsArePremium(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := actionHasInputProp(t, free, tc.id, tc.field); got == tc.premiumOnly {
 				t.Errorf("Free %s input schema advertises %q = %t, want %t", tc.id, tc.field, got, !tc.premiumOnly)
+			}
+			if got, want := actionHasInputProp(t, community, tc.id, tc.field), !tc.premiumOnly && !tc.registration; got != want {
+				t.Errorf("Community Edition %s input schema advertises %q = %t, want %t", tc.id, tc.field, got, want)
 			}
 			if !actionHasInputProp(t, premium, tc.id, tc.field) {
 				t.Errorf("Premium %s input schema must include %q", tc.id, tc.field)
@@ -2195,9 +2382,12 @@ type tieredInput struct {
 	from  edition.Tier
 }
 
-// assertInputsOfferedFrom builds the catalog of each tier and holds every
-// input in cases to the tiers its schema is offered at: absent below from,
-// present from it upwards. A tier whose catalog does not serve the action at
+// assertInputsOfferedFrom builds the catalog of each tier, Free's on an
+// Enterprise Edition without a license, and holds every input in cases to the
+// tiers its schema is offered at: absent below from, present from it upwards.
+// An input registration features open is offered from Free there, and
+// [TestActionCatalog_RegistrationFeatures_AreOfferedToAnUnlicensedEnterpriseEdition]
+// holds it out of Community Edition. A tier whose catalog does not serve the action at
 // all is skipped, since its schema offers nothing. Ultimate serves every
 // action, so a case whose action the Ultimate catalog does not serve names no
 // action at all and fails, which holds each case to at least one schema.
@@ -2236,9 +2426,10 @@ func assertInputsOfferedFrom(t *testing.T, cases []tieredInput) {
 // group_forking_protection feature, and the security reports filter of a
 // group's projects needs the Ultimate security dashboard. The wiki access
 // level and the repository storage filter GitLab stores and applies on every
-// tier, but they only configure or find a group wiki, which exists from
-// Premium (group_wikis), so they follow the Premium gate of the group wiki
-// actions. The rows GitLab honors on every tier stay on the Free schema,
+// tier, but they only configure or find a group wiki, so they follow the group
+// wiki actions (group_wikis). That feature, the file template project's and
+// the IP restriction's are registration features too, so an Enterprise Edition
+// without a license is offered the four. The rows GitLab honors on every tier stay on the Free schema,
 // which is what tells a tag on the right fields from a tag on the whole input:
 // the membership lock and the compute minute limits, which Enterprise Edition
 // applies without a license check, the deletion date filter, which Community
@@ -2246,14 +2437,14 @@ func assertInputsOfferedFrom(t *testing.T, cases []tieredInput) {
 // Credits uses.
 func TestCentralTierFilter_GroupSettingsAndFilters_AreOfferedFromTheTierGitLabHonorsThem(t *testing.T) {
 	assertInputsOfferedFrom(t, []tieredInput{
-		{name: "create_wiki_access_level", id: "group.create", field: "wiki_access_level", from: edition.Premium},
+		{name: "create_wiki_access_level", id: "group.create", field: "wiki_access_level", from: edition.Free},
 		{name: "create_membership_lock", id: "group.create", field: "membership_lock", from: edition.Free},
 		{name: "create_shared_runners_minutes_limit", id: "group.create", field: "shared_runners_minutes_limit", from: edition.Free},
 		{name: "create_extra_shared_runners_minutes_limit", id: "group.create", field: "extra_shared_runners_minutes_limit", from: edition.Free},
 		{name: "create_ai_settings_attributes", id: "group.create", field: "ai_settings_attributes", from: edition.Free},
-		{name: "update_wiki_access_level", id: "group.update", field: "wiki_access_level", from: edition.Premium},
-		{name: "update_file_template_project_id", id: "group.update", field: "file_template_project_id", from: edition.Premium},
-		{name: "update_ip_restriction_ranges", id: "group.update", field: "ip_restriction_ranges", from: edition.Premium},
+		{name: "update_wiki_access_level", id: "group.update", field: "wiki_access_level", from: edition.Free},
+		{name: "update_file_template_project_id", id: "group.update", field: "file_template_project_id", from: edition.Free},
+		{name: "update_ip_restriction_ranges", id: "group.update", field: "ip_restriction_ranges", from: edition.Free},
 		{name: "update_allowed_email_domains_list", id: "group.update", field: "allowed_email_domains_list", from: edition.Premium},
 		{name: "update_prevent_forking_outside_group", id: "group.update", field: "prevent_forking_outside_group", from: edition.Premium},
 		{name: "update_only_allow_merge_if_pipeline_succeeds", id: "group.update", field: "only_allow_merge_if_pipeline_succeeds", from: edition.Premium},
@@ -2266,9 +2457,9 @@ func TestCentralTierFilter_GroupSettingsAndFilters_AreOfferedFromTheTierGitLabHo
 		{name: "update_lock_duo_features_enabled", id: "group.update", field: "lock_duo_features_enabled", from: edition.Free},
 		{name: "update_ai_settings_attributes", id: "group.update", field: "ai_settings_attributes", from: edition.Free},
 		{name: "update_allow_personal_snippets", id: "group.update", field: "allow_personal_snippets", from: edition.Premium},
-		{name: "list_repository_storage", id: "group.list", field: "repository_storage", from: edition.Premium},
+		{name: "list_repository_storage", id: "group.list", field: "repository_storage", from: edition.Free},
 		{name: "list_marked_for_deletion_on", id: "group.list", field: "marked_for_deletion_on", from: edition.Free},
-		{name: "subgroups_repository_storage", id: "group.subgroups", field: "repository_storage", from: edition.Premium},
+		{name: "subgroups_repository_storage", id: "group.subgroups", field: "repository_storage", from: edition.Free},
 		{name: "subgroups_marked_for_deletion_on", id: "group.subgroups", field: "marked_for_deletion_on", from: edition.Free},
 		{name: "projects_with_security_reports", id: "group.projects", field: "with_security_reports", from: edition.Ultimate},
 		{name: "projects_with_issues_enabled", id: "group.projects", field: "with_issues_enabled", from: edition.Free},
@@ -2385,9 +2576,8 @@ func TestCentralTierFilter_EpicNotification_IsOfferedWhereGitLabTakesIt(t *testi
 // has not (verify_mirror_attrs!). repository_mirrors is also a registration
 // feature, which a Free self-managed Enterprise Edition instance has with
 // Service Ping and registration features turned on
-// (License.feature_available?), and the mirror settings take its license
-// tier all the same, as the pull mirror actions beside them, the group wiki
-// and the group webhooks already do. The three GitLab Duo security workflow
+// (License.feature_available?), so the mirror settings are offered there from
+// Free, as merged results pipelines are. The three GitLab Duo security workflow
 // switches are deleted unless the instance's license carries ai_features, an
 // Ultimate feature
 // (EE::API::Helpers::ProjectsHelpers#filter_duo_vulnerability_attributes!),
@@ -2409,13 +2599,13 @@ func TestCentralTierFilter_ProjectSettings_AreOfferedFromTheTierGitLabHonorsThem
 		{name: "update_external_authorization_classification_label", id: "project.update", field: "external_authorization_classification_label", from: edition.Premium},
 		{name: "update_issues_template", id: "project.update", field: "issues_template", from: edition.Premium},
 		{name: "update_merge_requests_template", id: "project.update", field: "merge_requests_template", from: edition.Premium},
-		{name: "update_import_url", id: "project.update", field: "import_url", from: edition.Premium},
-		{name: "update_mirror", id: "project.update", field: "mirror", from: edition.Premium},
-		{name: "update_mirror_trigger_builds", id: "project.update", field: "mirror_trigger_builds", from: edition.Premium},
-		{name: "update_mirror_branch_regex", id: "project.update", field: "mirror_branch_regex", from: edition.Premium},
-		{name: "update_mirror_overwrites_diverged_branches", id: "project.update", field: "mirror_overwrites_diverged_branches", from: edition.Premium},
-		{name: "update_mirror_user_id", id: "project.update", field: "mirror_user_id", from: edition.Premium},
-		{name: "update_only_mirror_protected_branches", id: "project.update", field: "only_mirror_protected_branches", from: edition.Premium},
+		{name: "update_import_url", id: "project.update", field: "import_url", from: edition.Free},
+		{name: "update_mirror", id: "project.update", field: "mirror", from: edition.Free},
+		{name: "update_mirror_trigger_builds", id: "project.update", field: "mirror_trigger_builds", from: edition.Free},
+		{name: "update_mirror_branch_regex", id: "project.update", field: "mirror_branch_regex", from: edition.Free},
+		{name: "update_mirror_overwrites_diverged_branches", id: "project.update", field: "mirror_overwrites_diverged_branches", from: edition.Free},
+		{name: "update_mirror_user_id", id: "project.update", field: "mirror_user_id", from: edition.Free},
+		{name: "update_only_mirror_protected_branches", id: "project.update", field: "only_mirror_protected_branches", from: edition.Free},
 		{name: "update_prevent_merge_without_jira_issue", id: "project.update", field: "prevent_merge_without_jira_issue", from: edition.Ultimate},
 		{name: "update_auto_duo_code_review_enabled", id: "project.update", field: "auto_duo_code_review_enabled", from: edition.Free},
 		{name: "update_duo_sast_fp_detection_enabled", id: "project.update", field: "duo_sast_fp_detection_enabled", from: edition.Ultimate},
@@ -2430,8 +2620,8 @@ func TestCentralTierFilter_ProjectSettings_AreOfferedFromTheTierGitLabHonorsThem
 			tieredInput{name: string(id) + "_use_custom_template", id: id, field: "use_custom_template", from: edition.Premium},
 			tieredInput{name: string(id) + "_template_project_id", id: id, field: "template_project_id", from: edition.Premium},
 			tieredInput{name: string(id) + "_group_with_project_templates_id", id: id, field: "group_with_project_templates_id", from: edition.Premium},
-			tieredInput{name: string(id) + "_mirror", id: id, field: "mirror", from: edition.Premium},
-			tieredInput{name: string(id) + "_mirror_trigger_builds", id: id, field: "mirror_trigger_builds", from: edition.Premium},
+			tieredInput{name: string(id) + "_mirror", id: id, field: "mirror", from: edition.Free},
+			tieredInput{name: string(id) + "_mirror_trigger_builds", id: id, field: "mirror_trigger_builds", from: edition.Free},
 			tieredInput{name: string(id) + "_template_name", id: id, field: "template_name", from: edition.Free},
 		)
 	}
@@ -4427,15 +4617,15 @@ func schemaIntegers(enum any) []int {
 	return out
 }
 
-// boardUpdateRecorder is an instance that records every board update it is
-// sent, method, path and body, and answers it with a board.
-type boardUpdateRecorder struct {
+// boardWriteRecorder is an instance that records every board write it is sent,
+// method, path and body, and answers it with a board's id and name.
+type boardWriteRecorder struct {
 	mu   sync.Mutex
 	sent []string
 }
 
 // handler records the request and answers with the board it updated.
-func (r *boardUpdateRecorder) handler(t *testing.T) http.Handler {
+func (r *boardWriteRecorder) handler(t *testing.T) http.Handler {
 	t.Helper()
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		body := make([]byte, 4096)
@@ -4448,7 +4638,7 @@ func (r *boardUpdateRecorder) handler(t *testing.T) http.Handler {
 }
 
 // updates is what the instance was sent so far.
-func (r *boardUpdateRecorder) updates() []string {
+func (r *boardWriteRecorder) updates() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.sent)
@@ -4456,7 +4646,7 @@ func (r *boardUpdateRecorder) updates() []string {
 
 // TestBuildActionCatalog_TierPrunedParam_IsRefusedWithItsTierAndNeverSent pins
 // issue 1239 at the meta dispatcher, the one surface the param still reached
-// GitLab through: on a Free catalog, a board update sending the Premium
+// GitLab through: on a Free catalog, a new board list sending the Premium
 // assignee_id is refused with the tier it needs and the tier the session was
 // built for before anything is sent, a call spelling a served param by an
 // alias the handler accepts is sent, and on a Premium catalog assignee_id is
@@ -4464,7 +4654,7 @@ func (r *boardUpdateRecorder) updates() []string {
 func TestBuildActionCatalog_TierPrunedParam_IsRefusedWithItsTierAndNeverSent(t *testing.T) {
 	call := func(t *testing.T, tier edition.Tier, params map[string]any) (string, []string) {
 		t.Helper()
-		recorder := &boardUpdateRecorder{}
+		recorder := &boardWriteRecorder{}
 		catalog, err := BuildActionCatalog(testutil.NewTestClient(t, recorder.handler(t)), ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 		if err != nil {
 			t.Fatalf("BuildActionCatalog(%s) error = %v", tier, err)
@@ -4475,34 +4665,34 @@ func TestBuildActionCatalog_TierPrunedParam_IsRefusedWithItsTierAndNeverSent(t *
 		}
 		handler := toolutil.MakeMetaHandler("gitlab_project", group.ActionMap(), nil)
 		ctx := toolutil.WithSessionTier(t.Context(), edition.Served{Tier: edition.Free, Pinned: true, Build: edition.BuildEnterprise})
-		result, _, callErr := handler(ctx, &mcp.CallToolRequest{}, toolutil.MetaToolInput{Action: "board_update", Params: params})
+		result, _, callErr := handler(ctx, &mcp.CallToolRequest{}, toolutil.MetaToolInput{Action: "board_list_create", Params: params})
 		if callErr != nil || result == nil || len(result.Content) == 0 {
-			t.Fatalf("board_update = %+v, %v", result, callErr)
+			t.Fatalf("board_list_create = %+v, %v", result, callErr)
 		}
 		text, _ := result.Content[0].(*mcp.TextContent)
 		return text.Text, recorder.updates()
 	}
 
 	t.Run("a Premium param at a pinned Free tier", func(t *testing.T) {
-		text, sent := call(t, edition.Free, map[string]any{"project_id": "42", "board_id": 7, "name": "x", "assignee_id": 5})
-		const want = `gitlab_project/board_update: param "assignee_id" needs GitLab Premium or Ultimate, and this deployment is configured for GitLab Free, so the action's schema at this tier leaves it out and nothing was sent. If the instance is licensed for it, ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier. Send the call without it to run the action at this tier.`
+		text, sent := call(t, edition.Free, map[string]any{"project_id": "42", "board_id": 7, "label_id": 3, "assignee_id": 5})
+		const want = `gitlab_project/board_list_create: param "assignee_id" needs GitLab Premium or Ultimate, and this deployment is configured for GitLab Free, so the action's schema at this tier leaves it out and nothing was sent. If the instance is licensed for it, ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier. Send the call without it to run the action at this tier.`
 		if text != want {
-			t.Errorf("board_update text = %q, want %q", text, want)
+			t.Errorf("board_list_create text = %q, want %q", text, want)
 		}
 		if len(sent) != 0 {
 			t.Errorf("the instance was sent %v, want nothing", sent)
 		}
 	})
 	t.Run("an alias of a served param at Free", func(t *testing.T) {
-		_, sent := call(t, edition.Free, map[string]any{"project_path": "42", "board_id": 7, "name": "x"})
-		if len(sent) != 1 || !strings.HasPrefix(sent[0], "PUT /api/v4/projects/42/boards/7") {
-			t.Errorf("the instance was sent %v, want the board update", sent)
+		_, sent := call(t, edition.Free, map[string]any{"project_path": "42", "board_id": 7, "label_id": 3})
+		if len(sent) != 1 || !strings.HasPrefix(sent[0], "POST /api/v4/projects/42/boards/7/lists") {
+			t.Errorf("the instance was sent %v, want the new list", sent)
 		}
 	})
 	t.Run("the Premium param at Premium", func(t *testing.T) {
-		_, sent := call(t, edition.Premium, map[string]any{"project_id": "42", "board_id": 7, "name": "x", "assignee_id": 5})
+		_, sent := call(t, edition.Premium, map[string]any{"project_id": "42", "board_id": 7, "assignee_id": 5})
 		if len(sent) != 1 || !strings.Contains(sent[0], `"assignee_id":5`) {
-			t.Errorf("the instance was sent %v, want the board update carrying assignee_id", sent)
+			t.Errorf("the instance was sent %v, want the new list carrying assignee_id", sent)
 		}
 	})
 }
@@ -4789,6 +4979,18 @@ func schemaPropertyAt(schema map[string]any, path string) (map[string]any, bool)
 	return schemaPropertyAt(entrySchema(property), below)
 }
 
+// assertPrunedForGitLabDotComAlone holds what an action leaves out at the
+// highest tier: on a self-managed instance what GitLab.com alone has, and
+// nothing on GitLab.com.
+func assertPrunedForGitLabDotComAlone(t *testing.T, action actioncatalog.Action, selfManaged bool) {
+	t.Helper()
+	for path, needs := range action.Route.TierPruned {
+		if !selfManaged || !strings.HasPrefix(needs, toolutil.NeedsGitLabDotCom) {
+			t.Errorf("%s leaves out %s (%s) at the highest tier, want nothing but what GitLab.com alone has", action.ID, path, needs)
+		}
+	}
+}
+
 // TestEveryTierPrunedParam_IsNeitherServedNorSent holds every input field of
 // the catalog that asks for a tier, below the root as at it, at every tier
 // below that one: the served schema does not offer it, a call that gives it
@@ -4797,20 +4999,18 @@ func schemaPropertyAt(schema map[string]any, path string) (map[string]any, bool)
 // it is one the handler sends nothing more for. A setting of the instance is
 // refused whatever it holds, since a null clears it, and the schema that serves
 // it need not describe it ([toolutil.ActionRoute.MemberNeeds]). A value of a
-// closed list is held to the same by its own path. At the highest tier nothing
-// is left out.
+// closed list is held to the same by its own path. At the highest tier GitLab.com
+// lacks nothing, and another instance only what GitLab.com alone has.
 //
 // The actions with a paid field below the root, and the ones with a paid value
 // in a list, are named, so a tag that stops being read there fails here.
 func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 	var requests atomic.Int64
 	served := map[string]map[string]any{}
-	for _, catalog := range nestedParamCatalogs(t, edition.Ultimate, &requests) {
+	for i, catalog := range nestedParamCatalogs(t, edition.Ultimate, &requests) {
 		for _, action := range catalog.Actions() {
 			served[string(action.ID)] = action.Route.InputSchema
-			if pruned := action.Route.TierPruned; len(pruned) > 0 {
-				t.Errorf("%s leaves out %v at the highest tier, want nothing", action.ID, pruned)
-			}
+			assertPrunedForGitLabDotComAlone(t, action, i == 0)
 		}
 	}
 	withListedValue := []string{"issue.work_item_get", "issue.work_item_list"}
@@ -4989,6 +5189,9 @@ func assertTierPruned(t *testing.T, action actioncatalog.Action, whole map[strin
 	names := strings.Split(strings.ReplaceAll(place, "[]", ""), ".")
 	params := placeParam(whole, alternativeBases(action.Route.InputSchema, probedFile)[0], names, fill, true)
 	want := `param "` + strings.ReplaceAll(path, "[]", "[0]") + `" needs GitLab `
+	if strings.HasPrefix(action.Route.TierPruned[path], toolutil.NeedsGitLabDotCom) {
+		want = strings.TrimSuffix(want, " ") + ".com"
+	}
 	answers := dispatch(params)
 	for _, dispatcher := range []string{"meta", "dynamic"} {
 		t.Run(dispatcher, func(t *testing.T) {
@@ -5022,16 +5225,16 @@ func TestBuildActionCatalog_TierPruned_CarriesWhatTheTierLeftOut(t *testing.T) {
 		want string
 	}{
 		{tier: edition.Free, want: "premium"},
-		{tier: edition.Ultimate, want: ""},
+		{tier: edition.Ultimate},
 	} {
 		t.Run(tc.tier.String(), func(t *testing.T) {
 			catalog, err := SharedBaseCatalog(false, ActionCatalogOptions{Tier: tc.tier, Build: edition.BuildEnterprise, IncludeMCP: true})
 			if err != nil {
 				t.Fatalf("SharedBaseCatalog() error = %v", err)
 			}
-			action, ok := catalog.Action("project.board_update")
+			action, ok := catalog.Action("project.board_list_create")
 			if !ok {
-				t.Fatal("the catalog holds no project.board_update")
+				t.Fatal("the catalog holds no project.board_list_create")
 			}
 			if got := action.Route.TierPruned["assignee_id"]; got != tc.want {
 				t.Errorf("TierPruned[assignee_id] = %q, want %q", got, tc.want)

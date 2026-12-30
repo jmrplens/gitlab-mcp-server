@@ -584,6 +584,10 @@ func buildContextFixture(e *harness.Env) contextFixture {
 	return contextFixture{project: project, token: token, path: path}
 }
 
+// contextLinesNotServed is how Community Edition, which has no advanced search,
+// refuses num_context_lines at any value: naming what the param needs.
+const contextLinesNotServed = `param "num_context_lines" needs GitLab Premium or Ultimate, or a self-managed Enterprise Edition with registration features turned on`
+
 // TestSearchCode_ContextLinesAndRegexOnBasicSearch_FollowTheTier sends
 // num_context_lines and regex to basic search, the one backend a Docker
 // instance runs, on every surface. A licensed instance refuses either there,
@@ -606,7 +610,7 @@ func TestSearchCode_ContextLinesAndRegexOnBasicSearch_FollowTheTier(t *testing.T
 
 		contextRefusal := "num_context_lines needs advanced or exact code search"
 		if e.Runtime().Build == edition.BuildCommunity {
-			contextRefusal = `param "num_context_lines" needs GitLab Enterprise Edition`
+			contextRefusal = contextLinesNotServed
 		}
 		harness.ExpectToolError(s, actionSearchCode, withContext, contextRefusal)
 		if e.Runtime().Tier.IsEnterprise() {
@@ -636,9 +640,9 @@ func assertContentMatchShown(e *harness.Env, s *harness.Session, params map[stri
 // num_context_lines past the 20 GitLab accepts on every surface and reads a
 // refusal naming the parameter and the bound. The individual tool's schema
 // publishes the bound, so the SDK refuses the argument there, while the
-// dispatchers leave it to the handler, which refuses it before any request. An
-// unlicensed instance is not offered the param at any value, and the refusal
-// names the tier instead.
+// dispatchers leave it to the handler, which refuses it before any request.
+// Community Edition is not offered the param at any value, and the refusal
+// names what it needs instead.
 func TestSearchCode_ContextLinesOutOfRange_IsRefusedNamingTheBound(t *testing.T) {
 	e := harness.New(t)
 
@@ -646,8 +650,8 @@ func TestSearchCode_ContextLinesOutOfRange_IsRefusedNamingTheBound(t *testing.T)
 		s := e.On(surface)
 		params := map[string]any{"query": "anything", "num_context_lines": 21}
 
-		if !e.Runtime().Tier.IsEnterprise() {
-			harness.ExpectToolError(s, actionSearchCode, params, `param "num_context_lines" needs GitLab Premium or Ultimate`)
+		if e.Runtime().Build == edition.BuildCommunity {
+			harness.ExpectToolError(s, actionSearchCode, params, contextLinesNotServed)
 			return
 		}
 		var refusal string
@@ -666,8 +670,8 @@ func TestSearchCode_ContextLinesOutOfRange_IsRefusedNamingTheBound(t *testing.T)
 // Enterprise accepts: the schema is what a client validates against before
 // calling, and on the individual surface what refuses a value past the bound,
 // so a projection that dropped the bound would leave such a value to be
-// refused only by the handler. The param is Premium's, so an unlicensed
-// instance publishes none at all.
+// refused only by the handler. The param is advanced search's, which Community
+// Edition does not have, so it publishes none at all.
 func TestSearchCode_PublishedSchema_BoundsTheContextLines(t *testing.T) {
 	e := harness.New(t)
 
@@ -680,9 +684,9 @@ func TestSearchCode_PublishedSchema_BoundsTheContextLines(t *testing.T) {
 			e.T.Fatalf("the schema of %s publishes no properties", detail.ID)
 		}
 		contextLines, ok := properties["num_context_lines"].(map[string]any)
-		if !e.Runtime().Tier.IsEnterprise() {
+		if e.Runtime().Build == edition.BuildCommunity {
 			if ok {
-				e.T.Errorf("the schema of %s publishes num_context_lines on an unlicensed instance: %v", detail.ID, contextLines)
+				e.T.Errorf("the schema of %s publishes num_context_lines on Community Edition: %v", detail.ID, contextLines)
 			}
 			return
 		}

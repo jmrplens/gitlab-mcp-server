@@ -84,7 +84,10 @@
 // one that rests on the mount has to name what asks for the license, a Free one
 // has to be of a marked action, and a marked action may not be graded as paid.
 // A disagreement is reported under build_mark_findings and fails the unit
-// suite. A route or a parameter only ee/ declares that nothing speaks of is not
+// suite. What an administrator can turn on without a license, by turning on
+// registration features, keeps the tier GitLab's pages give it: such an action
+// is graded as the paid one it is, and such a parameter as offered from Premium
+// on, although an Enterprise Edition without a license is served both. A route or a parameter only ee/ declares that nothing speaks of is not
 // seen, since docs/development/gitlab-api-live.json does not record the file
 // that declares one.
 //

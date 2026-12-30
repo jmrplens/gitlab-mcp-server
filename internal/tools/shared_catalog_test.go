@@ -209,8 +209,11 @@ func TestUnboundClient_AnswersTheInstanceClassAndRefusesRequests(t *testing.T) {
 func TestCatalogKeys_NameEverythingThatShapesTheCatalog(t *testing.T) {
 	t.Parallel()
 
-	if got := BaseCatalogKey(edition.Premium, edition.BuildEnterprise, true, false); got != "tier=premium|build=ee|dotcom=true|mcp=false" {
-		t.Errorf("BaseCatalogKey() = %q", got)
+	if got := BaseCatalogKey(edition.Premium, edition.BuildEnterprise, false, false); got != "tier=premium|build=ee|dotcom=false|mcp=false" {
+		t.Errorf("BaseCatalogKey() of a self-managed instance = %q", got)
+	}
+	if got := BaseCatalogKey(edition.Premium, edition.BuildEnterprise, true, false); got != "tier=premium|build=gitlab.com|dotcom=true|mcp=false" {
+		t.Errorf("BaseCatalogKey() of GitLab.com = %q", got)
 	}
 	cases := []struct {
 		name string

@@ -97,7 +97,7 @@ func refreshStdioTier(ctx context.Context, client *gitlabclient.Client, shell *s
 		cancel()
 		before := serverCfg.Build
 		done, next := settleStdioTier(ctx, client, shell, serverCfg, got, wait)
-		if spelledCE && before == edition.BuildUnknown && serverCfg.Build == edition.BuildEnterprise {
+		if spelledCE && before == edition.BuildUnknown && serverCfg.Build.IsEnterprise() {
 			gitlabclient.NoteTierSpelledCE(ctx)
 		}
 		if done {

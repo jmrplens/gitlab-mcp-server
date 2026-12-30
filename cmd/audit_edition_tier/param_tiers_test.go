@@ -394,6 +394,29 @@ func TestOfferedTiers_ThreeCatalogs_RecordTheLowestTierOfferingEachParameter(t *
 	}
 }
 
+// TestOfferedTiers_AParamRegistrationFeaturesOpen_IsThePaidOneItsPageSays
+// verifies that a parameter an unlicensed Enterprise Edition is served because
+// an administrator may turn registration features on counts at Premium, the tier
+// GitLab's page marks it for, whether its tag or its route says the need, and
+// that one the build alone gives stays at Free.
+func TestOfferedTiers_AParamRegistrationFeaturesOpen_IsThePaidOneItsPageSays(t *testing.T) {
+	type input struct {
+		Name   string `json:"name"`
+		Weight int64  `json:"weight" build:"registration"`
+		Hidden bool   `json:"hidden" build:"ee"`
+	}
+	action := schemaAction("project", "board_update", "boards", "name", "weight", "hidden", "context")
+	action.Route.InputType = reflect.TypeFor[input]()
+	action.Route.MemberNeeds = map[string]string{"context": toolutil.NeedsInstanceRegistrationFeatures}
+	served := schemaCatalog(t, "project", action)
+	want := map[string]map[string]tier{
+		"project.board_update": {"name": tierFree, "weight": tierPremium, "hidden": tierFree, "context": tierPremium},
+	}
+	if got := offeredTiers(served, served, served); !reflect.DeepEqual(got, want) {
+		t.Errorf("offeredTiers = %v, want %v", got, want)
+	}
+}
+
 // boardsFixture is the catalog, record and page of the parameter pass's
 // end-to-end test: a board update whose Free schema still offers the Premium
 // labels and weight but not the Premium assignee, and a list create whose

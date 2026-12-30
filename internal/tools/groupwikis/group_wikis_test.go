@@ -1074,7 +1074,7 @@ func TestGroupWikis_RefusalsCarryTheirOwnOperationAndHint(t *testing.T) {
 		{
 			name: "list", hinted: http.StatusNotFound, other: http.StatusForbidden,
 			operation: "listGroupWikis",
-			hint:      "verify group_id with group.get; group wikis require GitLab Premium or higher",
+			hint:      "verify group_id with group.get; " + needHint,
 			call: func(client *gitlabclient.Client) error {
 				_, err := List(context.Background(), client, ListInput{GroupID: "mygroup"})
 				return err
@@ -1093,7 +1093,7 @@ func TestGroupWikis_RefusalsCarryTheirOwnOperationAndHint(t *testing.T) {
 			name: "create", hinted: http.StatusBadRequest, other: http.StatusUnprocessableEntity,
 			operation: "createGroupWikiPage",
 			hint: "title and content are required; format must be 'markdown', 'rdoc', 'asciidoc', or 'org'; " +
-				"group wikis require GitLab Premium or higher",
+				needHint,
 			call: func(client *gitlabclient.Client) error {
 				_, err := Create(context.Background(), client, CreateInput{GroupID: "mygroup", Title: "Home", Content: "# Welcome"})
 				return err

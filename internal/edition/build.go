@@ -3,7 +3,9 @@
 
 package edition
 
-// Build says which of GitLab's two builds an instance runs. It is a fact of
+// Build says which of GitLab's two builds an instance runs, and whether it is
+// GitLab.com, which runs the Enterprise Edition one with features no other
+// instance is given (Gitlab::Saas in ee/lib/gitlab/saas.rb). It is a fact of
 // the instance and not a licensing tier: an Enterprise Edition build without a
 // license is served at the [Free] tier and still answers routes and accepts
 // params that no Community Edition build has. The zero value is
@@ -18,38 +20,53 @@ const (
 	// BuildCommunity is a GitLab Community Edition build. It takes no license,
 	// so its tier is always [Free].
 	BuildCommunity
-	// BuildEnterprise is a GitLab Enterprise Edition build, licensed or not.
+	// BuildEnterprise is a GitLab Enterprise Edition build, licensed or not, of
+	// an instance that is not GitLab.com: a self-managed or a Dedicated one.
 	BuildEnterprise
+	// BuildGitLabDotCom is the Enterprise Edition build GitLab.com runs.
+	BuildGitLabDotCom
 )
 
-// String returns "ce", "ee" or "unknown", as the logs and the cache keys
-// spell a build.
+// String returns "ce", "ee", "gitlab.com" or "unknown", as the logs and the
+// cache keys spell a build.
 func (b Build) String() string {
 	switch b {
 	case BuildCommunity:
 		return "ce"
 	case BuildEnterprise:
 		return "ee"
+	case BuildGitLabDotCom:
+		return "gitlab.com"
 	default:
 		return "unknown"
 	}
 }
 
+// IsEnterprise reports whether b is an Enterprise Edition build, GitLab.com's
+// among them.
+func (b Build) IsEnterprise() bool {
+	return b == BuildEnterprise || b == BuildGitLabDotCom
+}
+
 // Serving returns the build a surface at tier is built for on an instance
-// whose build was read as b. Two instances are Enterprise Edition without
-// being asked: GitLab.com (dotcom), and one served at [Premium] or [Ultimate],
-// since no Community Edition build takes the license those tiers need and a
-// pinned one is taken at its word until the build is read. Every other
-// instance is what it answered.
+// whose build was read as b. Two instances are known without being asked:
+// GitLab.com (dotcom), and one served at [Premium] or [Ultimate], which is
+// Enterprise Edition, since no Community Edition build takes the license those
+// tiers need and a pinned one is taken at its word until the build is read.
+// Every other instance is what it answered.
 //
 // It is what every cache key and filter is given, so the build tells two
-// surfaces apart only where they differ, at the [Free] tier of a self-managed
-// instance.
+// surfaces apart only where they differ: GitLab.com from every other instance,
+// and the two builds at the [Free] tier.
 func (b Build) Serving(tier Tier, dotcom bool) Build {
-	if dotcom || tier >= Premium {
+	switch {
+	case dotcom || b == BuildGitLabDotCom:
+		return BuildGitLabDotCom
+	case tier >= Premium:
 		return BuildEnterprise
+	default:
+		return b
 	}
-	return b
 }
 
 // TierOn returns the tier an instance of this build is served at when tier
