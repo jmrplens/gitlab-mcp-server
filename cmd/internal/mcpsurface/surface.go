@@ -275,7 +275,9 @@ func IndividualTools(client *gitlabclient.Client, tier edition.Tier) []*mcp.Tool
 			cmdutil.MustDo(err)
 			tools.RegisterIndividualCatalogTools(server, catalog, tools.IndividualCatalogRegisterOptions{
 				IncludeStandaloneUtilities: true,
-				SchemaCacheKey:             tools.IndividualSchemaCacheKey(tier, edition.DescribedBuild(tier)),
+				// GitLab.com is Enterprise Edition at every tier, so its Free
+				// listing may not share the schemas of a self-managed one.
+				SchemaCacheKey: tools.IndividualSchemaCacheKey(tier, edition.DescribedBuild(tier).Serving(tier, client.IsGitLabDotCom())),
 			})
 			tools.RegisterMetaStandaloneTools(server, client)
 		})

@@ -576,6 +576,38 @@ func TestListSurface_KeysOnTheInstanceClassRatherThanTheClient(t *testing.T) {
 	}
 }
 
+// TestIndividualTools_FreeTier_DescribesEachInstanceClassByItsOwnBuild
+// verifies the Free listings of GitLab.com and of a self-managed instance,
+// taken in one process, each keep their own schemas: GitLab.com runs the
+// Enterprise Edition build, which takes approved_by_ids in a merge request
+// list without a license, and a described self-managed Free instance is
+// Community Edition, which has no such param. The compiled schemas are kept
+// under a key, so the two listings may not share one (whichever is taken first
+// would describe the other).
+func TestIndividualTools_FreeTier_DescribesEachInstanceClassByItsOwnBuild(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		client *gitlabclient.Client
+		want   bool
+	}{
+		{"self-managed", newStubClientForTest(t), false},
+		{"GitLab.com", NewGitLabComClient(), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			listed := IndividualTools(tc.client, edition.Free)
+			at := slices.IndexFunc(listed, func(tool *mcp.Tool) bool { return tool.Name == "gitlab_mr_list" })
+			if at < 0 {
+				t.Fatal("the Free individual surface lists no gitlab_mr_list")
+			}
+			schema, _ := listed[at].InputSchema.(map[string]any)
+			properties, _ := schema["properties"].(map[string]any)
+			if _, got := properties["approved_by_ids"]; got != tc.want {
+				t.Errorf("gitlab_mr_list takes approved_by_ids = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestSession_AppliesTheServedSchemaChain verifies a listing carries the two
 // transformations cmd/server installs: the lockdown's additionalProperties on
 // every object node, and the pagination bounds on page and per_page.
