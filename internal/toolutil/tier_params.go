@@ -208,6 +208,9 @@ type prunedParam struct {
 	// name ([ValuePath]), by the [foldedParamName] of each: one is found in any
 	// case, since a handler may write it in GitLab's before it sends it.
 	values map[string][]*prunedValue
+	// numbers reports that one of values is a number, which is what a number a
+	// call gives is worth spelling for.
+	numbers bool
 	// places counts the places of the param the reading has named, no more than
 	// [nestedParamsNamed] of them.
 	places int
@@ -236,6 +239,8 @@ func newPrunedParams(route ActionRoute) prunedParams {
 		if isValue {
 			folded := foldedParamName(value)
 			param.values[folded] = append(param.values[folded], &prunedValue{suffix: valueMark + value})
+			_, notNumber := strconv.ParseFloat(value, 64)
+			param.numbers = param.numbers || notNumber == nil
 			continue
 		}
 		_, param.whateverItHolds = route.MemberNeeds[path]
@@ -310,7 +315,10 @@ func (r *prunedReading) param(param *prunedParam, value any) {
 		if param.isList {
 			r.value(step, entry)
 		}
-		member, _ := entry.(map[string]any)
+		member, isObject := entry.(map[string]any)
+		if !isObject {
+			continue
+		}
 		r.at = append(r.at, step)
 		r.object(param.below, member)
 		r.at = r.at[:len(r.at)-1]
@@ -319,7 +327,8 @@ func (r *prunedReading) param(param *prunedParam, value any) {
 
 // value reads the value the last step holds against the ones the paths name of
 // its param. Only a text or a number can be one of them, so nothing is spelled
-// for an object, a list or a null.
+// for an object, a list or a null, nor for a number where the paths name texts
+// alone, since a request body has room for two million of them.
 func (r *prunedReading) value(last prunedStep, value any) {
 	if len(last.param.values) == 0 {
 		return
@@ -327,6 +336,10 @@ func (r *prunedReading) value(last prunedStep, value any) {
 	switch value.(type) {
 	case nil, map[string]any, []any:
 		return
+	case float64:
+		if !last.param.numbers {
+			return
+		}
 	}
 	for _, named := range last.param.values[foldedParamName(SpelledValue(value))] {
 		r.give(&named.places, last, named.suffix)
@@ -425,6 +438,23 @@ func TierPrunedRoots(route ActionRoute) []string {
 	var roots []string
 	for path := range route.TierPruned {
 		roots = append(roots, prunedRoot(path))
+	}
+	slices.Sort(roots)
+	return slices.Compact(roots)
+}
+
+// DroppableRoots returns, sorted, the names of the root params a member
+// [DropEmptyTierPruned] takes out of a call to route sits in. A call that
+// names none of them is sent as it came, so its params are not worth decoding
+// again: a param the route lacks one value of has no such member.
+func DroppableRoots(route ActionRoute) []string {
+	var roots []string
+	for path := range route.TierPruned {
+		_, _, isValue := CutValuePath(path)
+		_, whateverItHolds := route.MemberNeeds[path]
+		if root := prunedRoot(path); !isValue && !whateverItHolds && root != path {
+			roots = append(roots, root)
+		}
 	}
 	slices.Sort(roots)
 	return slices.Compact(roots)
