@@ -2081,3 +2081,92 @@ func TestInvites_SeveralEmails_ReachGitLabAsWritten(t *testing.T) {
 		})
 	}
 }
+
+// TestInvites_NotRunInFull_AreErrors verifies that an invitation GitLab
+// refused, in whole or in part, is an error although GitLab answers it 201,
+// and that the error carries GitLab's own text, says whether anybody was
+// invited and names the actions that tell who was.
+func TestInvites_NotRunInFull_AreErrors(t *testing.T) {
+	cases := []struct {
+		name   string
+		body   string
+		want   []string
+		absent string
+	}{
+		{
+			name:   "the whole call refused",
+			body:   `{"status":"error","message":"There are not enough available seats","reason":"seat_limit_exceeded_error"}`,
+			want:   []string{"invited nobody: There are not enough available seats"},
+			absent: "may have been invited",
+		},
+		{
+			name:   "the whole call refused without a reason",
+			body:   `{"status":"error","message":"There are not enough available seats"}`,
+			want:   []string{"invited nobody: There are not enough available seats"},
+			absent: "may have been invited",
+		},
+		{
+			name:   "the whole call refused with a reason alone",
+			body:   `{"status":"error","reason":"seat_limit_exceeded_error"}`,
+			want:   []string{"invited nobody: seat_limit_exceeded_error"},
+			absent: "may have been invited",
+		},
+		{
+			name: "some invitees refused",
+			body: `{"status":"error","message":{"bruno@example.com":"is invalid","alice@example.com":"Already a member."}}`,
+			want: []string{"did not invite everybody: alice@example.com: Already a member; bruno@example.com: is invalid. ", "may have been invited"},
+		},
+		{
+			name: "one refused and others queued",
+			body: `{"status":"error","message":{"bruno@example.com":"is invalid"},"queued_users":{"dana":"queued","carla":"queued"}}`,
+			want: []string{"bruno@example.com: is invalid", "Waiting for an administrator's approval: carla, dana."},
+		},
+		{name: "null", body: `null`, want: []string{"without saying what it did"}},
+		{name: "no status", body: `{}`, want: []string{"without saying what it did"}},
+		{name: "a message of another shape", body: `{"status":"error","message":[1]}`, want: []string{"read GitLab's message"}},
+	}
+	scopes := []struct {
+		operation string
+		lists     string
+		invite    func(*gitlabclient.Client) (InviteResultOutput, error)
+	}{
+		{"project_invite", "access.invite_list_project and project.members", func(client *gitlabclient.Client) (InviteResultOutput, error) {
+			return ProjectInvites(t.Context(), client, ProjectInvitesInput{ProjectID: "42", Email: "alice@example.com,bruno@example.com", AccessLevel: 30})
+		}},
+		{"group_invite", "access.invite_list_group and group.members", func(client *gitlabclient.Client) (InviteResultOutput, error) {
+			return GroupInvites(t.Context(), client, GroupInvitesInput{GroupID: "10", Email: "alice@example.com,bruno@example.com", AccessLevel: 30})
+		}},
+	}
+	for _, scope := range scopes {
+		for _, tc := range cases {
+			t.Run(scope.operation+"/"+tc.name, func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusCreated, tc.body)
+				}))
+				out, err := scope.invite(client)
+				if err == nil {
+					t.Fatalf("result = %+v, want an error", out)
+				}
+				want := append([]string{scope.operation + ": "}, tc.want...)
+				if strings.Contains(err.Error(), "before repeating") {
+					want = append(want, scope.lists)
+				}
+				assertRefusalText(t, err, want, tc.absent)
+			})
+		}
+	}
+}
+
+// assertRefusalText fails unless err holds every text of want and, when absent
+// is given, not that one.
+func assertRefusalText(t *testing.T, err error, want []string, absent string) {
+	t.Helper()
+	for _, text := range want {
+		if !strings.Contains(err.Error(), text) {
+			t.Errorf("error = %q, want it to hold %q", err, text)
+		}
+	}
+	if absent != "" && strings.Contains(err.Error(), absent) {
+		t.Errorf("error = %q, want it not to hold %q", err, absent)
+	}
+}

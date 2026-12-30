@@ -151,6 +151,13 @@ func updateThenDeleteInvitation(e *harness.Env, s *harness.Session, scope invita
 	if listed, ok := pendingInvitation(pending.Invitations, email); !ok || listed.AccessLevel != invitedLevelAfterUpdate {
 		e.T.Errorf("the %s pending invitations hold %+v for %s, want it at level %d", scope.name, listed, email, invitedLevelAfterUpdate)
 	}
+	// GitLab compares query with the whole address, so a part of it finds
+	// nothing, which is what the parameter's description says.
+	part, _, _ := strings.Cut(email, "@")
+	partial := harness.Do[invites.ListPendingInvitationsOutput](s, scope.list, map[string]any{scope.param: scope.id, "query": part})
+	if len(partial.Invitations) != 0 {
+		e.T.Errorf("the %s pending invitations found by %q are %+v, want none: the query takes a whole address", scope.name, part, partial.Invitations)
+	}
 
 	harness.DoVoid(s, scope.remove, map[string]any{scope.param: scope.id, "email": email})
 	after := harness.Do[invites.ListPendingInvitationsOutput](s, scope.list, map[string]any{scope.param: scope.id})

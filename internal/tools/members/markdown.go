@@ -90,4 +90,5 @@ func FormatMarkdown(v Output) string {
 func init() {
 	toolutil.RegisterMarkdown(FormatListMarkdownString)
 	toolutil.RegisterMarkdown(FormatMarkdown)
+	toolutil.RegisterMarkdown(FormatWriteMarkdown)
 }

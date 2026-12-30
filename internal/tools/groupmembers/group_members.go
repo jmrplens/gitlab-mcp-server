@@ -192,7 +192,7 @@ type GetInput struct {
 type AddInput struct {
 	GroupID      toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	UserID       int64                `json:"user_id,omitempty" jsonschema:"User ID to add (provide user_id or username)"`
-	Username     string               `json:"username,omitempty" jsonschema:"Username to add (provide user_id or username)"`
+	Username     string               `json:"username,omitempty" jsonschema:"Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and overwrites the access level, expiry and custom role of any who already belong"`
 	AccessLevel  int                  `json:"access_level" jsonschema:"Access level (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A group grants no other level,required"`
 	ExpiresAt    string               `json:"expires_at,omitempty" jsonschema:"Membership expiration date (YYYY-MM-DD)"`
 	MemberRoleID int64                `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID to assign. Ultimate only. The role's base access level must match access_level"`
@@ -323,16 +323,17 @@ func publishOneMember(op string, m *gl.GroupMember, captured *gitlabclient.Respo
 	return out, nil
 }
 
-// AddMember adds a member to a group.
-func AddMember(ctx context.Context, client *gitlabclient.Client, input AddInput) (Output, error) {
+// AddMember adds a member to a group. GitLab may answer without the member it
+// was asked to add, which [members.ReadWriteAnswer] reads.
+func AddMember(ctx context.Context, client *gitlabclient.Client, input AddInput) (WriteOutput, error) {
 	if input.GroupID == "" {
-		return Output{}, toolutil.WrapErrWithMessage("group_member_add", toolutil.ErrFieldRequired("group_id"))
+		return WriteOutput{}, toolutil.WrapErrWithMessage("group_member_add", toolutil.ErrFieldRequired("group_id"))
 	}
 	if input.UserID == 0 && input.Username == "" {
-		return Output{}, toolutil.WrapErrWithMessage("group_member_add", errors.New("user_id or username is required"))
+		return WriteOutput{}, toolutil.WrapErrWithMessage("group_member_add", errors.New("user_id or username is required"))
 	}
 	if input.AccessLevel == 0 {
-		return Output{}, toolutil.WrapErrWithMessage("group_member_add", toolutil.ErrFieldRequired("access_level"))
+		return WriteOutput{}, toolutil.WrapErrWithMessage("group_member_add", toolutil.ErrFieldRequired("access_level"))
 	}
 	opts := &gl.AddGroupMemberOptions{
 		AccessLevel: new(gl.AccessLevelValue(input.AccessLevel)),
@@ -345,49 +346,45 @@ func AddMember(ctx context.Context, client *gitlabclient.Client, input AddInput)
 	}
 	expiresAt, err := toolutil.ParseDateFieldString("expires_at", input.ExpiresAt)
 	if err != nil {
-		return Output{}, fmt.Errorf("group_member_add: %w", err)
+		return WriteOutput{}, fmt.Errorf("group_member_add: %w", err)
 	}
 	opts.ExpiresAt = expiresAt
 	if input.MemberRoleID != 0 {
 		opts.MemberRoleID = new(input.MemberRoleID)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	m, _, err := client.GL().GroupMembers.AddGroupMember(
+	m, resp, err := client.GL().GroupMembers.AddGroupMember(
 		string(input.GroupID), opts, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"invite_source": input.InviteSource}),
 	)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusConflict) {
-			return Output{}, toolutil.WrapErrWithHint("group_member_add", err,
+			return WriteOutput{}, toolutil.WrapErrWithHint("group_member_add", err,
 				"the user is already a direct member of this group. Use group.group_member_edit to change their access level instead")
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return Output{}, toolutil.WrapErrWithHint("group_member_add", err,
+			return WriteOutput{}, toolutil.WrapErrWithHint("group_member_add", err,
 				"adding members requires Owner role on the group; cannot grant access higher than your own role")
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
-			return Output{}, toolutil.WrapErrWithHint("group_member_add", err,
+			return WriteOutput{}, toolutil.WrapErrWithHint("group_member_add", err,
 				"access_level must be one of "+toolutil.GroupAccessLevels.Choices()+"; expires_at must be YYYY-MM-DD")
 		}
-		return Output{}, toolutil.WrapErrWithStatusHint("group_member_add", err, http.StatusNotFound,
+		return WriteOutput{}, toolutil.WrapErrWithStatusHint("group_member_add", err, http.StatusNotFound,
 			"verify group_id with group.get and user_id/username with user.list")
 	}
-	extra, err := toolutil.CapturedMember(captured)
-	if err != nil {
-		return Output{}, toolutil.WrapErr("group_member_add", err)
-	}
-	out := convertMember(m, extra)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	return out, nil
+	return writeOutput("group_member_add", m, resp, captured)
 }
 
-// EditMember edits a group member.
-func EditMember(ctx context.Context, client *gitlabclient.Client, input EditInput) (Output, error) {
+// EditMember edits a group member. GitLab answers without the member when an
+// administrator has to approve the change, which [members.ReadWriteAnswer]
+// reads.
+func EditMember(ctx context.Context, client *gitlabclient.Client, input EditInput) (WriteOutput, error) {
 	if input.GroupID == "" {
-		return Output{}, toolutil.WrapErrWithMessage("group_member_edit", toolutil.ErrFieldRequired("group_id"))
+		return WriteOutput{}, toolutil.WrapErrWithMessage("group_member_edit", toolutil.ErrFieldRequired("group_id"))
 	}
 	if input.UserID == 0 {
-		return Output{}, toolutil.WrapErrWithMessage("group_member_edit", toolutil.ErrFieldRequired("user_id"))
+		return WriteOutput{}, toolutil.WrapErrWithMessage("group_member_edit", toolutil.ErrFieldRequired("user_id"))
 	}
 	// GitLab takes a custom role off a member only on null, and an expiry is
 	// removed by null too (Member validates expires_at allow_blank), neither
@@ -396,7 +393,7 @@ func EditMember(ctx context.Context, client *gitlabclient.Client, input EditInpu
 	var nulls toolutil.BodyEdit
 	expiresAt, err := memberExpiry(toolutil.NullWhenZero(input.ExpiresAt, "expires_at", &nulls))
 	if err != nil {
-		return Output{}, fmt.Errorf("group_member_edit: %w", err)
+		return WriteOutput{}, fmt.Errorf("group_member_edit: %w", err)
 	}
 	opts := &gl.EditGroupMemberOptions{ExpiresAt: expiresAt}
 	if input.AccessLevel != 0 {
@@ -404,24 +401,18 @@ func EditMember(ctx context.Context, client *gitlabclient.Client, input EditInpu
 	}
 	opts.MemberRoleID = toolutil.NullWhenZero(input.MemberRoleID, "member_role_id", &nulls)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	m, _, err := client.GL().GroupMembers.EditGroupMember(
+	m, resp, err := client.GL().GroupMembers.EditGroupMember(
 		string(input.GroupID), input.UserID, opts, gl.WithContext(ctx), toolutil.EditJSONBody(nulls),
 	)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return Output{}, toolutil.WrapErrWithHint("group_member_edit", err,
+			return WriteOutput{}, toolutil.WrapErrWithHint("group_member_edit", err,
 				"editing members requires Owner role; cannot edit inherited members (only direct members) and cannot grant access higher than your own role")
 		}
-		return Output{}, toolutil.WrapErrWithStatusHint("group_member_edit", err, http.StatusNotFound,
+		return WriteOutput{}, toolutil.WrapErrWithStatusHint("group_member_edit", err, http.StatusNotFound,
 			"the user is not a direct member of this group. Use group.members to confirm direct membership before editing")
 	}
-	extra, err := toolutil.CapturedMember(captured)
-	if err != nil {
-		return Output{}, toolutil.WrapErr("group_member_edit", err)
-	}
-	out := convertMember(m, extra)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	return out, nil
+	return writeOutput("group_member_edit", m, resp, captured)
 }
 
 // memberExpiry parses the expiry an edit sets, or returns nil when it sets

@@ -62,6 +62,20 @@ func assertRoutedMember(t *testing.T, result any, want Output) {
 	}
 }
 
+// assertWrittenMember is [assertRoutedMember] for the two writes, which answer
+// with the member under the status of a change GitLab made.
+func assertWrittenMember(t *testing.T, result any, want Output) {
+	t.Helper()
+	got, ok := result.(WriteOutput)
+	if !ok {
+		t.Fatalf("route result = %T, want members.WriteOutput", result)
+	}
+	if got.Status != WriteStatusSuccess || got.Output == nil {
+		t.Fatalf("route result = %#v, want a member and the status %s", got, WriteStatusSuccess)
+	}
+	assertRoutedMember(t, *got.Output, want)
+}
+
 // TestActionSpecs_CallAllRoutes exercises every project member tool through its
 // canonical route, and holds each one to the endpoint it must have reached.
 func TestActionSpecs_CallAllRoutes(t *testing.T) {
@@ -119,14 +133,14 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 			name: "add", tool: "gitlab_project_member_add", args: map[string]any{"project_id": "42", "user_id": 10, "access_level": 30},
 			verify: func(t *testing.T, result any) {
 				t.Helper()
-				assertRoutedMember(t, result, actionSpecMember(13, "dana", "Dana", 10))
+				assertWrittenMember(t, result, actionSpecMember(13, "dana", "Dana", 10))
 			},
 		},
 		{
 			name: "edit", tool: "gitlab_project_member_edit", args: map[string]any{"project_id": "42", "user_id": 10, "access_level": 30},
 			verify: func(t *testing.T, result any) {
 				t.Helper()
-				assertRoutedMember(t, result, actionSpecMember(14, "erik", "Erik", 50))
+				assertWrittenMember(t, result, actionSpecMember(14, "erik", "Erik", 50))
 			},
 		},
 		{
@@ -434,6 +448,19 @@ func memberActionHandler() http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	return handler
+}
+
+// TestActionSpecs_Add_SaysAnExistingMemberIsRefused verifies that the add
+// claims no idempotency: GitLab answers 409 for a user who is a direct member
+// already, and another action changes that one.
+func TestActionSpecs_Add_SaysAnExistingMemberIsRefused(t *testing.T) {
+	add := memberSpecsByTool(t, ActionSpecs(nil))["gitlab_project_member_add"]
+	if strings.Contains(strings.ToLower(add.Usage), "idempotent") || add.Idempotent {
+		t.Errorf("usage = %q, idempotent = %t, want no claim of idempotency", add.Usage, add.Idempotent)
+	}
+	if !strings.Contains(add.Usage, "409") || !strings.Contains(add.Usage, actionMemberEdit) {
+		t.Errorf("usage = %q, want the 409 and the action that changes an existing member", add.Usage)
+	}
 }
 
 func memberSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[string]toolutil.ActionSpec {

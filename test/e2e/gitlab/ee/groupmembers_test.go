@@ -7,11 +7,15 @@
 // people: the billable members, with the memberships of one of them and
 // the removal of one, and the users an identity provider provisioned,
 // which on a stack with no provider is nobody. It also covers the one
-// licensed part of a group share, the custom role it grants.
+// licensed part of a group share, the custom role it grants, and the
+// approval an administrator has to give before a member write takes effect
+// on an Ultimate instance that asks for it.
 
 package ee
 
 import (
+	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -20,6 +24,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupmembers"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groups"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/members"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
@@ -240,6 +245,151 @@ func TestGroupProvisionedUsers_NoProvider_ListsNobody(t *testing.T) {
 		})
 		if len(listed.Users) != 0 {
 			e.T.Errorf("a group with no identity provider lists %d provisioned user(s): %+v", len(listed.Users), listed.Users)
+		}
+	})
+}
+
+// denyPromotionDocument refuses the pending role promotions of a user, which
+// only an administrator may do and this server has no action for.
+const denyPromotionDocument = `mutation($userId: UserID!) {
+  processUserBillablePromotionRequest(input: {userId: $userId, status: DENIED}) { result errors }
+}`
+
+// requirePromotionApproval turns the enable_member_promotion_management
+// application setting on for the length of the test, restoring the value it
+// found, and returns once every GitLab process serves it. GitLab keeps the
+// setting on while a promotion is pending, whatever it is asked, so the
+// restore checks what GitLab answers and each surface denies its own requests
+// first.
+func requirePromotionApproval(e *harness.Env) {
+	e.T.Helper()
+	settings, _, err := e.Client().GL().Settings.GetSettings(gl.WithContext(e.Ctx))
+	if err != nil {
+		e.T.Fatalf("reading the application settings: %v", err)
+	}
+	if settings.EnableMemberPromotionManagement {
+		return
+	}
+	set := func(ctx context.Context, on bool) error {
+		updated, _, updateErr := e.Client().GL().Settings.UpdateSettings(&gl.UpdateSettingsOptions{EnableMemberPromotionManagement: &on}, gl.WithContext(ctx))
+		if updateErr != nil {
+			return updateErr
+		}
+		if updated.EnableMemberPromotionManagement != on {
+			return fmt.Errorf("GitLab answered enable_member_promotion_management=%t, want %t", updated.EnableMemberPromotionManagement, on)
+		}
+		return nil
+	}
+	e.Defer("approval of role promotions restored", func(ctx context.Context) error { return set(ctx, false) })
+	if err = set(e.Ctx, true); err != nil {
+		e.T.Fatalf("requiring approval of role promotions: %v", err)
+	}
+	if err = awaitSettingsCache(e.Ctx); err != nil {
+		e.T.Fatalf("waiting for the approval of role promotions to be on everywhere: %v", err)
+	}
+}
+
+// denyPromotions registers the refusal of a user's pending promotions, which
+// runs before the user is deleted and before the setting is restored.
+func denyPromotions(e *harness.Env, user fixture.User) {
+	e.T.Helper()
+	e.Defer("role promotions of "+user.Username+" denied", func(ctx context.Context) error {
+		var answer struct {
+			Data struct {
+				Payload *struct {
+					Errors []string `json:"errors"`
+				} `json:"processUserBillablePromotionRequest"`
+			} `json:"data"`
+			Errors []struct {
+				Message string `json:"message"`
+			} `json:"errors"`
+		}
+		_, err := e.Client().GL().GraphQL.Do(gl.GraphQLQuery{
+			Query: denyPromotionDocument, Variables: map[string]any{"userId": fmt.Sprintf("gid://gitlab/User/%d", user.ID)},
+		}, &answer, gl.WithContext(ctx))
+		if err != nil {
+			return err
+		}
+		if len(answer.Errors) > 0 || answer.Data.Payload == nil || len(answer.Data.Payload.Errors) > 0 {
+			return fmt.Errorf("GitLab did not deny the promotions of user %d: %+v", user.ID, answer)
+		}
+		return nil
+	})
+}
+
+// promotionFixture is a group and a project in it, with the token of a user
+// who owns both and is no administrator: an administrator's own changes need
+// no approval.
+type promotionFixture struct {
+	group   fixture.Group
+	project fixture.Project
+	token   fixture.Token
+}
+
+// memberLevels maps the user ids of a member listing to their access levels.
+func memberLevels(listed []members.Output) map[int64]int {
+	levels := make(map[int64]int, len(listed))
+	for _, member := range listed {
+		levels[member.ID] = member.AccessLevel
+	}
+	return levels
+}
+
+// TestMemberWrites_PromotionNeedsApproval_AnswerPendingAndChangeNothing turns
+// on the administrator's approval of role promotions and, as an owner who is
+// no administrator, adds one user as a Developer to a group and to a project
+// of it, and raises another from Guest to Developer in both. GitLab queues
+// the four changes and answers 202 with no member, so each action answers
+// pending_approval with the user waiting, and the project still holds the
+// members it held.
+func TestMemberWrites_PromotionNeedsApproval_AnswerPendingAndChangeNothing(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate), harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
+	requirePromotionApproval(e)
+
+	harness.SurfacesWith(e, func(e *harness.Env) promotionFixture {
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("promotion"))
+		project := fixture.NewProject(e, fixture.WithNamePrefix("promotion"), fixture.InGroup(group))
+		owner := fixture.NewUser(e, "promotion-owner")
+		fixture.AddGroupMember(e, group, owner, gl.OwnerPermissions)
+		fixture.AwaitProjectAccess(e, owner, project)
+		return promotionFixture{group: group, project: project, token: fixture.NewToken(e, owner)}
+	}, func(e *harness.Env, surface harness.Surface, f promotionFixture) {
+		s := e.Session(harness.ServerConfig{Surface: surface, Token: f.token.Value, Tier: harness.TierUltimate})
+		added, guest := fixture.NewUser(e, "promotion-added"), fixture.NewUser(e, "promotion-guest")
+		fixture.AddGroupMember(e, f.group, guest, gl.GuestPermissions)
+		fixture.AddProjectMember(e, f.project, guest, gl.GuestPermissions)
+		denyPromotions(e, added)
+		denyPromotions(e, guest)
+
+		group := map[string]any{"group_id": f.group.IDParam(), "access_level": int64(gl.DeveloperPermissions)}
+		project := map[string]any{"project_id": f.project.IDParam(), "access_level": int64(gl.DeveloperPermissions)}
+		// sequential: the listing below is read with all four changes waiting.
+		for _, write := range []struct {
+			action harness.ActionID
+			scope  map[string]any
+			user   fixture.User
+		}{
+			{action: actionGroupMemberAdd, scope: group, user: added},
+			{action: actionGroupMemberEdit, scope: group, user: guest},
+			{action: actionProjectMemberAdd, scope: project, user: added},
+			{action: actionProjectMemberEdit, scope: project, user: guest},
+		} {
+			// The group and the project answers differ only in the member's own
+			// fields, and a queued change carries none of them.
+			answer := harness.Do[members.WriteOutput](s, write.action, withParams(write.scope, map[string]any{"user_id": write.user.ID}))
+			if answer.Status != members.WriteStatusPending || answer.QueuedUsers[write.user.Username] == "" || answer.Output != nil {
+				e.T.Errorf("%s answered status %q, queued users %v and the member %+v, want %q for %s and no member",
+					write.action, answer.Status, answer.QueuedUsers, answer.Output, members.WriteStatusPending, write.user.Username)
+			}
+		}
+
+		listed := harness.Do[members.ListOutput](s, actionProjectMembers, map[string]any{"project_id": f.project.IDParam()})
+		levels := memberLevels(listed.Members)
+		if level, member := levels[added.ID]; member {
+			e.T.Errorf("the project holds user %d at level %d while the promotion is pending, want no member", added.ID, level)
+		}
+		if levels[guest.ID] != int(gl.GuestPermissions) {
+			e.T.Errorf("the project holds user %d at level %d while the promotion is pending, want a Guest", guest.ID, levels[guest.ID])
 		}
 	})
 }

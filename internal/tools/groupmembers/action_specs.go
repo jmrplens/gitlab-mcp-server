@@ -5,6 +5,7 @@ package groupmembers
 
 import (
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/members"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -224,13 +225,15 @@ func groupMemberAddSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := groupMemberOptions("gitlab_group_member_add")
 	decorateGroupMemberMeta(&options, "gitlab_group_member_add")
 	options.InputSchemaOverrides = append(options.InputSchemaOverrides, toolutil.SchemaAnyOfRequired("user_id", "username"))
-	return toolutil.NewCreateActionSpec(specMemberAdd, toolutil.RouteAction(client, AddMember), options)
+	return members.WithWriteAnswerSchema(toolutil.NewCreateActionSpec(specMemberAdd, toolutil.RouteAction(client, AddMember), options))
 }
 
+// groupMemberUpdateSpec builds the edit of a member, whose route answers with
+// a [WriteOutput].
 func groupMemberUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := groupMemberOptions(individualTool)
 	decorateGroupMemberMeta(&options, individualTool)
-	return toolutil.NewUpdateActionSpec(name, route, options)
+	return members.WithWriteAnswerSchema(toolutil.NewUpdateActionSpec(name, route, options))
 }
 
 func groupMemberDeleteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
@@ -412,7 +415,7 @@ var groupMemberActionMeta = map[string]groupMemberActionMetaEntry{
 		description: "Get a single member of a group including inherited memberships from ancestor groups. Returns: effective access level, custom member role, created_by, expiry, public email, SAML identity, and seat usage. See also: gitlab_group_member_get, gitlab_group_members_list, gitlab_group_member_edit.",
 	},
 	"gitlab_group_member_add": {
-		usage:   "Add a user as a direct member of a group with a chosen access level. Use this to grant a known user a role in a group. Supply user_id or username plus access_level, and optionally expires_at and, on Ultimate, member_role_id for a custom role.",
+		usage:   "Add a user as a direct member of a group with a chosen access level. Use this to grant a known user a role in a group. Supply user_id or username plus access_level, and optionally expires_at and, on Ultimate, member_role_id for a custom role. A " + members.WriteStatusPending + " status means an administrator has to approve the user first (Ultimate).",
 		aliases: []string{"add group member", "add existing user to group", "grant group access"},
 		related: []string{actionGroupMembers, actionMemberEdit, actionMemberGet},
 		guidance: map[string]toolutil.ParameterGuidance{
@@ -421,10 +424,10 @@ var groupMemberActionMeta = map[string]groupMemberActionMetaEntry{
 			"access_level":   accessLevelGuidance(),
 			"member_role_id": memberRoleIDGuidance(memberRoleIDValueSource, memberRoleIDConfusion),
 		},
-		description: "Add a user as a direct member of a group. Returns: the created membership with access level, custom member role, expiry, and seat usage. See also: gitlab_group_members_list, gitlab_group_member_edit, gitlab_group_member_get.",
+		description: "Add a user as a direct member of a group. Returns: a status and the created membership with access level, custom member role, expiry, and seat usage, or " + members.WriteStatusPending + " and the users waiting when an administrator has to approve them. See also: gitlab_group_members_list, gitlab_group_member_edit, gitlab_group_member_get.",
 	},
 	"gitlab_group_member_edit": {
-		usage:   "Edit a direct group member's access level, expiry, or custom member role by group_id plus user_id. Use this to promote, demote, change expiry, or reassign the custom role of an existing direct member. Inherited members cannot be edited here.",
+		usage:   "Edit a direct group member's access level, expiry, or custom member role by group_id plus user_id. Use this to promote, demote, change expiry, or reassign the custom role of an existing direct member. Inherited members cannot be edited here. A " + members.WriteStatusPending + " status means nothing changed yet: an administrator has to approve it first (Ultimate).",
 		aliases: []string{"edit group member", "change group member access level", "update group role"},
 		related: []string{actionGroupMembers, actionMemberGet, actionMemberRemove},
 		guidance: map[string]toolutil.ParameterGuidance{
@@ -433,7 +436,7 @@ var groupMemberActionMeta = map[string]groupMemberActionMetaEntry{
 			"access_level":   accessLevelGuidance(),
 			"member_role_id": memberRoleIDGuidance(memberRoleIDValueSource, memberRoleIDConfusion),
 		},
-		description: "Edit a direct group member's access level, expiry, or custom member role. Returns: the updated membership. See also: gitlab_group_members_list, gitlab_group_member_get, gitlab_group_member_remove.",
+		description: "Edit a direct group member's access level, expiry, or custom member role. Returns: a status and the updated membership, or " + members.WriteStatusPending + " and the user waiting when an administrator has to approve it. See also: gitlab_group_members_list, gitlab_group_member_get, gitlab_group_member_remove.",
 	},
 	"gitlab_group_member_remove": {
 		usage:   "Remove a direct member from a group by group_id plus user_id. Destructive: requires confirmation. Inherited members cannot be removed here. Remove them from the ancestor group where they were added directly.",

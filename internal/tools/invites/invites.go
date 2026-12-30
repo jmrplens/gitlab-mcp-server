@@ -4,10 +4,15 @@
 package invites
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -21,14 +26,14 @@ import (
 // ListPendingProjectInvitationsInput contains parameters for listing pending project invitations.
 type ListPendingProjectInvitationsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	Query     string               `json:"query,omitempty" jsonschema:"Filter invitations by email or name"`
+	Query     string               `json:"query,omitempty" jsonschema:"Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted"`
 	toolutil.PaginationInput
 }
 
 // ListPendingGroupInvitationsInput contains parameters for listing pending group invitations.
 type ListPendingGroupInvitationsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Query   string               `json:"query,omitempty" jsonschema:"Filter invitations by email or name"`
+	Query   string               `json:"query,omitempty" jsonschema:"Exact email address the invitation was sent to. A name or part of an address finds nothing. All pending invitations when omitted"`
 	toolutil.PaginationInput
 }
 
@@ -204,12 +209,62 @@ type invitesRequest struct {
 	MemberRoleID int64  `json:"member_role_id,omitempty"`
 }
 
-// invitesResultAPI is the raw-fetch superset of an invitation result: the two
-// fields gl.InvitesResult models, plus the documented queued_users map it does
-// not.
+// invitesResultAPI is the raw-fetch superset of an invitation result: the
+// status gl.InvitesResult models, the documented queued_users map it does not,
+// and the message in both forms GitLab gives it. The outer Message is the one
+// the decoder fills: a map of invitee to error when GitLab went through them,
+// and one text, with the reason beside it, when it refused the whole call
+// before it invited anybody (app/services/members/create_service.rb), which
+// gl.InvitesResult cannot hold.
 type invitesResultAPI struct {
 	gl.InvitesResult
+	Message     json.RawMessage   `json:"message"`
+	Reason      string            `json:"reason"`
 	QueuedUsers map[string]string `json:"queued_users"`
+}
+
+// inviteAnswer reads what GitLab answered an invitation with. It answers 201
+// whatever happened, so a refusal is the status error, and then nobody was
+// invited when a reason comes with it, or the invitees the message names were
+// not. An answer that carries no status says nothing of what was done.
+func inviteAnswer(args sendInvitationArgs, r *invitesResultAPI) (InviteResultOutput, error) {
+	listActions := actionInviteListProject + " and " + actionMembersProject
+	if args.requiredField == "group_id" {
+		listActions = actionInviteListGroup + " and " + actionMembersGroup
+	}
+	var text string
+	if len(r.Message) > 0 && json.Unmarshal(r.Message, &r.InvitesResult.Message) != nil {
+		if err := json.Unmarshal(r.Message, &text); err != nil {
+			return InviteResultOutput{}, toolutil.WrapErr(args.operation, fmt.Errorf("read GitLab's message: %w", err))
+		}
+	}
+	switch {
+	case r.Status == "error" && (r.Reason != "" || text != ""):
+		return InviteResultOutput{}, fmt.Errorf("%s: GitLab refused the whole call and invited nobody: %s",
+			args.operation, toolutil.BoundedGitLabMessage(cmp.Or(text, r.Reason)))
+	case r.Status == "error":
+		return InviteResultOutput{}, refusedInviteesError(args.operation, listActions, r)
+	case r.Status == "":
+		return InviteResultOutput{}, fmt.Errorf("%s: GitLab answered without saying what it did. Read %s to see who was invited before repeating the call",
+			args.operation, listActions)
+	}
+	return toInviteResultOutputAPI(r), nil
+}
+
+// refusedInviteesError is the error for a call in which GitLab refused at
+// least one invitee. It names the ones waiting for an administrator too, since
+// their requests stand.
+func refusedInviteesError(operation, listActions string, r *invitesResultAPI) error {
+	refused := make([]string, 0, len(r.InvitesResult.Message))
+	for _, invitee := range slices.Sorted(maps.Keys(r.InvitesResult.Message)) {
+		refused = append(refused, invitee+": "+strings.TrimSuffix(r.InvitesResult.Message[invitee], "."))
+	}
+	waiting := ""
+	if len(r.QueuedUsers) > 0 {
+		waiting = " Waiting for an administrator's approval: " + strings.Join(slices.Sorted(maps.Keys(r.QueuedUsers)), ", ") + "."
+	}
+	return fmt.Errorf("%s: GitLab did not invite everybody: %s. The others may have been invited, or added if they have an account, so read %s before repeating the call.%s",
+		operation, toolutil.BoundedGitLabMessage(strings.Join(refused, "; ")), listActions, waiting)
 }
 
 // projectInvitationsPath and groupInvitationsPath spell the two routes
@@ -280,7 +335,7 @@ func runInvitation(ctx context.Context, client *gitlabclient.Client, args sendIn
 			"valid access_level: "+inviteLevels(args.requiredField).Choices()+"; expires_at format: YYYY-MM-DD; user may already be a member")
 	}
 
-	return toInviteResultOutputAPI(result), nil
+	return inviteAnswer(args, result)
 }
 
 // inviteLevels returns the levels the scope an invitation names grants an

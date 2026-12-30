@@ -19,6 +19,9 @@ const (
 	actionInviteUpdateGroup   = "access.invite_update_group"
 	actionInviteDeleteProject = "access.invite_delete_project"
 	actionInviteDeleteGroup   = "access.invite_delete_group"
+
+	actionMembersProject = "project.members"
+	actionMembersGroup   = "group.members"
 )
 
 // ActionSpecs returns canonical specs for project and group invitation actions.
@@ -202,9 +205,9 @@ var inviteActionMeta = map[string]inviteActionMetaEntry{
 				CommonConfusions: []string{"Lists pending invitations, not accepted members. Use project.members for current members."},
 			},
 			"query": {
-				ValueSource:      "Substring to filter pending invitations by invite email or name.",
-				ExampleBinding:   `params.query:"@example.com"`,
-				CommonConfusions: []string{"query filters within this project's pending invitations. It does not replace project_id."},
+				ValueSource:      "Exact email address the invitation was sent to.",
+				ExampleBinding:   `params.query:"newhire@example.com"`,
+				CommonConfusions: []string{"A name or part of an address finds nothing. query filters within this project's pending invitations and does not replace project_id."},
 			},
 		},
 	},
@@ -221,9 +224,9 @@ var inviteActionMeta = map[string]inviteActionMetaEntry{
 				CommonConfusions: []string{"Lists pending invitations, not accepted members. Use group.members for current members."},
 			},
 			"query": {
-				ValueSource:      "Substring to filter pending invitations by invite email or name.",
-				ExampleBinding:   `params.query:"@example.com"`,
-				CommonConfusions: []string{"query filters within this group's pending invitations. It does not replace group_id."},
+				ValueSource:      "Exact email address the invitation was sent to.",
+				ExampleBinding:   `params.query:"newhire@example.com"`,
+				CommonConfusions: []string{"A name or part of an address finds nothing. query filters within this group's pending invitations and does not replace group_id."},
 			},
 		},
 	},

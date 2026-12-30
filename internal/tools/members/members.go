@@ -206,7 +206,7 @@ type GetInput struct {
 type AddInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id"              jsonschema:"Project ID or URL-encoded path,required"`
 	UserID       int64                `json:"user_id,omitempty"       jsonschema:"User ID to add (provide user_id or username)"`
-	Username     string               `json:"username,omitempty"      jsonschema:"Username to add (provide user_id or username)"`
+	Username     string               `json:"username,omitempty"      jsonschema:"Username to add (provide user_id or username). Several, separated by commas, are added in one call, which answers without the members, skips an unknown username and overwrites the access level, expiry and custom role of any who already belong"`
 	AccessLevel  int                  `json:"access_level"            jsonschema:"Access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A project grants no other level,required"`
 	ExpiresAt    string               `json:"expires_at,omitempty"    jsonschema:"Membership expiration date (YYYY-MM-DD)"`
 	MemberRoleID int64                `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID (Ultimate)"`
@@ -295,16 +295,17 @@ func GetInherited(ctx context.Context, client *gitlabclient.Client, input GetInp
 // members API (POST /projects/:id/members). The user may be identified
 // by either user_id or username. The AccessLevel must be one of
 // [toolutil.ProjectAccessLevels]; a MemberRoleID (Ultimate) may be
-// provided instead to attach a custom role.
-func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Output, error) {
+// provided instead to attach a custom role. GitLab may answer without the
+// member it was asked to add, which [ReadWriteAnswer] reads.
+func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (WriteOutput, error) {
 	if input.ProjectID == "" {
-		return Output{}, errors.New("memberAdd: project_id is required")
+		return WriteOutput{}, errors.New("memberAdd: project_id is required")
 	}
 	if input.UserID <= 0 && input.Username == "" {
-		return Output{}, errors.New("memberAdd: user_id or username is required. Name the user to add by one of them")
+		return WriteOutput{}, errors.New("memberAdd: user_id or username is required. Name the user to add by one of them")
 	}
 	if input.AccessLevel == 0 {
-		return Output{}, errors.New("memberAdd: access_level is required")
+		return WriteOutput{}, errors.New("memberAdd: access_level is required")
 	}
 
 	opts := &gl.AddProjectMemberOptions{
@@ -318,7 +319,7 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 	}
 	expiresAt, err := toolutil.ParseDateFieldString("expires_at", input.ExpiresAt)
 	if err != nil {
-		return Output{}, fmt.Errorf("memberAdd: %w", err)
+		return WriteOutput{}, fmt.Errorf("memberAdd: %w", err)
 	}
 	opts.ExpiresAt = expiresAt
 	if input.MemberRoleID != 0 {
@@ -326,25 +327,19 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	m, _, err := client.GL().ProjectMembers.AddProjectMember(string(input.ProjectID), opts, gl.WithContext(ctx),
+	m, resp, err := client.GL().ProjectMembers.AddProjectMember(string(input.ProjectID), opts, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"invite_source": input.InviteSource}))
 	if err != nil {
 		switch {
 		case toolutil.IsHTTPStatus(err, http.StatusConflict):
-			return Output{}, toolutil.WrapErrWithHint("memberAdd", err, "user is already a member of this project. Use project.member_edit to change their access level")
+			return WriteOutput{}, toolutil.WrapErrWithHint("memberAdd", err, "user is already a member of this project. Use project.member_edit to change their access level")
 		case toolutil.IsHTTPStatus(err, http.StatusNotFound):
-			return Output{}, toolutil.WrapErrWithHint("memberAdd", err, "user not found. Use user.list to search for the user")
+			return WriteOutput{}, toolutil.WrapErrWithHint("memberAdd", err, "user not found. Use user.list to search for the user")
 		default:
-			return Output{}, toolutil.WrapErrWithMessage("memberAdd", err)
+			return WriteOutput{}, toolutil.WrapErrWithMessage("memberAdd", err)
 		}
 	}
-	extra, err := toolutil.CapturedMember(captured)
-	if err != nil {
-		return Output{}, toolutil.WrapErr("memberAdd", err)
-	}
-	out := ToOutput(m, extra)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	return out, nil
+	return writeOutput("memberAdd", m, resp, captured)
 }
 
 // memberExpiry parses the expiry an edit sets, or returns nil when it sets
@@ -360,16 +355,17 @@ func memberExpiry(value *string) (*string, error) {
 // Edit modifies an existing project member's access level, expiration
 // date, or custom member role via the GitLab Project members API
 // (PUT /projects/:id/members/:user_id). Requires at least the same
-// access level as the target member.
-func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (Output, error) {
+// access level as the target member. GitLab answers without the member when
+// an administrator has to approve the change, which [ReadWriteAnswer] reads.
+func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (WriteOutput, error) {
 	if input.ProjectID == "" {
-		return Output{}, errors.New("memberEdit: project_id is required")
+		return WriteOutput{}, errors.New("memberEdit: project_id is required")
 	}
 	if input.UserID <= 0 {
-		return Output{}, toolutil.ErrRequiredInt64("memberEdit", "user_id")
+		return WriteOutput{}, toolutil.ErrRequiredInt64("memberEdit", "user_id")
 	}
 	if input.AccessLevel == 0 {
-		return Output{}, errors.New("memberEdit: access_level is required")
+		return WriteOutput{}, errors.New("memberEdit: access_level is required")
 	}
 
 	// GitLab takes a custom role off a member only on null, and an expiry is
@@ -379,7 +375,7 @@ func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (Ou
 	var nulls toolutil.BodyEdit
 	expiresAt, err := memberExpiry(toolutil.NullWhenZero(input.ExpiresAt, "expires_at", &nulls))
 	if err != nil {
-		return Output{}, fmt.Errorf("memberEdit: %w", err)
+		return WriteOutput{}, fmt.Errorf("memberEdit: %w", err)
 	}
 	opts := &gl.EditProjectMemberOptions{
 		AccessLevel: new(gl.AccessLevelValue(input.AccessLevel)),
@@ -388,22 +384,16 @@ func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (Ou
 	opts.MemberRoleID = toolutil.NullWhenZero(input.MemberRoleID, "member_role_id", &nulls)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	m, _, err := client.GL().ProjectMembers.EditProjectMember(string(input.ProjectID), input.UserID, opts, gl.WithContext(ctx),
+	m, resp, err := client.GL().ProjectMembers.EditProjectMember(string(input.ProjectID), input.UserID, opts, gl.WithContext(ctx),
 		toolutil.EditJSONBody(nulls))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return Output{}, toolutil.WrapErrWithHint("memberEdit", err, "you need at least the same or higher access level as the target member")
+			return WriteOutput{}, toolutil.WrapErrWithHint("memberEdit", err, "you need at least the same or higher access level as the target member")
 		}
-		return Output{}, toolutil.WrapErrWithStatusHint("memberEdit", err, http.StatusBadRequest,
+		return WriteOutput{}, toolutil.WrapErrWithStatusHint("memberEdit", err, http.StatusBadRequest,
 			"access_level must be one of "+toolutil.ProjectAccessLevels.Choices()+"; expires_at must be YYYY-MM-DD format; member_role_id (if provided) must exist for the namespace (Ultimate)")
 	}
-	extra, err := toolutil.CapturedMember(captured)
-	if err != nil {
-		return Output{}, toolutil.WrapErr("memberEdit", err)
-	}
-	out := ToOutput(m, extra)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	return out, nil
+	return writeOutput("memberEdit", m, resp, captured)
 }
 
 // Delete removes a member from a project via the GitLab Project

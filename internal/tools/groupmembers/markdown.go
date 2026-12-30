@@ -189,6 +189,7 @@ func FormatPendingMembersMarkdown(out PendingMembersOutput) string {
 
 func init() {
 	toolutil.RegisterMarkdown(FormatMemberMarkdown)
+	toolutil.RegisterMarkdown(FormatMemberWriteMarkdown)
 	toolutil.RegisterMarkdown(FormatShareMarkdown)
 	toolutil.RegisterMarkdown(FormatBillableMembersMarkdown)
 	toolutil.RegisterMarkdown(FormatBillableMembershipsMarkdown)

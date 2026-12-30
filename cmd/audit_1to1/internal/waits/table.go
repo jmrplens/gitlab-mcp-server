@@ -120,8 +120,10 @@ var upstreamWaits = []Entry{
 			LacksKey{Type: "InvitesOptions", Key: "invite_source"},
 			LacksKey{Type: "InvitesOptions", Key: "member_role_id"},
 			LacksKey{Type: "InvitesResult", Key: "queued_users"},
+			LacksKey{Type: "InvitesResult", Key: "reason"},
+			FieldKind{Type: "InvitesResult", Field: "Message", Kind: "map[string]string"},
 		},
-		Reason: "InvitesOptions models neither invite_source nor member_role_id, and InvitesResult models no queued_users, so both invitations post their own body and decode their own answer",
+		Reason: "InvitesOptions models neither invite_source nor member_role_id, and InvitesResult models no queued_users, no reason and no message that is one text, so both invitations post their own body and decode their own answer",
 	},
 	{
 		Category: CategoryUpstream,
