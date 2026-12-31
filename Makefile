@@ -247,12 +247,12 @@ REQUEST_INVENTORY_SHARDS=dist/request-inventory
 # cross-entity CI and merge request data, which adds some five minutes to a
 # first run.
 # The -timeout handed to go test by the licensed Docker run, test-e2e-ee. go
-# test applies it to each test binary on its own, so with the run naming two
-# packages, common and ee, each package gets the whole budget rather than the
-# two sharing it. E2E_GITLAB_TIMEOUT below is the same flag for the CE run.
-# On GitLab 19.6.1 the common package of the licensed run took 3439 seconds
-# on one complete run and outran 3600 on the next, so the budget is 90
-# minutes.
+# test applies it to each test binary on its own, so with the run naming three
+# packages, common, eebuild and ee, each package gets the whole budget rather
+# than the three sharing it. E2E_GITLAB_TIMEOUT below is the same flag for the
+# two unlicensed runs, and says how long common takes, the longest package of
+# all three: 4458 seconds in the licensed run on GitLab 19.7.0, too near the
+# 5400 this used to be, so the budget is 110 minutes.
 #
 # E2E_SWEEP_MIN_AGE, at e2e-clean-orphans, must stay above this timeout plus
 # the exit hooks' budgets: it is the only thing that keeps the orphan sweep off
@@ -261,7 +261,7 @@ REQUEST_INVENTORY_SHARDS=dist/request-inventory
 # plus those budgets' 8m reaches it, a timeout of 112 minutes or more at the 2h
 # default; a run given a longer timeout on the command line is one that test
 # cannot see, and e2e-clean-orphans below says what to do then.
-E2E_DOCKER_ENTERPRISE_TIMEOUT ?= 5400s
+E2E_DOCKER_ENTERPRISE_TIMEOUT ?= 6600s
 # Where the e2e Docker fixture is reached from the machine running the suite.
 # Docker itself follows DOCKER_HOST or the active context, so the fixture can
 # run on another host: `DOCKER_HOST=ssh://truenas
@@ -611,10 +611,12 @@ E2E_SERVER_BINARY=dist/e2e/$(BINARY_NAME)$(BINARY_EXT)
 # 30m0s" after 1800.077s. It was then 3600s, and the R-ROUTE scenarios on
 # GitLab 19.6.2 outgrew that too: a complete CE run of common panicked with
 # "test timed out after 1h0m0s" at 3601s, with 12 of its 481 tests still to
-# run. The figure is now 5400s, the licensed run's
-# (E2E_DOCKER_ENTERPRISE_TIMEOUT): common grows with every scenario, and a
-# timeout is meant to stop a hang rather than to cap a suite that is doing its
-# work.
+# run. It was then 5400s, and on GitLab 19.7.0 common took 4565s of it in the
+# CE run and 5212s in the unlicensed Enterprise one. The figure is now 6600s,
+# the licensed run's (E2E_DOCKER_ENTERPRISE_TIMEOUT): common grows with every
+# scenario, and a timeout is meant to stop a hang rather than to cap a suite
+# that is doing its work. The CI job, e2e-gitlab in e2e.yml, passes the same
+# figure, and its own timeout-minutes has to clear it.
 #
 # Raising it has a second consequence: E2E_SWEEP_MIN_AGE, at
 # e2e-clean-orphans, must stay above this timeout plus the exit hooks'
@@ -624,7 +626,7 @@ E2E_SERVER_BINARY=dist/e2e/$(BINARY_NAME)$(BINARY_EXT)
 # or more at the 2h default; raising it for one run on the command line
 # (E2E_GITLAB_TIMEOUT=3h) is invisible to that test, and e2e-clean-orphans
 # below says what to do then.
-E2E_GITLAB_TIMEOUT ?= 5400s
+E2E_GITLAB_TIMEOUT ?= 6600s
 
 # What makes the Docker runs of the rebuilt suite, test-e2e-ce, test-e2e-ee and
 # test-e2e-ee-free, the complete runs: the ones nothing may quietly leave out.
@@ -755,13 +757,13 @@ test-e2e-gitlab: ensure-gotestsum e2e-server-binary
 #
 # The default, 2h, outlasts every package of a run started with the default
 # timeouts above. Each package stamps its own start, and its tests end by its
-# timeout, E2E_GITLAB_TIMEOUT or E2E_DOCKER_ENTERPRISE_TIMEOUT (5400s each),
+# timeout, E2E_GITLAB_TIMEOUT or E2E_DOCKER_ENTERPRISE_TIMEOUT (6600s each),
 # since the binary's own alarm at that moment is a fatal panic. The
 # exit hooks therefore run only after tests that ended in time, and then on the
 # exit sweep's 5m and the World teardown's 3m budgets, which bound how long the
 # package's fixtures are in use: its timeout plus 8m. go test's own backstop
 # only shortens that: it sends SIGQUIT max(1m, timeout/10) past the timeout,
-# 9m at 5400s, and kills the binary up to timeout/10 after that.
+# 11m at 6600s, and kills the binary up to timeout/10 after that.
 # TestSweepMinAge_MakefileDefaults_OutlastEveryPackage fails when a default
 # timeout plus the exit hooks' 8m reaches E2E_SWEEP_MIN_AGE, a timeout of 112
 # minutes or more at the 2h default. It cannot see a run started with a longer

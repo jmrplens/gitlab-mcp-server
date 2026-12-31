@@ -110,7 +110,8 @@ purpose and a test that only asserts there was no error.
   there.
 - Docker, and the memory for the container stack: GitLab alone peaks at about 10 GiB in
   a complete EE run and is capped at 12 GiB, and the runner and the fixture services
-  need memory beside it.
+  need memory beside it. The Go process that drives the run, with the servers it
+  starts, needs 14 GiB of its own.
 - A host with room to spare. The container stack belongs on a bigger idle machine with
   the Go process local and pointed at it, rather than on a laptop that is also being
   used.
