@@ -100,7 +100,7 @@ func TestSearchProjects_IncludeArchived_FindsTheArchivedProject(t *testing.T) {
 		return project
 	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
 		s := e.On(surface)
-		query := map[string]any{"query": project.Name}
+		query := map[string]any{"query": searchTail(project.Name)}
 
 		with := harness.Eventually(s, actionSearchProjects, withParams(query, map[string]any{"include_archived": true}), searchInterval, searchWait,
 			func(out search.ProjectsOutput) bool { return projectFound(out, project.ID) })
