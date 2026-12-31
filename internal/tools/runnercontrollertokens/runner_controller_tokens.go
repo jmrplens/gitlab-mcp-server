@@ -197,12 +197,14 @@ func Rotate(ctx context.Context, client *gitlabclient.Client, input RotateInput)
 
 	t, _, err := client.GL().RunnerControllerTokens.RotateRunnerControllerToken(input.ControllerID, input.TokenID, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusUnauthorized) {
+		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("rotate runner controller token", err,
-				"the token may already be revoked or expired. A fresh token must be created via runner.controller_token_create")
+				"rotating runner controller tokens requires admin privileges")
 		}
+		// GitLab looks for the token among the active ones, so a revoked one is
+		// a 404. A 401 is about the calling token.
 		return Output{}, toolutil.WrapErrWithStatusHint("rotate runner controller token", err, http.StatusNotFound,
-			"verify token_id with runner.controller_token_list; admin-only API")
+			"the token may already be revoked or never existed. Verify token_id with runner.controller_token_list, or create a new token with runner.controller_token_create")
 	}
 	return toOutput(t), nil
 }
