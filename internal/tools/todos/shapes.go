@@ -195,7 +195,7 @@ type TodoTargetOut struct {
 
 	// Only available for type MergeRequest.
 	MergedAt                  string          `json:"merged_at,omitempty"`
-	ApprovalsBeforeMerge      int64           `json:"approvals_before_merge,omitempty"`
+	ApprovalsBeforeMerge      int64           `json:"approvals_before_merge,omitempty" tier:"premium"`
 	ForceRemoveSourceBranch   bool            `json:"force_remove_source_branch,omitempty"`
 	MergeCommitSHA            string          `json:"merge_commit_sha,omitempty"`
 	MergeWhenPipelineSucceeds bool            `json:"merge_when_pipeline_succeeds,omitempty"`

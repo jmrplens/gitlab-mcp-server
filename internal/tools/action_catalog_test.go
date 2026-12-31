@@ -2756,12 +2756,23 @@ func TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicens
 			"ldap_cn", "ldap_access", "ldap_group_links", "saml_group_links", "wiki_access_level", "duo_namespace_access_rules", "membership_lock",
 			"shared_runners_minutes_limit", "extra_shared_runners_minutes_limit", "prevent_forking_outside_group", "service_access_tokens_expiration_enforced",
 		}},
-		{"group.group_member_get", "username", []string{"membership_state"}},
-		{"project.get", "path_with_namespace", []string{"compliance_frameworks", "requirements_enabled", "requirements_access_level", "security_and_compliance_enabled"}},
-		{"project.member_get", "username", []string{"membership_state"}},
+		{"access.approve_project", "username", []string{"membership_state"}},
+		{"admin.cluster_agent_get", "name", []string{"is_receptive"}},
+		{"branch.get_protected", "push_access_levels", []string{"unprotect_access_levels", "code_owner_approval_required", "inherited"}},
+		{"environment.deployment_get", "iid", []string{"approvals", "approval_summary", "pending_approval_count"}},
+		{"group.group_member_get", "username", []string{"membership_state", "is_using_seat"}},
+		{"issue.get", "iid", []string{"blocking_issues_count"}},
+		{"project.get", "path_with_namespace", []string{
+			"compliance_frameworks", "requirements_enabled", "requirements_access_level", "security_and_compliance_enabled",
+			"auto_duo_code_review_enabled", "ai_governance_enabled",
+		}},
+		{"project.member_get", "username", []string{"membership_state", "is_using_seat"}},
+		{"project.mirror_get", "url", []string{"mirror_branch_regex"}},
 		{"snippet.get", "raw_url", []string{"repository_storage"}},
 		{"user.get", "username", []string{"using_license_seat", "scim_identities", "shared_runners_minutes_limit", "extra_shared_runners_minutes_limit"}},
-		{"user.namespace_get", "full_path", []string{"billable_members_count", "plan", "trial", "trial_ends_on"}},
+		{"user.namespace_get", "full_path", []string{
+			"billable_members_count", "plan", "trial", "trial_ends_on", "seats_in_use", "max_seats_used", "max_seats_used_changed_at", "end_date", "ci_minutes_usage",
+		}},
 	} {
 		t.Run(string(tc.id), func(t *testing.T) {
 			licensed, _ := actionOutputSchema(t, enterprise, tc.id)["properties"].(map[string]any)
@@ -2775,6 +2786,68 @@ func TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicens
 				}
 				if _, has := without[field]; has {
 					t.Errorf("%s advertises %s on Community Edition, which has no such key", tc.id, field)
+				}
+			}
+		})
+	}
+}
+
+// TestActionCatalog_KeysOfAnotherInstance_AreTaggedAtEveryDepth verifies that a
+// key GitLab's ee/ entities send carries the need GitLab's code asks for before
+// it sends the key, below the root too, where the output schema is not pruned
+// and the tag is all that says it. A need other than the build is read on an
+// Enterprise Edition without a license, which is the instance that must not be
+// told it gets the key.
+func TestActionCatalog_KeysOfAnotherInstance_AreTaggedAtEveryDepth(t *testing.T) {
+	catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate, Build: edition.BuildEnterprise, IncludeMCP: true})
+	const enterprise, dotCom, premium, ultimate = toolutil.NeedsEnterpriseBuild, toolutil.NeedsGitLabDotCom, "premium", "ultimate"
+	for _, tc := range []struct {
+		id     actioncatalog.ActionID
+		needs  string
+		fields []string
+	}{
+		{"admin.cluster_agent_list", enterprise, []string{"agents[].is_receptive"}},
+		{"admin.namespace_update", dotCom, []string{
+			"shared_runners_minutes_limit", "extra_shared_runners_minutes_limit", "additional_purchased_storage_size", "additional_purchased_storage_ends_on",
+		}},
+		{"branch.get_protected", ultimate, []string{"push_access_levels[].member_role_id", "push_access_levels[].member_role_name"}},
+		{"branch.get_protected", enterprise, []string{"push_access_levels[].user_id", "push_access_levels[].group_id"}},
+		{"environment.get", enterprise, []string{"cluster_agent.is_receptive"}},
+		{"group.get", dotCom, []string{"web_based_commit_signing_enabled"}},
+		{"group.get", ultimate, []string{"shared_with_groups[].member_role_id", "ldap_group_links[].member_role_id", "saml_group_links[].member_role_id"}},
+		{"group.members", enterprise, []string{"members[].membership_state", "members[].is_using_seat"}},
+		{"group.members", premium, []string{"members[].group_saml_identity", "members[].group_scim_identity", "members[].override"}},
+		{"group.members", ultimate, []string{"members[].member_role"}},
+		{"issue.link_get", enterprise, []string{"source_issue.blocking_issues_count"}},
+		{"issue.link_list", enterprise, []string{"relations[].blocking_issues_count"}},
+		{"issue.work_item_closing_mr_list", premium, []string{"closing_merge_requests[].merge_request.approvals_before_merge"}},
+		{"project.get", dotCom, []string{"web_based_commit_signing_enabled"}},
+		{"project.get", ultimate, []string{"secret_push_protection_enabled", "pre_receive_secret_detection_enabled"}},
+		{"project.integration_get", enterprise, []string{"integration.vulnerability_events"}},
+		{"project.members", enterprise, []string{"members[].membership_state", "members[].is_using_seat"}},
+		{"tag.get_protected", enterprise, []string{"create_access_levels[].user_id", "create_access_levels[].group_id"}},
+		{"user.get", enterprise, []string{"identities[].saml_provider_id"}},
+		{"user.key_get_with_user", enterprise, []string{
+			"user.scim_identities", "user.identities[].saml_provider_id", "user.shared_runners_minutes_limit", "user.extra_shared_runners_minutes_limit",
+		}},
+		{"user.namespace_get", dotCom, []string{
+			"shared_runners_minutes_limit", "extra_shared_runners_minutes_limit", "additional_purchased_storage_size", "additional_purchased_storage_ends_on",
+		}},
+		{"user.todo_list", premium, []string{"todos[].target.approvals_before_merge"}},
+	} {
+		t.Run(string(tc.id)+"/"+tc.needs, func(t *testing.T) {
+			action, ok := catalog.Action(tc.id)
+			if !ok {
+				t.Fatalf("%s missing from catalog", tc.id)
+			}
+			build := edition.BuildEnterprise
+			if tc.needs == enterprise {
+				build = edition.BuildCommunity
+			}
+			pruned := toolutil.TierPrunedFields(action.Route.OutputType, edition.Free, build)
+			for _, field := range tc.fields {
+				if got := pruned[field]; got != tc.needs {
+					t.Errorf("%s says its %s needs %q, want %q", tc.id, field, got, tc.needs)
 				}
 			}
 		})

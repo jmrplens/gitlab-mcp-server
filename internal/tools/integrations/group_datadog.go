@@ -49,7 +49,7 @@ type GroupDatadogItem struct {
 	PipelineEvents           bool   `json:"pipeline_events"`
 	PushEvents               bool   `json:"push_events"`
 	TagPushEvents            bool   `json:"tag_push_events"`
-	VulnerabilityEvents      bool   `json:"vulnerability_events"`
+	VulnerabilityEvents      bool   `json:"vulnerability_events" build:"ee"`
 	WikiPageEvents           bool   `json:"wiki_page_events"`
 	CommentOnEventEnabled    bool   `json:"comment_on_event_enabled"`
 	Inherited                bool   `json:"inherited"`

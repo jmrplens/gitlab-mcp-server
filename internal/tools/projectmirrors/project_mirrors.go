@@ -112,7 +112,7 @@ type Output struct {
 	LastUpdateStartedAt    string          `json:"last_update_started_at,omitempty"`
 	OnlyProtectedBranches  bool            `json:"only_protected_branches"`
 	KeepDivergentRefs      bool            `json:"keep_divergent_refs"`
-	MirrorBranchRegex      string          `json:"mirror_branch_regex,omitempty"`
+	MirrorBranchRegex      string          `json:"mirror_branch_regex,omitempty" build:"ee"`
 	AuthMethod             string          `json:"auth_method,omitempty"`
 	HostKeys               []HostKeyOutput `json:"host_keys,omitempty"`
 }

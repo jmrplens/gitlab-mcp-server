@@ -55,7 +55,7 @@ type Output struct {
 	Override          *bool               `json:"override,omitempty" tier:"premium"`
 	MembershipState   string              `json:"membership_state,omitempty" build:"ee"`
 	MemberRole        *MemberRoleOutput   `json:"member_role,omitempty" tier:"ultimate"`
-	IsUsingSeat       bool                `json:"is_using_seat,omitempty"`
+	IsUsingSeat       bool                `json:"is_using_seat,omitempty" build:"ee"`
 }
 
 // MemberUserOutput mirrors gl.MemberCreatedBy (the created_by object);

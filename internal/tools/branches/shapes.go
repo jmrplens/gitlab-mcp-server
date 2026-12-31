@@ -96,8 +96,8 @@ type BranchAccessDescriptionOutput struct {
 	AccessLevel            int    `json:"access_level"`
 	AccessLevelDescription string `json:"access_level_description"`
 	DeployKeyID            int64  `json:"deploy_key_id,omitempty"`
-	UserID                 int64  `json:"user_id,omitempty"`
-	GroupID                int64  `json:"group_id,omitempty"`
+	UserID                 int64  `json:"user_id,omitempty" build:"ee"`
+	GroupID                int64  `json:"group_id,omitempty" build:"ee"`
 	MemberRoleID           int64  `json:"member_role_id,omitempty" tier:"ultimate"`
 	MemberRoleName         string `json:"member_role_name,omitempty" tier:"ultimate"`
 }

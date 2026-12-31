@@ -94,10 +94,10 @@ type ProtectedOutput struct {
 	Name                      string                          `json:"name"`
 	PushAccessLevels          []BranchAccessDescriptionOutput `json:"push_access_levels"`
 	MergeAccessLevels         []BranchAccessDescriptionOutput `json:"merge_access_levels"`
-	UnprotectAccessLevels     []BranchAccessDescriptionOutput `json:"unprotect_access_levels,omitempty"`
+	UnprotectAccessLevels     []BranchAccessDescriptionOutput `json:"unprotect_access_levels,omitempty" build:"ee"`
 	AllowForcePush            bool                            `json:"allow_force_push"`
-	CodeOwnerApprovalRequired bool                            `json:"code_owner_approval_required"`
-	Inherited                 bool                            `json:"inherited"`
+	CodeOwnerApprovalRequired bool                            `json:"code_owner_approval_required" build:"ee"`
+	Inherited                 bool                            `json:"inherited" build:"ee"`
 
 	report *toolutil.ProtectedRefReport
 }

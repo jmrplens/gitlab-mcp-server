@@ -106,7 +106,7 @@ type RelationOutput struct {
 	LinkUpdatedAt  string            `json:"link_updated_at,omitempty"`
 
 	Links                *RelationLinksOutput        `json:"_links,omitempty"`
-	BlockingIssuesCount  int64                       `json:"blocking_issues_count,omitempty"`
+	BlockingIssuesCount  int64                       `json:"blocking_issues_count,omitempty" build:"ee"`
 	ClosedAt             string                      `json:"closed_at,omitempty"`
 	ClosedBy             *toolutil.UserBasicOutput   `json:"closed_by,omitempty"`
 	DiscussionLocked     bool                        `json:"discussion_locked"`
