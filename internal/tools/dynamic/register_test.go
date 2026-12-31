@@ -3126,6 +3126,38 @@ func normalizationLogCounts(t *testing.T, buf *bytes.Buffer) []int {
 	return counts
 }
 
+// TestFind_EachEnding_IsLoggedAsWhatItWas verifies the record a find leaves:
+// one per call, a completed one for a search that answered and a canceled one
+// for a search its context ended. The arguments of the deferred call that
+// wrote it were fixed before the search ran, so every find was logged as one
+// that worked.
+func TestFind_EachEnding_IsLoggedAsWhatItWas(t *testing.T) {
+	registry := NewRegistry(map[string]toolutil.ActionMap{
+		"gitlab_project": {"list": {Handler: func(context.Context, map[string]any) (any, error) { return map[string]string{}, nil }}},
+	})
+	tests := []struct {
+		name    string
+		ctx     context.Context
+		want    string
+		wantErr bool
+	}{
+		{name: "answered", ctx: t.Context(), want: "tool call completed"},
+		{name: "context ended", ctx: testutil.CancelledCtx(t), want: "tool call canceled", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logs := captureDebugSlog(t)
+			_, _, err := registry.Find(tt.ctx, nil, FindInput{Query: "project list"})
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("Find() error = %v, want an error: %t", err, tt.wantErr)
+			}
+			if got := strings.Count(logs.String(), `"msg":"tool call `); got != 1 || !strings.Contains(logs.String(), `"msg":"`+tt.want+`"`) {
+				t.Errorf("Find() logged %s, want one record %q", logs, tt.want)
+			}
+		})
+	}
+}
+
 // refusalLog is one "tool call refused" record: the call it names and why.
 type refusalLog struct {
 	Tool   string `json:"tool"`

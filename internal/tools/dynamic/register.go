@@ -813,19 +813,20 @@ func (r *Registry) Find(ctx context.Context, req *mcp.CallToolRequest, input Fin
 	ctx, cancel := toolutil.WithActionDeadline(ctx)
 	defer cancel()
 
-	// Logged like any other tool call, which it had not been. This is the
-	// entry point of the default surface (half of everything a model does
-	// here is a find) and it wrote only a DEBUG line, so at default verbosity
-	// a served call and a refused one were indistinguishable in the log. That
-	// is also the "find query" half of ADR-0011 IMP-008.
-	defer toolutil.LogToolCallAll(ctx, req, FindActionToolName, start, nil, nil)
-
 	// A cancelled search is an error rather than an empty result: the caller
 	// asked a question that was never answered, and answering "no matches"
 	// would be a different answer than the one the catalog holds.
+	//
+	// Both endings are logged like any other tool call, where they are known.
+	// This is the entry point of the default surface (half of everything a
+	// model does here is a find) and it wrote only a DEBUG line, so at default
+	// verbosity a served call and a refused one were indistinguishable in the
+	// log. That is also the "find query" half of ADR-0011 IMP-008.
 	matches, err := r.searchMatches(ctx, query, input.Limit, input.Explain)
 	if err != nil {
-		return nil, FindOutput{}, fmt.Errorf("gitlab_find_action: search stopped before it finished: %w", err)
+		err = fmt.Errorf("gitlab_find_action: search stopped before it finished: %w", err)
+		toolutil.LogToolCallAll(ctx, req, FindActionToolName, start, nil, err)
+		return nil, FindOutput{}, err
 	}
 	results := make([]FindResult, 0, len(matches))
 	for _, match := range matches {
@@ -867,7 +868,9 @@ func (r *Registry) Find(ctx context.Context, req *mcp.CallToolRequest, input Fin
 	if len(results) == 0 {
 		suggestions = r.suggestSearchTokens(query, noMatchSuggestionLimit)
 	}
-	return toolutil.ToolResultAnnotated(formatFindOutput(output, suggestions), toolutil.ContentDetail), output, nil
+	answer := toolutil.ToolResultAnnotated(formatFindOutput(output, suggestions), toolutil.ContentDetail)
+	toolutil.LogToolCallAll(ctx, req, FindActionToolName, start, answer, nil)
+	return answer, output, nil
 }
 
 // Execute dispatches one catalog action through the existing meta-tool handler.
