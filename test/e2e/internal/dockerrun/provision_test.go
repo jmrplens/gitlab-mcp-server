@@ -9,6 +9,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -455,6 +456,34 @@ func TestSeedMigrations_VersionNobodyLearns_PutsTheRowBack(t *testing.T) {
 			}
 			if tc.warned != "" {
 				assertLines(t, to.errOut.String(), []string{tc.warned, "psql: refused"}, nil)
+			}
+		})
+	}
+}
+
+// TestApplyRootSettings_SearchLimits_AreTurnedOff holds the two limits GitLab
+// counts searches under to 0, which is how a setting of that kind is turned
+// off: GitLab ships thirty searches a minute for a signed-in user, and the
+// scenarios that search all sign in as one.
+func TestApplyRootSettings_SearchLimits_AreTurnedOff(t *testing.T) {
+	var sent url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Errorf("the settings sent do not parse as a form: %v", err)
+		}
+		sent = r.PostForm
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	to := newTestOrchestrator(t, nil)
+	p := &provisioning{o: to.orchestrator, cfg: to.testConfig(t), base: server.URL, rootToken: "t"}
+	if err := p.applyRootSettings(context.Background()); err != nil {
+		t.Fatalf("applyRootSettings = %v", err)
+	}
+	for _, name := range []string{"search_rate_limit", "search_rate_limit_unauthenticated"} {
+		t.Run(name, func(t *testing.T) {
+			if got := sent[name]; !slices.Equal(got, []string{"0"}) {
+				t.Errorf("%s was sent as %v, want 0 once", name, got)
 			}
 		})
 	}

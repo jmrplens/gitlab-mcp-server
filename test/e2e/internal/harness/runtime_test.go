@@ -10,6 +10,7 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -417,6 +418,33 @@ func TestSlicesContainError_OneFailedProbe_IsEnough(t *testing.T) {
 	}
 	if !slicesContainError([]error{nil, errors.New("connection reset"), nil}) {
 		t.Fatal("a round with one dropped connection was reported as clean")
+	}
+}
+
+// TestDisableRateLimiting_SearchLimits_AreTurnedOff checks that the run turns
+// off the limits GitLab counts searches under beside its throttles, with the 0
+// GitLab reads as no limit rather than by leaving them out.
+func TestDisableRateLimiting_SearchLimits_AreTurnedOff(t *testing.T) {
+	var sent map[string]any
+	stub := startStubGitLab(t, stubRoute{pattern: "PUT /api/v4/application/settings", handler: func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
+			t.Errorf("the settings sent do not decode: %v", err)
+		}
+		writeStubJSON(w, map[string]any{})
+	}})
+	client, err := gitlabclient.NewClientWithTokenRetries(stub.URL, stubToken, false, true)
+	if err != nil {
+		t.Fatalf("building a client for the stub: %v", err)
+	}
+
+	disableRateLimiting(client)
+
+	for _, name := range []string{"search_rate_limit", "search_rate_limit_unauthenticated"} {
+		t.Run(name, func(t *testing.T) {
+			if got, present := sent[name]; !present || got != float64(0) {
+				t.Errorf("%s was sent as %v (present: %t), want 0", name, got, present)
+			}
+		})
 	}
 }
 
