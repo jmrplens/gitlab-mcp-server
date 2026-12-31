@@ -90,12 +90,14 @@ type Output struct {
 	EmailsDisabled                  bool                         `json:"emails_disabled"`
 	MentionsDisabled                bool                         `json:"mentions_disabled"`
 	CRMEnabled                      bool                         `json:"crm_enabled" jsonschema:"Whether Customer Relations Management (CRM) is enabled for the group"`
-	LDAPCN                          string                       `json:"ldap_cn,omitempty" tier:"premium"`
-	LDAPAccess                      int                          `json:"ldap_access,omitempty" tier:"premium"`
-	LDAPGroupLinks                  []LDAPGroupLinkOutput        `json:"ldap_group_links,omitempty"`
-	SAMLGroupLinks                  []SAMLGroupLinkOutput        `json:"saml_group_links,omitempty"`
-	WikiAccessLevel                 string                       `json:"wiki_access_level,omitempty" build:"registration"`
 	DefaultBranchProtection         int64                        `json:"default_branch_protection,omitempty"`
+	// What GitLab's EE prepend of the entity sends without asking for a
+	// license, so every Enterprise Edition build answers it.
+	LDAPCN          string                `json:"ldap_cn,omitempty" build:"ee"`
+	LDAPAccess      int                   `json:"ldap_access,omitempty" build:"ee"`
+	LDAPGroupLinks  []LDAPGroupLinkOutput `json:"ldap_group_links,omitempty" build:"ee"`
+	SAMLGroupLinks  []SAMLGroupLinkOutput `json:"saml_group_links,omitempty" build:"ee"`
+	WikiAccessLevel string                `json:"wiki_access_level,omitempty" build:"ee"`
 	// What lib/api/entities/group.rb and its EE prepend send that client-go's
 	// Group does not model, read from the captured response (ADR-0021).
 	ShowDiffPreviewInEmail                 bool  `json:"show_diff_preview_in_email"`
@@ -111,7 +113,7 @@ type Output struct {
 	DuoCodeReviewDecisionsEnabled      *bool                                   `json:"duo_code_review_decisions_enabled,omitempty" tier:"ultimate"`
 	BuiltInProjectTemplatesEnabled     *bool                                   `json:"built_in_project_templates_enabled,omitempty" tier:"premium"`
 	LockBuiltInProjectTemplatesEnabled *bool                                   `json:"lock_built_in_project_templates_enabled,omitempty" tier:"premium"`
-	DuoNamespaceAccessRules            []toolutil.DuoNamespaceAccessRuleOutput `json:"duo_namespace_access_rules,omitempty" tier:"premium"`
+	DuoNamespaceAccessRules            []toolutil.DuoNamespaceAccessRuleOutput `json:"duo_namespace_access_rules,omitempty" build:"ee"`
 	// GitLab.com only: ee/lib/gitlab/saas.rb gates both on Gitlab.com?, so a
 	// self-managed instance never sends either whatever its license.
 	WebBasedCommitSigningEnabled *bool `json:"web_based_commit_signing_enabled,omitempty" build:"gitlab.com"`
@@ -140,12 +142,12 @@ type DetailOutput struct {
 	PreventSharingGroupsOutsideHierarchy      bool                    `json:"prevent_sharing_groups_outside_hierarchy"`
 	EnabledGitAccessProtocol                  string                  `json:"enabled_git_access_protocol,omitempty"`
 	ExperimentFeaturesEnabled                 bool                    `json:"experiment_features_enabled" tier:"premium"`
-	MembershipLock                            bool                    `json:"membership_lock" tier:"premium"`
+	MembershipLock                            bool                    `json:"membership_lock" build:"ee"`
 	RunnersToken                              string                  `json:"runners_token,omitempty"`
 	SharedWithGroups                          []SharedWithGroupOutput `json:"shared_with_groups,omitempty"`
-	SharedRunnersMinutesLimit                 int64                   `json:"shared_runners_minutes_limit,omitempty" tier:"premium"`
-	ExtraSharedRunnersMinutesLimit            int64                   `json:"extra_shared_runners_minutes_limit,omitempty" tier:"premium"`
-	PreventForkingOutsideGroup                bool                    `json:"prevent_forking_outside_group" tier:"premium"`
+	SharedRunnersMinutesLimit                 int64                   `json:"shared_runners_minutes_limit,omitempty" build:"ee"`
+	ExtraSharedRunnersMinutesLimit            int64                   `json:"extra_shared_runners_minutes_limit,omitempty" build:"ee"`
+	PreventForkingOutsideGroup                bool                    `json:"prevent_forking_outside_group" build:"ee"`
 	IPRestrictionRanges                       string                  `json:"ip_restriction_ranges,omitempty" build:"registration"`
 	AllowedEmailDomainsList                   string                  `json:"allowed_email_domains_list,omitempty" tier:"premium"`
 	OnlyAllowMergeIfPipelineSucceeds          bool                    `json:"only_allow_merge_if_pipeline_succeeds" tier:"premium"`
@@ -160,7 +162,7 @@ type DetailOutput struct {
 	RequireSHAForMerge                     *bool                      `json:"require_sha_for_merge,omitempty"`
 	LockRequireSHAForMerge                 *bool                      `json:"lock_require_sha_for_merge,omitempty"`
 	StepUpAuthRequiredOAuthProvider        string                     `json:"step_up_auth_required_oauth_provider,omitempty"`
-	ServiceAccessTokensExpirationEnforced  *bool                      `json:"service_access_tokens_expiration_enforced,omitempty" tier:"premium"`
+	ServiceAccessTokensExpirationEnforced  *bool                      `json:"service_access_tokens_expiration_enforced,omitempty" build:"ee"`
 	AISettings                             *toolutil.AISettingsOutput `json:"ai_settings,omitempty" tier:"premium"`
 	UniqueProjectDownloadLimit             *int64                     `json:"unique_project_download_limit,omitempty" tier:"ultimate"`
 	UniqueProjectDownloadLimitIntervalSecs *int64                     `json:"unique_project_download_limit_interval_in_seconds,omitempty" tier:"ultimate"`
@@ -322,7 +324,7 @@ type MemberOutput struct {
 	GroupSAMLIdentity *SAMLIdentityOutput `json:"group_saml_identity,omitempty"`
 	GroupSCIMIdentity *SCIMIdentityOutput `json:"group_scim_identity,omitempty" tier:"premium"`
 	Override          *bool               `json:"override,omitempty" tier:"premium"`
-	MembershipState   string              `json:"membership_state,omitempty" tier:"premium"`
+	MembershipState   string              `json:"membership_state,omitempty" build:"ee"`
 	MemberRole        *MemberRoleOutput   `json:"member_role,omitempty"`
 	IsUsingSeat       bool                `json:"is_using_seat,omitempty"`
 }

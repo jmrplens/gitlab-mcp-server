@@ -58,14 +58,14 @@ type Output struct {
 	CanCreateProject               bool                    `json:"can_create_project"`
 	CanCreateGroup                 bool                    `json:"can_create_group"`
 	Note                           string                  `json:"note,omitempty"`
-	UsingLicenseSeat               bool                    `json:"using_license_seat" tier:"premium"`
+	UsingLicenseSeat               bool                    `json:"using_license_seat" build:"ee"`
 	ThemeID                        int64                   `json:"theme_id,omitempty"`
 	ColorSchemeID                  int64                   `json:"color_scheme_id,omitempty"`
-	SharedRunnersMinutesLimit      int64                   `json:"shared_runners_minutes_limit,omitempty" tier:"premium"`
-	ExtraSharedRunnersMinutesLimit int64                   `json:"extra_shared_runners_minutes_limit,omitempty" tier:"premium"`
+	SharedRunnersMinutesLimit      int64                   `json:"shared_runners_minutes_limit,omitempty" build:"ee"`
+	ExtraSharedRunnersMinutesLimit int64                   `json:"extra_shared_runners_minutes_limit,omitempty" build:"ee"`
 	NamespaceID                    int64                   `json:"namespace_id,omitempty"`
 	Identities                     []IdentityOutput        `json:"identities,omitempty"`
-	SCIMIdentities                 []SCIMIdentityOutput    `json:"scim_identities,omitempty" tier:"premium"`
+	SCIMIdentities                 []SCIMIdentityOutput    `json:"scim_identities,omitempty" build:"ee"`
 	CustomAttributes               []CustomAttributeOutput `json:"custom_attributes,omitempty"`
 	CreatedBy                      *BasicUserOutput        `json:"created_by,omitempty"`
 	// The profile keys GitLab's user entities send on every user, which
@@ -104,7 +104,7 @@ type Output struct {
 type IdentityOutput struct {
 	Provider       string `json:"provider"`
 	ExternUID      string `json:"extern_uid"`
-	SAMLProviderID *int64 `json:"saml_provider_id,omitempty" tier:"premium"`
+	SAMLProviderID *int64 `json:"saml_provider_id,omitempty" build:"ee"`
 }
 
 // SCIMIdentityOutput represents a SCIM identity associated with a user.

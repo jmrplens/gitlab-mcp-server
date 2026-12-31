@@ -87,7 +87,7 @@ type MemberOutput struct {
 	GroupSCIMIdentity *toolutil.SCIMIdentityOutput `json:"group_scim_identity,omitempty" tier:"premium"`
 	Email             string                       `json:"email,omitempty"`
 	Override          *bool                        `json:"override,omitempty" tier:"premium"`
-	MembershipState   string                       `json:"membership_state,omitempty" tier:"premium"`
+	MembershipState   string                       `json:"membership_state,omitempty" build:"ee"`
 	MemberRole        *toolutil.MemberRoleOutput   `json:"member_role,omitempty" tier:"ultimate"`
 }
 

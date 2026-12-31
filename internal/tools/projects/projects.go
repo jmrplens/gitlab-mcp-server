@@ -348,7 +348,7 @@ type Output struct {
 	PackageRegistryAccessLevel                string   `json:"package_registry_access_level,omitempty"`
 	BuildTimeout                              int64    `json:"build_timeout,omitempty"`
 	SuggestionCommitMessage                   string   `json:"suggestion_commit_message,omitempty"`
-	ComplianceFrameworks                      []string `json:"compliance_frameworks,omitempty" tier:"premium"`
+	ComplianceFrameworks                      []string `json:"compliance_frameworks,omitempty" build:"ee"`
 	ImportURL                                 string   `json:"import_url,omitempty"`
 	MergeRequestTitleRegex                    string   `json:"merge_request_title_regex,omitempty" tier:"premium"`
 	MergeRequestTitleRegexDescription         string   `json:"merge_request_title_regex_description,omitempty" tier:"premium"`
@@ -370,7 +370,7 @@ type Output struct {
 	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty"`
 	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty"`
 	MonitorAccessLevel               string `json:"monitor_access_level,omitempty"`
-	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" tier:"ultimate"`
+	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" build:"ee"`
 	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty"`
 	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty"`
 	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty"`
@@ -417,7 +417,7 @@ type Output struct {
 	ContainerRegistryImagePrefix string `json:"container_registry_image_prefix,omitempty"`
 
 	// Security and compliance (1:1 SDK parity).
-	SecurityAndComplianceEnabled     *bool `json:"security_and_compliance_enabled,omitempty" tier:"ultimate"`
+	SecurityAndComplianceEnabled     *bool `json:"security_and_compliance_enabled,omitempty" build:"ee"`
 	EnforceAuthChecksOnUploads       bool  `json:"enforce_auth_checks_on_uploads,omitempty"`
 	PreReceiveSecretDetectionEnabled *bool `json:"pre_receive_secret_detection_enabled,omitempty" tier:"ultimate"`
 	AutoDuoCodeReviewEnabled         *bool `json:"auto_duo_code_review_enabled,omitempty"`
@@ -431,7 +431,7 @@ type Output struct {
 	MergeRequestsTemplate                    string `json:"merge_requests_template,omitempty" tier:"premium"`
 	IssueBranchTemplate                      string `json:"issue_branch_template,omitempty"`
 	ExternalAuthorizationClassificationLabel string `json:"external_authorization_classification_label,omitempty" tier:"premium"`
-	RequirementsEnabled                      *bool  `json:"requirements_enabled,omitempty" tier:"ultimate"`
+	RequirementsEnabled                      *bool  `json:"requirements_enabled,omitempty" build:"ee"`
 	EmailsEnabled                            bool   `json:"emails_enabled"`
 	GroupRunnersEnabled                      *bool  `json:"group_runners_enabled,omitempty"`
 	ResourceGroupDefaultProcessMode          string `json:"resource_group_default_process_mode,omitempty"`

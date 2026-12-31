@@ -2739,6 +2739,48 @@ func TestCentralTierFilter_OutputSchemasArePrunedLenientlyPerTier(t *testing.T) 
 	}
 }
 
+// TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicense
+// verifies that a key GitLab's entity sends from ee/ without asking for a
+// license is in the output schema of an Enterprise Edition that has none, and
+// in none of a Community Edition instance. The key both builds send shows that
+// the row reads the object the action answers.
+func TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicense(t *testing.T) {
+	enterprise := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
+	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity, IncludeMCP: true})
+	for _, tc := range []struct {
+		id     actioncatalog.ActionID
+		both   string
+		fields []string
+	}{
+		{"group.get", "full_path", []string{
+			"ldap_cn", "ldap_access", "ldap_group_links", "saml_group_links", "wiki_access_level", "duo_namespace_access_rules", "membership_lock",
+			"shared_runners_minutes_limit", "extra_shared_runners_minutes_limit", "prevent_forking_outside_group", "service_access_tokens_expiration_enforced",
+		}},
+		{"group.group_member_get", "username", []string{"membership_state"}},
+		{"project.get", "path_with_namespace", []string{"compliance_frameworks", "requirements_enabled", "requirements_access_level", "security_and_compliance_enabled"}},
+		{"project.member_get", "username", []string{"membership_state"}},
+		{"snippet.get", "raw_url", []string{"repository_storage"}},
+		{"user.get", "username", []string{"using_license_seat", "scim_identities", "shared_runners_minutes_limit", "extra_shared_runners_minutes_limit"}},
+		{"user.namespace_get", "full_path", []string{"billable_members_count", "plan", "trial", "trial_ends_on"}},
+	} {
+		t.Run(string(tc.id), func(t *testing.T) {
+			licensed, _ := actionOutputSchema(t, enterprise, tc.id)["properties"].(map[string]any)
+			without, _ := actionOutputSchema(t, community, tc.id)["properties"].(map[string]any)
+			if _, has := without[tc.both]; !has {
+				t.Fatalf("%s advertises no %s on Community Edition", tc.id, tc.both)
+			}
+			for _, field := range tc.fields {
+				if _, has := licensed[field]; !has {
+					t.Errorf("%s advertises no %s on an Enterprise Edition without a license, which sends it", tc.id, field)
+				}
+				if _, has := without[field]; has {
+					t.Errorf("%s advertises %s on Community Edition, which has no such key", tc.id, field)
+				}
+			}
+		})
+	}
+}
+
 // TestCentralTierFilter_SearchCodeContextBound_SurvivesEveryTier verifies that
 // the bound the code search input publishes for num_context_lines, the 0 to 20
 // GitLab Enterprise accepts, reaches the catalog every surface projects from,

@@ -72,7 +72,7 @@ type Output struct {
 	ProjectID         int64                `json:"project_id,omitempty"`
 	WebURL            string               `json:"web_url"`
 	RawURL            string               `json:"raw_url"`
-	RepositoryStorage string               `json:"repository_storage,omitempty" tier:"premium"`
+	RepositoryStorage string               `json:"repository_storage,omitempty" build:"ee"`
 	Files             []FileOutput         `json:"files,omitempty"`
 	// SSHURLToRepo and HTTPURLToRepo clone the snippet's repository, and GitLab
 	// sends them once that repository exists.
