@@ -41,3 +41,12 @@ var schemaForOptions = sync.OnceValue(func() *jsonschema.ForOptions {
 		},
 	}
 })
+
+// SchemaFor reflects the JSON Schema of T the way every schema of this server
+// is reflected. A package that completes an input schema by hand starts from
+// it: jsonschema.For with no options publishes a [StringOrInt] as a string
+// alone, and the individual surface then refuses the numeric ID the other
+// surfaces take.
+func SchemaFor[T any]() (*jsonschema.Schema, error) {
+	return jsonschema.For[T](schemaForOptions())
+}

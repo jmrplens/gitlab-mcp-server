@@ -54,8 +54,8 @@ const (
 // DeleteByCNInput names the group LDAP link to delete by its common name
 // alone.
 type DeleteByCNInput struct {
-	GroupID string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	CN      string `json:"cn"       jsonschema:"LDAP Common Name of the link to delete, as group.ldap_link_list lists it,required"`
+	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	CN      string               `json:"cn"       jsonschema:"LDAP Common Name of the link to delete, as group.ldap_link_list lists it,required"`
 }
 
 // DeleteByCN deletes a group LDAP link named by its common name, through
@@ -71,7 +71,7 @@ func DeleteByCN(ctx context.Context, client *gitlabclient.Client, input DeleteBy
 	if strings.TrimSpace(input.CN) == "" {
 		return toolutil.ErrRequiredString(opDeleteLinkByCN, paramLDAPCN)
 	}
-	if _, err := client.GL().Groups.DeleteGroupLDAPLink(input.GroupID, input.CN, gl.WithContext(ctx)); err != nil {
+	if _, err := client.GL().Groups.DeleteGroupLDAPLink(string(input.GroupID), input.CN, gl.WithContext(ctx)); err != nil {
 		return toolutil.WrapErrWithHint(opDeleteLinkByCN, err, ldapLinkByCNHint)
 	}
 	return nil

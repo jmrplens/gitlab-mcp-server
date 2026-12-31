@@ -133,7 +133,7 @@ func toPATOutput(pat *gl.PersonalAccessToken) PATOutput {
 
 // ListInput holds parameters for listing group service accounts.
 type ListInput struct {
-	GroupID string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 	OrderBy string `json:"order_by,omitempty" jsonschema:"Order by id or username"`
@@ -154,7 +154,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		opts.Sort = &input.Sort
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	accounts, resp, err := client.GL().Groups.ListServiceAccounts(input.GroupID, opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput))
+	accounts, resp, err := client.GL().Groups.ListServiceAccounts(string(input.GroupID), opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
 		return ListOutput{}, fmt.Errorf("list group service accounts: %w", err)
 	}
@@ -174,8 +174,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 // GetInput holds parameters for retrieving one group service account.
 type GetInput struct {
-	GroupID          string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	ServiceAccountID int64  `json:"service_account_id" jsonschema:"Service account user ID,required"`
+	GroupID          toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	ServiceAccountID int64                `json:"service_account_id" jsonschema:"Service account user ID,required"`
 }
 
 // Get retrieves one service account of a group through
@@ -192,7 +192,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		return Output{}, toolutil.ErrFieldRequired("service_account_id")
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	sa, _, err := client.GL().Groups.GetServiceAccount(input.GroupID, input.ServiceAccountID, gl.WithContext(ctx))
+	sa, _, err := client.GL().Groups.GetServiceAccount(string(input.GroupID), input.ServiceAccountID, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("get group service account", err, http.StatusBadRequest,
 			"service_account_id names a user of this group who is not a service account; take the ID from group.service_account_list")
@@ -202,10 +202,10 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 
 // CreateInput holds parameters for creating a group service account.
 type CreateInput struct {
-	GroupID  string `json:"group_id" jsonschema:"Group ID or URL-encoded path (top-level only),required"`
-	Name     string `json:"name,omitempty" jsonschema:"Service account name"`
-	Username string `json:"username,omitempty" jsonschema:"Service account username"`
-	Email    string `json:"email,omitempty" jsonschema:"Service account email"`
+	GroupID  toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path (top-level only),required"`
+	Name     string               `json:"name,omitempty" jsonschema:"Service account name"`
+	Username string               `json:"username,omitempty" jsonschema:"Service account username"`
+	Email    string               `json:"email,omitempty" jsonschema:"Service account email"`
 }
 
 // Create creates a new group service account.
@@ -224,7 +224,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		opts.Email = &input.Email
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	sa, _, err := client.GL().Groups.CreateServiceAccount(input.GroupID, opts, gl.WithContext(ctx))
+	sa, _, err := client.GL().Groups.CreateServiceAccount(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, fmt.Errorf("create group service account: %w", err)
 	}
@@ -233,11 +233,11 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 
 // UpdateInput holds parameters for updating a group service account.
 type UpdateInput struct {
-	GroupID          string `json:"group_id" jsonschema:"Group ID or URL-encoded path (top-level only),required"`
-	ServiceAccountID int64  `json:"service_account_id" jsonschema:"Service account user ID,required"`
-	Name             string `json:"name,omitempty" jsonschema:"New name"`
-	Username         string `json:"username,omitempty" jsonschema:"New username"`
-	Email            string `json:"email,omitempty" jsonschema:"New email"`
+	GroupID          toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path (top-level only),required"`
+	ServiceAccountID int64                `json:"service_account_id" jsonschema:"Service account user ID,required"`
+	Name             string               `json:"name,omitempty" jsonschema:"New name"`
+	Username         string               `json:"username,omitempty" jsonschema:"New username"`
+	Email            string               `json:"email,omitempty" jsonschema:"New email"`
 }
 
 // Update updates a group service account.
@@ -259,7 +259,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		opts.Email = &input.Email
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	sa, _, err := client.GL().Groups.UpdateServiceAccount(input.GroupID, input.ServiceAccountID, opts, gl.WithContext(ctx))
+	sa, _, err := client.GL().Groups.UpdateServiceAccount(string(input.GroupID), input.ServiceAccountID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, fmt.Errorf("update group service account: %w", err)
 	}
@@ -268,9 +268,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 
 // DeleteInput holds parameters for deleting a group service account.
 type DeleteInput struct {
-	GroupID          string `json:"group_id" jsonschema:"Group ID or URL-encoded path (top-level only),required"`
-	ServiceAccountID int64  `json:"service_account_id" jsonschema:"Service account user ID,required"`
-	HardDelete       bool   `json:"hard_delete,omitempty" jsonschema:"Hard delete the service account"`
+	GroupID          toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path (top-level only),required"`
+	ServiceAccountID int64                `json:"service_account_id" jsonschema:"Service account user ID,required"`
+	HardDelete       bool                 `json:"hard_delete,omitempty" jsonschema:"Hard delete the service account"`
 }
 
 // Delete deletes a group service account.
@@ -285,7 +285,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	if input.HardDelete {
 		opts.HardDelete = &input.HardDelete
 	}
-	_, err := client.GL().Groups.DeleteServiceAccount(input.GroupID, input.ServiceAccountID, opts, gl.WithContext(ctx))
+	_, err := client.GL().Groups.DeleteServiceAccount(string(input.GroupID), input.ServiceAccountID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return fmt.Errorf("delete group service account: %w", err)
 	}
@@ -304,8 +304,8 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 // None of the three does anything a caller wants, so the input does not take
 // them (issue 1165).
 type ListPATInput struct {
-	GroupID          string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	ServiceAccountID int64  `json:"service_account_id" jsonschema:"Service account user ID,required"`
+	GroupID          toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	ServiceAccountID int64                `json:"service_account_id" jsonschema:"Service account user ID,required"`
 	toolutil.PaginationInput
 	Sort           string `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	Revoked        *bool  `json:"revoked,omitempty" jsonschema:"Filter by revoked state: true returns only revoked tokens, false only active ones"`
@@ -359,7 +359,7 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, input ListPATInp
 	); err != nil {
 		return ListPATOutput{}, err
 	}
-	tokens, resp, err := client.GL().Groups.ListServiceAccountPersonalAccessTokens(input.GroupID, input.ServiceAccountID, opts, gl.WithContext(ctx))
+	tokens, resp, err := client.GL().Groups.ListServiceAccountPersonalAccessTokens(string(input.GroupID), input.ServiceAccountID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListPATOutput{}, fmt.Errorf("list service account PATs: %w", err)
 	}
@@ -375,12 +375,12 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, input ListPATInp
 
 // CreatePATInput holds parameters for creating a service account PAT.
 type CreatePATInput struct {
-	GroupID          string   `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	ServiceAccountID int64    `json:"service_account_id" jsonschema:"Service account user ID,required"`
-	Name             string   `json:"name" jsonschema:"Token name,required"`
-	Scopes           []string `json:"scopes" jsonschema:"Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing,required"`
-	Description      string   `json:"description,omitempty" jsonschema:"Token description"`
-	ExpiresAt        string   `json:"expires_at,omitempty" jsonschema:"Expiration date (YYYY-MM-DD)"`
+	GroupID          toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	ServiceAccountID int64                `json:"service_account_id" jsonschema:"Service account user ID,required"`
+	Name             string               `json:"name" jsonschema:"Token name,required"`
+	Scopes           []string             `json:"scopes" jsonschema:"Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing,required"`
+	Description      string               `json:"description,omitempty" jsonschema:"Token description"`
+	ExpiresAt        string               `json:"expires_at,omitempty" jsonschema:"Expiration date (YYYY-MM-DD)"`
 }
 
 // CreatePAT creates a new personal access token for a group service account.
@@ -409,7 +409,7 @@ func CreatePAT(ctx context.Context, client *gitlabclient.Client, input CreatePAT
 		return PATOutput{}, err
 	}
 	opts.ExpiresAt = expiresAt
-	pat, _, err := client.GL().Groups.CreateServiceAccountPersonalAccessToken(input.GroupID, input.ServiceAccountID, opts, gl.WithContext(ctx))
+	pat, _, err := client.GL().Groups.CreateServiceAccountPersonalAccessToken(string(input.GroupID), input.ServiceAccountID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return PATOutput{}, fmt.Errorf("create service account PAT: %w", err)
 	}
@@ -418,9 +418,9 @@ func CreatePAT(ctx context.Context, client *gitlabclient.Client, input CreatePAT
 
 // RevokePATInput holds parameters for revoking a service account PAT.
 type RevokePATInput struct {
-	GroupID          string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	ServiceAccountID int64  `json:"service_account_id" jsonschema:"Service account user ID,required"`
-	TokenID          int64  `json:"token_id" jsonschema:"Personal access token ID to revoke,required"`
+	GroupID          toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	ServiceAccountID int64                `json:"service_account_id" jsonschema:"Service account user ID,required"`
+	TokenID          int64                `json:"token_id" jsonschema:"Personal access token ID to revoke,required"`
 }
 
 // RevokePAT revokes a personal access token for a group service account.
@@ -434,7 +434,7 @@ func RevokePAT(ctx context.Context, client *gitlabclient.Client, input RevokePAT
 	if input.TokenID == 0 {
 		return toolutil.ErrFieldRequired("token_id")
 	}
-	_, err := client.GL().Groups.RevokeServiceAccountPersonalAccessToken(input.GroupID, input.ServiceAccountID, input.TokenID, gl.WithContext(ctx))
+	_, err := client.GL().Groups.RevokeServiceAccountPersonalAccessToken(string(input.GroupID), input.ServiceAccountID, input.TokenID, gl.WithContext(ctx))
 	if err != nil {
 		return fmt.Errorf("revoke service account PAT: %w", err)
 	}
@@ -443,10 +443,10 @@ func RevokePAT(ctx context.Context, client *gitlabclient.Client, input RevokePAT
 
 // RotatePATInput holds parameters for rotating a service account PAT.
 type RotatePATInput struct {
-	GroupID          string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	ServiceAccountID int64  `json:"service_account_id" jsonschema:"Service account user ID,required"`
-	TokenID          int64  `json:"token_id" jsonschema:"Personal access token ID to rotate,required"`
-	ExpiresAt        string `json:"expires_at,omitempty" jsonschema:"Expiration date for the new token (YYYY-MM-DD)"`
+	GroupID          toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	ServiceAccountID int64                `json:"service_account_id" jsonschema:"Service account user ID,required"`
+	TokenID          int64                `json:"token_id" jsonschema:"Personal access token ID to rotate,required"`
+	ExpiresAt        string               `json:"expires_at,omitempty" jsonschema:"Expiration date for the new token (YYYY-MM-DD)"`
 }
 
 // RotatePAT rotates a personal access token for a group service account,
@@ -466,7 +466,7 @@ func RotatePAT(ctx context.Context, client *gitlabclient.Client, input RotatePAT
 		return PATOutput{}, err
 	}
 	opts := &gl.RotateServiceAccountPersonalAccessTokenOptions{ExpiresAt: expiresAt}
-	pat, _, err := client.GL().Groups.RotateServiceAccountPersonalAccessToken(input.GroupID, input.ServiceAccountID, input.TokenID, opts, gl.WithContext(ctx))
+	pat, _, err := client.GL().Groups.RotateServiceAccountPersonalAccessToken(string(input.GroupID), input.ServiceAccountID, input.TokenID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return PATOutput{}, fmt.Errorf("rotate service account PAT: %w", err)
 	}

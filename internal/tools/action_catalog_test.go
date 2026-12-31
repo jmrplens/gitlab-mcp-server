@@ -4444,6 +4444,63 @@ func TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest(t *testing.T)
 	}
 }
 
+// TestEveryProjectAndGroupID_TakenAsText_IsPublishedAsANumberToo holds every
+// project_id and group_id of the catalog that takes a path to taking the
+// numeric ID as a number as well. The individual tools publish the action's
+// input schema as their own and the SDK validates a call against it before
+// the handler decodes anything, so an ID published as a string alone refuses
+// the number GitLab itself answers with, which a model passes on as it read
+// it. The actions are the self-managed catalog's and those only GitLab.com's
+// catalog holds.
+func TestEveryProjectAndGroupID_TakenAsText_IsPublishedAsANumberToo(t *testing.T) {
+	actions := slices.Concat(
+		mustBuildActionCatalog(t, testutil.NewTestClient(t, http.NotFoundHandler()), ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
+		mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
+	)
+	judged := map[string]bool{}
+	for _, action := range actions {
+		props, _ := action.Route.InputSchema["properties"].(map[string]any)
+		for _, name := range []string{"project_id", "group_id"} {
+			prop, _ := props[name].(map[string]any)
+			types := publishedTypes(prop)
+			call := string(action.ID) + "/" + name
+			if judged[call] || !slices.Contains(types, "string") {
+				continue
+			}
+			judged[call] = true
+			t.Run(call, func(t *testing.T) {
+				if !slices.Contains(types, "integer") {
+					t.Errorf("%s publishes %s as %v, want integer beside string", action.ID, name, types)
+				}
+			})
+		}
+	}
+	// One action of each shape an ID is declared in: the shared reflection, a
+	// schema of the package's own and an optional scope.
+	want := []string{"project.get/project_id", "snippet.project_create/project_id", "search.code/group_id"}
+	if missing := slices.DeleteFunc(want, func(call string) bool { return judged[call] }); len(missing) > 0 {
+		t.Errorf("judged %d IDs, want %v among them", len(judged), missing)
+	}
+}
+
+// publishedTypes returns the types a schema property states, whether it
+// states one or a list of them.
+func publishedTypes(prop map[string]any) []string {
+	switch stated := prop["type"].(type) {
+	case string:
+		return []string{stated}
+	case []any:
+		types := make([]string, 0, len(stated))
+		for _, one := range stated {
+			if text, ok := one.(string); ok {
+				types = append(types, text)
+			}
+		}
+		return types
+	}
+	return nil
+}
+
 // enumGuardRefusal is the wording of the refusal toolutil's enum guard makes,
 // which no decoder error and no domain check shares. Requiring it is what
 // makes the drive below about the guard: a protected environment's level
