@@ -2512,6 +2512,26 @@ func TestListWorkItemTypes_NotFound(t *testing.T) {
 	}
 }
 
+// TestListWorkItemTypes_NotFoundStatus_AsksForThePathAlone holds the advice on
+// a 404 to the path. No type needs a license to be listed, so naming one would
+// send the caller to pay for what a corrected path answers.
+func TestListWorkItemTypes_NotFoundStatus_AsksForThePathAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+
+	_, err := ListWorkItemTypes(t.Context(), client, ListWorkItemTypesInput{FullPath: "nonexistent/project"})
+	if err == nil {
+		t.Fatal(errExpectedNil)
+	}
+	if !strings.Contains(err.Error(), "Suggestion: verify full_path with project.list or group.list") {
+		t.Errorf("error %q does not say to check full_path", err)
+	}
+	if strings.Contains(err.Error(), "Premium") || strings.Contains(err.Error(), "Ultimate") {
+		t.Errorf("error %q names a license, and no type needs one to be listed", err)
+	}
+}
+
 // TestListWorkItemTypes_OnlyAvailable_TellsFalseFromLeftOut holds
 // only_available to the three things a caller can say. Left out, GitLab answers
 // the types the namespace's license and flags serve, and false asks for every
