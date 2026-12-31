@@ -1223,25 +1223,34 @@ func TestRunTrigger_APIError(t *testing.T) {
 	}
 }
 
-// TestRunTrigger_RefusedCredential_CarriesTheRevokedTokenHint verifies both
-// statuses GitLab refuses a trigger token with reach the hint that says the
-// token is the problem. A test asserting only that an error came back cannot
-// tell that hint from the generic one, which is what let the disjunction
-// collapse to a conjunction no status can satisfy.
-func TestRunTrigger_RefusedCredential_CarriesTheRevokedTokenHint(t *testing.T) {
-	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
-		t.Run(http.StatusText(status), func(t *testing.T) {
+// TestRunTrigger_RefusedToken_CarriesTheHintOfItsKind holds the hint of each
+// refusal to the token GitLab answers it for. A trigger token it does not find,
+// or finds on another project, is a 404. A 401 is a CI/CD job token it found
+// and no longer accepts, and a 403 is no answer of the route to a token, so it
+// carries no hint.
+func TestRunTrigger_RefusedToken_CarriesTheHintOfItsKind(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		body   string
+		want   string
+	}{
+		{name: "unknown trigger token", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, want: "pipeline.trigger_list"},
+		{name: "job token of a finished job", status: http.StatusUnauthorized, body: `{"message":"Job is not running"}`, want: "CI/CD job token"},
+		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, status, `{"message":"401 Unauthorized"}`)
+				testutil.RespondJSON(w, tt.status, tt.body)
 			}))
-			_, err := RunTrigger(context.Background(), client, RunInput{
-				ProjectID: "1", Ref: "main", Token: "revoked",
-			})
+			_, err := RunTrigger(t.Context(), client, RunInput{ProjectID: "1", Ref: "main", Token: "tok123"})
 			if err == nil {
 				t.Fatal(errExpectedAPI)
 			}
-			if !strings.Contains(err.Error(), "revoked") {
-				t.Errorf("error = %v, want the revoked-token hint", err)
+			_, suggestion, hinted := strings.Cut(err.Error(), "Suggestion: ")
+			if hinted != (tt.want != "") || !strings.Contains(suggestion, tt.want) {
+				t.Errorf("error = %v, want a suggestion naming %q, or none for an empty one", err, tt.want)
 			}
 		})
 	}
