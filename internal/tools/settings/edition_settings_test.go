@@ -105,6 +105,38 @@ func TestEnterpriseSettings_AgreeWithWhatEachSettingSays(t *testing.T) {
 	}
 }
 
+// TestGitLabDotComSettings_AreTheOnesDescribedAsSuch verifies that a setting
+// said to work on GitLab.com alone is offered there alone, and the reverse,
+// but for one nothing here describes. The limits of resource usage and the
+// address and key of the observability provisioner are GitLab.com's in
+// GitLab's pages and not in its code, which reads them on any instance.
+func TestGitLabDotComSettings_AreTheOnesDescribedAsSuch(t *testing.T) {
+	const undescribed = "check_namespace_plan"
+	needs, described := EditionNeeds(), 0
+	for name, spec := range knownSettings() {
+		says := strings.Contains(spec.about, "GitLab.com only.")
+		if says {
+			described++
+		}
+		if withheld := needs["settings."+name] == toolutil.NeedsGitLabDotCom; withheld != says {
+			t.Errorf("%s is said to work on GitLab.com alone = %t, and offered there alone = %t", name, says, withheld)
+		}
+	}
+	if _, known := knownSettings()[undescribed]; known || needs["settings."+undescribed] != toolutil.NeedsGitLabDotCom {
+		t.Errorf("%s is described = %t and needs %q, want it undescribed and to need GitLab.com", undescribed, known, needs["settings."+undescribed])
+	}
+	if got, want := len(enterpriseSettings[toolutil.NeedsGitLabDotCom]), described+1; got != want {
+		t.Errorf("%d settings are offered on GitLab.com alone, want the %d described as such and %s", got, described, undescribed)
+	}
+	for _, name := range []string{"resource_usage_limits", "o11y_provisioner_url", "o11y_provisioner_api_key"} {
+		t.Run(name, func(t *testing.T) {
+			if need, named := needs["settings."+name]; named {
+				t.Errorf("%s needs %q, want it offered everywhere", name, need)
+			}
+		})
+	}
+}
+
 // assertTaken checks what out says of the setting name: that the instance takes
 // it when want is empty, and otherwise that it begins with want and is not
 // listed among the ones to look up.

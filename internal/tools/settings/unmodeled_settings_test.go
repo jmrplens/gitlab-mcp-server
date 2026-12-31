@@ -235,7 +235,7 @@ func TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
 		"product_analytics_enabled":                                  {"product_analytics_features feature flag"},
 		"protected_paths_for_get_request_raw":                        {"only while throttle_protected_paths_enabled is"},
 		"protected_paths_raw":                                        {"only while throttle_protected_paths_enabled is"},
-		"resource_usage_limits":                                      {"enable_sidekiq_resource_usage_tracking and sidekiq_throttling_middleware feature flags", "GitLab.com only."},
+		"resource_usage_limits":                                      {"enable_sidekiq_resource_usage_tracking and sidekiq_throttling_middleware feature flags are on."},
 		"root_moved_permanently_redirection":                         {"a visitor who is not signed in"},
 		"rubygems_package_requests_forwarding":                       {readNowhere, "Premium license."},
 		"secret_detection_service_auth_token":                        {"use_secret_detection_service feature flag", "GitLab.com only."},
