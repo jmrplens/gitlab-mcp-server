@@ -94,7 +94,7 @@ Before it calls GitLab, the server checks the envelope: a call naming an action 
 
 The `action` enum lists the actions the server registered for the tool, after the narrowing below and the operator's exclusions by name, so a model is not offered what the session's configuration withheld. A fine-grained token's grant does not narrow it, since the grant is checked on each call. A call naming an action the session's configuration withheld from the tool is still answered with its cause rather than as a value outside the enum, which would read as a typo and leave a model concluding the capability is missing. The answer is the one the dynamic surface gives, with the meta-tool's name and the action as the call spelled it ([When an action is withheld from the session](/gitlab-mcp-server/tools/dynamic-tools/#when-an-action-is-withheld-from-the-session)):
 
-- **The instance's tier.** On a Free instance with `GITLAB_MCP_TOOL_SURFACE=meta`, `gitlab_project` with `{"action":"approval_config_get"}` is answered:
+- **The instance's tier.** On an Enterprise Edition instance detected as Free, with `GITLAB_MCP_TOOL_SURFACE=meta`, `gitlab_project` with `{"action":"approval_config_get"}` gets the answer below. Community Edition takes no license, so its answer says that instead ([the text](/gitlab-mcp-server/tools/dynamic-tools/#when-an-action-is-withheld-from-the-session)):
 
   ```text
   gitlab_project: action "approval_config_get" exists but is not available: it needs GitLab Premium or Ultimate, and this instance's tier was detected as GitLab Free, so a narrowed action surface was built. If the instance is licensed for it, the detection was wrong: ask the operator to pin the tier with GITLAB_MCP_TIER or --tier. Do not report the capability as missing.
