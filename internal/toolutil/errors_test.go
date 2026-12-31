@@ -3348,16 +3348,17 @@ func TestWrapErrWithMessage_ExpiredToken_SaysTheTokenWasRejected(t *testing.T) {
 
 // TestWrapErrWithHint_GraphQLRefusedTheToken_LeadsWithTheVerdict verifies the
 // composition a GraphQL-backed handler hands a model for an unusable token:
-// the credential verdict, where it used to read "unexpected error". Only the
-// part in front of the cause is asserted, since the cause is client-go's own
-// rendering of *gl.GraphQLResponseError.
+// the credential verdict, where it used to read "unexpected error", and not
+// the handler's hint about the project, which is not what GitLab refused. Only
+// the part in front of the cause is asserted, since the cause is client-go's
+// own rendering of *gl.GraphQLResponseError.
 func TestWrapErrWithHint_GraphQLRefusedTheToken_LeadsWithTheVerdict(t *testing.T) {
 	const hint = "verify the project fullPath is correct and your token has access to security features"
 	err := graphQLAnswer(t, "", http.StatusUnauthorized, graphQLInvalidTokenBody)
 
 	got := WrapErrWithHint("list_vulnerabilities", err, hint).Error()
-	if want := "list_vulnerabilities: " + rejectedTokenSemantic + ". Suggestion: " + hint + ": "; !strings.HasPrefix(got, want) {
-		t.Errorf("WrapErrWithHint() = %q, want it to open with %q", got, want)
+	if want := "list_vulnerabilities: " + rejectedTokenSemantic + ": "; !strings.HasPrefix(got, want) || strings.Contains(got, hint) {
+		t.Errorf("WrapErrWithHint() = %q, want it to open with %q and to leave the hint out", got, want)
 	}
 }
 
@@ -3649,15 +3650,22 @@ func TestIsPermissionRefusal_ReadsWhatGitLabAnswered(t *testing.T) {
 // composition a GraphQL-backed handler hands a model for the status its hint
 // was written for: the classification, then the hint. Every WrapErrWithStatusHint
 // on the GraphQL path used to drop its hint, since the status check it asks
-// could not see the status through client-go's wrapper.
+// could not see the status through client-go's wrapper. A 403 is the exception:
+// GraphQL answers it only when it refuses the caller, which no hint is about.
 func TestWrapErrWithStatusHint_GraphQLRefusal_AttachesTheHint(t *testing.T) {
 	const hint = "check that the group has epics enabled and that you can read them"
-	err := graphQLAnswer(t, "", http.StatusForbidden, graphQLForbiddenBody)
+	err := graphQLAnswer(t, "", http.StatusUnprocessableEntity, `{"errors":[{"message":"Query is too complex"}]}`)
 
 	t.Run("the status the hint is for", func(t *testing.T) {
-		got := WrapErrWithStatusHint("epicGet", err, http.StatusForbidden, hint).Error()
-		if want := "epicGet: " + ClassifyHTTPStatus(http.StatusForbidden) + ". Suggestion: " + hint + ": "; !strings.HasPrefix(got, want) {
+		got := WrapErrWithStatusHint("epicGet", err, http.StatusUnprocessableEntity, hint).Error()
+		if want := "epicGet: " + ClassifyHTTPStatus(http.StatusUnprocessableEntity) + ". Suggestion: " + hint + ": "; !strings.HasPrefix(got, want) {
 			t.Errorf("WrapErrWithStatusHint() = %q, want it to open with %q", got, want)
+		}
+	})
+	t.Run("a refusal of the caller", func(t *testing.T) {
+		refused := graphQLAnswer(t, "", http.StatusForbidden, graphQLForbiddenBody)
+		if got := WrapErrWithStatusHint("epicGet", refused, http.StatusForbidden, hint).Error(); strings.Contains(got, hint) {
+			t.Errorf("WrapErrWithStatusHint() = %q, want no hint after a refusal of the caller", got)
 		}
 	})
 	t.Run("another status", func(t *testing.T) {
@@ -4591,26 +4599,40 @@ func TestWrapErrWithHint_FineGrainedRefusal_DropsTheHandlersHint(t *testing.T) {
 	})
 }
 
-// TestWrapErrWithHint_CredentialRefusedWith403_DropsTheHandlersHint verifies
-// that the hint of a handler does not follow a 403 that refuses the token's
-// scopes or the account, however the handler keyed it, and that the
-// composition is then WrapErrWithMessage's. A 403 that may be a role, and any
-// other status, keep the hint.
-func TestWrapErrWithHint_CredentialRefusedWith403_DropsTheHandlersHint(t *testing.T) {
+// TestWrapErrWithHint_CredentialRefused_DropsTheHandlersHint verifies that the
+// hint of a handler does not follow a 401 that refuses the token or a 403 that
+// refuses its scopes or the account, however the handler keyed it, and that the
+// composition is then WrapErrWithMessage's. A 401 or 403 that may be a role,
+// and any other status, keep the hint. The hint that is about the calling
+// credential follows either 401 and no other refusal of the credential.
+func TestWrapErrWithHint_CredentialRefused_DropsTheHandlersHint(t *testing.T) {
 	const roleHint = "updating the pipeline requires the Developer role"
 	for _, tc := range []struct {
-		name   string
-		status int
-		body   string
-		hinted bool
+		name           string
+		status         int
+		body           string
+		graphQL        bool
+		hinted         bool
+		credentialHint bool
 	}{
-		{"a scope the token lacks", http.StatusForbidden, `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`, false},
-		{"a blocked account", http.StatusForbidden, `{"message":"403 Forbidden - Your account has been blocked"}`, false},
-		{"a role", http.StatusForbidden, `{"message":"403 Forbidden"}`, true},
-		{"a conflict", http.StatusConflict, `{"message":"409 Conflict"}`, true},
+		{name: "a scope the token lacks", status: http.StatusForbidden, body: `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`},
+		{name: "a blocked account", status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked"}`},
+		{name: "a revoked token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`, credentialHint: true},
+		{name: "a token GraphQL refused", status: http.StatusUnauthorized, body: `{"errors":[{"message":"Invalid token"}]}`, graphQL: true, credentialHint: true},
+		{name: "a role refused with 401", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, hinted: true, credentialHint: true},
+		{name: "a role", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, hinted: true, credentialHint: true},
+		{name: "a conflict", status: http.StatusConflict, body: `{"message":"409 Conflict"}`, hinted: true, credentialHint: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, refusal := restAnswer(t, http.MethodPut, "projects/1/pipelines/2/metadata", tc.status, tc.body)
+			var refusal error
+			if tc.graphQL {
+				refusal = graphQLAnswer(t, "", tc.status, tc.body)
+			} else {
+				_, refusal = restAnswer(t, http.MethodPut, "projects/1/pipelines/2/metadata", tc.status, tc.body)
+			}
+			if got := WrapErrWithCredentialHint("pipelineUpdate", refusal, roleHint).Error(); strings.Contains(got, "Suggestion: "+roleHint) != tc.credentialHint {
+				t.Errorf("WrapErrWithCredentialHint() = %q, carries the hint: %t, want %t", got, !tc.credentialHint, tc.credentialHint)
+			}
 			for wrapper, got := range map[string]string{
 				"WrapErrWithHint":       WrapErrWithHint("pipelineUpdate", refusal, roleHint).Error(),
 				"WrapErrWithStatusHint": WrapErrWithStatusHint("pipelineUpdate", refusal, tc.status, roleHint).Error(),

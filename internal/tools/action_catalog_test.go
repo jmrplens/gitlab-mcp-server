@@ -3729,24 +3729,39 @@ func TestRoleHint_EveryCorrectedRoute_FollowsAPermissionRefusalAndNothingElse(t 
 	}
 }
 
-// TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion drives every
-// action of the Ultimate catalog, with a placeholder in every required input,
-// against a GitLab that refuses the token's scope and one that refuses the
-// account, and requires an answer with no suggestion: what a handler suggests
-// for its 403 is a role, a license or an owner, and neither refusal is about
-// one. [roleHintRoutes] holds the hint itself for the actions it lists; this
-// holds that no other action gives one where it cannot be right.
-func TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion(t *testing.T) {
-	for name, body := range map[string]string{
-		"a scope the token lacks": `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`,
-		"a blocked account":       `{"message":"403 Forbidden - Your account has been blocked"}`,
+// credentialHintActions are the actions whose suggestion for a 401 is about the
+// calling token itself, so it stays when GitLab says it refused that token: a
+// rotation revokes the token it was called with.
+var credentialHintActions = []string{
+	"access.token_group_rotate_self",
+	"access.token_personal_rotate_self",
+	"access.token_project_rotate_self",
+}
+
+// TestEveryAction_CredentialRefused_CarriesNoSuggestion drives every action of
+// the Ultimate catalog, with a placeholder in every required input, against a
+// GitLab that refuses the token's scope, one that refuses the account and one
+// that refuses the token, and requires an answer with no suggestion: what a
+// handler suggests is a role, a license, an owner or an argument to check, and
+// none of the three refusals is about one. [roleHintRoutes] holds the hint
+// itself for the actions it lists; this holds that no other action gives one
+// where it cannot be right, [credentialHintActions] aside.
+func TestEveryAction_CredentialRefused_CarriesNoSuggestion(t *testing.T) {
+	for name, refusal := range map[string]struct {
+		status int
+		body   string
+		hinted []string
+	}{
+		"a scope the token lacks": {status: http.StatusForbidden, body: `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`},
+		"a blocked account":       {status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked"}`},
+		"a revoked token":         {status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`, hinted: credentialHintActions},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// A server of its own rather than [testutil.NewTestClient], which
 			// would write a placeholder request for every action into the
 			// request inventory.
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, http.StatusForbidden, body)
+				testutil.RespondJSON(w, refusal.status, refusal.body)
 			}))
 			t.Cleanup(srv.Close)
 			client, err := gitlabclient.NewClient(&config.Config{GitLabURL: srv.URL, GitLabToken: "test-token", DisableRetries: true})
@@ -3756,14 +3771,15 @@ func TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion(t *testing.T) 
 			refused := 0
 			for _, action := range mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Actions() {
 				answer := errorWithPlaceholders(action)
-				if !strings.Contains(answer, "403") {
+				if !strings.Contains(answer, strconv.Itoa(refusal.status)) && !strings.Contains(answer, "GitLab rejected the token") {
 					continue
 				}
 				refused++
 				// The answer to a HEAD has no body, so nothing there tells a
 				// refused credential from a missing role.
-				if action.ID != "branch.exists" && strings.Contains(answer, "Suggestion:") {
-					t.Errorf("%s answers %q, want no suggestion", action.ID, answer)
+				want := slices.Contains(refusal.hinted, string(action.ID))
+				if action.ID != "branch.exists" && strings.Contains(answer, "Suggestion:") != want {
+					t.Errorf("%s answers %q, carries a suggestion: %t, want %t", action.ID, answer, !want, want)
 				}
 			}
 			// The rest stop before a request over a rule of their own, or

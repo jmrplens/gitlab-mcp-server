@@ -194,12 +194,17 @@ handler returned without wrapping, and never twice. No role hint follows a
 refusal of the token's grant: `IsPermissionRefusal` is false for all of them,
 and `WrapErrWithHint` (so `WrapErrWithStatusHint` too) drops the handler's
 hint from such a refusal and composes the error as `WrapErrWithMessage` does.
-`WrapErrWithHint` drops it as well from a 403 that refuses the credential, for
-a classic token's scopes (`insufficient_scope`) or for an account the API does
-not serve (`gitlabclient.RefusesTheCredential`), so a hint keyed on the 403
-alone never sends a caller after a role there.
-`TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion` drives every
-action of the catalog against both.
+`WrapErrWithHint` drops it as well from an answer that refuses the credential
+(`gitlabclient.RefusesTheCredential`): a 403 for a classic token's scopes
+(`insufficient_scope`) or for an account the API does not serve, a 401 whose
+code says the token itself was refused (`invalid_token` and the guard's two
+other codes), and either status from the GraphQL endpoint, which refuses a
+field with a 200. So neither a hint keyed on the status nor one given for every
+error sends a caller after a role or an argument there. A hint that is about
+the calling credential goes through `WrapErrWithCredentialHint`, which keeps it
+on a 401. `TestEveryAction_CredentialRefused_CarriesNoSuggestion` drives every
+action of the catalog against three such refusals, and
+`credentialHintActions` beside it names the actions that keep theirs.
 
 A GraphQL mutation's refusal reaches the errors layer only when the handler
 reads the top-level `errors[]` it arrives in. The payload of a refused
@@ -520,10 +525,10 @@ abilities with 403; the security settings answer the role with 401 and the
 license, an archived project or an instance-enforced setting with 403, so
 that handler reads the 403 first. Two kinds of action are not keyed on the
 predicate: the four group SAML link actions add their hint to every error,
-because the licensed end-to-end suite quotes that wording, and the two
-self-rotations keep a 401 hint about the calling token, which agrees with the
-verdict that the token was refused.
-
+because the licensed end-to-end suite quotes that wording, and the three
+self-rotations keep a 401 hint about the calling token through
+`WrapErrWithCredentialHint`, which agrees with the verdict that the token was
+refused.
 ### Every sentence a model reads names actions by their canonical ID
 
 A hint is not the only prose a model reads. The message of an error a handler
@@ -551,6 +556,7 @@ is in [Command-Line Utilities](cmd-utilities.md#the-rule-over-served-prose).
 | A known corrective action               | `WrapErrWithHint`                                    | `WrapErrWithHint("branchDelete", err, "use branch.unprotect first")`             |
 | A hint for one status (the common case) | `WrapErrWithStatusHint`                              | `WrapErrWithStatusHint("issueGet", err, 404, "verify issue_iid")`                |
 | A permission refused with 401 or 403    | `IsPermissionRefusal` + `WrapErrWithHint`            | `if toolutil.IsPermissionRefusal(err) { WrapErrWithHint("mrMerge", err, hint) }` |
+| A 401 hint about the calling token      | `WrapErrWithCredentialHint`                          | `WrapErrWithCredentialHint("tokenRotateSelf", err, hint)`                        |
 | A hint on a non-GET 405 to a project    | `IsMovedProjectRefusal` + `WrapErrWithMessage` first | `if toolutil.IsMovedProjectRefusal(err) { WrapErrWithMessage("mrMerge", err) }`  |
 
 ---

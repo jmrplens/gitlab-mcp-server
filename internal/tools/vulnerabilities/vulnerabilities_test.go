@@ -1120,7 +1120,7 @@ func TestDismiss_ServerError(t *testing.T) {
 func TestDismiss_APIError(t *testing.T) {
 	handler := graphqlMux(map[string]http.HandlerFunc{
 		"vulnerabilityDismiss": func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusForbidden)
+			w.WriteHeader(http.StatusBadRequest)
 		},
 	})
 	client := testutil.NewTestClient(t, handler)
