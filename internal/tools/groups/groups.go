@@ -1086,24 +1086,42 @@ func accessLevelOptions(levels []int) []*gl.GroupAccessLevel {
 // Premium or Ultimate, or on a Free namespace with a GitLab Credits add-on,
 // so the field that holds it carries no tier tag, as duo_features_enabled
 // does not (issue 1240). The keys apply on different tiers and deployments,
-// which each description states, since a tier tag prunes only the
-// properties at the top of an input schema.
+// which each description states.
+//
+// Ten carry the need of GitLab.com, where GitLab reads the value of the
+// top-level group. Another instance at v19.7.0-ee does nothing with them: the
+// group update drops the file attachments
+// (strip_self_managed_file_attachments_setting! in
+// ee/app/services/ee/groups/update_service.rb), and the rest are read from the
+// setting of the instance, web search and the Agent Platform itself in
+// ee/lib/ai/duo_workflow.rb, the sandbox and its network access through
+// parent_settings in ee/lib/gitlab/duo_workflow/sandbox.rb, the two access
+// levels that execute through resolve_ai_settings in
+// ee/app/models/concerns/ai/customizable_permission.rb, and the foundational
+// agents in ee/app/models/ai/user_authorizer.rb.
+//
+// The others stay offered. GitLab documents ai_usage_data_collection_enabled
+// for GitLab.com alone, but its code reads the group's value without asking
+// where it runs. minimum_access_level_manage and
+// minimum_access_level_enable_on_projects are stored and shown on every
+// instance and read by nothing else, so nothing there tells GitLab.com from
+// another.
 type AISettingsAttributesInput struct {
-	AllowAllUnixSockets                 *bool  `json:"allow_all_unix_sockets,omitempty"                  jsonschema:"Allow all Unix sockets for network access of GitLab Duo Agent Platform"`
-	AllowProjectExtension               *bool  `json:"allow_project_extension,omitempty"                 jsonschema:"Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform"`
-	IncludeRecommendedAllowed           *bool  `json:"include_recommended_allowed,omitempty"             jsonschema:"Include the recommended domains in the network access allowlist of GitLab Duo Agent Platform"`
+	AllowAllUnixSockets                 *bool  `json:"allow_all_unix_sockets,omitempty"                  build:"gitlab.com" jsonschema:"Allow all Unix sockets for network access of GitLab Duo Agent Platform. Top-level groups on GitLab.com only"`
+	AllowProjectExtension               *bool  `json:"allow_project_extension,omitempty"                 build:"gitlab.com" jsonschema:"Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform. Top-level groups on GitLab.com only"`
+	IncludeRecommendedAllowed           *bool  `json:"include_recommended_allowed,omitempty"             build:"gitlab.com" jsonschema:"Include the recommended domains in the network access allowlist of GitLab Duo Agent Platform. Top-level groups on GitLab.com only"`
 	PromptInjectionProtectionLevel      string `json:"prompt_injection_protection_level,omitempty"       jsonschema:"Prompt injection protection level (no_checks, log_only, interrupt)"`
 	AICatalogRestrictedToGroupHierarchy *bool  `json:"ai_catalog_restricted_to_group_hierarchy,omitempty" jsonschema:"Confine the AI Catalog to items in this top-level group hierarchy. Top-level groups only. Premium and Ultimate only"`
-	DuoAgentPlatformEnabled             *bool  `json:"duo_agent_platform_enabled,omitempty"              jsonschema:"Enable GitLab Duo Agent Platform features. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com"`
+	DuoAgentPlatformEnabled             *bool  `json:"duo_agent_platform_enabled,omitempty"              build:"gitlab.com" jsonschema:"Enable GitLab Duo Agent Platform features. Top-level groups on GitLab.com only, on Premium and Ultimate or with GitLab Credits on a Free namespace"`
 	DuoWorkflowMCPEnabled               *bool  `json:"duo_workflow_mcp_enabled,omitempty"                jsonschema:"Enable MCP support for GitLab Duo Agent Platform. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com"`
 	AIUsageDataCollectionEnabled        *bool  `json:"ai_usage_data_collection_enabled,omitempty"        jsonschema:"Enable AI usage data collection for this group. GitLab.com only"`
-	DuoWorkflowFileAttachmentsEnabled   *bool  `json:"duo_workflow_file_attachments_enabled,omitempty"   jsonschema:"Allow file attachments in GitLab Duo Chat. Top-level groups on GitLab.com only"`
-	FoundationalAgentsDefaultEnabled    *bool  `json:"foundational_agents_default_enabled,omitempty"     jsonschema:"Enable new foundational agents by default. GitLab.com only"`
-	RequireSandbox                      *bool  `json:"require_sandbox,omitempty"                         jsonschema:"Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only"`
-	WebSearchEnabled                    *bool  `json:"web_search_enabled,omitempty"                      jsonschema:"Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only"`
+	DuoWorkflowFileAttachmentsEnabled   *bool  `json:"duo_workflow_file_attachments_enabled,omitempty"   build:"gitlab.com" jsonschema:"Allow file attachments in GitLab Duo Chat. Top-level groups on GitLab.com only"`
+	FoundationalAgentsDefaultEnabled    *bool  `json:"foundational_agents_default_enabled,omitempty"     build:"gitlab.com" jsonschema:"Enable new foundational agents by default. Top-level groups on GitLab.com only"`
+	RequireSandbox                      *bool  `json:"require_sandbox,omitempty"                         build:"gitlab.com" jsonschema:"Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only"`
+	WebSearchEnabled                    *bool  `json:"web_search_enabled,omitempty"                      build:"gitlab.com" jsonschema:"Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only"`
 	MinimumAccessLevelEnableOnProjects  *int   `json:"minimum_access_level_enable_on_projects,omitempty" jsonschema:"Minimum access level to enable GitLab Duo Agent Platform on projects (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
-	MinimumAccessLevelExecute           *int   `json:"minimum_access_level_execute,omitempty"            jsonschema:"Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
-	MinimumAccessLevelExecuteAsync      *int   `json:"minimum_access_level_execute_async,omitempty"      jsonschema:"Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
+	MinimumAccessLevelExecute           *int   `json:"minimum_access_level_execute,omitempty"            build:"gitlab.com" jsonschema:"Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Top-level groups on GitLab.com only. Needs the dap_group_customizable_permissions feature flag"`
+	MinimumAccessLevelExecuteAsync      *int   `json:"minimum_access_level_execute_async,omitempty"      build:"gitlab.com" jsonschema:"Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Top-level groups on GitLab.com only. Needs the dap_group_customizable_permissions feature flag"`
 	MinimumAccessLevelManage            *int   `json:"minimum_access_level_manage,omitempty"             jsonschema:"Minimum access level to manage GitLab Duo Agent Platform (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
 }
 

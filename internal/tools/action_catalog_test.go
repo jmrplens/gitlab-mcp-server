@@ -1834,9 +1834,25 @@ var registrationFeatureInputs = map[actioncatalog.ActionID][]string{
 // gitLabDotComInputs are the params GitLab gives GitLab.com alone, whatever the
 // license of another instance (Gitlab::Saas), by the action that offers them.
 var gitLabDotComInputs = map[actioncatalog.ActionID][]string{
-	"group.update":               {"web_based_commit_signing_enabled"},
+	"group.create":               gitLabDotComAISettings,
+	"group.update":               append([]string{"web_based_commit_signing_enabled"}, gitLabDotComAISettings...),
 	"project.update":             {"web_based_commit_signing_enabled"},
 	"admin.sidekiq_queue_delete": {"subscription_plan"},
+}
+
+// gitLabDotComAISettings are the AI settings of a group GitLab reads on
+// GitLab.com alone: another instance drops them or reads its own setting.
+var gitLabDotComAISettings = []string{
+	"ai_settings_attributes.allow_all_unix_sockets",
+	"ai_settings_attributes.allow_project_extension",
+	"ai_settings_attributes.duo_agent_platform_enabled",
+	"ai_settings_attributes.duo_workflow_file_attachments_enabled",
+	"ai_settings_attributes.foundational_agents_default_enabled",
+	"ai_settings_attributes.include_recommended_allowed",
+	"ai_settings_attributes.minimum_access_level_execute",
+	"ai_settings_attributes.minimum_access_level_execute_async",
+	"ai_settings_attributes.require_sandbox",
+	"ai_settings_attributes.web_search_enabled",
 }
 
 // needCatalogs are the catalogs of the instances a need tells apart, by name.
@@ -5020,13 +5036,15 @@ func TestEveryTierPrunedParam_IsNeitherServedNorSent(t *testing.T) {
 	}{
 		{edition.Free, []string{
 			"admin.settings_update", "branch.protect", "branch.update_protected",
+			"group.create", "group.update",
 			"issue.work_item_create", "issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
 			"project.import_from_file", "project.import_from_s3", "project.import_from_url",
 			"tag.protect",
 		}},
 		{edition.Premium, []string{
 			"admin.settings_update",
-			"branch.protect", "branch.update_protected", "group.protected_branch_protect", "group.protected_branch_update",
+			"branch.protect", "branch.update_protected",
+			"group.create", "group.protected_branch_protect", "group.protected_branch_update", "group.update",
 			"issue.work_item_saved_view_create", "issue.work_item_saved_view_update",
 			"project.import_from_file", "project.import_from_s3", "project.import_from_url",
 		}},
