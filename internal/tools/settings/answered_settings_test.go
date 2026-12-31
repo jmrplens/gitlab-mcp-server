@@ -327,8 +327,8 @@ func TestGet_Names_NarrowsTheAnswerAndSaysWhatTheSettingsDo(t *testing.T) {
 	wantAbout := map[string]string{
 		"password_authentication_enabled_for_web": guardedSettings["password_authentication_enabled_for_web"].describe(),
 		"password_authentication_enabled_for_git": guardedSettings["password_authentication_enabled_for_git"].describe(),
-		"cube_api_key":           unmodeledSettings["cube_api_key"].describe(),
-		"disable_invite_members": unmodeledSettings["disable_invite_members"].describe(),
+		"cube_api_key":           describedSettings["cube_api_key"].describe(),
+		"disable_invite_members": describedSettings["disable_invite_members"].describe(),
 	}
 	if !reflect.DeepEqual(out.About, wantAbout) {
 		t.Errorf("About = %v, want %v", out.About, wantAbout)
@@ -596,22 +596,22 @@ func TestUpdateSettingsProperties_NamesWhatLocksPeopleOut(t *testing.T) {
 				t.Errorf("the schema describes %s as %v, want %q", name, property["description"], spec.does())
 			}
 			if _, ok := modeled[name]; !ok {
-				t.Errorf("client-go does not model %s, whose description belongs in unmodeledSettings", name)
+				t.Errorf("client-go does not model %s, whose description belongs in describedSettings", name)
 			}
 			if _, ok := undeclaredSettingKeys[name]; ok {
 				t.Errorf("GitLab's update route does not take %s", name)
 			}
 		})
 	}
-	for _, name := range guardedUnmodeledSettings {
+	for _, name := range guardedDescribedSettings {
 		t.Run(name, func(t *testing.T) {
 			property, _ := properties[name].(map[string]any)
-			if spec, ok := unmodeledSettings[name]; !ok || property["description"] != spec.does() {
-				t.Errorf("the schema describes %s as %v, want what unmodeledSettings says", name, property["description"])
+			if spec, ok := describedSettings[name]; !ok || property["description"] != spec.does() {
+				t.Errorf("the schema describes %s as %v, want what describedSettings says", name, property["description"])
 			}
 		})
 	}
-	for name, spec := range unmodeledSettings {
+	for name, spec := range describedSettings {
 		if len(spec.values) == 0 {
 			continue
 		}

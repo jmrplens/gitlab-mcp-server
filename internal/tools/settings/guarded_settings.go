@@ -105,9 +105,9 @@ var guardedSettings = map[string]settingSpec{
 		"refuses them the web interface, the API and Git on every address, those already in use and this server's included, until enough of the addresses have sent nothing for that long."),
 }
 
-// guardedUnmodeledSettings are the settings of [unmodeledSettings] named for
+// guardedDescribedSettings are the settings of [describedSettings] named for
 // the same reason.
-var guardedUnmodeledSettings = []string{
+var guardedDescribedSettings = []string{
 	"authn_data_retention_cleanup_enabled",
 	"deny_all_requests_except_allowed",
 	"dynamic_client_registration_enabled",
@@ -132,7 +132,7 @@ var misreadSettings = map[string]settingSpec{
 
 // knownSettings are the settings the server can describe, by name.
 func knownSettings() map[string]settingSpec {
-	known := maps.Clone(unmodeledSettings)
+	known := maps.Clone(describedSettings)
 	maps.Copy(known, guardedSettings)
 	maps.Copy(known, misreadSettings)
 	return known
@@ -151,7 +151,7 @@ var elementTypes = map[valueKind]string{kindTexts: "string", kindObjects: "objec
 
 // UpdateSettingsProperties are the members the input schema of the update
 // gives its settings object: the guarded settings and every setting of
-// [unmodeledSettings] held to a closed list of values. The object stays open
+// [describedSettings] held to a closed list of values. The object stays open
 // to the rest.
 //
 // A member takes null where the handler does and nowhere else, since the
@@ -163,10 +163,10 @@ var elementTypes = map[valueKind]string{kindTexts: "string", kindObjects: "objec
 // nothing but {}.
 func UpdateSettingsProperties() map[string]any {
 	named := maps.Clone(guardedSettings)
-	for _, name := range guardedUnmodeledSettings {
-		named[name] = unmodeledSettings[name]
+	for _, name := range guardedDescribedSettings {
+		named[name] = describedSettings[name]
 	}
-	for name, spec := range unmodeledSettings {
+	for name, spec := range describedSettings {
 		if len(spec.values) > 0 {
 			named[name] = spec
 		}

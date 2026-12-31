@@ -277,3 +277,35 @@ func TestStringOrInt_Int64(t *testing.T) {
 		})
 	}
 }
+
+// TestNumberOrWord_NumberWordOrNeither_ReadsWhatGitLabTakes holds the filters
+// GitLab takes as a number or a word to their two forms: a number at the bound
+// is taken and one below it is not, a word comes back in GitLab's spelling, and
+// a filter left out is no filter.
+func TestNumberOrWord_NumberWordOrNeither_ReadsWhatGitLabTakes(t *testing.T) {
+	words := []string{"None", "Any"}
+	cases := []struct {
+		name   string
+		value  StringOrInt
+		lowest int64
+		want   string
+		wantOK bool
+	}{
+		{name: "left out", value: "", lowest: 1, want: "", wantOK: true},
+		{name: "blank", value: "  ", lowest: 1, want: "", wantOK: true},
+		{name: "at the bound", value: "1", lowest: 1, want: "1", wantOK: true},
+		{name: "zero allowed", value: "0", lowest: 0, want: "0", wantOK: true},
+		{name: "below the bound", value: "0", lowest: 1, want: "0", wantOK: false},
+		{name: "padded number", value: " 07 ", lowest: 1, want: "7", wantOK: true},
+		{name: "word in other capitals", value: "aNY", lowest: 1, want: "Any", wantOK: true},
+		{name: "another word", value: "Current", lowest: 1, want: "", wantOK: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := NumberOrWord(tc.value, tc.lowest, words)
+			if got != tc.want || ok != tc.wantOK {
+				t.Errorf("NumberOrWord(%q, %d) = (%q, %v), want (%q, %v)", tc.value, tc.lowest, got, ok, tc.want, tc.wantOK)
+			}
+		})
+	}
+}

@@ -44,9 +44,11 @@ const (
 // grant, which GitLab did before 19.5; from 19.5 on the self answer carries
 // it and [DetectToken] keeps it, so this is not asked. It reads GET
 // /personal_access_tokens/:id under [GrantMaxBytes]: the granular scopes from
-// what client-go decodes, and the granular flag, which client-go does not
-// model, from the captured response (ADR-0021), and evaluated with at most
-// [GrantMaxScopes] scopes ([finegrained.GrantFromScopes]).
+// what client-go decodes, and the granular flag from the captured response
+// (ADR-0021), because client-go decodes it into a bool, which reads false both
+// for an answer that says so and for one that carries no flag. They are
+// evaluated with at most [GrantMaxScopes] scopes
+// ([finegrained.GrantFromScopes]).
 //
 // What comes back says which of three things happened. A grant and
 // [finegrained.FallbackNone]: it was read and can be evaluated. A reason and
@@ -189,8 +191,9 @@ const grantScopesField = "granular_scopes"
 
 // grantExtra is what the self or by-id answer about a token
 // (GET /personal_access_tokens/self or /personal_access_tokens/:id) sends that
-// client-go's PersonalAccessToken does not model: the granular flag, a
-// pointer so that an answer without it is told from one that says false.
+// client-go's PersonalAccessToken cannot say: whether the granular flag was
+// there at all. client-go has it as a bool, and this is a pointer, so that an
+// answer without it is told from one that says false.
 type grantExtra struct {
 	Granular *bool `json:"granular"`
 }

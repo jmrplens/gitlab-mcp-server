@@ -66,44 +66,49 @@ func updateBody(t *testing.T, patch map[string]any) map[string]any {
 	return body
 }
 
-// TestUnmodeledSettings_AreTheSettingsTheRequestCarries verifies that the
-// settings described and the settings the request can carry are the same, so
-// one cannot be accepted and then never sent, and that client-go models none
-// of them.
-func TestUnmodeledSettings_AreTheSettingsTheRequestCarries(t *testing.T) {
-	described := slices.Sorted(maps.Keys(unmodeledSettings))
-	sent := slices.Sorted(maps.Keys(unmodeledSettingParams(nil)))
-	if !slices.Equal(described, sent) {
-		t.Errorf("described and sent settings differ:\ndescribed %v\nsent      %v", described, sent)
-	}
+// TestDescribedSettings_AreTheSettingsTheRequestCarries verifies that each
+// described setting has one way of being sent, client-go's options struct or
+// the params this server adds beside it, so one cannot be accepted and then
+// never sent, nor be written twice, and that every param added is described.
+func TestDescribedSettings_AreTheSettingsTheRequestCarries(t *testing.T) {
 	// Each setting is given its own name as its value, which a row that reads
 	// another setting's value under this one's name does not hand back.
-	patch := make(map[string]any, len(described))
-	for _, name := range described {
+	patch := make(map[string]any, len(describedSettings))
+	for name := range describedSettings {
 		patch[name] = name
 	}
 	params := unmodeledSettingParams(patch)
 	modeled := modeledSettingKeys()
-	for _, name := range described {
+	for _, name := range slices.Sorted(maps.Keys(describedSettings)) {
 		t.Run(name, func(t *testing.T) {
-			if value, ok := params[name].(*any); !ok || *value != any(name) {
-				t.Errorf("%s is sent as %v, want the value the patch gives it", name, params[name])
+			value, added := params[name].(*any)
+			if added && *value != any(name) {
+				t.Errorf("%s is sent as %v, want the value the patch gives it", name, *value)
 			}
-			if _, ok := modeled[name]; ok {
-				t.Errorf("client-go models %s: take it out of unmodeledSettings, unmodeledSettingParams and the wait, and, if null clears it, into clearableSettings", name)
+			switch _, ok := modeled[name]; {
+			case ok && added:
+				t.Errorf("client-go models %s: take it out of unmodeledSettingParams and the wait, and, if null clears it, into clearableSettings", name)
+			case !ok && !added:
+				t.Errorf("client-go does not model %s and unmodeledSettingParams does not send it", name)
 			}
 		})
 	}
+	for _, name := range slices.Sorted(maps.Keys(params)) {
+		if _, ok := describedSettings[name]; !ok {
+			t.Errorf("unmodeledSettingParams sends %s, which describedSettings does not describe", name)
+		}
+	}
 }
 
-// TestUpdate_EverySettingClientGoDoesNotModel_IsSentAsWritten verifies that
-// each setting the client has no field for reaches GitLab under its own name
-// with the value the caller wrote, the zeros and null included, and nothing
-// the caller did not write goes with them. One request carries them all: the
-// table decides which there are.
-func TestUpdate_EverySettingClientGoDoesNotModel_IsSentAsWritten(t *testing.T) {
+// TestUpdate_EveryDescribedSetting_IsSentAsWritten verifies that each setting
+// the server describes reaches GitLab under its own name with the value the
+// caller wrote, the zeros and null included, whether client-go's options
+// struct carries it or the params added beside it do, and nothing the caller
+// did not write goes with them. One request carries them all: the table
+// decides which there are.
+func TestUpdate_EveryDescribedSetting_IsSentAsWritten(t *testing.T) {
 	patch := map[string]any{"signup_enabled": false}
-	for name, spec := range unmodeledSettings {
+	for name, spec := range describedSettings {
 		patch[name] = sampleValue(spec)
 	}
 	body := updateBody(t, patch)
@@ -173,6 +178,9 @@ func TestUpdate_ValueASettingDoesNotTake_IsRefusedWithWhatItTakes(t *testing.T) 
 		{name: "off a closed list", setting: "duo_availability", value: secret, want: "duo_availability takes one of always_on, default_on, default_off, never_on"},
 		{name: "a flag in text", setting: "duo_custom_flows_availability", value: secret, want: "duo_custom_flows_availability takes true or false"},
 		{name: "a credential that is no text", setting: "cube_api_key", value: []any{secret}, want: "cube_api_key takes text, or null to clear it"},
+		{name: "a modeled setting in another case", setting: "Duo_Availability", value: secret, want: "Duo_Availability takes one of always_on, default_on, default_off, never_on"},
+		{name: "a modeled number in text", setting: "security_scan_stale_after_days", value: secret, want: "security_scan_stale_after_days takes a whole number, or null for the default"},
+		{name: "null of a modeled setting it clears nothing of", setting: "duo_code_review_level_allowed", want: "duo_code_review_level_allowed takes true or false"},
 		{name: "null where it clears nothing", setting: "dynamic_client_registration_enabled", want: "deletes, in the background, every OAuth application registered that way"},
 		{name: "null where the client would drop it", setting: "max_artifacts_size", want: "max_artifacts_size takes no null: send the value it has to hold"},
 	}

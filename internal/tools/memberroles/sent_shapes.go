@@ -11,20 +11,23 @@ import (
 )
 
 // roleExtra is what ee/lib/api/entities/member_role.rb sends on a member role
-// that client-go's MemberRole does not carry, read from the captured response
-// beside the SDK's own decode (ADR-0021). It is [toolutil.MemberRoleExtra],
-// which says why the names come from the live record and why each is a
-// pointer, so that a role these routes answer with and the role a membership
-// nests are held to one list of permissions.
+// that client-go's MemberRole does not carry, or carries as a bool that cannot
+// tell a permission the instance never sent from a denied one, read from the
+// captured response beside the SDK's own decode (ADR-0021). It is
+// [toolutil.MemberRoleExtra], which says why the names come from the live
+// record and why each is a pointer, so that a role these routes answer with
+// and the role a membership nests are held to one list of permissions.
 //
 // These stay off [Permissions], which is a fragment of the create inputs as
-// well as part of the output: it holds the 20 `gl.CreateMemberRoleOptions`
-// carries, and [Output] already publishes the rest from here. The ones a
-// create accepts are on [UnmodeledPermissions], which only the inputs embed.
+// well as part of the output: it holds the 20 permissions [Output] reads from
+// client-go's MemberRole, and [Output] publishes the rest from here. The ones
+// a create accepts are on [CustomAbilities], which client-go's create options
+// carry, and on [UnmodeledPermissions], which they do not, and only the inputs
+// embed those two.
 type roleExtra = toolutil.MemberRoleExtra
 
-// capturedRole reads the permissions client-go's MemberRole does not model off
-// the answer to a request that returned one role.
+// capturedRole reads the permissions of [roleExtra] off the answer to a request
+// that returned one role.
 func capturedRole(capture *gitlabclient.ResponseCapture) (roleExtra, error) {
 	var extra roleExtra
 	if err := capture.Decode(&extra); err != nil {

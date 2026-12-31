@@ -1759,7 +1759,12 @@ var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
 		"model_prompt_cache_enabled", "duo_template_project_id", "enabled_foundational_flows",
 		"create_code_review_flow_consent", "foundational_agents_statuses", "duo_namespace_access_rules",
 	}, groupDuoInputs...),
-	"search.code":                {"num_context_lines"},
+	"search.code":   {"num_context_lines"},
+	"search.issues": {"fields", "author_username", "not_author_username", "label_name"},
+	"search.merge_requests": {
+		"fields", "author_username", "not_author_username", "label_name",
+		"source_branch", "not_source_branch", "target_branch", "not_target_branch",
+	},
 	"group.group_member_edit":    {"member_role_id"},
 	"group.member_direct_list":   {"skip_users", "show_seat_info"},
 	"group.members":              {"show_seat_info"},
@@ -1851,6 +1856,7 @@ var gitLabDotComInputs = map[actioncatalog.ActionID][]string{
 var gitLabDotComAISettings = []string{
 	"ai_settings_attributes.allow_all_unix_sockets",
 	"ai_settings_attributes.allow_project_extension",
+	"ai_settings_attributes.auto_model_routing_enabled",
 	"ai_settings_attributes.duo_agent_platform_enabled",
 	"ai_settings_attributes.duo_workflow_file_attachments_enabled",
 	"ai_settings_attributes.foundational_agents_default_enabled",

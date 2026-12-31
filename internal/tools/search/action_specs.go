@@ -152,7 +152,7 @@ func semanticCodeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 
 func searchCodeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := searchReadOptions("gitlab_search_code")
-	options.Usage = "Search code blobs and file contents. Use for text, symbols, snippets, or filenames inside repositories. Do not use for project or repository name discovery. num_context_lines asks advanced or exact search for more or fewer lines around each match, and regex chooses a regular expression or literal text on exact search."
+	options.Usage = "Search code blobs and file contents. Use for text, symbols, snippets, or filenames inside repositories. Do not use for project or repository name discovery. num_context_lines asks advanced or exact search for more or fewer lines around each match, and regex chooses a regular expression or literal text on exact search. A group or instance search leaves archived projects out unless include_archived is true."
 	options.Aliases = []string{"code search", "file content search", "find code", "search repository files"}
 	options.Tags = append(options.Tags, "code", "blob", "file_content")
 	options.RelatedActions = []string{actionSearchProjects, actionRepositoryFileGet, actionRepositoryTree}
@@ -219,16 +219,16 @@ type searchActionMetaEntry struct {
 // group_id or project_id is supplied (project_id takes priority over group_id).
 var searchActionMeta = map[string]searchActionMetaEntry{
 	"gitlab_search_merge_requests": {
-		usage:       "Search merge requests by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt names keywords from an MR rather than a specific MR IID in a known project. order_by with sort orders the results by created_at or title.",
-		overrides:   orderOverrides(titledOrderFields),
+		usage:       "Search merge requests by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt names keywords from an MR rather than a specific MR IID in a known project. state narrows the results, and order_by with sort orders them by created_at or title.",
+		overrides:   issuableOverrides(mergeRequestStates),
 		aliases:     []string{"search merge requests", "search MRs", "full-text MR search", "find MRs by content"},
 		tags:        []string{"merge_request"},
 		related:     []string{actionSearchIssues, "merge_request.list", "merge_request.get"},
 		description: "Search merge requests across global, group, or project scope. Returns: matching merge requests with title, state, author, source and target branches, and web URL plus pagination metadata. See also: gitlab_search_issues, gitlab_mr_list, gitlab_mr_get.",
 	},
 	"gitlab_search_issues": {
-		usage:       "Search issues by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt gives keywords. If it already names a project plus an issue number, use issue.get instead. order_by with sort orders the results by created_at or title.",
-		overrides:   orderOverrides(titledOrderFields),
+		usage:       "Search issues by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt gives keywords. If it already names a project plus an issue number, use issue.get instead. state and confidential narrow the results, and order_by with sort orders them by created_at or title.",
+		overrides:   issuableOverrides(issueStates),
 		aliases:     []string{"search issues", "search tickets", "full-text issue search", "find issues by content"},
 		tags:        []string{"issue"},
 		related:     []string{actionSearchMergeRequests, "issue.list", "issue.get"},

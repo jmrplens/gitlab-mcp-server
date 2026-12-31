@@ -50,6 +50,7 @@ type CreateInstanceInput struct {
 	BaseAccessLevel int    `json:"base_access_level" jsonschema:"Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level,required"`
 	Description     string `json:"description,omitempty" jsonschema:"Description of the custom role"`
 	Permissions
+	CustomAbilities
 	UnmodeledPermissions
 }
 
@@ -60,6 +61,7 @@ type CreateGroupInput struct {
 	BaseAccessLevel int                  `json:"base_access_level" jsonschema:"Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level,required"`
 	Description     string               `json:"description,omitempty" jsonschema:"Description of the custom role"`
 	Permissions
+	CustomAbilities
 	UnmodeledPermissions
 }
 
@@ -98,10 +100,66 @@ type Permissions struct {
 	RemoveProject              *bool `json:"remove_project,omitempty"                jsonschema:"Allow remove project"`
 }
 
+// CustomAbilities are the permissions a create accepts beside [Permissions],
+// each a file of ee/config/custom_abilities, whose milestone and requirements
+// the descriptions state. They are apart from [Permissions] because [Output]
+// embeds that one beside [toolutil.MemberRoleExtra], which publishes these
+// names already.
+type CustomAbilities struct {
+	AdminAICatalogItem          *bool `json:"admin_ai_catalog_item,omitempty"           jsonschema:"Allow creating, editing and deleting custom agents and flows in a project's AI catalog. GitLab 19.0 or later"`
+	AdminAICatalogItemConsumer  *bool `json:"admin_ai_catalog_item_consumer,omitempty"  jsonschema:"Allow enabling, disabling and configuring AI catalog items for a project. GitLab 19.0 or later"`
+	AdminIntegrations           *bool `json:"admin_integrations,omitempty"              jsonschema:"Allow managing the integrations with external applications of a group or project"`
+	AdminProtectedBranch        *bool `json:"admin_protected_branch,omitempty"          jsonschema:"Allow managing the protected branches and branch rules of a project"`
+	AdminProtectedEnvironments  *bool `json:"admin_protected_environments,omitempty"    jsonschema:"Allow managing the protected environments of a group or project"`
+	AdminRunners                *bool `json:"admin_runners,omitempty"                   jsonschema:"Allow managing the runners of a group or project and their settings. Needs read_runners as well, unless the base access level includes it"`
+	AdminSecurityAttributes     *bool `json:"admin_security_attributes,omitempty"       jsonschema:"Allow managing security categories and attributes. Needs read_security_attribute as well, unless the base access level includes it"`
+	ApplySecurityScanProfiles   *bool `json:"apply_security_scan_profiles,omitempty"    jsonschema:"Allow applying security scan profiles. GitLab 18.9 or later"`
+	ArchiveSubgroup             *bool `json:"archive_subgroup,omitempty"                jsonschema:"Allow archiving and unarchiving subgroups, but not a top-level group. GitLab 19.6 or later"`
+	CreateSecurityScanProfiles  *bool `json:"create_security_scan_profiles,omitempty"   jsonschema:"Allow creating security scan profiles. GitLab 19.3 or later"`
+	DeleteSecurityScanProfiles  *bool `json:"delete_security_scan_profiles,omitempty"   jsonschema:"Allow deleting security scan profiles. GitLab 19.3 or later"`
+	DestroyPackage              *bool `json:"destroy_package,omitempty"                 jsonschema:"Allow deleting packages and package files from the package registry. GitLab 19.2 or later"`
+	PullContainerImage          *bool `json:"pull_container_image,omitempty"            jsonschema:"Allow pulling images from the container registry. GitLab 19.6 or later"`
+	PushContainerImage          *bool `json:"push_container_image,omitempty"            jsonschema:"Allow pushing images to a project's container registry. Needs pull_container_image as well, unless the base access level includes it. GitLab 19.6 or later"`
+	ReadAgentArtifacts          *bool `json:"read_agent_artifacts,omitempty"            jsonschema:"Allow reading GitLab Duo Agent Platform artifacts, audit events and session metadata included. GitLab 19.2 or later"`
+	ReadComplianceDashboard     *bool `json:"read_compliance_dashboard,omitempty"       jsonschema:"Allow reading the compliance center of a group or project, adherence and violations included"`
+	ReadCRMContact              *bool `json:"read_crm_contact,omitempty"                jsonschema:"Allow reading a group's customer relations contacts"`
+	ReadSecurityAttribute       *bool `json:"read_security_attribute,omitempty"         jsonschema:"Allow read-only access to security categories and attributes. GitLab 18.6 or later"`
+	ReadSecurityScanProfiles    *bool `json:"read_security_scan_profiles,omitempty"     jsonschema:"Allow reading security scan profiles. GitLab 18.7 or later"`
+	ReadVirtualRegistry         *bool `json:"read_virtual_registry,omitempty"           jsonschema:"Allow resolving packages through the virtual registries of a top-level group. GitLab 18.10 or later"`
+	UpdateSecAIWorkflowSettings *bool `json:"update_sec_ai_workflow_settings,omitempty" jsonschema:"Allow updating a project's security AI workflow settings, such as SAST vulnerability resolution. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.1 or later"`
+	UpdateSecurityScanProfiles  *bool `json:"update_security_scan_profiles,omitempty"   jsonschema:"Allow updating security scan profiles. GitLab 19.3 or later"`
+}
+
+// apply copies the permissions the caller gave onto the create options, which
+// leave out the ones nobody gave.
+func (p CustomAbilities) apply(opts *gl.CreateMemberRoleOptions) {
+	opts.AdminAICatalogItem = p.AdminAICatalogItem
+	opts.AdminAICatalogItemConsumer = p.AdminAICatalogItemConsumer
+	opts.AdminIntegrations = p.AdminIntegrations
+	opts.AdminProtectedBranch = p.AdminProtectedBranch
+	opts.AdminProtectedEnvironments = p.AdminProtectedEnvironments
+	opts.AdminRunners = p.AdminRunners
+	opts.AdminSecurityAttributes = p.AdminSecurityAttributes
+	opts.ApplySecurityScanProfiles = p.ApplySecurityScanProfiles
+	opts.ArchiveSubgroup = p.ArchiveSubgroup
+	opts.CreateSecurityScanProfiles = p.CreateSecurityScanProfiles
+	opts.DeleteSecurityScanProfiles = p.DeleteSecurityScanProfiles
+	opts.DestroyPackage = p.DestroyPackage
+	opts.PullContainerImage = p.PullContainerImage
+	opts.PushContainerImage = p.PushContainerImage
+	opts.ReadAgentArtifacts = p.ReadAgentArtifacts
+	opts.ReadComplianceDashboard = p.ReadComplianceDashboard
+	opts.ReadCRMContact = p.ReadCRMContact
+	opts.ReadSecurityAttribute = p.ReadSecurityAttribute
+	opts.ReadSecurityScanProfiles = p.ReadSecurityScanProfiles
+	opts.ReadVirtualRegistry = p.ReadVirtualRegistry
+	opts.UpdateSecAIWorkflowSettings = p.UpdateSecAIWorkflowSettings
+	opts.UpdateSecurityScanProfiles = p.UpdateSecurityScanProfiles
+}
+
 // UnmodeledPermissions are the permissions a create accepts and
-// gl.CreateMemberRoleOptions does not carry. They are apart from
-// [Permissions] because [Output] embeds that one beside
-// [toolutil.MemberRoleExtra], which publishes these names already.
+// gl.CreateMemberRoleOptions does not carry, apart from [Permissions] for the
+// reason [CustomAbilities] is.
 //
 // The three on vulnerabilities each require read_vulnerability
 // (ee/config/custom_abilities), which GitLab refuses the role without unless
@@ -131,13 +189,14 @@ func (p UnmodeledPermissions) params() toolutil.UnmodeledParams {
 // (ee/app/models/members/member_role.rb, validate_requirements).
 const (
 	missingRequirement     = "has to be enabled in order to enable"
-	missingRequirementHint = "a permission of this role needs another one: set the one GitLab names first to true as well (dismiss_vulnerability, update_vulnerability_severity and update_vulnerability_status need read_vulnerability), or leave out the one that needs it"
+	missingRequirementHint = "a permission of this role needs another one: set the one GitLab names first to true as well (for example, dismiss_vulnerability, update_vulnerability_severity and update_vulnerability_status need read_vulnerability, and push_container_image needs pull_container_image), or leave out the one that needs it"
 )
 
 // Output represents a member role.
 //
 // The block after [Permissions] is what ee/lib/api/entities/member_role.rb
-// sends and client-go's MemberRole declares on no field, read from the
+// sends and client-go's MemberRole declares on no field, or on one that cannot
+// tell a permission the instance never sent from a denied one, read from the
 // captured response beside the SDK's decode (ADR-0021) and described on
 // [toolutil.MemberRoleExtra], the one declaration of them that the member
 // role a membership nests shares. The entity exposes every customizable
@@ -173,7 +232,7 @@ type InstanceListOutput struct {
 // toOutput converts a [gl.MemberRole] into the package's [Output]
 // shape, wrapping every permission flag in a *bool so omitted flags
 // round-trip cleanly through the MCP tool input schema, and takes beside it
-// the permissions the capture read that the SDK struct does not model.
+// the permissions the capture read, which [roleExtra] describes.
 //
 // The flags are read through [toolutil.NewMemberRoleOutput], the one place
 // that maps a gl.MemberRole's permissions, so the role a membership nests and
@@ -233,6 +292,7 @@ func buildCreateOpts(in CreateInstanceInput) *gl.CreateMemberRoleOptions {
 	}
 	applyAdminPermissionOpts(opts, in.Permissions)
 	applyManageReadRemovePermissionOpts(opts, in.Permissions)
+	in.apply(opts)
 	return opts
 }
 
@@ -419,6 +479,7 @@ func CreateGroup(ctx context.Context, client *gitlabclient.Client, in CreateGrou
 		BaseAccessLevel: in.BaseAccessLevel,
 		Description:     in.Description,
 		Permissions:     in.Permissions,
+		CustomAbilities: in.CustomAbilities,
 	})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	role, _, err := client.GL().MemberRolesService.CreateMemberRole(in.GroupID.String(), opts, gl.WithContext(ctx),

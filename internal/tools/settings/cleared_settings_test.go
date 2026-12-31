@@ -21,7 +21,7 @@ func TestUpdate_NullOfASettingClientGoModels_ReachesGitLabOrIsRefused(t *testing
 	clearable := clearableSettings().Set
 	for name := range clearable {
 		if _, modeled := modeledSettingKeys()[name]; !modeled {
-			t.Errorf("client-go does not model %s: move it to unmodeledSettings, marked orNull", name)
+			t.Errorf("client-go does not model %s: send it with unmodeledSettingParams and mark it orNull in describedSettings", name)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(modeledSettingKeys())) {
@@ -32,7 +32,11 @@ func TestUpdate_NullOfASettingClientGoModels_ReachesGitLabOrIsRefused(t *testing
 			_, clears := clearable[name]
 			refused := unsendableSettings(map[string]any{name: nil})
 			if !clears {
-				if len(refused.misfits) != 1 || !strings.HasPrefix(refused.misfits[0], name+" takes no null") {
+				want := name + " takes no null"
+				if spec, described := describedSettings[name]; described {
+					want = spec.misfit(name)
+				}
+				if len(refused.misfits) != 1 || !strings.HasPrefix(refused.misfits[0], want) {
 					t.Errorf("a null that is not sent is refused with %q, want it named", refused.misfits)
 				}
 				return

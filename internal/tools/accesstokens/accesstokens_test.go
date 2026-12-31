@@ -56,15 +56,15 @@ const (
 	// shared API paths.
 	pathProjectTokens = "/api/v4/projects/42/access_tokens"
 	pathGroupTokens   = "/api/v4/groups/10/access_tokens"
-	// capturedTokenJSON is what GitLab sends beside the fields the SDK
-	// decodes: the granular trio every token entity carries and the
-	// role and resource pair a project or group token adds.
+	// capturedTokenJSON carries the role and resource pair of a project or
+	// group token, which the SDK does not model, beside the granular trio
+	// every token entity carries, which it does.
 	capturedTokenJSON = `{"id":1,"name":"my-token","granular":true,"last_used_ips":["192.0.2.10"],` +
 		`"granular_scopes":[{"access":"personal_projects","permissions":["read_job"],"project_id":42}],` +
 		`"role":"Maintainer","resource_type":"project","resource_id":42}`
 	// undecodableTokenJSON decodes for the SDK and not for the fields read
 	// beside it.
-	undecodableTokenJSON = `{"id":1,"name":"my-token","granular":"not-a-bool"}`
+	undecodableTokenJSON = `{"id":1,"name":"my-token","resource_id":"not-a-number"}`
 	testFullToken        = "full-token"
 	testExpiresDate      = "2027-12-31"
 )
@@ -76,8 +76,7 @@ const (
 // TestProjectGet_ReadsWhatTheSDKDoesNotModel verifies a project access token
 // carries, beside what client-go decoded, the fields
 // lib/api/entities/resource_access_token.rb sends and the SDK struct does
-// not: the granular trio every token entity carries, and the role and the
-// resource pair a project or group token adds.
+// not model: the role and the resource pair a project or group token adds.
 func TestProjectGet_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, capturedTokenJSON)
@@ -93,10 +92,10 @@ func TestProjectGet_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	}
 }
 
-// TestPersonalGet_ReadsWhatTheSDKDoesNotModel verifies a personal access
-// token carries the granular trio and no resource, which is what
-// lib/api/entities/personal_access_token.rb sends for one.
-func TestPersonalGet_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
+// TestPersonalGet_FineGrainedFields_ArePublishedWithoutAResource verifies a
+// personal access token carries the granular trio and no resource, which is
+// what lib/api/entities/personal_access_token.rb sends for one.
+func TestPersonalGet_FineGrainedFields_ArePublishedWithoutAResource(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `{"id":1,"name":"my-token","granular":true,"last_used_ips":["192.0.2.10"],`+
 			`"granular_scopes":[{"access":"group","permissions":["read_job"],"group_id":5}]}`)
@@ -108,15 +107,15 @@ func TestPersonalGet_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	}
 	if !out.Granular || len(out.GranularScopes) != 1 || out.GranularScopes[0].GroupID != 5 ||
 		len(out.LastUsedIPs) != 1 || out.ResourceType != "" || out.ResourceID != 0 {
-		t.Errorf("PersonalGet() = %+v, want the captured fields and no resource", out)
+		t.Errorf("PersonalGet() = %+v, want the fine-grained fields and no resource", out)
 	}
 }
 
 // TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported verifies the one
-// failure the captured response adds to every handler that presents a token:
-// GitLab's answer decodes for the SDK and not for the fields read beside it,
-// and the handler reports it rather than swallowing it, across the project,
-// group and personal families and on a list as on a single token.
+// failure the captured response adds to every handler that presents a project
+// or group token: GitLab's answer decodes for the SDK and not for the fields
+// read beside it, and the handler reports it rather than swallowing it, on a
+// list as on a single token.
 func TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body := undecodableTokenJSON
@@ -165,26 +164,6 @@ func TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported(t *testing.T) {
 		}},
 		{Name: "group self-rotate", Call: func() error {
 			_, err := GroupRotateSelf(context.Background(), client, GroupRotateSelfInput{GroupID: "10"})
-			return err
-		}},
-		{Name: "personal list", Call: func() error {
-			_, err := PersonalList(context.Background(), client, PersonalListInput{})
-			return err
-		}},
-		{Name: "personal get", Call: func() error {
-			_, err := PersonalGet(context.Background(), client, PersonalGetInput{TokenID: 1})
-			return err
-		}},
-		{Name: "personal get self", Call: func() error {
-			_, err := PersonalGet(context.Background(), client, PersonalGetInput{})
-			return err
-		}},
-		{Name: "personal rotate", Call: func() error {
-			_, err := PersonalRotate(context.Background(), client, PersonalRotateInput{TokenID: 1})
-			return err
-		}},
-		{Name: "personal self-rotate", Call: func() error {
-			_, err := PersonalRotateSelf(context.Background(), client, PersonalRotateSelfInput{})
 			return err
 		}},
 	})

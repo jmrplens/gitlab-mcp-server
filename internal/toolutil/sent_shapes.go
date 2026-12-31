@@ -162,31 +162,11 @@ func CapturedLabels(capture *gitlabclient.ResponseCapture, decoded int) ([]Label
 	return capturedList[LabelExtra](capture, decoded, "labels")
 }
 
-// TokenExtra is what lib/api/entities/personal_access_token.rb and the
-// entities inheriting it send on every token that client-go's
-// PersonalAccessToken does not carry: whether the token is fine-grained.
-type TokenExtra struct {
-	Granular bool `json:"granular"`
-}
-
-// CapturedToken reads, off the captured answer to a request for one token,
-// the fields client-go's PersonalAccessToken does not model.
-func CapturedToken(capture *gitlabclient.ResponseCapture) (TokenExtra, error) {
-	return capturedOne[TokenExtra](capture)
-}
-
-// CapturedTokens reads the same off a list answer, one extra per token in
-// order, the count held to what the SDK decoded.
-func CapturedTokens(capture *gitlabclient.ResponseCapture, decoded int) ([]TokenExtra, error) {
-	return capturedList[TokenExtra](capture, decoded, "tokens")
-}
-
 // GroupTokenExtra is what the personal access tokens of a group's credential
-// inventory carry beyond client-go's GroupPersonalAccessToken: what
-// [TokenExtra] holds, and the grants of a fine-grained token, which
-// PersonalAccessToken models and GroupPersonalAccessToken does not.
+// inventory carry beyond client-go's GroupPersonalAccessToken: the grants of a
+// fine-grained token, which PersonalAccessToken models and
+// GroupPersonalAccessToken does not.
 type GroupTokenExtra struct {
-	TokenExtra
 	GranularScopes []TokenGranularScopeOutput `json:"granular_scopes"`
 }
 
@@ -198,12 +178,11 @@ func CapturedGroupTokens(capture *gitlabclient.ResponseCapture, decoded int) ([]
 }
 
 // ImpersonationTokenExtra is what lib/api/entities/impersonation_token.rb
-// sends beyond [TokenExtra] that client-go's ImpersonationToken does not
-// carry. Its impersonation flag is its own; user_id comes from the personal
-// access token entity it inherits, which the SDK models on
-// PersonalAccessToken and not on ImpersonationToken.
+// sends that client-go's ImpersonationToken does not carry. Its impersonation
+// flag is its own; user_id comes from the personal access token entity it
+// inherits, which the SDK models on PersonalAccessToken and not on
+// ImpersonationToken.
 type ImpersonationTokenExtra struct {
-	TokenExtra
 	Impersonation bool  `json:"impersonation"`
 	UserID        int64 `json:"user_id"`
 }
@@ -222,12 +201,11 @@ func CapturedImpersonationTokens(capture *gitlabclient.ResponseCapture, decoded 
 }
 
 // ResourceTokenExtra is what lib/api/entities/resource_access_token.rb sends
-// beyond [TokenExtra] on a project or group access token: the name of the
-// default or custom role its bot user holds, which kind of resource the token
-// belongs to and its id, the last absent when the bot user has no namespace.
-// The role is sent from GitLab 19.7.
+// on a project or group access token that the SDK's resource access token does
+// not carry: the name of the default or custom role its bot user holds, which
+// kind of resource the token belongs to and its id, the last absent when the
+// bot user has no namespace. The role is sent from GitLab 19.7.
 type ResourceTokenExtra struct {
-	TokenExtra
 	Role         string `json:"role"`
 	ResourceType string `json:"resource_type"`
 	ResourceID   int64  `json:"resource_id"`
@@ -1504,10 +1482,6 @@ type GroupDetailExtra struct {
 	RequireTwoFactorAuthenticationFromAncestor *bool `json:"require_two_factor_authentication_from_ancestor"`
 	DuoRemoteFlowsEnabled                      *bool `json:"duo_remote_flows_enabled"`
 	LockDuoRemoteFlowsEnabled                  *bool `json:"lock_duo_remote_flows_enabled"`
-	// DeletionScheduled is sent on every group from 19.7: whether the group
-	// or one of its ancestors is scheduled for deletion, or it is being
-	// deleted, where marked_for_deletion_on names the group's own date alone.
-	DeletionScheduled *bool `json:"marked_for_deletion"`
 }
 
 // CapturedGroup reads, off the captured answer to a request for one group,

@@ -1100,7 +1100,7 @@ const (
 
 // TestSearchOpts_Defaults verifies SearchOpts when defaults.
 func TestSearchOpts_Defaults(t *testing.T) {
-	opts, err := searchOpts(0, 0, "", "")
+	opts, err := searchOpts(gl.SearchOptions{}, 0, 0, "", "")
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
@@ -1117,9 +1117,12 @@ func TestSearchOpts_Defaults(t *testing.T) {
 
 // TestSearchOpts_AllParams verifies SearchOpts when all params.
 func TestSearchOpts_AllParams(t *testing.T) {
-	opts, err := searchOpts(3, 50, "develop", "advanced")
+	opts, err := searchOpts(gl.SearchOptions{State: new("opened")}, 3, 50, "develop", "advanced")
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
+	}
+	if opts.State == nil || *opts.State != "opened" {
+		t.Error("expected the filters to be kept, State=opened")
 	}
 	if opts.Ref == nil || *opts.Ref != "develop" {
 		t.Error("expected Ref=develop")
@@ -1138,7 +1141,7 @@ func TestSearchOpts_AllParams(t *testing.T) {
 // TestSearchOpts_InvalidSearchType verifies that invalid search_type values
 // fail locally with an actionable message before calling GitLab.
 func TestSearchOpts_InvalidSearchType(t *testing.T) {
-	opts, err := searchOpts(0, 0, "", "semantic")
+	opts, err := searchOpts(gl.SearchOptions{}, 0, 0, "", "semantic")
 	if err == nil {
 		t.Fatal("expected invalid search_type error, got nil")
 	}

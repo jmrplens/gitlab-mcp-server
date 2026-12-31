@@ -195,8 +195,7 @@ func paramDeclarations() []paramDeclaration {
 			"ee/lib/ee/api/helpers.rb:119-127) and no finder, model or service names them, so a list applies neither"
 		reasonMirrorWebhook = "ee/lib/api/project_mirror.rb declares action and the pull_request.* keys for the GitHub " +
 			"pull request event a webhook posts to the route (ProcessGithubEventService), which no caller of an action writes"
-		reasonUnmodeledSearch = "SearchOptions lacks the merge request filters the group and project search routes take"
-		reasonUpstreamTest    = "ee/lib/api/virtual_registries/container/upstreams.rb and packages/maven/upstreams.rb declare " +
+		reasonUpstreamTest = "ee/lib/api/virtual_registries/container/upstreams.rb and packages/maven/upstreams.rb declare " +
 			"use :pagination on the group resource both a group's upstream listing and its test of a URL sit under, " +
 			"and post :test builds one unsaved upstream and answers its verdict without paginate, so the test applies neither"
 	)
@@ -257,15 +256,6 @@ func paramDeclarations() []paramDeclaration {
 					"by it and destroying it, so none of the attributes is applied",
 			})
 		}
-	}
-	unmodeled := func(route, reason string, params ...string) {
-		for _, param := range params {
-			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryUpstream, Reason: reason})
-		}
-	}
-	for _, route := range []string{"GET /groups/:id/(-/)search", "GET /projects/:id/(-/)search"} {
-		// The negations stand as the one container they sit under.
-		unmodeled(route, reasonUnmodeledSearch, "author_username", "label_name", "not", "source_branch", "target_branch")
 	}
 	for _, lot := range lotDeclarations {
 		declared = append(declared, lot()...)

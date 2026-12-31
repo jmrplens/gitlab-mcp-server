@@ -1140,6 +1140,28 @@ var witnessDeclared = map[string]string{
 	"toolutil.GroupDetailExtra.require_sha_for_merge":                         "kept-for-presence 1",
 	"toolutil.MemberExtra.group_saml_identity":                                "kept-for-sibling-pairing 3",
 	"toolutil.MemberExtra.public_email":                                       "kept-for-sibling-pairing 1",
+	"toolutil.MemberExtra.member_role.admin_ai_catalog_item":                  "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.admin_ai_catalog_item_consumer":         "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.admin_integrations":                     "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.admin_protected_branch":                 "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.admin_protected_environments":           "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.admin_runners":                          "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.admin_security_attributes":              "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.apply_security_scan_profiles":           "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.archive_subgroup":                       "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.create_security_scan_profiles":          "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.delete_security_scan_profiles":          "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.destroy_package":                        "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.pull_container_image":                   "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.push_container_image":                   "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.read_agent_artifacts":                   "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.read_compliance_dashboard":              "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.read_crm_contact":                       "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.read_security_attribute":                "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.read_security_scan_profiles":            "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.read_virtual_registry":                  "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.update_sec_ai_workflow_settings":        "kept-for-presence 1",
+	"toolutil.MemberExtra.member_role.update_security_scan_profiles":          "kept-for-presence 1",
 	"toolutil.MergeRequestExtra.work_in_progress":                             "kept-for-sibling-pairing 1",
 	"toolutil.RunnerExtra.token_expires_at":                                   "kept-for-sibling-pairing 1",
 	"toolutil.ServiceAccountExtra.public_email":                               "kept-for-sibling-pairing 1",
@@ -1174,7 +1196,11 @@ var witnessDeclared = map[string]string{
 // like the Duo ones, for its presence. client-go v3.41 to v3.44 model two
 // more, a group's two SHA settings, which only the detail entity of 19.5 sends
 // and the SDK's plain booleans read as false everywhere else, so both are
-// kept for their presence too. A reader that hands back an object from
+// kept for their presence too. client-go v3.74 to v3.80 model twenty-four
+// more: a token's granular and a group's marked_for_deletion, both read off the
+// SDK's decode, and twenty-two permissions of a custom role, which an older
+// instance leaves out and the SDK's plain booleans read as denied, kept for
+// their presence. A reader that hands back an object from
 // inside the answer is paired at that object's depth, and every struct a capture
 // is decoded into is paired or has no SDK half. The resource and prompt packages
 // capture too, and their pairings are read where they make them. The user

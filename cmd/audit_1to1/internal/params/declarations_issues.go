@@ -14,11 +14,8 @@ func issuesDeclarations() []paramDeclaration {
 	// Reasons shared by more than one declaration, local so the coverage
 	// profile, which marks function bodies only, sees them. Every GitLab path
 	// and line is read at v19.6.1-ee unless its reason names 19.7, and every
-	// client-go struct at v3.73.0.
+	// client-go struct at v3.81.0.
 	const (
-		reasonIssueListFilters = "ListIssuesOptions, ListGroupIssuesOptions and ListProjectIssuesOptions lack these filters, " +
-			"which lib/api/issues.rb declares through issues_params and issues_stats_params (the EE ones through " +
-			"ee/lib/ee/api/helpers/issues_helpers.rb) and IssuableFinder and EE::IssuesFinder apply"
 		reasonIssueCreate = "CreateIssueOptions lacks add_labels, remove_labels and discussion_locked, which lib/api/issues.rb:135-140 " +
 			"declares in issue_params for the create as for the update and Issues::CreateService applies, at v19.7.0-ee"
 		reasonIssueEpicIID = "ee/lib/ee/api/helpers/issues_helpers.rb:13-14 declares epic_iid as the deprecated way to name an issue's epic, " +
@@ -62,15 +59,6 @@ func issuesDeclarations() []paramDeclaration {
 			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: category, Reason: reason})
 		}
 	}
-	listFilters := []string{
-		"closed_by_id", "epic_id", "health_status", "iteration_title", "milestone_id", "not[iids]", "not[iteration_id]",
-		"not[iteration_title]", "not[milestone_id]", "not[weight]", "weight",
-	}
-	// lib/api/issues.rb declares non_archived on the global and the group
-	// list alone.
-	add(categoryUpstream, reasonIssueListFilters, "GET /issues", slices.Concat(listFilters, []string{"non_archived"})...)
-	add(categoryUpstream, reasonIssueListFilters, "GET /groups/:id/issues", slices.Concat(listFilters, []string{"non_archived"})...)
-	add(categoryUpstream, reasonIssueListFilters, "GET /projects/:id/issues", listFilters...)
 	declared = append(declared, awaiting("POST /projects/:id/issues", reasonIssueCreate, "add_labels", "discussion_locked", "remove_labels")...)
 	add(categoryDeprecatedAlias, reasonIssueEpicIID, "POST /projects/:id/issues", "epic_iid")
 	add(categoryDeprecatedAlias, reasonIssueEpicIID, "PUT /projects/:id/issues/:issue_iid", "epic_iid")

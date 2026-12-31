@@ -357,6 +357,7 @@ var upstreamWaits = []Entry{
 			"PerformanceBarAllowedGroupPath", "PlantumlURL", "ProjectRunnerTokenExpirationInterval", "RateLimitingResponseText",
 			"RecaptchaPrivateKey", "RecaptchaSiteKey", "ReceiveMaxInputSize", "RunnerTokenExpirationInterval",
 			"SecretDetectionRevocationTokenTypesURL", "SecretDetectionTokenRevocationToken", "SecretDetectionTokenRevocationURL",
+			"SecurityMRReportCacheLifetimeMinutes", "SecurityScanStaleAfterDays",
 			"SecurityTXTContent", "SentryClientsideDSN", "SentryDSN", "SentryEnvironment", "SharedRunnersText", "SlackAppID",
 			"SlackAppSecret", "SlackAppSigningSecret", "SlackAppVerificationToken", "SnowplowAppID", "SnowplowCollectorHostname",
 			"SnowplowCookieDomain", "SnowplowDatabaseCollectorHostname", "SourcegraphURL", "SpamCheckAPIKey", "SpamCheckEndpointURL",
@@ -403,12 +404,6 @@ var upstreamWaits = []Entry{
 			FieldKind{Type: "ListGroupMilestonesOptions", Field: "UpdatedAfter", Kind: kindISOTimePointer},
 		},
 		Reason: "twenty-three option fields carry a parameter GitLab declares DateTime as a date, which GitLab reads as midnight UTC, so the SSH key adds, the snippet list, the two changelog actions, the group and personal access token lists, the two enterprise credential lists and the group milestone list leave the field unset and write the instant through a request option",
-	},
-	{
-		Category:   CategoryUpstream,
-		Sites:      []string{"search.codeSearchParams"},
-		Predicates: lacksKeys("SearchOptions", "num_context_lines", "regex"),
-		Reason:     "SearchOptions models neither num_context_lines nor regex, so search.code adds both to the query through a request option, each only when set",
 	},
 	{
 		Category:   CategoryUpstream,

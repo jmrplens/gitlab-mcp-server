@@ -10,7 +10,6 @@ package issuestatistics
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -94,7 +93,7 @@ func (f PlanningFilters) read(milestone string, scoped bool) (planningParams, er
 			"; to count the issues in an iteration or in none, pass iteration_id Any or None", &params.notIterationID,
 		},
 	} {
-		read, ok := numberOrWord(filter.value, filter.lowest, filter.words)
+		read, ok := toolutil.NumberOrWord(filter.value, filter.lowest, filter.words)
 		if !ok {
 			last := len(filter.words) - 1
 			accepted := strings.Join(append([]string{fmt.Sprintf("%d or higher", filter.lowest)}, filter.words[:last]...), ", ")
@@ -106,27 +105,6 @@ func (f PlanningFilters) read(milestone string, scoped bool) (planningParams, er
 		*filter.dest = read
 	}
 	return params, nil
-}
-
-// numberOrWord reads a filter GitLab takes as a number or as one of a few
-// words: the digits of a number of at least lowest, or the word in GitLab's
-// spelling whatever the caller's capitals. It reads a filter left out as
-// empty, and reports whether the value is one of the two.
-func numberOrWord(value toolutil.StringOrInt, lowest int64, words []string) (string, bool) {
-	text := strings.TrimSpace(value.String())
-	if text == "" {
-		return "", true
-	}
-	for _, word := range words {
-		if strings.EqualFold(text, word) {
-			return word, true
-		}
-	}
-	number, err := strconv.ParseInt(text, 10, 64)
-	if err != nil {
-		return "", false
-	}
-	return strconv.FormatInt(number, 10), number >= lowest
 }
 
 // unmodeled returns the filters under the keys GitLab reads them by, each one

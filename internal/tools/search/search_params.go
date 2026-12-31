@@ -7,10 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
-	"github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -32,14 +30,15 @@ const (
 	backendExact    = string(gl.ZoektSearch)
 )
 
-// The hints a refusal of num_context_lines or regex reaches the caller with.
-// GitLab Enterprise refuses either parameter with 400 on a backend that does
-// not take it, naming it in its message (BLOB_SEARCH_PARAM_RULES,
+// The hints a refusal of num_context_lines, regex or exclude_forks reaches the
+// caller with. GitLab Enterprise refuses each parameter with 400 on a backend
+// that does not take it, naming it in its message (BLOB_SEARCH_PARAM_RULES,
 // ee/lib/ee/api/search.rb), and decides on the backend that would answer, so
 // a search sent without search_type is refused on an instance whose default
-// backend is the wrong one. It checks regex first and answers the first
-// refusal alone, so a call that sent both is told about both, or leaving regex
-// out would only meet the refusal of num_context_lines. A project search of a
+// backend is the wrong one. It checks regex first, exclude_forks next and
+// num_context_lines last, and answers the first refusal alone, so a call that
+// sent more than one is told about the others, or leaving out the one refused
+// would only meet the refusal of the next. A project search of a
 // ref other than the default branch is answered by basic search whatever
 // search_type says (ee/app/services/ee/search/project_service.rb, search_type
 // and use_default_branch?), so such a call is told so as well, since retrying
@@ -48,6 +47,9 @@ const (
 	regexBackendHint           = "regex needs exact code search: retry with search_type zoekt where the instance has exact code search, or leave regex out, since GitLab refuses it on any other backend, regex=false included"
 	regexAndContextBackendHint = "regex needs exact code search, and num_context_lines advanced or exact code search: retry with search_type zoekt where the instance has exact code search, or leave regex out, and num_context_lines with it on basic search, since GitLab refuses each on a backend that does not take it, regex=false included"
 	contextBackendHint         = "num_context_lines needs advanced or exact code search: retry with search_type advanced or zoekt where the instance has either, or leave num_context_lines out, since basic search refuses it"
+	forksBackendHint           = "exclude_forks needs exact code search: retry with search_type zoekt where the instance has exact code search, or leave exclude_forks out, since GitLab refuses it on any other backend, exclude_forks=false included"
+	forksBackendClause         = ". exclude_forks needs exact code search too"
+	contextBackendClause       = ". num_context_lines needs advanced or exact code search too"
 	refBackendClause           = ", and a project search of a ref other than the default branch runs basic search whatever search_type says, so leave ref out to search the default branch"
 )
 
@@ -142,26 +144,6 @@ func validateCodeSearchParams(contextLines *int64) error {
 	return nil
 }
 
-// codeSearchParams adds num_context_lines and regex to the query client-go
-// encoded, which its SearchOptions does not model, the way [toolutil.PaginationRequestOption] adds a page to a method
-// that takes no options for one. Each is sent only when the caller set it:
-// GitLab Enterprise refuses either parameter on a backend that does not take
-// it whatever its value, so an unset one has to stay absent rather than go
-// out as its zero.
-func codeSearchParams(contextLines *int64, regex *bool) gl.RequestOptionFunc {
-	return func(req *retryablehttp.Request) error {
-		query := req.URL.Query()
-		if contextLines != nil {
-			query.Set("num_context_lines", strconv.FormatInt(*contextLines, 10))
-		}
-		if regex != nil {
-			query.Set("regex", strconv.FormatBool(*regex))
-		}
-		req.URL.RawQuery = query.Encode()
-		return nil
-	}
-}
-
 // searchBackend is the backend GitLab says answered a search, read from the
 // X-Search-Type header every search route sets (lib/api/search.rb,
 // set_headers), or the empty string when there is no response to read.
@@ -177,6 +159,9 @@ func searchBackend(resp *gl.Response) string {
 type codeRefusal struct {
 	// contextLines reports that the search sent num_context_lines.
 	contextLines bool
+	// excludeForks reports that the search sent exclude_forks, which a
+	// project search leaves out.
+	excludeForks bool
 	// projectRef reports a project search of a named ref, which GitLab
 	// answers with basic search unless the ref is the default branch.
 	projectRef bool
@@ -186,6 +171,7 @@ type codeRefusal struct {
 func newCodeRefusal(input CodeInput) codeRefusal {
 	return codeRefusal{
 		contextLines: input.NumContextLines != nil,
+		excludeForks: input.ExcludeForks != nil && input.ProjectID == "",
 		projectRef:   input.ProjectID != "" && input.Ref != "",
 	}
 }
@@ -226,10 +212,20 @@ func refusalMessage(err error) string {
 // for any other message.
 func (c codeRefusal) backendHint(message string) string {
 	if strings.Contains(message, "regex supported only") {
+		hint := regexBackendHint
 		if c.contextLines {
-			return regexAndContextBackendHint
+			hint = regexAndContextBackendHint
 		}
-		return regexBackendHint
+		if c.excludeForks {
+			hint += forksBackendClause
+		}
+		return hint
+	}
+	if strings.Contains(message, "exclude_forks supported only") {
+		if c.contextLines {
+			return forksBackendHint + contextBackendClause
+		}
+		return forksBackendHint
 	}
 	if strings.Contains(message, "num_context_lines supported only") {
 		return contextBackendHint

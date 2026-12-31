@@ -50,10 +50,8 @@ type ListOutput struct {
 	Pagination toolutil.PaginationOutput `json:"pagination"`
 }
 
-// PATOutput represents a personal access token for a service account: what
-// [gl.PersonalAccessToken] decodes, plus what
-// lib/api/entities/personal_access_token.rb sends and the SDK struct does not
-// carry, read from the captured response (ADR-0021).
+// PATOutput represents a personal access token for a service account, as
+// [gl.PersonalAccessToken] decodes it.
 type PATOutput struct {
 	toolutil.HintableOutput
 	ID             int64                               `json:"id"`
@@ -107,14 +105,14 @@ func capturedOutput(op string, sa *gl.GroupServiceAccount, captured *gitlabclien
 	return toOutput(sa, extra), nil
 }
 
-func toPATOutput(pat *gl.PersonalAccessToken, extra toolutil.TokenExtra) PATOutput {
+func toPATOutput(pat *gl.PersonalAccessToken) PATOutput {
 	out := PATOutput{
 		ID:             pat.ID,
 		Name:           pat.Name,
 		Revoked:        pat.Revoked,
 		Description:    pat.Description,
 		Scopes:         pat.Scopes,
-		Granular:       extra.Granular,
+		Granular:       pat.Granular,
 		GranularScopes: toolutil.NewTokenGranularScopes(pat.GranularScopes),
 		UserID:         pat.UserID,
 		LastUsedIPs:    pat.LastUsedIPs,
@@ -361,18 +359,13 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, input ListPATInp
 	); err != nil {
 		return ListPATOutput{}, err
 	}
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	tokens, resp, err := client.GL().Groups.ListServiceAccountPersonalAccessTokens(input.GroupID, input.ServiceAccountID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListPATOutput{}, fmt.Errorf("list service account PATs: %w", err)
 	}
-	extras, err := toolutil.CapturedTokens(captured, len(tokens))
-	if err != nil {
-		return ListPATOutput{}, toolutil.WrapErr("list service account PATs", err)
-	}
 	out := make([]PATOutput, len(tokens))
 	for i, t := range tokens {
-		out[i] = toPATOutput(t, extras[i])
+		out[i] = toPATOutput(t)
 	}
 	return ListPATOutput{
 		Tokens:     out,
@@ -416,22 +409,11 @@ func CreatePAT(ctx context.Context, client *gitlabclient.Client, input CreatePAT
 		return PATOutput{}, err
 	}
 	opts.ExpiresAt = expiresAt
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	pat, _, err := client.GL().Groups.CreateServiceAccountPersonalAccessToken(input.GroupID, input.ServiceAccountID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return PATOutput{}, fmt.Errorf("create service account PAT: %w", err)
 	}
-	return capturedPATOutput("create service account PAT", pat, captured)
-}
-
-// capturedPATOutput converts one token with what its captured answer carries
-// beside the SDK's decode, or reports the answer the type cannot hold.
-func capturedPATOutput(op string, pat *gl.PersonalAccessToken, captured *gitlabclient.ResponseCapture) (PATOutput, error) {
-	extra, err := toolutil.CapturedToken(captured)
-	if err != nil {
-		return PATOutput{}, toolutil.WrapErr(op, err)
-	}
-	return toPATOutput(pat, extra), nil
+	return toPATOutput(pat), nil
 }
 
 // RevokePATInput holds parameters for revoking a service account PAT.
@@ -484,10 +466,9 @@ func RotatePAT(ctx context.Context, client *gitlabclient.Client, input RotatePAT
 		return PATOutput{}, err
 	}
 	opts := &gl.RotateServiceAccountPersonalAccessTokenOptions{ExpiresAt: expiresAt}
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	pat, _, err := client.GL().Groups.RotateServiceAccountPersonalAccessToken(input.GroupID, input.ServiceAccountID, input.TokenID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return PATOutput{}, fmt.Errorf("rotate service account PAT: %w", err)
 	}
-	return capturedPATOutput("rotate service account PAT", pat, captured)
+	return toPATOutput(pat), nil
 }

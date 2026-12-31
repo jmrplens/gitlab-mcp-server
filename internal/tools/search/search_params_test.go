@@ -1,13 +1,13 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-// search_params_test.go holds the two code search parameters client-go's
-// SearchOptions does not model, num_context_lines and regex, to what GitLab
-// declares for them: each reaches the query of every scope exactly as the
-// caller set it and is absent when the caller did not, a context outside the
-// range GitLab accepts is refused before any request, GitLab's refusal of a
-// parameter on a backend that does not take it reaches the caller naming the
-// backend it needs, and the backend that answered is kept for the Markdown.
+// search_params_test.go holds the two parameters of the code search alone,
+// num_context_lines and regex, to what GitLab declares for them: each reaches
+// the query of every scope exactly as the caller set it and is absent when the
+// caller did not, a context outside the range GitLab accepts is refused before
+// any request, GitLab's refusal of a parameter on a backend that does not take
+// it reaches the caller naming the backend it needs, and the backend that
+// answered is kept for the Markdown.
 // It also holds the order the four ordered searches take, order_by and sort:
 // each reaches the query as asked, and what GitLab would ignore without a
 // word is refused before any request.
@@ -24,7 +24,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -163,6 +162,7 @@ func TestSearchCode_BackendRefusesParameter_HintNamesTheBackendItNeeds(t *testin
 	const (
 		regexRefusal   = "regex supported only with exact code search"
 		contextRefusal = "num_context_lines supported only with advanced and exact code search"
+		forksRefusal   = "exclude_forks supported only with exact code search"
 		refClause      = "a ref other than the default branch runs basic search"
 	)
 	tests := []struct {
@@ -211,6 +211,33 @@ func TestSearchCode_BackendRefusesParameter_HintNamesTheBackendItNeeds(t *testin
 			input:   CodeInput{GroupID: "7", Query: "x", Ref: "feature", NumContextLines: new(int64(5))},
 			want:    []string{contextRefusal, "num_context_lines needs advanced or exact code search"},
 			notWant: []string{refClause},
+		},
+		{
+			name:    "exclude_forks on basic or advanced search",
+			message: forksRefusal,
+			input:   CodeInput{GroupID: "7", Query: "x", ExcludeForks: new(false)},
+			want:    []string{forksRefusal, "exclude_forks needs exact code search", "search_type zoekt", "leave exclude_forks out", "exclude_forks=false included"},
+			notWant: []string{"num_context_lines", "regex", refClause},
+		},
+		{
+			name:    "exclude_forks refused where num_context_lines was sent too",
+			message: forksRefusal,
+			input:   CodeInput{Query: "x", ExcludeForks: new(true), NumContextLines: new(int64(5))},
+			want:    []string{forksRefusal, "exclude_forks needs exact code search", "num_context_lines needs advanced or exact code search too"},
+		},
+		{
+			name:    "regex refused where exclude_forks was sent too",
+			message: regexRefusal,
+			input:   CodeInput{Query: "x", Regex: new(true), ExcludeForks: new(true)},
+			want:    []string{regexRefusal, "regex needs exact code search", "exclude_forks needs exact code search too"},
+			notWant: []string{"num_context_lines"},
+		},
+		{
+			name:    "regex refused on a project search, which sends no exclude_forks",
+			message: regexRefusal,
+			input:   CodeInput{ProjectID: "42", Query: "x", Regex: new(true), ExcludeForks: new(true)},
+			want:    []string{regexRefusal, "regex needs exact code search"},
+			notWant: []string{"exclude_forks"},
 		},
 		{
 			name:    "a query exact search cannot parse as a regular expression",
@@ -363,36 +390,6 @@ func TestSearchBackend_NoResponse_NamesNoBackend(t *testing.T) {
 	resp := &gl.Response{Response: &http.Response{Header: http.Header{searchTypeHeader: []string{"basic"}}}}
 	if got := searchBackend(resp); got != "basic" {
 		t.Errorf("searchBackend = %q, want basic", got)
-	}
-}
-
-// TestCodeSearchParams_SetAndUnset_EncodesOnlyWhatIsSet verifies the request
-// option on its own: it adds each parameter the caller set to the query
-// client-go encoded, keeps what was there, and changes nothing when neither is
-// set.
-func TestCodeSearchParams_SetAndUnset_EncodesOnlyWhatIsSet(t *testing.T) {
-	tests := []struct {
-		name         string
-		contextLines *int64
-		regex        *bool
-		want         string
-	}{
-		{name: "neither", want: "scope=blobs&search=x"},
-		{name: "both", contextLines: new(int64(3)), regex: new(false), want: "num_context_lines=3&regex=false&scope=blobs&search=x"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			req, err := retryablehttp.NewRequest(http.MethodGet, "https://gitlab.example.com/api/v4/search?scope=blobs&search=x", nil)
-			if err != nil {
-				t.Fatalf("building the request: %v", err)
-			}
-			if err = codeSearchParams(tt.contextLines, tt.regex)(req); err != nil {
-				t.Fatalf("option error = %v", err)
-			}
-			if req.URL.RawQuery != tt.want {
-				t.Errorf("query = %q, want %q", req.URL.RawQuery, tt.want)
-			}
-		})
 	}
 }
 

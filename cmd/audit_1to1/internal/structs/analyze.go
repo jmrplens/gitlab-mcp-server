@@ -136,11 +136,8 @@ const (
 	// condition beside the other eleven.
 	docMRCreatePipeline      = "merge_requests.md#create-merge-request-pipeline"
 	docMRCreatePipelineQueue = "merge_requests.md#create-merge-request-pipeline (queued_duration, exposed unconditionally by lib/api/entities/ci/pipeline.rb and absent from that section's example body)"
-	docPATList               = "personal_access_tokens.md#list-all-personal-access-tokens"
-	docProjectTokensList     = "project_access_tokens.md#list-all-project-access-tokens"
 	docGroupTokensList       = "group_access_tokens.md"
 	docImpersonationPage     = "user_tokens.md#list-all-impersonation-tokens-for-a-user"
-	docServiceAccountPATs    = "group_service_accounts.md"
 	docGroupPATs             = "groups.md"
 	// The dual-shape labels array cannot be two types under one key in a typed
 	// schema, so the object half is published beside the names the way issues
@@ -250,9 +247,6 @@ const (
 	// no include_retried, which gl.ListJobsOptions carries for the pipeline
 	// job list.
 	projectJobsListRetriedUnread = "GET /projects/:id/jobs declares no include_retried (gitlab-api-live.json, 19.6.1-ee) and its handler reads none: it lists user_project.builds, retried jobs among them, filtered by scope and ref alone (lib/api/ci/jobs.rb:54-72 at v19.5.0-ee), so Grape dropped the value and a caller who set it changed nothing; the pipeline job list, which declares it, offers it (issue 1165)"
-	// searchRefRepositoryScopes is the reason the searches of a scope that
-	// reads no repository offer no ref.
-	searchRefRepositoryScopes = "ref names the branch or tag a blobs, commits or wiki_blobs search reads (search.md, search within a project), and of the three search routes only GET /projects/:id/search declares it (gitlab-api-live.json, 19.6.1-ee); the issues, merge_requests, milestones, notes, projects, snippet_titles and users scopes read no repository"
 	// envApprovalRuleDescription is the reason the protected environment
 	// approval rule inputs offer no access_level_description.
 	envApprovalRuleDescription = "approval_rules[access_level_description] is declared by none of POST /projects/:id/protected_environments, PUT /projects/:id/protected_environments/:name and their two group routes (gitlab-api-live.json, 19.6.1-ee): it is a field of the approval rule GitLab answers with, which client-go's options carry as well, so GitLab would drop the value"
@@ -708,25 +702,17 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	// from the captured response (ADR-0021, toolutil.CapturedNamespace).
 	"namespaces.Output.ci_minutes_usage": docNamespaces,
 
-	// tokens: lib/api/entities/personal_access_token.rb exposes granular on
-	// every token; an impersonation token adds its own flag and the user_id
+	// tokens: an impersonation token adds its own flag and the user_id
 	// gl.ImpersonationToken does not model, and a project or group token adds
 	// the resource pair of lib/api/entities/resource_access_token.rb. All are
 	// read from the captured response (ADR-0021, the token readers in
 	// toolutil/sent_shapes.go); granular_scopes and the impersonation token's
 	// description come from client-go since v3.50.0, but for a group's
 	// credential inventory, whose token type it does not model the scopes on,
-	// and last_used_ips on every token since v3.71.0.
-	"users.CurrentUserPATOutput.granular":        docPATList,
-	"impersonationtokens.PATOutput.granular":     docPATList,
-	"impersonationtokens.Output.granular":        docImpersonationPage,
+	// last_used_ips on every token since v3.71.0 and granular since v3.74.0.
 	"impersonationtokens.Output.impersonation":   docImpersonationPage,
 	"impersonationtokens.Output.user_id":         docImpersonationPage,
-	"groupserviceaccounts.PATOutput.granular":    docServiceAccountPATs,
-	"groupcredentials.PATOutput.granular":        docGroupPATs,
 	"groupcredentials.PATOutput.granular_scopes": docGroupPATs,
-	"projectserviceaccounts.PATOutput.granular":  docServiceAccountPATs,
-	"accesstokens.Output.granular":               docProjectTokensList,
 	"accesstokens.Output.resource_type":          docGroupTokensList,
 	"accesstokens.Output.resource_id":            docGroupTokensList,
 
@@ -893,18 +879,13 @@ var memberRolePermissionTypes = []string{
 
 // memberRolePermissions are those permissions as the pinned live record lists
 // them. The entity exposes each with `default: false` and no condition, so all
-// of them are on every role it renders, wherever it is nested.
+// of them are on every role it renders, wherever it is nested. The twenty-two
+// client-go models since v3.78.0 are not among them, though the outputs keep
+// reading those off the capture for their presence.
 var memberRolePermissions = []string{
-	"admin_ai_catalog_item", "admin_ai_catalog_item_consumer", "admin_integrations",
-	"admin_protected_branch", "admin_protected_environments", "admin_runners",
-	"admin_security_attributes", "apply_security_scan_profiles", "archive_subgroup",
-	"create_security_scan_profiles", "delete_security_scan_profiles", "destroy_package",
-	"dismiss_vulnerability", "pull_container_image", "push_container_image", "read_admin_cicd",
-	"read_admin_groups", "read_admin_monitoring", "read_admin_projects", "read_admin_subscription",
-	"read_admin_users", "read_agent_artifacts", "read_compliance_dashboard",
-	"read_container_registry_protection_rule", "read_crm_contact", "read_package_protection_rule",
-	"read_security_attribute", "read_security_scan_profiles", "read_virtual_registry",
-	"update_sec_ai_workflow_settings", "update_security_scan_profiles",
+	"dismiss_vulnerability", "read_admin_cicd", "read_admin_groups", "read_admin_monitoring",
+	"read_admin_projects", "read_admin_subscription", "read_admin_users",
+	"read_container_registry_protection_rule", "read_package_protection_rule",
 	"update_vulnerability_severity", "update_vulnerability_status",
 }
 
@@ -1052,8 +1033,10 @@ func (r *diffRun) isAcceptedExtraOutput(pkg, mcpType, tag string) bool {
 // through it, in whichever package the input is declared.
 //
 // This makes the auditor's missing-input total fully explained: every accepted
-// miss is here with a reason, so any NEW genuine gap still surfaces.
-var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", entries: map[string]string{
+// miss is here with a reason, so any NEW genuine gap still surfaces. What the
+// ten searches leave out of the one options struct they share is in
+// [searchFilters].
+var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", entries: withSearchFilters(map[string]string{
 	// Deliberate json-key renames: the SDK param is exposed under a clearer/doc-correct
 	// MCP key and wired to the SDK field.
 	"branches.CreateInput.branch":               "exposed as branch_name (wired to opts.Branch)",
@@ -1191,15 +1174,6 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	// which keeps them under R-INPUT, and its route declares neither.
 	"mrdraftnotes.ListInput.order_by": draftNotesListUnordered,
 	"mrdraftnotes.ListInput.sort":     draftNotesListUnordered,
-	// The code, commit and wiki searches offer ref, since their scopes read a
-	// repository, and the others answer it here.
-	"search.IssuesInput.ref":        searchRefRepositoryScopes,
-	"search.MergeRequestsInput.ref": searchRefRepositoryScopes,
-	"search.MilestonesInput.ref":    searchRefRepositoryScopes,
-	"search.UsersInput.ref":         searchRefRepositoryScopes,
-	"search.NotesInput.ref":         searchRefRepositoryScopes,
-	"search.ProjectsInput.ref":      searchRefRepositoryScopes,
-	"search.SnippetsInput.ref":      searchRefRepositoryScopes,
 	// The approval rules of a protected environment are paired with the
 	// input element each rule is built from, and GitLab declares no
 	// description of the access level among their params.
@@ -1337,7 +1311,7 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	// override_params and fails on.
 	"projectimportexport.ImportOverrideParamsInput.topics":       overrideParamNotAssignable,
 	"projectimportexport.ImportOverrideParamsInput.jobs_enabled": overrideParamNotAssignable,
-}}
+})}
 
 // isAcceptedMissingInput reports whether an input pair's missing field is an
 // adjudicated legitimate omission, checking the whole-type key first then

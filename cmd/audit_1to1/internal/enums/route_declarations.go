@@ -121,6 +121,9 @@ const (
 	// reasonContributedSimilarity: see projectContributedOrderByOverride in
 	// internal/tools/projects (issue 1838).
 	reasonContributedSimilarity = "the route orders by similarity only beside a search, which it never filters by; GitLab.com answered order_by=similarity alone with a 500 and beside a search left the list unordered (issue 1838)"
+	// reasonIssueSearchMerged: the search route shares one state param among
+	// its scopes, and an issue has no merged scope for the finder to apply.
+	reasonIssueSearchMerged = "the search route declares one state param for issues and merge requests alike (search_states in lib/api/helpers/search_helpers.rb at v19.7.0-ee); no issue is merged, and basic search answers the value with the closed issues (by_state in app/finders/issuable_finder.rb), which closed already asks for"
 )
 
 // declaredRouteEnums is the table of known differences between a published
@@ -165,6 +168,7 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	deliberate(reasonUntestableHook, "trigger", untestableHooks, "group.hook_test")
 	deliberate(reasonGroupDeployToken, "trigger", []string{"resource_deploy_token_events"}, "group.hook_test")
 	deliberate(reasonContributedSimilarity, "order_by", []string{"similarity"}, "project.list_user_contributed")
+	deliberate(reasonIssueSearchMerged, "state", []string{"merged"}, "search.issues")
 	const projectIntegrationDelete = "project.integration_delete"
 	projectIntegrations := []string{"project.integration_get", projectIntegrationDelete}
 	groupIntegrations := []string{"project.integration_get_group", "project.integration_delete_group"}

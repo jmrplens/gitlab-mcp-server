@@ -114,13 +114,12 @@ const (
 // ---------------------------------------------------------------------------.
 
 // Output represents a GitLab access token in responses: what the SDK's token
-// structs decode, granular_scopes and last_used_ips included, plus what
-// lib/api/entities/personal_access_token.rb and
-// lib/api/entities/resource_access_token.rb send and neither struct carries,
-// read from the captured response (ADR-0021). granular is on every token and
-// resource_type on every project or group one; granular_scopes, last_used_ips
-// and resource_id are sent under a condition, and personal tokens carry no
-// resource at all.
+// structs decode, granular, granular_scopes and last_used_ips included, plus
+// what lib/api/entities/resource_access_token.rb sends and the SDK's resource
+// access token does not carry, read from the captured response (ADR-0021).
+// granular is on every token and resource_type on every project or group one;
+// granular_scopes, last_used_ips and resource_id are sent under a condition,
+// and personal tokens carry no resource at all.
 type Output struct {
 	toolutil.HintableOutput
 	ID             int64                               `json:"id"`
@@ -174,16 +173,6 @@ func capturedGroupOutput(t *gl.GroupAccessToken, captured *gitlabclient.Response
 	return fromGroupToken(t, extra), nil
 }
 
-// capturedPersonalOutput does the same for one personal access token, which
-// belongs to no resource and so reads the plain token extra.
-func capturedPersonalOutput(t *gl.PersonalAccessToken, captured *gitlabclient.ResponseCapture) (Output, error) {
-	extra, err := toolutil.CapturedToken(captured)
-	if err != nil {
-		return Output{}, err
-	}
-	return fromPersonalToken(t, extra), nil
-}
-
 // fromProjectToken maps from project token between API and evaluator models,
 // with the fields the capture read beside the SDK.
 func fromProjectToken(t *gl.ProjectAccessToken, extra toolutil.ResourceTokenExtra) Output {
@@ -194,7 +183,7 @@ func fromProjectToken(t *gl.ProjectAccessToken, extra toolutil.ResourceTokenExtr
 		Revoked:        t.Revoked,
 		Active:         t.Active,
 		Scopes:         t.Scopes,
-		Granular:       extra.Granular,
+		Granular:       t.Granular,
 		GranularScopes: toolutil.NewTokenGranularScopes(t.GranularScopes),
 		UserID:         t.UserID,
 		AccessLevel:    int(t.AccessLevel),
@@ -228,7 +217,7 @@ func fromGroupToken(t *gl.GroupAccessToken, extra toolutil.ResourceTokenExtra) O
 }
 
 // fromPersonalToken maps from personal token between API and evaluator models.
-func fromPersonalToken(t *gl.PersonalAccessToken, extra toolutil.TokenExtra) Output {
+func fromPersonalToken(t *gl.PersonalAccessToken) Output {
 	out := Output{
 		ID:             t.ID,
 		Name:           t.Name,
@@ -236,7 +225,7 @@ func fromPersonalToken(t *gl.PersonalAccessToken, extra toolutil.TokenExtra) Out
 		Revoked:        t.Revoked,
 		Active:         t.Active,
 		Scopes:         t.Scopes,
-		Granular:       extra.Granular,
+		Granular:       t.Granular,
 		GranularScopes: toolutil.NewTokenGranularScopes(t.GranularScopes),
 		UserID:         t.UserID,
 		LastUsedIPs:    t.LastUsedIPs,
@@ -1036,7 +1025,6 @@ func PersonalList(ctx context.Context, client *gitlabclient.Client, input Person
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	tokens, resp, err := client.GL().PersonalAccessTokens.ListPersonalAccessTokens(opts, gl.WithContext(ctx),
 		toolutil.TimestampParam("created_after", bounds.createdAfter), toolutil.TimestampParam("created_before", bounds.createdBefore),
 		toolutil.TimestampParam("last_used_after", bounds.lastUsedAfter), toolutil.TimestampParam("last_used_before", bounds.lastUsedBefore))
@@ -1052,14 +1040,10 @@ func PersonalList(ctx context.Context, client *gitlabclient.Client, input Person
 		}
 		return ListOutput{}, toolutil.WrapErrWithMessage(opListPersonalTokens, err)
 	}
-	extras, err := toolutil.CapturedTokens(captured, len(tokens))
-	if err != nil {
-		return ListOutput{}, toolutil.WrapErr(opListPersonalTokens, err)
-	}
 
 	items := make([]Output, len(tokens))
 	for i, t := range tokens {
-		items[i] = fromPersonalToken(t, extras[i])
+		items[i] = fromPersonalToken(t)
 	}
 	return ListOutput{Tokens: items, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
@@ -1075,7 +1059,6 @@ func PersonalGet(ctx context.Context, client *gitlabclient.Client, input Persona
 		return Output{}, toolutil.WrapErrWithMessage(toolutil.ErrMsgContextCanceled, err)
 	}
 
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	if input.TokenID == 0 {
 		t, _, err := client.GL().PersonalAccessTokens.GetSinglePersonalAccessToken(gl.WithContext(ctx))
 		if err != nil {
@@ -1087,11 +1070,7 @@ func PersonalGet(ctx context.Context, client *gitlabclient.Client, input Persona
 			return Output{}, toolutil.WrapErrWithStatusHint("get current personal access token", err, http.StatusBadRequest,
 				hintNotAPersonalToken+"; supply token_id to read a specific personal access token instead")
 		}
-		out, capturedErr := capturedPersonalOutput(t, captured)
-		if capturedErr != nil {
-			return Output{}, toolutil.WrapErr("get current personal access token", capturedErr)
-		}
-		return out, nil
+		return fromPersonalToken(t), nil
 	}
 
 	t, _, err := client.GL().PersonalAccessTokens.GetSinglePersonalAccessTokenByID(input.TokenID, gl.WithContext(ctx))
@@ -1101,11 +1080,7 @@ func PersonalGet(ctx context.Context, client *gitlabclient.Client, input Persona
 		}
 		return Output{}, toolutil.WrapErrWithMessage(opGetPersonalToken, err)
 	}
-	out, err := capturedPersonalOutput(t, captured)
-	if err != nil {
-		return Output{}, toolutil.WrapErr(opGetPersonalToken, err)
-	}
-	return out, nil
+	return fromPersonalToken(t), nil
 }
 
 // PersonalRotateInput defines parameters for rotating a personal access token.
@@ -1129,7 +1104,6 @@ func PersonalRotate(ctx context.Context, client *gitlabclient.Client, input Pers
 	}
 	opts := &gl.RotatePersonalAccessTokenOptions{ExpiresAt: expiresAt}
 
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	token, _, err := client.GL().PersonalAccessTokens.RotatePersonalAccessToken(input.TokenID, opts, gl.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) || toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
@@ -1141,11 +1115,7 @@ func PersonalRotate(ctx context.Context, client *gitlabclient.Client, input Pers
 		}
 		return Output{}, toolutil.WrapErrWithMessage(opRotatePersonalToken, err)
 	}
-	out, err := capturedPersonalOutput(token, captured)
-	if err != nil {
-		return Output{}, toolutil.WrapErr(opRotatePersonalToken, err)
-	}
-	return out, nil
+	return fromPersonalToken(token), nil
 }
 
 // PersonalRevokeInput defines parameters for revoking a personal access token.
@@ -1187,7 +1157,6 @@ func PersonalRotateSelf(ctx context.Context, client *gitlabclient.Client, input 
 	}
 	opts := &gl.RotatePersonalAccessTokenOptions{ExpiresAt: expiresAt}
 
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	token, _, err := client.GL().PersonalAccessTokens.RotatePersonalAccessTokenSelf(opts, gl.WithContext(ctx))
 	if err != nil {
 		// GitLab answers a credential it authenticates here and that is not a
@@ -1204,11 +1173,7 @@ func PersonalRotateSelf(ctx context.Context, client *gitlabclient.Client, input 
 		}
 		return Output{}, toolutil.WrapErrWithMessage(opSelfRotatePersonalToken, err)
 	}
-	out, err := capturedPersonalOutput(token, captured)
-	if err != nil {
-		return Output{}, toolutil.WrapErr(opSelfRotatePersonalToken, err)
-	}
-	return out, nil
+	return fromPersonalToken(token), nil
 }
 
 // PersonalRevokeSelfInput is an empty struct for self-revoking the current PAT.

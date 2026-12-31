@@ -47,12 +47,13 @@ func validateSearchType(searchType string) error {
 	return fmt.Errorf("invalid search_type %q: use basic, advanced (GitLab Enterprise Edition) or zoekt (GitLab Premium or Ultimate)", searchType)
 }
 
-// searchOpts builds a [gl.SearchOptions] from pagination, ref, and search type.
-func searchOpts(page, perPage int, ref, searchType string) (*gl.SearchOptions, error) {
+// searchOpts builds a [gl.SearchOptions] from the filters of the scope,
+// pagination, ref, and search type.
+func searchOpts(filters gl.SearchOptions, page, perPage int, ref, searchType string) (*gl.SearchOptions, error) {
 	if err := validateSearchType(searchType); err != nil {
 		return nil, err
 	}
-	opts := &gl.SearchOptions{}
+	opts := &filters
 	if ref != "" {
 		opts.Ref = &ref
 	}
@@ -101,9 +102,9 @@ type scopedSearchArgs[T any] struct {
 	projectSearch scopedSearchFunc[T]
 	groupSearch   scopedSearchFunc[T]
 	globalSearch  globalSearchFunc[T]
-	// options are request options sent after the context, for parameters
-	// client-go's SearchOptions does not model.
-	options []gl.RequestOptionFunc
+	// filters are the options the scope takes besides the page, the ref, the
+	// backend and the order.
+	filters gl.SearchOptions
 	// refusalHint is the hint for a 400 the search can explain from what it
 	// sent, and the empty string for one it cannot, which keeps the hint
 	// every search shares. Nil for a search that explains none.
@@ -131,7 +132,7 @@ func runScopedSearch[T any](ctx context.Context, args scopedSearchArgs[T]) ([]T,
 		return nil, nil, fmt.Errorf("%s: query is required", args.operation)
 	}
 
-	opts, err := searchOpts(args.page, args.perPage, args.ref, args.searchType)
+	opts, err := searchOpts(args.filters, args.page, args.perPage, args.ref, args.searchType)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -160,18 +161,19 @@ func (args scopedSearchArgs[T]) wrap(err error) error {
 
 // search sends the query to the narrowest scope the caller named: the
 // project, else the group, else the whole instance. Only the project search
-// declares ref, so a group or instance search is sent without it.
+// declares ref, and only the other two include_archived and exclude_forks, so
+// each is sent without what it does not declare.
 func (args scopedSearchArgs[T]) search(ctx context.Context, opts *gl.SearchOptions) ([]T, *gl.Response, error) {
-	options := append([]gl.RequestOptionFunc{gl.WithContext(ctx)}, args.options...)
+	scoped := *opts
 	if args.projectID != "" {
-		return args.projectSearch(string(args.projectID), args.query, opts, options...)
+		scoped.IncludeArchived, scoped.ExcludeForks = nil, nil
+		return args.projectSearch(string(args.projectID), args.query, &scoped, gl.WithContext(ctx))
 	}
-	unscoped := *opts
-	unscoped.Ref = nil
+	scoped.Ref = nil
 	if args.groupID != "" {
-		return args.groupSearch(string(args.groupID), args.query, &unscoped, options...)
+		return args.groupSearch(string(args.groupID), args.query, &scoped, gl.WithContext(ctx))
 	}
-	return args.globalSearch(args.query, &unscoped, options...)
+	return args.globalSearch(args.query, &scoped, gl.WithContext(ctx))
 }
 
 func convertSearchResults[T, O any](items []T, convert func(T) O) []O {
@@ -203,6 +205,8 @@ type CodeInput struct {
 	Ref             string               `json:"ref,omitempty"        jsonschema:"Branch or tag name to search in (default: default branch)"`
 	NumContextLines *int64               `json:"num_context_lines,omitempty" build:"instance-registration" jsonschema:"Lines of context GitLab sends around a code match, up to this many on each side, 0 to 20. Honored by advanced and exact code search (search_type advanced or zoekt), which send 2 and 1 by default, though exact search only from GitLab 19.5. GitLab Enterprise 18.11 and later refuses it on basic search, which a project search of a ref other than the default branch always runs, unless the token carries the mcp scope. Earlier releases and Community Edition ignore it"`
 	Regex           *bool                `json:"regex,omitempty"             tier:"premium" jsonschema:"Search the query as a regular expression (true) or as literal text (false). Honored by exact code search alone (search_type zoekt), which reads the query as a regular expression when this is left out. GitLab Enterprise 18.9 and later refuses it on any other backend, false included, and so on a project search of a ref other than the default branch, which always runs basic search, unless the token carries the mcp scope. Earlier releases and Community Edition ignore it"`
+	ExcludeForks    *bool                `json:"exclude_forks,omitempty"     tier:"premium" jsonschema:"Leave forked projects out (true, which exact code search does when this is left out) or search them too (false). Honored by exact code search alone (search_type zoekt) in a group or instance search. GitLab refuses it on any other backend, false included. A project search is sent without it. GitLab reads it from 18.7"`
+	ArchivedInput
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -261,7 +265,10 @@ func Code(ctx context.Context, client *gitlabclient.Client, input CodeInput) (Co
 		query: input.Query, projectID: input.ProjectID, groupID: input.GroupID, ref: input.Ref, page: input.Page, perPage: input.PerPage,
 		searchType: input.SearchType, operation: "searchCode", projectSearch: searchClient.BlobsByProject,
 		groupSearch: searchClient.BlobsByGroup, globalSearch: searchClient.Blobs,
-		options:     []gl.RequestOptionFunc{codeSearchParams(input.NumContextLines, input.Regex)},
+		filters: gl.SearchOptions{
+			NumContextLines: input.NumContextLines, Regex: input.Regex,
+			ExcludeForks: input.ExcludeForks, IncludeArchived: input.IncludeArchived,
+		},
 		refusalHint: newCodeRefusal(input).hint,
 	})
 	if err != nil {
@@ -294,11 +301,18 @@ func Code(ctx context.Context, client *gitlabclient.Client, input CodeInput) (Co
 // MergeRequestsInput defines parameters for searching merge requests.
 // Scope: project_id > group_id > global.
 type MergeRequestsInput struct {
-	ProjectID toolutil.StringOrInt `json:"project_id,omitempty" jsonschema:"Project ID or URL-encoded path (optional)"`
-	GroupID   toolutil.StringOrInt `json:"group_id,omitempty"   jsonschema:"Group ID or URL-encoded path (optional)"`
-	Query     string               `json:"query"                jsonschema:"Search query text (param 'query' not 'search'),required"`
-	OrderBy   string               `json:"order_by,omitempty"   jsonschema:"Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title is honored by basic search alone, from GitLab 19.5 on. Advanced search and earlier releases ignore it"`
-	Sort      string               `json:"sort,omitempty"       jsonschema:"Direction of order_by: asc or desc. Send order_by with it"`
+	ProjectID       toolutil.StringOrInt `json:"project_id,omitempty"                   jsonschema:"Project ID or URL-encoded path (optional)"`
+	GroupID         toolutil.StringOrInt `json:"group_id,omitempty"                     jsonschema:"Group ID or URL-encoded path (optional)"`
+	Query           string               `json:"query"                                  jsonschema:"Search query text (param 'query' not 'search'),required"`
+	State           string               `json:"state,omitempty"                        jsonschema:"Only merge requests in this state: opened, closed, merged or all (the default)"`
+	SourceBranch    string               `json:"source_branch,omitempty"     build:"instance-registration" jsonschema:"Only merge requests from this source branch. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it"`
+	NotSourceBranch string               `json:"not_source_branch,omitempty" build:"instance-registration" jsonschema:"Leave out merge requests from this source branch. Sent beside source_branch it widens the results, since GitLab answers what either of the two matches. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it"`
+	TargetBranch    string               `json:"target_branch,omitempty"     build:"instance-registration" jsonschema:"Only merge requests into this target branch. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it"`
+	NotTargetBranch string               `json:"not_target_branch,omitempty" build:"instance-registration" jsonschema:"Leave out merge requests into this target branch. Sent beside target_branch it widens the results, since GitLab answers what either of the two matches. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it"`
+	OrderBy         string               `json:"order_by,omitempty"                     jsonschema:"Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title is honored by basic search alone, from GitLab 19.5 on. Advanced search and earlier releases ignore it"`
+	Sort            string               `json:"sort,omitempty"                         jsonschema:"Direction of order_by: asc or desc. Send order_by with it"`
+	IssuableFiltersInput
+	ArchivedInput
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -313,17 +327,27 @@ type MergeRequestsOutput struct {
 // MergeRequests searches for merge requests in GitLab.
 // Scope priority: project_id > group_id > global.
 func MergeRequests(ctx context.Context, client *gitlabclient.Client, input MergeRequestsInput) (MergeRequestsOutput, error) {
+	if err := input.validate("searchMergeRequests"); err != nil {
+		return MergeRequestsOutput{}, err
+	}
 	searchClient := client.GL().Search
 	// A search result is a whole merge request, so it carries the keys no
 	// client-go merge request struct models and the shared output type
 	// publishes; without the capture they would be schema fields this handler
 	// alone never fills (ADR-0021).
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	filters := input.options()
+	filters.State = optionalText(input.State)
+	filters.SourceBranch, filters.NotSourceBranch = optionalText(input.SourceBranch), optionalText(input.NotSourceBranch)
+	filters.TargetBranch, filters.NotTargetBranch = optionalText(input.TargetBranch), optionalText(input.NotTargetBranch)
+	filters.IncludeArchived = input.IncludeArchived
+	//gitlab:request alternatives: the search goes to exactly one of the project, group and instance routes, the narrowest scope the caller named, and refusalHint, a function in the same literal, sends nothing and only explains a refusal
 	mrs, resp, err := runScopedSearch(ctx, scopedSearchArgs[*gl.MergeRequest]{
 		query: input.Query, projectID: input.ProjectID, groupID: input.GroupID, page: input.Page, perPage: input.PerPage,
 		order: resultOrder{orderBy: input.OrderBy, sort: input.Sort}, orderFields: titledOrderFields,
 		searchType: input.SearchType, operation: "searchMergeRequests", projectSearch: searchClient.MergeRequestsByProject,
 		groupSearch: searchClient.MergeRequestsByGroup, globalSearch: searchClient.MergeRequests,
+		filters: filters, refusalHint: issuableRefusalHint,
 	})
 	if err != nil {
 		return MergeRequestsOutput{}, err
@@ -348,11 +372,15 @@ func MergeRequests(ctx context.Context, client *gitlabclient.Client, input Merge
 // IssuesInput defines parameters for searching issues.
 // Scope: project_id > group_id > global.
 type IssuesInput struct {
-	ProjectID toolutil.StringOrInt `json:"project_id,omitempty" jsonschema:"Project ID or URL-encoded path (optional)"`
-	GroupID   toolutil.StringOrInt `json:"group_id,omitempty"   jsonschema:"Group ID or URL-encoded path (optional)"`
-	Query     string               `json:"query"                jsonschema:"Search query text (param 'query' not 'search'),required"`
-	OrderBy   string               `json:"order_by,omitempty"   jsonschema:"Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title works from GitLab 19.5 on, which earlier releases ignore, and advanced search answers it with the newest first until its title index is built"`
-	Sort      string               `json:"sort,omitempty"       jsonschema:"Direction of order_by: asc or desc. Send order_by with it"`
+	ProjectID    toolutil.StringOrInt `json:"project_id,omitempty"   jsonschema:"Project ID or URL-encoded path (optional)"`
+	GroupID      toolutil.StringOrInt `json:"group_id,omitempty"     jsonschema:"Group ID or URL-encoded path (optional)"`
+	Query        string               `json:"query"                  jsonschema:"Search query text (param 'query' not 'search'),required"`
+	State        string               `json:"state,omitempty"        jsonschema:"Only issues in this state: opened, closed or all (the default)"`
+	Confidential *bool                `json:"confidential,omitempty" jsonschema:"Only confidential issues (true) or only the ones that are not (false). Omit it for both"`
+	OrderBy      string               `json:"order_by,omitempty"     jsonschema:"Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title works from GitLab 19.5 on, which earlier releases ignore, and advanced search answers it with the newest first until its title index is built"`
+	Sort         string               `json:"sort,omitempty"         jsonschema:"Direction of order_by: asc or desc. Send order_by with it"`
+	IssuableFiltersInput
+	ArchivedInput
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -371,13 +399,21 @@ type IssuesOutput struct {
 // Issues searches for issues in GitLab.
 // Scope priority: project_id > group_id > global.
 func Issues(ctx context.Context, client *gitlabclient.Client, input IssuesInput) (IssuesOutput, error) {
+	if err := input.validate("searchIssues"); err != nil {
+		return IssuesOutput{}, err
+	}
 	searchClient := client.GL().Search
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	filters := input.options()
+	filters.State, filters.Confidential = optionalText(input.State), input.Confidential
+	filters.IncludeArchived = input.IncludeArchived
+	//gitlab:request alternatives: the search goes to exactly one of the project, group and instance routes, the narrowest scope the caller named, and refusalHint, a function in the same literal, sends nothing and only explains a refusal
 	foundIssues, resp, err := runScopedSearch(ctx, scopedSearchArgs[*gl.Issue]{
 		query: input.Query, projectID: input.ProjectID, groupID: input.GroupID, page: input.Page, perPage: input.PerPage,
 		order: resultOrder{orderBy: input.OrderBy, sort: input.Sort}, orderFields: titledOrderFields,
 		searchType: input.SearchType, operation: "searchIssues", projectSearch: searchClient.IssuesByProject,
 		groupSearch: searchClient.IssuesByGroup, globalSearch: searchClient.Issues,
+		filters: filters, refusalHint: issuableRefusalHint,
 	})
 	if err != nil {
 		return IssuesOutput{}, err
@@ -400,6 +436,7 @@ type CommitsInput struct {
 	GroupID   toolutil.StringOrInt `json:"group_id,omitempty"   jsonschema:"Group ID or URL-encoded path (optional)"`
 	Query     string               `json:"query"                jsonschema:"Search query string,required"`
 	Ref       string               `json:"ref,omitempty"        jsonschema:"Branch or tag whose commits a project search reads (default: the default branch). Group and instance searches do not take it"`
+	ArchivedInput
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -419,6 +456,7 @@ func Commits(ctx context.Context, client *gitlabclient.Client, input CommitsInpu
 		query: input.Query, projectID: input.ProjectID, groupID: input.GroupID, ref: input.Ref, page: input.Page, perPage: input.PerPage,
 		searchType: input.SearchType, operation: "searchCommits", projectSearch: searchClient.CommitsByProject,
 		groupSearch: searchClient.CommitsByGroup, globalSearch: searchClient.Commits,
+		filters: gl.SearchOptions{IncludeArchived: input.IncludeArchived},
 	})
 	if err != nil {
 		return CommitsOutput{}, err
@@ -440,6 +478,7 @@ type MilestonesInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id,omitempty" jsonschema:"Project ID or URL-encoded path (optional)"`
 	GroupID   toolutil.StringOrInt `json:"group_id,omitempty"   jsonschema:"Group ID or URL-encoded path (optional)"`
 	Query     string               `json:"query"                jsonschema:"Search query string,required"`
+	ArchivedInput
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -459,6 +498,7 @@ func Milestones(ctx context.Context, client *gitlabclient.Client, input Mileston
 		query: input.Query, projectID: input.ProjectID, groupID: input.GroupID, page: input.Page, perPage: input.PerPage,
 		searchType: input.SearchType, operation: "searchMilestones", projectSearch: searchClient.MilestonesByProject,
 		groupSearch: searchClient.MilestonesByGroup, globalSearch: searchClient.Milestones,
+		filters: gl.SearchOptions{IncludeArchived: input.IncludeArchived},
 	})
 	if err != nil {
 		return MilestonesOutput{}, err
@@ -512,7 +552,7 @@ func Notes(ctx context.Context, client *gitlabclient.Client, input NotesInput) (
 		return NotesOutput{}, errors.New("searchNotes: query is required")
 	}
 
-	opts, err := searchOpts(input.Page, input.PerPage, "", input.SearchType)
+	opts, err := searchOpts(gl.SearchOptions{}, input.Page, input.PerPage, "", input.SearchType)
 	if err != nil {
 		return NotesOutput{}, err
 	}
@@ -559,6 +599,7 @@ type ProjectsInput struct {
 	Query   string               `json:"query"              jsonschema:"Search query string,required"`
 	OrderBy string               `json:"order_by,omitempty" jsonschema:"Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order"`
 	Sort    string               `json:"sort,omitempty"     jsonschema:"Direction of order_by: asc or desc. Send order_by with it"`
+	ArchivedInput
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -584,7 +625,7 @@ func Projects(ctx context.Context, client *gitlabclient.Client, input ProjectsIn
 		return ProjectsOutput{}, errors.New("searchProjects: query is required")
 	}
 
-	opts, err := searchOpts(input.Page, input.PerPage, "", input.SearchType)
+	opts, err := searchOpts(gl.SearchOptions{IncludeArchived: input.IncludeArchived}, input.Page, input.PerPage, "", input.SearchType)
 	if err != nil {
 		return ProjectsOutput{}, err
 	}
@@ -658,7 +699,7 @@ func Snippets(ctx context.Context, client *gitlabclient.Client, input SnippetsIn
 		return SnippetsOutput{}, errors.New("searchSnippets: query is required")
 	}
 
-	opts, err := searchOpts(input.Page, input.PerPage, "", input.SearchType)
+	opts, err := searchOpts(gl.SearchOptions{}, input.Page, input.PerPage, "", input.SearchType)
 	if err != nil {
 		return SnippetsOutput{}, err
 	}
@@ -737,6 +778,7 @@ func Users(ctx context.Context, client *gitlabclient.Client, input UsersInput) (
 		order: resultOrder{orderBy: input.OrderBy, sort: input.Sort}, orderFields: createdOrderFields,
 		searchType: input.SearchType, operation: "searchUsers", projectSearch: searchClient.UsersByProject,
 		groupSearch: searchClient.UsersByGroup, globalSearch: searchClient.Users,
+		filters: gl.SearchOptions{},
 	})
 	if err != nil {
 		return UsersOutput{}, err
@@ -767,6 +809,7 @@ type WikiInput struct {
 	GroupID   toolutil.StringOrInt `json:"group_id,omitempty"   jsonschema:"Group ID or URL-encoded path (optional)"`
 	Query     string               `json:"query"                jsonschema:"Search query string,required"`
 	Ref       string               `json:"ref,omitempty"        jsonschema:"Branch or tag of the wiki repository a project search reads (default: the default branch). Group and instance searches do not take it"`
+	ArchivedInput
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -814,6 +857,7 @@ func Wiki(ctx context.Context, client *gitlabclient.Client, input WikiInput) (Wi
 		query: input.Query, projectID: input.ProjectID, groupID: input.GroupID, ref: input.Ref, page: input.Page, perPage: input.PerPage,
 		searchType: input.SearchType, operation: "searchWiki", projectSearch: searchClient.WikiBlobsByProject,
 		groupSearch: searchClient.WikiBlobsByGroup, globalSearch: searchClient.WikiBlobs,
+		filters:      gl.SearchOptions{IncludeArchived: input.IncludeArchived},
 		capturesPage: true,
 	})
 	if err != nil {

@@ -261,17 +261,17 @@ const ScopeGranular = "granular"
 // GitLab creates such a token with that single legacy scope
 // (app/services/authn/personal_access_tokens/create_granular_service.rb at
 // v19.4.1-ee, the one service both the REST and the GraphQL creation paths
-// call), and the list is the only place the kind shows in what client-go
-// decodes of the PAT self endpoint this server already asks. GitLab sends the
-// kind there too, as granular: true on every token
-// (lib/api/entities/personal_access_token.rb), but client-go's
-// PersonalAccessToken does not model that field; a reader that needs it takes it from the
-// captured response (ADR-0021). For every token GitLab can mint the two agree,
-// since the service that sets granular also sets this list. The RFC 6750 code
-// insufficient_granular_scope does not prove the kind: GitLab answers a classic
-// token with the same code under a root namespace that enforces fine-grained
-// tokens. A list that carries the scope beside others is not this shape, and is
-// read as the classic scopes it spells.
+// call), and the list is what this reads of the PAT self endpoint the server
+// already asks. GitLab sends the kind there too, as granular on every token
+// (lib/api/entities/personal_access_token.rb), but client-go decodes it into a
+// bool, which reads false for an answer without the key as well; a reader that
+// needs the flag takes it from the captured response (ADR-0021). For every
+// token GitLab can mint the two agree, since the service that sets granular
+// also sets this list. The RFC 6750 code insufficient_granular_scope does not
+// prove the kind: GitLab answers a classic token with the same code under a
+// root namespace that enforces fine-grained tokens. A list that carries the
+// scope beside others is not this shape, and is read as the classic scopes it
+// spells.
 //
 // The list reaches this predicate from the self endpoint only when the token
 // may read itself: that endpoint requires Personal Access Token: Read of a

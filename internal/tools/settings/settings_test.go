@@ -1094,7 +1094,7 @@ func TestUndeclaredSettingKeys_AreTheModeledKeysTheUpdateRouteDoesNotDeclare(t *
 
 // TestUpdateRoute_EveryParamItDeclares_IsSentOrNamed verifies that every
 // setting the pinned live record says PUT /application/settings takes is one
-// client-go models, one of [unmodeledSettings] or a name [renamedSettings]
+// client-go models, one of [describedSettings] or a name [renamedSettings]
 // answers for, and that this server's own settings are all params of the
 // route. A GitLab release that declares another setting fails it until
 // client-go or this server carries it.
@@ -1108,7 +1108,7 @@ func TestUpdateRoute_EveryParamItDeclares_IsSentOrNamed(t *testing.T) {
 			continue // a member of an object setting, which is sent whole
 		}
 		_, sent := modeled[key]
-		_, own := unmodeledSettings[key]
+		_, own := describedSettings[key]
 		_, renamed := renamedSettings[key]
 		if !sent && !own && !renamed {
 			unanswered = append(unanswered, key)
@@ -1118,7 +1118,7 @@ func TestUpdateRoute_EveryParamItDeclares_IsSentOrNamed(t *testing.T) {
 	if len(unanswered) > 0 {
 		t.Errorf("the route declares settings an update refuses as unknown: %v", unanswered)
 	}
-	for _, key := range slices.Concat(slices.Sorted(maps.Keys(unmodeledSettings)), slices.Sorted(maps.Keys(renamedSettings))) {
+	for _, key := range slices.Concat(slices.Sorted(maps.Keys(describedSettings)), slices.Sorted(maps.Keys(renamedSettings))) {
 		if _, ok := declared[key]; !ok {
 			t.Errorf("%s is no param of the route", key)
 		}

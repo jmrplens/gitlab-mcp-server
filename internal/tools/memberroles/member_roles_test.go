@@ -600,11 +600,12 @@ func TestCreateInstance_NoName_LeavesTheNameToGitLab(t *testing.T) {
 // skipped would create a role without a permission the caller asked for and
 // no other test would notice.
 func TestCreateInstance_EveryPermissionReachesTheRequest(t *testing.T) {
-	permissions, keys := everyPermission()
+	permissions, abilities, keys := everyPermission()
 	var body map[string]any
 	client := testutil.NewTestClient(t, decodeCreateBody(t, &body))
 
-	if _, err := CreateInstance(context.Background(), client, CreateInstanceInput{BaseAccessLevel: 30, Permissions: permissions}); err != nil {
+	in := CreateInstanceInput{BaseAccessLevel: 30, Permissions: permissions, CustomAbilities: abilities}
+	if _, err := CreateInstance(context.Background(), client, in); err != nil {
 		t.Fatalf("CreateInstance() error: %v", err)
 	}
 	for _, key := range keys {
@@ -616,16 +617,49 @@ func TestCreateInstance_EveryPermissionReachesTheRequest(t *testing.T) {
 	}
 }
 
+// TestCreateInstance_APermissionAlone_IsTheOnlyOneSent sets each permission a
+// create takes by itself and verifies the body carries that one and no other.
+// With every flag set at once a permission copied from its neighbor still
+// arrives as true, so a role could ask GitLab for push_container_image where
+// the caller asked for pull_container_image and the test above would pass. The
+// group's create shares the options builder.
+func TestCreateInstance_APermissionAlone_IsTheOnlyOneSent(t *testing.T) {
+	embedded := []reflect.Type{
+		reflect.TypeFor[Permissions](), reflect.TypeFor[CustomAbilities](), reflect.TypeFor[UnmodeledPermissions](),
+	}
+	for _, set := range embedded {
+		for index := range set.NumField() {
+			key, _, _ := strings.Cut(set.Field(index).Tag.Get("json"), ",")
+			t.Run(key, func(t *testing.T) {
+				in := CreateInstanceInput{BaseAccessLevel: 30}
+				reflect.ValueOf(&in).Elem().FieldByName(set.Name()).Field(index).Set(reflect.ValueOf(new(true)))
+				var body map[string]any
+				client := testutil.NewTestClient(t, decodeCreateBody(t, &body))
+
+				if _, err := CreateInstance(t.Context(), client, in); err != nil {
+					t.Fatalf("CreateInstance() error: %v", err)
+				}
+				if want := map[string]any{"base_access_level": float64(30), key: true}; !maps.Equal(body, want) {
+					t.Errorf("body = %v, want %v", body, want)
+				}
+			})
+		}
+	}
+}
+
 // TestCreateGroup_EveryPermissionReachesTheRequest holds the group's create
 // to the same: every permission flag of [Permissions] is sent, as true,
 // under the key its own tag names, through the options builder the instance
 // create shares.
 func TestCreateGroup_EveryPermissionReachesTheRequest(t *testing.T) {
-	permissions, keys := everyPermission()
+	permissions, abilities, keys := everyPermission()
 	var body map[string]any
 	client := testutil.NewTestClient(t, decodeCreateBody(t, &body))
 
-	in := CreateGroupInput{GroupID: "mygroup", Name: "Custom", Description: "Every flag", BaseAccessLevel: 30, Permissions: permissions}
+	in := CreateGroupInput{
+		GroupID: "mygroup", Name: "Custom", Description: "Every flag", BaseAccessLevel: 30,
+		Permissions: permissions, CustomAbilities: abilities,
+	}
 	if _, err := CreateGroup(context.Background(), client, in); err != nil {
 		t.Fatalf("CreateGroup() error: %v", err)
 	}
@@ -645,18 +679,26 @@ func TestCreateGroup_EveryPermissionReachesTheRequest(t *testing.T) {
 	}
 }
 
-// everyPermission returns [Permissions] with every flag set to true, and
-// the key each flag's tag names.
-func everyPermission() (Permissions, []string) {
-	var permissions Permissions
-	fields := reflect.ValueOf(&permissions).Elem()
+// everyFlag returns a struct of permission flags with every one set to true,
+// and the key each flag's tag names.
+func everyFlag[T Permissions | CustomAbilities]() (T, []string) {
+	var flags T
+	fields := reflect.ValueOf(&flags).Elem()
 	keys := make([]string, 0, fields.NumField())
 	for index := range fields.NumField() {
 		fields.Field(index).Set(reflect.ValueOf(new(true)))
 		key, _, _ := strings.Cut(fields.Type().Field(index).Tag.Get("json"), ",")
 		keys = append(keys, key)
 	}
-	return permissions, keys
+	return flags, keys
+}
+
+// everyPermission returns the two sets of permission flags a create takes,
+// every one set to true, and the key each flag's tag names.
+func everyPermission() (Permissions, CustomAbilities, []string) {
+	permissions, keys := everyFlag[Permissions]()
+	abilities, abilityKeys := everyFlag[CustomAbilities]()
+	return permissions, abilities, append(keys, abilityKeys...)
 }
 
 // decodeCreateBody stores the JSON body of the create it answers in body and

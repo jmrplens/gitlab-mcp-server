@@ -13,7 +13,7 @@ func usersDeclarations() []paramDeclaration {
 	// Reasons shared by more than one declaration. They are local so the
 	// coverage profile, which marks function bodies only, sees them.
 	const (
-		reasonMemberRolePermissions = "CreateMemberRoleOptions models twenty of the permissions ee/config/custom_abilities " +
+		reasonMemberRolePermissions = "CreateMemberRoleOptions models forty-two of the permissions ee/config/custom_abilities " +
 			"declares and MemberRole.all_customizable_permissions turns into a Boolean param of both create routes, " +
 			"and lacks this one, which MemberRoles::CreateService stores on the role (issue 1598 lists the MemberRoles params)"
 		reasonMemberRoleAdmin = "ee/config/custom_abilities/admin holds this permission, so create_role_params declares it " +
@@ -60,23 +60,16 @@ func usersDeclarations() []paramDeclaration {
 			"and reaches the deletion through user.delete_async(params:), and DeleteUser takes no options, so it cannot send it"
 	)
 	var declared []paramDeclaration
-	add := func(route, category, reason string, params ...string) {
+	notApplied := func(route, reason string, params ...string) {
 		for _, param := range params {
-			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: category, Reason: reason})
+			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryDeclaredNotApplied, Reason: reason})
 		}
 	}
 	for _, route := range []string{"POST /member_roles", "POST /groups/:id/member_roles"} {
-		add(route, categoryUpstream, reasonMemberRolePermissions,
-			"admin_ai_catalog_item", "admin_ai_catalog_item_consumer", "admin_integrations", "admin_protected_branch",
-			"admin_protected_environments", "admin_runners", "admin_security_attributes", "apply_security_scan_profiles",
-			"archive_subgroup", "create_security_scan_profiles", "delete_security_scan_profiles", "destroy_package",
-			"pull_container_image", "push_container_image", "read_agent_artifacts",
-			"read_compliance_dashboard", "read_crm_contact", "read_security_attribute", "read_security_scan_profiles",
-			"read_virtual_registry", "update_sec_ai_workflow_settings", "update_security_scan_profiles")
 		declared = append(declared, awaiting(route, reasonMemberRolePermissions,
 			"dismiss_vulnerability", "read_container_registry_protection_rule", "read_package_protection_rule",
 			"update_vulnerability_severity", "update_vulnerability_status")...)
-		add(route, categoryDeclaredNotApplied, reasonMemberRoleAdmin,
+		notApplied(route, reasonMemberRoleAdmin,
 			"read_admin_cicd", "read_admin_groups", "read_admin_monitoring", "read_admin_projects",
 			"read_admin_subscription", "read_admin_users")
 	}
@@ -90,13 +83,13 @@ func usersDeclarations() []paramDeclaration {
 	declared = append(declared, awaiting("GET /projects/:id/deploy_tokens", reasonDeployTokenActive, "active")...)
 	declared = append(declared, awaiting("GET /groups/:id/deploy_tokens", reasonDeployTokenActive, "active")...)
 	declared = append(declared, awaiting("GET /groups/:id/manage/personal_access_tokens", reasonGroupPATExpiry, "expires_after", "expires_before")...)
-	add("DELETE /groups/:id/manage/resource_access_tokens/:prat_id", categoryDeclaredNotApplied, reasonRevokeExpiry, "expires_at")
+	notApplied("DELETE /groups/:id/manage/resource_access_tokens/:prat_id", reasonRevokeExpiry, "expires_at")
 	declared = append(declared, awaiting("GET /users", reasonUserListFilters, "auditors", "skip_ldap")...)
-	add("GET /users/:id", categoryDeclaredNotApplied, reasonUserGetCustomAttributes, "custom_attributes")
+	notApplied("GET /users/:id", reasonUserGetCustomAttributes, "custom_attributes")
 	declared = append(declared, awaiting("DELETE /users/:id", reasonUserHardDelete, "hard_delete")...)
 	declared = append(declared, awaiting("POST /user/runners", reasonUserRunnerToken, "token_expires_at", "token_rotation_deadline")...)
-	add("POST /users", categoryDeclaredNotApplied, reasonUserCreateEditor, "policy_advanced_editor")
-	add("POST /users", categoryDeclaredNotApplied, reasonUserCreateMinutes,
+	notApplied("POST /users", reasonUserCreateEditor, "policy_advanced_editor")
+	notApplied("POST /users", reasonUserCreateMinutes,
 		"extra_shared_runners_minutes_limit", "shared_runners_minutes_limit")
 	declared = append(declared, awaiting("PUT /users/:id", reasonUserModify,
 		"color_scheme_id", "discord", "extra_shared_runners_minutes_limit", "github", "group_id_for_saml",

@@ -124,7 +124,7 @@ func unconfirmedSettings(patch, answer map[string]any) []string {
 	for _, key := range slices.Sorted(maps.Keys(patch)) {
 		name := strings.ToLower(key)
 		answered, present := answer[name]
-		spec := unmodeledSettings[name]
+		spec := describedSettings[name]
 		// A null that puts the default back is answered with the default, and
 		// so is an empty hostname for private commit emails. GitLab saves "all"
 		// protocols for Git as an empty text.
