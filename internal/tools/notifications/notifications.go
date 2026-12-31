@@ -187,8 +187,7 @@ func GetGlobalSettings(ctx context.Context, client *gitlabclient.Client, _ GetGl
 	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	settings, _, err := client.GL().NotificationSettings.GetGlobalSettings(gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("notification_global_get", err, http.StatusUnauthorized,
-			"verify token has read_user scope")
+		return Output{}, toolutil.WrapErrWithStatusHint("notification_global_get", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 	return toOutput("notification_global_get", settings, capture)
 }

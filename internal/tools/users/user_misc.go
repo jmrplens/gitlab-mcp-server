@@ -26,8 +26,7 @@ func CurrentUserStatus(ctx context.Context, client *gitlabclient.Client, _ Curre
 
 	s, _, err := client.GL().Users.CurrentUserStatus(gl.WithContext(ctx))
 	if err != nil {
-		return StatusOutput{}, toolutil.WrapErrWithStatusHint("current_user_status", err, http.StatusUnauthorized,
-			"verify your token is valid with read_user or api scope")
+		return StatusOutput{}, toolutil.WrapErrWithStatusHint("current_user_status", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 	return toStatusOutput(s), nil
 }
@@ -70,8 +69,7 @@ func UploadCurrentUserAvatar(ctx context.Context, client *gitlabclient.Client, i
 			return Output{}, toolutil.WrapErrWithHint("upload_user_avatar", err,
 				"avatar must be JPG/PNG/GIF and under 200 KB; verify filename has a valid image extension")
 		}
-		return Output{}, toolutil.WrapErrWithStatusHint("upload_user_avatar", err, http.StatusUnauthorized,
-			"verify your token is valid with the api scope; the avatar is set for the token's own user")
+		return Output{}, toolutil.WrapErrWithStatusHint("upload_user_avatar", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 	out, err := userOutput("upload_user_avatar", u, captured)
 	if err != nil {

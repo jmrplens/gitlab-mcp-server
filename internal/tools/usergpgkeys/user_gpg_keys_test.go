@@ -950,7 +950,7 @@ func TestStatusHints_EachHandlerHintsOnTheStatusItNames(t *testing.T) {
 		call   func(client *gitlabclient.Client) error
 	}{
 		{
-			name: "list", status: http.StatusUnauthorized, hint: "read_user scope",
+			name: "list", status: http.StatusUnauthorized, hint: toolutil.HintTokenRefused,
 			call: func(c *gitlabclient.Client) error { _, err := List(context.Background(), c, ListInput{}); return err },
 		},
 		{

@@ -47,8 +47,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	keys, resp, err := client.GL().Users.ListGPGKeys(gl.WithContext(ctx), toolutil.PaginationRequestOption(input.PaginationInput))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("list_gpg_keys", err, http.StatusUnauthorized,
-			"GPG key listing requires an authenticated user; verify your token is valid (api or read_user scope)")
+		return ListOutput{}, toolutil.WrapErrWithStatusHint("list_gpg_keys", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 	return ListOutput{Keys: toOutputList(keys), Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }

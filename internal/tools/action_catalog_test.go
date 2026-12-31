@@ -3791,10 +3791,70 @@ func TestEveryAction_CredentialRefused_CarriesNoSuggestion(t *testing.T) {
 	}
 }
 
+// tokenOnlyActions are the actions whose route asks for a signed-in user, or
+// for nobody, and for no permission, so GitLab answers it with a plain 401 only
+// when it refused the token (the user routes, the global notification settings
+// and the caller's snippets run authenticate!, and the group list runs the API
+// guard alone).
+var tokenOnlyActions = []string{
+	"group.list",
+	"group.search",
+	"issue.list_all",
+	"merge_request.list_global",
+	"snippet.list",
+	"user.current",
+	"user.current_user_status",
+	"user.emails",
+	"user.gpg_keys",
+	"user.me",
+	"user.notification_global_get",
+	"user.ssh_keys",
+	"user.upload_avatar",
+}
+
+// TestTokenOnlyActions_PlainUnauthorized_SayTheTokenWasRefused holds the
+// suggestion each of [tokenOnlyActions] gives for a plain 401 to the one thing
+// that answer can mean. A scope is not it, since GitLab refuses a missing one
+// with 403, nor is an argument of the call.
+func TestTokenOnlyActions_PlainUnauthorized_SayTheTokenWasRefused(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusUnauthorized, `{"message":"401 Unauthorized"}`)
+	}))
+	t.Cleanup(srv.Close)
+	client, err := gitlabclient.NewClient(&config.Config{GitLabURL: srv.URL, GitLabToken: "test-token", DisableRetries: true})
+	if err != nil {
+		t.Fatalf("create the refused GitLab client: %v", err)
+	}
+	catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate})
+	for _, id := range tokenOnlyActions {
+		t.Run(id, func(t *testing.T) {
+			action, ok := catalog.Action(actioncatalog.ActionID(id))
+			if !ok {
+				t.Fatalf("%s is not in the catalog", id)
+			}
+			params := map[string]any{}
+			if id == "user.upload_avatar" {
+				params["content_base64"] = "AA=="
+			}
+			answer := errorWithPlaceholdersAnd(action, params)
+			_, suggestion, _ := strings.Cut(answer, "Suggestion: ")
+			if !strings.Contains(suggestion, "refused the token itself, not for a missing permission") || strings.Contains(suggestion, "scope") {
+				t.Errorf("%s answers %q, want a suggestion about the token alone", id, answer)
+			}
+		})
+	}
+}
+
 // errorWithPlaceholders runs action with a placeholder in every required input,
 // and in one group of a rule over several, and returns the text of its error,
 // or "" for none.
 func errorWithPlaceholders(action actioncatalog.Action) string {
+	return errorWithPlaceholdersAnd(action, nil)
+}
+
+// errorWithPlaceholdersAnd is [errorWithPlaceholders] with the inputs of extra
+// added over the placeholders.
+func errorWithPlaceholdersAnd(action actioncatalog.Action, extra map[string]any) string {
 	props, _ := action.Route.InputSchema["properties"].(map[string]any)
 	names := requiredInputs(action.Route.InputSchema)
 	if groups := actioncatalog.RequiredParamAlternatives(action.Route.InputSchema); len(groups) > 0 {
@@ -3806,6 +3866,7 @@ func errorWithPlaceholders(action actioncatalog.Action) string {
 		params[name] = placeholderParam(name, prop)
 	}
 	maps.Copy(params, dateInputCompanions[string(action.ID)])
+	maps.Copy(params, extra)
 	if _, err := action.Route.Handler(context.Background(), params); err != nil {
 		return err.Error()
 	}

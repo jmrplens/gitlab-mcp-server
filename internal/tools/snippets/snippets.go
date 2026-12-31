@@ -354,8 +354,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippets, resp, err := client.GL().Snippets.ListSnippets(opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(created))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("snippet_list", err, http.StatusUnauthorized,
-			"this endpoint lists snippets owned by the authenticated user; ensure the access token has the 'api' scope")
+		return ListOutput{}, toolutil.WrapErrWithStatusHint("snippet_list", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 	out := snippetListOutput(snippets, resp)
 	toolutil.FillEmbeddedUsers(captured, &out)

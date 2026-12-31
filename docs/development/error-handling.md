@@ -529,6 +529,15 @@ because the licensed end-to-end suite quotes that wording, and the three
 self-rotations keep a 401 hint about the calling token through
 `WrapErrWithCredentialHint`, which agrees with the verdict that the token was
 refused.
+
+A route that asks only for a signed-in user, such as `GET /user`, has no
+permission to refuse, so its 401 is about the token whatever the body says, and
+a missing scope is a 403. Its hint is `toolutil.HintTokenRefused`, keyed on the
+401, which takes back the second cause the description names. A 401 hint about
+anything else on such a route is one nothing can make right, and so is one that
+advises a scope. `TestTokenOnlyActions_PlainUnauthorized_SayTheTokenWasRefused`
+holds the actions of such routes to it.
+
 ### Every sentence a model reads names actions by their canonical ID
 
 A hint is not the only prose a model reads. The message of an error a handler

@@ -852,8 +852,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	groups, resp, err := client.GL().Groups.ListGroups(opts, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("List", err, http.StatusUnauthorized,
-			"verify the token is valid; non-authenticated requests only return public groups")
+		return ListOutput{}, toolutil.WrapErrWithStatusHint("List", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 
 	return groupListOutput("List", groups, resp, captured)
@@ -1723,8 +1722,7 @@ func Search(ctx context.Context, client *gitlabclient.Client, input SearchInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	groups, _, err := client.GL().Groups.SearchGroup(input.Query, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("groupSearch", err, http.StatusUnauthorized,
-			"search returns groups visible to the authenticated user; pass a non-empty query string")
+		return ListOutput{}, toolutil.WrapErrWithStatusHint("groupSearch", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 
 	return groupListOutput("groupSearch", groups, nil, captured)

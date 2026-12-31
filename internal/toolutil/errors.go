@@ -1634,6 +1634,12 @@ func WrapErrWithHint(operation string, err error, hint string) error {
 	return hintedError(operation, err, hint)
 }
 
+// HintTokenRefused is the hint for a 401 from a route that asks for a signed-in
+// user and no permission, such as GET /user: the description of a 401 names a
+// missing permission as a second cause, and there it cannot be one. A missing
+// scope is no cause either, since GitLab answers it with 403.
+const HintTokenRefused = "GitLab answers this request with 401 only when it refused the token itself, not for a missing permission: check that the token is valid, has not expired and has not been revoked" //nolint:gosec // Prose about a token, not one.
+
 // WrapErrWithCredentialHint is [WrapErrWithHint] for a hint that is about the
 // credential the call was made with: which kind the route accepts, or what a
 // rotation did to it. Such a hint is right where GitLab says it refused that
