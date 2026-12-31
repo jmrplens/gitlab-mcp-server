@@ -47,7 +47,7 @@ type Output struct {
 	CreatedAt         string              `json:"created_at,omitempty"`
 	CreatedBy         *CreatedByOutput    `json:"created_by,omitempty"`
 	ExpiresAt         string              `json:"expires_at,omitempty"`
-	Email             string              `json:"email,omitempty"`
+	Email             string              `json:"email,omitempty" build:"ee"`
 	PublicEmail       string              `json:"public_email,omitempty"`
 	GroupSAMLIdentity *SAMLIdentityOutput `json:"group_saml_identity,omitempty" tier:"premium"`
 	GroupSCIMIdentity *SCIMIdentityOutput `json:"group_scim_identity,omitempty" tier:"premium"`

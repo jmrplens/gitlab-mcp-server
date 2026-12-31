@@ -85,7 +85,7 @@ type MemberOutput struct {
 	ExpiresAt         string                       `json:"expires_at,omitempty"`
 	GroupSAMLIdentity *toolutil.SAMLIdentityOutput `json:"group_saml_identity,omitempty" tier:"premium"`
 	GroupSCIMIdentity *toolutil.SCIMIdentityOutput `json:"group_scim_identity,omitempty" tier:"premium"`
-	Email             string                       `json:"email,omitempty"`
+	Email             string                       `json:"email,omitempty" build:"ee"`
 	Override          *bool                        `json:"override,omitempty" tier:"premium"`
 	MembershipState   string                       `json:"membership_state,omitempty" build:"ee"`
 	MemberRole        *toolutil.MemberRoleOutput   `json:"member_role,omitempty" tier:"ultimate"`

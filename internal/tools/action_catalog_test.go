@@ -2747,6 +2747,11 @@ func TestCentralTierFilter_OutputSchemasArePrunedLenientlyPerTier(t *testing.T) 
 func TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicense(t *testing.T) {
 	enterprise := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity, IncludeMCP: true})
+	approvalState := []string{
+		"id", "iid", "project_id", "title", "description", "state", "created_at", "updated_at", "merge_status",
+		"approvals_required", "approvals_left", "require_password_to_approve", "suggested_approvers", "approvers", "approver_groups",
+		"approval_rules_left", "has_approval_rules", "merge_request_approvers_available", "multiple_approval_rules_available", "invalid_approvers_rules",
+	}
 	for _, tc := range []struct {
 		id     actioncatalog.ActionID
 		both   string
@@ -2756,17 +2761,23 @@ func TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicens
 			"ldap_cn", "ldap_access", "ldap_group_links", "saml_group_links", "wiki_access_level", "duo_namespace_access_rules", "membership_lock",
 			"shared_runners_minutes_limit", "extra_shared_runners_minutes_limit", "prevent_forking_outside_group", "service_access_tokens_expiration_enforced",
 		}},
-		{"access.approve_project", "username", []string{"membership_state"}},
+		{"access.approve_group", "username", []string{"membership_state", "email"}},
+		{"access.approve_project", "username", []string{"membership_state", "email"}},
 		{"admin.cluster_agent_get", "name", []string{"is_receptive"}},
 		{"branch.get_protected", "push_access_levels", []string{"unprotect_access_levels", "code_owner_approval_required", "inherited"}},
 		{"environment.deployment_get", "iid", []string{"approvals", "approval_summary", "pending_approval_count"}},
-		{"group.group_member_get", "username", []string{"membership_state", "is_using_seat"}},
+		{"group.group_board_get", "hide_backlog_list", []string{"group"}},
+		{"group.group_member_get", "username", []string{"membership_state", "is_using_seat", "email"}},
 		{"issue.get", "iid", []string{"blocking_issues_count"}},
+		{"merge_request.approval_config", "user_can_approve", approvalState},
+		{"merge_request.approve", "user_can_approve", approvalState},
+		{"merge_request.unapprove", "user_can_approve", approvalState},
+		{"project.board_get", "hide_backlog_list", []string{"group"}},
 		{"project.get", "path_with_namespace", []string{
 			"compliance_frameworks", "requirements_enabled", "requirements_access_level", "security_and_compliance_enabled",
 			"auto_duo_code_review_enabled", "ai_governance_enabled",
 		}},
-		{"project.member_get", "username", []string{"membership_state", "is_using_seat"}},
+		{"project.member_get", "username", []string{"membership_state", "is_using_seat", "email"}},
 		{"project.mirror_get", "url", []string{"mirror_branch_regex"}},
 		{"snippet.get", "raw_url", []string{"repository_storage"}},
 		{"user.get", "username", []string{"using_license_seat", "scim_identities", "shared_runners_minutes_limit", "extra_shared_runners_minutes_limit"}},
@@ -2815,16 +2826,18 @@ func TestActionCatalog_KeysOfAnotherInstance_AreTaggedAtEveryDepth(t *testing.T)
 		{"environment.get", enterprise, []string{"cluster_agent.is_receptive"}},
 		{"group.get", dotCom, []string{"web_based_commit_signing_enabled"}},
 		{"group.get", ultimate, []string{"shared_with_groups[].member_role_id", "ldap_group_links[].member_role_id", "saml_group_links[].member_role_id"}},
-		{"group.members", enterprise, []string{"members[].membership_state", "members[].is_using_seat"}},
+		{"group.group_board_list", enterprise, []string{"boards[].group"}},
+		{"group.members", enterprise, []string{"members[].membership_state", "members[].is_using_seat", "members[].email"}},
 		{"group.members", premium, []string{"members[].group_saml_identity", "members[].group_scim_identity", "members[].override"}},
 		{"group.members", ultimate, []string{"members[].member_role"}},
 		{"issue.link_get", enterprise, []string{"source_issue.blocking_issues_count"}},
 		{"issue.link_list", enterprise, []string{"relations[].blocking_issues_count"}},
 		{"issue.work_item_closing_mr_list", premium, []string{"closing_merge_requests[].merge_request.approvals_before_merge"}},
+		{"project.board_list", enterprise, []string{"boards[].group"}},
 		{"project.get", dotCom, []string{"web_based_commit_signing_enabled"}},
 		{"project.get", ultimate, []string{"secret_push_protection_enabled", "pre_receive_secret_detection_enabled"}},
 		{"project.integration_get", enterprise, []string{"integration.vulnerability_events"}},
-		{"project.members", enterprise, []string{"members[].membership_state", "members[].is_using_seat"}},
+		{"project.members", enterprise, []string{"members[].membership_state", "members[].is_using_seat", "members[].email"}},
 		{"tag.get_protected", enterprise, []string{"create_access_levels[].user_id", "create_access_levels[].group_id"}},
 		{"user.get", enterprise, []string{"identities[].saml_provider_id"}},
 		{"user.key_get_with_user", enterprise, []string{

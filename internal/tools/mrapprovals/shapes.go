@@ -141,26 +141,26 @@ func approverUserOutputs(users []*gl.MergeRequestApproverUser) []*MergeRequestAp
 // off its decode. It also declares approvals_before_merge, which no edition
 // sends here and which is not published.
 type EnterpriseApprovalState struct {
-	ID                             *int64                     `json:"id,omitempty"                                jsonschema:"Merge request ID (Enterprise Edition only)"`
-	IID                            *int64                     `json:"iid,omitempty"                               jsonschema:"Merge request IID (Enterprise Edition only)"`
-	ProjectID                      *int64                     `json:"project_id,omitempty"                        jsonschema:"Project ID (Enterprise Edition only)"`
-	Title                          *string                    `json:"title,omitempty"                             jsonschema:"Merge request title (Enterprise Edition only)"`
-	Description                    *string                    `json:"description,omitempty"                       jsonschema:"Merge request description (Enterprise Edition only)"`
-	State                          *string                    `json:"state,omitempty"                             jsonschema:"Merge request state (Enterprise Edition only)"`
-	CreatedAt                      string                     `json:"created_at,omitempty"                        jsonschema:"When the merge request was created (Enterprise Edition only)"`
-	UpdatedAt                      string                     `json:"updated_at,omitempty"                        jsonschema:"When the merge request was last updated (Enterprise Edition only)"`
-	MergeStatus                    *string                    `json:"merge_status,omitempty"                      jsonschema:"Deprecated mergeability status (Enterprise Edition only)"`
-	ApprovalsRequired              *int64                     `json:"approvals_required,omitempty"                jsonschema:"Approvals the merge request requires (Enterprise Edition only)"`
-	ApprovalsLeft                  *int64                     `json:"approvals_left,omitempty"                    jsonschema:"Approvals still missing, 0 when none are (Enterprise Edition only)"`
-	RequirePasswordToApprove       *bool                      `json:"require_password_to_approve,omitempty"       jsonschema:"Deprecated: whether approving asks for the password (Enterprise Edition only)"`
-	SuggestedApprovers             []toolutil.UserBasicOutput `json:"suggested_approvers,omitzero"                jsonschema:"Users suggested as approvers (Enterprise Edition only)"`
-	Approvers                      []ApproverOutput           `json:"approvers,omitzero"                          jsonschema:"Deprecated: the users of the first regular rule (Enterprise Edition only)"`
-	ApproverGroups                 []ApproverGroupOutput      `json:"approver_groups,omitzero"                    jsonschema:"Deprecated: the groups of the first regular rule (Enterprise Edition only)"`
-	ApprovalRulesLeft              []ApprovalRuleShortOutput  `json:"approval_rules_left,omitzero"                jsonschema:"Rules not yet satisfied (Enterprise Edition only)"`
-	HasApprovalRules               *bool                      `json:"has_approval_rules,omitempty"                jsonschema:"Whether any user-defined approval rule applies (Enterprise Edition only)"`
-	MergeRequestApproversAvailable *bool                      `json:"merge_request_approvers_available,omitempty" jsonschema:"Whether the license includes approval rules (Enterprise Edition only)"`
-	MultipleApprovalRulesAvailable *bool                      `json:"multiple_approval_rules_available,omitempty" jsonschema:"Whether the license allows several approval rules (Enterprise Edition only)"`
-	InvalidApproversRules          []ApprovalRuleShortOutput  `json:"invalid_approvers_rules,omitzero"            jsonschema:"Rules no eligible user can satisfy (Enterprise Edition only)"`
+	ID                             *int64                     `json:"id,omitempty"                                build:"ee" jsonschema:"Merge request ID (Enterprise Edition only)"`
+	IID                            *int64                     `json:"iid,omitempty"                               build:"ee" jsonschema:"Merge request IID (Enterprise Edition only)"`
+	ProjectID                      *int64                     `json:"project_id,omitempty"                        build:"ee" jsonschema:"Project ID (Enterprise Edition only)"`
+	Title                          *string                    `json:"title,omitempty"                             build:"ee" jsonschema:"Merge request title (Enterprise Edition only)"`
+	Description                    *string                    `json:"description,omitempty"                       build:"ee" jsonschema:"Merge request description (Enterprise Edition only)"`
+	State                          *string                    `json:"state,omitempty"                             build:"ee" jsonschema:"Merge request state (Enterprise Edition only)"`
+	CreatedAt                      string                     `json:"created_at,omitempty"                        build:"ee" jsonschema:"When the merge request was created (Enterprise Edition only)"`
+	UpdatedAt                      string                     `json:"updated_at,omitempty"                        build:"ee" jsonschema:"When the merge request was last updated (Enterprise Edition only)"`
+	MergeStatus                    *string                    `json:"merge_status,omitempty"                      build:"ee" jsonschema:"Deprecated mergeability status (Enterprise Edition only)"`
+	ApprovalsRequired              *int64                     `json:"approvals_required,omitempty"                build:"ee" jsonschema:"Approvals the merge request requires (Enterprise Edition only)"`
+	ApprovalsLeft                  *int64                     `json:"approvals_left,omitempty"                    build:"ee" jsonschema:"Approvals still missing, 0 when none are (Enterprise Edition only)"`
+	RequirePasswordToApprove       *bool                      `json:"require_password_to_approve,omitempty"       build:"ee" jsonschema:"Deprecated: whether approving asks for the password (Enterprise Edition only)"`
+	SuggestedApprovers             []toolutil.UserBasicOutput `json:"suggested_approvers,omitzero"                build:"ee" jsonschema:"Users suggested as approvers (Enterprise Edition only)"`
+	Approvers                      []ApproverOutput           `json:"approvers,omitzero"                          build:"ee" jsonschema:"Deprecated: the users of the first regular rule (Enterprise Edition only)"`
+	ApproverGroups                 []ApproverGroupOutput      `json:"approver_groups,omitzero"                    build:"ee" jsonschema:"Deprecated: the groups of the first regular rule (Enterprise Edition only)"`
+	ApprovalRulesLeft              []ApprovalRuleShortOutput  `json:"approval_rules_left,omitzero"                build:"ee" jsonschema:"Rules not yet satisfied (Enterprise Edition only)"`
+	HasApprovalRules               *bool                      `json:"has_approval_rules,omitempty"                build:"ee" jsonschema:"Whether any user-defined approval rule applies (Enterprise Edition only)"`
+	MergeRequestApproversAvailable *bool                      `json:"merge_request_approvers_available,omitempty" build:"ee" jsonschema:"Whether the license includes approval rules (Enterprise Edition only)"`
+	MultipleApprovalRulesAvailable *bool                      `json:"multiple_approval_rules_available,omitempty" build:"ee" jsonschema:"Whether the license allows several approval rules (Enterprise Edition only)"`
+	InvalidApproversRules          []ApprovalRuleShortOutput  `json:"invalid_approvers_rules,omitzero"            build:"ee" jsonschema:"Rules no eligible user can satisfy (Enterprise Edition only)"`
 }
 
 // ApproverOutput is one entry of the deprecated approvers list of an

@@ -32,9 +32,9 @@ type BoardOutput struct {
 	HideBacklogList bool                  `json:"hide_backlog_list"`
 	HideClosedList  bool                  `json:"hide_closed_list"`
 	Lists           []BoardListOutput     `json:"lists,omitempty"`
-	// Group is the group reference GitLab renders on a board, null on one that
-	// belongs to a project.
-	Group *toolutil.BasicGroupDetailsOutput `json:"group,omitempty"`
+	// Group is the group reference ee/lib/ee/api/entities/board.rb renders on a
+	// board, null on one that belongs to a project.
+	Group *toolutil.BasicGroupDetailsOutput `json:"group,omitempty" build:"ee"`
 }
 
 // BoardListOutput represents a single list within a board. Sub-objects (label,
