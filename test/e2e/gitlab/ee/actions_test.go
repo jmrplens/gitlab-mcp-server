@@ -187,16 +187,6 @@ const (
 	actionGeoProxyGraphQL harness.ActionID = "geo.proxy_graphql"
 )
 
-// Group storage moves, the licensed half of the storage move family.
-const (
-	actionStorageMoveRetrieveAllGroup harness.ActionID = "storage_move.retrieve_all_group"
-	actionStorageMoveRetrieveGroup    harness.ActionID = "storage_move.retrieve_group"
-	actionStorageMoveGetGroup         harness.ActionID = "storage_move.get_group"
-	actionStorageMoveGetGroupForGroup harness.ActionID = "storage_move.get_group_for_group"
-	actionStorageMoveScheduleGroup    harness.ActionID = "storage_move.schedule_group"
-	actionStorageMoveScheduleAllGroup harness.ActionID = "storage_move.schedule_all_group"
-)
-
 // Security findings.
 const (
 	actionSecurityFindingList                    harness.ActionID = "security_finding.list"

@@ -32,6 +32,8 @@ Measured on 2026-12-28 against GitLab 19.7.0, Community and unlicensed Enterpris
   CI/CD configuration merge request and the token exchange. Seven of them were served as Free, so
   a Community Edition instance was offered routes it answers with `404`. Eleven were filed as
   Premium, so an unlicensed Enterprise Edition was told it needs a license it does not need.
+  Six more were found later in GitLab's source, without a trial on an instance: the storage moves
+  of a group, which the code holds behind an administrator and no license. That makes twenty-four.
 - **A parameter Community Edition does not declare is dropped without a word.**
   `approved_by_ids` in `merge_request.list` returned every merge request there, and the answer
   carried nothing that said the filter was ignored. A model that filters by approver and is
@@ -130,11 +132,11 @@ GitLab says that build is running.**
 
 | Gate                                                                                                 | What it holds                                                                                                 |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools` (`internal/tools`)               | The eighteen are absent on Community Edition and on an unread build, and present on Enterprise Edition        |
+| `TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools` (`internal/tools`)               | The twenty-four are absent on Community Edition and on an unread build, and present on Enterprise Edition     |
 | `TestWorkItems_TierTags_CoverEveryEnterpriseWidget` and the build tests (`internal/tools/workitems`) | Every widget only Enterprise Edition defines is left out of the document Community Edition is sent            |
 | `make audit-edition-tier` (`cmd/audit_edition_tier`)                                                 | The marks agree with the tiers, the instance class and the exceptions that cite Enterprise Edition code       |
 | `test/e2e/stdio`                                                                                     | The real binary against a stand-in Community Edition, a stand-in Enterprise Edition and one that says neither |
-| `make test-e2e-ce` and `make test-e2e-ee-free` (`test/e2e/gitlab/common`, `ce` and `eebuild`)        | The same scenarios on the two Free instances, and the eighteen on the one that has them                       |
+| `make test-e2e-ce` and `make test-e2e-ee-free` (`test/e2e/gitlab/common`, `ce` and `eebuild`)        | The same scenarios on the two Free instances, and the twenty-four on the one that has them                    |
 
 ## References
 

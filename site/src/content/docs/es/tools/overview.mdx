@@ -218,9 +218,9 @@ El modo meta-herramientas (`GITLAB_MCP_TOOL_SURFACE=meta`) consolida operaciones
 	<Fact kind="requires">`GITLAB_MCP_TOOL_SURFACE=meta`. Las formas de llamada por acción siguen siendo descubribles vía `gitlab://tools` y `gitlab://tools/{id}` sea cual sea el valor de `GITLAB_MCP_META_PARAM_SCHEMA`.</Fact>
 	<Fact kind="tier">
 		Premium/Ultimate añaden meta-herramientas enterprise dedicadas y suman
-		acciones a siete despachadores base: `gitlab_project`, `gitlab_group`,
+		acciones a nueve despachadores base: `gitlab_project`, `gitlab_group`,
 		`gitlab_issue`, `gitlab_merge_request`, `gitlab_environment`,
-		`gitlab_storage_move` y `gitlab_runner`.
+		`gitlab_runner`, `gitlab_search`, `gitlab_package` y `gitlab_admin`.
 	</Fact>
 	<Fact kind="notCovered">
 		el esquema exacto de parámetros de cada acción en `tools/list` con el modo
@@ -333,14 +333,14 @@ Las {stats.meta.base} herramientas que sirve una instancia Free/CE son 28 despac
 
 ### Descubrimiento y utilidades
 
-| Meta-herramienta        | Descripción                                                                                                                                                                                      | Acciones clave                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `gitlab_feature_flags`  | Gestión de feature flags y listas de usuarios de feature flags                                                                                                                                   | feature_flag\_\*, ff_user_list\_\*                                 |
-| `gitlab_model_registry` | Descarga de archivos de paquetes de modelos ML del Model Registry                                                                                                                                | download                                                           |
-| `gitlab_ci_catalog`     | Descubrimiento de recursos del Catálogo CI/CD (componentes, plantillas)                                                                                                                          | list, get                                                          |
-| `gitlab_custom_emoji`   | Gestión de emojis personalizados a nivel de grupo vía GraphQL                                                                                                                                    | list, create, delete                                               |
-| `gitlab_achievement`    | Logros que define un namespace de grupo o de proyecto y los otorgamientos hechos a partir de ellos, vía GraphQL                                                                                  | list, create, update, delete, award, revoke, recipients, user_list |
-| `gitlab_storage_move`   | Movimientos de almacenamiento de repositorios de proyectos y snippets en todos los tiers (12 acciones); los movimientos de grupos añaden 6 más desde Premium. Necesita un token con `admin_mode` | retrieve\_\*, get\_\*, schedule\_\*                                |
+| Meta-herramienta        | Descripción                                                                                                                                                                                                                                     | Acciones clave                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `gitlab_feature_flags`  | Gestión de feature flags y listas de usuarios de feature flags                                                                                                                                                                                  | feature_flag\_\*, ff_user_list\_\*                                 |
+| `gitlab_model_registry` | Descarga de archivos de paquetes de modelos ML del Model Registry                                                                                                                                                                               | download                                                           |
+| `gitlab_ci_catalog`     | Descubrimiento de recursos del Catálogo CI/CD (componentes, plantillas)                                                                                                                                                                         | list, get                                                          |
+| `gitlab_custom_emoji`   | Gestión de emojis personalizados a nivel de grupo vía GraphQL                                                                                                                                                                                   | list, create, delete                                               |
+| `gitlab_achievement`    | Logros que define un namespace de grupo o de proyecto y los otorgamientos hechos a partir de ellos, vía GraphQL                                                                                                                                 | list, create, update, delete, award, revoke, recipients, user_list |
+| `gitlab_storage_move`   | Movimientos de almacenamiento de repositorios de proyectos y snippets en todos los tiers (12 acciones); los movimientos de grupos añaden 6 más en una instancia Enterprise Edition, con licencia o sin ella. Necesita un token con `admin_mode` | retrieve\_\*, get\_\*, schedule\_\*                                |
 
 Se registran cinco herramientas más junto a las meta-herramientas de dominio. Reciben sus parámetros directamente, sin envoltorio `action`, y conservan el mismo nombre en el modo individual:
 

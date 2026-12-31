@@ -215,10 +215,10 @@ Meta-tool mode (`GITLAB_MCP_TOOL_SURFACE=meta`) consolidates related operations 
 	</Fact>
 	<Fact kind="requires">`GITLAB_MCP_TOOL_SURFACE=meta`. Per-action call shapes stay discoverable through `gitlab://tools` and `gitlab://tools/{id}` whatever `GITLAB_MCP_META_PARAM_SCHEMA` is set to.</Fact>
 	<Fact kind="tier">
-		Premium/Ultimate add dedicated enterprise meta-tools and give seven
+		Premium/Ultimate add dedicated enterprise meta-tools and give nine
 		base dispatchers more actions: `gitlab_project`, `gitlab_group`,
 		`gitlab_issue`, `gitlab_merge_request`, `gitlab_environment`,
-		`gitlab_storage_move` and `gitlab_runner`.
+		`gitlab_runner`, `gitlab_search`, `gitlab_package` and `gitlab_admin`.
 	</Fact>
 	<Fact kind="notCovered">
 		each action's exact parameter schema in `tools/list` under the default
@@ -331,14 +331,14 @@ The {stats.meta.base} tools a Free/CE instance serves are 28 domain dispatchers,
 
 ### Discovery & utilities
 
-| Meta-tool               | Description                                                                                                                                                | Key Actions                                                        |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `gitlab_feature_flags`  | Feature flag and feature flag user list management                                                                                                         | feature_flag\_\*, ff_user_list\_\*                                 |
-| `gitlab_model_registry` | ML model package file download from GitLab Model Registry                                                                                                  | download                                                           |
-| `gitlab_ci_catalog`     | CI/CD Catalog resource discovery (reusable components, templates)                                                                                          | list, get                                                          |
-| `gitlab_custom_emoji`   | Group-level custom emoji management via GraphQL                                                                                                            | list, create, delete                                               |
-| `gitlab_achievement`    | Achievements a group or project namespace defines and the awards made from them, via GraphQL                                                               | list, create, update, delete, award, revoke, recipients, user_list |
-| `gitlab_storage_move`   | Repository storage moves of projects and snippets on every tier (12 actions); group storage moves add 6 more from Premium. Needs a token with `admin_mode` | retrieve\_\*, get\_\*, schedule\_\*                                |
+| Meta-tool               | Description                                                                                                                                                                                                    | Key Actions                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `gitlab_feature_flags`  | Feature flag and feature flag user list management                                                                                                                                                             | feature_flag\_\*, ff_user_list\_\*                                 |
+| `gitlab_model_registry` | ML model package file download from GitLab Model Registry                                                                                                                                                      | download                                                           |
+| `gitlab_ci_catalog`     | CI/CD Catalog resource discovery (reusable components, templates)                                                                                                                                              | list, get                                                          |
+| `gitlab_custom_emoji`   | Group-level custom emoji management via GraphQL                                                                                                                                                                | list, create, delete                                               |
+| `gitlab_achievement`    | Achievements a group or project namespace defines and the awards made from them, via GraphQL                                                                                                                   | list, create, update, delete, award, revoke, recipients, user_list |
+| `gitlab_storage_move`   | Repository storage moves of projects and snippets on every tier (12 actions); group storage moves add 6 more on an Enterprise Edition instance, with a license or without one. Needs a token with `admin_mode` | retrieve\_\*, get\_\*, schedule\_\*                                |
 
 Five more tools are registered alongside the dispatchers. They take their parameters directly, with no `action` envelope, and keep the same names in individual mode:
 

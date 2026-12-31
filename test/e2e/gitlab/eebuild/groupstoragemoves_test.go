@@ -4,13 +4,14 @@
 //go:build e2e
 
 // groupstoragemoves_test.go covers the group half of the storage move
-// actions, the half a license gates. A single-storage instance has nothing
-// to move a group to, so the listings answer empty, a move nobody scheduled
-// is a not-found, and a schedule naming a storage the instance does not
-// have is refused. The project and snippet halves are Free and live in the
-// common package.
+// actions, which GitLab mounts from its Enterprise Edition code and holds
+// behind no license, though its documentation marks the page Premium. A
+// single-storage instance has nothing to move a group to, so the listings
+// answer empty, a move nobody scheduled is a not-found, and a schedule naming
+// a storage the instance does not have is refused. The project and snippet
+// halves are on every instance and live in the common package.
 
-package ee
+package eebuild
 
 import (
 	"testing"
@@ -22,6 +23,9 @@ import (
 
 // missingStorage is a Gitaly storage name no instance has.
 const missingStorage = "e2e-missing-storage"
+
+// missingMoveID is the ID of a storage move nobody scheduled.
+const missingMoveID = int64(999999999)
 
 // missingGroupPath is a group path nothing on an instance answers to.
 const missingGroupPath = "e2e-no-such-namespace/no-such-group"
@@ -55,11 +59,11 @@ func TestGroupStorageMoves_SingleStorage_ListsRefusesAndCannotSchedule(t *testin
 			e.T.Errorf("a fresh group by its path lists %d storage moves: %+v", len(minePath.Moves), minePath.Moves)
 		}
 
-		refused := harness.Refused(s, actionStorageMoveGetGroup, map[string]any{"id": missingID}, harness.FailureNotFound)
+		refused := harness.Refused(s, actionStorageMoveGetGroup, map[string]any{"id": missingMoveID}, harness.FailureNotFound)
 		assertMentions(e, "the read of a missing group move", refused, "storage move")
-		refused = harness.Refused(s, actionStorageMoveGetGroupForGroup, map[string]any{"group_id": group.ID, "id": missingID}, harness.FailureNotFound)
+		refused = harness.Refused(s, actionStorageMoveGetGroupForGroup, map[string]any{"group_id": group.ID, "id": missingMoveID}, harness.FailureNotFound)
 		assertMentions(e, "the read of a missing move of the group", refused, "storage move")
-		refused = harness.Refused(s, actionStorageMoveGetGroupForGroup, map[string]any{"group_id": group.Path, "id": missingID}, harness.FailureNotFound)
+		refused = harness.Refused(s, actionStorageMoveGetGroupForGroup, map[string]any{"group_id": group.Path, "id": missingMoveID}, harness.FailureNotFound)
 		assertMentions(e, "the read of a missing move of the group by its path", refused, "storage move")
 		refused = harness.Refused(s, actionStorageMoveRetrieveGroup, map[string]any{"group_id": missingGroupPath}, harness.FailureNotFound)
 		assertMentions(e, "a path nothing answers to", refused, missingGroupPath)

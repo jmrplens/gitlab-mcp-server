@@ -54,7 +54,7 @@ func answerUnresolved(route toolutil.ActionRoute) toolutil.ActionRoute {
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		groupStorageMoveReadSpec("retrieve_all_group", toolutil.RouteAction(client, RetrieveAll), "gitlab_retrieve_all_group_storage_moves", groupStorageMoveMeta{
-			usage:   "List every group repository storage move across the instance (admin, Premium/Ultimate, self-managed).",
+			usage:   "List every group repository storage move across the instance (admin-only, self-managed).",
 			aliases: []string{"list all group repository storage moves", "all group storage moves", "group gitaly moves"},
 			related: []string{actionRetrieveGroup, actionGetGroup, actionScheduleAllGroup},
 			description: "List all group repository storage moves across the instance. Returns: storage moves with state, source and destination storage names, group reference, creation time, and pagination metadata. " +
@@ -117,8 +117,10 @@ func groupStorageMoveOptions(individualTool string, meta groupStorageMoveMeta) t
 		Tags:           []string{"storage_move", "group"},
 		RelatedActions: meta.related,
 		OpenWorld:      true,
-		Edition:        "premium",
-		OwnerPackage:   "groupstoragemoves",
+		// ee/lib/api/group_repository_storage_moves.rb asks for an
+		// administrator alone, and nothing behind it reads the license.
+		EnterpriseBuildOnly: true,
+		OwnerPackage:        "groupstoragemoves",
 		IndividualTool: toolutil.IndividualToolSpec{
 			Name:        individualTool,
 			Title:       toolutil.TitleFromName(individualTool),

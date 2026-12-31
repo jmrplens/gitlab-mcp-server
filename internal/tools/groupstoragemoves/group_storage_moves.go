@@ -143,7 +143,7 @@ func RetrieveAll(ctx context.Context, client *gitlabclient.Client, in ListInput)
 	moves, resp, err := client.GL().GroupRepositoryStorageMove.RetrieveAllStorageMoves(opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("retrieve all group storage moves", err, http.StatusForbidden,
-			"requires administrator access + Premium/Ultimate; self-managed only; group wiki storage moves between Gitaly nodes")
+			"requires administrator access; self-managed only; group wiki storage moves between Gitaly nodes")
 	}
 
 	out := ListOutput{Moves: make([]Output, 0, len(moves))}
@@ -169,7 +169,7 @@ func RetrieveForGroup(ctx context.Context, client *gitlabclient.Client, in ListF
 	moves, resp, err := client.GL().GroupRepositoryStorageMove.RetrieveAllStorageMovesForGroup(groupID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(opRetrieveForGroup, err, http.StatusNotFound,
-			"requires admin + Premium/Ultimate; verify group_id exists; only storage moves for the given group are returned")
+			"requires administrator access; verify group_id exists; only storage moves for the given group are returned")
 	}
 
 	out := ListOutput{Moves: make([]Output, 0, len(moves))}
@@ -192,7 +192,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, in IDInput) (Output, 
 	move, _, err := client.GL().GroupRepositoryStorageMove.GetStorageMove(in.ID, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("get group storage move", err, http.StatusNotFound,
-			"requires admin + Premium/Ultimate; verify id with storage_move.retrieve_all_group")
+			"requires administrator access; verify id with storage_move.retrieve_all_group")
 	}
 	return toOutput(move), nil
 }
@@ -213,7 +213,7 @@ func GetForGroup(ctx context.Context, client *gitlabclient.Client, in GroupMoveI
 	move, _, err := client.GL().GroupRepositoryStorageMove.GetStorageMoveForGroup(groupID, in.ID, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint(opGetForGroup, err, http.StatusNotFound,
-			"requires admin + Premium/Ultimate; verify the group_id + id pair with storage_move.retrieve_group, which lists this group's own moves; a move id belonging to another group answers 404 here, and the record may have been pruned after completion")
+			"requires administrator access; verify the group_id + id pair with storage_move.retrieve_group, which lists this group's own moves; a move id belonging to another group answers 404 here, and the record may have been pruned after completion")
 	}
 	return toOutput(move), nil
 }
@@ -234,7 +234,7 @@ func Schedule(ctx context.Context, client *gitlabclient.Client, in ScheduleInput
 	move, _, err := client.GL().GroupRepositoryStorageMove.ScheduleStorageMoveForGroup(groupID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint(opSchedule, err, http.StatusBadRequest,
-			"requires admin + Premium/Ultimate; destination_storage_name must reference an existing Gitaly shard; cannot move to the same shard")
+			"requires administrator access; destination_storage_name must reference an existing Gitaly shard; cannot move to the same shard")
 	}
 	return toOutput(move), nil
 }
@@ -252,7 +252,7 @@ func ScheduleAll(ctx context.Context, client *gitlabclient.Client, in ScheduleAl
 	_, err := client.GL().GroupRepositoryStorageMove.ScheduleAllStorageMoves(opts, gl.WithContext(ctx))
 	if err != nil {
 		return ScheduleAllOutput{}, toolutil.WrapErrWithStatusHint("schedule all group storage moves", err, http.StatusBadRequest,
-			"requires admin + Premium/Ultimate; source_storage_name and destination_storage_name must reference configured Gitaly shards; bulk operation. May schedule many concurrent moves")
+			"requires administrator access; source_storage_name and destination_storage_name must reference configured Gitaly shards; bulk operation. May schedule many concurrent moves")
 	}
 	return ScheduleAllOutput{Message: "All group repository storage moves have been scheduled"}, nil
 }

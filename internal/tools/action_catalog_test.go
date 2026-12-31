@@ -1241,10 +1241,10 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedFreeEnterpriseBuildCatalogActions is what the same tier serves on
-	// an Enterprise Edition build: the base, the eighteen actions
+	// an Enterprise Edition build: the base, the twenty-four actions
 	// [enterpriseBuildActions] names and the twenty-eight
 	// [registrationFeatureActions] does.
-	expectedFreeEnterpriseBuildCatalogActions = expectedBaseDynamicCatalogActions + 18 + 28
+	expectedFreeEnterpriseBuildCatalogActions = expectedBaseDynamicCatalogActions + 24 + 28
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier
 	// on Community Edition)
 	// dynamic catalog actions. 1148 = 1155 −7 admin.license_*, which only an
@@ -1663,6 +1663,12 @@ var enterpriseBuildActions = map[actioncatalog.ActionID]bool{
 	"group.group_pending_member_list":              true,
 	"merge_request.create_ci_config":               true,
 	"release.evidence_create":                      true,
+	"storage_move.get_group":                       true,
+	"storage_move.get_group_for_group":             true,
+	"storage_move.retrieve_all_group":              true,
+	"storage_move.retrieve_group":                  true,
+	"storage_move.schedule_all_group":              true,
+	"storage_move.schedule_group":                  true,
 }
 
 // TestActionCatalog_EnterpriseBuildOnly_IsServedByTheBuildAndNotByTheTier holds

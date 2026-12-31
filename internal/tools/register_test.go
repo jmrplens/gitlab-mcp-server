@@ -463,10 +463,12 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("tool count: %d", len(result.Tools))
+		// 1196 = 1190 + the six group storage moves, which were Premium until
+		// GitLab's code was read to ask no license for them.
 		// 1190 = 1162 + the twenty-eight actions of
 		// [registrationFeatureActions].
 		// 1162 = 1151 + the eleven actions of [enterpriseBuildActions] that
-		// were Premium before the build was read: the other seven, the
+		// were Premium before the build was read: the other seven then, the
 		// license actions, were among the 1151.
 		// 1151 = 1152 −1 environment.deployment_approve_or_reject, which only
 		// the Enterprise Edition mounts and a Premium license opens.
@@ -513,7 +515,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1190
+		const expectedTools = 1196
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -525,7 +527,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 
 // TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools checks a
 // Community Edition instance is served what an unlicensed Enterprise Edition
-// one is without the eighteen actions of [enterpriseBuildActions] and the
+// one is without the twenty-four actions of [enterpriseBuildActions] and the
 // twenty-eight of [registrationFeatureActions], and that an instance nobody
 // could read is served no more than that.
 func TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools(t *testing.T) {
@@ -539,7 +541,7 @@ func TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools(t *testin
 	for _, build := range []edition.Build{edition.BuildCommunity, edition.BuildUnknown} {
 		t.Run(build.String(), func(t *testing.T) {
 			names := registered(build)
-			// 1144 = 1190 of the Free tier on Enterprise Edition −18 −28.
+			// 1144 = 1196 of the Free tier on Enterprise Edition −24 −28.
 			const expectedTools = 1144
 			if len(names) != expectedTools {
 				t.Errorf("tool count = %d, want %d", len(names), expectedTools)
