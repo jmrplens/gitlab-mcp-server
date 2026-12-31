@@ -14,7 +14,7 @@ func issuesDeclarations() []paramDeclaration {
 	// Reasons shared by more than one declaration, local so the coverage
 	// profile, which marks function bodies only, sees them. Every GitLab path
 	// and line is read at v19.6.1-ee unless its reason names 19.7, and every
-	// client-go struct at v3.81.0.
+	// client-go struct at v3.81.1.
 	const (
 		reasonIssueCreate = "CreateIssueOptions lacks add_labels, remove_labels and discussion_locked, which lib/api/issues.rb:135-140 " +
 			"declares in issue_params for the create as for the update and Issues::CreateService applies, at v19.7.0-ee"

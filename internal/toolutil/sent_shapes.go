@@ -42,9 +42,6 @@ type RunnerExtra struct {
 	CreatedBy          *UserBasicOutput `json:"created_by"`
 	JobExecutionStatus string           `json:"job_execution_status"`
 	TokenExpiresAt     *time.Time       `json:"token_expires_at"`
-	// UUID is the runner's UUID, which lib/api/entities/ci/runner_with_uuid.rb
-	// sends from 19.6 on the runner lists and on one runner (runners.md).
-	UUID string `json:"uuid"`
 }
 
 // CapturedRunner reads, off the captured answer to a request for one
