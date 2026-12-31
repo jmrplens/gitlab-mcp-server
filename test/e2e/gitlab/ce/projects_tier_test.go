@@ -28,17 +28,21 @@ const (
 	actionProjectUpdate harness.ActionID = "project.update"
 )
 
-// lacksRegistrationFeatures reports whether the instance is known to have no
-// registration features, which give an unlicensed Enterprise Edition some paid
-// features, repository mirroring and merged results pipelines among them, for
-// the usage data it sends. Community Edition has none. An Enterprise Edition
-// says so in its settings, to an administrator alone.
-func lacksRegistrationFeatures(e *harness.Env) bool {
+// registrationFeatures reports whether the instance has registration features,
+// which give an unlicensed Enterprise Edition some paid features, repository
+// mirroring, merged results pipelines and the scope of a board among them, for
+// the usage data it sends, and whether that is known. Community Edition has
+// none. An Enterprise Edition says so in its settings, to an administrator
+// alone.
+func registrationFeatures(e *harness.Env) (on, known bool) {
 	if e.Runtime().Build == edition.BuildCommunity {
-		return true
+		return false, true
 	}
 	held, _, err := e.Client().GL().Settings.GetSettings(gl.WithContext(e.Ctx))
-	return err == nil && !held.UsagePingFeaturesEnabled
+	if err != nil {
+		return false, false
+	}
+	return held.UsagePingFeaturesEnabled, true
 }
 
 // TestProjectUpdate_PaidSettingsOnTheFreeTier_AreRefusedWithTheirTier gives
@@ -65,7 +69,7 @@ func TestProjectUpdate_PaidSettingsOnTheFreeTier_AreRefusedWithTheirTier(t *test
 
 		read := harness.Do[map[string]json.RawMessage](s, actionProjectGet, map[string]any{"project_id": project.IDParam()})
 		flags := []string{"allow_pipeline_trigger_approve_deployment"}
-		if lacksRegistrationFeatures(e) {
+		if on, known := registrationFeatures(e); known && !on {
 			flags = append(flags, "mirror", "merge_trains_enabled", "merge_pipelines_enabled")
 		}
 		for _, flag := range flags {
