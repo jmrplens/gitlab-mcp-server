@@ -221,6 +221,8 @@ EOF
 make test-e2e-gitlab
 ```
 
+With an administrator's token, each package turns off ten of the instance's request throttles and its two search limits before its first test, so a suite making thousands of calls is not answered 429, and puts back what the instance had when it ends, whether its tests passed or failed, and on a Ctrl-C or a termination signal. It reads the values first, and changes nothing on an instance that does not let it read them. A package that cannot put them back fails and prints the request that does. Three ends leave the limits off, because the test binary dies with no code of the harness running after it: a test that panics, a run that reaches its `-timeout` (a panic as well), and a kill. The values are in the log of every package, in the line that starts with `this run turns these limits off`: send its JSON with `PUT /api/v4/application/settings`. Do that before the next run, which takes what it finds for the instance's own, and for the same reason do not point two runs at one instance at a time. The Docker stack is thrown away after the run, so nothing is put back there (`disableRateLimiting` in `test/e2e/internal/harness/runtime.go`).
+
 ### Docker Mode
 
 Uses an ephemeral GitLab CE container plus a Bitbucket Data Center import fixture. Requires Docker and the memory for them: the GitLab container runs four Puma workers (`puma['worker_processes']`), peaks at about 7.5 GiB in a complete CE run and 10 GiB in an EE one, and is capped at 12 GiB with no swap beyond it (`mem_limit` and `memswap_limit`), and the runner and the fixture services, Bitbucket among them, need memory beside it. Measured on 2026-10-04 against the GitLab 19.4.1 images, CE and EE.

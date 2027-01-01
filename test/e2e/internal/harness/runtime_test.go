@@ -13,12 +13,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/signal"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -437,7 +442,9 @@ func TestDisableRateLimiting_SearchLimits_AreTurnedOff(t *testing.T) {
 		t.Fatalf("building a client for the stub: %v", err)
 	}
 
-	disableRateLimiting(client)
+	inst := testInstance(runtimeFacts{}, map[string]string{envMode: "docker"})
+	inst.client = client
+	disableRateLimiting(inst)
 
 	for _, name := range []string{"search_rate_limit", "search_rate_limit_unauthenticated"} {
 		t.Run(name, func(t *testing.T) {
@@ -445,6 +452,191 @@ func TestDisableRateLimiting_SearchLimits_AreTurnedOff(t *testing.T) {
 				t.Errorf("%s was sent as %v (present: %t), want 0", name, got, present)
 			}
 		})
+	}
+	// The stack is torn down after the run, so nothing is read from it and
+	// nothing is put back.
+	if inst.rateLimits != nil {
+		t.Errorf("a Docker run keeps limits to put back: %+v", inst.rateLimits)
+	}
+}
+
+// rateLimitsStub is a GitLab that stores the application settings a run sends
+// it, with what the instance's owner had set.
+type rateLimitsStub struct {
+	mu       sync.Mutex
+	settings map[string]any
+	writes   int
+	// refuseRead and refuseWrite answer 403 instead.
+	refuseRead, refuseWrite bool
+}
+
+// ownersRateLimits is what the owner of the stub instance had set: every
+// throttle the run turns off on, but one the owner keeps off, and the two
+// search limits at two figures.
+func ownersRateLimits() map[string]any {
+	return map[string]any{
+		"throttle_authenticated_api_enabled": true, "throttle_authenticated_web_enabled": true,
+		"throttle_unauthenticated_api_enabled": true, "throttle_unauthenticated_web_enabled": true,
+		"throttle_authenticated_packages_api_enabled": true, "throttle_authenticated_git_lfs_enabled": false,
+		"throttle_authenticated_files_api_enabled": true, "throttle_unauthenticated_files_api_enabled": true,
+		"throttle_authenticated_deprecated_api_enabled": true, "throttle_unauthenticated_deprecated_api_enabled": true,
+		"search_rate_limit": float64(300), "search_rate_limit_unauthenticated": float64(10),
+	}
+}
+
+// instance returns a self-hosted run's instance pointed at the stub.
+func (s *rateLimitsStub) instance(t *testing.T) *instance {
+	t.Helper()
+	s.settings = ownersRateLimits()
+	stub := startStubGitLab(t, stubRoute{pattern: "/api/v4/application/settings", handler: func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if refused := (r.Method == http.MethodGet && s.refuseRead) || (r.Method == http.MethodPut && s.refuseWrite); refused {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if r.Method == http.MethodPut {
+			s.writes++
+			if err := json.NewDecoder(r.Body).Decode(&s.settings); err != nil {
+				t.Errorf("the settings sent do not decode: %v", err)
+			}
+		}
+		writeStubJSON(w, s.settings)
+	}})
+	client, err := gitlabclient.NewClientWithTokenRetries(stub.URL, stubToken, false, true)
+	if err != nil {
+		t.Fatalf("building a client for the stub: %v", err)
+	}
+	// The interrupt handler a self-hosted run installs is this process's own.
+	t.Cleanup(func() { signal.Reset(os.Interrupt, syscall.SIGTERM) })
+	inst := testInstance(runtimeFacts{}, nil)
+	inst.client = client
+	return inst
+}
+
+// stored returns the settings as they are and how many writes changed them.
+func (s *rateLimitsStub) stored() (settings map[string]any, writes int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.settings), s.writes
+}
+
+// TestRateLimits_SelfHostedRun_ArePutBackWhenItEnds holds a run against an
+// instance somebody else owns to leaving its throttles and search limits as
+// they were, whether its tests passed or failed, and to keeping their verdict.
+func TestRateLimits_SelfHostedRun_ArePutBackWhenItEnds(t *testing.T) {
+	for name, code := range map[string]int{"a run that passed": 0, "a run that failed": 1} {
+		t.Run(name, func(t *testing.T) {
+			captureLog(t)
+			var gitlab rateLimitsStub
+			run := &runState{inst: gitlab.instance(t)}
+
+			disableRateLimiting(run.inst)
+			during, _ := gitlab.stored()
+			for setting, value := range during {
+				if value != false && value != float64(0) {
+					t.Errorf("%s is %v while the run goes, want it off", setting, value)
+				}
+			}
+			if got := run.finish(code); got != code {
+				t.Errorf("finish(%d) = %d, want the tests' own verdict", code, got)
+			}
+			if after, _ := gitlab.stored(); !maps.Equal(after, ownersRateLimits()) {
+				t.Errorf("the run left %v, want what the owner had set: %v", after, ownersRateLimits())
+			}
+		})
+	}
+}
+
+// TestRateLimits_AnInstanceTheRunMayNotRead_IsNotChanged holds a run that
+// cannot read what it would have to put back to changing nothing and to
+// saying so.
+func TestRateLimits_AnInstanceTheRunMayNotRead_IsNotChanged(t *testing.T) {
+	logged := captureLog(t)
+	gitlab := rateLimitsStub{refuseRead: true}
+	run := &runState{inst: gitlab.instance(t)}
+
+	disableRateLimiting(run.inst)
+
+	if got := run.finish(0); got != 0 {
+		t.Errorf("finish(0) = %d, want 0: the run changed nothing", got)
+	}
+	if _, writes := gitlab.stored(); writes != 0 {
+		t.Errorf("the run wrote the settings %d time(s), want none", writes)
+	}
+	if !strings.Contains(logged.String(), "rate limiting stays as it is") {
+		t.Errorf("the log does not say the limits stay:\n%s", logged.String())
+	}
+}
+
+// TestRateLimits_AWriteGitLabRefuses_LeavesNothingToPutBack checks that a run
+// whose change GitLab refused does not write the settings at its end, which
+// GitLab would refuse as well and would fail a run that changed nothing.
+func TestRateLimits_AWriteGitLabRefuses_LeavesNothingToPutBack(t *testing.T) {
+	logged := captureLog(t)
+	gitlab := rateLimitsStub{refuseWrite: true}
+	run := &runState{inst: gitlab.instance(t)}
+
+	disableRateLimiting(run.inst)
+
+	if got := run.finish(0); got != 0 {
+		t.Errorf("finish(0) = %d, want 0: GitLab refused the change, so there is nothing to put back:\n%s", got, logged.String())
+	}
+}
+
+// TestRateLimits_ThatCannotBePutBack_FailTheRunAndAreNamed holds a run that
+// leaves the instance without its limits to failing and to printing the body
+// that puts them back by hand.
+func TestRateLimits_ThatCannotBePutBack_FailTheRunAndAreNamed(t *testing.T) {
+	refusals := map[string]func(*rateLimitsStub){
+		"the write refused": func(s *rateLimitsStub) { s.refuseWrite = true },
+		"the read refused":  func(s *rateLimitsStub) { s.refuseRead = true },
+	}
+	for name, refuse := range refusals {
+		t.Run(name, func(t *testing.T) {
+			var gitlab rateLimitsStub
+			run := &runState{inst: gitlab.instance(t)}
+			captureLog(t)
+			disableRateLimiting(run.inst)
+			logged := captureLog(t)
+			gitlab.mu.Lock()
+			refuse(&gitlab)
+			gitlab.mu.Unlock()
+
+			if got := run.finish(0); got != 1 {
+				t.Errorf("finish(0) = %d, want 1 for an instance left without its limits", got)
+			}
+			for _, want := range []string{`"search_rate_limit":300`, `"throttle_authenticated_git_lfs_enabled":false`, "PUT /api/v4/application/settings"} {
+				if !strings.Contains(logged.String(), want) {
+					t.Errorf("the log does not carry %s:\n%s", want, logged.String())
+				}
+			}
+		})
+	}
+}
+
+// TestRateLimits_AnInterruptedRun_ArePutBackBeforeItExits checks what a
+// Ctrl-C does: the limits go back first and the process ends after, with the
+// code a shell gives an interrupt.
+func TestRateLimits_AnInterruptedRun_ArePutBackBeforeItExits(t *testing.T) {
+	captureLog(t)
+	var gitlab rateLimitsStub
+	inst := gitlab.instance(t)
+	disableRateLimiting(inst)
+	previous := exitProcess
+	t.Cleanup(func() { exitProcess = previous })
+	var exits []int
+	exitProcess = func(code int) { exits = append(exits, code) }
+	signals := make(chan os.Signal, 1)
+	signals <- os.Interrupt
+
+	restoreOnSignal(inst, signals)
+
+	if after, _ := gitlab.stored(); !maps.Equal(after, ownersRateLimits()) {
+		t.Errorf("an interrupted run left %v, want what the owner had set: %v", after, ownersRateLimits())
+	}
+	if !slices.Equal(exits, []int{interruptedExitCode}) {
+		t.Errorf("the process exited with %v, want %d once", exits, interruptedExitCode)
 	}
 }
 

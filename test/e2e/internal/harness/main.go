@@ -174,7 +174,10 @@ func Main(m *testing.M, req Requirement) int {
 // print than the file it came from.
 func Setting(key string) string { return state.settings.get(key) }
 
-// finish reports what the run left behind and returns the exit code.
+// finish reports what the run left behind, puts back the rate limits it turned
+// off and returns the exit code. The limits go last, after the last thing
+// that asks GitLab for a list, and a run that leaves the instance without them
+// fails.
 func (s *runState) finish(code int) int {
 	if s.inst != nil && s.inst.snapshot != nil {
 		if err := verifySnapshot(s.inst.client, s.inst.snapshot); err != nil {
@@ -185,6 +188,9 @@ func (s *runState) finish(code int) int {
 		} else {
 			log.Println("e2e: snapshot integrity verified: every pre-existing resource is unchanged")
 		}
+	}
+	if s.inst != nil && !reportRateLimits(s.inst) && code == 0 {
+		code = 1
 	}
 
 	if s.kind == refusalFatal || (s.kind == refusalMismatch && !s.mismatchSkips()) {

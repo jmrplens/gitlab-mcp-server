@@ -18,10 +18,15 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
+	"os"
+	"os/signal"
+	"reflect"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -173,10 +178,15 @@ type instance struct {
 	runner     bool
 
 	snapshot *resourceSnapshot
+
+	// rateLimits is what the instance's owner had set of the limits the run
+	// turns off, nil when there is nothing to put back.
+	rateLimits *gl.UpdateSettingsOptions
 }
 
 // dockerMode reports whether the run is against the ephemeral Docker stack,
-// which is disposable and therefore needs no snapshot guard.
+// which is disposable and therefore needs no snapshot guard and nothing put
+// back.
 func (inst *instance) dockerMode() bool {
 	return strings.EqualFold(inst.settings.get(envMode), "docker")
 }
@@ -363,7 +373,7 @@ func unreachableMessage(pkg, url string, err error) string {
 // Every item here was learned the hard way by the suite this replaces, and the
 // comments say which failure each one answers.
 func prepareInstance(inst *instance) {
-	disableRateLimiting(inst.client)
+	disableRateLimiting(inst)
 	if inst.dockerMode() {
 		log.Println("e2e: warming up the GitLab API for concurrent load")
 		if err := waitForAPIStable(inst.client, apiWarmupTimeout); err != nil {
@@ -382,10 +392,27 @@ func prepareInstance(inst *instance) {
 // throttles, thirty a minute for a signed-in user, and 0 is how GitLab spells
 // no limit there. It needs an administrator; a refusal is logged and is not
 // fatal.
-func disableRateLimiting(client *gitlabclient.Client) {
+//
+// Only the Docker stack is thrown away after the run. On any other instance
+// what its owner had set is read first and kept on inst, for [runState.finish]
+// and for an interrupt to put back, and an instance that does not let the run
+// read it is left as it is.
+func disableRateLimiting(inst *instance) {
+	if !inst.dockerMode() {
+		before, err := readRateLimits(inst.client)
+		if err != nil {
+			log.Printf("e2e: rate limiting stays as it is, since what to put back after the run could not be read (it needs an administrator): %v", err)
+			return
+		}
+		inst.rateLimits = before
+		log.Printf("e2e: this run turns these limits off and puts them back at its end: %s", rateLimitsBody(before))
+		signals := make(chan os.Signal, 1)
+		signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+		go restoreOnSignal(inst, signals)
+	}
 	off := false
 	noLimit := int64(0)
-	_, _, err := client.GL().Settings.UpdateSettings(&gl.UpdateSettingsOptions{
+	_, _, err := inst.client.GL().Settings.UpdateSettings(&gl.UpdateSettingsOptions{
 		ThrottleAuthenticatedAPIEnabled:             &off,
 		ThrottleAuthenticatedWebEnabled:             &off,
 		ThrottleUnauthenticatedAPIEnabled:           &off,
@@ -404,6 +431,91 @@ func disableRateLimiting(client *gitlabclient.Client) {
 		return
 	}
 	log.Println("e2e: rate limiting disabled for this run")
+}
+
+// readRateLimits reads the settings [disableRateLimiting] changes, as the
+// body that sets each to the value it holds.
+func readRateLimits(client *gitlabclient.Client) (*gl.UpdateSettingsOptions, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+	defer cancel()
+	now, _, err := client.GL().Settings.GetSettings(gl.WithContext(ctx))
+	if err != nil {
+		return nil, fmt.Errorf("reading the application settings: %w", err)
+	}
+	return &gl.UpdateSettingsOptions{
+		ThrottleAuthenticatedAPIEnabled:             &now.ThrottleAuthenticatedAPIEnabled,
+		ThrottleAuthenticatedWebEnabled:             &now.ThrottleAuthenticatedWebEnabled,
+		ThrottleUnauthenticatedAPIEnabled:           &now.ThrottleUnauthenticatedAPIEnabled,
+		ThrottleUnauthenticatedWebEnabled:           &now.ThrottleUnauthenticatedWebEnabled,
+		ThrottleAuthenticatedPackagesAPIEnabled:     &now.ThrottleAuthenticatedPackagesAPIEnabled,
+		ThrottleAuthenticatedGitLFSEnabled:          &now.ThrottleAuthenticatedGitLFSEnabled,
+		ThrottleAuthenticatedFilesAPIEnabled:        &now.ThrottleAuthenticatedFilesAPIEnabled,
+		ThrottleUnauthenticatedFilesAPIEnabled:      &now.ThrottleUnauthenticatedFilesAPIEnabled,
+		ThrottleAuthenticatedDeprecatedAPIEnabled:   &now.ThrottleAuthenticatedDeprecatedAPIEnabled,
+		ThrottleUnauthenticatedDeprecatedAPIEnabled: &now.ThrottleUnauthenticatedDeprecatedAPIEnabled,
+		SearchRateLimit:                             &now.SearchRateLimit,
+		SearchRateLimitUnauthenticated:              &now.SearchRateLimitUnauthenticated,
+	}, nil
+}
+
+// restoreRateLimits puts back what [disableRateLimiting] read, and does
+// nothing when it kept nothing or the instance already holds it, as it does
+// when GitLab refused the change.
+func restoreRateLimits(inst *instance) error {
+	if inst.rateLimits == nil {
+		return nil
+	}
+	now, err := readRateLimits(inst.client)
+	if err != nil {
+		return err
+	}
+	if reflect.DeepEqual(now, inst.rateLimits) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+	defer cancel()
+	if _, _, err = inst.client.GL().Settings.UpdateSettings(inst.rateLimits, gl.WithContext(ctx)); err != nil {
+		return fmt.Errorf("writing the application settings: %w", err)
+	}
+	log.Println("e2e: the instance's own rate limits are back")
+	return nil
+}
+
+// reportRateLimits restores the rate limits and says whether that worked. A
+// failure prints the request that puts them back by hand, since the instance
+// is left without them.
+func reportRateLimits(inst *instance) bool {
+	err := restoreRateLimits(inst)
+	if err != nil {
+		log.Printf("e2e: RATE LIMITS LEFT OFF: %v\n  put them back with PUT /api/v4/application/settings and this body: %s",
+			err, rateLimitsBody(inst.rateLimits))
+	}
+	return err == nil
+}
+
+// rateLimitsBody renders limits as the JSON body GitLab takes them in.
+func rateLimitsBody(limits *gl.UpdateSettingsOptions) string {
+	// Booleans and integers alone, so there is no value it can fail on.
+	body, _ := json.Marshal(limits)
+	return string(body)
+}
+
+// interruptedExitCode is what a shell gives a process a Ctrl-C ended.
+const interruptedExitCode = 130
+
+// exitProcess is os.Exit, a variable so the harness's own tests can see the
+// process end.
+var exitProcess = os.Exit
+
+// restoreOnSignal waits for one signal, puts the rate limits back and ends
+// the process. Without it a Ctrl-C would end the binary on the spot, before
+// [runState.finish]. Another signal while it works ends the process at once.
+func restoreOnSignal(inst *instance, signals chan os.Signal) {
+	received := <-signals
+	signal.Stop(signals)
+	log.Printf("e2e: %v: putting the instance's rate limits back before this run exits", received)
+	reportRateLimits(inst)
+	exitProcess(interruptedExitCode)
 }
 
 // The bounds the Docker warm-up runs under.
