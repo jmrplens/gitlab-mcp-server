@@ -391,7 +391,7 @@ func TestFilters_WhatGitLabRefuses_IsRefusedBeforeAnyRequest(t *testing.T) {
 
 // TestSecurityAttributeVariable_AsManyAsGitLabTakes_AreSent verifies that the
 // two ceilings are the counts GitLab takes and not one less: twenty filters,
-// each of twenty attributes, are all read.
+// each of twenty attributes, are all read, every one with all it names.
 func TestSecurityAttributeVariable_AsManyAsGitLabTakes_AreSent(t *testing.T) {
 	filter := SecurityAttributeFilterInput{
 		Operator:   "IS_ONE_OF",
@@ -401,8 +401,12 @@ func TestSecurityAttributeVariable_AsManyAsGitLabTakes_AreSent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("securityAttributeVariable() error = %v, want every filter sent", err)
 	}
-	if len(sent) != maxSecurityAttributeFilters {
-		t.Errorf("securityAttributeVariable() read %d filters, want %d", len(sent), maxSecurityAttributeFilters)
+	want := slices.Repeat([]map[string]any{{
+		"operator":   "IS_ONE_OF",
+		"attributes": slices.Repeat([]string{"gid://gitlab/Security::Attribute/9"}, maxSecurityAttributeFilters),
+	}}, maxSecurityAttributeFilters)
+	if !reflect.DeepEqual(sent, want) {
+		t.Errorf("securityAttributeVariable() = %v, want %v", sent, want)
 	}
 }
 

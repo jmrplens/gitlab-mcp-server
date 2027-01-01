@@ -48,13 +48,22 @@ func TestUpdateAIDetection_Success(t *testing.T) {
 }
 
 // TestUpdateAIDetection_TheLargestValuesGitLabTakes_AreSent verifies that the
-// two ceilings are themselves accepted: a confidence of 100, and an origin of
-// 255 characters, counted as characters and not as bytes.
+// two ceilings are themselves accepted and sent whole: a confidence of 100,
+// and an origin of 255 characters, counted as characters and not as bytes.
 func TestUpdateAIDetection_TheLargestValuesGitLabTakes_AreSent(t *testing.T) {
-	client, requests := countingClient(t, http.StatusOK, `{"message":"ok"}`)
-	input := AIDetectionUpdateInput{VulnerabilityID: "42", ConfidenceScore: new(int64(100)), Description: "d", Origin: strings.Repeat("ñ", 255)}
-	if _, err := UpdateAIDetection(t.Context(), client, input); err != nil || requests.Load() != 1 {
-		t.Errorf("UpdateAIDetection() error = %v after %d requests, want the result sent", err, requests.Load())
+	var body atomic.Value
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body.Store(string(raw))
+		testutil.RespondJSON(w, http.StatusOK, `{"message":"ok"}`)
+	}))
+	origin := strings.Repeat("ñ", 255)
+	input := AIDetectionUpdateInput{VulnerabilityID: "42", ConfidenceScore: new(int64(100)), Description: "d", Origin: origin}
+	if _, err := UpdateAIDetection(t.Context(), client, input); err != nil {
+		t.Fatalf("UpdateAIDetection() error = %v, want the result sent", err)
+	}
+	if want := `{"confidence_score":100,"description":"d","origin":"` + origin + `"}`; body.Load() != want {
+		t.Errorf("body = %v, want %s", body.Load(), want)
 	}
 }
 
