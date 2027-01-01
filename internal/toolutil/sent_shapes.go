@@ -1338,8 +1338,10 @@ func CapturedUsers(capture *gitlabclient.ResponseCapture, decoded int) ([]UserEx
 // inheriting it; users.md dates it to GitLab 19.3. highest_role and
 // sign_in_count come from lib/api/entities/user_details_with_admin.rb, and plan
 // and trial from its Enterprise Edition half, with no license: GET /users/:id
-// alone presents that entity, and to an administrator or an auditor alone,
-// while the route is annotated with the UserProfile everybody else is sent.
+// alone presents that entity, and only to an administrator, an auditor or a
+// holder of a custom admin role that reads users (can_read_admin_user_data? in
+// lib/api/users.rb), while the route is annotated with the UserProfile
+// everybody else is sent.
 // unconfirmed_email is not a user key at all: lib/api/entities/service_account.rb
 // sends it, on the six-key object POST /service_accounts answers with, when the
 // account has an address change waiting to be confirmed.

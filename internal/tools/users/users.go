@@ -78,8 +78,9 @@ type Output struct {
 	// license, the provisioning project wherever an administrator is answered,
 	// with no license, the highest role, the sign-in count and, on an
 	// Enterprise Edition, the plan and the trial of the personal namespace on
-	// the single-user GET to an administrator or an auditor, and
-	// unconfirmed_email on the service account POST alone.
+	// the single-user GET to an administrator, an auditor or a holder of a
+	// custom admin role that reads users, and unconfirmed_email on the service
+	// account POST alone.
 	CommitEmail                 string `json:"commit_email,omitempty"`
 	Discord                     string `json:"discord,omitempty"`
 	GitHub                      string `json:"github,omitempty"`

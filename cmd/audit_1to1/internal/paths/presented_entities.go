@@ -103,7 +103,8 @@ type besideEntity struct {
 }
 
 // besideEntities is every route of client-go's User whose handler presents one
-// entity to an administrator and the annotated one to everybody else. The
+// entity to an administrator, and on two of them to whoever else may read what
+// one does, and the annotated one to everybody else. The
 // record holds the annotation alone, so a key only the second entity has was
 // held against no type at all: highest_role, sign_in_count, plan and trial of
 // UserDetailsWithAdmin, which no route is annotated with, were published by no
@@ -116,11 +117,11 @@ var besideEntities = []besideEntity{
 	},
 	{
 		Method: "GET", Path: "/users", Annotated: userBasicEntity, Entity: userWithAdminEntity,
-		Reason: "lib/api/users.rb at v19.7.0-ee presents UserWithAdmin when can_read_admin_user_data?, an administrator or an auditor (line 261)",
+		Reason: "lib/api/users.rb at v19.7.0-ee presents UserWithAdmin when can_read_admin_user_data?, an administrator, an auditor or a holder of a custom admin role that reads users (line 261)",
 	},
 	{
 		Method: "GET", Path: "/users/:id", Annotated: userProfileEntity, Entity: userDetailsWithAdminEntity,
-		Reason: "lib/api/users.rb at v19.7.0-ee presents UserDetailsWithAdmin when can_read_admin_user_data?, an administrator or an auditor (line 302)",
+		Reason: "lib/api/users.rb at v19.7.0-ee presents UserDetailsWithAdmin when can_read_admin_user_data?, an administrator, an auditor or a holder of a custom admin role that reads users (line 302)",
 	},
 }
 

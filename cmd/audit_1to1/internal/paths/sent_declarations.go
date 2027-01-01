@@ -435,7 +435,8 @@ const reasonGroupScopedUserRoutes = "the three group-scoped user endpoints prese
 // GET /users/:id presents ([besideEntities]) on the same three types.
 const reasonGroupScopedUserDetails = "the three group-scoped user endpoints present ::API::Entities::UserPublic, and " +
 	"API::Entities::UserDetailsWithAdmin (lib/api/entities/user_details_with_admin.rb, and its Enterprise Edition half for plan and trial) is what " +
-	"GET /users/:id alone presents, to an administrator or an auditor (lib/api/users.rb, line 302 at v19.7.0-ee). The keys reach this " +
+	"GET /users/:id alone presents, to an administrator, an auditor or a holder of a custom admin role that reads users " +
+	"(lib/api/users.rb, line 302 at v19.7.0-ee). The keys reach this " +
 	"type only because it decodes the same gl.User, and internal/tools/users, which that route fills, publishes all six."
 
 // The two entities internal/tools/groupmembers publishes: a membership, and a
