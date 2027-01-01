@@ -1,14 +1,14 @@
 {
   "tokenizer": "cl100k_base",
   "shared": {
-    "full": 9601,
+    "full": 9607,
     "minimal": 170
   },
   "dynamic": {
     "visible_tools": 2,
     "tool_schema_tokens": 1824,
     "total_tokens": {
-      "full": 11425,
+      "full": 11431,
       "minimal": 1994
     },
     "reachable_actions": {
@@ -20,17 +20,17 @@
   "individual": {
     "free": {
       "visible_tools": 1144,
-      "tool_schema_tokens": 719035,
+      "tool_schema_tokens": 719272,
       "reduction_factor_vs_dynamic": 394
     },
     "premium": {
       "visible_tools": 1514,
-      "tool_schema_tokens": 991515,
+      "tool_schema_tokens": 991794,
       "reduction_factor_vs_dynamic": 544
     },
     "ultimate": {
       "visible_tools": 1674,
-      "tool_schema_tokens": 1123306,
+      "tool_schema_tokens": 1123713,
       "reduction_factor_vs_dynamic": 616
     }
   }

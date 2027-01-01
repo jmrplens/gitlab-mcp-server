@@ -1669,7 +1669,7 @@ Add an audit event streaming destination to a top-level group. Requires confirma
 - `google_project_id` (string): gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination
 - `group_path` (string) (required): Full path of the top-level group, for example my-group. GitLab refuses a subgroup
 - `headers` (array of objects): http: custom headers sent with every event, up to 20. X-Gitlab-Event-Streaming-Token cannot be one
-- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted
+- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. A new destination without one gets audit-events, GitLab's default. On an update, omit it to keep the log the destination has, or send an empty string to go back to audit-events
 - `name` (string): Name of the destination, up to 72 characters and unique in its category. GitLab makes one up when omitted
 - `secret_token` (string): Secret of the destination. http: token of 16 to 24 characters GitLab sends in X-Gitlab-Event-Streaming-Token, generated and answered once when omitted. aws: the secret access key. gcp: the private key of the service account. Required for aws and gcp
 - `url` (string): http: address the audit events are posted to, up to 255 characters. Required for an http destination
@@ -1690,7 +1690,7 @@ Add an audit event streaming destination to the instance. Requires confirmation.
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `google_project_id` (string): gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination
 - `headers` (array of objects): http: custom headers sent with every event, up to 20. X-Gitlab-Event-Streaming-Token cannot be one
-- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted
+- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. A new destination without one gets audit-events, GitLab's default. On an update, omit it to keep the log the destination has, or send an empty string to go back to audit-events
 - `name` (string): Name of the destination, up to 72 characters and unique in its category. GitLab makes one up when omitted
 - `secret_token` (string): Secret of the destination. http: token of 16 to 24 characters GitLab sends in X-Gitlab-Event-Streaming-Token, generated and answered once when omitted. aws: the secret access key. gcp: the private key of the service account. Required for aws and gcp
 - `url` (string): http: address the audit events are posted to, up to 255 characters. Required for an http destination
@@ -1905,7 +1905,7 @@ Update an audit event streaming destination of a top-level group. Returns: the d
 - `google_project_id` (string): gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination
 - `group_path` (string) (required): Full path of the top-level group the destination is of. GitLab has no read of one destination, so it is found in the group's list
 - `headers` (array of objects): http: custom headers to add or change. Every header not named here keeps its value
-- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted
+- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. A new destination without one gets audit-events, GitLab's default. On an update, omit it to keep the log the destination has, or send an empty string to go back to audit-events
 - `name` (string): New name, up to 72 characters and unique in its category
 - `remove_headers` (array of strings): http: names of the custom headers to remove
 - `secret_token` (string): New secret: the token of an http destination (16 to 24 characters), the secret access key of an aws one or the private key of a gcp one. It cannot be removed
@@ -1929,7 +1929,7 @@ Update an audit event streaming destination of the instance. Returns: the destin
 - `destination_id` (string or integer) (required): ID of the destination: the number or the global ID the list of the same scope answers
 - `google_project_id` (string): gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination
 - `headers` (array of objects): http: custom headers to add or change. Every header not named here keeps its value
-- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted
+- `log_id` (string): gcp: ID of the log the events are written to, up to 511 characters. A new destination without one gets audit-events, GitLab's default. On an update, omit it to keep the log the destination has, or send an empty string to go back to audit-events
 - `name` (string): New name, up to 72 characters and unique in its category
 - `remove_headers` (array of strings): http: names of the custom headers to remove
 - `secret_token` (string): New secret: the token of an http destination (16 to 24 characters), the secret access key of an aws one or the private key of a gcp one. It cannot be removed
@@ -6585,7 +6585,7 @@ Get issue count statistics for a group and its descendant projects. Returns: a s
 - `in` (string): Fields the search query applies to (title, description, or title,description, which is the default). Needs search
 - `iteration_id` (string or integer): Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group or the project statistics. Refused beside iteration_title
 - `iteration_title` (string): Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `milestone` (string): Milestone title to filter by
 - `milestone_id` (string): Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (or None/Any)
@@ -6713,7 +6713,7 @@ Get global issue count statistics: of the issues the caller created when scope i
 - `in` (string): Fields the search query applies to (title, description, or title,description)
 - `iteration_id` (string or integer): Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group or the project statistics. Refused beside iteration_title
 - `iteration_title` (string): Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `milestone` (string): Milestone title to filter by
 - `milestone_id` (string): Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (or None/Any)
@@ -6907,7 +6907,7 @@ Get issue count statistics for a single project. Returns: a statistics object wi
 - `in` (string): Fields the search query applies to (title, description, or title,description, which is the default). Needs search
 - `iteration_id` (string or integer): Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group or the project statistics. Refused beside iteration_title
 - `iteration_title` (string): Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `milestone` (string): Milestone title to filter by
 - `milestone_id` (string): Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (or None/Any)
@@ -9169,7 +9169,7 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_group_saml_link_delete
 
-Delete a SAML group link from a GitLab group by SAML group name. Returns: a confirmation that the SAML group mapping was removed (members are not deleted). See also: gitlab_group_saml_link_list, gitlab_group_saml_link_get, gitlab_group_saml_link_add.
+Delete a SAML group link from a GitLab group by SAML group name. Requires the Owner role, and SAML SSO on the top-level group or a SAML provider on the instance. Returns: a confirmation that the SAML group mapping was removed (members are not deleted). See also: gitlab_group_saml_link_list, gitlab_group_saml_link_get, gitlab_group_saml_link_add.
 
 **Parameters:**
 
@@ -9182,7 +9182,7 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_group_saml_link_get
 
-Get one SAML group link of a GitLab group by SAML group name. Returns: the link's SAML group name, access level, and provider. See also: gitlab_group_saml_link_list, gitlab_group_saml_link_add, gitlab_group_saml_link_delete.
+Get one SAML group link of a GitLab group by SAML group name. Requires the Owner role, and SAML SSO on the top-level group or a SAML provider on the instance. Returns: the link's SAML group name, access level, and provider. See also: gitlab_group_saml_link_list, gitlab_group_saml_link_add, gitlab_group_saml_link_delete.
 
 **Parameters:**
 
@@ -9194,7 +9194,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_saml_link_list
 
-List a GitLab group's SAML group links. Returns: each link's SAML group name, access level, and provider. See also: gitlab_group_saml_users_list, gitlab_group_saml_link_add, gitlab_group_get.
+List a GitLab group's SAML group links. Requires the Owner role, and SAML SSO on the top-level group or a SAML provider on the instance. Returns: each link's SAML group name, access level, and provider. See also: gitlab_group_saml_users_list, gitlab_group_saml_link_add, gitlab_group_get.
 
 **Parameters:**
 
@@ -10540,9 +10540,9 @@ List issues in one project with filtering and pagination. Returns: matching issu
 - `iids` (array of integers): Filter by issue internal IDs
 - `in` (string): Fields the search query applies to (title, description, or title,description)
 - `issue_type` (string): Filter by issue type: issue, incident, task or ticket, or another one the schema lists
-- `iteration_id` (integer): Filter by iteration ID. Refused beside iteration_title
+- `iteration_id` (string or integer): Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group's or the project's list. Refused beside iteration_title
 - `iteration_title` (string): Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `milestone` (string): Milestone title to filter by
 - `milestone_id` (string): Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (e.g. thumbsup, or None/Any)
@@ -10594,9 +10594,9 @@ List issues across projects that are not archived: only the ones the caller crea
 - `iids` (array of integers): Filter by issue internal IDs
 - `in` (string): Fields the search query applies to (title, description, or title,description)
 - `issue_type` (string): Filter by issue type: issue, incident, task or ticket, or another one the schema lists
-- `iteration_id` (integer): Filter by iteration ID. Refused beside iteration_title
+- `iteration_id` (string or integer): Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group's or the project's list. Refused beside iteration_title
 - `iteration_title` (string): Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `milestone` (string): Milestone title to filter by
 - `milestone_id` (string): Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (or None/Any)
@@ -10647,9 +10647,9 @@ List issues across a group. Returns: matching issues from the group's projects t
 - `iids` (array of integers): Filter by issue internal IDs
 - `in` (string): Fields the search query applies to (title, description, or title,description)
 - `issue_type` (string): Filter by issue type: issue, incident, task or ticket, or another one the schema lists
-- `iteration_id` (integer): Filter by iteration ID. Refused beside iteration_title
+- `iteration_id` (string or integer): Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group's or the project's list. Refused beside iteration_title
 - `iteration_title` (string): Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `milestone` (string): Milestone title to filter by
 - `milestone_id` (string): Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone
 - `my_reaction_emoji` (string): Filter by issues you reacted to with this emoji (or None/Any)
@@ -12410,13 +12410,13 @@ List the merge requests associated with a deployment, with merge-request filteri
 - `draft` (boolean): Filter by draft status (true=only drafts, false=only non-drafts)
 - `environment` (string): Filter by MRs deployed to this environment name
 - `in` (string): Fields the search parameter matches. Accepts title, description, or both joined with a comma. Default is title,description
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `merge_user_id` (integer): Filter by the user ID of who merged the MR. Cannot be combined with merge_user_username
 - `merge_user_username` (string): Filter by the username of who merged the MR. Cannot be combined with merge_user_id
 - `merged_after` (string): Return MRs merged on or after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)
 - `merged_before` (string): Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)
-- `milestone` (string): Milestone title to filter by
-- `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)
+- `milestone` (string): Milestone title to filter by (or None/Any)
+- `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)
 - `not_assignee_id` (integer): Exclude MRs assigned to this user ID
 - `not_assignee_username` (array of strings): Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)
 - `not_author_id` (integer): Exclude MRs authored by this user ID
@@ -14455,13 +14455,13 @@ List merge requests in one project with filtering and pagination. Returns: match
 - `environment` (string): Filter by deployment environment name
 - `iids` (array of integers): Filter by merge request internal IDs
 - `in` (string): Fields the search parameter matches: title, description, or both joined with a comma (title,description, GitLab's default)
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `merge_user_id` (integer): Filter by the user ID of who merged the MR. Cannot be combined with merge_user_username
 - `merge_user_username` (string): Filter by the username of who merged the MR. Cannot be combined with merge_user_id
 - `merged_after` (string): Return MRs merged on or after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)
 - `merged_before` (string): Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)
-- `milestone` (string): Milestone title to filter by
-- `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)
+- `milestone` (string): Milestone title to filter by (or None/Any)
+- `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)
 - `not_assignee_id` (integer): Exclude MRs assigned to this user ID
 - `not_assignee_username` (array of strings): Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)
 - `not_author_id` (integer): Exclude MRs authored by this user ID
@@ -14513,13 +14513,13 @@ List merge requests across projects: only the ones the caller created when scope
 - `draft` (boolean): Filter by draft status (true=only drafts, false=only non-drafts)
 - `environment` (string): Filter by MRs deployed to this environment name
 - `in` (string): Scope of the search filter (e.g. title, description, or title,description)
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `merge_user_id` (integer): Filter by the user ID of who merged the MR. Cannot be combined with merge_user_username
 - `merge_user_username` (string): Filter by the username of who merged the MR. Cannot be combined with merge_user_id
 - `merged_after` (string): Return MRs merged on or after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)
 - `merged_before` (string): Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)
-- `milestone` (string): Milestone title to filter by
-- `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)
+- `milestone` (string): Milestone title to filter by (or None/Any)
+- `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)
 - `non_archived` (boolean): Return merge requests from non-archived projects only. Default is false, which includes those of archived projects
 - `not_assignee_id` (integer): Exclude MRs assigned to this user ID
 - `not_assignee_username` (array of strings): Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)
@@ -14572,13 +14572,13 @@ List merge requests across a group and its projects. Returns: visible MRs with p
 - `environment` (string): Filter by MRs deployed to this environment name
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `in` (string): Scope of the search filter (e.g. title, description, or title,description)
-- `labels` (array of strings): Label names to filter by
+- `labels` (array of strings): Label names to filter by (or None/Any)
 - `merge_user_id` (integer): Filter by the user ID of who merged the MR. Cannot be combined with merge_user_username
 - `merge_user_username` (string): Filter by the username of who merged the MR. Cannot be combined with merge_user_id
 - `merged_after` (string): Return MRs merged on or after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)
 - `merged_before` (string): Return MRs merged on or before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)
-- `milestone` (string): Milestone title to filter by
-- `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)
+- `milestone` (string): Milestone title to filter by (or None/Any)
+- `my_reaction_emoji` (string): Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)
 - `non_archived` (boolean): Return merge requests from non-archived projects only. Default is true
 - `not_assignee_id` (integer): Exclude MRs assigned to this user ID
 - `not_assignee_username` (array of strings): Exclude MRs assigned to these usernames. GitLab takes one unless the license carries multiple assignees (Premium or Ultimate)

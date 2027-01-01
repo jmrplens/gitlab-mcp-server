@@ -45003,7 +45003,7 @@
           "class": "mandatory",
           "classic": "api",
           "sites": [
-            "securityattributes.destroySecurityAttribute"
+            "securityattributes.Delete"
           ],
           "sdk_methods": [
             "SecurityAttributes.DestroySecurityAttribute"
@@ -45035,7 +45035,7 @@
           "class": "mandatory",
           "classic": "api",
           "sites": [
-            "securityattributes.projectUpdateSecurityAttribute"
+            "securityattributes.ProjectUpdate"
           ],
           "sdk_methods": [
             "SecurityAttributes.ProjectUpdateSecurityAttribute"
