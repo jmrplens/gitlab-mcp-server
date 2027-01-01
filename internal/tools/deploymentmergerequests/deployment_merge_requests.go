@@ -48,15 +48,15 @@ type ListInput struct {
 	NotAuthorUsername   string               `json:"not_author_username,omitempty" jsonschema:"Exclude MRs authored by this username"`
 	ReviewerID          toolutil.StringOrInt `json:"reviewer_id,omitempty"         jsonschema:"Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one"`
 	ReviewerUsername    string               `json:"reviewer_username,omitempty"   jsonschema:"Filter by reviewer username"`
-	Labels              []string             `json:"labels,omitempty"          jsonschema:"Label names to filter by"`
+	Labels              []string             `json:"labels,omitempty"          jsonschema:"Label names to filter by (or None/Any)"`
 	NotLabels           []string             `json:"not_labels,omitempty"      jsonschema:"Label names to exclude"`
-	Milestone           string               `json:"milestone,omitempty"       jsonschema:"Milestone title to filter by"`
+	Milestone           string               `json:"milestone,omitempty"       jsonschema:"Milestone title to filter by (or None/Any)"`
 	Scope               string               `json:"scope,omitempty"           jsonschema:"Filter by scope: created_by_me, assigned_to_me, reviews_for_me, or all"`
 	Search              string               `json:"search,omitempty"          jsonschema:"Search in title and description"`
 	SourceBranch        string               `json:"source_branch,omitempty"   jsonschema:"Filter by source branch name"`
 	SourceProjectID     int64                `json:"source_project_id,omitempty" jsonschema:"Filter by the ID of the project the MR's source branch is in, a fork's ID for the MRs opened from it"`
 	TargetBranch        string               `json:"target_branch,omitempty"   jsonschema:"Filter by target branch name"`
-	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)"`
+	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)"`
 	WIP                 string               `json:"wip,omitempty"                 jsonschema:"Filter by draft/WIP status: 'yes' for draft MRs, 'no' for non-draft"`
 	CreatedAfter        string               `json:"created_after,omitempty"   jsonschema:"Return MRs created after date (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
 	CreatedBefore       string               `json:"created_before,omitempty"  jsonschema:"Return MRs created before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`

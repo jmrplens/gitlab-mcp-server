@@ -1200,11 +1200,11 @@ func copyAnnotations(base *mcp.ToolAnnotations) *mcp.ToolAnnotations {
 // which says how far down a report of a group reads, answered "compliance
 // frameworks of a subgroup" with the statuses. The word cannot leave the
 // description, since "compliance status of a subgroup" finds its action by it.
-// In the same way "project", in two filters of the issues of a group, answered
-// "read labels in projects of a subgroup" with the issues.
+// In the same way "project", in three filters of the issues of a group,
+// answered "read labels in projects of a subgroup" with the issues.
 var exactOnlyParams = map[string][]string{
 	"compliance.compliance_status_list": {"group_path"},
-	"issue.list_group":                  {"non_archived", "not_iteration_id"},
+	"issue.list_group":                  {"non_archived", "iteration_id", "not_iteration_id"},
 }
 
 // unrankedEnums names, by action ID, the parameters whose enum values the

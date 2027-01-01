@@ -5896,3 +5896,48 @@ func TestBuildActionCatalog_OrderingNoRouteDeclares_IsRefusedBeforeAnyRequest(t 
 		})
 	}
 }
+
+// predefinedFilterWords are the text filters GitLab reads None and Any in
+// beside a name, by the list action that offers them. The issue lists' title
+// of a milestone is left out: GitLab plans to drop the words there and sends
+// its callers to milestone_id, which those lists offer with its own values.
+var predefinedFilterWords = map[actioncatalog.ActionID][]string{
+	"merge_request.list":                    {"labels", "milestone", "my_reaction_emoji"},
+	"merge_request.list_global":             {"labels", "milestone", "my_reaction_emoji"},
+	"merge_request.list_group":              {"labels", "milestone", "my_reaction_emoji"},
+	"environment.deployment_merge_requests": {"labels", "milestone", "my_reaction_emoji"},
+	"issue.list":                            {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.list_group":                      {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.list_all":                        {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.statistics_get":                  {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.statistics_get_group":            {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.statistics_get_project":          {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+}
+
+// TestBuildActionCatalog_FiltersThatTakeAWord_NameItInTheirSchema holds every
+// filter of predefinedFilterWords to saying that it takes None and Any, in its
+// description or its published values: a caller who reads only that it takes a
+// name has no way to ask for what has no label, milestone or iteration.
+func TestBuildActionCatalog_FiltersThatTakeAWord_NameItInTheirSchema(t *testing.T) {
+	catalog := mustBuildActionCatalog(t, UnboundClient(false), ActionCatalogOptions{Tier: edition.Ultimate})
+	for _, id := range slices.Sorted(maps.Keys(predefinedFilterWords)) {
+		for _, param := range predefinedFilterWords[id] {
+			t.Run(string(id)+"/"+param, func(t *testing.T) {
+				action, found := catalog.Action(id)
+				if !found {
+					t.Fatalf("no catalog action %s", id)
+				}
+				property, offered := schemaPropertyAt(action.Route.InputSchema, param)
+				if !offered {
+					t.Fatalf("%s offers no %s", id, param)
+				}
+				published := strings.ToLower(fmt.Sprint(property["description"], property["enum"]))
+				for _, word := range []string{"none", "any"} {
+					if !strings.Contains(published, word) {
+						t.Errorf("%s of %s names no %q: %s", param, id, word, published)
+					}
+				}
+			})
+		}
+	}
+}

@@ -17,6 +17,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issues"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
@@ -61,6 +62,10 @@ func TestIssueList_PlanningFilters_SplitThePlannedIssueFromTheLooseOne(t *testin
 	harness.SurfacesWith(e, buildPlanningFixture, func(e *harness.Env, surface harness.Surface, f planningFixture) {
 		s := e.On(surface)
 		planned, loose := []int64{f.planned.ID}, []int64{f.loose.ID}
+		_, iterationID, err := toolutil.ParseGID(f.iteration.GID)
+		if err != nil {
+			e.T.Fatalf("reading the ID of iteration %s: %v", f.iteration.GID, err)
+		}
 		for _, c := range []struct {
 			name   string
 			params map[string]any
@@ -71,6 +76,11 @@ func TestIssueList_PlanningFilters_SplitThePlannedIssueFromTheLooseOne(t *testin
 			{name: "another weight", params: map[string]any{"not_weight": plannedIssueWeight}, want: loose},
 			{name: "any epic", params: map[string]any{"epic_id": "Any"}, want: planned},
 			{name: "no epic", params: map[string]any{"epic_id": "None"}, want: loose},
+			{name: "iteration", params: map[string]any{"iteration_id": iterationID}, want: planned},
+			{name: "any iteration", params: map[string]any{"iteration_id": "Any"}, want: planned},
+			{name: "no iteration", params: map[string]any{"iteration_id": "None"}, want: loose},
+			{name: "current iteration", params: map[string]any{"iteration_id": "Current"}, want: planned},
+			{name: "another current iteration", params: map[string]any{"not_iteration_id": "Current"}, want: loose},
 			{name: "iteration title", params: map[string]any{"iteration_title": f.iteration.Title}, want: planned},
 			{name: "another iteration title", params: map[string]any{"not_iteration_title": f.iteration.Title}, want: loose},
 			{name: "health status", params: map[string]any{"health_status": "at_risk"}, want: planned},

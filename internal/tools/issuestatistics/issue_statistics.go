@@ -109,7 +109,7 @@ func optIIDs(iids []int64) *[]int64 {
 // GetInput contains parameters for global issue statistics, which GitLab
 // counts over the issues the caller created unless Scope names another scope.
 type GetInput struct {
-	Labels           []string             `json:"labels,omitempty"            jsonschema:"Label names to filter by"`
+	Labels           []string             `json:"labels,omitempty"            jsonschema:"Label names to filter by (or None/Any)"`
 	Milestone        string               `json:"milestone,omitempty"         jsonschema:"Milestone title to filter by"`
 	Scope            string               `json:"scope,omitempty"             jsonschema:"Which issues to count: created_by_me (the caller's own, and GitLab's default when scope is omitted), assigned_to_me, or all (every issue the caller can see, which GitLab.com may refuse here, and if it does, count a group's or a project's issues instead)"`
 	Search           string               `json:"search,omitempty"            jsonschema:"Search string for title and description"`
@@ -202,7 +202,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Stat
 // GetGroupInput contains parameters for group issue statistics.
 type GetGroupInput struct {
 	GroupID          toolutil.StringOrInt `json:"group_id"                    jsonschema:"Group ID or URL-encoded path,required"`
-	Labels           []string             `json:"labels,omitempty"            jsonschema:"Label names to filter by"`
+	Labels           []string             `json:"labels,omitempty"            jsonschema:"Label names to filter by (or None/Any)"`
 	Milestone        string               `json:"milestone,omitempty"         jsonschema:"Milestone title to filter by"`
 	Scope            string               `json:"scope,omitempty"             jsonschema:"Scope: created_by_me, assigned_to_me, all"`
 	Search           string               `json:"search,omitempty"            jsonschema:"Search string for title and description"`
@@ -335,7 +335,7 @@ func groupIssueStatsOptions(filters statisticsFilters) (*gl.GetGroupIssuesStatis
 // GetProjectInput contains parameters for project issue statistics.
 type GetProjectInput struct {
 	ProjectID        toolutil.StringOrInt `json:"project_id"                  jsonschema:"Project ID or URL-encoded path,required"`
-	Labels           []string             `json:"labels,omitempty"            jsonschema:"Label names to filter by"`
+	Labels           []string             `json:"labels,omitempty"            jsonschema:"Label names to filter by (or None/Any)"`
 	Milestone        string               `json:"milestone,omitempty"         jsonschema:"Milestone title to filter by"`
 	Scope            string               `json:"scope,omitempty"             jsonschema:"Scope: created_by_me, assigned_to_me, all"`
 	Search           string               `json:"search,omitempty"            jsonschema:"Search string for title and description"`

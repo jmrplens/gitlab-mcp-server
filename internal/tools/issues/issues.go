@@ -188,7 +188,7 @@ type GetInput struct {
 type ListInput struct {
 	ProjectID           toolutil.StringOrInt `json:"project_id"                     jsonschema:"Project ID or URL-encoded path,required"`
 	State               string               `json:"state,omitempty"                jsonschema:"Filter by state (opened, closed, all)"`
-	Labels              []string             `json:"labels,omitempty"               jsonschema:"Label names to filter by"`
+	Labels              []string             `json:"labels,omitempty"               jsonschema:"Label names to filter by (or None/Any)"`
 	NotLabels           []string             `json:"not_labels,omitempty"           jsonschema:"Label names to exclude"`
 	WithLabelsDetails   *bool                `json:"with_labels_details,omitempty"  jsonschema:"Return label objects with full details (id, name, color, description) instead of just names"`
 	Milestone           string               `json:"milestone,omitempty"            jsonschema:"Milestone title to filter by"`
@@ -207,7 +207,6 @@ type ListInput struct {
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (e.g. thumbsup, or None/Any)"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
 	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, task or ticket, or another one the schema lists"`
-	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID. Refused beside iteration_title"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
 	CreatedAfter        string               `json:"created_after,omitempty"        jsonschema:"Return issues created after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)"`
@@ -272,7 +271,7 @@ type DeleteInput struct {
 type ListGroupInput struct {
 	GroupID             toolutil.StringOrInt `json:"group_id"                       jsonschema:"Group ID or URL-encoded path,required"`
 	State               string               `json:"state,omitempty"                jsonschema:"Filter by state (opened, closed, all)"`
-	Labels              []string             `json:"labels,omitempty"               jsonschema:"Label names to filter by"`
+	Labels              []string             `json:"labels,omitempty"               jsonschema:"Label names to filter by (or None/Any)"`
 	NotLabels           []string             `json:"not_labels,omitempty"           jsonschema:"Label names to exclude"`
 	WithLabelsDetails   *bool                `json:"with_labels_details,omitempty"  jsonschema:"Return label objects with full details instead of just names"`
 	Milestone           string               `json:"milestone,omitempty"            jsonschema:"Milestone title to filter by"`
@@ -291,7 +290,6 @@ type ListGroupInput struct {
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
 	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, task or ticket, or another one the schema lists"`
-	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID. Refused beside iteration_title"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
 	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists"`
@@ -653,7 +651,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if filterErr != nil {
 		return ListOutput{}, fmt.Errorf("issueList: %w", filterErr)
 	}
-	planning, filterErr := input.read(listedBeside{input.Milestone, input.NotMilestone, input.IterationID}, true)
+	planning, filterErr := input.read(listedBeside{input.Milestone, input.NotMilestone}, true)
 	if filterErr != nil {
 		return ListOutput{}, fmt.Errorf("issueList: %w", filterErr)
 	}
@@ -678,7 +676,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		MyReactionEmoji:     optStr(input.MyReactionEmoji),
 		IIDs:                optIIDs(input.IIDs),
 		IssueType:           optStr(input.IssueType),
-		IterationID:         input.IterationID,
+		IterationID:         planning.iterationID,
 		Confidential:        input.Confidential,
 		OrderBy:             optStr(input.OrderBy),
 		Sort:                optStr(input.Sort),
@@ -702,7 +700,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, input.KeysetPaginationInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	issues, resp, err := client.GL().Issues.ListProjectIssues(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput))
+	// The continuation goes last: it replaces the whole query with that of
+	// GitLab's own link, which holds the filters the listing began with.
+	issues, resp, err := client.GL().Issues.ListProjectIssues(string(input.ProjectID), opts, gl.WithContext(ctx), planning.iterationWord, toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("issueList", err, http.StatusNotFound,
 			"verify the project exists with project.get. Issues must be enabled in project settings")
@@ -938,7 +938,7 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 	if filterErr != nil {
 		return ListGroupOutput{}, fmt.Errorf("issueListGroup: %w", filterErr)
 	}
-	planning, filterErr := input.read(listedBeside{input.Milestone, input.NotMilestone, input.IterationID}, true)
+	planning, filterErr := input.read(listedBeside{input.Milestone, input.NotMilestone}, true)
 	if filterErr != nil {
 		return ListGroupOutput{}, fmt.Errorf("issueListGroup: %w", filterErr)
 	}
@@ -965,7 +965,7 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 		MyReactionEmoji:     optStr(input.MyReactionEmoji),
 		IIDs:                optIIDs(input.IIDs),
 		IssueType:           optStr(input.IssueType),
-		IterationID:         input.IterationID,
+		IterationID:         planning.iterationID,
 		Confidential:        input.Confidential,
 		OrderBy:             optStr(input.OrderBy),
 		Sort:                optStr(input.Sort),
@@ -990,7 +990,7 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	issues, resp, err := client.GL().Issues.ListGroupIssues(string(input.GroupID), opts, gl.WithContext(ctx))
+	issues, resp, err := client.GL().Issues.ListGroupIssues(string(input.GroupID), opts, gl.WithContext(ctx), planning.iterationWord)
 	if err != nil {
 		return ListGroupOutput{}, toolutil.WrapErrWithStatusHint("issueListGroup", err, http.StatusNotFound,
 			"verify the group exists with group.get. Use full_path or numeric ID")
@@ -1008,7 +1008,7 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 // Scope names another scope.
 type ListAllInput struct {
 	State               string               `json:"state,omitempty"                jsonschema:"Filter by state (opened, closed, all)"`
-	Labels              []string             `json:"labels,omitempty"               jsonschema:"Label names to filter by"`
+	Labels              []string             `json:"labels,omitempty"               jsonschema:"Label names to filter by (or None/Any)"`
 	NotLabels           []string             `json:"not_labels,omitempty"           jsonschema:"Label names to exclude"`
 	WithLabelsDetails   *bool                `json:"with_labels_details,omitempty"  jsonschema:"Return label objects with full details instead of just names"`
 	Milestone           string               `json:"milestone,omitempty"            jsonschema:"Milestone title to filter by"`
@@ -1027,7 +1027,6 @@ type ListAllInput struct {
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
 	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, task or ticket, or another one the schema lists"`
-	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID. Refused beside iteration_title"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
 	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists"`
@@ -1089,7 +1088,7 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInpu
 	if filterErr != nil {
 		return ListAllOutput{}, fmt.Errorf("issueListAll: %w", filterErr)
 	}
-	planning, filterErr := input.read(listedBeside{input.Milestone, input.NotMilestone, input.IterationID}, false)
+	planning, filterErr := input.read(listedBeside{input.Milestone, input.NotMilestone}, false)
 	if filterErr != nil {
 		return ListAllOutput{}, fmt.Errorf("issueListAll: %w", filterErr)
 	}
@@ -1116,7 +1115,7 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInpu
 		MyReactionEmoji:     optStr(input.MyReactionEmoji),
 		IIDs:                optIIDs(input.IIDs),
 		IssueType:           optStr(input.IssueType),
-		IterationID:         input.IterationID,
+		IterationID:         planning.iterationID,
 		Confidential:        input.Confidential,
 		OrderBy:             optStr(input.OrderBy),
 		Sort:                optStr(input.Sort),
@@ -1141,7 +1140,7 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInpu
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	result, resp, err := client.GL().Issues.ListIssues(opts, gl.WithContext(ctx))
+	result, resp, err := client.GL().Issues.ListIssues(opts, gl.WithContext(ctx), planning.iterationWord)
 	if err != nil {
 		if refusesGlobalScopeAll(err) {
 			return ListAllOutput{}, toolutil.WrapErrWithHint("issueListAll", err, hintScopeAllRefused)

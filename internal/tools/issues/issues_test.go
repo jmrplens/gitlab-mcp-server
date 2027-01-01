@@ -4850,7 +4850,7 @@ func TestList_AdvancedFilters(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	six, seven, eight, iter := int64(6), int64(7), int64(8), int64(3)
+	six, seven, eight := int64(6), int64(7), int64(8)
 	yes := true
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID:           testProjectID,
@@ -4866,7 +4866,7 @@ func TestList_AdvancedFilters(t *testing.T) {
 		NotAuthorUsername:   "carol",
 		MyReactionEmoji:     "thumbsup",
 		IssueType:           "incident",
-		IterationID:         &iter,
+		IterationID:         "3",
 		DueDate:             "week",
 		IIDs:                []int64{10, 11},
 		OrderBy:             "due_date",
@@ -4896,11 +4896,10 @@ func TestListGroup_AdvancedFilters(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	iter := int64(4)
 	_, err := ListGroup(context.Background(), client, ListGroupInput{
 		GroupID:          "10",
 		AssigneeUsername: "alice",
-		IterationID:      &iter,
+		IterationID:      "4",
 	})
 	if err != nil {
 		t.Fatalf("ListGroup() unexpected error: %v", err)
@@ -6067,7 +6066,7 @@ func assertQuery(t *testing.T, got map[string][]string, want map[string]string) 
 // because the one test that set them read nothing back from the request.
 func TestListGroup_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 	client, query := listQueryFixture(t, "/api/v4/groups/99/issues")
-	assignee, notAssignee, author, notAuthor, iteration := int64(31), int64(32), int64(33), int64(34), int64(37)
+	assignee, notAssignee, author, notAuthor := int64(31), int64(32), int64(33), int64(34)
 	details, confidential := true, false
 	_, err := ListGroup(context.Background(), client, ListGroupInput{
 		GroupID: "99",
@@ -6080,7 +6079,7 @@ func TestListGroup_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 		AuthorID: &author, NotAuthorID: &notAuthor,
 		AuthorUsername: "u3", NotAuthorUsername: "u4",
 		MyReactionEmoji: "e1",
-		IIDs:            []int64{35, 36}, IssueType: "incident", IterationID: &iteration,
+		IIDs:            []int64{35, 36}, IssueType: "incident", IterationID: "37",
 		Confidential: &confidential, DueDate: "week", OrderBy: "weight", Sort: "asc",
 		CreatedAfter: "2026-01-01T00:00:00Z", CreatedBefore: "2026-02-02T00:00:00Z",
 		UpdatedAfter: "2026-03-03T00:00:00Z", UpdatedBefore: "2026-04-04T00:00:00Z",
@@ -6109,7 +6108,7 @@ func TestListGroup_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 // dropping updated_before both survived the suite.
 func TestListAll_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 	client, query := listQueryFixture(t, pathGlobalIssues)
-	assignee, notAssignee, author, notAuthor, iteration := int64(31), int64(32), int64(33), int64(34), int64(37)
+	assignee, notAssignee, author, notAuthor := int64(31), int64(32), int64(33), int64(34)
 	details, confidential := true, false
 	_, err := ListAll(context.Background(), client, ListAllInput{
 		State: "closed", Labels: []string{"l1", "l2"}, NotLabels: []string{"l3"},
@@ -6121,7 +6120,7 @@ func TestListAll_EveryFilter_ReachesItsOwnQueryParameter(t *testing.T) {
 		AuthorID: &author, NotAuthorID: &notAuthor,
 		AuthorUsername: "u3", NotAuthorUsername: "u4",
 		MyReactionEmoji: "e1",
-		IIDs:            []int64{35, 36}, IssueType: "incident", IterationID: &iteration,
+		IIDs:            []int64{35, 36}, IssueType: "incident", IterationID: "37",
 		Confidential: &confidential, DueDate: "week", OrderBy: "weight", Sort: "asc",
 		CreatedAfter: "2026-01-01T00:00:00Z", CreatedBefore: "2026-02-02T00:00:00Z",
 		UpdatedAfter: "2026-03-03T00:00:00Z", UpdatedBefore: "2026-04-04T00:00:00Z",
