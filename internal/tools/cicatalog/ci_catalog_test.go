@@ -417,7 +417,7 @@ func TestList_GraphQLErrorsAreReported(t *testing.T) {
 	if !strings.Contains(err.Error(), "doesn't accept argument") {
 		t.Errorf("List() error = %v, want it to carry the GitLab message", err)
 	}
-	if !strings.Contains(err.Error(), "the listing requires GitLab 18.1+") {
+	if !strings.HasSuffix(err.Error(), ". Suggestion: the listing requires GitLab 18.1+, min_access_level 18.8+, group_ids 19.0+ and exclude_verification_level 19.7+") {
 		t.Errorf("List() error = %v, want the releases that serve the listing", err)
 	}
 }

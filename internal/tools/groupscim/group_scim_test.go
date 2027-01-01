@@ -454,7 +454,7 @@ func TestUpdate_Refused_HintsOnlyAtTheCause(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tt.message) {
 				t.Fatalf("error = %v, want GitLab's message %q", err, tt.message)
 			}
-			if got := strings.Contains(err.Error(), hintOwnerRole); got != tt.owner {
+			if got := strings.Contains(err.Error(), ". Suggestion: reading and changing a group's SCIM identities requires the Owner role in the group: "); got != tt.owner {
 				t.Errorf("error = %q, names the Owner role: %t, want %t", err, got, tt.owner)
 			}
 			if strings.Contains(err.Error(), hintVerifyUID) {

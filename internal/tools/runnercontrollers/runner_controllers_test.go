@@ -208,6 +208,9 @@ func TestGet_APIError(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpAPIErr)
 	}
+	if want := "Suggestion: verify controller_id with runner.controller_list"; !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want it to carry %q", err, want)
+	}
 }
 
 // TestGet_EveryFieldReadFromItsOwnKey drives the converter through the handler

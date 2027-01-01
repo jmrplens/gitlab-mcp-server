@@ -1102,6 +1102,32 @@ func TestWrites_SavedViewNulled_FineGrainedSessionIsToldTheWriteProbablyCommitte
 	}
 }
 
+// TestWrites_RefusedWithNoCause_CarryTheHintOfTheirCall verifies that GitLab's
+// refusal of a saved view it will not say more about brings the hint of the
+// write: the namespace for a create, and the saved view for the other three.
+func TestWrites_RefusedWithNoCause_CarryTheHintOfTheirCall(t *testing.T) {
+	for _, write := range savedViewWrites() {
+		t.Run(write.name, func(t *testing.T) {
+			want := "saved_view_id is the view's numeric ID"
+			if write.name == "create" {
+				want = "namespace_path"
+			}
+			handler := testutil.GraphQLHandler(map[string]http.HandlerFunc{
+				write.key: func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusOK, `{"data":{"`+write.key+`":null},"errors":[{"message":"`+toolutil.GraphQLResourceUnavailable+`"}]}`)
+				},
+			})
+			err := write.call(testutil.NewTestClient(t, handler))
+			if err == nil {
+				t.Fatal("error = nil, want GitLab's refusal")
+			}
+			if _, hint, _ := strings.Cut(err.Error(), "Suggestion: "); !strings.Contains(hint, want) {
+				t.Errorf("error = %q, want a suggestion that names %q", err, want)
+			}
+		})
+	}
+}
+
 // TestWrites_FineGrainedSession_RefusalIsNoUnconfirmedWrite verifies that a
 // saved view write GitLab refused, with an error of its own beside the null
 // payload, is the refusal to read rather than a write it ran, and that a

@@ -591,6 +591,81 @@ func TestList_GraphQLErrorsAreReported(t *testing.T) {
 	}
 }
 
+// TestHandlers_EpicOrItemNotThere_CarryTheWholeHint holds what each handler
+// suggests to its whole text when GitLab answers with no epic, or with no item
+// for the guard that reads where an item sits.
+func TestHandlers_EpicOrItemNotThere_CarryTheWholeHint(t *testing.T) {
+	const epicHint = "could not resolve epic GID; verify full_path with group.get and iid with group.epic_list"
+	noEpic := func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondGraphQL(w, http.StatusOK, gqlNamespaceNull)
+	}
+	remove := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := Remove(ctx, c, RemoveInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
+		return err
+	}
+	tests := []struct {
+		name     string
+		handlers map[string]http.HandlerFunc
+		call     func(context.Context, *gitlabclient.Client) error
+		want     string
+	}{
+		{
+			name: "list", handlers: map[string]http.HandlerFunc{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := List(ctx, c, ListInput{FullPath: testFullPath, IID: 1})
+				return err
+			},
+			want: "verify full_path (group path) with group.get and iid with group.epic_list; epics require GitLab Premium or Ultimate",
+		},
+		{
+			name: "assign", handlers: map[string]http.HandlerFunc{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := Assign(ctx, c, AssignInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
+				return err
+			},
+			want: epicHint,
+		},
+		{name: "remove", handlers: map[string]http.HandlerFunc{"workItem(iid": noEpic}, call: remove, want: epicHint},
+		{
+			name: "update order", handlers: map[string]http.HandlerFunc{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := UpdateOrder(ctx, c, UpdateInput{FullPath: testFullPath, IID: 1, ChildID: "gid://gitlab/WorkItem/10", AdjacentID: "gid://gitlab/WorkItem/20", RelativePosition: "BEFORE"})
+				return err
+			},
+			want: epicHint,
+		},
+		{
+			name: "remove, no child",
+			handlers: map[string]http.HandlerFunc{"workItem(iid": func(w http.ResponseWriter, r *http.Request) {
+				if vars, _ := testutil.ParseGraphQLVariables(r); vars["fullPath"] == testChildProject {
+					noEpic(w, r)
+					return
+				}
+				testutil.RespondGraphQL(w, http.StatusOK, gqlWorkItemGIDData)
+			}},
+			call: remove, want: "could not resolve child issue GID; verify child_project_path with project.get and child_iid with issue.list",
+		},
+		{
+			name: "remove, no item",
+			handlers: map[string]http.HandlerFunc{
+				"workItem(iid": resolveHandler(testChildProject),
+				"workItem(id:": func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondGraphQL(w, http.StatusOK, `{"workItem": null}`)
+				},
+			},
+			call: remove, want: "verify the item with group.epic_issue_list",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.call(t.Context(), testutil.NewTestClient(t, testutil.GraphQLHandler(tt.handlers)))
+			if err == nil || !strings.HasSuffix(err.Error(), ". Suggestion: "+tt.want) {
+				t.Errorf("error = %v, want it to end with the suggestion %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // TestList_CancelledContext verifies the List_CancelledContext handler.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that a canceled context aborts the call without contacting GitLab.

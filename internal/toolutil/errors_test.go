@@ -888,17 +888,18 @@ func TestWrapErrWithStatusHint_NoMatchFallsBack(t *testing.T) {
 }
 
 // TestWrapErrWithAdministratorHint_EachStatus_CarriesItsOwnHint verifies that
-// a 403 names what GitLab asks of an administrator, that the status the caller
-// names carries the caller's hint, and that any other answer, a token GitLab
-// refused included, carries none.
+// a 403 names both things GitLab asks of an administrator, that the status the
+// caller names carries the caller's hint, and that any other answer, a token
+// GitLab refused included, carries none.
 func TestWrapErrWithAdministratorHint_EachStatus_CarriesItsOwnHint(t *testing.T) {
 	const own = "verify the key"
+	const administrator = "GitLab lets only an administrator of the instance do this, and where Admin Mode is on it also needs the admin_mode scope"
 	for _, tt := range []struct {
 		name   string
 		status int
 		want   string
 	}{
-		{name: "not an administrator", status: http.StatusForbidden, want: HintAdministrator},
+		{name: "not an administrator", status: http.StatusForbidden, want: administrator},
 		{name: "the status of the caller's hint", status: http.StatusNotFound, want: own},
 		{name: "the token refused", status: http.StatusUnauthorized},
 		{name: "a rate limit", status: http.StatusTooManyRequests},

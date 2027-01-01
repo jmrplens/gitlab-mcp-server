@@ -551,6 +551,25 @@ func TestStreamWrites_WhatGitLabRefuses_IsSaid(t *testing.T) {
 	}
 }
 
+// TestStreamUpdate_TheReadBeforeItRefused_CarriesTheHintOfItsScope verifies
+// that an update whose destination no page shows, beside a refusal that names
+// no cause, ends with that refusal and the permission its scope takes, and
+// writes nothing.
+func TestStreamUpdate_TheReadBeforeItRefused_CarriesTheHintOfItsScope(t *testing.T) {
+	for _, s := range streamScopes {
+		t.Run(s.name, func(t *testing.T) {
+			var fake streamFake
+			page := func(int) string {
+				return withErrors(data(s.page(s.node(6, nil), "")), toolutil.GraphQLResourceUnavailable)
+			}
+			_, err := s.doUpdate(t.Context(), fake.client(t, s, page, ""), StreamUpdateFields{DestinationID: "5", Name: new("x")})
+			if err == nil || !strings.Contains(err.Error(), toolutil.GraphQLResourceUnavailable) || !strings.Contains(err.Error(), s.hint) {
+				t.Errorf("error = %v, want GitLab's refusal and the hint %q", err, s.hint)
+			}
+		})
+	}
+}
+
 // nullPropagated is what GitLab writes for a null that reached a position
 // that cannot hold one, here the namespace of a filter the caller may not
 // read. It writes it for a mutation it already ran.

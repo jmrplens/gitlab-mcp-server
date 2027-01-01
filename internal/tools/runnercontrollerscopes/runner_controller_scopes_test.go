@@ -113,6 +113,18 @@ func TestList_APIError(t *testing.T) {
 	}
 }
 
+// TestList_ControllerNotThere_NamesTheActionThatListsThem verifies that the
+// 404 of the route, which is the controller alone, says how to find its ID.
+func TestList_ControllerNotThere_NamesTheActionThatListsThem(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Runner Controller Not Found"}`)
+	}))
+	_, err := List(t.Context(), client, ListInput{ControllerID: 1})
+	if want := "Suggestion: verify controller_id with runner.controller_list"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want it to carry %q", err, want)
+	}
+}
+
 // TestList_ContextCancelled verifies that List respects context cancellation.
 func TestList_ContextCancelled(t *testing.T) {
 	client := testutil.NewTestClient(t, nopHandler())
