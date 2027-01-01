@@ -171,7 +171,7 @@ func (g *transferGitLab) handler() http.HandlerFunc {
 func TestTransfer_AnswerAlreadyInTheDestination_IsReturnedWithoutReadingBack(t *testing.T) {
 	tests := []struct {
 		name      string
-		namespace string
+		namespace toolutil.StringOrInt
 	}{
 		{name: "full path", namespace: "newns"},
 		{name: "full path in another case", namespace: "NewNS"},
@@ -193,7 +193,7 @@ func TestTransfer_AnswerAlreadyInTheDestination_IsReturnedWithoutReadingBack(t *
 			if reads, listings := gitlab.readHits.Load(), gitlab.todoHits.Load(); reads != 0 || listings != 0 {
 				t.Errorf("reads = %d and to-do listings = %d, want none: the answer already showed the destination", reads, listings)
 			}
-			if asked := gitlab.asked(); len(asked) != 1 || asked[0] != tt.namespace {
+			if asked := gitlab.asked(); len(asked) != 1 || asked[0] != string(tt.namespace) {
 				t.Errorf("transfer asked for namespaces %q, want exactly %q", asked, tt.namespace)
 			}
 		})

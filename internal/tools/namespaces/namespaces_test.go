@@ -700,7 +700,7 @@ func TestGet_BlankID_IsRefusedBeforeAnyRequest(t *testing.T) {
 				testutil.RespondJSON(w, http.StatusOK, "["+namespaceDistinctJSON+"]")
 			}))
 
-			out, err := Get(t.Context(), client, GetInput{ID: blank.value})
+			out, err := Get(t.Context(), client, GetInput{ID: toolutil.StringOrInt(blank.value)})
 			if err == nil || err.Error() != "id is required" {
 				t.Fatalf("Get(%q) error = %v, want %q", blank.value, err, "id is required")
 			}

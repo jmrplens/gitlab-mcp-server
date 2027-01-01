@@ -36,7 +36,7 @@ type CreateInput struct {
 	CommitMessage string               `json:"commit_message"  jsonschema:"Commit message,required"`
 	StartBranch   string               `json:"start_branch,omitempty" jsonschema:"Branch to start from if target branch does not exist"`
 	StartSHA      string               `json:"start_sha,omitempty"    jsonschema:"SHA to start from if target branch does not exist (alternative to start_branch)"`
-	StartProject  string               `json:"start_project,omitempty" jsonschema:"Project ID or path of the source project to start the branch from (for cross-project commits)"`
+	StartProject  toolutil.StringOrInt `json:"start_project,omitempty" jsonschema:"Project ID or path of the source project to start the branch from (for cross-project commits)"`
 	Actions       []Action             `json:"actions,omitempty" jsonschema:"List of file actions (create, update, delete, move, chmod). Required unless allow_empty is true"`
 	AllowEmpty    bool                 `json:"allow_empty,omitempty" jsonschema:"When true, create a commit that changes no file, with actions left out. GitLab ignores it on a commit with actions. Needs GitLab 18.8"`
 	AuthorEmail   string               `json:"author_email,omitempty" jsonschema:"Custom author email"`
@@ -181,7 +181,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		opts.StartSHA = new(input.StartSHA)
 	}
 	if input.StartProject != "" {
-		opts.StartProject = new(input.StartProject)
+		opts.StartProject = new(string(input.StartProject))
 	}
 	if input.AuthorEmail != "" {
 		opts.AuthorEmail = new(input.AuthorEmail)

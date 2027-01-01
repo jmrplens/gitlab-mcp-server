@@ -38,7 +38,7 @@ type RemoteImportTarget struct {
 	Name           string                     `json:"name,omitempty"            jsonschema:"Name for the imported project, the path when omitted"`
 	NamespaceID    *int64                     `json:"namespace_id,omitempty"    jsonschema:"ID of the namespace to import into, the caller's own namespace when none is named"`
 	NamespacePath  string                     `json:"namespace_path,omitempty"  jsonschema:"Full path of the namespace to import into"`
-	Namespace      string                     `json:"namespace,omitempty"       jsonschema:"Deprecated: use namespace_id or namespace_path. ID or path of the namespace to import into"`
+	Namespace      toolutil.StringOrInt       `json:"namespace,omitempty"      jsonschema:"Deprecated: use namespace_id or namespace_path. ID or path of the namespace to import into"`
 	Overwrite      *bool                      `json:"overwrite,omitempty"       jsonschema:"If true, overwrite an existing project with the same path, which replaces it whole. Needs the user's approval: confirm=true once they approve, or an elicitation prompt"`
 	OverrideParams *ImportOverrideParamsInput `json:"override_params,omitempty" jsonschema:"Optional project attributes to override on the imported project. GitLab restores the archive's own feature and Auto DevOps settings after applying these, so an access level, an issues, merge requests, wiki, snippets or container registry toggle, auto_devops_enabled or auto_devops_deploy_strategy given here does not stick where the archive carries its own value: set those with project.update once project.import_status says finished"`
 	// Confirm is declared so the input schema advertises the reserved confirm
@@ -52,7 +52,7 @@ type RemoteImportTarget struct {
 func (t RemoteImportTarget) target() string {
 	namespace := t.NamespacePath
 	if namespace == "" {
-		namespace = t.Namespace
+		namespace = string(t.Namespace)
 	}
 	if namespace == "" && t.NamespaceID != nil {
 		namespace = fmt.Sprintf("namespace %d", *t.NamespaceID)
@@ -101,7 +101,7 @@ func (t RemoteImportTarget) body() remoteTargetBody {
 		target.Name = new(t.Name)
 	}
 	if t.Namespace != "" {
-		target.Namespace = new(t.Namespace)
+		target.Namespace = new(string(t.Namespace))
 	}
 	return target
 }

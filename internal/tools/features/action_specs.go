@@ -26,22 +26,21 @@ import (
 // cannot fail for the fixed struct they reflect; the panics exist for the day
 // that changes.
 var (
-	setSchemaFor          = jsonschema.For[SetInput] // test seam
-	marshalSetInputSchema = json.Marshal             // test seam
+	setSchemaFor          = toolutil.SchemaFor[SetInput] // test seam
+	marshalSetInputSchema = json.Marshal                 // test seam
 )
 
 func setInputSchema() *jsonschema.Schema {
-	schema, err := setSchemaFor(nil)
+	schema, err := setSchemaFor()
 	if err != nil {
 		panic(fmt.Sprintf("build feature set input schema: %v; check SetInput struct tags, unsupported field types, or circular schema references", err))
 	}
-	if property := schema.Properties["value"]; property != nil {
-		property.Type = ""
-		property.OneOf = []*jsonschema.Schema{
-			{Type: "boolean"},
-			{Type: "integer"},
-			{Type: "string"},
-		}
+	value := schema.Properties["value"]
+	value.Type = ""
+	value.OneOf = []*jsonschema.Schema{
+		{Type: "boolean"},
+		{Type: "integer"},
+		{Type: "string"},
 	}
 	return schema
 }

@@ -30,10 +30,10 @@ const resolveNotFoundHint = "epic_id is the epic's numeric ID, the id of a group
 
 // ResolveInput names the epic thread to resolve or reopen.
 type ResolveInput struct {
-	FullPath     string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	EpicID       int64  `json:"epic_id" jsonschema:"Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID,required"`
-	DiscussionID string `json:"discussion_id" jsonschema:"Discussion thread ID (hex hash or full Discussion GID),required"`
-	Resolved     *bool  `json:"resolved" jsonschema:"true resolves the thread and false reopens it,required"`
+	FullPath     toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	EpicID       int64                `json:"epic_id" jsonschema:"Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID,required"`
+	DiscussionID string               `json:"discussion_id" jsonschema:"Discussion thread ID (hex hash or full Discussion GID),required"`
+	Resolved     *bool                `json:"resolved" jsonschema:"true resolves the thread and false reopens it,required"`
 }
 
 // noteOutputFromREST maps a note of a REST discussion onto the output the
@@ -107,7 +107,7 @@ func Resolve(ctx context.Context, client *gitlabclient.Client, input ResolveInpu
 		return Output{}, fmt.Errorf("%s: resolved is required (true to resolve the thread, false to reopen it)", op)
 	}
 	body := &gl.ResolveMergeRequestDiscussionOptions{Resolved: input.Resolved}
-	path := fmt.Sprintf(epicDiscussionPathFormat, gl.PathEscape(input.FullPath), input.EpicID, url.PathEscape(discussion))
+	path := fmt.Sprintf(epicDiscussionPathFormat, gl.PathEscape(string(input.FullPath)), input.EpicID, url.PathEscape(discussion))
 	req, err := client.GL().NewRequest(http.MethodPut, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return Output{}, toolutil.WrapErr(op, err)

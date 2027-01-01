@@ -31,7 +31,7 @@ type ListInput struct {
 
 // GetInput contains parameters for getting a namespace by ID.
 type GetInput struct {
-	ID string `json:"id" jsonschema:"Namespace ID or path,required"`
+	ID toolutil.StringOrInt `json:"id" jsonschema:"Namespace ID or path,required"`
 }
 
 // ExistsInput contains parameters for checking namespace existence.
@@ -153,11 +153,11 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 // the listing route, so an empty id would be answered with the caller's list
 // of namespaces rather than with the one namespace this action promises.
 func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
-	if strings.TrimSpace(input.ID) == "" {
+	if strings.TrimSpace(string(input.ID)) == "" {
 		return Output{}, toolutil.ErrFieldRequired("id")
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	ns, _, err := client.GL().Namespaces.GetNamespace(input.ID, gl.WithContext(ctx))
+	ns, _, err := client.GL().Namespaces.GetNamespace(string(input.ID), gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("namespace_get", err, http.StatusNotFound,
 			"verify id (numeric) or path (URL-encoded full path) with user.namespace_list or user.namespace_search")

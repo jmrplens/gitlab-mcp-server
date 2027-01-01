@@ -45,48 +45,48 @@ const (
 // or sort: the epic award routes declare only the page and per_page, and
 // GitLab drops an ordering it is sent there without an error.
 type EpicListInput struct {
-	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	EpicIID  int64  `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
+	FullPath toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	EpicIID  int64                `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
 	toolutil.PaginationInput
 }
 
 // EpicNoteListInput names the epic note whose awards are listed. Like
 // [EpicListInput], it offers only the pagination its route declares.
 type EpicNoteListInput struct {
-	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	EpicIID  int64  `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
-	NoteID   int64  `json:"note_id" jsonschema:"Numeric ID of the note on the epic,required"`
+	FullPath toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	EpicIID  int64                `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
+	NoteID   int64                `json:"note_id" jsonschema:"Numeric ID of the note on the epic,required"`
 	toolutil.PaginationInput
 }
 
 // EpicAwardInput names one award on an epic.
 type EpicAwardInput struct {
-	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	EpicIID  int64  `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
-	AwardID  int64  `json:"award_id" jsonschema:"Award emoji ID,required"`
+	FullPath toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	EpicIID  int64                `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
+	AwardID  int64                `json:"award_id" jsonschema:"Award emoji ID,required"`
 }
 
 // EpicNoteAwardInput names one award on an epic note.
 type EpicNoteAwardInput struct {
-	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	EpicIID  int64  `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
-	NoteID   int64  `json:"note_id" jsonschema:"Numeric ID of the note on the epic,required"`
-	AwardID  int64  `json:"award_id" jsonschema:"Award emoji ID,required"`
+	FullPath toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	EpicIID  int64                `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
+	NoteID   int64                `json:"note_id" jsonschema:"Numeric ID of the note on the epic,required"`
+	AwardID  int64                `json:"award_id" jsonschema:"Award emoji ID,required"`
 }
 
 // EpicCreateInput names the epic to react to and the emoji.
 type EpicCreateInput struct {
-	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	EpicIID  int64  `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
-	Name     string `json:"name" jsonschema:"Emoji name without colons (e.g. thumbsup),required"`
+	FullPath toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	EpicIID  int64                `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
+	Name     string               `json:"name" jsonschema:"Emoji name without colons (e.g. thumbsup),required"`
 }
 
 // EpicNoteCreateInput names the epic note to react to and the emoji.
 type EpicNoteCreateInput struct {
-	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	EpicIID  int64  `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
-	NoteID   int64  `json:"note_id" jsonschema:"Numeric ID of the note on the epic,required"`
-	Name     string `json:"name" jsonschema:"Emoji name without colons (e.g. thumbsup),required"`
+	FullPath toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	EpicIID  int64                `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
+	NoteID   int64                `json:"note_id" jsonschema:"Numeric ID of the note on the epic,required"`
+	Name     string               `json:"name" jsonschema:"Emoji name without colons (e.g. thumbsup),required"`
 }
 
 // epicTarget is the epic, and for a note action the note, a request names,
@@ -98,7 +98,7 @@ type epicTarget struct {
 }
 
 // requireEpic checks the group and epic every epic award action names.
-func requireEpic(ctx context.Context, op, fullPath string, iid int64) (epicTarget, error) {
+func requireEpic(ctx context.Context, op string, fullPath toolutil.StringOrInt, iid int64) (epicTarget, error) {
 	if err := ctx.Err(); err != nil {
 		return epicTarget{}, err
 	}
@@ -108,12 +108,12 @@ func requireEpic(ctx context.Context, op, fullPath string, iid int64) (epicTarge
 	if iid <= 0 {
 		return epicTarget{}, toolutil.ErrRequiredInt64(op, "epic_iid")
 	}
-	return epicTarget{group: gl.PathEscape(fullPath), iid: iid}, nil
+	return epicTarget{group: gl.PathEscape(string(fullPath)), iid: iid}, nil
 }
 
 // requireEpicNote checks the group, the epic and the note of a note award
 // action.
-func requireEpicNote(ctx context.Context, op, fullPath string, iid, noteID int64) (epicTarget, error) {
+func requireEpicNote(ctx context.Context, op string, fullPath toolutil.StringOrInt, iid, noteID int64) (epicTarget, error) {
 	target, err := requireEpic(ctx, op, fullPath, iid)
 	if err != nil {
 		return epicTarget{}, err
@@ -127,7 +127,7 @@ func requireEpicNote(ctx context.Context, op, fullPath string, iid, noteID int64
 
 // requireEpicAward checks the group, the epic and the award an epic award
 // get or delete names.
-func requireEpicAward(ctx context.Context, op, fullPath string, iid, awardID int64) (epicTarget, error) {
+func requireEpicAward(ctx context.Context, op string, fullPath toolutil.StringOrInt, iid, awardID int64) (epicTarget, error) {
 	target, err := requireEpic(ctx, op, fullPath, iid)
 	if err != nil {
 		return epicTarget{}, err
@@ -140,7 +140,7 @@ func requireEpicAward(ctx context.Context, op, fullPath string, iid, awardID int
 
 // requireEpicNoteAward checks the group, the epic, the note and the award an
 // epic note award get or delete names.
-func requireEpicNoteAward(ctx context.Context, op, fullPath string, iid, noteID, awardID int64) (epicTarget, error) {
+func requireEpicNoteAward(ctx context.Context, op string, fullPath toolutil.StringOrInt, iid, noteID, awardID int64) (epicTarget, error) {
 	target, err := requireEpicNote(ctx, op, fullPath, iid, noteID)
 	if err != nil {
 		return epicTarget{}, err

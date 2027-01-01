@@ -47,7 +47,7 @@ const (
 // TransferInput defines parameters for transferring a project to another namespace.
 type TransferInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	Namespace string               `json:"namespace" jsonschema:"Target namespace ID or path,required"`
+	Namespace toolutil.StringOrInt `json:"namespace" jsonschema:"Target namespace ID or path,required"`
 }
 
 // TransferOutput is the project a transfer answers with. GitLab 19.4 and
@@ -106,8 +106,9 @@ func Transfer(ctx context.Context, req *mcp.CallToolRequest, client *gitlabclien
 	if input.Namespace == "" {
 		return TransferOutput{}, errors.New("projectTransfer: namespace is required. Provide the target namespace ID or path (e.g. 'my-group' or '42')")
 	}
+	namespace := string(input.Namespace)
 	opts := &gl.TransferProjectOptions{
-		Namespace: input.Namespace,
+		Namespace: namespace,
 	}
 	transferCtx, captured := gitlabclient.WithResponseCapture(ctx)
 	p, resp, err := client.GL().Projects.TransferProject(string(input.ProjectID), opts, gl.WithContext(transferCtx))
@@ -118,7 +119,7 @@ func Transfer(ctx context.Context, req *mcp.CallToolRequest, client *gitlabclien
 	if err != nil {
 		return TransferOutput{}, err
 	}
-	if inNamespace(answered, input.Namespace) {
+	if inNamespace(answered, namespace) {
 		return TransferOutput{Output: answered}, nil
 	}
 
@@ -128,17 +129,17 @@ func Transfer(ctx context.Context, req *mcp.CallToolRequest, client *gitlabclien
 		Request:  req,
 		Interval: transferInterval,
 		Bound:    transferBound,
-		Message:  i18n.T(ctx, i18n.ProgressProjectTransferWait, i18n.S("namespace", input.Namespace)),
+		Message:  i18n.T(ctx, i18n.ProgressProjectTransferWait, i18n.S("namespace", namespace)),
 		Read: func(readCtx context.Context) (transferRead, error) {
 			current, readErr := Get(readCtx, client, GetInput{ProjectID: toolutil.StringOrInt(strconv.FormatInt(answered.ID, 10))})
-			if readErr != nil || inNamespace(current, input.Namespace) {
+			if readErr != nil || inNamespace(current, namespace) {
 				return transferRead{project: current}, readErr
 			}
 			failure, failed, readErr := waitpoll.TransferFailed(readCtx, client, target, answeredAt)
 			return transferRead{project: current, failed: failed, failure: failure}, readErr
 		},
 		Landed: func(current transferRead) bool {
-			return current.failed || inNamespace(current.project, input.Namespace)
+			return current.failed || inNamespace(current.project, namespace)
 		},
 	})
 	if err != nil {
