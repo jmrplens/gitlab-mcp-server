@@ -607,7 +607,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return Output{}, err
 	}
 	workItemGID, err := epicworkitems.ResolveEpicForNote(ctx, client, "epicNoteCreate", input.FullPath, input.IID, input.Body,
-		"failed to resolve epic GID; verify full_path + iid with group.epic_list; requires Reporter role on the group")
+		"failed to resolve epic GID; verify full_path + iid with group.epic_list")
 	if err != nil {
 		return Output{}, err
 	}

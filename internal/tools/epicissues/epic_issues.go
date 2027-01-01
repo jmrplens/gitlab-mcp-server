@@ -357,7 +357,11 @@ type gqlMutationResponse struct {
 // v19.4.1-ee), whose sentence names the permission. The payload used to be
 // read as a value, which decodes null as its zero, so a refused link, unlink
 // or reorder was reported as done. hint follows the one refusal that names no
-// cause ([toolutil.GraphQLRefusalWithHint]).
+// cause ([toolutil.GraphQLRefusalWithHint]). The role it states is what
+// update_work_item_hierarchy takes (app/policies/work_item_policy.rb at
+// v19.7.0-ee): the Guest role in the project or group that holds the item,
+// which GitLab asks for on the issue alone to add a link, and on the issue and
+// the epic to end or move one.
 func workItemUpdateError(operation string, resp gqlMutationResponse, hint string) error {
 	payload := resp.Data.WorkItemUpdate
 	if payload == nil {
@@ -634,7 +638,7 @@ func Assign(ctx context.Context, client *gitlabclient.Client, input AssignInput)
 		return AssignOutput{}, toolutil.WrapErrWithMessage("epicIssueAssign", err)
 	}
 
-	if refused := workItemUpdateError("epicIssueAssign", resp, "linking requires the Reporter role on the epic's group and access to the issue; epics require GitLab Premium or Ultimate"); refused != nil {
+	if refused := workItemUpdateError("epicIssueAssign", resp, "linking takes at least the Guest role in the issue's project, and an epic you can read; epics require GitLab Premium or Ultimate"); refused != nil {
 		return AssignOutput{}, refused
 	}
 
@@ -684,7 +688,7 @@ func Remove(ctx context.Context, client *gitlabclient.Client, input RemoveInput)
 		return RemoveOutput{}, toolutil.WrapErrWithMessage("epicIssueRemove", err)
 	}
 
-	if refused := workItemUpdateError("epicIssueRemove", resp, "removing requires the Reporter role on the issue's project and the epic's group; verify the link with group.epic_issue_list"); refused != nil {
+	if refused := workItemUpdateError("epicIssueRemove", resp, "removing takes at least the Guest role in both the issue's project and the epic's group; verify the link with group.epic_issue_list"); refused != nil {
 		return RemoveOutput{}, refused
 	}
 
@@ -748,7 +752,7 @@ func UpdateOrder(ctx context.Context, client *gitlabclient.Client, input UpdateI
 		return ListOutput{}, toolutil.WrapErrWithMessage("epicIssueUpdate", err)
 	}
 
-	if refused := workItemUpdateError("epicIssueUpdate", resp, "reordering requires the Reporter role on the issue's project and the epic's group"); refused != nil {
+	if refused := workItemUpdateError("epicIssueUpdate", resp, "reordering takes at least the Guest role in both the issue's project and the epic's group"); refused != nil {
 		return ListOutput{}, refused
 	}
 

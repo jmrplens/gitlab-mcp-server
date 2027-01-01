@@ -1429,14 +1429,17 @@ func TestUpdateOrder_MutationAPIError(t *testing.T) {
 // token not granted Work Item: Update, whose sentence the errors layer then
 // describes as the missing permission it is, GitLab's generic refusal, and a
 // null payload with no reason at all, which is an error rather than a success
-// too. The mutation is held to having been sent once, so the error is the
-// refusal of the request that reached GitLab and not a failure before it.
+// too. Only the generic refusal, which names no cause, is followed by the role
+// the call takes. The mutation is held to having been sent once, so the error
+// is the refusal of the request that reached GitLab and not a failure before
+// it.
 func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 	const fineGrained = "Access denied: This operation requires a fine-grained personal access token with the following project permissions: [Work Item: Update]."
 	answers := []struct {
-		name string
-		body string
-		want string
+		name   string
+		body   string
+		want   string
+		hinted bool
 	}{
 		{
 			name: "a fine-grained token without the permission",
@@ -1444,9 +1447,10 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 			want: "GraphQL errors: " + fineGrained,
 		},
 		{
-			name: "GitLab's generic refusal",
-			body: `{"data":{"workItemUpdate":null},"errors":[{"message":"The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`,
-			want: "you don't have permission to perform this action",
+			name:   "GitLab's generic refusal",
+			body:   `{"data":{"workItemUpdate":null},"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`,
+			want:   toolutil.GraphQLResourceUnavailable,
+			hinted: true,
 		},
 		{
 			name: "no payload and no reason",
@@ -1457,11 +1461,13 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 	handlers := []struct {
 		name string
 		op   string
+		hint string
 		call func(ctx context.Context, client *gitlabclient.Client) error
 	}{
 		{
 			name: "Assign",
 			op:   "epicIssueAssign",
+			hint: ". Suggestion: linking takes at least the Guest role in the issue's project, and an epic you can read",
 			call: func(ctx context.Context, client *gitlabclient.Client) error {
 				_, err := Assign(ctx, client, AssignInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
 				return err
@@ -1470,6 +1476,7 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 		{
 			name: "Remove",
 			op:   "epicIssueRemove",
+			hint: ". Suggestion: removing takes at least the Guest role in both the issue's project and the epic's group",
 			call: func(ctx context.Context, client *gitlabclient.Client) error {
 				_, err := Remove(ctx, client, RemoveInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
 				return err
@@ -1478,6 +1485,7 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 		{
 			name: "UpdateOrder",
 			op:   "epicIssueUpdate",
+			hint: ". Suggestion: reordering takes at least the Guest role in both the issue's project and the epic's group",
 			call: func(ctx context.Context, client *gitlabclient.Client) error {
 				_, err := UpdateOrder(ctx, client, UpdateInput{
 					FullPath: testFullPath, IID: 1,
@@ -1505,6 +1513,9 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 				}
 				if !strings.HasPrefix(err.Error(), h.op) || !strings.Contains(err.Error(), answer.want) {
 					t.Errorf("%s() error = %q, want it to begin %q and contain %q", h.name, err, h.op, answer.want)
+				}
+				if hinted := strings.Contains(err.Error(), h.hint); hinted != answer.hinted {
+					t.Errorf("%s() error = %q, hinted = %t, want %t", h.name, err, hinted, answer.hinted)
 				}
 				if got := mutations.Load(); got != 1 {
 					t.Errorf("workItemUpdate sent %d times, want once", got)
