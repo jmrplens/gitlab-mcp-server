@@ -495,8 +495,9 @@ func reportRateLimits(inst *instance) bool {
 
 // rateLimitsBody renders limits as the JSON body GitLab takes them in.
 func rateLimitsBody(limits *gl.UpdateSettingsOptions) string {
-	// Booleans and integers alone, so there is no value it can fail on.
-	body, _ := json.Marshal(limits)
+	// It fails on a date alone, and [readRateLimits] sets booleans and
+	// integers.
+	body, _ := json.Marshal(limits) //nolint:errchkjson // see above
 	return string(body)
 }
 

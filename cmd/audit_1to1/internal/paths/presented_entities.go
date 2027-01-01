@@ -135,6 +135,16 @@ func besideFor(method, shape string) (besideEntity, bool) {
 	return besideEntity{}, false
 }
 
+// beside returns answer as the second entity route presents, and nothing for
+// a route that presents one.
+func (index *operationIndex) beside(route sdkRoute, answer operation) []operation {
+	declaration, ok := besideFor(route.Method, route.Path)
+	if !ok {
+		return nil
+	}
+	return []operation{index.as(answer, declaration.Entity)}
+}
+
 // besideDeclarationProblems is what no longer holds of [besideEntities]: a
 // route a client-go method reaches and the record mounts, still annotated with
 // the entity the row says, and a second entity the record holds that sends a

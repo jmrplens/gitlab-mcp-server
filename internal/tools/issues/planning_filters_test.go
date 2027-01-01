@@ -136,12 +136,7 @@ func TestIssueLists_CurrentIteration_NeedsAGroupOrAProject(t *testing.T) {
 				client, recorder := testutil.RecordQueries(t, "[]")
 				err := action.call(t.Context(), client, action.with(map[string]any{filter.field: "current"}))
 				if action.scope == nil {
-					if err == nil || !strings.Contains(err.Error(), actionIssueListGroup) || !strings.Contains(err.Error(), ": "+filter.field+" Current") {
-						t.Errorf("error = %v, want %s refused with the lists that take Current", err, filter.field)
-					}
-					if n := recorder.Requests(); n != 0 {
-						t.Errorf("a refused call sent %d requests", n)
-					}
+					assertCurrentRefused(t, err, filter.field, recorder.Requests())
 					return
 				}
 				if err != nil {
@@ -152,6 +147,18 @@ func TestIssueLists_CurrentIteration_NeedsAGroupOrAProject(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// assertCurrentRefused requires Current in field refused in words that name
+// the field and a list that takes it, with none of requests sent.
+func assertCurrentRefused(t *testing.T, err error, field string, requests int) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), actionIssueListGroup) || !strings.Contains(err.Error(), ": "+field+" Current") {
+		t.Errorf("error = %v, want %s refused with the lists that take Current", err, field)
+	}
+	if requests != 0 {
+		t.Errorf("a refused call sent %d requests", requests)
 	}
 }
 

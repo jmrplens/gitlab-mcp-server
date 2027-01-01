@@ -738,9 +738,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 				continue
 			}
 			described.absorb(answer)
-			if beside, ok := besideFor(route.Method, route.Path); ok {
-				declared = append(declared, index.as(answer, beside.Entity))
-			}
+			declared = append(declared, index.beside(route, answer)...)
 		}
 	}
 	for _, answer := range declared {

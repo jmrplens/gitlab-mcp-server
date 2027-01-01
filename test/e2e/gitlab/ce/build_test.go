@@ -115,7 +115,8 @@ func TestBuild_KeysOnlyEnterpriseEditionSends_AreNotStated(t *testing.T) {
 		}{
 			{actionGroupGet, map[string]any{"group_id": on.group.IDParam()}, []string{"membership_lock", "prevent_forking_outside_group"}},
 			{
-				actionBranchGetProtected, map[string]any{"project_id": on.project.IDParam(), "branch_name": on.project.DefaultBranch},
+				actionBranchGetProtected,
+				map[string]any{"project_id": on.project.IDParam(), "branch_name": on.project.DefaultBranch},
 				[]string{"code_owner_approval_required", "inherited"},
 			},
 		} {
