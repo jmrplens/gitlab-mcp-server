@@ -523,12 +523,13 @@ project's status check, answer the license with 401 and the caller's role
 with 403; the fork link answers the target namespace with 401 and the caller's
 abilities with 403; the security settings answer the role with 401 and the
 license, an archived project or an instance-enforced setting with 403, so
-that handler reads the 403 first. Two kinds of action are not keyed on the
-predicate: the four group SAML link actions add their hint to every error,
-because the licensed end-to-end suite quotes that wording, and the three
-self-rotations keep a 401 hint about the calling token through
-`WrapErrWithCredentialHint`, which agrees with the verdict that the token was
-refused.
+that handler reads the 403 first. One kind of action is not keyed on the
+predicate: the three self-rotations keep a 401 hint about the calling token
+through `WrapErrWithCredentialHint`, which agrees with the verdict that the
+token was refused. The permission a 401 stands for can also be one no role
+gives: GitLab refuses the SAML links of a group to its Owner while neither the
+top-level group nor the instance has SAML sign-in, licensed or not, and the
+hint of the four link actions says so.
 
 A route that asks only for a signed-in user, such as `GET /user`, has no
 permission to refuse, so its 401 is about the token whatever the body says, and

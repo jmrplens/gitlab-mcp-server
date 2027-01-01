@@ -3745,8 +3745,8 @@ type permission401Route struct {
 	site   string // GitLab's file:line at b183f4fad4bd
 	params map[string]any
 	// hintIsAboutTheToken marks a route whose 401 hint is about the calling
-	// token rather than a permission, or is appended whatever the status, so
-	// it stays after GitLab has said the token itself was refused.
+	// token rather than a permission, so it stays after GitLab has said the
+	// token itself was refused.
 	hintIsAboutTheToken bool
 }
 
@@ -3807,10 +3807,10 @@ func permission401Routes() []permission401Route {
 		{action: "project.security_settings_get", site: "ee/lib/api/project_security_settings.rb:30", params: project},
 		{action: "project.security_settings_update", site: "ee/lib/api/project_security_settings.rb:53", params: with(project, map[string]any{"secret_push_protection_enabled": true})},
 		{action: "group.security_settings_update", site: "ee/lib/api/group_security_settings.rb:36", params: map[string]any{"group_id": "10", "secret_push_protection_enabled": true}},
-		{action: "group.saml_link_list", site: "ee/lib/api/saml_group_links.rb:44", params: map[string]any{"group_id": "10"}, hintIsAboutTheToken: true},
-		{action: "group.saml_link_get", site: "ee/lib/api/saml_group_links.rb:112", params: samlLink, hintIsAboutTheToken: true},
-		{action: "group.saml_link_add", site: "ee/lib/api/saml_group_links.rb:75", params: with(samlLink, map[string]any{"access_level": 30}), hintIsAboutTheToken: true},
-		{action: "group.saml_link_delete", site: "ee/lib/api/saml_group_links.rb:139", params: samlLink, hintIsAboutTheToken: true},
+		{action: "group.saml_link_list", site: "ee/lib/api/saml_group_links.rb:44", params: map[string]any{"group_id": "10"}},
+		{action: "group.saml_link_get", site: "ee/lib/api/saml_group_links.rb:112", params: samlLink},
+		{action: "group.saml_link_add", site: "ee/lib/api/saml_group_links.rb:75", params: with(samlLink, map[string]any{"access_level": 30})},
+		{action: "group.saml_link_delete", site: "ee/lib/api/saml_group_links.rb:139", params: samlLink},
 		{action: "issue.emoji_issue_delete", site: "lib/api/award_emoji.rb:124", params: with(project, map[string]any{"issue_iid": 1, "award_id": 2})},
 		{action: "issue.emoji_issue_note_delete", site: "lib/api/award_emoji.rb:124", params: with(project, map[string]any{"issue_iid": 1, "note_id": 4, "award_id": 2})},
 		{action: "merge_request.emoji_mr_delete", site: "lib/api/award_emoji.rb:124", params: with(mergeRequest, map[string]any{"award_id": 2})},
