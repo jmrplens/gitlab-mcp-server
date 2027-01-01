@@ -95,7 +95,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	controllers, resp, err := client.GL().RunnerControllers.ListRunnerControllers(opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("list runner controllers", err, http.StatusForbidden,
-			"runner controllers are an admin-only API. Verify your token has admin scope")
+			toolutil.HintAdministrator)
 	}
 
 	items := make([]Output, len(controllers))
@@ -125,8 +125,8 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Deta
 
 	rc, _, err := client.GL().RunnerControllers.GetRunnerController(input.ControllerID, gl.WithContext(ctx))
 	if err != nil {
-		return DetailsOutput{}, toolutil.WrapErrWithStatusHint("get runner controller", err, http.StatusNotFound,
-			"verify controller_id with runner.controller_list; admin-only API")
+		return DetailsOutput{}, toolutil.WrapErrWithAdministratorHint("get runner controller", err, http.StatusNotFound,
+			"verify controller_id with runner.controller_list")
 	}
 	return toDetailsOutput(rc), nil
 }
@@ -158,12 +158,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 
 	rc, _, err := client.GL().RunnerControllers.CreateRunnerController(opts, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return Output{}, toolutil.WrapErrWithHint("create runner controller", err,
-				"creating runner controllers requires admin privileges")
-		}
-		return Output{}, toolutil.WrapErrWithStatusHint("create runner controller", err, http.StatusBadRequest,
-			"check name (unique, required) and description fields; runner controllers are an experimental admin-only API")
+		return Output{}, toolutil.WrapErrWithAdministratorHint("create runner controller", err, http.StatusBadRequest,
+			"check name (unique, required) and description fields; runner controllers are an experimental API")
 	}
 	return toOutput(rc), nil
 }
@@ -198,11 +194,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 
 	rc, _, err := client.GL().RunnerControllers.UpdateRunnerController(input.ControllerID, opts, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return Output{}, toolutil.WrapErrWithHint("update runner controller", err,
-				"updating runner controllers requires admin privileges")
-		}
-		return Output{}, toolutil.WrapErrWithStatusHint("update runner controller", err, http.StatusNotFound,
+		return Output{}, toolutil.WrapErrWithAdministratorHint("update runner controller", err, http.StatusNotFound,
 			"verify controller_id with runner.controller_list")
 	}
 	return toOutput(rc), nil
@@ -228,11 +220,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 
 	_, err := client.GL().RunnerControllers.DeleteRunnerController(input.ControllerID, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return toolutil.WrapErrWithHint("delete runner controller", err,
-				"deleting runner controllers requires admin privileges")
-		}
-		return toolutil.WrapErrWithStatusHint("delete runner controller", err, http.StatusNotFound,
+		return toolutil.WrapErrWithAdministratorHint("delete runner controller", err, http.StatusNotFound,
 			"the controller may already be deleted. Verify controller_id with runner.controller_list")
 	}
 	return nil

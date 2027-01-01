@@ -323,8 +323,8 @@ func TestCreate_BadRequest(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpAPIErr)
 	}
-	if !strings.Contains(err.Error(), "experimental admin-only API") {
-		t.Fatalf("error = %v, want admin-only hint", err)
+	if !strings.Contains(err.Error(), "runner controllers are an experimental API") || strings.Contains(err.Error(), toolutil.HintAdministrator) {
+		t.Fatalf("error = %v, want the hint about the fields and not the administrator's", err)
 	}
 }
 

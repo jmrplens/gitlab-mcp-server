@@ -4096,6 +4096,47 @@ func TestEveryAction_AnswerNoHintIsAbout_CarriesNoSuggestion(t *testing.T) {
 	}
 }
 
+// administratorPrefixes open the IDs of the actions whose routes run
+// authenticated_as_admin! before anything else, and answer anybody else with a
+// plain 403.
+var administratorPrefixes = []string{"admin.sidekiq_", "ci_variable.instance_", "runner.controller_"}
+
+// TestAdministratorActions_Refused_SayWhatGitLabAsksFor holds the suggestion a
+// plain 403 brings on each action of [administratorPrefixes] to what GitLab
+// checks: the user is an administrator, and the token carries admin_mode where
+// the instance has Admin Mode on. GitLab has no scope called admin.
+func TestAdministratorActions_Refused_SayWhatGitLabAsksFor(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+	}))
+	t.Cleanup(srv.Close)
+	client, err := gitlabclient.NewClient(&config.Config{GitLabURL: srv.URL, GitLabToken: "test-token", DisableRetries: true})
+	if err != nil {
+		t.Fatalf("create the refused GitLab client: %v", err)
+	}
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	judged := 0
+	for _, action := range mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Actions() {
+		if !slices.ContainsFunc(administratorPrefixes, func(prefix string) bool { return strings.HasPrefix(string(action.ID), prefix) }) {
+			continue
+		}
+		judged++
+		t.Run(string(action.ID), func(t *testing.T) {
+			extra := map[string]any{}
+			if action.ID == "admin.sidekiq_queue_delete" {
+				extra["user"] = "root"
+			}
+			answer := errorWithPlaceholdersAnd(action, extra)
+			if _, suggestion, _ := strings.Cut(answer, "Suggestion: "); !strings.HasPrefix(suggestion, toolutil.HintAdministrator) {
+				t.Errorf("%s answers %q, want the suggestion %q", action.ID, answer, toolutil.HintAdministrator)
+			}
+		})
+	}
+	if judged < 20 {
+		t.Errorf("%d actions judged, want every Sidekiq, instance variable and runner controller action", judged)
+	}
+}
+
 // tokenOnlyActions are the actions whose route asks for a signed-in user, or
 // for nobody, and for no permission, so GitLab answers it with a plain 401 only
 // when it refused the token (the user routes, the global notification settings

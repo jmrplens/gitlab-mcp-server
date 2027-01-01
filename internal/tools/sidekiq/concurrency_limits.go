@@ -138,10 +138,8 @@ func sendConcurrency(ctx context.Context, client *gitlabclient.Client, op, metho
 			return ConcurrencyLimitOutput{}, toolutil.WrapErrWithHint(op, err, hintWorkerNotFound)
 		case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
 			return ConcurrencyLimitOutput{}, toolutil.WrapErrWithHint(op, err, hintOverrideRefused)
-		case toolutil.IsPermissionRefusal(err):
-			return ConcurrencyLimitOutput{}, toolutil.WrapErrWithHint(op, err, hintSidekiqAdminRequired)
 		default:
-			return ConcurrencyLimitOutput{}, toolutil.WrapErrWithMessage(op, err)
+			return ConcurrencyLimitOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusForbidden, toolutil.HintAdministrator)
 		}
 	}
 	return out, nil

@@ -404,7 +404,7 @@ func TestAddRunnerScope_NotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpAPIErr)
 	}
-	if !strings.Contains(err.Error(), "controller_id and runner_id") {
+	if !strings.Contains(err.Error(), "controller_id with runner.controller_list and runner_id with runner.list_all") {
 		t.Fatalf("error = %v, want controller/runner hint", err)
 	}
 }

@@ -1324,8 +1324,8 @@ func TestInstanceVariableList_PairsEachVariableWithItsOwnCapturedFields(t *testi
 //
 // Both halves are plain strings a handler passes to a wrapper, so no gate can
 // be wrong about either: the operation constants of two handlers could be
-// exchanged, and the three admin-privilege sentences could be dealt out to the
-// wrong verbs, with the suite green throughout. What a reader is told then is
+// exchanged, and the sentence about the key given for a caller who is no
+// administrator, with the suite green throughout. What a reader is told then is
 // which call failed, and it is the wrong one.
 func TestInstanceVariables_Refusals_NameTheirOwnOperationAndHint(t *testing.T) {
 	// The request under test is the write, so the server runs with
@@ -1350,7 +1350,7 @@ func TestInstanceVariables_Refusals_NameTheirOwnOperationAndHint(t *testing.T) {
 				return err
 			},
 			wantOp:   "list instance variables",
-			wantHint: "instance-level CI/CD variables are admin-only. Verify your token has admin scope",
+			wantHint: toolutil.HintAdministrator,
 		},
 		{
 			name: "get missing key",
@@ -1359,7 +1359,7 @@ func TestInstanceVariables_Refusals_NameTheirOwnOperationAndHint(t *testing.T) {
 				return err
 			},
 			wantOp:   "get instance variable",
-			wantHint: "verify the variable key exists with ci_variable.instance_list; admin-only API",
+			wantHint: "verify the variable key exists with ci_variable.instance_list",
 		},
 		{
 			name: "create forbidden",
@@ -1368,7 +1368,7 @@ func TestInstanceVariables_Refusals_NameTheirOwnOperationAndHint(t *testing.T) {
 				return err
 			},
 			wantOp:   "create instance variable",
-			wantHint: "creating instance variables requires admin privileges",
+			wantHint: toolutil.HintAdministrator,
 		},
 		{
 			name: "update forbidden",
@@ -1377,7 +1377,7 @@ func TestInstanceVariables_Refusals_NameTheirOwnOperationAndHint(t *testing.T) {
 				return err
 			},
 			wantOp:   "update instance variable",
-			wantHint: "updating instance variables requires admin privileges",
+			wantHint: toolutil.HintAdministrator,
 		},
 		{
 			name: "delete forbidden",
@@ -1385,7 +1385,7 @@ func TestInstanceVariables_Refusals_NameTheirOwnOperationAndHint(t *testing.T) {
 				return Delete(context.Background(), refuse(http.StatusForbidden, bodyForbidden), DeleteInput{Key: "K"})
 			},
 			wantOp:   "delete instance variable",
-			wantHint: "deleting instance variables requires admin privileges",
+			wantHint: toolutil.HintAdministrator,
 		},
 	}
 	for _, tc := range cases {
