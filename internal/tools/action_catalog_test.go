@@ -2243,6 +2243,63 @@ func statedPaths(document any, prefix string, paths map[string]bool) {
 	}
 }
 
+// publishedPaths returns every path the answer of action states when GitLab
+// sent none of what it holds, each object and list at any depth aside, which
+// [sampleOutput] fills in.
+func publishedPaths(t *testing.T, action actioncatalog.Action) map[string]bool {
+	t.Helper()
+	formatted := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "done"}}}
+	route := action.Route
+	route.EmbeddedResource = ""
+	_, structured := toolutil.FinishToolResult(formatted, sampleOutput(route.OutputType, 8).Interface(), route, nil)
+	encoded, err := json.Marshal(structured)
+	if err != nil {
+		t.Fatalf("encoding the output of %s: %v", action.ID, err)
+	}
+	var document any
+	if err = json.Unmarshal(encoded, &document); err != nil {
+		t.Fatalf("decoding the output of %s: %v", action.ID, err)
+	}
+	paths := map[string]bool{}
+	statedPaths(document, "", paths)
+	return paths
+}
+
+// TestActionCatalog_EnterpriseEdition_StatesNoFieldItsLicenseLacks holds the
+// answer of every action an Enterprise Edition serves to what its license has
+// GitLab send. A field tagged for a higher tier is one GitLab leaves out there,
+// and the answer of an edition that may send it says nothing about which it
+// was, so the field itself has to tell a key nobody sent from a zero GitLab
+// answered: a pointer read off the captured response (ADR-0021), or an
+// omission where the zero says nothing. A field that writes its zero states a
+// fact about the group or the user nobody gave.
+func TestActionCatalog_EnterpriseEdition_StatesNoFieldItsLicenseLacks(t *testing.T) {
+	for _, tier := range []edition.Tier{edition.Free, edition.Premium} {
+		t.Run(tier.String(), func(t *testing.T) {
+			judged := 0
+			for _, action := range mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise}).Actions() {
+				lacks := toolutil.TierPrunedFields(action.Route.OutputType, tier, edition.BuildEnterprise)
+				if len(lacks) == 0 {
+					continue
+				}
+				judged += len(lacks)
+				t.Run(string(action.ID), func(t *testing.T) {
+					stated := publishedPaths(t, action)
+					for path := range lacks {
+						if stated[path] {
+							t.Errorf("%s states %s although this license has GitLab send no such key: make the field a pointer "+
+								"read off the captured response, with omitempty", action.ID, path)
+						}
+					}
+				})
+			}
+			if judged == 0 {
+				t.Error("no output has a field of a higher tier, so this test holds nothing")
+			}
+		})
+	}
+}
+
 // TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSends
 // holds the answer of every action a Community Edition serves to what its
 // GitLab can send: an output whose Enterprise Edition fields hold nothing, which
@@ -2250,24 +2307,6 @@ func statedPaths(document any, prefix string, paths map[string]bool) {
 // any depth. An Enterprise Edition keeps them, since GitLab may have sent the
 // zero, so the same output is published whole there.
 func TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSends(t *testing.T) {
-	publish := func(t *testing.T, action actioncatalog.Action) map[string]bool {
-		t.Helper()
-		formatted := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "done"}}}
-		route := action.Route
-		route.EmbeddedResource = ""
-		_, structured := toolutil.FinishToolResult(formatted, sampleOutput(route.OutputType, 8).Interface(), route, nil)
-		encoded, err := json.Marshal(structured)
-		if err != nil {
-			t.Fatalf("encoding the output of %s: %v", action.ID, err)
-		}
-		var document any
-		if err = json.Unmarshal(encoded, &document); err != nil {
-			t.Fatalf("decoding the output of %s: %v", action.ID, err)
-		}
-		paths := map[string]bool{}
-		statedPaths(document, "", paths)
-		return paths
-	}
 	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity})
 	enterprise := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise})
 	held := 0
@@ -2277,7 +2316,7 @@ func TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSend
 			continue
 		}
 		t.Run(string(action.ID), func(t *testing.T) {
-			stated := publish(t, action)
+			stated := publishedPaths(t, action)
 			for path := range lacks {
 				if stated[path] {
 					t.Errorf("%s states %s, which a Community Edition never sends", action.ID, path)
@@ -2287,7 +2326,7 @@ func TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSend
 			if !ok {
 				return
 			}
-			whole := publish(t, there)
+			whole := publishedPaths(t, there)
 			for path := range action.Route.UnsentOutput {
 				if !whole[path] {
 					t.Errorf("%s leaves out %s on an Enterprise Edition, where GitLab may have sent its zero", action.ID, path)

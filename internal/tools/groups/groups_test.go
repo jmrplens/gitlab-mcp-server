@@ -3283,9 +3283,9 @@ func assertGroupScalarFields(t *testing.T, out DetailOutput) {
 		{"IPRestrictionRanges", out.IPRestrictionRanges, "10.0.0.0/8"},
 		{"AllowedEmailDomainsList", out.AllowedEmailDomainsList, "example.com"},
 		{"WikiAccessLevel", out.WikiAccessLevel, "enabled"},
-		{"OnlyAllowMergeIfPipelineSucceeds", out.OnlyAllowMergeIfPipelineSucceeds, true},
-		{"AllowMergeOnSkippedPipeline", out.AllowMergeOnSkippedPipeline, true},
-		{"OnlyAllowMergeIfAllDiscussionsAreResolved", out.OnlyAllowMergeIfAllDiscussionsAreResolved, true},
+		{"OnlyAllowMergeIfPipelineSucceeds", out.OnlyAllowMergeIfPipelineSucceeds != nil && *out.OnlyAllowMergeIfPipelineSucceeds, true},
+		{"AllowMergeOnSkippedPipeline", out.AllowMergeOnSkippedPipeline != nil && *out.AllowMergeOnSkippedPipeline, true},
+		{"OnlyAllowMergeIfAllDiscussionsAreResolved", out.OnlyAllowMergeIfAllDiscussionsAreResolved != nil && *out.OnlyAllowMergeIfAllDiscussionsAreResolved, true},
 		{"DefaultBranchProtection", out.DefaultBranchProtection, int64(2)},
 	}
 	for _, c := range cases {
@@ -4658,8 +4658,8 @@ func TestGet_PublishesEachFlagOnItsOwn(t *testing.T) {
 		{key: "archived", want: DetailOutput{ID: 61, Archived: true}},
 		{key: "math_rendering_limits_enabled", want: DetailOutput{ID: 61, MathRenderingLimitsEnabled: true}},
 		{key: "lock_math_rendering_limits_enabled", want: DetailOutput{ID: 61, LockMathRenderingLimitsEnabled: true}},
-		{key: "duo_features_enabled", want: DetailOutput{ID: 61, DuoFeaturesEnabled: true}},
-		{key: "lock_duo_features_enabled", want: DetailOutput{ID: 61, LockDuoFeaturesEnabled: true}},
+		{key: "duo_features_enabled", want: DetailOutput{ID: 61, DuoFeaturesEnabled: new(true)}},
+		{key: "lock_duo_features_enabled", want: DetailOutput{ID: 61, LockDuoFeaturesEnabled: new(true)}},
 		{key: "share_with_group_lock", want: DetailOutput{ID: 61, ShareWithGroupLock: true}},
 		{key: "require_two_factor_authentication", want: DetailOutput{ID: 61, RequireTwoFactorAuth: true}},
 		{key: "auto_devops_enabled", want: DetailOutput{ID: 61, AutoDevopsEnabled: true}},
@@ -4680,12 +4680,12 @@ func TestGet_PublishesEachFlagOnItsOwn(t *testing.T) {
 		{key: "prevent_sharing_groups_outside_hierarchy", want: DetailOutput{ID: 61, PreventSharingGroupsOutsideHierarchy: true}},
 		{key: "require_sha_for_merge", want: DetailOutput{ID: 61, RequireSHAForMerge: new(true)}},
 		{key: "lock_require_sha_for_merge", want: DetailOutput{ID: 61, LockRequireSHAForMerge: new(true)}},
-		{key: "experiment_features_enabled", want: DetailOutput{ID: 61, ExperimentFeaturesEnabled: true}},
+		{key: "experiment_features_enabled", want: DetailOutput{ID: 61, ExperimentFeaturesEnabled: new(true)}},
 		{key: "membership_lock", want: DetailOutput{ID: 61, MembershipLock: true}},
 		{key: "prevent_forking_outside_group", want: DetailOutput{ID: 61, PreventForkingOutsideGroup: true}},
-		{key: "only_allow_merge_if_pipeline_succeeds", want: DetailOutput{ID: 61, OnlyAllowMergeIfPipelineSucceeds: true}},
-		{key: "allow_merge_on_skipped_pipeline", want: DetailOutput{ID: 61, AllowMergeOnSkippedPipeline: true}},
-		{key: "only_allow_merge_if_all_discussions_are_resolved", want: DetailOutput{ID: 61, OnlyAllowMergeIfAllDiscussionsAreResolved: true}},
+		{key: "only_allow_merge_if_pipeline_succeeds", want: DetailOutput{ID: 61, OnlyAllowMergeIfPipelineSucceeds: new(true)}},
+		{key: "allow_merge_on_skipped_pipeline", want: DetailOutput{ID: 61, AllowMergeOnSkippedPipeline: new(true)}},
+		{key: "only_allow_merge_if_all_discussions_are_resolved", want: DetailOutput{ID: 61, OnlyAllowMergeIfAllDiscussionsAreResolved: new(true)}},
 		{key: "service_access_tokens_expiration_enforced", want: DetailOutput{ID: 61, ServiceAccessTokensExpirationEnforced: new(true)}},
 		{key: "auto_ban_user_on_excessive_projects_download", want: DetailOutput{ID: 61, AutoBanUserOnExcessiveProjectsDownload: new(true)}},
 		{key: "duo_code_review_level_allowed", want: DetailOutput{ID: 61, DuoCodeReviewLevelAllowed: new(true)}},
@@ -4700,6 +4700,40 @@ func TestGet_PublishesEachFlagOnItsOwn(t *testing.T) {
 			out := getDistinctGroup(t, `{"id":61,"`+tc.key+`":true}`)
 			if !reflect.DeepEqual(out, tc.want) {
 				t.Errorf("Get() published %+v, want %+v", out, tc.want)
+			}
+		})
+	}
+}
+
+// TestGet_SettingsOnlyALicenseSends_AreAbsentUnlessSent verifies the six group
+// settings GitLab leaves out of the answer of a group its license gives no
+// such feature, the Duo ones also to a caller who may not administer it. Each
+// says what GitLab answered, a false one included, and an answer without it
+// states nothing: false would read as a setting somebody switched off.
+func TestGet_SettingsOnlyALicenseSends_AreAbsentUnlessSent(t *testing.T) {
+	published := func(t *testing.T, body string) map[string]any {
+		t.Helper()
+		encoded, err := json.Marshal(getDistinctGroup(t, body))
+		if err != nil {
+			t.Fatalf("encoding the output: %v", err)
+		}
+		var decoded map[string]any
+		if err = json.Unmarshal(encoded, &decoded); err != nil {
+			t.Fatalf("decoding the output: %v", err)
+		}
+		return decoded
+	}
+	unlicensed := published(t, `{"id":61}`)
+	for _, key := range []string{
+		"duo_features_enabled", "lock_duo_features_enabled", "experiment_features_enabled",
+		"only_allow_merge_if_pipeline_succeeds", "allow_merge_on_skipped_pipeline", "only_allow_merge_if_all_discussions_are_resolved",
+	} {
+		t.Run(key, func(t *testing.T) {
+			if value, present := unlicensed[key]; present {
+				t.Errorf("published %s = %v although GitLab sent no such key", key, value)
+			}
+			if value := published(t, `{"id":61,"`+key+`":false}`)[key]; value != false {
+				t.Errorf("published %s = %v, want the false GitLab sent", key, value)
 			}
 		})
 	}

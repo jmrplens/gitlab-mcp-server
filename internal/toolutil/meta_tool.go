@@ -150,8 +150,9 @@ type ActionRoute struct {
 	// input's, that the build of the instance never sends and OutputType writes
 	// even when it holds nothing ([UnsentOutputFields]). The catalog sets it when
 	// it prunes them from OutputSchema, and [FinishToolResult] leaves them out of
-	// the answer, which would otherwise state false or 0 for a setting a
-	// Community Edition does not have. It is frozen and shared like the schemas.
+	// the answer, which would otherwise state false, 0 or null for a setting a
+	// Community Edition does not have, or one only GitLab.com answers with. It
+	// is frozen and shared like the schemas.
 	UnsentOutput map[string]bool
 	// MemberNeeds are the members of a free-form object the input takes that
 	// not every instance has, by their path ("settings.maintenance_mode"),

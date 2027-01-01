@@ -326,12 +326,39 @@ func groupSHACapture(key, field string) captureDeclaration {
 	}
 }
 
+// The conditions a group's settings are sent under, each the reason the key is
+// read off the capture once [licensedCapture] says what the SDK makes of its
+// absence.
+const (
+	groupDuoAdminFlag = "ee/lib/ee/api/entities/group.rb sends the flag only on a group with licensed AI features and to a " +
+		"caller holding admin_group on it"
+	groupExperimentFlag = "ee/lib/ee/api/entities/group_detail.rb sends the flag only on a group with licensed AI features"
+	groupMergeCheckFlag = "ee/lib/ee/api/entities/group_detail.rb sends the check only on a group whose license carries " +
+		"group_level_merge_checks_setting"
+	userAuditorFlag = "ee/lib/ee/api/entities/user_with_admin.rb sends the flag only to an administrator and under a license " +
+		"that carries auditor_user"
+	userSeatFlag = "ee/lib/ee/api/entities/user_with_admin.rb sends the flag only on an Enterprise Edition and to an administrator"
+)
+
+// licensedCapture declares a flag of a group or a user kept for its presence:
+// condition is when GitLab sends it, and sdkType the client-go struct that
+// decodes the key an answer leaves out as false.
+func licensedCapture(typeName, key, sdkType, field, condition string) captureDeclaration {
+	return captureDeclaration{
+		Type: typeName, Key: key, Category: keptForPresence,
+		Predicates: []waits.Predicate{waits.FieldKind{Type: sdkType, Field: field, Kind: "bool"}},
+		Reason: condition + ", while client-go's " + sdkType + " decodes the key an answer leaves out as false, which would " +
+			"read as an answer GitLab gave",
+	}
+}
+
 // presenceCaptures are the keys an answer leaves out where client-go decodes
 // a value that is not a pointer: a Community Edition answer's approval state,
 // a project's settings outside the license, the role, the release or the form
 // of the answer that sends them, an instance service
-// account's external flag before 19.5, and a group's SHA settings outside the
-// detail entity and before 19.5.
+// account's external flag before 19.5, a group's SHA settings outside the
+// detail entity and before 19.5, and the group and user flags a license
+// decides.
 var presenceCaptures = []captureDeclaration{
 	serviceAccountExternal,
 	presenceCapture("approvals_left", "ApprovalsLeft", "int64"),
@@ -388,6 +415,16 @@ var presenceCaptures = []captureDeclaration{
 	projectFlagCapture("automatic_rebase_enabled", "AutomaticRebaseEnabled", projectGatedReason(projectRebaseFlag)),
 	groupSHACapture("lock_require_sha_for_merge", "LockRequireSHAForMerge"),
 	groupSHACapture("require_sha_for_merge", "RequireSHAForMerge"),
+	licensedCapture("toolutil.GroupExtra", "duo_features_enabled", "Group", "DuoFeaturesEnabled", groupDuoAdminFlag),
+	licensedCapture("toolutil.GroupExtra", "lock_duo_features_enabled", "Group", "LockDuoFeaturesEnabled", groupDuoAdminFlag),
+	licensedCapture("toolutil.GroupDetailExtra", "duo_features_enabled", "Group", "DuoFeaturesEnabled", groupDuoAdminFlag),
+	licensedCapture("toolutil.GroupDetailExtra", "lock_duo_features_enabled", "Group", "LockDuoFeaturesEnabled", groupDuoAdminFlag),
+	licensedCapture("toolutil.GroupDetailExtra", "experiment_features_enabled", "Group", "ExperimentFeaturesEnabled", groupExperimentFlag),
+	licensedCapture("toolutil.GroupDetailExtra", "only_allow_merge_if_pipeline_succeeds", "Group", "OnlyAllowMergeIfPipelineSucceeds", groupMergeCheckFlag),
+	licensedCapture("toolutil.GroupDetailExtra", "allow_merge_on_skipped_pipeline", "Group", "AllowMergeOnSkippedPipeline", groupMergeCheckFlag),
+	licensedCapture("toolutil.GroupDetailExtra", "only_allow_merge_if_all_discussions_are_resolved", "Group", "OnlyAllowMergeIfAllDiscussionsAreResolved", groupMergeCheckFlag),
+	licensedCapture("toolutil.InstanceUserExtra", "is_auditor", "User", "IsAuditor", userAuditorFlag),
+	licensedCapture("toolutil.InstanceUserExtra", "using_license_seat", "User", "UsingLicenseSeat", userSeatFlag),
 }
 
 // memberRoleReason is why the permissions client-go's MemberRole models from

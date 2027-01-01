@@ -22,17 +22,29 @@ import (
 //
 // A field client-go decodes into a plain bool or number, and the output writes
 // whatever it holds, is published as false or 0 whether GitLab sent that or
-// sent nothing. On an Enterprise Edition nothing here can tell the two apart.
-// On a Community Edition the build does: what a `tier:` or a `build:` tag marks
-// comes from the code only an Enterprise Edition has, so GitLab sent no such
-// key and the answer must not state a value for it. A field the output leaves
-// out when it is empty is not listed, since one that is there was sent.
+// sent nothing. On an Enterprise Edition nothing here can tell the two apart,
+// so a field a license decides is a pointer read off the captured response,
+// left out when GitLab sent no such key, and is not one of these. Where the
+// build decides, it tells them apart: on a Community Edition, what a `tier:` or
+// a `build:` tag marks comes from the code only an Enterprise Edition has, and
+// on an Enterprise Edition that is not GitLab.com, what `build:"gitlab.com"`
+// marks is sent by GitLab.com alone. GitLab sent no such key there, and the
+// answer must not state a value for it. A field the output leaves out when it
+// is empty is not listed, since one that is there was sent.
 func UnsentOutputFields(rt reflect.Type, build edition.Build) map[string]bool {
-	if build != edition.BuildCommunity {
+	var tier edition.Tier
+	switch build {
+	case edition.BuildCommunity:
+		tier = edition.Free
+	case edition.BuildEnterprise:
+		// The tier is a license's, which decides nothing here: at the highest
+		// one, what is left out is what the build alone withholds.
+		tier = edition.Ultimate
+	default:
 		return nil
 	}
 	var unsent map[string]bool
-	for path := range TierPrunedFields(rt, edition.Free, build) {
+	for path := range TierPrunedFields(rt, tier, build) {
 		if !writesItsZero(rt, path) {
 			continue
 		}

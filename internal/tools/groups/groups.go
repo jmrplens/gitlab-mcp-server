@@ -72,8 +72,9 @@ type Output struct {
 	Archived                       bool `json:"archived"`
 	MathRenderingLimitsEnabled     bool `json:"math_rendering_limits_enabled"`
 	LockMathRenderingLimitsEnabled bool `json:"lock_math_rendering_limits_enabled"`
-	DuoFeaturesEnabled             bool `json:"duo_features_enabled" tier:"premium"`
-	LockDuoFeaturesEnabled         bool `json:"lock_duo_features_enabled" tier:"premium"`
+	// Sent to a caller who may administer a group with licensed AI features.
+	DuoFeaturesEnabled     *bool `json:"duo_features_enabled,omitempty" tier:"premium"`
+	LockDuoFeaturesEnabled *bool `json:"lock_duo_features_enabled,omitempty" tier:"premium"`
 	// Remaining gl.Group fields (1:1 audit).
 	MaxArtifactsSize                int64                        `json:"max_artifacts_size,omitempty"`
 	DefaultBranchProtectionDefaults *BranchProtectionDefaults    `json:"default_branch_protection_defaults,omitempty"`
@@ -141,7 +142,7 @@ type DetailOutput struct {
 	Output
 	PreventSharingGroupsOutsideHierarchy      bool                    `json:"prevent_sharing_groups_outside_hierarchy"`
 	EnabledGitAccessProtocol                  string                  `json:"enabled_git_access_protocol,omitempty"`
-	ExperimentFeaturesEnabled                 bool                    `json:"experiment_features_enabled" tier:"premium"`
+	ExperimentFeaturesEnabled                 *bool                   `json:"experiment_features_enabled,omitempty" tier:"premium"`
 	MembershipLock                            bool                    `json:"membership_lock" build:"ee"`
 	RunnersToken                              string                  `json:"runners_token,omitempty"`
 	SharedWithGroups                          []SharedWithGroupOutput `json:"shared_with_groups,omitempty"`
@@ -150,9 +151,9 @@ type DetailOutput struct {
 	PreventForkingOutsideGroup                bool                    `json:"prevent_forking_outside_group" build:"ee"`
 	IPRestrictionRanges                       string                  `json:"ip_restriction_ranges,omitempty" build:"registration"`
 	AllowedEmailDomainsList                   string                  `json:"allowed_email_domains_list,omitempty" tier:"premium"`
-	OnlyAllowMergeIfPipelineSucceeds          bool                    `json:"only_allow_merge_if_pipeline_succeeds" tier:"premium"`
-	AllowMergeOnSkippedPipeline               bool                    `json:"allow_merge_on_skipped_pipeline" tier:"premium"`
-	OnlyAllowMergeIfAllDiscussionsAreResolved bool                    `json:"only_allow_merge_if_all_discussions_are_resolved" tier:"premium"`
+	OnlyAllowMergeIfPipelineSucceeds          *bool                   `json:"only_allow_merge_if_pipeline_succeeds,omitempty" tier:"premium"`
+	AllowMergeOnSkippedPipeline               *bool                   `json:"allow_merge_on_skipped_pipeline,omitempty" tier:"premium"`
+	OnlyAllowMergeIfAllDiscussionsAreResolved *bool                   `json:"only_allow_merge_if_all_discussions_are_resolved,omitempty" tier:"premium"`
 	Projects                                  []ProjectItem           `json:"projects,omitempty"`
 	SharedProjects                            []ProjectItem           `json:"shared_projects,omitempty"`
 	// What only lib/api/entities/group_detail.rb and its EE prepend add,
@@ -408,8 +409,8 @@ func ToOutput(g *gl.Group, extra toolutil.GroupExtra) Output {
 	out.Archived = g.Archived
 	out.MathRenderingLimitsEnabled = g.MathRenderingLimitsEnabled
 	out.LockMathRenderingLimitsEnabled = g.LockMathRenderingLimitsEnabled
-	out.DuoFeaturesEnabled = g.DuoFeaturesEnabled
-	out.LockDuoFeaturesEnabled = g.LockDuoFeaturesEnabled
+	out.DuoFeaturesEnabled = extra.DuoFeaturesEnabled
+	out.LockDuoFeaturesEnabled = extra.LockDuoFeaturesEnabled
 	out.MaxArtifactsSize = g.MaxArtifactsSize
 	out.RepositoryStorage = g.RepositoryStorage
 	out.FileTemplateProjectID = g.FileTemplateProjectID
@@ -493,7 +494,7 @@ func ToDetailOutput(g *gl.Group, extra toolutil.GroupDetailExtra) DetailOutput {
 	out := DetailOutput{Output: ToOutput(g, extra.GroupExtra)}
 	out.PreventSharingGroupsOutsideHierarchy = g.PreventSharingGroupsOutsideHierarchy
 	out.EnabledGitAccessProtocol = string(g.EnabledGitAccessProtocol)
-	out.ExperimentFeaturesEnabled = g.ExperimentFeaturesEnabled
+	out.ExperimentFeaturesEnabled = extra.ExperimentFeaturesEnabled
 	out.MembershipLock = g.MembershipLock
 	out.RunnersToken = g.RunnersToken
 	out.SharedRunnersMinutesLimit = g.SharedRunnersMinutesLimit
@@ -501,9 +502,9 @@ func ToDetailOutput(g *gl.Group, extra toolutil.GroupDetailExtra) DetailOutput {
 	out.PreventForkingOutsideGroup = g.PreventForkingOutsideGroup
 	out.IPRestrictionRanges = g.IPRestrictionRanges
 	out.AllowedEmailDomainsList = g.AllowedEmailDomainsList
-	out.OnlyAllowMergeIfPipelineSucceeds = g.OnlyAllowMergeIfPipelineSucceeds
-	out.AllowMergeOnSkippedPipeline = g.AllowMergeOnSkippedPipeline
-	out.OnlyAllowMergeIfAllDiscussionsAreResolved = g.OnlyAllowMergeIfAllDiscussionsAreResolved
+	out.OnlyAllowMergeIfPipelineSucceeds = extra.OnlyAllowMergeIfPipelineSucceeds
+	out.AllowMergeOnSkippedPipeline = extra.AllowMergeOnSkippedPipeline
+	out.OnlyAllowMergeIfAllDiscussionsAreResolved = extra.OnlyAllowMergeIfAllDiscussionsAreResolved
 	out.SharedWithGroups = sharedWithGroupsOutput(g.SharedWithGroups)
 	out.Projects = projectItemsFromGroup(g.Projects, false)             //nolint:staticcheck // SA1019: mirror deprecated SDK field for 1:1 API coverage
 	out.SharedProjects = projectItemsFromGroup(g.SharedProjects, false) //nolint:staticcheck // SA1019: mirror deprecated SDK field for 1:1 API coverage

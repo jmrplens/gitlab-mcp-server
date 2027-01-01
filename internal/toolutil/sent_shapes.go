@@ -1323,7 +1323,7 @@ func CapturedUsers(capture *gitlabclient.ResponseCapture, decoded int) ([]UserEx
 	return capturedList[UserExtra](capture, decoded, "users")
 }
 
-// InstanceUserExtra is [UserExtra] plus the ten keys only the instance-wide
+// InstanceUserExtra is [UserExtra] plus the twelve keys only the instance-wide
 // user routes ever send, which is what separates internal/tools/users from the
 // three group-scoped packages sharing the smaller shape: those serve
 // GET /groups/:id/{enterprise_users,provisioned_users,saml_users}, and GitLab
@@ -1331,8 +1331,8 @@ func CapturedUsers(capture *gitlabclient.ResponseCapture, decoded int) ([]UserEx
 //
 // bio_html comes from lib/api/entities/users/bio_html.rb, which only
 // UserProfile includes, so of the routes here it is on GET /users/:id alone.
-// The three license-gated keys come from ee/lib/ee/api/entities/user_with_admin.rb,
-// which only POST /users and PUT /users/:id present. provisioned_by_project_id
+// The five keys of the license and its seats come from
+// ee/lib/ee/api/entities/user_with_admin.rb. provisioned_by_project_id
 // comes from lib/api/entities/user_with_admin.rb itself, with no license, and
 // so reaches an administrator on every route presenting that entity or one
 // inheriting it; users.md dates it to GitLab 19.3. highest_role and
@@ -1352,8 +1352,16 @@ func CapturedUsers(capture *gitlabclient.ResponseCapture, decoded int) ([]UserEx
 // null for a user no project provisioned, which reads the same way.
 // highest_role, sign_in_count and trial are pointers too, since a role of 0 is
 // a user with no access anywhere and not one whose role was withheld.
+//
+// IsAuditor and UsingLicenseSeat are keys User models, as plain booleans where
+// a key nobody sent reads as false. ee/lib/ee/api/entities/user_with_admin.rb
+// adds both to what an administrator is answered, the first only under a
+// license that carries auditor users, so an instance without it says nothing
+// about whether a user is an auditor.
 type InstanceUserExtra struct {
 	UserExtra
+	IsAuditor                   *bool      `json:"is_auditor"`
+	UsingLicenseSeat            *bool      `json:"using_license_seat"`
 	BioHTML                     string     `json:"bio_html"`
 	EnterpriseGroupID           *int64     `json:"enterprise_group_id"`
 	EnterpriseGroupAssociatedAt *time.Time `json:"enterprise_group_associated_at"`
@@ -1367,8 +1375,8 @@ type InstanceUserExtra struct {
 }
 
 // CapturedInstanceUser reads, off the captured answer to a request for one
-// user on an instance-wide route, everything [CapturedUser] reads and the ten
-// keys beside it.
+// user on an instance-wide route, everything [CapturedUser] reads and the
+// twelve keys beside it.
 func CapturedInstanceUser(capture *gitlabclient.ResponseCapture) (InstanceUserExtra, error) {
 	return capturedOne[InstanceUserExtra](capture)
 }
@@ -1460,6 +1468,10 @@ type GroupExtra struct {
 	// who may administer a group with licensed AI features.
 	DuoCodeSuggestionsEnabled     *bool `json:"duo_code_suggestions_enabled"`
 	LockDuoCodeSuggestionsEnabled *bool `json:"lock_duo_code_suggestions_enabled"`
+	// DuoFeaturesEnabled and its lock are sent to that caller too. Group
+	// models them as plain booleans, where a key nobody sent reads as false.
+	DuoFeaturesEnabled     *bool `json:"duo_features_enabled"`
+	LockDuoFeaturesEnabled *bool `json:"lock_duo_features_enabled"`
 }
 
 // GroupDetailExtra is [GroupExtra] plus what only lib/api/entities/group_detail.rb
@@ -1491,6 +1503,14 @@ type GroupDetailExtra struct {
 	RequireTwoFactorAuthenticationFromAncestor *bool `json:"require_two_factor_authentication_from_ancestor"`
 	DuoRemoteFlowsEnabled                      *bool `json:"duo_remote_flows_enabled"`
 	LockDuoRemoteFlowsEnabled                  *bool `json:"lock_duo_remote_flows_enabled"`
+	// ExperimentFeaturesEnabled is sent on a group with licensed AI features,
+	// and the three merge checks on one licensed for group merge checks. Group
+	// models the four as plain booleans, where a key nobody sent reads as
+	// false.
+	ExperimentFeaturesEnabled                 *bool `json:"experiment_features_enabled"`
+	OnlyAllowMergeIfPipelineSucceeds          *bool `json:"only_allow_merge_if_pipeline_succeeds"`
+	AllowMergeOnSkippedPipeline               *bool `json:"allow_merge_on_skipped_pipeline"`
+	OnlyAllowMergeIfAllDiscussionsAreResolved *bool `json:"only_allow_merge_if_all_discussions_are_resolved"`
 }
 
 // CapturedGroup reads, off the captured answer to a request for one group,
