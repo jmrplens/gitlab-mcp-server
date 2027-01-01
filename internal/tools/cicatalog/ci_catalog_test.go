@@ -422,6 +422,25 @@ func TestList_GraphQLErrorsAreReported(t *testing.T) {
 	}
 }
 
+// TestList_RefusedForAnotherReason_SaysNothingOfReleases verifies that a
+// listing GitLab refuses for a reason of its own carries that reason alone.
+// The releases that serve the listing follow a document the instance cannot
+// read, and after any other refusal they would send the caller to upgrade a
+// GitLab that is not too old.
+func TestList_RefusedForAnotherReason_SaysNothingOfReleases(t *testing.T) {
+	const reason = "The provided group_ids are not accessible"
+	handler := graphqlMux(map[string]http.HandlerFunc{
+		"ciCatalogResources": func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondGraphQLError(w, http.StatusOK, reason)
+		},
+	})
+
+	_, err := List(t.Context(), testutil.NewTestClient(t, handler), ListInput{})
+	if err == nil || !strings.HasSuffix(err.Error(), reason) {
+		t.Errorf("List() error = %v, want GitLab's reason and nothing after it", err)
+	}
+}
+
 // TestList_BackwardPagination verifies that a caller following start_cursor
 // backwards is sent before and last, and no first.
 //
