@@ -13,6 +13,7 @@
 package auditevents
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -55,9 +56,14 @@ const (
 // destination in. A call cannot add it as a custom header.
 const streamTokenHeader = "X-Gitlab-Event-Streaming-Token" //nolint:gosec // G101: the name of a header, not a credential.
 
+// streamDefaultLogID is the log GitLab writes to for a destination whose log
+// ID is blank, on an update as on a creation (assign_default_log_id in
+// AuditEvents::ExternallyStreamable).
+const streamDefaultLogID = "audit-events"
+
 // StreamSettings are the settings of a destination that depend on its
-// category. Each is a pointer, so an empty one is refused by name rather than
-// read as one the call left out.
+// category. Each is a pointer, so an empty one is refused by name, or for the
+// log ID sent as GitLab's default, rather than read as one the call left out.
 type StreamSettings struct {
 	URL             *string `json:"url,omitempty"               secret:"true" jsonschema:"http: address the audit events are posted to, up to 255 characters. Required for an http destination"`
 	AccessKeyID     *string `json:"access_key_id,omitempty"     jsonschema:"aws: access key ID, 16 to 128 letters, digits or underscores. Required for an aws destination, with the secret access key in secret_token"`
@@ -65,7 +71,7 @@ type StreamSettings struct {
 	AWSRegion       *string `json:"aws_region,omitempty"        jsonschema:"aws: region code of the bucket, for example us-east-1. Required for an aws destination"`
 	GoogleProjectID *string `json:"google_project_id,omitempty" jsonschema:"gcp: ID of the Google Cloud project, 6 to 30 characters. Required for a gcp destination"`
 	ClientEmail     *string `json:"client_email,omitempty"      jsonschema:"gcp: email of the service account that writes the log, up to 254 characters. Required for a gcp destination, and so is secret_token"`
-	LogID           *string `json:"log_id,omitempty"            jsonschema:"gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted"`
+	LogID           *string `json:"log_id,omitempty"            jsonschema:"gcp: ID of the log the events are written to, up to 511 characters. A new destination without one gets audit-events, GitLab's default. On an update, omit it to keep the log the destination has, or send an empty string to go back to audit-events"`
 }
 
 // StreamHeaderInput is one custom header of a new HTTP destination.
@@ -125,12 +131,15 @@ func readStreamConfig(raw json.RawMessage) (streamConfig, error) {
 // the call and the stored config hold it, and what GitLab's schema accepts of
 // it, said in words for a value it does not. A trimmed one is stored without
 // the spaces around it, so it is sent, and compared with the stored one,
-// without them.
+// without them. An empty value of one with a blank is sent as that value,
+// which is what GitLab stores for it, so the question an update asks names
+// where the events really go.
 type streamSetting struct {
 	name     string
 	category string
 	required bool
 	trimmed  bool
+	blank    string
 	given    func(StreamSettings) *string
 	stored   func(*streamConfig) *string
 	accepts  func(string) bool
@@ -194,8 +203,9 @@ var streamSettings = []streamSetting{
 	{
 		name: "log_id", category: streamCategoryGCP,
 		given: func(s StreamSettings) *string { return s.LogID }, stored: func(c *streamConfig) *string { return &c.LogID },
-		accepts: func(v string) bool { return upToCharacters(v, 511) && streamLogPattern.MatchString(v) },
-		needs:   "1 to 511 letters, digits, underscores, slashes, dots or hyphens; leave it out for GitLab's default, audit-events",
+		blank:   streamDefaultLogID,
+		accepts: func(v string) bool { return v == "" || upToCharacters(v, 511) && streamLogPattern.MatchString(v) },
+		needs:   "1 to 511 letters, digits, underscores, slashes, dots or hyphens, or empty for GitLab's default, " + streamDefaultLogID,
 	},
 }
 
@@ -243,6 +253,7 @@ func (s StreamSettings) apply(config *streamConfig) {
 		if setting.trimmed {
 			*stored = strings.TrimSpace(*value)
 		}
+		*stored = cmp.Or(*stored, setting.blank)
 	}
 }
 

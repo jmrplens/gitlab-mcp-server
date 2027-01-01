@@ -672,11 +672,17 @@ func TestStreamUpdate_SendsOnlyWhatChanges(t *testing.T) {
 	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
 	kept := map[string]any{"value": streamTestHeader, "active": true}
 	off := map[string]any{"value": "", "active": false}
+	gcp := map[string]any{"category": "gcp", "config": map[string]any{"googleProjectIdName": "old-project", "clientEmail": "a@b", "logIdName": "own"}}
 	tests := []struct {
 		name   string
+		stored map[string]any
 		fields StreamUpdateFields
 		want   map[string]any
 	}{
+		{
+			name: "an empty log ID", stored: gcp, fields: StreamUpdateFields{StreamSettings: StreamSettings{LogID: new("")}},
+			want: map[string]any{"config": map[string]any{"googleProjectIdName": "old-project", "clientEmail": "a@b", "logIdName": "audit-events"}},
+		},
 		{name: "turning it off", fields: StreamUpdateFields{Active: new(false)}, want: map[string]any{"active": false}},
 		{name: "an empty name", fields: StreamUpdateFields{Name: new("")}, want: map[string]any{"name": ""}},
 		{name: "a token", fields: StreamUpdateFields{SecretToken: new(streamTestSent)}, want: map[string]any{"secretToken": streamTestSent}},
@@ -713,7 +719,7 @@ func TestStreamUpdate_SendsOnlyWhatChanges(t *testing.T) {
 			for _, tt := range tests {
 				t.Run(tt.name, func(t *testing.T) {
 					var fake streamFake
-					client := fake.client(t, s, func(int) string { return data(s.page(s.node(5, nil), "")) }, payload(s.update, s.node(5, nil)))
+					client := fake.client(t, s, func(int) string { return data(s.page(s.node(5, tt.stored), "")) }, payload(s.update, s.node(5, tt.stored)))
 					fields := tt.fields
 					fields.DestinationID = "5"
 					out, err := s.doUpdate(t.Context(), client, fields)
