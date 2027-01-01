@@ -25,7 +25,7 @@ import (
 // listing of the users asks for the Owner role alone, and answers a group
 // without SAML SSO with an empty list.
 const (
-	linkRefusedHint = "GitLab answers 401 here to a valid token as well: the SAML links of a group take the Owner role in it and a SAML sign-in that serves it, on Premium or Ultimate, where either its top-level group has SAML SSO enabled or the instance has a SAML provider. Without one nobody can read or change the links; an administrator or an Owner of the top-level group sets it up in GitLab"
+	linkRefusedHint = "GitLab refuses a valid token here as well: the SAML links of a group take the Owner role in it and a SAML sign-in that serves it, on Premium or Ultimate, where either its top-level group has SAML SSO enabled or the instance has a SAML provider. Without one nobody can read or change the links; an administrator or an Owner of the top-level group sets it up in GitLab"
 	groupLostHint   = "verify group_id with group.get"
 	linkLostHint    = "verify group_id with group.get, and the name and its provider with group.saml_link_list"
 	usersRootHint   = "GitLab lists the SAML users of a top-level group alone: give the top-level group of this one"
