@@ -1810,12 +1810,15 @@ func TestRemoveAndReorder_ChildOfAnotherEpic_IsRefusedBeforeAnyWrite(t *testing.
 // read to the same rule as the ownership it checks: an item GitLab will not
 // describe (the read refused, answered null with a reason, or answered null
 // with none) is not shown to belong to the epic, so the removal is refused
-// and the mutation never sent.
+// and the mutation never sent. Only an item GitLab gives no reason about is
+// followed by where to look it up.
 func TestRemove_ItemTheGuardCannotRead_IsRefusedBeforeAnyWrite(t *testing.T) {
+	const hint = ". Suggestion: verify the item with group.epic_issue_list"
 	tests := []struct {
 		name    string
 		guard   http.HandlerFunc
 		wantErr string
+		hinted  bool
 	}{
 		{
 			name:    "the read fails",
@@ -1827,7 +1830,8 @@ func TestRemove_ItemTheGuardCannotRead_IsRefusedBeforeAnyWrite(t *testing.T) {
 			guard: func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{"data": {"workItem": null}, "errors": [{"message": "`+toolutil.GraphQLResourceUnavailable+`"}]}`)
 			},
-			wantErr: "verify the item with group.epic_issue_list",
+			wantErr: toolutil.GraphQLResourceUnavailable,
+			hinted:  true,
 		},
 		{
 			name: "null with a reason",
@@ -1842,6 +1846,7 @@ func TestRemove_ItemTheGuardCannotRead_IsRefusedBeforeAnyWrite(t *testing.T) {
 				testutil.RespondGraphQL(w, http.StatusOK, `{"workItem": null}`)
 			},
 			wantErr: "the issue gid://gitlab/WorkItem/10 not found, or not one this token can read",
+			hinted:  true,
 		},
 	}
 	for _, tt := range tests {
@@ -1857,8 +1862,9 @@ func TestRemove_ItemTheGuardCannotRead_IsRefusedBeforeAnyWrite(t *testing.T) {
 			}))
 			_, err := Remove(context.Background(), client, RemoveInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("Remove() error = %v, want containing %q", err, tt.wantErr)
+				t.Fatalf("Remove() error = %v, want containing %q", err, tt.wantErr)
 			}
+			assertSuggestion(t, err, hint, tt.hinted)
 			if writes.Load() != 0 {
 				t.Errorf("the mutation was sent %d time(s) for an item the guard could not read", writes.Load())
 			}

@@ -1143,14 +1143,16 @@ func TestDismiss_APIError(t *testing.T) {
 // happened, with an empty vulnerability. Two refusals are held: a
 // fine-grained token not granted the permission, whose sentence names it and
 // which the errors layer then describes as the missing permission it is, and
-// GitLab's generic refusal. The last row is a null payload with no reason at
-// all, which is an error rather than a success too.
+// GitLab's generic refusal, the one answer a suggestion follows. The last row
+// is a null payload with no reason at all, which is an error rather than a
+// success too.
 func TestDismiss_RefusedMutation_IsAnErrorNamingGitLabsReason(t *testing.T) {
 	const fineGrained = "Access denied: This operation requires a fine-grained personal access token with the following project permissions: [Vulnerability: Update]."
 	tests := []struct {
-		name string
-		body string
-		want string
+		name   string
+		body   string
+		want   string
+		hinted bool
 	}{
 		{
 			name: "a fine-grained token without the permission",
@@ -1158,9 +1160,10 @@ func TestDismiss_RefusedMutation_IsAnErrorNamingGitLabsReason(t *testing.T) {
 			want: "dismiss_vulnerability GraphQL errors: " + fineGrained,
 		},
 		{
-			name: "GitLab's generic refusal",
-			body: `{"data":{"vulnerabilityDismiss":null},"errors":[{"message":"The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`,
-			want: "you don't have permission to perform this action",
+			name:   "GitLab's generic refusal",
+			body:   `{"data":{"vulnerabilityDismiss":null},"errors":[{"message":"The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`,
+			want:   "you don't have permission to perform this action",
+			hinted: true,
 		},
 		{
 			name: "no payload and no reason",
@@ -1181,6 +1184,9 @@ func TestDismiss_RefusedMutation_IsAnErrorNamingGitLabsReason(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("Dismiss() error = %q, want it to contain %q", err, tt.want)
+			}
+			if hinted := strings.Contains(err.Error(), "Suggestion:"); hinted != tt.hinted {
+				t.Errorf("Dismiss() error = %q, hinted = %t, want %t", err, hinted, tt.hinted)
 			}
 		})
 	}

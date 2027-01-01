@@ -400,6 +400,9 @@ func TestStreamListGroup_NoGroup_IsNotFound(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), streamGroupHint) {
 		t.Errorf("error = %v, want the permission hint", err)
 	}
+	_, err = s.list(t.Context(), fake.client(t, s, func(int) string { return refused("insufficient scope") }, ""), toolutil.GraphQLCursorPaginationInput{})
+	assertMentions(t, err, "insufficient scope")
+	assertAlone(t, err, true)
 }
 
 // TestStreamCreate_SendsWhatWasGiven creates one destination of each category
@@ -501,7 +504,8 @@ func TestStreamCreate_AnswersTheTokenGitLabGeneratedOnce(t *testing.T) {
 }
 
 // TestStreamWrites_WhatGitLabRefuses_IsSaid answers a create and an update
-// with everything GitLab says instead of the destination.
+// with everything GitLab says instead of the destination. A refusal that names
+// its own cause is passed on with no suggestion after it.
 func TestStreamWrites_WhatGitLabRefuses_IsSaid(t *testing.T) {
 	for _, s := range streamScopes {
 		t.Run(s.name, func(t *testing.T) {
@@ -517,12 +521,13 @@ func TestStreamWrites_WhatGitLabRefuses_IsSaid(t *testing.T) {
 			}
 			for name, write := range writes {
 				tests := []struct {
-					name string
-					body string
-					want string
+					name  string
+					body  string
+					want  string
+					alone bool
 				}{
 					{name: "a missing permission", body: refused(toolutil.GraphQLResourceUnavailable), want: s.hint},
-					{name: "a named cause", body: refused("insufficient scope"), want: "insufficient scope"},
+					{name: "a named cause", body: refused("insufficient scope"), want: "insufficient scope", alone: true},
 					{name: "no payload", body: data(`{"` + write.root + `":null}`), want: "neither the destination nor why"},
 					{name: "the rate limit, with no destination", body: payload(write.root, "null", "This endpoint has been requested too many times. Try again later."), want: "requested too many times"},
 					{name: "no destination and no reason", body: payload(write.root, "null"), want: "whether it was written is not known"},
@@ -535,6 +540,7 @@ func TestStreamWrites_WhatGitLabRefuses_IsSaid(t *testing.T) {
 						if err == nil || !strings.Contains(err.Error(), tt.want) {
 							t.Fatalf("error = %v, want %q", err, tt.want)
 						}
+						assertAlone(t, err, tt.alone)
 						assertNoSecret(t, "the error", err.Error())
 					})
 				}
@@ -554,18 +560,30 @@ func TestStreamWrites_WhatGitLabRefuses_IsSaid(t *testing.T) {
 // TestStreamUpdate_TheReadBeforeItRefused_CarriesTheHintOfItsScope verifies
 // that an update whose destination no page shows, beside a refusal that names
 // no cause, ends with that refusal and the permission its scope takes, and
-// writes nothing.
+// writes nothing. Beside an error that names its cause it ends with that error
+// alone.
 func TestStreamUpdate_TheReadBeforeItRefused_CarriesTheHintOfItsScope(t *testing.T) {
 	for _, s := range streamScopes {
-		t.Run(s.name, func(t *testing.T) {
+		update := func(t *testing.T, said string) error {
+			t.Helper()
 			var fake streamFake
-			page := func(int) string {
-				return withErrors(data(s.page(s.node(6, nil), "")), toolutil.GraphQLResourceUnavailable)
-			}
+			page := func(int) string { return withErrors(data(s.page(s.node(6, nil), "")), said) }
 			_, err := s.doUpdate(t.Context(), fake.client(t, s, page, ""), StreamUpdateFields{DestinationID: "5", Name: new("x")})
+			if len(fake.write) != 0 {
+				t.Errorf("GitLab was sent %d writes, want none", len(fake.write))
+			}
+			return err
+		}
+		t.Run(s.name, func(t *testing.T) {
+			err := update(t, toolutil.GraphQLResourceUnavailable)
 			if err == nil || !strings.Contains(err.Error(), toolutil.GraphQLResourceUnavailable) || !strings.Contains(err.Error(), s.hint) {
 				t.Errorf("error = %v, want GitLab's refusal and the hint %q", err, s.hint)
 			}
+		})
+		t.Run(s.name+"/a named cause", func(t *testing.T) {
+			err := update(t, "timed out")
+			assertMentions(t, err, "timed out")
+			assertAlone(t, err, true)
 		})
 	}
 }
@@ -831,8 +849,18 @@ func assertMentions(t *testing.T, err error, want string) {
 	}
 }
 
+// assertAlone fails when alone is set, as it is for an error that names its own
+// cause, and a suggestion of any kind follows err.
+func assertAlone(t *testing.T, err error, alone bool) {
+	t.Helper()
+	if alone && err != nil && strings.Contains(err.Error(), "Suggestion:") {
+		t.Errorf("error = %v, want no suggestion", err)
+	}
+}
+
 // TestStreamDelete_SendsTheIDAndSaysWhatWent deletes one destination by its
-// number and by its global ID, and passes on every refusal.
+// number and by its global ID, and passes on every refusal, one that names its
+// cause with no suggestion after it.
 func TestStreamDelete_SendsTheIDAndSaysWhatWent(t *testing.T) {
 	for _, s := range streamScopes {
 		t.Run(s.name, func(t *testing.T) {
@@ -848,17 +876,20 @@ func TestStreamDelete_SendsTheIDAndSaysWhatWent(t *testing.T) {
 					}
 				})
 			}
-			for name, tt := range map[string]struct{ body, want string }{
+			for name, tt := range map[string]struct {
+				body, want string
+				alone      bool
+			}{
 				"a missing permission": {body: refused(toolutil.GraphQLResourceUnavailable), want: s.hint},
+				"a named cause":        {body: refused("insufficient scope"), want: "insufficient scope", alone: true},
 				"no payload":           {body: data(`{"` + s.remove + `":null}`), want: "neither a result nor an error"},
-				"a reason":             {body: data(`{"` + s.remove + `":{"errors":["it is locked"]}}`), want: "it is locked"},
+				"a reason":             {body: data(`{"` + s.remove + `":{"errors":["it is locked"]}}`), want: "it is locked", alone: true},
 			} {
 				t.Run(name, func(t *testing.T) {
 					var fake streamFake
 					_, err := s.doDelete(t.Context(), fake.client(t, s, nil, tt.body), StreamDeleteInput{DestinationID: "5"})
-					if err == nil || !strings.Contains(err.Error(), tt.want) {
-						t.Errorf("error = %v, want %q", err, tt.want)
-					}
+					assertMentions(t, err, tt.want)
+					assertAlone(t, err, tt.alone)
 				})
 			}
 		})

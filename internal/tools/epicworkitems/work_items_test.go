@@ -276,7 +276,8 @@ func noteOwnerAnswer(noteableType, address string) string {
 // names the group and the iid the caller named, under the instance's own
 // root, and its type is one of the two; any other is refused naming where
 // GitLab says the note is, and a note GitLab will not show and a refused read
-// are refused before anything is written.
+// are refused before anything is written. Only the refusal that names no cause
+// is followed by a suggestion.
 func TestCheckNoteOnEpic_AcceptsOnlyANoteOfTheEpicNamed(t *testing.T) {
 	const host = "https://gitlab.example.com"
 	answer := func(body string) http.HandlerFunc {
@@ -286,6 +287,7 @@ func TestCheckNoteOnEpic_AcceptsOnlyANoteOfTheEpicNamed(t *testing.T) {
 		name    string
 		note    http.HandlerFunc
 		wantErr string
+		hinted  bool
 	}{
 		{name: "a note on the epic's work item", note: answer(noteOwnerAnswer("Issue", host+"/groups/grp/-/work_items/5#note_100"))},
 		{name: "a note made through the legacy epic route", note: answer(noteOwnerAnswer("Epic", host+"/groups/grp/-/work_items/5#note_100"))},
@@ -348,7 +350,8 @@ func TestCheckNoteOnEpic_AcceptsOnlyANoteOfTheEpicNamed(t *testing.T) {
 			note: func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{"data":{"note":null},"errors":[{"message":"`+toolutil.GraphQLResourceUnavailable+`"}]}`)
 			},
-			wantErr: "verify note_id with group.epic_note_list",
+			wantErr: toolutil.GraphQLResourceUnavailable + ". Suggestion: verify note_id with group.epic_note_list",
+			hinted:  true,
 		},
 		{
 			name:    "the note read fails",
@@ -367,7 +370,10 @@ func TestCheckNoteOnEpic_AcceptsOnlyANoteOfTheEpicNamed(t *testing.T) {
 				return
 			}
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("CheckNoteOnEpic() error = %v, want containing %q", err, tt.wantErr)
+				t.Fatalf("CheckNoteOnEpic() error = %v, want containing %q", err, tt.wantErr)
+			}
+			if hinted := strings.Contains(err.Error(), "Suggestion:"); hinted != tt.hinted {
+				t.Errorf("CheckNoteOnEpic() error = %q, hinted = %t, want %t", err, hinted, tt.hinted)
 			}
 			if got != "" {
 				t.Errorf("CheckNoteOnEpic() = %q beside a refusal, want no address", got)
