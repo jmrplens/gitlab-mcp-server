@@ -583,19 +583,21 @@ func bulkAddNine(client *gitlabclient.Client) error {
 // found, for a classic session.
 //
 // The table covers null payloads and empty node results for create and
-// update. Each case expects a Not Found error instead of silently accepting a
-// partial GraphQL response.
+// update. Each case expects a Not Found error that says what to verify,
+// instead of silently accepting a partial GraphQL response.
 func TestHandlers_ReturnNotFoundOnEmptyGraphQLPayload(t *testing.T) {
 	tests := []struct {
 		name     string
 		queryKey string
 		payload  string
+		hint     string
 		call     func(*gitlabclient.Client) error
 	}{
 		{
 			name:     "create empty attributes",
 			queryKey: "securityAttributeCreate",
 			payload:  `{"securityAttributeCreate":{"securityAttributes":[],"errors":[]}}`,
+			hint:     createHint,
 			call: func(client *gitlabclient.Client) error {
 				_, err := Create(context.Background(), client, CreateInput{NamespaceID: 101, CategoryID: 7, Attributes: []AttributeInput{{Name: "High", Description: "High impact", Color: "#FF0000"}}})
 				return err
@@ -605,6 +607,7 @@ func TestHandlers_ReturnNotFoundOnEmptyGraphQLPayload(t *testing.T) {
 			name:     "create null payload",
 			queryKey: "securityAttributeCreate",
 			payload:  `{"securityAttributeCreate":null}`,
+			hint:     createHint,
 			call: func(client *gitlabclient.Client) error {
 				_, err := Create(context.Background(), client, CreateInput{NamespaceID: 101, CategoryID: 7, Attributes: []AttributeInput{{Name: "High", Description: "High impact", Color: "#FF0000"}}})
 				return err
@@ -614,6 +617,7 @@ func TestHandlers_ReturnNotFoundOnEmptyGraphQLPayload(t *testing.T) {
 			name:     "update null attribute",
 			queryKey: "securityAttributeUpdate",
 			payload:  `{"securityAttributeUpdate":{"securityAttribute":null,"errors":[]}}`,
+			hint:     updateHint,
 			call: func(client *gitlabclient.Client) error {
 				name := "High"
 				_, err := Update(context.Background(), client, UpdateInput{AttributeID: 9, Name: &name})
@@ -624,6 +628,7 @@ func TestHandlers_ReturnNotFoundOnEmptyGraphQLPayload(t *testing.T) {
 			name:     "update null payload",
 			queryKey: "securityAttributeUpdate",
 			payload:  `{"securityAttributeUpdate":null}`,
+			hint:     updateHint,
 			call: func(client *gitlabclient.Client) error {
 				name := "High"
 				_, err := Update(context.Background(), client, UpdateInput{AttributeID: 9, Name: &name})
@@ -643,6 +648,9 @@ func TestHandlers_ReturnNotFoundOnEmptyGraphQLPayload(t *testing.T) {
 			err := tt.call(client)
 			if err == nil || !strings.Contains(err.Error(), "Not Found") {
 				t.Fatalf("handler error = %v, want Not Found", err)
+			}
+			if !strings.Contains(err.Error(), "Suggestion: "+tt.hint) {
+				t.Errorf("handler error = %q, want it to suggest %q", err, tt.hint)
 			}
 		})
 	}

@@ -114,6 +114,29 @@ func TestConvert_RefusedByGitLab_SaysWhy(t *testing.T) {
 	}
 }
 
+// TestConvert_ItemNotFound_SaysHowToVerifyIt verifies a conversion whose item
+// GitLab cannot find, or refuses to read without saying which, names the
+// inputs to verify and the action that lists the items.
+func TestConvert_ItemNotFound_SaysHowToVerifyIt(t *testing.T) {
+	for _, tc := range []struct {
+		name, answer, want string
+	}{
+		{"no such namespace", `{"data":{"namespace":null}}`, "work item not found"},
+		{"a refusal that names no cause", `{"data":{"namespace":null},"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`, toolutil.GraphQLResourceUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tc.answer)
+			}))
+			_, err := Convert(t.Context(), client, convertInput())
+			if err == nil || !strings.Contains(err.Error(), tc.want) ||
+				!strings.HasSuffix(err.Error(), ". Suggestion: verify full_path and work_item_iid with issue.work_item_list") {
+				t.Errorf("error = %v, want one saying %q and how to verify the item", err, tc.want)
+			}
+		})
+	}
+}
+
 // TestConvert_HTTPFailure_IsReturned verifies a request GitLab fails at
 // either step is an error: the lookup of the item, which stops the
 // conversion, and the conversion itself.
