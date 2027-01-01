@@ -202,7 +202,7 @@ func TestRegisterAll_CatalogBackedMatchesCatalogProjectionToolNames(t *testing.T
 			// registering the expected surface the way the real one registers
 			// is what the test claims the two are equivalent apart from.
 			RegisterIndividualCatalogTools(expectedServer, catalog, IndividualCatalogRegisterOptions{IncludeStandaloneUtilities: true, SchemaCacheKey: IndividualSchemaCacheKey(tier, edition.BuildEnterprise)})
-			RegisterMetaStandaloneTools(expectedServer, tc.client)
+			RegisterMetaStandaloneTools(expectedServer, tc.client, tier, edition.BuildEnterprise)
 			expectedNames := toolNamesFromServer(t, expectedServer)
 
 			catalogServer := mcp.NewServer(&mcp.Implementation{Name: "catalog", Version: "0.0.1"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: testSchemaCache})

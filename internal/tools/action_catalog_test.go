@@ -2805,8 +2805,8 @@ func TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicens
 
 // TestActionCatalog_KeysOfAnotherInstance_AreTaggedAtEveryDepth verifies that a
 // key GitLab's ee/ entities send carries the need GitLab's code asks for before
-// it sends the key, below the root too, where the output schema is not pruned
-// and the tag is all that says it. A need other than the build is read on an
+// it sends the key, below the root too, since the tag decides which output
+// schemas leave the key out. A need other than the build is read on an
 // Enterprise Edition without a license, which is the instance that must not be
 // told it gets the key.
 func TestActionCatalog_KeysOfAnotherInstance_AreTaggedAtEveryDepth(t *testing.T) {
@@ -2864,6 +2864,89 @@ func TestActionCatalog_KeysOfAnotherInstance_AreTaggedAtEveryDepth(t *testing.T)
 				}
 			}
 		})
+	}
+}
+
+// outputLandmarks are keys of an answer that not every instance sends, at the
+// root of a schema and in the entries of a list, by whether the schema of
+// Community Edition, of an Enterprise Edition without a license, at Premium and
+// at Ultimate, and of a Free GitLab.com lists each.
+var outputLandmarks = []struct {
+	id    actioncatalog.ActionID
+	field string
+	lists [5]bool
+}{
+	{"environment.deployment_list", "deployments[].approvals", [5]bool{false, true, true, true, true}},
+	{"group.members", "members[].member_role", [5]bool{false, false, false, true, false}},
+	{"interactive.issue_create", "epic", [5]bool{false, false, true, true, false}},
+	{"interactive.issue_create", "health_status", [5]bool{false, false, false, true, false}},
+	{"interactive.mr_create", "approvals_before_merge", [5]bool{false, false, true, true, false}},
+	{"interactive.project_create", "compliance_frameworks", [5]bool{false, true, true, true, true}},
+	{"interactive.project_create", "path_with_namespace", [5]bool{true, true, true, true, true}},
+	{"project.members", "members[].email", [5]bool{false, true, true, true, true}},
+	{"project.members", "members[].is_using_seat", [5]bool{false, true, true, true, true}},
+	{"project.members", "members[].username", [5]bool{true, true, true, true, true}},
+	{"user.namespace_list", "namespaces[].additional_purchased_storage_size", [5]bool{false, false, false, false, true}},
+}
+
+// TestActionCatalog_OutputSchemas_LeaveOutWhatTheInstanceDoesNotSend walks
+// every action an instance is served, the standalone ones with them, and holds
+// its output schema to the type it describes at every depth: a field whose tag
+// needs another tier or another build is not in it, and the object it was taken
+// from accepts a key it does not list, since GitLab may send the field all the
+// same and the server must not refuse its own answer. [outputLandmarks] says
+// what that comes to for keys a reader looks for.
+func TestActionCatalog_OutputSchemas_LeaveOutWhatTheInstanceDoesNotSend(t *testing.T) {
+	for i, instance := range []struct {
+		name   string
+		client *gitlabclient.Client
+		tier   edition.Tier
+		build  edition.Build
+	}{
+		{"Community Edition", nil, edition.Free, edition.BuildCommunity},
+		{"Enterprise Edition without a license", nil, edition.Free, edition.BuildEnterprise},
+		{"Premium", nil, edition.Premium, edition.BuildEnterprise},
+		{"Ultimate", nil, edition.Ultimate, edition.BuildEnterprise},
+		{"GitLab.com Free", newGitLabDotComClient(t), edition.Free, edition.BuildGitLabDotCom},
+	} {
+		t.Run(instance.name, func(t *testing.T) {
+			catalog, err := dynamictools.AddStandaloneCatalog(
+				mustBuildActionCatalog(t, instance.client, ActionCatalogOptions{Tier: instance.tier, Build: instance.build, IncludeMCP: true}),
+				instance.client,
+				dynamictools.StandaloneOptions{Specs: StandaloneSurfaceToolSpecsFor(instance.client, instance.tier, instance.build)},
+			)
+			if err != nil {
+				t.Fatalf("AddStandaloneCatalog() error = %v", err)
+			}
+			for _, action := range catalog.Actions() {
+				for field, needs := range toolutil.TierPrunedFields(action.Route.OutputType, instance.tier, instance.build) {
+					assertOutputFieldLeftOut(t, action, field, needs)
+				}
+			}
+			for _, landmark := range outputLandmarks {
+				if _, lists := schemaPropertyAt(actionOutputSchema(t, catalog, landmark.id), landmark.field); lists != landmark.lists[i] {
+					t.Errorf("%s lists %s = %t, want %t", landmark.id, landmark.field, lists, landmark.lists[i])
+				}
+			}
+		})
+	}
+}
+
+// assertOutputFieldLeftOut holds the output schema of action to not listing
+// field, a path into it, and the object that would hold the field to accepting
+// a key it does not list.
+func assertOutputFieldLeftOut(t *testing.T, action actioncatalog.Action, field, needs string) {
+	t.Helper()
+	schema := action.Route.OutputSchema
+	if _, lists := schemaPropertyAt(schema, field); lists {
+		t.Errorf("%s lists %s, which needs %s", action.ID, field, needs)
+	}
+	if holderPath, _, nested := strings.CutLast(field, "."); nested {
+		holder, _ := schemaPropertyAt(schema, holderPath)
+		schema = entrySchema(holder)
+	}
+	if open, _ := schema["additionalProperties"].(bool); !open {
+		t.Errorf("%s refuses an answer that carries %s, which its schema leaves out", action.ID, field)
 	}
 }
 

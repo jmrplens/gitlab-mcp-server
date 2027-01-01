@@ -1111,7 +1111,9 @@ func measureTierFootprintWithPrompts(client *gitlabclient.Client, tier edition.T
 		IncludeMCP: true,
 	}))
 
-	dynamicCatalog := cmdutil.Must(dynamictools.AddStandaloneCatalog(metaCatalog, client, dynamictools.StandaloneOptions{}))
+	dynamicCatalog := cmdutil.Must(dynamictools.AddStandaloneCatalog(metaCatalog, client, dynamictools.StandaloneOptions{
+		Specs: tools.StandaloneSurfaceToolSpecsFor(client, tier, edition.DescribedBuild(tier)),
+	}))
 	metaRoutes := metaCatalog.ActionMaps()
 	dynamicRoutes := dynamicCatalog.ActionMaps()
 	reachableActions := countActions(dynamicRoutes)

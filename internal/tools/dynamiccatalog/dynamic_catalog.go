@@ -93,6 +93,7 @@ func build(client *gitlabclient.Client, dotcom bool, cfg *config.ServerConfig) (
 	withheld.ByTier = byTier
 	withStandalone, standaloneErr := addStandaloneCatalog(filtered, client, dynamictools.StandaloneOptions{
 		ExcludeTools: cfg.ExcludeTools,
+		Specs:        gitlabtools.StandaloneSurfaceToolSpecsFor(client, cfg.Tier, cfg.Build),
 	})
 	if standaloneErr != nil {
 		return nil, gitlabtools.WithheldActions{}, fmt.Errorf("add standalone dynamic actions: %w", standaloneErr)

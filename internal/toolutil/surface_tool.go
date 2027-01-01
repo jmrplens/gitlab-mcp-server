@@ -19,6 +19,10 @@ type SurfaceToolRegisterOptions struct {
 	Description  string
 	Icons        []mcp.Icon
 	FormatResult FormatResultFunc
+	// SchemaLevel names what the schemas of the spec were pruned by, the tier
+	// and the build of an instance, and is empty for a spec as it is declared.
+	// A tool has one compiled schema per level in a process.
+	SchemaLevel string
 }
 
 type surfaceToolTextOnlyMarker interface {
@@ -43,9 +47,10 @@ func RegisterSurfaceToolFromSpec(server *mcp.Server, spec ActionSpec, opts Surfa
 	if formatResult == nil {
 		formatResult = MarkdownForResult
 	}
-	// Standalone utility schemas are static per tool name (no tier pruning
-	// at this layer), so the compiled form is safely shared across servers.
-	CompileToolSchemas(tool, "standalone|"+tool.Name)
+	// The name of a standalone utility and the level its schemas were pruned
+	// by decide its schemas, so the compiled form is safely shared across the
+	// servers of one level.
+	CompileToolSchemas(tool, "standalone|"+opts.SchemaLevel+"|"+tool.Name)
 	// No catalog projected this spec, and the catalog is where every other
 	// action's content kind is resolved, so the route is given it here. This
 	// is the meta and individual surfaces' one dispatcher of a spec, and

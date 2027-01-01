@@ -183,7 +183,7 @@ func TestApply_ExcludeTools_RemovesTheRegisteredNamesItLists(t *testing.T) {
 func standaloneServer(t *testing.T) *mcp.Server {
 	t.Helper()
 	server := newServer()
-	gitlabtools.RegisterMetaStandaloneTools(server, testutil.NewTestClient(t, http.NotFoundHandler()))
+	gitlabtools.RegisterMetaStandaloneTools(server, testutil.NewTestClient(t, http.NotFoundHandler()), edition.Free, edition.BuildCommunity)
 	addTool(server, "gitlab_issue", false)
 	return server
 }
@@ -451,7 +451,7 @@ func TestApply_MetaSurface_ReachesTheInteractiveFlows(t *testing.T) {
 		}
 		server := newServer()
 		gitlabtools.RegisterMetaCatalog(server, catalog)
-		gitlabtools.RegisterMetaStandaloneTools(server, client)
+		gitlabtools.RegisterMetaStandaloneTools(server, client, cfg.Tier, cfg.Build)
 		Apply(t.Context(), server, cfg, config.ToolSurfaceMeta, catalog)
 		return server
 	}
@@ -524,7 +524,7 @@ func TestApply_ReadAPIOnly_WithdrawsTheStandaloneToolsReadAPIDoesNotReach(t *tes
 	}
 	server := newServer()
 	gitlabtools.RegisterMetaCatalog(server, catalog)
-	gitlabtools.RegisterMetaStandaloneTools(server, client)
+	gitlabtools.RegisterMetaStandaloneTools(server, client, cfg.Tier, cfg.Build)
 
 	Apply(t.Context(), server, cfg, config.ToolSurfaceMeta, catalog)
 
@@ -576,7 +576,7 @@ func TestApply_ReadAPIOnlyUnderSafeMode_PreviewsTheWritesOnTheIndividualSurface(
 		IncludeStandaloneUtilities: true,
 		SchemaCacheKey:             gitlabtools.IndividualSchemaCacheKey(cfg.Tier, edition.BuildEnterprise),
 	})
-	gitlabtools.RegisterMetaStandaloneTools(server, client)
+	gitlabtools.RegisterMetaStandaloneTools(server, client, cfg.Tier, cfg.Build)
 
 	Apply(t.Context(), server, cfg, config.ToolSurfaceIndividual, catalog)
 

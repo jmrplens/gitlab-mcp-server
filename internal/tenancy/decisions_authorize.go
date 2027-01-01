@@ -219,6 +219,8 @@ func authorizeDecisions() []Decision {
 				enforce(pkgTools, "TierWithheld"),
 				refuse(pkgTools, "filterActionSpecGroupsByTier"),
 				enforce(pkgTools, "pruneSpecFieldsByTier"),
+				enforce(pkgTools, "pruneRouteFieldsByTier"),
+				enforce(pkgTools, "StandaloneSurfaceToolSpecsFor"),
 				enforce(pkgToolutil, "TierPrunedFields"),
 				enforce(pkgToolutil, "TierPrunedInput"),
 				enforce(pkgToolutil, "ServesNeed"),

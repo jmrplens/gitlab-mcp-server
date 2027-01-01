@@ -3027,7 +3027,7 @@ func registerConfiguredToolSurfaceWithCatalog(server *mcp.Server, client *gitlab
 		withheld.RecordTier(metaWithheld.ByTier, cfg.Served())
 		withheld.RecordCredentialKind(metaWithheld.ByCredentialKind, cfg.PersonalTokensRefused)
 		gitlabtools.RegisterMetaCatalog(server, filteredCatalog)
-		gitlabtools.RegisterMetaStandaloneToolsFor(server, client, gitlabtools.MetaActionCalls(filteredCatalog))
+		gitlabtools.RegisterMetaStandaloneToolsFor(server, client, cfg.Tier, cfg.Build, gitlabtools.MetaActionCalls(filteredCatalog))
 		return serverSurfaceRegistration{
 			metaSchemaRoutes: filteredCatalog.ActionMaps(),
 			surfaceCatalog:   filteredCatalog,
@@ -3073,7 +3073,7 @@ func registerConfiguredToolSurfaceWithCatalog(server *mcp.Server, client *gitlab
 			// changing any surviving tool's schema.
 			SchemaCacheKey: gitlabtools.IndividualSchemaCacheKey(cfg.Tier, cfg.Build),
 		})
-		gitlabtools.RegisterMetaStandaloneToolsFor(server, client, gitlabtools.IndividualActionCalls(individualCatalog))
+		gitlabtools.RegisterMetaStandaloneToolsFor(server, client, cfg.Tier, cfg.Build, gitlabtools.IndividualActionCalls(individualCatalog))
 		return serverSurfaceRegistration{
 			surfaceCatalog:  individualCatalog,
 			excludedActions: individualExcluded,

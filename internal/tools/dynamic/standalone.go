@@ -21,6 +21,11 @@ import (
 // answered one as unknown rather than as withheld.
 type StandaloneOptions struct {
 	ExcludeTools []string
+	// Specs are the standalone tools as the instance of a session is served
+	// them (tools.StandaloneSurfaceToolSpecsFor). Left out, every one is added
+	// as it is declared, with the fields of every tier and build, which is
+	// what a reader of the whole catalog wants.
+	Specs []actioncatalog.SurfaceToolSpec
 }
 
 // AddStandaloneRoutes adds non-meta standalone tools to the canonical dynamic
@@ -43,7 +48,11 @@ func AddStandaloneCatalog(catalog *actioncatalog.Catalog, client *gitlabclient.C
 	} else {
 		catalog = catalog.Clone()
 	}
-	return surfaces.AddToolCatalog(catalog, surfaces.StandaloneToolSpecs(client), surfaces.CatalogOptions{
+	specs := opts.Specs
+	if specs == nil {
+		specs = surfaces.StandaloneToolSpecs(client)
+	}
+	return surfaces.AddToolCatalog(catalog, specs, surfaces.CatalogOptions{
 		ExcludeToolNames: opts.ExcludeTools,
 	})
 }

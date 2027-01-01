@@ -548,6 +548,43 @@ func TestBuild_AddsTheStandaloneActionsAfterFiltering(t *testing.T) {
 // in front of an address's colon, dot or '@'.
 var escapedAddressOpener = regexp.MustCompile(`\\[:.@]`)
 
+// TestBuild_GuidedFlowAnswers_DescribeWhatTheInstanceSends verifies that the
+// output schema find returns for a guided flow leaves out the keys the
+// instance of the session never sends, as the schema of the create action it
+// ends in does: the flows join the catalog after the tier pruned it, and kept
+// every key until they were pruned on their own.
+func TestBuild_GuidedFlowAnswers_DescribeWhatTheInstanceSends(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		tier  edition.Tier
+		build edition.Build
+		lists bool
+	}{
+		{"Community Edition", edition.Free, edition.BuildCommunity, false},
+		{"Ultimate", edition.Ultimate, edition.BuildEnterprise, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			catalog, _, err := Build(nil, &config.ServerConfig{Tier: tc.tier, Build: tc.build})
+			if err != nil {
+				t.Fatalf("Build() error = %v", err)
+			}
+			for _, id := range []actioncatalog.ActionID{"interactive.project_create", "project.create"} {
+				action, ok := catalog.Action(id)
+				if !ok {
+					t.Fatalf("%s is not in the catalog", id)
+				}
+				properties, _ := action.Route.OutputSchema["properties"].(map[string]any)
+				if _, both := properties["path_with_namespace"]; !both {
+					t.Errorf("%s lists no path_with_namespace, which every instance sends", id)
+				}
+				if _, lists := properties["compliance_frameworks"]; lists != tc.lists {
+					t.Errorf("%s lists compliance_frameworks = %t, want %t", id, lists, tc.lists)
+				}
+			}
+		})
+	}
+}
+
 // TestBuild_CatalogProse_ReachesDiscoveryWithItsAddressesAsWritten walks the
 // whole catalog the widest session is served, GitLab.com at Ultimate with the
 // standalone actions, and holds what the registry renders about each action. A
