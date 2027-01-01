@@ -20,6 +20,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/surfaces"
@@ -106,6 +107,41 @@ func TestRegisterMetaStandaloneTools_OutputSchemas_FollowTheInstance(t *testing.
 			}
 			if _, lists := schemaPropertyAt(schema, "compliance_frameworks"); lists != tc.lists {
 				t.Errorf("the schema lists compliance_frameworks = %t, want %t", lists, tc.lists)
+			}
+		})
+	}
+}
+
+// TestStandaloneSurfaceToolSpecsFor_AnUnreadBuild_IsWhatTheInstanceImplies
+// verifies the guided flows are pruned for the build an instance is known to
+// run though nobody read it: the host name tells GitLab.com and a paid tier
+// tells Enterprise Edition, and any other instance is taken for one that has
+// neither's keys.
+func TestStandaloneSurfaceToolSpecsFor_AnUnreadBuild_IsWhatTheInstanceImplies(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		client *gitlabclient.Client
+		tier   edition.Tier
+		// enterprise is whether the keys every Enterprise Edition sends are
+		// listed, and dotcom whether the ones GitLab.com alone sends are.
+		enterprise, dotcom bool
+	}{
+		{name: "GitLab.com", client: newGitLabDotComClient(t), tier: edition.Free, enterprise: true, dotcom: true},
+		{name: "a self-managed instance at Free", tier: edition.Free},
+		{name: "a self-managed instance at Premium", tier: edition.Premium, enterprise: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			specs := StandaloneSurfaceToolSpecsFor(tc.client, tc.tier, edition.BuildUnknown)
+			i := slices.IndexFunc(specs, func(spec actioncatalog.SurfaceToolSpec) bool { return spec.Name == "gitlab_interactive_project_create" })
+			if i < 0 {
+				t.Fatal("gitlab_interactive_project_create has no spec")
+			}
+			schema := specs[i].Route.OutputSchema
+			if _, lists := schemaPropertyAt(schema, "compliance_frameworks"); lists != tc.enterprise {
+				t.Errorf("the schema lists compliance_frameworks = %t, want %t", lists, tc.enterprise)
+			}
+			if _, lists := schemaPropertyAt(schema, "web_based_commit_signing_enabled"); lists != tc.dotcom {
+				t.Errorf("the schema lists web_based_commit_signing_enabled = %t, want %t", lists, tc.dotcom)
 			}
 		})
 	}
