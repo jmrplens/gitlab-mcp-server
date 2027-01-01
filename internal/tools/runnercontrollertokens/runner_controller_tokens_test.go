@@ -474,6 +474,42 @@ func TestRotate_Refusals_CarryTheHintOfTheirStatus(t *testing.T) {
 	}
 }
 
+// TestOneTokenActions_NotFound_SayToCheckBothIDs holds the suggestion for a 404
+// to the two things it can mean on a route that names a token: GitLab answers
+// the same bare 404 for a controller that does not exist and for a token the
+// controller does not have active.
+func TestOneTokenActions_NotFound_SayToCheckBothIDs(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	actions := map[string]func() error{
+		"get": func() error {
+			_, err := Get(t.Context(), client, GetInput{ControllerID: 1, TokenID: 10})
+			return err
+		},
+		"rotate": func() error {
+			_, err := Rotate(t.Context(), client, RotateInput{ControllerID: 1, TokenID: 10})
+			return err
+		},
+		"revoke": func() error {
+			return Revoke(t.Context(), client, RevokeInput{ControllerID: 1, TokenID: 10})
+		},
+	}
+	for name, call := range actions {
+		t.Run(name, func(t *testing.T) {
+			err := call()
+			if err == nil {
+				t.Fatal(errExpAPIErr)
+			}
+			for _, want := range []string{"controller_id with runner.controller_list", "token_id with runner.controller_token_list"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %v, want it to say %q", err, want)
+				}
+			}
+		})
+	}
+}
+
 // TestRotate_ContextCancelled verifies that Rotate respects context cancellation.
 func TestRotate_ContextCancelled(t *testing.T) {
 	client := testutil.NewTestClient(t, nopHandler())

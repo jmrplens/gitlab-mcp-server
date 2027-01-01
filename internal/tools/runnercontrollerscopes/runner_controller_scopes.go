@@ -197,8 +197,10 @@ func RemoveInstanceScope(ctx context.Context, client *gitlabclient.Client, input
 			return toolutil.WrapErrWithHint("remove instance scope", err,
 				"removing instance scope requires admin privileges")
 		}
+		// Removing a scope that is not there is a success in GitLab, so a 404
+		// is about the controller.
 		return toolutil.WrapErrWithStatusHint("remove instance scope", err, http.StatusNotFound,
-			"the controller may not have instance scope assigned. Use runner.controller_scope_list to verify")
+			"verify controller_id with runner.controller_list")
 	}
 	return nil
 }
@@ -265,8 +267,10 @@ func RemoveRunnerScope(ctx context.Context, client *gitlabclient.Client, input R
 			return toolutil.WrapErrWithHint("remove runner scope", err,
 				"removing runner scope requires admin privileges")
 		}
+		// Removing a scope that is not there is a success in GitLab, so a 404
+		// is about the controller or the runner.
 		return toolutil.WrapErrWithStatusHint("remove runner scope", err, http.StatusNotFound,
-			"the runner may not be scoped to this controller. Use runner.controller_scope_list to verify")
+			"verify controller_id with runner.controller_list and runner_id with runner.list_all")
 	}
 	return nil
 }

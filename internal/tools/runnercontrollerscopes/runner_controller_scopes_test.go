@@ -257,7 +257,8 @@ func TestRemoveInstanceScope_APIError(t *testing.T) {
 	}
 }
 
-// TestRemoveInstanceScope_NotFound verifies missing instance scope hints.
+// TestRemoveInstanceScope_NotFound verifies that a 404 is blamed on the
+// controller, since GitLab answers success when there is no scope to remove.
 func TestRemoveInstanceScope_NotFound(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"not found"}`)
@@ -266,8 +267,8 @@ func TestRemoveInstanceScope_NotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpAPIErr)
 	}
-	if !strings.Contains(err.Error(), "may not have instance scope") {
-		t.Fatalf("error = %v, want missing instance scope hint", err)
+	if want := "verify controller_id with runner.controller_list"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("error = %v, want it to say %q", err, want)
 	}
 }
 
@@ -445,7 +446,9 @@ func TestRemoveRunnerScope_APIError(t *testing.T) {
 	}
 }
 
-// TestRemoveRunnerScope_NotFound verifies missing runner scope hints.
+// TestRemoveRunnerScope_NotFound verifies that a 404 is blamed on the
+// controller or the runner, since GitLab answers success when the runner is not
+// scoped to the controller.
 func TestRemoveRunnerScope_NotFound(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"not found"}`)
@@ -454,8 +457,8 @@ func TestRemoveRunnerScope_NotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpAPIErr)
 	}
-	if !strings.Contains(err.Error(), "may not be scoped") {
-		t.Fatalf("error = %v, want missing runner scope hint", err)
+	if want := "verify controller_id with runner.controller_list and runner_id with runner.list_all"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("error = %v, want it to say %q", err, want)
 	}
 }
 
