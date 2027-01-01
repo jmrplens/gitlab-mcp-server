@@ -125,6 +125,44 @@ func TestFinishToolResult_UnsentFields_AreLeftOutWhereTheyHoldNothing(t *testing
 	}
 }
 
+// unsentCommit is an output that names its own canonical resource and has a
+// field only an Enterprise Edition sends.
+type unsentCommit struct {
+	selfNamedCommit
+	Lock bool `json:"lock" build:"ee"`
+}
+
+// TestFinishToolResult_AnOutputThatNamesItself_StillDoesWithoutAnUnsentField
+// verifies that leaving a key out of an answer leaves the rest of the output
+// as it was to what runs next: the resource embedded after it carries the URI
+// the output names, not the reference the call gave, and the same JSON the
+// structured output is.
+func TestFinishToolResult_AnOutputThatNamesItself_StillDoesWithoutAnUnsentField(t *testing.T) {
+	route := ActionRoute{
+		EmbeddedResource: "gitlab://project/{project_id}/commit/{sha}",
+		UnsentOutput:     UnsentOutputFields(reflect.TypeFor[unsentCommit](), edition.BuildCommunity),
+	}
+	formatted := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "commit"}}}
+
+	result, structured := FinishToolResult(formatted, unsentCommit{SHA: "0123abcd"}, route, map[string]any{"project_id": "42", "sha": "main"})
+
+	const want = `{"id":"0123abcd"}`
+	encoded, err := json.Marshal(structured)
+	if err != nil || string(encoded) != want {
+		t.Errorf("structured output = %s, %v; want %s", encoded, err, want)
+	}
+	if len(result.Content) != 2 {
+		t.Fatalf("content blocks = %d, want the text and the resource", len(result.Content))
+	}
+	embedded, ok := result.Content[1].(*mcp.EmbeddedResource)
+	if !ok {
+		t.Fatalf("second block = %T, want *mcp.EmbeddedResource", result.Content[1])
+	}
+	if embedded.Resource.URI != "gitlab://project/42/commit/0123abcd" || embedded.Resource.Text != want {
+		t.Errorf("embedded %s holding %s, want the commit's own URI and %s", embedded.Resource.URI, embedded.Resource.Text, want)
+	}
+}
+
 // TestWithoutUnsentFields_WhatItCannotRead_ComesBackAsItCame verifies the
 // outputs the pass leaves to the encoder that runs next: one that does not
 // encode, one with nothing to leave out, and a document cut short at either of

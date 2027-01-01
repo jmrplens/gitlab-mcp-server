@@ -62,7 +62,8 @@ func writesItsZero(rt reflect.Type, path string) bool {
 // never sends ([ActionRoute.UnsentOutput]), where they hold nothing: a value
 // there is one GitLab did send, and it stays. A result with nothing to leave
 // out is returned as it came, its type included; any other as its JSON, its
-// fields in the order they had.
+// fields in the order they had, which still names its own resource when result
+// did ([ResourceURIParamsProvider]), since the embed that runs next asks it.
 func withoutUnsentFields(result any, route ActionRoute) any {
 	if len(route.UnsentOutput) == 0 {
 		return result
@@ -76,7 +77,17 @@ func withoutUnsentFields(result any, route ActionRoute) any {
 	if !dropped {
 		return result
 	}
+	if provider, ok := result.(ResourceURIParamsProvider); ok {
+		return namedDocument{RawMessage: kept, ResourceURIParamsProvider: provider}
+	}
 	return json.RawMessage(kept)
+}
+
+// namedDocument is the JSON of an output together with the resource the output
+// named. It encodes as the JSON alone.
+type namedDocument struct {
+	json.RawMessage
+	ResourceURIParamsProvider
 }
 
 // dropEmptyMembers returns document without the members unsent names whose
