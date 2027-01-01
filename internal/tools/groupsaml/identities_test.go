@@ -141,30 +141,47 @@ func TestIdentity_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 }
 
 // TestIdentity_Refusal_CarriesTheSAMLHint holds a refusal of each kind of
-// request to the hint naming what the identities need.
+// request to the hint naming what the identities need where it can be right:
+// for a missing permission and for what GitLab does not find, and on the
+// listing for the 400 it answers a group with no SAML provider. The 400 of an
+// update is the validation of the value sent, and the rate limit says nothing
+// of the group.
 func TestIdentity_Refusal_CarriesTheSAMLHint(t *testing.T) {
+	list := func(ctx context.Context, c *gitlab.Client) error {
+		_, err := ListIdentities(ctx, c, IdentityListInput{GroupID: "7"})
+		return err
+	}
+	update := func(ctx context.Context, c *gitlab.Client) error {
+		_, err := UpdateIdentity(ctx, c, IdentityUpdateInput{GroupID: "7", UID: "old", ExternUID: "new"})
+		return err
+	}
+	remove := func(ctx context.Context, c *gitlab.Client) error {
+		return DeleteIdentity(ctx, c, IdentityInput{GroupID: "7", UID: "old"})
+	}
 	tests := []struct {
-		name string
-		call func(context.Context, *gitlab.Client) error
+		name   string
+		status int
+		call   func(context.Context, *gitlab.Client) error
+		hinted bool
 	}{
-		{name: "list", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := ListIdentities(ctx, c, IdentityListInput{GroupID: "7"})
-			return err
-		}},
-		{name: "update", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := UpdateIdentity(ctx, c, IdentityUpdateInput{GroupID: "7", UID: "old", ExternUID: "new"})
-			return err
-		}},
-		{name: "delete", call: func(ctx context.Context, c *gitlab.Client) error {
-			return DeleteIdentity(ctx, c, IdentityInput{GroupID: "7", UID: "old"})
-		}},
+		{name: "list, not found", status: http.StatusNotFound, call: list, hinted: true},
+		{name: "list, no SAML provider", status: http.StatusBadRequest, call: list, hinted: true},
+		{name: "list, the rate limit", status: http.StatusTooManyRequests, call: list},
+		{name: "update, not found", status: http.StatusNotFound, call: update, hinted: true},
+		{name: "update, forbidden", status: http.StatusForbidden, call: update, hinted: true},
+		{name: "update, an invalid value", status: http.StatusBadRequest, call: update},
+		{name: "delete, not found", status: http.StatusNotFound, call: remove, hinted: true},
+		{name: "delete, a failure", status: http.StatusInternalServerError, call: remove},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got atomic.Value
-			err := tt.call(t.Context(), identityClient(t, http.StatusNotFound, `{"message":"404 Not found"}`, &got))
-			if err == nil || !strings.Contains(err.Error(), "SAML SSO configured") {
-				t.Errorf("error = %v, want the SAML hint", err)
+			err := tt.call(t.Context(), identityClient(t, tt.status, `{"message":"refused"}`, &got))
+			if !toolutil.IsHTTPStatus(err, tt.status) {
+				t.Fatalf("error = %v, want GitLab's %d", err, tt.status)
+			}
+			if hinted := strings.Contains(err.Error(), samlIdentityHint); hinted != tt.hinted {
+				t.Errorf("error = %q, hinted = %t, want %t", err, hinted, tt.hinted)
 			}
 		})
 	}

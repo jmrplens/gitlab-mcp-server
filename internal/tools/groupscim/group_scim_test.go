@@ -188,12 +188,12 @@ func TestGet_CancelledContext(t *testing.T) {
 }
 
 // TestGet_APIError verifies that Get returns a wrapped error when the GitLab API responds with an error status.
-// The mock GitLab API at /api/v4/groups/mygroup/scim/uid-123 (GET) responds with HTTP BadRequest.
+// The mock GitLab API at /api/v4/groups/mygroup/scim/uid-123 (GET) responds with HTTP NotFound.
 // It asserts that the returned error is wrapped and contains a useful hint.
 func TestGet_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/mygroup/scim/uid-123" {
-			testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"Bad Request"}`)
+			testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Identity Not Found"}`)
 			return
 		}
 		http.NotFound(w, r)
@@ -297,12 +297,12 @@ func TestUpdate_CancelledContext(t *testing.T) {
 }
 
 // TestUpdate_APIError verifies that Update returns a wrapped error when the GitLab API responds with an error status.
-// The mock GitLab API at /api/v4/groups/mygroup/scim/uid-123 (GET) responds with HTTP Forbidden.
+// The mock GitLab API at /api/v4/groups/mygroup/scim/uid-123 (PATCH) responds with HTTP NotFound.
 // It asserts that the returned error is wrapped and contains a useful hint.
 func TestUpdate_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/mygroup/scim/uid-123" {
-			testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+			testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Identity Not Found"}`)
 			return
 		}
 		http.NotFound(w, r)
@@ -413,12 +413,12 @@ func TestSCIMIdentities_UnreadableCapturedExternUID(t *testing.T) {
 }
 
 // TestDelete_APIError verifies that Delete returns a wrapped error when the GitLab API responds with an error status.
-// The mock GitLab API at /api/v4/groups/mygroup/scim/uid-123 (GET) responds with HTTP BadRequest.
+// The mock GitLab API at /api/v4/groups/mygroup/scim/uid-123 (DELETE) responds with HTTP NotFound.
 // It asserts that the returned error is wrapped and contains a useful hint.
 func TestDelete_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/mygroup/scim/uid-123" {
-			testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"Bad Request"}`)
+			testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Identity Not Found"}`)
 			return
 		}
 		http.NotFound(w, r)
@@ -429,4 +429,37 @@ func TestDelete_APIError(t *testing.T) {
 		UID:     "uid-123",
 	})
 	assertSCIMIdentityHint(t, err)
+}
+
+// TestUpdate_Refused_HintsOnlyAtTheCause verifies that a missing permission
+// names the Owner role and not the identity, and that a validation error and
+// the rate limit, which say nothing of either, go without a hint.
+func TestUpdate_Refused_HintsOnlyAtTheCause(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		message string
+		owner   bool
+	}{
+		{name: "forbidden", status: http.StatusForbidden, message: "403 Forbidden", owner: true},
+		{name: "invalid", status: http.StatusBadRequest, message: "Extern uid has already been taken"},
+		{name: "the rate limit", status: http.StatusTooManyRequests, message: "Retry later"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"`+tt.message+`"}`)
+			}))
+			err := Update(t.Context(), client, UpdateInput{GroupID: "mygroup", UID: "uid-123", ExternUID: "new"})
+			if err == nil || !strings.Contains(err.Error(), tt.message) {
+				t.Fatalf("error = %v, want GitLab's message %q", err, tt.message)
+			}
+			if got := strings.Contains(err.Error(), hintOwnerRole); got != tt.owner {
+				t.Errorf("error = %q, names the Owner role: %t, want %t", err, got, tt.owner)
+			}
+			if strings.Contains(err.Error(), hintVerifyUID) {
+				t.Errorf("error = %q, want no advice about the uid", err)
+			}
+		})
+	}
 }

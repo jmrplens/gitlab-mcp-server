@@ -25,6 +25,17 @@ const (
 	groupLDAPProviderHint = "verify group_id with group.get; pass the cn and the LDAP provider name of the link, as configured on the GitLab instance; requires Premium/Ultimate and Owner access"
 )
 
+// refusedErr wraps what GitLab refused an LDAP action of a group with: hint
+// for a missing permission and for a group, a link or a feature it does not
+// find, and GitLab's own message alone for any other answer, which names the
+// parameter it refused or the link that exists already.
+func refusedErr(operation string, err error, hint string) error {
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(operation, err, hint)
+	}
+	return toolutil.WrapErrWithStatusHint(operation, err, http.StatusNotFound, hint)
+}
+
 // The operations the two link actions that take a selector report under.
 const (
 	opAddLink    = "add group LDAP link"
@@ -115,7 +126,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) && groupExists(ctx, client, string(input.GroupID)) {
 			return ListOutput{Links: []Output{}}, nil
 		}
-		return ListOutput{}, toolutil.WrapErrWithHint("list group LDAP links", err, groupLDAPHint)
+		return ListOutput{}, refusedErr("list group LDAP links", err, groupLDAPHint)
 	}
 	out := make([]Output, len(links))
 	for i, l := range links {
@@ -159,7 +170,7 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 	}
 	link, _, err := client.GL().Groups.AddGroupLDAPLink(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint(opAddLink, err, groupLDAPLinkHint)
+		return Output{}, refusedErr(opAddLink, err, groupLDAPLinkHint)
 	}
 	return toOutput(link), nil
 }
@@ -192,7 +203,7 @@ func DeleteWithCNOrFilter(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	_, err := client.GL().Groups.DeleteGroupLDAPLinkWithCNOrFilter(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithHint(opDeleteLink, err, groupLDAPLinkHint)
+		return refusedErr(opDeleteLink, err, groupLDAPLinkHint)
 	}
 	return nil
 }
@@ -211,7 +222,7 @@ func Sync(ctx context.Context, client *gitlabclient.Client, input SyncInput) (De
 	}
 	_, err := client.GL().Groups.SyncGroupWithLDAP(string(input.GroupID), gl.WithContext(ctx))
 	if err != nil {
-		return DeleteOutput{}, toolutil.WrapErrWithHint("sync group with LDAP", err, groupLDAPHint)
+		return DeleteOutput{}, refusedErr("sync group with LDAP", err, groupLDAPHint)
 	}
 	return DeleteOutput{Status: "success", Message: "LDAP synchronization started; it runs asynchronously in the background."}, nil
 }
@@ -236,7 +247,7 @@ func DeleteForProvider(ctx context.Context, client *gitlabclient.Client, input D
 	}
 	_, err := client.GL().Groups.DeleteGroupLDAPLinkForProvider(string(input.GroupID), input.Provider, input.CN, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithHint("delete group LDAP link for provider", err, groupLDAPProviderHint)
+		return refusedErr("delete group LDAP link for provider", err, groupLDAPProviderHint)
 	}
 	return nil
 }

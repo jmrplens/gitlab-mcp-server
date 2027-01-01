@@ -72,7 +72,7 @@ func DeleteByCN(ctx context.Context, client *gitlabclient.Client, input DeleteBy
 		return toolutil.ErrRequiredString(opDeleteLinkByCN, paramLDAPCN)
 	}
 	if _, err := client.GL().Groups.DeleteGroupLDAPLink(string(input.GroupID), input.CN, gl.WithContext(ctx)); err != nil {
-		return toolutil.WrapErrWithHint(opDeleteLinkByCN, err, ldapLinkByCNHint)
+		return refusedErr(opDeleteLinkByCN, err, ldapLinkByCNHint)
 	}
 	return nil
 }
@@ -144,10 +144,10 @@ func listLDAPGroups(ctx context.Context, client *gitlabclient.Client, op, path, 
 		if toolutil.IsHTTPStatus(err, http.StatusInternalServerError) {
 			return LDAPGroupsOutput{}, toolutil.WrapErrWithHint(op, err, ldapGroupsServerError+"; "+ldapGroupsHint)
 		}
-		if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
-			return LDAPGroupsOutput{}, toolutil.WrapErrWithHint(op, err, ldapGroupsNotServed+"; "+ldapGroupsHint)
+		if toolutil.IsPermissionRefusal(err) {
+			return LDAPGroupsOutput{}, toolutil.WrapErrWithHint(op, err, ldapGroupsHint)
 		}
-		return LDAPGroupsOutput{}, toolutil.WrapErrWithHint(op, err, ldapGroupsHint)
+		return LDAPGroupsOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, ldapGroupsNotServed+"; "+ldapGroupsHint)
 	}
 	if groups == nil {
 		groups = []LDAPGroupOutput{}

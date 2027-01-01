@@ -16,7 +16,22 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-const hintVerifyEnterpriseUser = "verify user_id with enterprise_user.list; enterprise user actions only apply to users managed by the group's enterprise namespace"
+const (
+	hintVerifyEnterpriseUser = "verify user_id with enterprise_user.list; enterprise user actions only apply to users managed by the group's enterprise namespace"
+	hintOwnerRole            = "an action on an enterprise user requires the Owner role in the top-level group that manages the user"
+)
+
+// refusedErr wraps what GitLab refused a request about one enterprise user
+// with: the Owner role for a missing permission, and the user when it is not
+// one of the group's. Any other answer is GitLab's own message alone, which
+// says that the group is not a top-level one, that two-factor authentication
+// is not enabled, or that the user is the only owner of a group.
+func refusedErr(operation string, err error) error {
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(operation, err, hintOwnerRole)
+	}
+	return toolutil.WrapErrWithStatusHint(operation, err, http.StatusNotFound, hintVerifyEnterpriseUser)
+}
 
 // ListInput holds parameters for listing enterprise users.
 type ListInput struct {
@@ -367,7 +382,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, in GetInput) (Output,
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	u, _, err := client.GL().EnterpriseUsers.GetEnterpriseUser(in.GroupID.String(), in.UserID, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint("get enterprise user", err, hintVerifyEnterpriseUser)
+		return Output{}, refusedErr("get enterprise user", err)
 	}
 	extra, err := toolutil.CapturedUser(captured)
 	if err != nil {
@@ -415,15 +430,11 @@ func Update(ctx context.Context, client *gitlabclient.Client, in UpdateInput) (O
 	}
 	var u gl.User
 	if _, err = client.GL().Do(req, &u); err != nil {
-		switch {
-		case toolutil.IsPermissionRefusal(err):
-			return Output{}, toolutil.WrapErrWithHint(op, err,
-				"updating an enterprise user requires the Owner role in the top-level group that manages the user")
-		case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return Output{}, toolutil.WrapErrWithHint(op, err,
 				"group_id must name a top-level group, email must belong to one of the group's verified domains and not be taken by another account, and projects_limit must be 0 or more")
 		}
-		return Output{}, toolutil.WrapErrWithHint(op, err, hintVerifyEnterpriseUser)
+		return Output{}, refusedErr(op, err)
 	}
 	extra, err := toolutil.CapturedUser(captured)
 	if err != nil {
@@ -447,7 +458,7 @@ func Disable2FA(ctx context.Context, client *gitlabclient.Client, in Disable2FAI
 	}
 	_, err := client.GL().EnterpriseUsers.Disable2FAForEnterpriseUser(in.GroupID.String(), in.UserID, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithHint("disable 2FA for enterprise user", err, hintVerifyEnterpriseUser)
+		return refusedErr("disable 2FA for enterprise user", err)
 	}
 	return nil
 }
@@ -469,7 +480,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, in DeleteInput) er
 	}
 	_, err := client.GL().EnterpriseUsers.DeleteEnterpriseUser(in.GroupID.String(), in.UserID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithHint("delete enterprise user", err, hintVerifyEnterpriseUser+"; this action is irreversible")
+		return refusedErr("delete enterprise user", err)
 	}
 	return nil
 }

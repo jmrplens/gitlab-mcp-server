@@ -4036,20 +4036,27 @@ var credentialHintActions = []string{
 	"access.token_project_rotate_self",
 }
 
-// TestEveryAction_CredentialRefused_CarriesNoSuggestion drives every action of
-// the Ultimate catalog, with a placeholder in every required input, against a
-// GitLab that refuses the token's scope, one that refuses the account and one
+// TestEveryAction_AnswerNoHintIsAbout_CarriesNoSuggestion drives every action
+// of the Ultimate catalog, with a placeholder in every required input, against
+// a GitLab that refuses the token's scope, one that refuses the account and one
 // that refuses the token, and requires an answer with no suggestion: what a
 // handler suggests is a role, a license, an owner or an argument to check, and
 // none of the three refusals is about one. [roleHintRoutes] holds the hint
 // itself for the actions it lists; this holds that no other action gives one
 // where it cannot be right, [credentialHintActions] aside.
-func TestEveryAction_CredentialRefused_CarriesNoSuggestion(t *testing.T) {
+//
+// The fourth answer carries a status GitLab gives to nothing, so no handler
+// can have written a hint for it: a suggestion there is keyed on no cause, and
+// follows a rate limit and an instance that is down as well. Only the first
+// request of an action is answered so; what a later one is told is held by the
+// tests of its package.
+func TestEveryAction_AnswerNoHintIsAbout_CarriesNoSuggestion(t *testing.T) {
 	for name, refusal := range map[string]struct {
 		status int
 		body   string
 		hinted []string
 	}{
+		"a status no hint is for": {status: http.StatusTeapot, body: `{"message":"418 I'm a teapot"}`},
 		"a scope the token lacks": {status: http.StatusForbidden, body: `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`},
 		"a blocked account":       {status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked"}`},
 		"a revoked token":         {status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`, hinted: credentialHintActions},

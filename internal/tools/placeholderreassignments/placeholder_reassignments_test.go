@@ -188,17 +188,20 @@ func TestPlaceholders_Refusals_CarryTheHint(t *testing.T) {
 // TestPlaceholders_Refusals_NameTheOwnerRoleOnlyForAPermissionRefusal holds
 // the Owner role to an answer that leaves a missing permission open: a 403
 // carries it, while an invalid file, a group with nothing to reassign and a
-// 401 GitLab said was about the token do not.
+// 401 GitLab said was about the token do not. Only the invalid file and the
+// group say what the action works on, and the rate limit gets no hint at all.
 func TestPlaceholders_Refusals_NameTheOwnerRoleOnlyForAPermissionRefusal(t *testing.T) {
 	tests := []struct {
 		name      string
 		status    int
 		body      string
 		wantOwner bool
+		wantGroup bool
 	}{
 		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantOwner: true},
-		{name: "invalid file", status: http.StatusUnprocessableEntity, body: `{"message":"invalid file"}`},
-		{name: "nothing to reassign", status: http.StatusNotFound, body: `{"message":"404 Not found"}`},
+		{name: "invalid file", status: http.StatusUnprocessableEntity, body: `{"message":"invalid file"}`, wantGroup: true},
+		{name: "nothing to reassign", status: http.StatusNotFound, body: `{"message":"404 Not found"}`, wantGroup: true},
+		{name: "the rate limit", status: http.StatusTooManyRequests, body: `{"message":"Retry later"}`},
 		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`},
 	}
 	calls := map[string]func(context.Context, *gitlab.Client) error{
@@ -222,6 +225,9 @@ func TestPlaceholders_Refusals_NameTheOwnerRoleOnlyForAPermissionRefusal(t *test
 				}
 				if named := strings.Contains(err.Error(), hintOwnerRole); named != tt.wantOwner {
 					t.Errorf("error = %v, names the Owner role: %v, want %v", err, named, tt.wantOwner)
+				}
+				if named := strings.Contains(err.Error(), "direct transfer import"); named != tt.wantGroup {
+					t.Errorf("error = %v, says what the action works on: %v, want %v", err, named, tt.wantGroup)
 				}
 			})
 		}
