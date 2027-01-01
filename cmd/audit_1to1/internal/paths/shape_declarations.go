@@ -212,6 +212,10 @@ var declaredShapeFields = slices.Concat([]shapeDeclaration{
 	// A job's project, which GitLab renders with a block rather than an entity.
 	{Package: toolsDir + "/jobs", Type: "ProjectObject", Under: "project", Field: "ci_job_token_scope_enabled", Category: categoryRecordSilent, Reason: reasonJobProjectBlock},
 
+	// The two keys of a member write GitLab answers without the member.
+	{Package: toolsDir + "/members", Type: "WriteOutput", Field: "status", Category: categoryRecordSilent, Reason: reasonMemberWriteWithoutMember},
+	{Package: toolsDir + "/members", Type: "WriteOutput", Field: "queued_users", Category: categoryRecordSilent, Reason: reasonMemberWriteWithoutMember},
+
 	// The two keys a thread note carries on the answer to a commands-only write.
 	{Package: toolsDir + "/commitdiscussions", Type: threadNoteType, Under: "notes", Field: "quick_actions_status", Category: categoryServerDerived, Reason: reasonNoteCommandsStatus},
 	{Package: toolsDir + "/commitdiscussions", Type: threadNoteType, Under: "notes", Field: "deleted_note_id", Category: categoryServerDerived, Reason: reasonNoteCommandsDeleted},
@@ -313,6 +317,16 @@ const reasonTagSignatureMerged = "lib/api/entities/tag_signature.rb exposes sign
 	"`merge: true` block that presents X509Signature (verification_status and x509_certificate) into the same object. The " +
 	"record reads a merged block as no key of its own, so the keys the block contributes are missing from it; " +
 	"doc/api/tags.md lists both among the response attributes of the X.509 signature endpoint."
+
+// reasonMemberWriteWithoutMember answers the two keys a member write has
+// beside the member.
+const reasonMemberWriteWithoutMember = "POST /projects/:id/members declares Entities::Member and answers a call that names " +
+	"several users with the hash Members::CreateService returns (lib/api/members.rb): a `status`, with a `queued_users` map " +
+	"beside it when an administrator has to approve the role (ee/app/services/ee/members/create_service.rb), which is the " +
+	"answer doc/api/project_members.md prints. One queued user is a 202 whose `message` holds that same map " +
+	"on the POST and on the PUT (ee/lib/ee/api/helpers/members_helpers.rb), which ReadWriteAnswer in " +
+	"internal/tools/members publishes under `queued_users` too, with the status GitLab leaves out. The record keeps the " +
+	"declared entity alone, so neither key is in it."
 
 // reasonGroupLabelProjectKeys answers the two project-only keys on the group
 // label type.
