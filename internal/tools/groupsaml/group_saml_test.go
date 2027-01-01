@@ -386,7 +386,7 @@ func assertRefusals(t *testing.T, refusals []refusal, call func(*gitlabclient.Cl
 // not one of them, since GitLab answers a group without it with an empty list.
 func TestSAMLUsersList_EachRefusal_SaysItsOwnCause(t *testing.T) {
 	assertRefusals(t, []refusal{
-		{name: "a subgroup", status: http.StatusBadRequest, body: `{"message":"400 Bad request - Must be a top-level group"}`, says: []string{"Suggestion:", "top-level group"}, without: []string{"SSO"}},
+		{name: "a subgroup", status: http.StatusBadRequest, body: `{"message":"400 Bad request - Must be a top-level group"}`, says: []string{"Suggestion: GitLab lists the SAML users of a top-level group alone"}, without: []string{"SSO"}},
 		{name: "no Owner", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, says: []string{"Suggestion:", "Owner role"}, without: []string{"SSO"}},
 		{name: "no such group", status: http.StatusNotFound, body: `{"message":"404 Group Not Found"}`, says: []string{"Suggestion:", "group.get"}, without: []string{"SSO"}},
 		{name: "a failure of GitLab", status: http.StatusConflict, body: `{"message":"409 Conflict"}`, without: []string{"Suggestion:"}},
@@ -663,11 +663,10 @@ func TestSAMLLinks_EachRefusal_SaysItsOwnCause(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			permission := []string{"Suggestion: GitLab refuses a valid token here as well: ", "Owner role", "top-level group has SAML SSO", "the instance has a SAML provider", "Premium or Ultimate"}
 			assertRefusals(t, []refusal{
-				{
-					name: "the permission", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`,
-					says: []string{"Suggestion:", "Owner role", "top-level group has SAML SSO", "the instance has a SAML provider", "Premium or Ultimate"},
-				},
+				{name: "the permission", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, says: permission},
+				{name: "the permission, as a 403", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, says: permission, without: []string{"401"}},
 				{name: "the group or the link", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, says: append([]string{"Suggestion:"}, tt.lost...), without: []string{"SSO"}},
 				{name: "a revoked token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`, without: []string{"Suggestion:"}},
 				{name: "a failure of GitLab", status: http.StatusConflict, body: `{"message":"409 Conflict"}`, says: []string{"group SAML link"}, without: []string{"Suggestion:"}},
