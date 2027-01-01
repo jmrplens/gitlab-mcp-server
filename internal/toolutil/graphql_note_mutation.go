@@ -32,14 +32,16 @@ const updateNotePayloadKey = "updateNote"
 // GraphQLNoteMutation describes one work item note mutation call
 // (createNote/updateNote) so the shared executor can apply the error
 // conventions used by every GraphQL note domain (epic notes, epic
-// discussions): transport errors are wrapped with the operation name and
-// corrective hint, a refusal GitLab answers at the top level is reported as
-// that refusal, the first mutation payload error becomes "op: message", and
-// a missing note node is reported for what GitLab means by it.
+// discussions): transport errors are wrapped with the operation name, a
+// refusal GitLab answers at the top level is reported as that refusal, with
+// the corrective hint when it names no cause, the first mutation payload error
+// becomes "op: message", and a missing note node is reported for what GitLab
+// means by it.
 type GraphQLNoteMutation struct {
 	// Op is the operation name used in wrapped errors (e.g. "epicNoteCreate").
 	Op string
-	// Hint is the corrective hint attached to transport errors.
+	// Hint is the corrective hint [GraphQLRefusalWithHint] gives after the
+	// refusal that names no cause.
 	Hint string
 	// PayloadKey is the mutation payload key in the response data object
 	// ("createNote" or "updateNote").
@@ -175,11 +177,11 @@ func ExecGraphQLNoteMutation[N any](ctx context.Context, gql gl.GraphQLInterface
 		Errors []GraphQLError                    `json:"errors"`
 	}
 	if _, err := gql.Do(gl.GraphQLQuery{Query: m.Query, Variables: m.Variables}, &resp, gl.WithContext(ctx)); err != nil {
-		return GraphQLNoteMutationResult[N]{}, WrapErrWithHint(m.Op, err, m.Hint)
+		return GraphQLNoteMutationResult[N]{}, WrapErrWithMessage(m.Op, err)
 	}
 	payload := resp.Data[m.PayloadKey]
 	if payload == nil {
-		if graphQLErr := GraphQLTopLevelError(m.Op, resp.Errors); graphQLErr != nil {
+		if graphQLErr := GraphQLRefusalWithHint(m.Op, resp.Errors, m.Hint); graphQLErr != nil {
 			return GraphQLNoteMutationResult[N]{}, graphQLErr
 		}
 		return GraphQLNoteMutationResult[N]{}, errors.New(m.Op + ": GitLab answered with no " + m.PayloadKey + " payload")
@@ -238,9 +240,10 @@ func quickActionFailuresOnly(payloadErrors []string, status *QuickActionsStatusO
 }
 
 // ExecGraphQLDestroyNote runs the destroyNote work item mutation, applying
-// the shared error conventions: transport errors are wrapped with op + hint,
-// a refusal GitLab answers at the top level is reported as that refusal, and
-// the first mutation payload error becomes "op: message".
+// the shared error conventions: transport errors are wrapped with op, a
+// refusal GitLab answers at the top level is reported as that refusal, with
+// the hint when it names no cause, and the first mutation payload error
+// becomes "op: message".
 //
 // The document selects the errors alone. The payload type offers a note and a
 // quick actions status as well, and Mutations::Notes::Destroy answers with
@@ -263,11 +266,11 @@ func ExecGraphQLDestroyNote(ctx context.Context, gql gl.GraphQLInterface, op, hi
 		Query:     query,
 		Variables: map[string]any{"id": noteGID},
 	}, &resp, gl.WithContext(ctx)); err != nil {
-		return WrapErrWithHint(op, err, hint)
+		return WrapErrWithMessage(op, err)
 	}
 	payload := resp.Data["destroyNote"]
 	if payload == nil {
-		if graphQLErr := GraphQLTopLevelError(op, resp.Errors); graphQLErr != nil {
+		if graphQLErr := GraphQLRefusalWithHint(op, resp.Errors, hint); graphQLErr != nil {
 			return graphQLErr
 		}
 		return errors.New(op + ": GitLab answered with no destroyNote payload")

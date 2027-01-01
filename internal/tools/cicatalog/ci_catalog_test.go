@@ -417,6 +417,9 @@ func TestList_GraphQLErrorsAreReported(t *testing.T) {
 	if !strings.Contains(err.Error(), "doesn't accept argument") {
 		t.Errorf("List() error = %v, want it to carry the GitLab message", err)
 	}
+	if !strings.Contains(err.Error(), "the listing requires GitLab 18.1+") {
+		t.Errorf("List() error = %v, want the releases that serve the listing", err)
+	}
 }
 
 // TestList_BackwardPagination verifies that a caller following start_cursor

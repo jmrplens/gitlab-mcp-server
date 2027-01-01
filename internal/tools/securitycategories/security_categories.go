@@ -11,7 +11,6 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -154,11 +153,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		MultipleSelection: input.MultipleSelection,
 	}
 	category, err := createSecurityCategory(ctx, client, input.NamespaceID, opts)
-	if errors.Is(err, finegrained.ErrUnconfirmedWrite) {
-		return Output{}, err
-	}
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint(opCreateCategory, err, "verify namespace_id and that the token has permission on a Premium or Ultimate namespace")
+		return Output{}, err
 	}
 	return categoryOutput(category), nil
 }
@@ -187,11 +183,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		opts.Name = &name
 	}
 	category, err := updateSecurityCategory(ctx, client, input.CategoryID, input.NamespaceID, opts)
-	if errors.Is(err, finegrained.ErrUnconfirmedWrite) {
-		return Output{}, err
-	}
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint(opUpdateCategory, err, "verify category_id and namespace_id; only editable custom categories can be updated")
+		return Output{}, err
 	}
 	return categoryOutput(category), nil
 }
@@ -207,7 +200,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	}
 	attributeIDs, err := destroySecurityCategory(ctx, client, input.CategoryID)
 	if err != nil {
-		return DeleteOutput{}, toolutil.WrapErrWithHint("delete security category", err, "verify category_id; deleting a category also deletes its associated security attributes")
+		return DeleteOutput{}, err
 	}
 	return DeleteOutput{
 		Status:              "success",
@@ -231,7 +224,8 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 func createSecurityCategory(ctx context.Context, client *gitlabclient.Client, namespaceID int64, opts *gl.CreateSecurityCategoryOptions) (*gl.SecurityCategory, error) {
 	category, resp, err := client.GL().SecurityCategories.CreateSecurityCategory(namespaceID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return nil, toolutil.UnconfirmedWrite(client, resp, opCreateCategory, objectCategory, err, err)
+		return nil, toolutil.UnconfirmedWrite(client, resp, opCreateCategory, objectCategory, err,
+			toolutil.WrapAnsweredErrWithHint(opCreateCategory, resp, err, "verify namespace_id and that the token has permission on a Premium or Ultimate namespace"))
 	}
 	return category, nil
 }
@@ -239,7 +233,8 @@ func createSecurityCategory(ctx context.Context, client *gitlabclient.Client, na
 func updateSecurityCategory(ctx context.Context, client *gitlabclient.Client, categoryID, namespaceID int64, opts *gl.UpdateSecurityCategoryOptions) (*gl.SecurityCategory, error) {
 	category, resp, err := client.GL().SecurityCategories.UpdateSecurityCategory(categoryID, namespaceID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return nil, toolutil.UnconfirmedWrite(client, resp, opUpdateCategory, objectCategory, err, err)
+		return nil, toolutil.UnconfirmedWrite(client, resp, opUpdateCategory, objectCategory, err,
+			toolutil.WrapAnsweredErrWithHint(opUpdateCategory, resp, err, "verify category_id and namespace_id; only editable custom categories can be updated"))
 	}
 	return category, nil
 }
@@ -251,12 +246,12 @@ func updateSecurityCategory(ctx context.Context, client *gitlabclient.Client, ca
 // as null with no error as a result naming no category, which is read as the
 // category not found, as before the delete moved onto client-go.
 func destroySecurityCategory(ctx context.Context, client *gitlabclient.Client, categoryID int64) ([]int64, error) {
-	result, _, err := client.GL().SecurityCategories.DestroySecurityCategoryWithResult(categoryID, gl.WithContext(ctx))
-	if err != nil {
-		return nil, err
+	result, resp, err := client.GL().SecurityCategories.DestroySecurityCategoryWithResult(categoryID, gl.WithContext(ctx))
+	if err == nil && result.DeletedCategoryID == 0 {
+		err = gl.ErrNotFound
 	}
-	if result.DeletedCategoryID == 0 {
-		return nil, gl.ErrNotFound
+	if err != nil {
+		return nil, toolutil.WrapAnsweredErrWithHint("delete security category", resp, err, "verify category_id; deleting a category also deletes its associated security attributes")
 	}
 	return result.DeletedAttributeIDs, nil
 }

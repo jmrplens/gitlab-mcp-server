@@ -19,8 +19,6 @@ import (
 	"strings"
 	"testing"
 
-	gl "gitlab.com/gitlab-org/api/client-go/v3"
-
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -205,27 +203,6 @@ func TestMutations_FailedRequest_BlamesNoRoleNorLicense(t *testing.T) {
 				if strings.Contains(err.Error(), unwanted) {
 					t.Errorf("error = %q, want no %q in it", err, unwanted)
 				}
-			}
-		})
-	}
-}
-
-// TestRequestFailed_OnlyAnAnswerIsARefusal verifies that no response at all and
-// a response of any status but 200 are both a request that failed.
-func TestRequestFailed_OnlyAnAnswerIsARefusal(t *testing.T) {
-	tests := []struct {
-		name string
-		resp *gl.Response
-		want bool
-	}{
-		{"no response", nil, true},
-		{"failed status", &gl.Response{Response: &http.Response{StatusCode: http.StatusBadGateway}}, true},
-		{"answered", &gl.Response{Response: &http.Response{StatusCode: http.StatusOK}}, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := requestFailed(tt.resp); got != tt.want {
-				t.Errorf("requestFailed() = %t, want %t", got, tt.want)
 			}
 		})
 	}

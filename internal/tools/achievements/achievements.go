@@ -500,7 +500,7 @@ func UserList(ctx context.Context, client *gitlabclient.Client, input UserListIn
 
 	awards, resp, err := client.GL().Achievements.ListUserAchievements(username, opts, gl.WithContext(ctx))
 	if err != nil {
-		return UserAchievementListOutput{}, wrapErr(opUserList, err, hintUsername)
+		return UserAchievementListOutput{}, wrapErr(opUserList, resp, err, hintUsername)
 	}
 	return UserAchievementListOutput{
 		UserAchievements: toUserAchievements(awards),
@@ -527,7 +527,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	achievements, resp, err := client.GL().Achievements.ListAchievements(fullPath, opts, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, wrapErr(opList, err, hintNamespacePath)
+		return ListOutput{}, wrapErr(opList, resp, err, hintNamespacePath)
 	}
 
 	out := ListOutput{Achievements: make([]Achievement, 0, len(achievements)), Pagination: pagination(resp)}
@@ -560,7 +560,7 @@ func Recipients(ctx context.Context, client *gitlabclient.Client, input Recipien
 
 	awards, resp, err := client.GL().Achievements.ListAchievementRecipients(fullPath, input.AchievementID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return UserAchievementListOutput{}, wrapErr(opRecipients, err, hintAchievementID)
+		return UserAchievementListOutput{}, wrapErr(opRecipients, resp, err, hintAchievementID)
 	}
 	return UserAchievementListOutput{
 		UserAchievements: toUserAchievements(awards),
@@ -591,7 +591,7 @@ func UniqueUsers(ctx context.Context, client *gitlabclient.Client, input UniqueU
 
 	users, resp, err := client.GL().Achievements.ListAchievementUniqueUsers(fullPath, input.AchievementID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return UniqueUsersOutput{}, wrapErr(opUniqueUsers, err, hintAchievementID)
+		return UniqueUsersOutput{}, wrapErr(opUniqueUsers, resp, err, hintAchievementID)
 	}
 	return UniqueUsersOutput{
 		Users:      toolutil.NewUserCoreOutputs(users),
@@ -674,15 +674,16 @@ func pagination(resp *gl.Response) toolutil.GraphQLPaginationOutput {
 	}
 }
 
-// wrapErr attaches an actionable hint. These endpoints are GraphQL, so a
-// missing record arrives as the SDK's own sentinel rather than an HTTP 404 the
-// status helpers could classify, and an instance that has the feature switched
-// off answers the same way as one where the ID is simply wrong.
-func wrapErr(operation string, err error, hint string) error {
+// wrapErr attaches an actionable hint to what GitLab answered. These endpoints
+// are GraphQL, so a missing record arrives as the SDK's own sentinel rather
+// than an HTTP 404 the status helpers could classify, and an instance that has
+// the feature switched off answers the same way as one where the ID is simply
+// wrong.
+func wrapErr(operation string, resp *gl.Response, err error, hint string) error {
 	if errors.Is(err, gl.ErrNotFound) {
-		return toolutil.WrapErrWithHint(operation, err, hint+". "+hintFeatureAvailability)
+		hint += ". " + hintFeatureAvailability
 	}
-	return toolutil.WrapErrWithHint(operation, err, hint)
+	return toolutil.WrapAnsweredErrWithHint(operation, resp, err, hint)
 }
 
 // writeErr wraps the error a write's client-go call returned, the way
@@ -692,7 +693,7 @@ func wrapErr(operation string, err error, hint string) error {
 // its not-found sentinel, and the reorder's list of awards, a non-null list
 // of non-null items, as the errors a null below it writes.
 func writeErr(client *gitlabclient.Client, resp *gl.Response, operation, object string, err error, hint string) error {
-	return toolutil.UnconfirmedWrite(client, resp, operation, object, err, wrapErr(operation, err, hint))
+	return toolutil.UnconfirmedWrite(client, resp, operation, object, err, wrapErr(operation, resp, err, hint))
 }
 
 func toAchievement(a *gl.Achievement) Achievement {

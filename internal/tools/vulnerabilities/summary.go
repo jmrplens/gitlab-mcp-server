@@ -397,7 +397,7 @@ func PipelineSecuritySummary(ctx context.Context, client *gitlabclient.Client, i
 		},
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return PipelineSecuritySummaryOutput{}, toolutil.WrapErrWithHint("pipeline_security_summary", err, "verify the project fullPath and pipeline_iid are correct")
+		return PipelineSecuritySummaryOutput{}, toolutil.WrapErrWithMessage("pipeline_security_summary", err)
 	}
 
 	said := toolutil.GraphQLTopLevelError("pipeline_security_summary", resp.Errors)

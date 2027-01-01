@@ -9,6 +9,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -47,7 +48,7 @@ func TestResolveEpicGID(t *testing.T) {
 				},
 			}))
 
-			got, err := ResolveEpicGID(t.Context(), client, "group", 1)
+			got, err := ResolveEpicGID(t.Context(), client, "op", "group", 1, resolveHint)
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("ResolveEpicGID() error = %v, want containing %q", err, tt.wantErr)
@@ -64,39 +65,47 @@ func TestResolveEpicGID(t *testing.T) {
 	}
 }
 
-// TestResolveWorkItemGID_GraphQLError verifies GraphQL transport errors are
-// returned unchanged so callers can wrap them with tool-specific guidance.
-func TestResolveWorkItemGID_GraphQLError(t *testing.T) {
-	client := testutil.NewTestClient(t, testutil.GraphQLHandler(map[string]http.HandlerFunc{
-		"workItem(iid": func(w http.ResponseWriter, _ *http.Request) {
-			http.Error(w, "forbidden", http.StatusForbidden)
-		},
-	}))
+// resolveHint stands for what a caller tells [ResolveEpicGID] and
+// [ResolveWorkItemGID] to suggest when the item is not there.
+const resolveHint = "look the item up first"
 
-	_, err := ResolveWorkItemGID(t.Context(), client, "group", 1)
-	if err == nil || !strings.Contains(err.Error(), "forbidden") {
-		t.Fatalf("ResolveWorkItemGID() error = %v, want forbidden", err)
+// TestResolveWorkItemGID_HintsOnlyAtAnItemThatIsNotThere verifies that a
+// resolution that fails carries the caller's hint when GitLab answered that
+// the item does not exist, or refused it without saying why, and only then: a
+// request it rejected, limited or could not finish says nothing of the item.
+func TestResolveWorkItemGID_HintsOnlyAtAnItemThatIsNotThere(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		body   string
+		want   string
+		hinted bool
+	}{
+		{name: "no item", status: http.StatusOK, body: `{"data":{"namespace":{"workItem":null}}}`, want: "op: work item not found in", hinted: true},
+		{name: "a refusal that names no cause", status: http.StatusOK, body: `{"data":{"namespace":null},"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`, want: toolutil.GraphQLResourceUnavailable, hinted: true},
+		{name: "a refusal that names one", status: http.StatusOK, body: `{"data":{"namespace":null},"errors":[{"message":"Timeout on Namespace.workItem"}]}`, want: "Timeout on Namespace.workItem"},
+		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"forbidden"}`, want: "forbidden"},
+		{name: "a failure of GitLab's", status: http.StatusBadGateway, body: `{"message":"bad gateway"}`, want: "bad gateway"},
 	}
-}
-
-// TestResolveWorkItemGID_NotFound verifies ResolveWorkItemGID returns the
-// generic work-item not-found message when GraphQL returns no matching item.
-func TestResolveWorkItemGID_NotFound(t *testing.T) {
-	client := testutil.NewTestClient(t, testutil.GraphQLHandler(map[string]http.HandlerFunc{
-		"workItem(iid": func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondGraphQL(w, http.StatusOK, `{"namespace":{"workItem":null}}`)
-		},
-	}))
-
-	_, err := ResolveWorkItemGID(t.Context(), client, "group", 1)
-	if err == nil || !strings.Contains(err.Error(), "work item not found") {
-		t.Fatalf("ResolveWorkItemGID() error = %v, want work item not found", err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := ResolveWorkItemGID(t.Context(), client, "op", "group", 1, resolveHint)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("ResolveWorkItemGID() error = %v, want %q", err, tt.want)
+			}
+			if hinted := strings.Contains(err.Error(), resolveHint); hinted != tt.hinted {
+				t.Errorf("error = %q, hinted = %t, want %t", err, hinted, tt.hinted)
+			}
+		})
 	}
 }
 
 // gidResolver is the shape ResolveEpicGID and ResolveWorkItemGID share, so one
 // table can hold both to the request they build and to the message they return.
-type gidResolver func(context.Context, *gitlabclient.Client, string, int64) (string, error)
+type gidResolver func(ctx context.Context, client *gitlabclient.Client, op, fullPath string, iid int64, hint string) (string, error)
 
 // gidResolvers names both exported resolvers with the prefix each puts on its
 // not-found message, which is the only place the two differ.
@@ -119,8 +128,8 @@ func TestResolvers_NoItemBesideAnError_GiveGitLabsReason(t *testing.T) {
 				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 					testutil.RespondJSON(w, http.StatusOK, `{"data":`+data+`,"errors":[{"message":"Timeout on Namespace.workItem"}]}`)
 				}))
-				_, err := resolver.resolve(t.Context(), client, "group", 1)
-				if want := "resolve work item GraphQL errors: Timeout on Namespace.workItem"; err == nil || err.Error() != want {
+				_, err := resolver.resolve(t.Context(), client, "op", "group", 1, resolveHint)
+				if want := "op GraphQL errors: Timeout on Namespace.workItem"; err == nil || err.Error() != want {
 					t.Errorf("error = %v, want %q", err, want)
 				}
 			})
@@ -190,7 +199,7 @@ func TestResolveGID_Request_CarriesTheNamespaceAndIIDTheCallerAsked(t *testing.T
 				},
 			}))
 
-			got, err := tt.resolve(t.Context(), client, askedPath, askedIID)
+			got, err := tt.resolve(t.Context(), client, "op", askedPath, askedIID, resolveHint)
 			if err != nil {
 				t.Fatalf("resolve() error = %v", err)
 			}
@@ -234,7 +243,7 @@ func TestResolveGID_NotFound_MessageNamesTheNamespaceAndIID(t *testing.T) {
 				},
 			}))
 
-			_, err := tt.resolve(t.Context(), client, askedPath, askedIID)
+			_, err := tt.resolve(t.Context(), client, "op", askedPath, askedIID, resolveHint)
 			if err == nil {
 				t.Fatalf("resolve() error = nil, want %q", tt.notFoundMsg)
 			}
@@ -335,9 +344,16 @@ func TestCheckNoteOnEpic_AcceptsOnlyANoteOfTheEpicNamed(t *testing.T) {
 			wantErr: "opX: note 100 not found, or not one this token can read; find the epic's notes with group.epic_note_list",
 		},
 		{
-			name:    "the note read is refused",
-			note:    func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "boom", http.StatusInternalServerError) },
+			name: "a refusal that names no cause",
+			note: func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{"data":{"note":null},"errors":[{"message":"`+toolutil.GraphQLResourceUnavailable+`"}]}`)
+			},
 			wantErr: "verify note_id with group.epic_note_list",
+		},
+		{
+			name:    "the note read fails",
+			note:    func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "boom", http.StatusInternalServerError) },
+			wantErr: "opX: GitLab internal server error: the server encountered an unexpected condition: failed",
 		},
 	}
 	for _, tt := range tests {
@@ -500,6 +516,7 @@ func TestResolveEpicForNote_ResolvesOnlyAnEpicAndABody(t *testing.T) {
 		resolve  http.HandlerFunc
 		want     string
 		wantErr  []string
+		unwanted string
 	}{
 		{
 			name:     "an epic GitLab resolves",
@@ -522,11 +539,12 @@ func TestResolveEpicForNote_ResolvesOnlyAnEpicAndABody(t *testing.T) {
 			wantErr: []string{"opX", `epic not found in group "grp" with IID 5`, hint},
 		},
 		{
-			name:     "a lookup GitLab refuses",
+			name:     "a lookup GitLab fails",
 			fullPath: "grp",
 			body:     "note",
 			resolve:  func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "boom", http.StatusInternalServerError) },
-			wantErr:  []string{"opX", hint},
+			wantErr:  []string{"opX"},
+			unwanted: hint,
 		},
 	}
 	for _, tt := range tests {
@@ -547,10 +565,12 @@ func TestResolveEpicForNote_ResolvesOnlyAnEpicAndABody(t *testing.T) {
 			if err == nil || got != "" {
 				t.Fatalf("ResolveEpicForNote() = %q, %v, want no ID and an error", got, err)
 			}
-			for _, want := range tt.wantErr {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("ResolveEpicForNote() error = %q, want it to contain %q", err.Error(), want)
-				}
+			missing := slices.DeleteFunc(slices.Clone(tt.wantErr), func(want string) bool { return strings.Contains(err.Error(), want) })
+			if len(missing) > 0 {
+				t.Errorf("ResolveEpicForNote() error = %q, want it to contain %q", err.Error(), missing)
+			}
+			if tt.unwanted != "" && strings.Contains(err.Error(), tt.unwanted) {
+				t.Errorf("ResolveEpicForNote() error = %q, want no %q in it", err.Error(), tt.unwanted)
 			}
 		})
 	}
@@ -608,7 +628,12 @@ func TestEpicNotAnswered_NamesWhatGitLabRefusedBeforeAMissingEpic(t *testing.T) 
 		errs []toolutil.GraphQLError
 		want string
 	}{
-		{name: "no reason", want: `opX: epic not found in group "grp" with IID 5`},
+		{name: "no reason", want: `opX: epic not found in group "grp" with IID 5. Suggestion: ` + resolveHint},
+		{
+			name: "a refusal that names no cause",
+			errs: []toolutil.GraphQLError{{Message: toolutil.GraphQLResourceUnavailable}},
+			want: toolutil.GraphQLTopLevelError("opX", []toolutil.GraphQLError{{Message: toolutil.GraphQLResourceUnavailable}}).Error() + ". Suggestion: " + resolveHint,
+		},
 		{
 			name: "GitLab's reason",
 			errs: []toolutil.GraphQLError{{Message: "Field 'nope' doesn't exist on type 'WorkItem'"}},
@@ -617,7 +642,7 @@ func TestEpicNotAnswered_NamesWhatGitLabRefusedBeforeAMissingEpic(t *testing.T) 
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := EpicNotAnswered("opX", tt.errs, "grp", 5); err == nil || err.Error() != tt.want {
+			if err := EpicNotAnswered("opX", tt.errs, "grp", 5, resolveHint); err == nil || err.Error() != tt.want {
 				t.Errorf("EpicNotAnswered() error = %v, want %q", err, tt.want)
 			}
 		})

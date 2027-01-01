@@ -295,7 +295,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 			return MutateOutput{}, toolutil.WrapErrWithHint("create_work_item_saved_view", err, createServerErrorHint)
 		}
 		return MutateOutput{}, toolutil.UnconfirmedWrite(client, resp, "create_work_item_saved_view", objectSavedView, err,
-			toolutil.WrapErrWithHint("create_work_item_saved_view", err,
+			toolutil.WrapAnsweredErrWithHint("create_work_item_saved_view", resp, err,
 				"verify namespace_path is a full group or project path you can write to, and that sort is a WorkItemSort enum value such as CREATED_DESC"))
 	}
 	return mutateOutput(fmt.Sprintf("Successfully created saved view %q.", name), toItem(view)), nil
@@ -341,7 +341,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	view, resp, err := client.GL().WorkItemSavedViews.UpdateWorkItemSavedView(input.SavedViewID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return MutateOutput{}, toolutil.UnconfirmedWrite(client, resp, "update_work_item_saved_view", objectSavedView, err,
-			toolutil.WrapErrWithHint("update_work_item_saved_view", err, notFoundHint))
+			toolutil.WrapAnsweredErrWithHint("update_work_item_saved_view", resp, err, notFoundHint))
 	}
 	return mutateOutput(fmt.Sprintf("Successfully updated saved view %d.", input.SavedViewID), toItem(view)), nil
 }
@@ -354,8 +354,8 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	if input.SavedViewID <= 0 {
 		return toolutil.DeleteOutput{}, toolutil.ErrRequiredInt64("delete_work_item_saved_view", "saved_view_id")
 	}
-	if _, err := client.GL().WorkItemSavedViews.DeleteWorkItemSavedView(input.SavedViewID, gl.WithContext(ctx)); err != nil {
-		return toolutil.DeleteOutput{}, toolutil.WrapErrWithHint("delete_work_item_saved_view", err, notFoundHint)
+	if resp, err := client.GL().WorkItemSavedViews.DeleteWorkItemSavedView(input.SavedViewID, gl.WithContext(ctx)); err != nil {
+		return toolutil.DeleteOutput{}, toolutil.WrapAnsweredErrWithHint("delete_work_item_saved_view", resp, err, notFoundHint)
 	}
 	_, out, _ := toolutil.DeleteResult(fmt.Sprintf("work item saved view %d", input.SavedViewID))
 	return out, nil
@@ -375,7 +375,7 @@ func Subscribe(ctx context.Context, client *gitlabclient.Client, input Subscribe
 			return MutateOutput{}, toolutil.WrapErrWithHint("subscribe_work_item_saved_view", err, subscribeServerErrorHint)
 		}
 		return MutateOutput{}, toolutil.UnconfirmedWrite(client, resp, "subscribe_work_item_saved_view", objectSavedView, err,
-			toolutil.WrapErrWithHint("subscribe_work_item_saved_view", err, notFoundHint))
+			toolutil.WrapAnsweredErrWithHint("subscribe_work_item_saved_view", resp, err, notFoundHint))
 	}
 	return mutateOutput(fmt.Sprintf("Successfully subscribed to saved view %d.", input.SavedViewID), toItem(view)), nil
 }
@@ -391,7 +391,7 @@ func Unsubscribe(ctx context.Context, client *gitlabclient.Client, input Unsubsc
 	view, resp, err := client.GL().WorkItemSavedViews.UnsubscribeWorkItemSavedView(input.SavedViewID, gl.WithContext(ctx))
 	if err != nil {
 		return MutateOutput{}, toolutil.UnconfirmedWrite(client, resp, "unsubscribe_work_item_saved_view", objectSavedView, err,
-			toolutil.WrapErrWithHint("unsubscribe_work_item_saved_view", err, notFoundHint))
+			toolutil.WrapAnsweredErrWithHint("unsubscribe_work_item_saved_view", resp, err, notFoundHint))
 	}
 	return mutateOutput(fmt.Sprintf("Successfully unsubscribed from saved view %d.", input.SavedViewID), toItem(view)), nil
 }

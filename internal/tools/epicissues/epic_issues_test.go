@@ -1711,8 +1711,15 @@ func TestRemove_ItemTheGuardCannotRead_IsRefusedBeforeAnyWrite(t *testing.T) {
 		wantErr string
 	}{
 		{
-			name:    "the read is refused",
+			name:    "the read fails",
 			guard:   func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "boom", http.StatusInternalServerError) },
+			wantErr: "the server encountered an unexpected condition: failed",
+		},
+		{
+			name: "a refusal that names no cause",
+			guard: func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{"data": {"workItem": null}, "errors": [{"message": "`+toolutil.GraphQLResourceUnavailable+`"}]}`)
+			},
 			wantErr: "verify the item with group.epic_issue_list",
 		},
 		{

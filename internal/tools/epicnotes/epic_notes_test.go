@@ -260,16 +260,17 @@ func assertSelectsQuickActionsStatus(t *testing.T, r *http.Request) {
 	}
 }
 
-// TestCreate_EpicNotResolved_ReturnsTheReasonWithTheHint verifies that a
-// note whose epic cannot be resolved is refused under the create operation
-// with the resolution hint, both when GitLab refuses the lookup and when it
-// answers with no epic. Epics are work items, so the lookup is a GraphQL POST
+// TestCreate_EpicNotResolved_ReturnsTheReason verifies that a note whose epic
+// cannot be resolved is refused under the create operation, with the
+// resolution hint when GitLab answers with no epic and without it when it
+// rejects the lookup. Epics are work items, so the lookup is a GraphQL POST
 // rather than a REST GET, and nothing is created when it fails.
-func TestCreate_EpicNotResolved_ReturnsTheReasonWithTheHint(t *testing.T) {
+func TestCreate_EpicNotResolved_ReturnsTheReason(t *testing.T) {
 	tests := []struct {
 		name    string
 		handler http.Handler
 		wantErr string
+		hinted  bool
 	}{
 		{
 			name: "graphql error",
@@ -284,6 +285,7 @@ func TestCreate_EpicNotResolved_ReturnsTheReasonWithTheHint(t *testing.T) {
 				testutil.RespondGraphQL(w, http.StatusOK, gqlNamespaceNull)
 			}}),
 			wantErr: `epic not found in group "my-group" with IID 1`,
+			hinted:  true,
 		},
 	}
 
@@ -291,13 +293,11 @@ func TestCreate_EpicNotResolved_ReturnsTheReasonWithTheHint(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, tt.handler)
 			_, err := Create(t.Context(), client, CreateInput{FullPath: testFullPath, IID: 1, Body: "note"})
-			if err == nil {
-				t.Fatalf("Create() error = nil, want one containing %q", tt.wantErr)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("Create() error = %v, want one containing %q", err, tt.wantErr)
 			}
-			for _, want := range []string{tt.wantErr, "failed to resolve epic GID; verify full_path + iid with group.epic_list"} {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("Create() error = %q, want it to contain %q", err.Error(), want)
-				}
+			if hinted := strings.Contains(err.Error(), "failed to resolve epic GID; verify full_path + iid with group.epic_list"); hinted != tt.hinted {
+				t.Errorf("Create() error = %q, hinted = %t, want %t", err.Error(), hinted, tt.hinted)
 			}
 		})
 	}

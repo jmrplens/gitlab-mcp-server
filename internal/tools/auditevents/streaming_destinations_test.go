@@ -365,7 +365,7 @@ func TestStreamList_WhatIsNotAPage_IsAnError(t *testing.T) {
 				{name: "a null connection", body: data(s.connection("null")), want: "answered the destinations as null", hinted: true},
 				{name: "a page whose list is null", body: data(s.connection(streamNullNodes)), want: "answered the destinations as null", hinted: true},
 				{name: "a page whose list is null, and why", body: withErrors(data(s.connection(streamNullNodes)), "timed out"), want: "timed out"},
-				{name: "the refusal that names no cause", body: `{"data":` + s.connection("null") + `,"errors":[{"message":"` + streamResourceUnavailable + `"}]}`, want: streamResourceUnavailable, hinted: true},
+				{name: "the refusal that names no cause", body: `{"data":` + s.connection("null") + `,"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`, want: toolutil.GraphQLResourceUnavailable, hinted: true},
 				{name: "a refusal that names one", body: `{"data":` + s.connection("null") + `,"errors":[{"message":"insufficient scope"}]}`, want: "insufficient scope"},
 				{name: "only null destinations", body: data(s.page("null", "")), want: "answered 1 of the page's items null"},
 				{name: "settings it cannot read", body: data(s.page(s.node(5, map[string]any{"config": streamTestHeader}), "")), want: "destination " + s.gid(5) + ": GitLab answered its settings in a shape"},
@@ -396,7 +396,7 @@ func TestStreamListGroup_NoGroup_IsNotFound(t *testing.T) {
 	if !errors.Is(err, gl.ErrNotFound) || !strings.Contains(err.Error(), "no group at group_path") {
 		t.Errorf("error = %v, want a not found that names group_path", err)
 	}
-	_, err = s.list(t.Context(), fake.client(t, s, func(int) string { return refused(streamResourceUnavailable) }, ""), toolutil.GraphQLCursorPaginationInput{})
+	_, err = s.list(t.Context(), fake.client(t, s, func(int) string { return refused(toolutil.GraphQLResourceUnavailable) }, ""), toolutil.GraphQLCursorPaginationInput{})
 	if err == nil || !strings.Contains(err.Error(), streamGroupHint) {
 		t.Errorf("error = %v, want the permission hint", err)
 	}
@@ -521,7 +521,7 @@ func TestStreamWrites_WhatGitLabRefuses_IsSaid(t *testing.T) {
 					body string
 					want string
 				}{
-					{name: "a missing permission", body: refused(streamResourceUnavailable), want: s.hint},
+					{name: "a missing permission", body: refused(toolutil.GraphQLResourceUnavailable), want: s.hint},
 					{name: "a named cause", body: refused("insufficient scope"), want: "insufficient scope"},
 					{name: "no payload", body: data(`{"` + write.root + `":null}`), want: "neither the destination nor why"},
 					{name: "the rate limit, with no destination", body: payload(write.root, "null", "This endpoint has been requested too many times. Try again later."), want: "requested too many times"},
@@ -824,7 +824,7 @@ func TestStreamDelete_SendsTheIDAndSaysWhatWent(t *testing.T) {
 				})
 			}
 			for name, tt := range map[string]struct{ body, want string }{
-				"a missing permission": {body: refused(streamResourceUnavailable), want: s.hint},
+				"a missing permission": {body: refused(toolutil.GraphQLResourceUnavailable), want: s.hint},
 				"no payload":           {body: data(`{"` + s.remove + `":null}`), want: "neither a result nor an error"},
 				"a reason":             {body: data(`{"` + s.remove + `":{"errors":["it is locked"]}}`), want: "it is locked"},
 			} {

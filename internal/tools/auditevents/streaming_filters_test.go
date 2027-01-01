@@ -197,7 +197,7 @@ func TestStreamFilters_WhatGitLabRefuses_IsSaid(t *testing.T) {
 	for _, call := range streamFilterCalls() {
 		neither := "neither"
 		tests := map[string]struct{ body, want string }{
-			"a missing permission": {body: refused(streamResourceUnavailable), want: call.hint},
+			"a missing permission": {body: refused(toolutil.GraphQLResourceUnavailable), want: call.hint},
 			"a named cause":        {body: refused("namespace_path should be of group or project only."), want: "should be of group or project only"},
 			"no payload":           {body: data(`{"` + call.root + `":null}`), want: neither},
 			"a reason":             {body: call.answer("null", "with value nope is undefined."), want: "with value nope is undefined."},

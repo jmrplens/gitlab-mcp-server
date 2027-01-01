@@ -246,45 +246,6 @@ func TestDiscussionIDHelpers(t *testing.T) {
 	}
 }
 
-// TestResolveWorkItemGID_ErrorPaths verifies that ResolveWorkItemGIDPaths returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
-func TestResolveWorkItemGID_ErrorPaths(t *testing.T) {
-	tests := []struct {
-		name    string
-		handler http.Handler
-		wantErr string
-	}{
-		{
-			name: "graphql error",
-			handler: graphqlMux(map[string]http.HandlerFunc{"workItem(iid": func(w http.ResponseWriter, _ *http.Request) {
-				http.Error(w, "forbidden", http.StatusForbidden)
-			}}),
-			wantErr: "forbidden",
-		},
-		{
-			name: "missing epic",
-			handler: graphqlMux(map[string]http.HandlerFunc{"workItem(iid": func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondGraphQL(w, http.StatusOK, gqlNamespaceNull)
-			}}),
-			wantErr: "epic not found",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, tt.handler)
-			_, err := resolveWorkItemGID(t.Context(), client, testFullPath, 5)
-			if err == nil {
-				t.Fatalf("expected error containing %q", tt.wantErr)
-			}
-			if !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("error %q does not contain %q", err.Error(), tt.wantErr)
-			}
-		})
-	}
-}
-
 // --------------------------------------------------------------------------
 // List
 // --------------------------------------------------------------------------

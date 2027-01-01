@@ -17,8 +17,13 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// hintEpicGIDResolution is the shared hint when epic GID resolution fails.
-const hintEpicGIDResolution = "could not resolve epic GID; verify full_path with group.get and iid with group.epic_list"
+// The hints of a read or a write whose epic, or whose child, GitLab does not
+// find for the caller.
+const (
+	hintEpicGIDResolution  = "could not resolve epic GID; verify full_path with group.get and iid with group.epic_list"
+	hintChildGIDResolution = "could not resolve child issue GID; verify child_project_path with project.get and child_iid with issue.list"
+	hintItemInEpic         = "verify the item with group.epic_issue_list"
+)
 
 // GraphQL queries and mutations for work item hierarchy operations.
 
@@ -192,14 +197,14 @@ func checkChildOfEpic(ctx context.Context, client *gitlabclient.Client, op, role
 		Variables: map[string]any{"id": itemGID},
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithHint(op, err, "verify the item with group.epic_issue_list")
+		return toolutil.WrapErrWithMessage(op, err)
 	}
 	item := resp.Data.WorkItem
 	if item == nil {
-		if graphQLErr := toolutil.GraphQLTopLevelError(op, resp.Errors); graphQLErr != nil {
+		if graphQLErr := toolutil.GraphQLRefusalWithHint(op, resp.Errors, hintItemInEpic); graphQLErr != nil {
 			return graphQLErr
 		}
-		return fmt.Errorf("%s: %s %s not found, or not one this token can read", op, role, itemGID)
+		return fmt.Errorf("%s: %s %s not found, or not one this token can read. Suggestion: %s", op, role, itemGID, hintItemInEpic)
 	}
 	parent := item.parent()
 	if parent == nil {
@@ -351,11 +356,12 @@ type gqlMutationResponse struct {
 // authorize_granular_token (app/graphql/mutations/work_items/update.rb at
 // v19.4.1-ee), whose sentence names the permission. The payload used to be
 // read as a value, which decodes null as its zero, so a refused link, unlink
-// or reorder was reported as done.
-func workItemUpdateError(operation string, resp gqlMutationResponse) error {
+// or reorder was reported as done. hint follows the one refusal that names no
+// cause ([toolutil.GraphQLRefusalWithHint]).
+func workItemUpdateError(operation string, resp gqlMutationResponse, hint string) error {
 	payload := resp.Data.WorkItemUpdate
 	if payload == nil {
-		if graphQLErr := toolutil.GraphQLTopLevelError(operation, resp.Errors); graphQLErr != nil {
+		if graphQLErr := toolutil.GraphQLRefusalWithHint(operation, resp.Errors, hint); graphQLErr != nil {
 			return graphQLErr
 		}
 		return errors.New(operation + ": GitLab answered with no workItemUpdate payload")
@@ -434,11 +440,6 @@ func labelDetails(l gqlLabel) *toolutil.LabelDetailsOutput {
 		details.ID = id
 	}
 	return details
-}
-
-// resolveWorkItemGID resolves the GraphQL GID for a work item by namespace path and IID.
-func resolveWorkItemGID(ctx context.Context, client *gitlabclient.Client, fullPath string, iid int64) (string, error) {
-	return epicworkitems.ResolveWorkItemGID(ctx, client, fullPath, iid)
 }
 
 // ListInput defines parameters for listing child issues of an epic.
@@ -568,18 +569,12 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint("epicIssueList", err,
-			"verify full_path (group path) with group.get and iid with group.epic_list; epics require GitLab Premium or Ultimate")
+		return ListOutput{}, toolutil.WrapErrWithMessage("epicIssueList", err)
 	}
 
-	// GitLab answers a rejected document with HTTP 200 and a top-level errors
-	// array, which client-go does not turn into an error, so a query the
-	// instance refused would otherwise be reported as a missing epic.
 	if resp.Data.Namespace == nil || resp.Data.Namespace.WorkItem == nil {
-		if graphQLErr := toolutil.GraphQLTopLevelError("epicIssueList", resp.Errors); graphQLErr != nil {
-			return ListOutput{}, graphQLErr
-		}
-		return ListOutput{}, fmt.Errorf("epicIssueList: epic not found in group %q with IID %d", input.FullPath, input.IID)
+		return ListOutput{}, epicworkitems.EpicNotAnswered("epicIssueList", resp.Errors, input.FullPath, input.IID,
+			"verify full_path (group path) with group.get and iid with group.epic_list; epics require GitLab Premium or Ultimate")
 	}
 
 	page := resp.Data.Namespace.WorkItem.children()
@@ -617,16 +612,14 @@ func Assign(ctx context.Context, client *gitlabclient.Client, input AssignInput)
 		return AssignOutput{}, toolutil.ErrRequiredInt64("epicIssueAssign", "child_iid")
 	}
 
-	epicGID, err := resolveWorkItemGID(ctx, client, input.FullPath, input.IID)
+	epicGID, err := epicworkitems.ResolveWorkItemGID(ctx, client, "epicIssueAssign", input.FullPath, input.IID, hintEpicGIDResolution)
 	if err != nil {
-		return AssignOutput{}, toolutil.WrapErrWithHint("epicIssueAssign", err,
-			hintEpicGIDResolution)
+		return AssignOutput{}, err
 	}
 
-	childGID, err := resolveWorkItemGID(ctx, client, input.ChildProjectPath, input.ChildIID)
+	childGID, err := epicworkitems.ResolveWorkItemGID(ctx, client, "epicIssueAssign", input.ChildProjectPath, input.ChildIID, hintChildGIDResolution)
 	if err != nil {
-		return AssignOutput{}, toolutil.WrapErrWithHint("epicIssueAssign", err,
-			"could not resolve child issue GID; verify child_project_path with project.get and child_iid with issue.list")
+		return AssignOutput{}, err
 	}
 
 	var resp gqlMutationResponse
@@ -638,11 +631,10 @@ func Assign(ctx context.Context, client *gitlabclient.Client, input AssignInput)
 		},
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return AssignOutput{}, toolutil.WrapErrWithHint("epicIssueAssign", err,
-			"the child issue may already be linked to another epic, or you lack Reporter role on the group; epics require GitLab Premium or Ultimate")
+		return AssignOutput{}, toolutil.WrapErrWithMessage("epicIssueAssign", err)
 	}
 
-	if refused := workItemUpdateError("epicIssueAssign", resp); refused != nil {
+	if refused := workItemUpdateError("epicIssueAssign", resp, "linking requires the Reporter role on the epic's group and access to the issue; epics require GitLab Premium or Ultimate"); refused != nil {
 		return AssignOutput{}, refused
 	}
 
@@ -668,16 +660,14 @@ func Remove(ctx context.Context, client *gitlabclient.Client, input RemoveInput)
 		return RemoveOutput{}, toolutil.ErrRequiredInt64("epicIssueRemove", "child_iid")
 	}
 
-	epicGID, err := resolveWorkItemGID(ctx, client, input.FullPath, input.IID)
+	epicGID, err := epicworkitems.ResolveWorkItemGID(ctx, client, "epicIssueRemove", input.FullPath, input.IID, hintEpicGIDResolution)
 	if err != nil {
-		return RemoveOutput{}, toolutil.WrapErrWithHint("epicIssueRemove", err,
-			hintEpicGIDResolution)
+		return RemoveOutput{}, err
 	}
 
-	childGID, err := resolveWorkItemGID(ctx, client, input.ChildProjectPath, input.ChildIID)
+	childGID, err := epicworkitems.ResolveWorkItemGID(ctx, client, "epicIssueRemove", input.ChildProjectPath, input.ChildIID, hintChildGIDResolution)
 	if err != nil {
-		return RemoveOutput{}, toolutil.WrapErrWithHint("epicIssueRemove", err,
-			"could not resolve child issue GID; verify child_project_path with project.get and child_iid with issue.list")
+		return RemoveOutput{}, err
 	}
 	if notChild := checkChildOfEpic(ctx, client, "epicIssueRemove", "the issue", childGID, epicGID, epicRef{input.FullPath, input.IID}); notChild != nil {
 		return RemoveOutput{}, notChild
@@ -691,11 +681,10 @@ func Remove(ctx context.Context, client *gitlabclient.Client, input RemoveInput)
 		},
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return RemoveOutput{}, toolutil.WrapErrWithHint("epicIssueRemove", err,
-			"removing requires the Reporter role on the issue's project and the epic's group; verify the link with group.epic_issue_list")
+		return RemoveOutput{}, toolutil.WrapErrWithMessage("epicIssueRemove", err)
 	}
 
-	if refused := workItemUpdateError("epicIssueRemove", resp); refused != nil {
+	if refused := workItemUpdateError("epicIssueRemove", resp, "removing requires the Reporter role on the issue's project and the epic's group; verify the link with group.epic_issue_list"); refused != nil {
 		return RemoveOutput{}, refused
 	}
 
@@ -728,10 +717,9 @@ func UpdateOrder(ctx context.Context, client *gitlabclient.Client, input UpdateI
 		return ListOutput{}, fmt.Errorf("epicIssueUpdate: relative_position must be BEFORE or AFTER, got %q", input.RelativePosition)
 	}
 
-	epicGID, err := resolveWorkItemGID(ctx, client, input.FullPath, input.IID)
+	epicGID, err := epicworkitems.ResolveWorkItemGID(ctx, client, "epicIssueUpdate", input.FullPath, input.IID, hintEpicGIDResolution)
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint("epicIssueUpdate", err,
-			hintEpicGIDResolution)
+		return ListOutput{}, err
 	}
 	// Both items must already be the epic's: GitLab reads the mutation below
 	// as "put child_id under parentId", so a child of another epic would be
@@ -757,11 +745,10 @@ func UpdateOrder(ctx context.Context, client *gitlabclient.Client, input UpdateI
 		},
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint("epicIssueUpdate", err,
-			"child_id and adjacent_id must both be GIDs of issues already linked to this epic; relative_position must be BEFORE or AFTER; reordering requires Reporter role")
+		return ListOutput{}, toolutil.WrapErrWithMessage("epicIssueUpdate", err)
 	}
 
-	if refused := workItemUpdateError("epicIssueUpdate", resp); refused != nil {
+	if refused := workItemUpdateError("epicIssueUpdate", resp, "reordering requires the Reporter role on the issue's project and the epic's group"); refused != nil {
 		return ListOutput{}, refused
 	}
 

@@ -26,18 +26,20 @@ query($fullPath: ID!, $iid: String!) {
 }
 `
 
+// epicNotFound says that a group holds no epic of an iid.
+const epicNotFound = "epic not found in group %q with IID %d"
+
 // ResolveEpicGID resolves an epic-backed work item GID by group path and IID.
-func ResolveEpicGID(ctx context.Context, client *gitlabclient.Client, fullPath string, iid int64) (string, error) {
-	return resolveGID(ctx, client, fullPath, iid, func() error {
-		return fmt.Errorf("epic not found in group %q with IID %d", fullPath, iid)
-	})
+// A resolution that fails is reported under op, with hint when it is the epic
+// that is not there.
+func ResolveEpicGID(ctx context.Context, client *gitlabclient.Client, op, fullPath string, iid int64, hint string) (string, error) {
+	return resolveGID(ctx, client, op, fullPath, iid, hint, epicNotFound)
 }
 
-// ResolveWorkItemGID resolves a generic work item GID by namespace path and IID.
-func ResolveWorkItemGID(ctx context.Context, client *gitlabclient.Client, fullPath string, iid int64) (string, error) {
-	return resolveGID(ctx, client, fullPath, iid, func() error {
-		return fmt.Errorf("work item not found in %q with IID %d", fullPath, iid)
-	})
+// ResolveWorkItemGID resolves a generic work item GID by namespace path and
+// IID, reporting a resolution that fails as [ResolveEpicGID] does.
+func ResolveWorkItemGID(ctx context.Context, client *gitlabclient.Client, op, fullPath string, iid int64, hint string) (string, error) {
+	return resolveGID(ctx, client, op, fullPath, iid, hint, "work item not found in %q with IID %d")
 }
 
 type gqlWorkItemID struct {
@@ -51,9 +53,10 @@ type gqlNamespaceWorkItemID struct {
 // resolveGID reads the global ID of the work item iid of the namespace
 // fullPath. An answer with no work item is GitLab's own errors when it gave
 // any, which come with HTTP 200 and which client-go does not turn into an
-// error, and notFound otherwise: a query GitLab refused or could not finish
-// says nothing of whether the item exists.
-func resolveGID(ctx context.Context, client *gitlabclient.Client, fullPath string, iid int64, notFound func() error) (string, error) {
+// error, and notFound otherwise, a format for the path and the iid: a query
+// GitLab refused or could not finish says nothing of whether the item exists,
+// so only the two answers that do carry hint.
+func resolveGID(ctx context.Context, client *gitlabclient.Client, op, fullPath string, iid int64, hint, notFound string) (string, error) {
 	var resp struct {
 		Data struct {
 			Namespace *gqlNamespaceWorkItemID `json:"namespace"`
@@ -70,14 +73,11 @@ func resolveGID(ctx context.Context, client *gitlabclient.Client, fullPath strin
 		},
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return "", err
+		return "", toolutil.WrapErrWithMessage(op, err)
 	}
 
 	if resp.Data.Namespace == nil || resp.Data.Namespace.WorkItem == nil {
-		if said := toolutil.GraphQLTopLevelError("resolve work item", resp.Errors); said != nil {
-			return "", said
-		}
-		return "", notFound()
+		return "", notAnswered(op, resp.Errors, hint, fmt.Sprintf(notFound, fullPath, iid))
 	}
 
 	return resp.Data.Namespace.WorkItem.ID, nil
@@ -183,11 +183,11 @@ func CheckNoteOnEpic(ctx context.Context, client *gitlabclient.Client, op, fullP
 		Variables: map[string]any{"id": toolutil.FormatGID("Note", noteID)},
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return "", toolutil.WrapErrWithHint(op, err, "verify note_id with group.epic_note_list")
+		return "", toolutil.WrapErrWithMessage(op, err)
 	}
 	note := resp.Data.Note
 	if note == nil {
-		if graphQLErr := toolutil.GraphQLTopLevelError(op, resp.Errors); graphQLErr != nil {
+		if graphQLErr := toolutil.GraphQLRefusalWithHint(op, resp.Errors, "verify note_id with group.epic_note_list"); graphQLErr != nil {
 			return "", graphQLErr
 		}
 		return "", fmt.Errorf("%s: note %d not found, or not one this token can read; find the epic's notes with group.epic_note_list", op, noteID)
@@ -219,7 +219,7 @@ func RequireEpic(ctx context.Context, op, fullPath string, iid int64) error {
 
 // ResolveEpicForNote resolves the work item global ID a note opening a
 // thread on the epic is sent to, once [RequireEpic] passes and body is not
-// empty, and reports a resolution that failed under op with hint.
+// empty, and reports a resolution that failed as [ResolveEpicGID] does.
 func ResolveEpicForNote(ctx context.Context, client *gitlabclient.Client, op, fullPath string, iid int64, body, hint string) (string, error) {
 	if err := RequireEpic(ctx, op, fullPath, iid); err != nil {
 		return "", err
@@ -227,11 +227,7 @@ func ResolveEpicForNote(ctx context.Context, client *gitlabclient.Client, op, fu
 	if body == "" {
 		return "", fmt.Errorf("%s: body is required", op)
 	}
-	workItemGID, err := ResolveEpicGID(ctx, client, fullPath, iid)
-	if err != nil {
-		return "", toolutil.WrapErrWithHint(op, err, hint)
-	}
-	return workItemGID, nil
+	return ResolveEpicGID(ctx, client, op, fullPath, iid, hint)
 }
 
 // RequireNoteOnEpic is [CheckNoteOnEpic] for a write handed the epic and the
@@ -249,16 +245,23 @@ func RequireNoteOnEpic(ctx context.Context, client *gitlabclient.Client, op, ful
 
 // EpicNotAnswered words, under op, an answer to a document reading the epic's
 // work item that carries no work item: what GitLab refused when it refused
-// the document, and otherwise that the group holds no epic of that iid.
+// the document, and otherwise that the group holds no epic of that iid, with
+// hint saying what to verify.
 //
 // GitLab answers a rejected document with HTTP 200 and a top-level errors
 // array, which client-go does not turn into an error, so a query the instance
 // refused reaches a handler looking exactly like an epic that is not there.
 // The epic note and discussion reads both need that answer, which is why it
 // lives here rather than at each call site.
-func EpicNotAnswered(op string, errs []toolutil.GraphQLError, fullPath string, iid int64) error {
-	if graphQLErr := toolutil.GraphQLTopLevelError(op, errs); graphQLErr != nil {
+func EpicNotAnswered(op string, errs []toolutil.GraphQLError, fullPath string, iid int64, hint string) error {
+	return notAnswered(op, errs, hint, fmt.Sprintf(epicNotFound, fullPath, iid))
+}
+
+// notAnswered is the error of an answer with no item in it: what GitLab
+// refused when it gave top-level errors, and missing with hint otherwise.
+func notAnswered(op string, errs []toolutil.GraphQLError, hint, missing string) error {
+	if graphQLErr := toolutil.GraphQLRefusalWithHint(op, errs, hint); graphQLErr != nil {
 		return graphQLErr
 	}
-	return fmt.Errorf("%s: epic not found in group %q with IID %d", op, fullPath, iid)
+	return fmt.Errorf("%s: %s. Suggestion: %s", op, missing, hint)
 }

@@ -6,7 +6,6 @@ package securityscanprofiles
 import (
 	"context"
 	"errors"
-	"net/http"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -299,14 +298,10 @@ func Attach(ctx context.Context, client *gitlabclient.Client, input AttachInput)
 // request that failed by what failed it, a GitLab without the mutation by the
 // release that has it, and any other refusal by hint.
 func mutationRefusal(operation string, resp *gl.Response, err error, hint string) error {
-	switch {
-	case requestFailed(resp):
-		return toolutil.WrapErrWithMessage(operation, err)
-	case mutationNotServed(err):
-		return toolutil.WrapErrWithHint(operation, err, "the action "+needsMutations+", whatever the role and the IDs are")
-	default:
-		return toolutil.WrapErrWithHint(operation, err, hint)
+	if mutationNotServed(err) {
+		hint = "the action " + needsMutations + ", whatever the role and the IDs are"
 	}
+	return toolutil.WrapAnsweredErrWithHint(operation, resp, err, hint)
 }
 
 // mutationNotServed reports whether GitLab refused a mutation of this package
@@ -315,14 +310,6 @@ func mutationRefusal(operation string, resp *gl.Response, err error, hint string
 // the releases that write them are published already and will not change them.
 func mutationNotServed(err error) bool {
 	return toolutil.ContainsAny(err, "doesn't exist on type 'Mutation'", "isn't a defined input type")
-}
-
-// requestFailed reports whether a mutation got no answer from GitLab's GraphQL
-// endpoint, which answers what it refuses, a role or a license among it, with
-// HTTP 200. The hint about the profile, the targets and the role explains a
-// refusal, so a request that failed goes without it.
-func requestFailed(resp *gl.Response) bool {
-	return resp == nil || resp.StatusCode != http.StatusOK
 }
 
 // attachMutation is client-go's attach mutation, sent by this package only to

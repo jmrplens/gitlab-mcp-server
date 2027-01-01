@@ -1129,8 +1129,9 @@ func TestDismiss_APIError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected API error, got nil")
 	}
-	if !contains(err.Error(), "dismissable state") {
-		t.Fatalf("error = %q, want dismiss hint", err.Error())
+	// A request GitLab rejected says nothing of the vulnerability's state.
+	if contains(err.Error(), "dismissable state") {
+		t.Fatalf("error = %q, want no dismiss hint", err.Error())
 	}
 }
 

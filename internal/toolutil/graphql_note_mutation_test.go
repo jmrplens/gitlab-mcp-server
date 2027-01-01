@@ -376,14 +376,33 @@ func TestGraphQLQuickActionsStatusSelection_SelectsEveryFieldTheDecoderReads(t *
 }
 
 // TestExecGraphQLNoteMutation_TransportError verifies transport errors are
-// wrapped with the operation name and hint.
+// wrapped with the operation name and without the hint, which explains a
+// refusal and not a request GitLab never answered.
 func TestExecGraphQLNoteMutation_TransportError(t *testing.T) {
 	gql := fakeGraphQL{err: errors.New("boom")}
 	_, err := ExecGraphQLNoteMutation[testNote](context.Background(), gql, GraphQLNoteMutation{
 		Op: "epicNoteCreate", Hint: "check the license", PayloadKey: "createNote",
 	})
-	if err == nil || !strings.Contains(err.Error(), "epicNoteCreate") || !strings.Contains(err.Error(), "check the license") {
-		t.Errorf("err = %v, want op + hint wrapped", err)
+	if err == nil || !strings.Contains(err.Error(), "epicNoteCreate") || strings.Contains(err.Error(), "check the license") {
+		t.Errorf("err = %v, want it wrapped with the op and no hint", err)
+	}
+}
+
+// TestExecGraphQLNote_RefusalThatNamesNoCause_CarriesTheHint verifies that
+// both helpers add the caller's hint to the one refusal GitLab gives no cause
+// for.
+func TestExecGraphQLNote_RefusalThatNamesNoCause_CarriesTheHint(t *testing.T) {
+	gql := fakeGraphQL{body: `{"data":{"createNote":null,"destroyNote":null},"errors":[{"message":"` + GraphQLResourceUnavailable + `"}]}`}
+	_, createErr := ExecGraphQLNoteMutation[testNote](context.Background(), gql, GraphQLNoteMutation{
+		Op: "epicNoteCreate", Hint: "check the license", PayloadKey: "createNote",
+	})
+	destroyErr := ExecGraphQLDestroyNote(context.Background(), gql, "epicNoteDelete", "check the license", "mutation {}", "gid://gitlab/Note/7")
+	for name, err := range map[string]error{"create": createErr, "destroy": destroyErr} {
+		t.Run(name, func(t *testing.T) {
+			if err == nil || !strings.HasSuffix(err.Error(), GraphQLResourceUnavailable+". Suggestion: check the license") {
+				t.Errorf("err = %v, want GitLab's sentence and the hint", err)
+			}
+		})
 	}
 }
 
@@ -430,8 +449,8 @@ func TestExecGraphQLDestroyNote(t *testing.T) {
 
 	boom := fakeGraphQL{err: errors.New("boom")}
 	err := ExecGraphQLDestroyNote(context.Background(), boom, "epicNoteDelete", "verify note_id", "mutation {}", "gid://gitlab/Note/7")
-	if err == nil || !strings.Contains(err.Error(), "epicNoteDelete") || !strings.Contains(err.Error(), "verify note_id") {
-		t.Errorf("transport err = %v, want op + hint wrapped", err)
+	if err == nil || !strings.Contains(err.Error(), "epicNoteDelete") || strings.Contains(err.Error(), "verify note_id") {
+		t.Errorf("transport err = %v, want it wrapped with the op and no hint", err)
 	}
 
 	denied := fakeGraphQL{body: `{"data":{"destroyNote":{"errors":["forbidden"]}}}`}

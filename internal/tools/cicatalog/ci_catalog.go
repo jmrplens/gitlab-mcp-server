@@ -721,8 +721,7 @@ func listWith(ctx context.Context, client *gitlabclient.Client, document string,
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint(listOperation, err,
-			"the listing requires GitLab 18.1+, min_access_level 18.8+, group_ids 19.0+ and exclude_verification_level 19.7+; scope must be one of {ALL, NAMESPACES}; sort one of {NAME_ASC, NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, STAR_COUNT_ASC, STAR_COUNT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC}")
+		return ListOutput{}, toolutil.WrapErrWithMessage(listOperation, err)
 	}
 
 	// GitLab answers a rejected document with HTTP 200 and a top-level errors
@@ -731,7 +730,12 @@ func listWith(ctx context.Context, client *gitlabclient.Client, document string,
 	// anything went wrong, and the errors are what the caller needs instead.
 	// They are too beside a page with nothing on it.
 	if resp.Data.CiCatalogResources.Nodes == nil {
-		return ListOutput{}, toolutil.GraphQLNullList(listOperation, "the catalog's resources", resp.Errors)
+		refused := toolutil.GraphQLNullList(listOperation, "the catalog's resources", resp.Errors)
+		// How GitLab refuses a document that asks for what its release lacks.
+		if toolutil.ContainsAny(refused, "doesn't accept argument", "isn't a defined input type", "doesn't exist on type") {
+			return ListOutput{}, fmt.Errorf("%w. Suggestion: the listing requires GitLab 18.1+, min_access_level 18.8+, group_ids 19.0+ and exclude_verification_level 19.7+", refused)
+		}
+		return ListOutput{}, refused
 	}
 	graphQLErr := toolutil.GraphQLTopLevelError(listOperation, resp.Errors)
 	if graphQLErr != nil && len(resp.Data.CiCatalogResources.Nodes) == 0 {
@@ -831,8 +835,7 @@ func getWith(ctx context.Context, client *gitlabclient.Client, document string, 
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return GetOutput{}, toolutil.WrapErrWithHint("get_catalog_resource", err,
-			"verify the resource exists with ci_catalog.list; id must be a GID (gid://gitlab/Ci::CatalogResource/N) or use full_path of the hosting project")
+		return GetOutput{}, toolutil.WrapErrWithMessage("get_catalog_resource", err)
 	}
 
 	graphQLErr := toolutil.GraphQLTopLevelError("get_catalog_resource", resp.Errors)

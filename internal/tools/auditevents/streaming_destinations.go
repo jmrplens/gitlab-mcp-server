@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -441,26 +440,6 @@ func streamID(op, param, model string, raw toolutil.StringOrInt) (string, error)
 	return toolutil.FormatGID(model, id), nil
 }
 
-// streamResourceUnavailable is the sentence GitLab's GraphQL API answers a
-// field with when the caller lacks the permission it authorizes, or when the
-// ID names nothing
-// (Gitlab::Graphql::Authorize::AuthorizeResource::RESOURCE_ACCESS_ERROR).
-const streamResourceUnavailable = "The resource that you are attempting to access does not exist or you don't have permission to perform this action"
-
-// streamRefusal is [toolutil.GraphQLTopLevelError] with hint after the one
-// refusal that names no cause. Any other is GitLab's own explanation and is
-// passed on as it is, a fine-grained token's among them.
-func streamRefusal(op, hint string, said []toolutil.GraphQLError) error {
-	err := toolutil.GraphQLTopLevelError(op, said)
-	unavailable := slices.ContainsFunc(said, func(one toolutil.GraphQLError) bool {
-		return strings.TrimSpace(one.Message) == streamResourceUnavailable
-	})
-	if unavailable {
-		return fmt.Errorf("%w. Suggestion: %s", err, hint)
-	}
-	return err
-}
-
 // gqlStreamPage is a page of destinations.
 type gqlStreamPage[D streamNode] struct {
 	Nodes    []*D                        `json:"nodes"`
@@ -474,7 +453,7 @@ type gqlStreamPage[D streamNode] struct {
 // is published with what it leaves open.
 func (p *gqlStreamPage[D]) publish(list streamListing, said []toolutil.GraphQLError) (StreamListOutput, error) {
 	if p == nil || p.Nodes == nil {
-		if err := streamRefusal(list.op, list.hint, said); err != nil {
+		if err := toolutil.GraphQLRefusalWithHint(list.op, said, list.hint); err != nil {
 			return StreamListOutput{}, err
 		}
 		return StreamListOutput{}, fmt.Errorf("%s: GitLab answered the destinations as null, which is how it answers a caller who may not see them. Suggestion: %s", list.op, list.hint)
@@ -519,7 +498,7 @@ func groupStreamPage(ctx context.Context, client *gitlabclient.Client, op string
 		return nil, nil, toolutil.WrapErr(op, err)
 	}
 	if resp.Data.Group == nil {
-		if err := streamRefusal(op, streamGroupHint, resp.Errors); err != nil {
+		if err := toolutil.GraphQLRefusalWithHint(op, resp.Errors, streamGroupHint); err != nil {
 			return nil, nil, err
 		}
 		return nil, nil, toolutil.WrapErrWithHint(op, gl.ErrNotFound, "GitLab answered no group at group_path, which it does for one that does not exist and for one you cannot see")
@@ -679,10 +658,11 @@ type gqlStreamAnswer[D any] struct {
 	Errors []toolutil.GraphQLError         `json:"errors"`
 }
 
-// writeRefusal is [streamRefusal] for the answer to a write. Errors that only
-// say a null reached a position that cannot hold one are no refusal: GitLab
-// writes them while it answers a mutation it already ran, about an object of
-// the answer the caller may not read ([toolutil.GraphQLNullPropagated]).
+// writeRefusal is [toolutil.GraphQLRefusalWithHint] for the answer to a write.
+// Errors that only say a null reached a position that cannot hold one are no
+// refusal: GitLab writes them while it answers a mutation it already ran,
+// about an object of the answer the caller may not read
+// ([toolutil.GraphQLNullPropagated]).
 func writeRefusal(op, hint string, said []toolutil.GraphQLError) error {
 	messages := make([]string, 0, len(said))
 	for _, one := range said {
@@ -691,7 +671,7 @@ func writeRefusal(op, hint string, said []toolutil.GraphQLError) error {
 	if toolutil.GraphQLNullPropagated(messages) {
 		return nil
 	}
-	return streamRefusal(op, hint, said)
+	return toolutil.GraphQLRefusalWithHint(op, said, hint)
 }
 
 // unreadWrite is the error of a write GitLab answered without the object it
@@ -943,7 +923,7 @@ func findStream[D streamNode](list streamListing, gid string, read func(vars map
 			}
 		}
 		if refused == nil {
-			refused = streamRefusal(list.op, list.hint, said)
+			refused = toolutil.GraphQLRefusalWithHint(list.op, said, list.hint)
 		}
 		if !page.PageInfo.HasNextPage || page.PageInfo.EndCursor == "" || page.PageInfo.EndCursor == vars["after"] {
 			break
@@ -1079,7 +1059,7 @@ func (a gqlStreamErrors) done(op, field, hint string, sendErr error) error {
 	if sendErr != nil {
 		return toolutil.WrapErrWithMessage(op, sendErr)
 	}
-	if err := streamRefusal(op, hint, a.Errors); err != nil {
+	if err := toolutil.GraphQLRefusalWithHint(op, a.Errors, hint); err != nil {
 		return err
 	}
 	payload := a.Data[field]

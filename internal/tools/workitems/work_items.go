@@ -5,7 +5,6 @@ package workitems
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -533,13 +532,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	items, resp, err := client.GL().WorkItems.ListWorkItems(input.FullPath, opts, gl.WithContext(ctx), filters)
 	if err != nil {
-		// A query-level failure arrives as GraphQLResponseError with HTTP 200,
-		// so the status-keyed hint would never fire for it.
-		if _, isGraphQLErr := errors.AsType[*gl.GraphQLResponseError](err); isGraphQLErr {
-			return ListOutput{}, toolutil.WrapErrWithHint("list_work_items", err, errHintWorkItemsFullPath)
-		}
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("list_work_items", err, http.StatusNotFound,
-			errHintWorkItemsFullPath)
+		return ListOutput{}, toolutil.WrapAnsweredErrWithHint("list_work_items", resp, err, errHintWorkItemsFullPath)
 	}
 
 	result := make([]WorkItemItem, 0, len(items))
