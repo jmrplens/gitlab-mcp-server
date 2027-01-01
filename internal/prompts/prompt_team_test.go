@@ -339,7 +339,12 @@ func getPromptExpectErrorWithoutAPICall(t *testing.T, name string, args map[stri
 // returns the text of the first message.
 func getPromptText(t *testing.T, handler http.Handler, name string, args map[string]string) string {
 	t.Helper()
-	session := newMCPSession(t, handler)
+	return sessionPromptText(t, newMCPSession(t, handler), name, args)
+}
+
+// sessionPromptText is [getPromptText] over a session already connected.
+func sessionPromptText(t *testing.T, session *mcp.ClientSession, name string, args map[string]string) string {
+	t.Helper()
 	result, err := session.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: name, Arguments: args})
 	if err != nil {
 		t.Fatalf(fmtUnexpectedErr, err)
