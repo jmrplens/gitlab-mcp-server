@@ -370,7 +370,7 @@ which is the ground the boundary test sanctions it on.
 | `snippet.project_delete`                      | free     | MS-024                                               |
 | `snippet.project_get`                         | free     | MS-024                                               |
 | `snippet.project_update`                      | free     | MS-024                                               |
-| `storage_move.get_group_for_group`            | premium  | MT-173                                               |
+| `storage_move.get_group_for_group`            | free     | MT-173                                               |
 | `storage_move.retrieve_all_project`           | free     | MT-089                                               |
 | `storage_move.retrieve_all_snippet`           | free     | MS-ENT-DYN-8                                         |
 | `storage_move.schedule_project`               | free     | MT-172                                               |
