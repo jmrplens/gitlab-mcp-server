@@ -93,6 +93,26 @@ func TestIssueLists_PlanningFilters_ReachTheQueryAsGitLabReadsThem(t *testing.T)
 	}
 }
 
+// TestList_PageTokenBesideAnIterationWord_IsTheWholeQuery holds the next link
+// GitLab wrote to being the whole query of the call that carries it back: a
+// word for the iteration goes on the request as an option of its own, so it
+// must run before the one that applies the link, or it would filter a page of
+// the listing the link continues. The project's list is the one of the three
+// GitLab pages by keyset.
+func TestList_PageTokenBesideAnIterationWord_IsTheWholeQuery(t *testing.T) {
+	client, query := listQueryFixture(t, pathIssues)
+	_, err := List(t.Context(), client, ListInput{
+		ProjectID:   testProjectID,
+		IterationID: "None",
+		Pagination:  "keyset",
+		PageToken:   "https://gitlab.example.com" + pathIssues + "?cursor=abc&iteration_id=Any",
+	})
+	if err != nil {
+		t.Fatalf("List() error: %v", err)
+	}
+	assertQuery(t, query, map[string]string{"cursor": "abc", "iteration_id": "Any"})
+}
+
 // TestIssueLists_NonArchived_IsSentOnlyWhenGiven holds non_archived to the two
 // lists GitLab declares it on. GitLab leaves out the issues of archived
 // projects when the key is missing, so false has to reach it.
