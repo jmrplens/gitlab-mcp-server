@@ -212,10 +212,15 @@ to verify an ID or to look for a role sends a rate-limited caller after
 something that was right. A handler keys a hint on a 500 only where GitLab's
 code is known to fail that way, and says so.
 `TestEveryAction_AnswerNoHintIsAbout_CarriesNoSuggestion` drives every action
-of the catalog against three refusals of the credential and against a status
-no hint is for, and `credentialHintActions` beside it names the actions that
-keep theirs. It answers the first request of an action alone, so a hint on a
-later one is the review's to hold.
+of the self-managed Ultimate catalog against three refusals of the credential
+and against a status no hint is for, and `credentialHintActions` beside it
+names the actions that keep theirs. The Orbit actions only GitLab.com serves
+are not in that catalog. An action whose placeholder inputs are refused before
+any request is given what it needs in `refusedRequestParams`, and one the test
+still cannot judge fails it until a list beside it names it. Every request is
+refused there, so the test judges the first one an action does not go on
+without. A hint on a later one is for a test in the package that sends it to
+hold, and for the review to ask for.
 
 A GraphQL request follows the same rule with its own statuses. An error of
 `GraphQL.Do` itself is an endpoint that did not answer the document, whatever

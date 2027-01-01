@@ -139,7 +139,8 @@ func TestConvert_ItemNotFound_SaysHowToVerifyIt(t *testing.T) {
 
 // TestConvert_HTTPFailure_IsReturned verifies a request GitLab fails at
 // either step is an error: the lookup of the item, which stops the
-// conversion, and the conversion itself.
+// conversion, and the conversion itself. The status is one GitLab gives to
+// nothing, so neither step has advice for it.
 func TestConvert_HTTPFailure_IsReturned(t *testing.T) {
 	for _, failing := range []string{"lookup", "conversion"} {
 		t.Run(failing, func(t *testing.T) {
@@ -153,10 +154,11 @@ func TestConvert_HTTPFailure_IsReturned(t *testing.T) {
 					testutil.RespondJSON(w, http.StatusOK, workItemGIDResponse)
 					return
 				}
-				testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+				testutil.RespondJSON(w, http.StatusTeapot, `{"message":"418 I'm a teapot"}`)
 			}))
-			if _, err := Convert(t.Context(), client, convertInput()); err == nil || !strings.Contains(err.Error(), "403") {
-				t.Errorf("error = %v, want the 403", err)
+			_, err := Convert(t.Context(), client, convertInput())
+			if err == nil || !strings.Contains(err.Error(), "418") || strings.Contains(err.Error(), "Suggestion:") {
+				t.Errorf("error = %v, want the 418 and no suggestion", err)
 			}
 		})
 	}

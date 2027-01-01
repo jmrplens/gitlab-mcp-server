@@ -1495,42 +1495,65 @@ func TestUpdateOrder_MutationAPIError(t *testing.T) {
 	}
 }
 
+// assertSuggestion requires err to carry hint when it is hinted, and no
+// suggestion of any kind when it is not.
+func assertSuggestion(t *testing.T, err error, hint string, hinted bool) {
+	t.Helper()
+	if hinted && !strings.Contains(err.Error(), hint) {
+		t.Errorf("error = %q, want it to contain %q", err, hint)
+	}
+	if !hinted && strings.Contains(err.Error(), "Suggestion:") {
+		t.Errorf("error = %q, want no suggestion", err)
+	}
+}
+
 // TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason verifies the
 // three handlers that send workItemUpdate against a mutation GitLab refused.
 // GitLab answers it with HTTP 200, the workItemUpdate field null and the
 // reason in the top-level errors, which client-go does not turn into an error;
 // each handler used to read the null payload as a link, an unlink or a
-// reorder that had happened. Three answers are held for each: a fine-grained
+// reorder that had happened. Four answers are held for each: a fine-grained
 // token not granted Work Item: Update, whose sentence the errors layer then
-// describes as the missing permission it is, GitLab's generic refusal, and a
-// null payload with no reason at all, which is an error rather than a success
-// too. Only the generic refusal, which names no cause, is followed by the role
-// the call takes. The mutation is held to having been sent once, so the error
-// is the refusal of the request that reached GitLab and not a failure before
-// it.
+// describes as the missing permission it is, GitLab's generic refusal, a null
+// payload with no reason at all, which is an error rather than a success too,
+// and a status GitLab gives to nothing, as a rate limit or an outage would
+// answer. Only the generic refusal, which names no cause, is followed by the
+// role the call takes, and the others by no suggestion at all. The mutation is
+// held to having been sent once, so the error is the refusal of the request
+// that reached GitLab and not a failure before it.
 func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 	const fineGrained = "Access denied: This operation requires a fine-grained personal access token with the following project permissions: [Work Item: Update]."
 	answers := []struct {
 		name   string
+		status int
 		body   string
 		want   string
 		hinted bool
 	}{
 		{
-			name: "a fine-grained token without the permission",
-			body: `{"data":{"workItemUpdate":null},"errors":[{"message":"` + fineGrained + `","path":["workItemUpdate"]}]}`,
-			want: "GraphQL errors: " + fineGrained,
+			name:   "a fine-grained token without the permission",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":null},"errors":[{"message":"` + fineGrained + `","path":["workItemUpdate"]}]}`,
+			want:   "GraphQL errors: " + fineGrained,
 		},
 		{
 			name:   "GitLab's generic refusal",
+			status: http.StatusOK,
 			body:   `{"data":{"workItemUpdate":null},"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`,
 			want:   toolutil.GraphQLResourceUnavailable,
 			hinted: true,
 		},
 		{
-			name: "no payload and no reason",
-			body: `{"data":{"workItemUpdate":null}}`,
-			want: ": GitLab answered with no workItemUpdate payload",
+			name:   "no payload and no reason",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":null}}`,
+			want:   ": GitLab answered with no workItemUpdate payload",
+		},
+		{
+			name:   "a status no hint is for",
+			status: http.StatusTeapot,
+			body:   `{"message":"418 I'm a teapot"}`,
+			want:   "418",
 		},
 	}
 	handlers := []struct {
@@ -1579,7 +1602,7 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 					"workItem(iid": resolveHandler(testChildProject),
 					"workItemUpdate(": func(w http.ResponseWriter, _ *http.Request) {
 						mutations.Add(1)
-						testutil.RespondJSON(w, http.StatusOK, answer.body)
+						testutil.RespondJSON(w, answer.status, answer.body)
 					},
 				}))
 				err := h.call(context.Background(), client)
@@ -1589,9 +1612,7 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 				if !strings.HasPrefix(err.Error(), h.op) || !strings.Contains(err.Error(), answer.want) {
 					t.Errorf("%s() error = %q, want it to begin %q and contain %q", h.name, err, h.op, answer.want)
 				}
-				if hinted := strings.Contains(err.Error(), h.hint); hinted != answer.hinted {
-					t.Errorf("%s() error = %q, hinted = %t, want %t", h.name, err, hinted, answer.hinted)
-				}
+				assertSuggestion(t, err, h.hint, answer.hinted)
 				if got := mutations.Load(); got != 1 {
 					t.Errorf("workItemUpdate sent %d times, want once", got)
 				}
