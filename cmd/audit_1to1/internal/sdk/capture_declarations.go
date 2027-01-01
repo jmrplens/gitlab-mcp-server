@@ -129,6 +129,7 @@ const (
 	capturedBridgeExtra        = "toolutil.BridgeExtra"
 	capturedJobExtra           = "toolutil.JobExtra"
 	capturedKeyExtra           = "keys.keyExtra"
+	capturedMemberExtra        = "toolutil.MemberExtra"
 	capturedMergeRequestExtra  = "toolutil.MergeRequestExtra"
 	capturedNamespaceExtra     = "toolutil.NamespaceExtra"
 	capturedEnterpriseApproval = "mrapprovals.enterpriseApprovalCapture"
@@ -397,7 +398,7 @@ const memberRoleReason = "ee/lib/api/entities/member_role.rb sends every permiss
 // nests kept for its presence.
 func memberRoleCapture(key, field string) captureDeclaration {
 	return captureDeclaration{
-		Type: "toolutil.MemberExtra", Key: "member_role." + key, Category: keptForPresence,
+		Type: capturedMemberExtra, Key: "member_role." + key, Category: keptForPresence,
 		Predicates: []waits.Predicate{waits.FieldKind{Type: "MemberRole", Field: field, Kind: "bool"}},
 		Reason:     memberRoleReason,
 	}
@@ -464,12 +465,12 @@ var valueCaptures = []captureDeclaration{
 // with models and another does not.
 var siblingCaptures = []captureDeclaration{
 	{
-		Type: "toolutil.MemberExtra", Key: "group_saml_identity", Category: keptForSiblingPairing,
+		Type: capturedMemberExtra, Key: "group_saml_identity", Category: keptForSiblingPairing,
 		Predicates: []waits.Predicate{waits.LacksKey{Type: "ProjectMember", Key: "group_saml_identity"}},
 		Reason:     "client-go's GroupMember models the SAML identity and ProjectMember does not, so a project member reads it from the capture",
 	},
 	{
-		Type: "toolutil.MemberExtra", Key: "public_email", Category: keptForSiblingPairing,
+		Type: capturedMemberExtra, Key: "public_email", Category: keptForSiblingPairing,
 		Predicates: []waits.Predicate{waits.LacksKey{Type: "ProjectMember", Key: "public_email"}},
 		Reason:     "client-go's GroupMember models the public email and ProjectMember does not, so a project member reads it from the capture",
 	},

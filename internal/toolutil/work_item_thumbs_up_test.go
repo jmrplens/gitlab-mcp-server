@@ -93,7 +93,7 @@ func TestThumbsUpWatch_Refusal_ExplainsTheUpdateGitLabCannotRun(t *testing.T) {
 				t.Fatal("UpdateWorkItem() error = nil, want the refusal")
 			}
 			refused := watch.Refusal("op", err)
-			if got := refused != nil; got != tc.explains {
+			if (refused != nil) != tc.explains {
 				t.Fatalf("Refusal() = %v, want an explanation = %t", refused, tc.explains)
 			}
 			if refused != nil && !strings.Contains(refused.Error(), "send award_emoji in a call of its own") {
