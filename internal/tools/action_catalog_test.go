@@ -6033,10 +6033,8 @@ func TestBuildActionCatalog_FiltersThatTakeAWord_NameItInTheirSchema(t *testing.
 					t.Fatalf("%s offers no %s", id, param)
 				}
 				published := strings.ToLower(fmt.Sprint(property["description"], property["enum"]))
-				for _, word := range []string{"none", "any"} {
-					if !strings.Contains(published, word) {
-						t.Errorf("%s of %s names no %q: %s", param, id, word, published)
-					}
+				if !strings.Contains(published, "none") || !strings.Contains(published, "any") {
+					t.Errorf("%s of %s does not name both None and Any: %s", param, id, published)
 				}
 			})
 		}

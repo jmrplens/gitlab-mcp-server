@@ -280,10 +280,8 @@ func TestBesideEntities_EveryEntry_IsWellFormed(t *testing.T) {
 		if declaration.Method == "" || !strings.HasPrefix(declaration.Path, "/") || !strings.Contains(declaration.Reason, "lib/api/") {
 			t.Errorf("second entity declaration %+v is missing its method, path or the handler its reason cites", declaration)
 		}
-		for _, entity := range []string{declaration.Annotated, declaration.Entity} {
-			if !strings.HasPrefix(entity, "API::Entities::") {
-				t.Errorf("second entity declaration %s names %q, which is not how the record names an entity", key, entity)
-			}
+		if !strings.HasPrefix(declaration.Annotated, "API::Entities::") || !strings.HasPrefix(declaration.Entity, "API::Entities::") {
+			t.Errorf("second entity declaration %s names %q and %q, and the record names an entity as API::Entities::", key, declaration.Annotated, declaration.Entity)
 		}
 		if seen[key] {
 			t.Errorf("second entity declaration %s is written twice", key)
