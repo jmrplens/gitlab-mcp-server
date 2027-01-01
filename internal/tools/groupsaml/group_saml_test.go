@@ -352,7 +352,10 @@ type refusal struct {
 	without []string
 }
 
-// assertRefusals gives call each answer in turn and holds its error to it.
+// assertRefusals gives call each answer in turn and holds its error to it. The
+// error quotes the address of the request, so what it must not say is looked
+// for without the host: the port of a test server can hold the digits of a
+// status.
 func assertRefusals(t *testing.T, refusals []refusal, call func(*gitlabclient.Client) error) {
 	t.Helper()
 	for _, answer := range refusals {
@@ -371,8 +374,9 @@ func assertRefusals(t *testing.T, refusals []refusal, call func(*gitlabclient.Cl
 					t.Errorf("error = %q, want it to say %q", err, want)
 				}
 			}
+			said := strings.ReplaceAll(err.Error(), client.GL().BaseURL().Host, "")
 			for _, unwanted := range answer.without {
-				if strings.Contains(err.Error(), unwanted) {
+				if strings.Contains(said, unwanted) {
 					t.Errorf("error = %q, want it not to say %q", err, unwanted)
 				}
 			}
