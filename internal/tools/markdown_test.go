@@ -225,7 +225,6 @@ func TestFormatProtected_BranchMarkdown(t *testing.T) {
 		"- **Merge Access Levels**: Developer\n" +
 		"- **Unprotect Access Levels**: -\n" +
 		"- **Allow Force Push**: ❌\n" +
-		"- **Code Owner Approval Required**: ❌\n" +
 		"\n---\n\U0001F4A1 **Next steps:**\n" +
 		"- Use action 'branch.get_protected' to fetch this protection again before updating it\n" +
 		"- Use action 'branch.update_protected' to change protection settings\n" +

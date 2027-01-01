@@ -13,6 +13,7 @@ package ce
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"strings"
 	"testing"
@@ -30,6 +31,7 @@ import (
 const (
 	actionAdminSettingsGet      harness.ActionID = "admin.settings_get"
 	actionAdminSettingsUpdate   harness.ActionID = "admin.settings_update"
+	actionGroupGet              harness.ActionID = "group.get"
 	actionMergeRequestList      harness.ActionID = "merge_request.list"
 	actionReleaseEvidenceCreate harness.ActionID = "release.evidence_create"
 )
@@ -83,6 +85,49 @@ func TestBuild_EnterpriseOnlyAction_IsWithheldOnCommunityEdition(t *testing.T) {
 			return
 		}
 		harness.Refused(s, actionReleaseEvidenceCreate, params, harness.FailureNotFound)
+	})
+}
+
+// TestBuild_KeysOnlyEnterpriseEditionSends_AreNotStated reads a group and a
+// protected branch on every surface. GitLab's Enterprise Edition code adds keys
+// to both whatever the license, and an answer on Community Edition, whose
+// GitLab sends none of them, must not state false for one. An Enterprise Edition
+// image sends them, and its answer carries them.
+func TestBuild_KeysOnlyEnterpriseEditionSends_AreNotStated(t *testing.T) {
+	e := harness.New(t)
+
+	type subject struct {
+		group   fixture.Group
+		project fixture.Project
+	}
+	harness.SurfacesWith(e, func(e *harness.Env) subject {
+		return subject{
+			group:   fixture.NewGroup(e, fixture.WithGroupNamePrefix("buildkeys")),
+			project: fixture.NewProject(e, fixture.WithNamePrefix("buildkeys")),
+		}
+	}, func(e *harness.Env, surface harness.Surface, on subject) {
+		s := e.On(surface)
+		sends := e.Runtime().Build != edition.BuildCommunity
+		for _, tc := range []struct {
+			id     harness.ActionID
+			params map[string]any
+			keys   []string
+		}{
+			{actionGroupGet, map[string]any{"group_id": on.group.IDParam()}, []string{"membership_lock", "prevent_forking_outside_group"}},
+			{
+				actionBranchGetProtected, map[string]any{"project_id": on.project.IDParam(), "branch_name": on.project.DefaultBranch},
+				[]string{"code_owner_approval_required", "inherited"},
+			},
+		} {
+			e.Run(string(tc.id), func(e *harness.Env) {
+				answer := harness.Do[map[string]json.RawMessage](s, tc.id, tc.params)
+				for _, key := range tc.keys {
+					if value, stated := answer[key]; stated != sends {
+						e.T.Errorf("%s states %s = %t (%s), want %t on this build", tc.id, key, stated, value, sends)
+					}
+				}
+			})
+		}
 	})
 }
 

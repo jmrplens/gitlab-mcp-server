@@ -1345,7 +1345,8 @@ func TestFormatListMarkdown_Empty(t *testing.T) {
 
 // TestFormatProtectedMarkdown pins the whole card of a protection rule: the
 // access levels as the role names they stand for rather than as the numbers
-// GitLab sends, and both flags.
+// GitLab sends, and the force push. It says nothing of the code owner approval
+// the rule does not require, which a Community Edition does not have.
 func TestFormatProtectedMarkdown(t *testing.T) {
 	got := FormatProtectedMarkdown(ProtectedOutput{
 		ID:                1,
@@ -1361,7 +1362,6 @@ func TestFormatProtectedMarkdown(t *testing.T) {
 		"- **Merge Access Levels**: Maintainer\n" +
 		"- **Unprotect Access Levels**: -\n" +
 		"- **Allow Force Push**: ❌\n" +
-		"- **Code Owner Approval Required**: ❌\n" +
 		protectedCardHints
 
 	if got != want {
@@ -1392,7 +1392,7 @@ func TestFormatProtectedMarkdown_GranularLevels(t *testing.T) {
 		"- **Merge Access Levels**: Developer (Group #9), Developer (Custom Role #12)\n" +
 		"- **Unprotect Access Levels**: Admin (Deploy Key #4)\n" +
 		"- **Allow Force Push**: ✅\n" +
-		"- **Code Owner Approval Required**: ✅\n" +
+		"- **Code owner approval required**\n" +
 		"- **Inherited from the group, not set on the project**\n" +
 		protectedCardHints
 
@@ -1401,24 +1401,41 @@ func TestFormatProtectedMarkdown_GranularLevels(t *testing.T) {
 	}
 }
 
-// TestFormatProtectedListMarkdown pins the whole protected-branch listing.
+// TestFormatProtectedListMarkdown pins the whole protected-branch listing, with
+// the column of the code owner approval only where a rule of the page requires
+// it.
 func TestFormatProtectedListMarkdown(t *testing.T) {
-	got := FormatProtectedListMarkdown(ProtectedListOutput{
-		Branches: []ProtectedOutput{
-			{ID: 1, Name: "main", PushAccessLevels: []BranchAccessDescriptionOutput{{AccessLevel: 0}}, MergeAccessLevels: []BranchAccessDescriptionOutput{{AccessLevel: 40}}},
-		},
-		Pagination: toolutil.PaginationOutput{TotalItems: 1},
-	})
+	page := func(codeOwners bool) ProtectedListOutput {
+		return ProtectedListOutput{
+			Branches: []ProtectedOutput{
+				{ID: 1, Name: "main", PushAccessLevels: []BranchAccessDescriptionOutput{{AccessLevel: 0}}, MergeAccessLevels: []BranchAccessDescriptionOutput{{AccessLevel: 40}}},
+				{ID: 2, Name: "dev", PushAccessLevels: []BranchAccessDescriptionOutput{{AccessLevel: 30}}, MergeAccessLevels: []BranchAccessDescriptionOutput{{AccessLevel: 30}}, CodeOwnerApprovalRequired: codeOwners},
+			},
+			Pagination: toolutil.PaginationOutput{TotalItems: 2},
+		}
+	}
+	for _, testCase := range []struct {
+		name       string
+		codeOwners bool
+		table      string
+	}{
+		{name: "no rule requires the code owners", table: "| Name | Push Levels | Merge Levels | Force Push |\n" +
+			"| --- | --- | --- | --- |\n" +
+			"| main | No access | Maintainer | ❌ |\n" +
+			"| dev | Developer | Developer | ❌ |\n"},
+		{name: "one rule requires them", codeOwners: true, table: "| Name | Push Levels | Merge Levels | Force Push | Code Owner Approval |\n" +
+			"| --- | --- | --- | --- | --- |\n" +
+			"| main | No access | Maintainer | ❌ | ❌ |\n" +
+			"| dev | Developer | Developer | ❌ | ✅ |\n"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			got := FormatProtectedListMarkdown(page(testCase.codeOwners))
 
-	want := "## Protected Branches (1)\n\n" +
-		"| Name | Push Levels | Merge Levels | Force Push | Code Owner Approval |\n" +
-		"| --- | --- | --- | --- | --- |\n" +
-		"| main | No access | Maintainer | ❌ | ❌ |\n" +
-		"\n1 items total\n" +
-		protectedListHints
-
-	if got != want {
-		t.Errorf("list mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+			want := "## Protected Branches (2)\n\n" + testCase.table + "\n2 items total\n" + protectedListHints
+			if got != want {
+				t.Errorf("list mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+			}
+		})
 	}
 }
 
@@ -2420,8 +2437,7 @@ func TestFormatProtectedMarkdown_Inherited(t *testing.T) {
 		"- **Push Access Levels**: No one (the rule has no entry)\n" +
 		"- **Merge Access Levels**: No one (the rule has no entry)\n" +
 		"- **Unprotect Access Levels**: -\n" +
-		"- **Allow Force Push**: ❌\n" +
-		"- **Code Owner Approval Required**: ❌\n"
+		"- **Allow Force Push**: ❌\n"
 
 	t.Run("inherited from the group", func(t *testing.T) {
 		got := FormatProtectedMarkdown(ProtectedOutput{ID: 1, Name: "main", Inherited: true})

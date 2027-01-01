@@ -280,6 +280,8 @@ func pruneRouteFieldsByTier(route toolutil.ActionRoute, tier edition.Tier, build
 	// fields, but the GitLab instance may still return them (some CE/Free
 	// responses include Premium/Ultimate keys with default values), and the MCP
 	// server must not reject its own tool output over those extra properties.
+	// Where the build says GitLab never sends one, the answer does not state its
+	// zero either ([toolutil.ActionRoute.UnsentOutput]).
 	//
 	// Both are pruned at every depth, the entries of their lists included.
 	//
@@ -291,6 +293,7 @@ func pruneRouteFieldsByTier(route toolutil.ActionRoute, tier edition.Tier, build
 	route.InputSchema = pruneSchemaFieldsByTier(route.InputSchema, route.TierPruned, false)
 	above := toolutil.TierPrunedFields(route.OutputType, tier, build)
 	route.OutputSchema = pruneSchemaFieldsByTier(route.OutputSchema, above, true)
+	route.UnsentOutput = toolutil.UnsentOutputFields(route.OutputType, build)
 	return route
 }
 

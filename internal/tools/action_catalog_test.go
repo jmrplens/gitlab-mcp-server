@@ -2179,6 +2179,107 @@ func TestActionCatalog_InstanceSettings_AreOfferedWhereTheInstanceHasThem(t *tes
 	}
 }
 
+// sampleOutput returns a value of rt with every list holding one entry and
+// every pointer to an object set, to the depth a type that holds itself allows,
+// and every other field at its zero, which is what client-go decodes an answer
+// into where GitLab sent none of them. A field a tag marks is left alone.
+func sampleOutput(rt reflect.Type, depth int) reflect.Value {
+	value := reflect.New(rt).Elem()
+	if depth == 0 {
+		return value
+	}
+	switch rt.Kind() {
+	case reflect.Pointer:
+		if rt.Elem().Kind() == reflect.Struct {
+			value.Set(reflect.New(rt.Elem()))
+			value.Elem().Set(sampleOutput(rt.Elem(), depth-1))
+		}
+	case reflect.Slice:
+		value.Set(reflect.Append(value, sampleOutput(rt.Elem(), depth-1)))
+	case reflect.Struct:
+		for field := range rt.Fields() {
+			if field.IsExported() && field.Tag.Get("tier") == "" && field.Tag.Get("build") == "" {
+				value.FieldByIndex(field.Index).Set(sampleOutput(field.Type, depth-1))
+			}
+		}
+	}
+	return value
+}
+
+// statedPaths returns every path of a decoded JSON document, spelled as
+// [toolutil.TierPrunedFields] spells one.
+func statedPaths(document any, prefix string, paths map[string]bool) {
+	switch node := document.(type) {
+	case map[string]any:
+		for name, value := range node {
+			paths[prefix+name] = true
+			statedPaths(value, prefix+name+".", paths)
+		}
+	case []any:
+		for _, entry := range node {
+			statedPaths(entry, strings.TrimSuffix(prefix, ".")+"[].", paths)
+		}
+	}
+}
+
+// TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSends
+// holds the answer of every action a Community Edition serves to what its
+// GitLab can send: an output whose Enterprise Edition fields hold nothing, which
+// is what an answer without them decodes into, is published without them, at
+// any depth. An Enterprise Edition keeps them, since GitLab may have sent the
+// zero, so the same output is published whole there.
+func TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSends(t *testing.T) {
+	publish := func(t *testing.T, action actioncatalog.Action) map[string]bool {
+		t.Helper()
+		formatted := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "done"}}}
+		route := action.Route
+		route.EmbeddedResource = ""
+		_, structured := toolutil.FinishToolResult(formatted, sampleOutput(route.OutputType, 8).Interface(), route, nil)
+		encoded, err := json.Marshal(structured)
+		if err != nil {
+			t.Fatalf("encoding the output of %s: %v", action.ID, err)
+		}
+		var document any
+		if err = json.Unmarshal(encoded, &document); err != nil {
+			t.Fatalf("decoding the output of %s: %v", action.ID, err)
+		}
+		paths := map[string]bool{}
+		statedPaths(document, "", paths)
+		return paths
+	}
+	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity})
+	enterprise := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise})
+	held := 0
+	for _, action := range community.Actions() {
+		lacks := toolutil.TierPrunedFields(action.Route.OutputType, edition.Free, edition.BuildCommunity)
+		if len(lacks) == 0 {
+			continue
+		}
+		t.Run(string(action.ID), func(t *testing.T) {
+			stated := publish(t, action)
+			for path := range lacks {
+				if stated[path] {
+					t.Errorf("%s states %s, which a Community Edition never sends", action.ID, path)
+				}
+			}
+			there, ok := enterprise.Action(action.ID)
+			if !ok {
+				return
+			}
+			whole := publish(t, there)
+			for path := range action.Route.UnsentOutput {
+				if !whole[path] {
+					t.Errorf("%s leaves out %s on an Enterprise Edition, where GitLab may have sent its zero", action.ID, path)
+				}
+			}
+			held += len(action.Route.UnsentOutput)
+		})
+	}
+	if held == 0 {
+		t.Error("no action has a field to leave out, so this test holds nothing")
+	}
+}
+
 // TestActionCatalog_PremiumTierHidesUltimate verifies the central tier filter
 // gates Ultimate-only groups out of a Premium instance while keeping Premium
 // groups. A Premium catalog must sit strictly between Free and Ultimate.
