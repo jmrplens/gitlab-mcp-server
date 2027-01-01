@@ -81,16 +81,22 @@ func (f PlanningFilters) read(beside listedBeside, scoped bool) (planningOptions
 	if !ok {
 		return planningOptions{}, fmt.Errorf("epic_id must be 1 or higher, None or Any, got %q", f.EpicID)
 	}
+	// A list that names neither a group nor a project reads Current only to
+	// refuse it below, so what it refuses here does not offer the word.
+	iterationTakes, notIterationTakes := "1 or higher, None, Any or Current", "1 or higher or Current"
+	if !scoped {
+		iterationTakes, notIterationTakes = "1 or higher, None or Any", "1 or higher"
+	}
 	current := string(gl.FilterWildcardCurrent)
 	iterationID, ok := toolutil.NumberOrWord(f.IterationID, 1, append(noneOrAny, current))
 	if !ok {
-		return planningOptions{}, fmt.Errorf("iteration_id must be 1 or higher, None, Any or Current, got %q", f.IterationID)
+		return planningOptions{}, fmt.Errorf("iteration_id must be %s, got %q", iterationTakes, f.IterationID)
 	}
 	// GitLab takes None and Any here and matches them as an iteration's ID, so
 	// they are refused with the filter that leaves out the issues they name.
 	notIterationID, ok := toolutil.NumberOrWord(f.NotIterationID, 1, []string{current})
 	if !ok {
-		return planningOptions{}, fmt.Errorf("not_iteration_id must be 1 or higher or Current, got %q", f.NotIterationID)
+		return planningOptions{}, fmt.Errorf("not_iteration_id must be %s, got %q", notIterationTakes, f.NotIterationID)
 	}
 	for _, iteration := range []struct{ field, value string }{
 		{"iteration_id", iterationID},

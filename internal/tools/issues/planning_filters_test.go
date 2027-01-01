@@ -182,6 +182,40 @@ func assertCurrentRefused(t *testing.T, err error, field string, requests int) {
 	}
 }
 
+// TestIssueLists_IterationRefused_OffersCurrentOnlyWhereItIsTaken holds what a
+// value that is no iteration is told it could have been, for the filter and
+// for the one that excludes: the lists of a group and of a project offer
+// Current, and the global one, which refuses it, does not.
+func TestIssueLists_IterationRefused_OffersCurrentOnlyWhereItIsTaken(t *testing.T) {
+	cases := []struct {
+		field, value   string
+		scoped, global string
+	}{
+		{"iteration_id", "0", `must be 1 or higher, None, Any or Current, got "0"`, `must be 1 or higher, None or Any, got "0"`},
+		{"iteration_id", "next", `must be 1 or higher, None, Any or Current, got "next"`, `must be 1 or higher, None or Any, got "next"`},
+		{"not_iteration_id", "0", `must be 1 or higher or Current, got "0"`, `must be 1 or higher, got "0"`},
+		{"not_iteration_id", "None", `must be 1 or higher or Current, got "None"`, `must be 1 or higher, got "None"`},
+	}
+	for _, action := range issueListActions() {
+		for _, c := range cases {
+			t.Run(action.name+"/"+c.field+" "+c.value, func(t *testing.T) {
+				client, recorder := testutil.RecordQueries(t, "[]")
+				err := action.call(t.Context(), client, action.with(map[string]any{c.field: c.value}))
+				want := c.scoped
+				if action.scope == nil {
+					want = c.global
+				}
+				if err == nil || !strings.HasSuffix(err.Error(), ": "+c.field+" "+want) {
+					t.Errorf("error = %v, want it to end in %q", err, c.field+" "+want)
+				}
+				if n := recorder.Requests(); n != 0 {
+					t.Errorf("a refused call sent %d requests", n)
+				}
+			})
+		}
+	}
+}
+
 // TestIssueLists_PlanningFilters_RefusedBeforeAnyRequest holds the calls GitLab
 // answers with 400, and the values it takes and does not apply, to being
 // refused by the handler in words that name the filter, with nothing sent.
@@ -200,10 +234,8 @@ func TestIssueLists_PlanningFilters_RefusedBeforeAnyRequest(t *testing.T) {
 		{name: "weight below zero", filters: map[string]any{"weight": -1}, want: []string{"weight must be 0 or higher, None or Any", `"-1"`}},
 		{name: "weight in words", filters: map[string]any{"weight": "heavy"}, want: []string{"weight must be 0 or higher, None or Any", `"heavy"`}},
 		{name: "epic zero", filters: map[string]any{"epic_id": 0}, want: []string{"epic_id must be 1 or higher, None or Any", `"0"`}},
-		{name: "iteration zero", filters: map[string]any{"iteration_id": 0}, want: []string{"iteration_id must be 1 or higher, None, Any or Current", `"0"`}},
-		{name: "iteration in words", filters: map[string]any{"iteration_id": "next"}, want: []string{"iteration_id must be 1 or higher, None, Any or Current", `"next"`}},
+		{name: "iteration zero", filters: map[string]any{"iteration_id": 0}, want: []string{"iteration_id must be 1 or higher, None", `"0"`}},
 		{name: "any iteration by ID and by title", filters: map[string]any{"iteration_id": "Any", "iteration_title": "S"}, want: []string{"iteration_id and iteration_title"}},
-		{name: "not iteration none", filters: map[string]any{"not_iteration_id": "None"}, want: []string{"not_iteration_id must be 1 or higher or Current", `"None"`}},
 		{name: "not weight below zero", filters: map[string]any{"not_weight": -2}, want: []string{"not_weight must be 0 or higher", "-2"}},
 	}
 	for _, action := range issueListActions() {
