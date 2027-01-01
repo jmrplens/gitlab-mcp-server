@@ -140,9 +140,43 @@ func TestConfigurePullMirror_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 	}))
-	_, err := ConfigurePullMirror(context.Background(), client, ConfigurePullMirrorInput{ProjectID: "42"})
+	_, err := ConfigurePullMirror(context.Background(), client, ConfigurePullMirrorInput{ProjectID: "42", Enabled: new(true)})
 	if err == nil {
 		t.Fatal(errExpectedAPI)
+	}
+}
+
+// TestConfigurePullMirror_NoSetting_IsRefusedBeforeAnyRequest holds a call that
+// names no setting, with or without a confirmation, to a refusal that names
+// every one it could have sent: GitLab requires at least one
+// (at_least_one_of in ee/lib/api/project_mirror.rb), and the suggestion of its
+// other 400 would send the caller after a url it never gave.
+func TestConfigurePullMirror_NoSetting_IsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("%s %s was sent, want nothing sent", r.Method, r.URL)
+		testutil.RespondJSON(w, http.StatusBadRequest, `{"error":"at least one parameter must be provided"}`)
+	}))
+	for _, testCase := range []struct {
+		name  string
+		input ConfigurePullMirrorInput
+	}{
+		{name: "the project alone", input: ConfigurePullMirrorInput{ProjectID: "42"}},
+		{name: "a confirmation and no setting", input: ConfigurePullMirrorInput{ProjectID: "42", Confirm: true}},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			_, err := ConfigurePullMirror(t.Context(), client, testCase.input)
+			if err == nil {
+				t.Fatal("no error for a call with no setting")
+			}
+			for _, setting := range []string{"enabled", "url", "auth_user", "auth_password", "mirror_branch_regex", "mirror_trigger_builds", "only_mirror_protected_branches", "mirror_overwrites_diverged_branches"} {
+				if !strings.Contains(err.Error(), setting) {
+					t.Errorf("error = %q, want it to name %s", err, setting)
+				}
+			}
+			if strings.Contains(err.Error(), "verify url") {
+				t.Errorf("error = %q, want no word about a url nobody gave", err)
+			}
+		})
 	}
 }
 
@@ -290,7 +324,7 @@ func TestPullMirror_Refusals_NameWhatTheStatusMeans(t *testing.T) {
 			return err
 		},
 		"configure": func(c *gitlabclient.Client) error {
-			_, err := ConfigurePullMirror(t.Context(), c, ConfigurePullMirrorInput{ProjectID: "42"})
+			_, err := ConfigurePullMirror(t.Context(), c, ConfigurePullMirrorInput{ProjectID: "42", MirrorTriggerBuilds: new(true)})
 			return err
 		},
 		"start": func(c *gitlabclient.Client) error {
@@ -326,8 +360,8 @@ func TestPullMirror_Refusals_NameWhatTheStatusMeans(t *testing.T) {
 }
 
 // TestConfigurePullMirror_SendsExactlyWhatTheCallerSet holds the configure
-// body to the caller's own settings: a call naming only the project sends an
-// empty object, and one naming every setting sends each under its own key,
+// body to the caller's own settings: a call naming one setting sends that one
+// alone, and one naming every setting sends each under its own key,
 // the overwrite flag off so that the call arms nothing and needs no
 // confirmation. A flag the caller cleared has to reach GitLab as false, which
 // is what tells this from a call that never mentioned it.
@@ -338,9 +372,9 @@ func TestConfigurePullMirror_SendsExactlyWhatTheCallerSet(t *testing.T) {
 		want  string
 	}{
 		{
-			name:  "project only",
-			input: ConfigurePullMirrorInput{ProjectID: "42"},
-			want:  `{}`,
+			name:  "one setting",
+			input: ConfigurePullMirrorInput{ProjectID: "42", MirrorTriggerBuilds: new(false)},
+			want:  `{"mirror_trigger_builds":false}`,
 		},
 		{
 			name: "every setting",

@@ -1612,9 +1612,10 @@ const reasonActiveContextConnection = "selects the connection the write applies 
 // updateActionName selects the actions the clearing gate judges by name: the
 // writes that change an object that already exists. A write named otherwise
 // is judged too when its request is a PUT or a PATCH, which is GitLab
-// changing a stored object ([clearingProbe.changesAnObject]):
-// project.pull_mirror_configure was the case that showed a name misses some.
-var updateActionName = regexp.MustCompile(`(^|_)(update|edit|modify)($|_)`)
+// changing a stored object ([clearingProbe.changesAnObject]). That request
+// carries the required fields alone, so a write that refuses a call changing
+// nothing has to be known by its name: project.pull_mirror_configure is one.
+var updateActionName = regexp.MustCompile(`(^|_)(update|edit|modify|configure)($|_)`)
 
 // graphQLMutation tells a GraphQL write from a read in a request body's query.
 var graphQLMutation = regexp.MustCompile(`\bmutation\b`)

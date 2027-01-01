@@ -111,6 +111,8 @@ func TestPullMirror_Lifecycle_ConfiguresStartsAndDisables(t *testing.T) {
 		refused := harness.ExpectToolError(s, actionPullMirrorGet, map[string]any{"project_id": project.IDParam()}, "not mirrored")
 		assertMentions(e, "the read of a project that is not mirrored", refused, "pull_mirror_configure", "pull_mirror_get")
 
+		harness.ExpectToolError(s, actionPullMirrorConfigure, map[string]any{"project_id": project.IDParam()}, "at least one setting")
+
 		unconfirmed := harness.ExpectToolError(s, actionPullMirrorConfigure, map[string]any{
 			"project_id": project.IDParam(), "enabled": true, "url": source,
 			"mirror_overwrites_diverged_branches": true,
