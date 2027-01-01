@@ -515,6 +515,27 @@ func TestPruneOverrideValues_LeavesOutWhatTheInstanceLacks(t *testing.T) {
 	}
 }
 
+// TestPruneSchemaProperties_AListOfLists_LosesWhatItsEntriesName verifies that
+// a path written through two lists reaches the entries of the inner one, and
+// that the schema given is not written to.
+func TestPruneSchemaProperties_AListOfLists_LosesWhatItsEntriesName(t *testing.T) {
+	grid := func(entry map[string]any) map[string]any {
+		return map[string]any{"properties": map[string]any{
+			"rows": map[string]any{"type": "array", "items": map[string]any{"type": "array", "items": map[string]any{"properties": entry}}},
+		}}
+	}
+	text := map[string]any{"type": "string"}
+	schema := grid(map[string]any{"secret": text, "kept": text})
+
+	pruned := pruneSchemaProperties(schema, map[string]bool{"rows[][].secret": true}, false)
+	if want := grid(map[string]any{"kept": text}); !reflect.DeepEqual(pruned, want) {
+		t.Errorf("pruned = %v, want %v", pruned, want)
+	}
+	if want := grid(map[string]any{"secret": text, "kept": text}); !reflect.DeepEqual(schema, want) {
+		t.Errorf("schema = %v, want the shared schema left as it was", schema)
+	}
+}
+
 // TestGuidanceWithoutValues_CutsTheChoicesTheInstanceLacks verifies that the
 // guidance of a param loses the choices written for the values left out, that
 // nothing else of it and no other param's changes, that the guidance given is

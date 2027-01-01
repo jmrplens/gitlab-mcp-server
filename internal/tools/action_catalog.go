@@ -400,22 +400,23 @@ func pruneSchemaProperties(schema map[string]any, drop map[string]bool, lenientE
 // pruneBelowProperty returns the property called name without what drop names
 // below it, in the object it is or in the entries of the list it is, and
 // without the values drop names of the closed list it, or each of its entries,
-// is taken from ([toolutil.ValuePath], [toolutil.ListValuePath]). The property
-// comes back as it came when drop names nothing there.
+// is taken from ([toolutil.ValuePath], [toolutil.ListValuePath]). The entries
+// of a list are read as a property of their own, called name and "[]", so a
+// list of lists loses what it names at any depth. The property comes back as it
+// came when drop names nothing there.
 func pruneBelowProperty(value any, name string, drop map[string]bool, lenientExtra bool) any {
-	own, listed := map[string]bool{}, map[string]bool{}
-	object, entry := map[string]bool{}, map[string]bool{}
+	own, object := map[string]bool{}, map[string]bool{}
+	entries, inEntries := name+"[]", false
 	for path := range drop {
-		for prefix, below := range map[string]map[string]bool{
-			toolutil.ValuePath(name, ""): own, toolutil.ListValuePath(name, ""): listed,
-			name + ".": object, name + "[].": entry,
-		} {
-			if rest, isBelow := strings.CutPrefix(path, prefix); isBelow {
-				below[rest] = true
-			}
+		if rest, isOwn := strings.CutPrefix(path, toolutil.ValuePath(name, "")); isOwn {
+			own[rest] = true
 		}
+		if rest, isBelow := strings.CutPrefix(path, name+"."); isBelow {
+			object[rest] = true
+		}
+		inEntries = inEntries || strings.HasPrefix(path, entries)
 	}
-	if len(own)+len(listed)+len(object)+len(entry) == 0 {
+	if len(own)+len(object) == 0 && !inEntries {
 		return value
 	}
 	property, _ := value.(map[string]any)
@@ -423,13 +424,9 @@ func pruneBelowProperty(value any, name string, drop map[string]bool, lenientExt
 		property = pruneSchemaProperties(property, object, lenientExtra)
 	}
 	property = pruneEnum(property, own)
-	if len(listed)+len(entry) > 0 {
-		items, _ := property["items"].(map[string]any)
-		if len(entry) > 0 {
-			items = pruneSchemaProperties(items, entry, lenientExtra)
-		}
+	if inEntries {
 		property = maps.Clone(property)
-		property["items"] = pruneEnum(items, listed)
+		property["items"] = pruneBelowProperty(property["items"], entries, drop, lenientExtra)
 	}
 	return property
 }
