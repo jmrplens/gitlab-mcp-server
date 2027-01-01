@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 28,120 |
-| Unit test functions                                   | 25,865 |
+| Total test functions                                  | 28,123 |
+| Unit test functions                                   | 25,868 |
 | E2E test functions                                    |  2,255 |
 | cmd test functions                                    |  6,667 |
 | Test files (internal/)                                |  1,081 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,695 | 52.3% |
 | `TestFunc` (no underscore)             |    958 |  3.4% |
-| `TestFunc_Scenario_Expected` (3+ part) | 12,467 | 44.3% |
+| `TestFunc_Scenario_Expected` (3+ part) | 12,470 | 44.3% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,762 |        314 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            526 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (206) |         13,910 |        750 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (206) |         13,913 |        750 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,255 |        565 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,667 |        568 | server entry point and developer command utilities                                              |
-| **Total**               |     **28,120** |  **2,214** |                                                                                                 |
+| **Total**               |     **28,123** |  **2,214** |                                                                                                 |
 
 ### Core Packages
 
@@ -104,7 +104,7 @@
 | mergerequests     |   412 |    99.3% |    37 |
 | groups            |   399 |    99.8% |    44 |
 | users             |   375 |    99.6% |    63 |
-| issues            |   347 |    99.3% |    27 |
+| issues            |   348 |    99.3% |    27 |
 | dynamic           |   346 |    99.9% |     2 |
 | jobs              |   249 |    99.7% |    18 |
 | search            |   206 |   100.0% |    13 |
@@ -158,7 +158,7 @@
 | branchrules              |         43 |          1 |   100.0% |         1 |
 | broadcastmessages        |         39 |          1 |   100.0% |         5 |
 | bulkimports              |         40 |          2 |    97.8% |        13 |
-| cicatalog                |         80 |          6 |   100.0% |         6 |
+| cicatalog                |         81 |          6 |   100.0% |         6 |
 | cilint                   |         33 |          1 |   100.0% |         2 |
 | civariables              |         55 |          2 |   100.0% |         5 |
 | ciyamltemplates          |         24 |          1 |   100.0% |         2 |
@@ -239,8 +239,8 @@
 | issuediscussions         |         57 |          4 |    98.2% |         9 |
 | issuelinks               |         80 |          4 |   100.0% |         4 |
 | issuenotes               |         61 |          2 |   100.0% |         5 |
-| issues                   |        347 |          9 |    99.3% |        27 |
-| issuestatistics          |         61 |          3 |   100.0% |         3 |
+| issues                   |        348 |          9 |    99.3% |        27 |
+| issuestatistics          |         62 |          3 |   100.0% |         3 |
 | iterationdata            |         15 |          2 |   100.0% |         0 |
 | jobs                     |        249 |         11 |    99.7% |        18 |
 | jobtokenscope            |         46 |          2 |   100.0% |         8 |
@@ -339,7 +339,7 @@
 | workitems                |        183 |          9 |   100.0% |         7 |
 | workitemsavedviews       |         73 |          5 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **13,910** |    **750** |          | **1,697** |
+| **Total**                | **13,913** |    **750** |          | **1,697** |
 
 </details>
 
