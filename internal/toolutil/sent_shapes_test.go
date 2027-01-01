@@ -951,18 +951,25 @@ func TestCapturedUser_KeepsAHiddenProfileApartFromAnUnfollowedUser(t *testing.T)
 	}
 }
 
-// TestCapturedInstanceUser_ReadsTheFiveKeysBesideThem verifies the wider reader
-// carries everything CapturedUser reads and the five keys only an instance-wide
-// route sends, and that each of the three conditions leaves its key absent
-// rather than zero when GitLab does not send it.
-func TestCapturedInstanceUser_ReadsTheFiveKeysBesideThem(t *testing.T) {
+// TestCapturedInstanceUser_ReadsTheKeysBesideThem verifies the wider reader
+// carries everything CapturedUser reads and the keys only an instance-wide
+// route sends, and that each condition leaves its key absent rather than zero
+// when GitLab does not send it.
+func TestCapturedInstanceUser_ReadsTheKeysBesideThem(t *testing.T) {
 	extra, err := CapturedInstanceUser(gitlabclient.CapturedBody([]byte(`{
 		"id":7,"commit_email":"c@example.com","followers":12,"bio_html":"<p>bio</p>",
 		"enterprise_group_id":33,"enterprise_group_associated_at":"2026-01-02T03:04:05Z",
-		"provisioned_by_group_id":44,"unconfirmed_email":"new@example.com"
+		"provisioned_by_group_id":44,"unconfirmed_email":"new@example.com",
+		"highest_role":0,"sign_in_count":9,"plan":"premium","trial":false
 	}`)))
 	if err != nil {
 		t.Fatalf("CapturedInstanceUser() unexpected error: %v", err)
+	}
+	if extra.HighestRole == nil || *extra.HighestRole != 0 || extra.SignInCount == nil || *extra.SignInCount != 9 {
+		t.Errorf("role and sign-ins = %v/%v, want 0 and 9", extra.HighestRole, extra.SignInCount)
+	}
+	if extra.Plan != "premium" || extra.Trial == nil || *extra.Trial {
+		t.Errorf("plan and trial = %q/%v, want premium and false", extra.Plan, extra.Trial)
 	}
 	// The embedded shape is read through the same decode.
 	if extra.Followers == nil || *extra.Followers != 12 {
@@ -988,7 +995,8 @@ func TestCapturedInstanceUser_ReadsTheFiveKeysBesideThem(t *testing.T) {
 		t.Fatalf("CapturedInstanceUser() unexpected error: %v", err)
 	}
 	if unlicensed.EnterpriseGroupID != nil || unlicensed.EnterpriseGroupAssociatedAt != nil ||
-		unlicensed.ProvisionedByGroupID != nil || unlicensed.UnconfirmedEmail != "" || unlicensed.BioHTML != "" {
+		unlicensed.ProvisionedByGroupID != nil || unlicensed.UnconfirmedEmail != "" || unlicensed.BioHTML != "" ||
+		unlicensed.HighestRole != nil || unlicensed.SignInCount != nil || unlicensed.Plan != "" || unlicensed.Trial != nil {
 		t.Errorf("CapturedInstanceUser() on an unlicensed answer = %+v, want every key left absent", unlicensed)
 	}
 }

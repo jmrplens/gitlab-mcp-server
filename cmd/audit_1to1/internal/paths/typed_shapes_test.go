@@ -27,18 +27,18 @@ func stubTypeGrainInputs(t *testing.T, pairings structs.Pairings, loadErr error,
 	previousPairings, previousRoutes, previousMethodRoutes := collectPairings, readRoutes, readMethodRoutes
 	previousDeclarations, previousSent := declaredShapeFields, declaredUnsurfaced
 	previousScoped, previousCaptured := scopedEntities, capturedPairings
-	previousPresented, previousRequested := presentedEntities, requestedPairings
+	previousPresented, previousBeside, previousRequested := presentedEntities, besideEntities, requestedPairings
 	collectPairings = func(string) (structs.Pairings, error) { return pairings, loadErr }
 	readRoutes = func(string) map[string][]sdkRoute { return routes }
 	readMethodRoutes = func(string) map[string][]sdkRoute { return nil }
 	declaredShapeFields, declaredUnsurfaced = nil, nil
 	scopedEntities, capturedPairings = nil, nil
-	presentedEntities, requestedPairings = nil, nil
+	presentedEntities, besideEntities, requestedPairings = nil, nil, nil
 	t.Cleanup(func() {
 		collectPairings, readRoutes, readMethodRoutes = previousPairings, previousRoutes, previousMethodRoutes
 		declaredShapeFields, declaredUnsurfaced = previousDeclarations, previousSent
 		scopedEntities, capturedPairings = previousScoped, previousCaptured
-		presentedEntities, requestedPairings = previousPresented, previousRequested
+		presentedEntities, besideEntities, requestedPairings = previousPresented, previousBeside, previousRequested
 	})
 }
 

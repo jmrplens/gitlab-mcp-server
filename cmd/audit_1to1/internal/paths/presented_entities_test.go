@@ -173,6 +173,125 @@ func TestPresentedDeclarationProblems_WhatNoLongerDescribesTheTree_IsReported(t 
 	}
 }
 
+// stubBesideEntities replaces the second entity table for one test.
+func stubBesideEntities(t *testing.T, declarations []besideEntity) {
+	t.Helper()
+	previous := besideEntities
+	besideEntities = declarations
+	t.Cleanup(func() { besideEntities = previous })
+}
+
+// besideRecord is a record whose GET /groups/:id is annotated with the entity
+// everybody is sent, while a second entity adds one key for an administrator.
+func besideRecord() apilive.Document {
+	record := presentedRecord()
+	record.Entities["API::Entities::GroupForAdmins"] = apilive.Entity{Fields: []apilive.Field{{Name: "id"}, {Name: "name"}, {Name: "plan"}}}
+	return record
+}
+
+// TestTypedShapeCheck_ARouteThatPresentsASecondEntity_IsSearchedAsBoth
+// verifies what a second entity buys the type grain in both directions. Read
+// by its annotation alone, the route hides the key only the second entity
+// sends: a type without it is reported by nothing and a type with it is called
+// unpublished. Read as both, the first is reported and the second is not, and
+// a key both entities send keeps the annotated one as its source.
+func TestTypedShapeCheck_ARouteThatPresentsASecondEntity_IsSearchedAsBoth(t *testing.T) {
+	declared := []besideEntity{{Method: "GET", Path: "/groups/:id", Annotated: groupDetailEntity, Entity: "API::Entities::GroupForAdmins"}}
+	cases := []struct {
+		name         string
+		declarations []besideEntity
+		fields       []string
+		unpublished  []string
+		unsurfaced   []string
+	}{
+		{name: "undeclared, and the type lacks the key", fields: []string{"id", "name"}, unsurfaced: []string{"shared_runners_setting"}},
+		{name: "undeclared, and the type has the key", fields: []string{"id", "name", "plan"}, unpublished: []string{"plan"}, unsurfaced: []string{"shared_runners_setting"}},
+		{name: "declared, and the type lacks the key", declarations: declared, fields: []string{"id", "name"}, unsurfaced: []string{"plan", "shared_runners_setting"}},
+		{name: "declared, and the type has the key", declarations: declared, fields: []string{"id", "name", "plan"}, unsurfaced: []string{"shared_runners_setting"}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			stubTypeGrainInputs(t, groupPairing, nil, map[string][]sdkRoute{"Group": {{Method: "GET", Path: "/groups/:"}}})
+			stubBesideEntities(t, testCase.declarations)
+			doc := besideRecord()
+			published := []publishedType{{Package: "internal/tools/groups", Name: "DetailOutput", Fields: testCase.fields}}
+
+			check, _ := judgeTypes("", newOperationIndex(doc), newConditionIndex(doc), published)
+
+			var unpublished, unsurfaced []string
+			for _, finding := range check.Unpublished {
+				unpublished = append(unpublished, finding.Field)
+			}
+			for _, finding := range check.Unsurfaced {
+				unsurfaced = append(unsurfaced, finding.Field)
+				if finding.Field == "shared_runners_setting" && finding.Entity != groupDetailEntity {
+					t.Errorf("%s is credited to %s, want the annotated entity", finding.Field, finding.Entity)
+				}
+			}
+			slices.Sort(unsurfaced)
+			if !slices.Equal(unpublished, testCase.unpublished) || !slices.Equal(unsurfaced, testCase.unsurfaced) {
+				t.Errorf("unpublished = %v, unsurfaced = %v; want %v and %v", unpublished, unsurfaced, testCase.unpublished, testCase.unsurfaced)
+			}
+		})
+	}
+}
+
+// TestBesideDeclarationProblems_WhatNoLongerDescribesTheTree_IsReported
+// verifies a second entity is held to the record and to client-go: a route no
+// client-go method reaches, one the record does not mount, one annotated with
+// another entity than the row says, and a second entity that adds no key are
+// each a stale declaration.
+func TestBesideDeclarationProblems_WhatNoLongerDescribesTheTree_IsReported(t *testing.T) {
+	methodRoutes := map[string][]sdkRoute{
+		"Groups.GetGroup":     {{Method: "GET", Path: "/groups/:"}},
+		"Groups.ArchiveGroup": {{Method: "POST", Path: "/groups/:/archive"}},
+		"Groups.GoneGroup":    {{Method: "POST", Path: "/groups/:/gone"}},
+	}
+	const admins = "API::Entities::GroupForAdmins"
+	declarations := []besideEntity{
+		{Method: "GET", Path: "/groups/:id", Annotated: groupDetailEntity, Entity: admins},
+		{Method: "POST", Path: "/groups/:id/archive", Annotated: groupDetailEntity, Entity: groupDetailEntity},
+		{Method: "GET", Path: "/groups/:id", Annotated: blobEntity, Entity: admins},
+		{Method: "POST", Path: "/groups/:id/gone", Annotated: groupDetailEntity, Entity: admins},
+		{Method: "POST", Path: "/groups/:id/restore", Entity: admins},
+	}
+
+	got := besideDeclarationProblems(declarations, methodRoutes, newOperationIndex(besideRecord()))
+
+	want := []string{
+		"second entity declaration GET /groups/:id says the record annotates it with " + blobEntity + `, and it does with "` + groupDetailEntity + `"`,
+		"second entity declaration POST /groups/:id/archive names " + groupDetailEntity + ", which adds no key to the annotated entity",
+		"second entity declaration POST /groups/:id/gone names a route the record does not mount",
+		"second entity declaration POST /groups/:id/restore names a route no client-go method reaches",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("problems =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestBesideEntities_EveryEntry_IsWellFormed holds the real table to what a
+// reader of a row needs: a method, a path as the record spells it, both
+// entities by the record's names, and a reason naming GitLab's handler, each
+// route once.
+func TestBesideEntities_EveryEntry_IsWellFormed(t *testing.T) {
+	seen := map[string]bool{}
+	for _, declaration := range besideEntities {
+		key := declaration.Method + " " + declaration.Path
+		if declaration.Method == "" || !strings.HasPrefix(declaration.Path, "/") || !strings.Contains(declaration.Reason, "lib/api/") {
+			t.Errorf("second entity declaration %+v is missing its method, path or the handler its reason cites", declaration)
+		}
+		for _, entity := range []string{declaration.Annotated, declaration.Entity} {
+			if !strings.HasPrefix(entity, "API::Entities::") {
+				t.Errorf("second entity declaration %s names %q, which is not how the record names an entity", key, entity)
+			}
+		}
+		if seen[key] {
+			t.Errorf("second entity declaration %s is written twice", key)
+		}
+		seen[key] = true
+	}
+}
+
 // TestPresentedEntities_EveryEntry_IsWellFormed holds the real table to what
 // a reader of a row needs: a method, a path as the record spells it, a reason
 // naming where GitLab's handler presents what it presents, and an entity, when

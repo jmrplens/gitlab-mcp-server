@@ -1323,7 +1323,7 @@ func CapturedUsers(capture *gitlabclient.ResponseCapture, decoded int) ([]UserEx
 	return capturedList[UserExtra](capture, decoded, "users")
 }
 
-// InstanceUserExtra is [UserExtra] plus the six keys only the instance-wide
+// InstanceUserExtra is [UserExtra] plus the ten keys only the instance-wide
 // user routes ever send, which is what separates internal/tools/users from the
 // three group-scoped packages sharing the smaller shape: those serve
 // GET /groups/:id/{enterprise_users,provisioned_users,saml_users}, and GitLab
@@ -1335,15 +1335,21 @@ func CapturedUsers(capture *gitlabclient.ResponseCapture, decoded int) ([]UserEx
 // which only POST /users and PUT /users/:id present. provisioned_by_project_id
 // comes from lib/api/entities/user_with_admin.rb itself, with no license, and
 // so reaches an administrator on every route presenting that entity or one
-// inheriting it; users.md dates it to GitLab 19.3. unconfirmed_email is not a
-// user key at all: lib/api/entities/service_account.rb sends it, on the six-key
-// object POST /service_accounts answers with, when the account has an address
-// change waiting to be confirmed.
+// inheriting it; users.md dates it to GitLab 19.3. highest_role and
+// sign_in_count come from lib/api/entities/user_details_with_admin.rb, and plan
+// and trial from its Enterprise Edition half, with no license: GET /users/:id
+// alone presents that entity, and to an administrator or an auditor alone,
+// while the route is annotated with the UserProfile everybody else is sent.
+// unconfirmed_email is not a user key at all: lib/api/entities/service_account.rb
+// sends it, on the six-key object POST /service_accounts answers with, when the
+// account has an address change waiting to be confirmed.
 //
 // The three identifiers are pointers for the reason the counts are: a license
 // that does not carry the feature, or a release that predates the key, sends
 // no key, and group 0 is not that. provisioned_by_project_id is also sent as
 // null for a user no project provisioned, which reads the same way.
+// highest_role, sign_in_count and trial are pointers too, since a role of 0 is
+// a user with no access anywhere and not one whose role was withheld.
 type InstanceUserExtra struct {
 	UserExtra
 	BioHTML                     string     `json:"bio_html"`
@@ -1351,11 +1357,15 @@ type InstanceUserExtra struct {
 	EnterpriseGroupAssociatedAt *time.Time `json:"enterprise_group_associated_at"`
 	ProvisionedByGroupID        *int64     `json:"provisioned_by_group_id"`
 	ProvisionedByProjectID      *int64     `json:"provisioned_by_project_id"`
+	HighestRole                 *int64     `json:"highest_role"`
+	SignInCount                 *int64     `json:"sign_in_count"`
+	Plan                        string     `json:"plan"`
+	Trial                       *bool      `json:"trial"`
 	UnconfirmedEmail            string     `json:"unconfirmed_email"`
 }
 
 // CapturedInstanceUser reads, off the captured answer to a request for one
-// user on an instance-wide route, everything [CapturedUser] reads and the six
+// user on an instance-wide route, everything [CapturedUser] reads and the ten
 // keys beside it.
 func CapturedInstanceUser(capture *gitlabclient.ResponseCapture) (InstanceUserExtra, error) {
 	return capturedOne[InstanceUserExtra](capture)

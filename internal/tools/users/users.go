@@ -76,8 +76,10 @@ type Output struct {
 	// read the profile, bio_html on the single-user GET, the two enterprise
 	// keys and the provisioning group on the administrator routes under their
 	// license, the provisioning project wherever an administrator is answered,
-	// with no license, and unconfirmed_email on the service account POST
-	// alone.
+	// with no license, the highest role, the sign-in count and, on an
+	// Enterprise Edition, the plan and the trial of the personal namespace on
+	// the single-user GET to an administrator or an auditor, and
+	// unconfirmed_email on the service account POST alone.
 	CommitEmail                 string `json:"commit_email,omitempty"`
 	Discord                     string `json:"discord,omitempty"`
 	GitHub                      string `json:"github,omitempty"`
@@ -94,6 +96,10 @@ type Output struct {
 	EnterpriseGroupAssociatedAt string `json:"enterprise_group_associated_at,omitempty" tier:"premium"`
 	ProvisionedByGroupID        *int64 `json:"provisioned_by_group_id,omitempty" tier:"premium"`
 	ProvisionedByProjectID      *int64 `json:"provisioned_by_project_id,omitempty"`
+	HighestRole                 *int64 `json:"highest_role,omitempty"`
+	SignInCount                 *int64 `json:"sign_in_count,omitempty"`
+	Plan                        string `json:"plan,omitempty" build:"ee"`
+	Trial                       *bool  `json:"trial,omitempty" build:"ee"`
 }
 
 // IdentityOutput is one identity linking a user to an external authentication
@@ -655,6 +661,10 @@ func toOutput(u *gl.User, extra toolutil.InstanceUserExtra) Output {
 		EnterpriseGroupID:              extra.EnterpriseGroupID,
 		ProvisionedByGroupID:           extra.ProvisionedByGroupID,
 		ProvisionedByProjectID:         extra.ProvisionedByProjectID,
+		HighestRole:                    extra.HighestRole,
+		SignInCount:                    extra.SignInCount,
+		Plan:                           extra.Plan,
+		Trial:                          extra.Trial,
 	}
 	if extra.EnterpriseGroupAssociatedAt != nil {
 		out.EnterpriseGroupAssociatedAt = extra.EnterpriseGroupAssociatedAt.Format(time.RFC3339)

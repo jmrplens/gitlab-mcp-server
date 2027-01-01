@@ -148,8 +148,9 @@ type TypedShapeCheck struct {
 	Requested []string `json:"requested,omitempty"`
 	// UnusedScopeDeclarations names, sorted, what no longer holds of the scope
 	// declarations, the captured pairings ([scopeDeclarationProblems]), the
-	// presented entities ([presentedDeclarationProblems]) and the requested
-	// pairings ([requestedPairingProblems]), each a sentence. They are stale
+	// presented entities ([presentedDeclarationProblems]), the second entities
+	// ([besideDeclarationProblems]) and the requested pairings
+	// ([requestedPairingProblems]), each a sentence. They are stale
 	// declarations like UnusedDeclarations.
 	UnusedScopeDeclarations []string `json:"unused_scope_declarations,omitempty"`
 	// Envelopes names, as "package.Type", sorted, the output types that carry
@@ -332,6 +333,7 @@ func judgeTypes(root string, index *operationIndex, conditions *conditionIndex, 
 	check.UnusedScopeDeclarations = slices.Concat(
 		scopeDeclarationProblems(scopedEntities, capturedPairings, join.methodRoutes, index, published),
 		presentedDeclarationProblems(presentedEntities, join.methodRoutes, index),
+		besideDeclarationProblems(besideEntities, join.methodRoutes, index),
 		requestedPairingProblems(requestedPairings, join, published),
 	)
 	sort.Strings(check.UnusedScopeDeclarations)
@@ -736,6 +738,9 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 				continue
 			}
 			described.absorb(answer)
+			if beside, ok := besideFor(route.Method, route.Path); ok {
+				declared = append(declared, index.as(answer, beside.Entity))
+			}
 		}
 	}
 	for _, answer := range declared {

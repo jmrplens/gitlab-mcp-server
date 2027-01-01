@@ -88,14 +88,6 @@ const (
 	categoryGraphQLFilled = "type-shared-with-a-graphql-route-of-the-package-that-fills-it"
 )
 
-// reasonUserAdminAddresses answers the two sign-in addresses on the user type.
-const reasonUserAdminAddresses = "lib/api/users.rb describes GET /users/:id with `success Entities::UserProfile` and presents " +
-	"`can_read_admin_user_data? ? Entities::UserDetailsWithAdmin : Entities::UserProfile`. UserDetailsWithAdmin " +
-	"(lib/api/entities/user_details_with_admin.rb) adds current_sign_in_ip and last_sign_in_ip to UserWithAdmin, so the " +
-	"keys reach an administrator's token and no other, which is why they are omitted when empty. users.md prints both " +
-	"under \"Retrieve a single user\", \"As an administrator\", and client-go's User models both. No route is annotated " +
-	"with UserDetailsWithAdmin, so no route the join reads names an entity carrying them."
-
 // reasonLabelDetailsRekeyed answers label_details on the two types whose list
 // routes take with_labels_details and pass it to the presenter.
 const reasonLabelDetailsRekeyed = "GitLab sends no key of this name. With with_labels_details the list routes pass the option " +
@@ -164,10 +156,6 @@ var declaredShapeFields = slices.Concat([]shapeDeclaration{
 			"GitLab adds to the entity reaches the caller before this code knows its name. Empty against every " +
 			"key the record carries today.",
 	},
-
-	// The two sign-in addresses GitLab sends an administrator.
-	{Package: usersPkg, Type: "Output", Field: "current_sign_in_ip", Category: categoryAnnotationNotPresented, Reason: reasonUserAdminAddresses},
-	{Package: usersPkg, Type: "Output", Field: "last_sign_in_ip", Category: categoryAnnotationNotPresented, Reason: reasonUserAdminAddresses},
 
 	// label_details on the two types whose lists pass with_labels_details to
 	// the presenter, and on the deployment merge request list, which shares

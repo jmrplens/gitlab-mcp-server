@@ -87,6 +87,91 @@ func presentedRoute(route sdkRoute) (sdkRoute, bool) {
 	return route, declaration.Entity == ""
 }
 
+// besideEntity is a second entity a route presents to some of its callers,
+// beside the one its desc block names.
+type besideEntity struct {
+	// Method and Path spell the route as [presentedEntity] does.
+	Method string
+	Path   string
+	// Annotated is the entity the record names for the route.
+	Annotated string
+	// Entity is the one the handler presents to the callers Reason describes.
+	Entity string
+	// Reason says where GitLab's handler chooses between the two, at the
+	// record's release, and which callers are sent Entity.
+	Reason string
+}
+
+// besideEntities is every route of client-go's User whose handler presents one
+// entity to an administrator and the annotated one to everybody else. The
+// record holds the annotation alone, so a key only the second entity has was
+// held against no type at all: highest_role, sign_in_count, plan and trial of
+// UserDetailsWithAdmin, which no route is annotated with, were published by no
+// output and reported by nothing. A row makes the type grain read the route as
+// both, the annotated entity first, since that one is GitLab's word for it.
+var besideEntities = []besideEntity{
+	{
+		Method: "GET", Path: "/user", Annotated: userPublicEntity, Entity: userWithAdminEntity,
+		Reason: "lib/api/users.rb at v19.7.0-ee presents UserWithAdmin when current_user.admin? (line 1436)",
+	},
+	{
+		Method: "GET", Path: "/users", Annotated: userBasicEntity, Entity: userWithAdminEntity,
+		Reason: "lib/api/users.rb at v19.7.0-ee presents UserWithAdmin when can_read_admin_user_data?, an administrator or an auditor (line 261)",
+	},
+	{
+		Method: "GET", Path: "/users/:id", Annotated: userProfileEntity, Entity: userDetailsWithAdminEntity,
+		Reason: "lib/api/users.rb at v19.7.0-ee presents UserDetailsWithAdmin when can_read_admin_user_data?, an administrator or an auditor (line 302)",
+	},
+}
+
+// besideFor returns the declaration of the second entity a client-go route
+// presents, by method and by the path with every placeholder collapsed.
+func besideFor(method, shape string) (besideEntity, bool) {
+	for _, declaration := range besideEntities {
+		if declaration.Method == method && pathShape(declaration.Path) == shape {
+			return declaration, true
+		}
+	}
+	return besideEntity{}, false
+}
+
+// besideDeclarationProblems is what no longer holds of [besideEntities]: a
+// route a client-go method reaches and the record mounts, still annotated with
+// the entity the row says, and a second entity the record holds that sends a
+// key the first does not. Each problem is a sentence, and the list is sorted.
+func besideDeclarationProblems(declarations []besideEntity, methodRoutes map[string][]sdkRoute, index *operationIndex) []string {
+	reached := map[string]bool{}
+	for _, routes := range methodRoutes {
+		for _, route := range routes {
+			reached[route.Method+" "+route.Path] = true
+		}
+	}
+	var problems []string
+	for _, declaration := range declarations {
+		prefix := "second entity declaration " + declaration.Method + " " + declaration.Path
+		shape := pathShape(declaration.Path)
+		if !reached[declaration.Method+" "+shape] {
+			problems = append(problems, prefix+" names a route no client-go method reaches")
+		}
+		found, quality, _ := index.lookup(declaration.Method, shape)
+		if quality != matchExact {
+			problems = append(problems, prefix+" names a route the record does not mount")
+			continue
+		}
+		if found.Entity != declaration.Annotated {
+			problems = append(problems, fmt.Sprintf("%s says the record annotates it with %s, and it does with %q", prefix, declaration.Annotated, found.Entity))
+		}
+		adds := slices.ContainsFunc(index.record.FieldNames(declaration.Entity), func(key string) bool {
+			return !slices.Contains(found.Response, key)
+		})
+		if !adds {
+			problems = append(problems, fmt.Sprintf("%s names %s, which adds no key to the annotated entity", prefix, declaration.Entity))
+		}
+	}
+	sort.Strings(problems)
+	return slices.Compact(problems)
+}
+
 // presentedDeclarationProblems is what no longer holds of the declarations: a
 // route the record must mount, annotate with no entity of its own and that a
 // client-go method reaches, and an entity the record holds. Each problem is a
