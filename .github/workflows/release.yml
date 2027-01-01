@@ -2200,8 +2200,8 @@ jobs:
           # Pin to a specific version of the mcp-publisher tool for supply-chain integrity.
           # Bump when a new mcp-publisher release is verified. Server version published comes from
           # the git tag (handled in the previous step by `release_packages stamp`).
-          MCP_PUBLISHER_VERSION: "v1.8.63"
-          MCP_PUBLISHER_SHA256: "f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043"
+          MCP_PUBLISHER_VERSION: "v1.8.65"
+          MCP_PUBLISHER_SHA256: "6c243e09dbc35d5d217dd93fd11e39f3ec9aacbcbe2f32a1a436017720e4e12f"
         run: |
           set -euo pipefail
           TARBALL="mcp-publisher_linux_amd64.tar.gz"
@@ -2241,7 +2241,7 @@ jobs:
             # only errors the registry itself labels transient, plus a
             # not-yet-visible npm, PyPI or NuGet version, which is
             # indistinguishable from registry-side propagation lag. Strings
-            # are quoted from the v1.8.63 validators
+            # are quoted from the v1.8.65 validators
             # (internal/validators/registries/{npm,pypi,nuget,oci}.go); a
             # genuine "not found (status: 404)" is deliberately absent, so a
             # truly unpublished package fails fast. "wait for validation to
