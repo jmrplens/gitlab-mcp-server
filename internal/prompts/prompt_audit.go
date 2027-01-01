@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -307,6 +308,13 @@ func handleAuditProjectFull(ctx context.Context, client *gitlabclient.Client, re
 
 	if s.licensed {
 		s.pushRule, _, s.pushRuleErr = client.GL().Projects.GetProjectPushRules(projectID, gl.WithContext(ctx))
+		// GitLab answers 404 here for a project whose own plan has no push
+		// rules (check_project_feature_available!), and a project with none
+		// configured with a null. On GitLab.com that plan is the one of the
+		// project's top-level group, while the session is served at the
+		// highest the caller has. A plan without push rules has no code owner
+		// approval either.
+		s.licensed = !toolutil.IsHTTPStatus(s.pushRuleErr, http.StatusNotFound)
 	}
 
 	s.webhooks, _, s.webhooksErr = client.GL().Projects.ListProjectHooks(projectID, &gl.ListProjectHooksOptions{
@@ -351,11 +359,13 @@ func handleAuditProjectFull(ctx context.Context, client *gitlabclient.Client, re
 type scorecardData struct {
 	project *gl.Project
 
-	// licensed is whether the instance is served at Premium or Ultimate. Push
-	// rules and the code owner approval of a protected branch are features of
-	// those licenses (ee/app/models/gitlab_subscriptions/features.rb) and
-	// registration features open neither, so on any other instance the report
-	// asks for no push rule and names neither of them.
+	// licensed is whether the instance is served at Premium or Ultimate and
+	// the project's own plan has what that adds. Push rules and the code owner
+	// approval of a protected branch are features of those licenses
+	// (ee/app/models/gitlab_subscriptions/features.rb) and registration
+	// features open neither, so the report asks no other instance for push
+	// rules, and names neither of them where the license or the plan lacks
+	// them.
 	licensed bool
 
 	branches     []*gl.ProtectedBranch
@@ -603,7 +613,7 @@ func writeFullWebhooksSection(b *strings.Builder, webhooks []*gl.ProjectHook, fe
 }
 
 // writeFullPushRulesSection writes the push rules section of the full audit,
-// which an instance served at Premium or Ultimate alone is asked for.
+// for a project whose license has them alone.
 //
 // A refused call and a project with no push rules are different answers and
 // read differently here: the first says the section was not audited, the second

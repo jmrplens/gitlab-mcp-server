@@ -307,9 +307,13 @@ func TestAuditProject_Full(t *testing.T) {
 func TestAuditProjectFull_SectionThatCouldNotBeRead_SaysSoInsteadOfScoringIt(t *testing.T) {
 	mux := http.NewServeMux()
 	// Only the project itself answers; every supporting call is refused, which
-	// is what a token without the permission for them produces.
+	// is what a token without the permission for them produces. The push rules
+	// are refused with 403, since a 404 there is about the project's plan.
 	mux.HandleFunc(routeProject, func(w http.ResponseWriter, _ *http.Request) {
 		respondJSON(w, http.StatusOK, `{"id":42,"path_with_namespace":"group/my-project","default_branch":"main"}`)
+	})
+	mux.HandleFunc(routePushRule, func(w http.ResponseWriter, _ *http.Request) {
+		respondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
 	})
 
 	text := sessionPromptText(t, newPremiumMCPSession(t, mux), "audit_project_full", map[string]string{"project_id": "42"})
@@ -384,19 +388,23 @@ func TestAuditProjectFull_SectionThatCouldNotBeRead_SaysSoInsteadOfScoringIt(t *
 // Community Edition build has, whatever tier was pinned for it, and no
 // unlicensed Enterprise Edition one. Such an instance is asked for no push rule
 // and told of neither feature, with the sections before it numbered the same,
-// and one served at Premium is audited for both.
+// and one served at Premium is audited for both. A project GitLab answers a 404
+// for is on a plan without push rules, which on GitLab.com a caller with a paid
+// group elsewhere can meet, and its report names neither feature.
 func TestAuditProjectFull_WhatTheLicenseAdds_IsLeftToAnInstanceThatHasIt(t *testing.T) {
 	for _, tt := range []struct {
 		name       string
 		tier       edition.Tier
 		enterprise bool
-		licensed   bool
+		asked      int64
+		planLacks  bool
 	}{
 		{name: "Community Edition"},
 		{name: "Community Edition with Premium pinned", tier: edition.Premium},
 		{name: "Enterprise Edition without a license", enterprise: true},
-		{name: "Premium", tier: edition.Premium, enterprise: true, licensed: true},
-		{name: "Ultimate", tier: edition.Ultimate, enterprise: true, licensed: true},
+		{name: "Premium", tier: edition.Premium, enterprise: true, asked: 1},
+		{name: "Ultimate", tier: edition.Ultimate, enterprise: true, asked: 1},
+		{name: "Premium, and a project on the Free plan", tier: edition.Premium, enterprise: true, asked: 1, planLacks: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var asked atomic.Int64
@@ -404,6 +412,10 @@ func TestAuditProjectFull_WhatTheLicenseAdds_IsLeftToAnInstanceThatHasIt(t *test
 				`"merge_access_levels":[{"id":12,"access_level":30}],"code_owner_approval_required":false}]`)
 			mux.HandleFunc(routePushRule, func(w http.ResponseWriter, _ *http.Request) {
 				asked.Add(1)
+				if tt.planLacks {
+					respondJSON(w, http.StatusNotFound, `{"message":"404 Not found"}`)
+					return
+				}
 				respondJSON(w, http.StatusOK, `{"id":1,"prevent_secrets":true}`)
 			})
 			mux.HandleFunc("GET /api/v4/version", func(w http.ResponseWriter, _ *http.Request) {
@@ -416,21 +428,20 @@ func TestAuditProjectFull_WhatTheLicenseAdds_IsLeftToAnInstanceThatHasIt(t *test
 
 			table := "| Branch | Push Access | Merge Access | Force Push |"
 			row := "| main | Maintainer | Developer | " + toolutil.EmojiCross + " |"
-			wantAsked := int64(0)
-			if tt.licensed {
+			audited := tt.asked == 1 && !tt.planLacks
+			if audited {
 				table += " Code Owners |"
 				row += " " + toolutil.EmojiCross + " |"
-				wantAsked = 1
 			}
 			assertCarries(t, "report", text, []string{table + "\n", row + "\n", "## 7. Webhooks"}, true)
 			assertCarries(t, "report", text, []string{
 				"| Push rules configured | " + toolutil.EmojiSuccess + " |", "## 8. Push Rules", "| Prevent secrets | " + toolutil.EmojiSuccess + " |",
-			}, tt.licensed)
-			if !tt.licensed {
+			}, audited)
+			if !audited {
 				assertCarries(t, "report", strings.ToLower(text), []string{"push rule", "code owner", "premium"}, false)
 			}
-			if got := asked.Load(); got != wantAsked {
-				t.Errorf("the push rules were asked for %d time(s), want %d", got, wantAsked)
+			if got := asked.Load(); got != tt.asked {
+				t.Errorf("the push rules were asked for %d time(s), want %d", got, tt.asked)
 			}
 		})
 	}
