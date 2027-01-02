@@ -243,9 +243,13 @@ func (b *mcpbBuild) inputs() (map[string]string, *jsonValue, bool) {
 		fmt.Fprintf(b.stderr, "ERROR: %s not found: GoReleaser writes it beside the release binaries and make mcpb beside its own (cmd/gen_third_party_notices)\n", notices)
 		return nil, nil, false
 	}
-	// The first line without its line break, as head -n 1 prints it.
 	text, err := os.ReadFile(b.local(notices)) //#nosec G304,G703 -- the notices under the dist directory the operator named, read and never written
-	if first, _, _ := bytes.Cut(text, []byte("\n")); err != nil || string(first) != noticesHeader {
+	if err != nil {
+		fmt.Fprintf(b.stderr, "ERROR: %s could not be read: %v\n", notices, err)
+		return nil, nil, false
+	}
+	// The first line without its line break, as head -n 1 prints it.
+	if first, _, _ := bytes.Cut(text, []byte("\n")); string(first) != noticesHeader {
 		fmt.Fprintf(b.stderr, "ERROR: %s does not open with '%s', so it is not what cmd/gen_third_party_notices writes\n", notices, noticesHeader)
 		return nil, nil, false
 	}
