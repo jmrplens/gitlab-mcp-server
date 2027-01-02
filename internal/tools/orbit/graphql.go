@@ -4,6 +4,7 @@
 package orbit
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -295,6 +296,8 @@ func schemaStructured(ctx context.Context, client *gitlabclient.Client, expand [
 	var (
 		nodes []*gqlSchemaNode
 		edges []*gqlSchemaEdge
+
+		nodesAfter, edgesAfter string
 	)
 	for pages := 1; ; pages++ {
 		nodes = append(nodes, toolutil.PageNodes(page.Nodes.Nodes)...)
@@ -307,12 +310,17 @@ func schemaStructured(ctx context.Context, client *gitlabclient.Client, expand [
 		}
 		// A connection read whole is asked again after its last cursor,
 		// which GitLab answers with no node, since one request asks for both.
+		// That answer carries no cursor either, so the last one seen is kept:
+		// without it the next request would read the connection from its start
+		// again, repeating its entries and, if it has pages, never ending.
+		nodesAfter = cmp.Or(page.Nodes.PageInfo.EndCursor, nodesAfter)
+		edgesAfter = cmp.Or(page.Edges.PageInfo.EndCursor, edgesAfter)
 		variables := map[string]any{"withProperties": withProperties}
-		if cursor := page.Nodes.PageInfo.EndCursor; cursor != "" {
-			variables["nodesAfter"] = cursor
+		if nodesAfter != "" {
+			variables["nodesAfter"] = nodesAfter
 		}
-		if cursor := page.Edges.PageInfo.EndCursor; cursor != "" {
-			variables["edgesAfter"] = cursor
+		if edgesAfter != "" {
+			variables["edgesAfter"] = edgesAfter
 		}
 		//gitlab:request optional: a later page is asked only when GitLab says the node or the edge kinds have more than one page holds, which they did not on 2026-10-29
 		page, err = schemaPage(ctx, client, variables)
