@@ -285,6 +285,47 @@ func TestMavenUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
 	})
 }
 
+// TestUpdateUpstream_OneField_SendsThatFieldAlone asserts that an update of a
+// remote or a local Maven upstream naming any one field is sent, and sends
+// nothing else. A username or a password goes alone here, unlike on a create
+// or a test, since the upstream may hold the other half already.
+func TestUpdateUpstream_OneField_SendsThatFieldAlone(t *testing.T) {
+	text, url, hours := "changed", "https://mirror.example.com", int64(0)
+	const remotePath, localPath = "/api/v4/virtual_registries/packages/maven/upstreams/5", "/api/v4/virtual_registries/packages/maven/local/upstreams/2"
+	remote := func(in MavenUpstreamUpdateInput) func(context.Context, *gitlabclient.Client) (any, error) {
+		in.UpstreamID = 5
+		return func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+			return nil, UpdateMavenUpstream(ctx, c, in)
+		}
+	}
+	local := func(in MavenLocalUpstreamUpdateInput) func(context.Context, *gitlabclient.Client) (any, error) {
+		in.UpstreamID = 2
+		return func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+			return nil, UpdateMavenLocalUpstream(ctx, c, in)
+		}
+	}
+	tests := []struct {
+		name string
+		path string
+		call func(context.Context, *gitlabclient.Client) (any, error)
+		body map[string]any
+	}{
+		{"remote description", remotePath, remote(MavenUpstreamUpdateInput{Description: &text}), map[string]any{"description": text}},
+		{"remote url", remotePath, remote(MavenUpstreamUpdateInput{URL: &url}), map[string]any{"url": url}},
+		{"remote username", remotePath, remote(MavenUpstreamUpdateInput{Username: &text}), map[string]any{"username": text}},
+		{"remote password", remotePath, remote(MavenUpstreamUpdateInput{Password: &text}), map[string]any{"password": text}},
+		{"remote cache validity", remotePath, remote(MavenUpstreamUpdateInput{CacheValidityHours: &hours}), map[string]any{"cache_validity_hours": float64(0)}},
+		{"local description", localPath, local(MavenLocalUpstreamUpdateInput{Description: &text}), map[string]any{"description": text}},
+		{"local cache validity", localPath, local(MavenLocalUpstreamUpdateInput{CacheValidityHours: &hours}), map[string]any{"cache_validity_hours": float64(0)}},
+		{"local metadata cache validity", localPath, local(MavenLocalUpstreamUpdateInput{MetadataCacheValidityHours: &hours}), map[string]any{"metadata_cache_validity_hours": float64(0)}},
+	}
+	cases := make([]routeCase, 0, len(tests))
+	for _, tt := range tests {
+		cases = append(cases, routeCase{name: tt.name, answer: `200`, method: http.MethodPatch, path: tt.path, body: tt.body, call: tt.call})
+	}
+	runRouteCases(t, cases)
+}
+
 // TestUpstreams_InvalidInput_IsRefusedBeforeAnyRequest asserts the checks
 // every upstream action makes before it sends anything.
 func TestUpstreams_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
