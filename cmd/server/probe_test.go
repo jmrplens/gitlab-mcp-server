@@ -28,6 +28,7 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -278,6 +279,23 @@ func TestPeersOf_KeepsOnlyTheProcessesWhoseCommandLineCanBeRead(t *testing.T) {
 	}
 }
 
+// probePatience is the limit a test gives a probe whose answer it is waiting
+// for, in place of the three seconds an attempt and the four a run are bounded
+// to. Those are measured on the wall clock, and a runner testing the whole
+// tree can keep this process off its processors for longer: the Windows leg
+// did it for most of five seconds, and the probe of a listener in the same
+// process ended in `context deadline exceeded` a moment after the cases beside
+// it had been answered in milliseconds. A test about what the probe does with
+// an answer states this instead, and the shipped limits are held by the tests
+// about limits.
+const probePatience = time.Minute
+
+// patient returns deps with both limits set to [probePatience].
+func patient(deps probeDeps) probeDeps {
+	deps.budget, deps.attempt = probePatience, probePatience
+	return deps
+}
+
 // healthMux serves /health with the given status, which is all a probe reads.
 func healthMux(status int) http.Handler {
 	mux := http.NewServeMux()
@@ -300,7 +318,7 @@ func serveOnUnixSocket(t *testing.T, handler http.Handler) string {
 	if err != nil {
 		t.Fatalf("listening on %s: %v", path, err)
 	}
-	srv := &http.Server{Handler: handler, ReadHeaderTimeout: probeTimeout}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: probePatience}
 	go func() { _ = srv.Serve(listener) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	return path
@@ -345,7 +363,7 @@ func TestRunProbe_ExplicitTarget(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var said bytes.Buffer
-			code := runProbe(t.Context(), []string{tc.target}, "", probeDeps{}, &said)
+			code := runProbe(t.Context(), []string{tc.target}, "", patient(probeDeps{}), &said)
 			if code != tc.wantCode {
 				t.Errorf("runProbe(%q) = %d, want %d: %s", tc.target, code, tc.wantCode, said.String())
 			}
@@ -444,10 +462,10 @@ func TestRunProbe_TLSPinnedToTheCertificate(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			deps := probeDeps{
+			deps := patient(probeDeps{
 				peers:       func() ([]probePeer, error) { return tc.peers, nil },
 				stdinIsNull: func(int32) (bool, error) { return false, errors.New("not in this test") },
-			}
+			})
 			var said bytes.Buffer
 			code := runProbe(t.Context(), tc.args, tc.certFile, deps, &said)
 			if code != tc.wantCode {
@@ -469,7 +487,7 @@ func TestRunProbe_UnixSocketTarget(t *testing.T) {
 		t.Run(target, func(t *testing.T) {
 			t.Parallel()
 			var said bytes.Buffer
-			if code := runProbe(t.Context(), []string{target}, "", probeDeps{}, &said); code != probeHealthy {
+			if code := runProbe(t.Context(), []string{target}, "", patient(probeDeps{}), &said); code != probeHealthy {
 				t.Errorf("runProbe(%q) = %d, want %d: %s", target, code, probeHealthy, said.String())
 			}
 		})
@@ -519,7 +537,7 @@ func TestRunProbe_Discovery(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			deps := probeDeps{
+			deps := patient(probeDeps{
 				peers: func() ([]probePeer, error) { return tc.peers, tc.peersErr },
 				stdinIsNull: func(pid int32) (bool, error) {
 					isNull, known := tc.stdinNull[pid]
@@ -528,7 +546,7 @@ func TestRunProbe_Discovery(t *testing.T) {
 					}
 					return isNull, nil
 				},
-			}
+			})
 			var said bytes.Buffer
 			code := runProbe(t.Context(), nil, "", deps, &said)
 			if code != tc.wantCode {
@@ -546,11 +564,11 @@ func TestRunProbe_Discovery(t *testing.T) {
 // the probe said.
 func probeOnePeer(t *testing.T, peer probePeer, workingDir func(int32) (string, error)) (int, string) {
 	t.Helper()
-	deps := probeDeps{
+	deps := patient(probeDeps{
 		peers:       func() ([]probePeer, error) { return []probePeer{peer}, nil },
 		stdinIsNull: func(int32) (bool, error) { return false, errors.New("not in this test") },
 		workingDir:  workingDir,
-	}
+	})
 	var said bytes.Buffer
 	code := runProbe(t.Context(), nil, "", deps, &said)
 	return code, said.String()
@@ -750,10 +768,13 @@ func TestPeerWorkingDir_ThisProcessAndAPidNoProcessCanHave(t *testing.T) {
 // budget to check. The arithmetic is a comparison of the constants the binary
 // ships: a budget under the HEALTHCHECK, and under what two sequential
 // attempts would spend. That one run really is bounded by a single deadline
-// rather than by each attempt's own ceiling is what the stated budget shows:
-// the run ends inside a budget far shorter than probeTimeout, which no
-// per-attempt ceiling could produce. Watching the real four seconds run out
-// would add nothing to either.
+// rather than by each attempt's own ceiling is what the stated limits show:
+// the budget is a fifth of a second and an attempt is allowed [probePatience],
+// so the first of two peers that answer only after ten seconds spends the
+// whole run, which ends unhealthy without asking the second. Watching the real
+// four seconds run out would add nothing to either, and that the budget is the
+// stated one is also held, without a clock, by
+// TestRunProbe_ALimitAlreadySpent_EndsARunAHealthyListenerWouldAnswer.
 func TestRunProbe_UnansweredPeers_StayInsideTheHealthCheckBudget(t *testing.T) {
 	t.Parallel()
 
@@ -775,53 +796,116 @@ func TestRunProbe_UnansweredPeers_StayInsideTheHealthCheckBudget(t *testing.T) {
 			probeTimeout, probeBudget)
 	}
 
-	blocked := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done()
-	}))
-	t.Cleanup(blocked.Close)
-	addr := strings.TrimPrefix(blocked.URL, "http://")
-	peer := func(pid int32) probePeer {
-		return probePeer{pid: pid, args: []string{"gitlab-mcp-server", "--http", "--http-addr=" + addr}}
-	}
-	// A stated budget stands in for the shipped one. It is an order of
-	// magnitude below probeTimeout, so an implementation that bounded each
-	// attempt and not the run could not finish inside it however many peers
-	// it walked.
-	const budget = 200 * time.Millisecond
-	deps := probeDeps{
-		peers:       func() ([]probePeer, error) { return []probePeer{peer(20), peer(21)}, nil },
-		stdinIsNull: func(int32) (bool, error) { return false, errors.New("not in this test") },
-		budget:      budget,
-	}
+	// A stated budget stands in for the shipped one, and an attempt is allowed
+	// far longer than the run. The peers answer long after that budget and well
+	// before an attempt gives up, so a run with no deadline of its own is
+	// answered, and fails here in ten seconds rather than in probePatience.
+	const (
+		budget     = 200 * time.Millisecond
+		lateAnswer = 10 * time.Second
+	)
+	far, cancel := context.WithTimeout(t.Context(), time.Hour)
+	t.Cleanup(cancel)
+	for _, tc := range []struct {
+		name   string
+		caller context.Context
+	}{
+		{name: "a caller with no deadline", caller: t.Context()},
+		// Whichever is nearer ends the run, so a probe handed a generous
+		// context still answers inside the HEALTHCHECK waiting for it.
+		{name: "a caller's deadline beyond the budget", caller: far},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var asked atomic.Int32
+			late := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				asked.Add(1)
+				select {
+				case <-r.Context().Done():
+				case <-time.After(lateAnswer):
+				}
+			}))
+			t.Cleanup(late.Close)
+			peer := func(pid int32) probePeer {
+				return probePeer{pid: pid, args: []string{"gitlab-mcp-server", "--http", "--http-addr=" + strings.TrimPrefix(late.URL, "http://")}}
+			}
+			deps := patient(probeDeps{
+				peers:       func() ([]probePeer, error) { return []probePeer{peer(20), peer(21)}, nil },
+				stdinIsNull: func(int32) (bool, error) { return false, errors.New("not in this test") },
+			})
+			deps.budget = budget
 
-	var said bytes.Buffer
-	start := time.Now()
-	code := runProbe(context.Background(), nil, "", deps, &said)
-	elapsed := time.Since(start)
-
-	if code != probeUnhealthy {
-		t.Errorf("runProbe() = %d, want %d: %s", code, probeUnhealthy, said.String())
+			var said bytes.Buffer
+			if code := runProbe(tc.caller, nil, "", deps, &said); code != probeUnhealthy {
+				t.Errorf("runProbe() = %d, want %d, the %s budget spent before the %s a peer takes to answer: %s",
+					code, probeUnhealthy, budget, lateAnswer, said.String())
+			}
+			if got := asked.Load(); got > 1 {
+				t.Errorf("%d peers were asked, want the first to spend the budget of the whole run: %s", got, said.String())
+			}
+		})
 	}
-	if elapsed >= probeTimeout {
-		t.Errorf("two unanswered peers took %s under a stated budget of %s, want the run's own deadline to bound them rather than %s per attempt",
-			elapsed, budget, probeTimeout)
-	}
+}
 
-	// A caller's deadline further out than the budget does not stretch the
-	// run: whichever is nearer ends it, so a probe handed a generous context
-	// still answers inside the HEALTHCHECK that is waiting for it.
-	far, cancel := context.WithTimeout(context.Background(), time.Hour)
-	defer cancel()
-	start = time.Now()
-	code = runProbe(far, nil, "", deps, &said)
-	if elapsed = time.Since(start); code != probeUnhealthy || elapsed >= probeTimeout {
-		t.Errorf("under an hour-long caller deadline the run took %s and answered %d, want the %s budget to bound it: %s",
-			elapsed, code, budget, said.String())
+// TestProbeDeps_Limits_AreTheShippedOnesUnlessStated pins which limits a run
+// is held to: the constants the binary ships for deps that state none, which
+// is what main passes, and each stated one in its own place. The other tests
+// here state their own, so this is what ties the shipped figures to a run.
+func TestProbeDeps_Limits_AreTheShippedOnesUnlessStated(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		deps        probeDeps
+		wantBudget  time.Duration
+		wantAttempt time.Duration
+	}{
+		{name: "none stated", wantBudget: probeBudget, wantAttempt: probeTimeout},
+		{name: "a stated budget", deps: probeDeps{budget: time.Hour}, wantBudget: time.Hour, wantAttempt: probeTimeout},
+		{name: "a stated attempt", deps: probeDeps{attempt: time.Hour}, wantBudget: probeBudget, wantAttempt: time.Hour},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if budget, attempt := tc.deps.limits(); budget != tc.wantBudget || attempt != tc.wantAttempt {
+				t.Errorf("limits() = %s, %s, want %s, %s", budget, attempt, tc.wantBudget, tc.wantAttempt)
+			}
+		})
+	}
+}
+
+// TestRunProbe_ALimitAlreadySpent_EndsARunAHealthyListenerWouldAnswer verifies
+// that a run is held to the budget and to the attempt its deps state, each
+// with the other left generous. The listener is healthy, so only the limit can
+// make the verdict, and a limit already in the past is spent whatever the
+// machine is doing: nothing here is compared with a clock. A run that dropped
+// either limit, or read another one in its place, would be answered.
+func TestRunProbe_ALimitAlreadySpent_EndsARunAHealthyListenerWouldAnswer(t *testing.T) {
+	t.Parallel()
+	healthy := httptest.NewServer(healthMux(http.StatusOK))
+	t.Cleanup(healthy.Close)
+
+	const spent = -time.Nanosecond
+	for _, tc := range []struct {
+		name string
+		deps probeDeps
+	}{
+		{name: "the run's budget", deps: probeDeps{budget: spent, attempt: probePatience}},
+		{name: "the attempt's ceiling", deps: probeDeps{budget: probePatience, attempt: spent}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var said bytes.Buffer
+			code := runProbe(t.Context(), []string{healthy.URL}, "", tc.deps, &said)
+			if code != probeUnhealthy || !strings.Contains(said.String(), context.DeadlineExceeded.Error()) {
+				t.Errorf("runProbe() = %d and said %q, want %d and %q", code, said.String(), probeUnhealthy, context.DeadlineExceeded)
+			}
+		})
 	}
 }
 
 // TestRunProbe_CallersDeadlineIsKept verifies a caller that imposed a tighter
-// deadline than the run's own budget keeps it.
+// deadline than the run's own budget keeps it: the run and its one attempt are
+// allowed [probePatience] each, so a run that ends before that ended on the
+// caller's deadline.
 func TestRunProbe_CallersDeadlineIsKept(t *testing.T) {
 	t.Parallel()
 
@@ -834,19 +918,19 @@ func TestRunProbe_CallersDeadlineIsKept(t *testing.T) {
 	defer cancel()
 	var said bytes.Buffer
 	start := time.Now()
-	code := runProbe(ctx, []string{blocked.URL}, "", probeDeps{}, &said)
+	code := runProbe(ctx, []string{blocked.URL}, "", patient(probeDeps{}), &said)
 	elapsed := time.Since(start)
 
 	if code != probeUnhealthy {
 		t.Errorf("runProbe() = %d, want %d: %s", code, probeUnhealthy, said.String())
 	}
-	if elapsed >= probeBudget {
-		t.Errorf("the run took %s, want it inside the caller's 300ms deadline rather than the %s budget", elapsed, probeBudget)
+	if elapsed >= probePatience {
+		t.Errorf("the run took %s, want the caller's 300ms deadline to end it rather than the %s budget", elapsed, probePatience)
 	}
 }
 
 // TestRunProbe_CancelledContext verifies the probe honors its context rather
-// than waiting out the timeout.
+// than waiting out the timeout, and says which of the two ended it.
 func TestRunProbe_CancelledContext(t *testing.T) {
 	t.Parallel()
 	blocked := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
@@ -856,8 +940,9 @@ func TestRunProbe_CancelledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	var said bytes.Buffer
-	if code := runProbe(ctx, []string{blocked.URL}, "", probeDeps{}, &said); code != probeUnhealthy {
-		t.Errorf("runProbe() = %d with a cancelled context, want %d: %s", code, probeUnhealthy, said.String())
+	code := runProbe(ctx, []string{blocked.URL}, "", patient(probeDeps{}), &said)
+	if code != probeUnhealthy || !strings.Contains(said.String(), context.Canceled.Error()) {
+		t.Errorf("runProbe() = %d and said %q with a cancelled context, want %d and %q", code, said.String(), probeUnhealthy, context.Canceled)
 	}
 }
 
@@ -907,7 +992,7 @@ func TestLivePeers_ListsRunningPeersAndSkipsOnesWithoutACommandLine(t *testing.T
 
 	runningPID := pid32(t, running.cmd.Process.Pid)
 	zombiePID := pid32(t, zombie.Process.Pid)
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(probePatience)
 	for {
 		peers, err := livePeers()
 		if err != nil {
@@ -929,7 +1014,7 @@ func TestLivePeers_ListsRunningPeersAndSkipsOnesWithoutACommandLine(t *testing.T
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("after 10s: running peer listed=%v, zombie listed=%v; want the running one and not the zombie", sawRunning, sawZombie)
+			t.Fatalf("after %s: running peer listed=%v, zombie listed=%v; want the running one and not the zombie", probePatience, sawRunning, sawZombie)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

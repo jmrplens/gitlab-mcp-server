@@ -275,8 +275,13 @@ func parseProbeTarget(s string) (probeTarget, error) {
 	return probeTargetFor(s, ""), nil
 }
 
-// probe asks the target for /health and returns nil when it answers 200.
-func probe(ctx context.Context, target probeTarget) error {
+// probe asks the target for /health and returns nil when it answers 200 within
+// attempt. ctx carries the run's overall deadline, and whichever of the two is
+// nearer ends the attempt.
+func probe(ctx context.Context, target probeTarget, attempt time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, attempt)
+	defer cancel()
+
 	tlsConfig, err := probeTLSConfig(target)
 	if err != nil {
 		return err
@@ -294,9 +299,7 @@ func probe(ctx context.Context, target probeTarget) error {
 		}
 		requestURL = "http://unix" + target.path
 	}
-	// The request context carries the run's overall deadline, so this timeout
-	// is the per-attempt ceiling and whichever is nearer ends the attempt.
-	client := &http.Client{Transport: transport, Timeout: probeTimeout}
+	client := &http.Client{Transport: transport}
 	defer client.CloseIdleConnections()
 
 	// Both errors quote the URL, whose path is the caller's.
@@ -386,8 +389,9 @@ type probePeer struct {
 }
 
 // probeDeps are the things about the machine a discovery probe reads, plus the
-// budget the run is given, injectable so the decision logic is testable without
-// live processes and without spending the real budget to watch it run out.
+// two limits the run is held to, injectable so the decision logic is testable
+// without live processes, without spending the real limits to watch them run
+// out, and without a verdict that depends on how fast the machine is.
 type probeDeps struct {
 	// peers lists the other instances of this binary, with their command
 	// lines.
@@ -402,6 +406,15 @@ type probeDeps struct {
 	// budget bounds the whole run. Zero, which is what the binary passes,
 	// means probeBudget.
 	budget time.Duration
+	// attempt bounds each listener asked. Zero, which is what the binary
+	// passes, means probeTimeout.
+	attempt time.Duration
+}
+
+// limits are the bound on the whole run and the bound on each attempt: what
+// was stated, and what the binary ships where nothing was.
+func (d probeDeps) limits() (budget, attempt time.Duration) {
+	return cmp.Or(d.budget, probeBudget), cmp.Or(d.attempt, probeTimeout)
 }
 
 // runProbe implements --probe and returns the process exit code: 0 when a
@@ -413,10 +426,7 @@ func runProbe(ctx context.Context, args []string, certFile string, deps probeDep
 	// spend the next peer's time. A caller with an earlier deadline of its
 	// own keeps it, which context.WithTimeout already does: a deadline later
 	// than the parent's leaves the parent's in force.
-	budget := deps.budget
-	if budget <= 0 {
-		budget = probeBudget
-	}
+	budget, attempt := deps.limits()
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 
@@ -427,7 +437,7 @@ func runProbe(ctx context.Context, args []string, certFile string, deps probeDep
 			return probeUsage
 		}
 		target.certFile = certFile
-		if probeErr := probe(ctx, target); probeErr != nil {
+		if probeErr := probe(ctx, target, attempt); probeErr != nil {
 			fmt.Fprintf(stderr, "probe: %s: %v\n", target, probeErr)
 			return probeUnhealthy
 		}
@@ -469,7 +479,7 @@ func runProbe(ctx context.Context, args []string, certFile string, deps probeDep
 			failures = append(failures, fmt.Sprintf("pid %d: %v", peer.pid, resolveErr))
 			continue
 		}
-		if probeErr := probe(ctx, target); probeErr != nil {
+		if probeErr := probe(ctx, target, attempt); probeErr != nil {
 			failures = append(failures, fmt.Sprintf("pid %d at %s: %v", peer.pid, target, probeErr))
 			continue
 		}
