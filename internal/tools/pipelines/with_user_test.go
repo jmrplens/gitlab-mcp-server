@@ -295,3 +295,20 @@ func TestFormatListWithUserMarkdown_NoLink_LeavesTheLinkHintOut(t *testing.T) {
 		t.Errorf("markdown = %q, want the handle and no instruction to keep links", got)
 	}
 }
+
+// TestFormatListWithUserMarkdown_UnlinkedRowAfterALinkedOne_KeepsTheLinkHint
+// verifies that a user with no profile URL, rendered after one with a URL,
+// does not take back the instruction to keep the links the table has.
+func TestFormatListWithUserMarkdown_UnlinkedRowAfterALinkedOne_KeepsTheLinkHint(t *testing.T) {
+	got := FormatListWithUserMarkdown(ListWithUserOutput{Pipelines: []WithUserOutput{
+		{ID: 2, User: &toolutil.UserCoreOutput{Username: "linked", WebURL: "https://gitlab.example.com/linked"}},
+		{ID: 1, User: &toolutil.UserCoreOutput{Username: "jsmith"}},
+	}})
+	for _, want := range []string{"| [@linked](https://gitlab.example.com/linked) |", "| @jsmith |", toolutil.HintPreserveLinks} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(got, want) {
+				t.Errorf("markdown does not contain %q:\n%s", want, got)
+			}
+		})
+	}
+}

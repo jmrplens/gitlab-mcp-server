@@ -4,6 +4,7 @@
 package waitpoll
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -250,7 +251,7 @@ func retryAfter(t *testing.T, pause time.Duration) {
 // version status of 0 fails the test if the version is asked for, and so does
 // a GraphQL status of 0 if a document is sent. A laterGraphqlBody answers
 // every GraphQL request from the laterFrom-th on (the second when laterFrom
-// is 0) in graphqlBody's place.
+// is 0) in graphqlBody's place, with laterStatus when one is set.
 type reasonGitLab struct {
 	t                *testing.T
 	versionStatus    int
@@ -258,6 +259,7 @@ type reasonGitLab struct {
 	graphqlStatus    int
 	graphqlBody      string
 	laterGraphqlBody string
+	laterStatus      int
 	laterFrom        int64
 	versionHits      atomic.Int64
 	graphqlHits      atomic.Int64
@@ -272,20 +274,20 @@ func (g *reasonGitLab) handler() http.HandlerFunc {
 			g.versionHits.Add(1)
 			testutil.RespondJSON(w, g.versionStatus, g.versionBody)
 		case r.Method == http.MethodPost && r.URL.Path == "/api/graphql" && g.graphqlStatus != 0:
-			body := g.graphqlBody
+			status, body := g.graphqlStatus, g.graphqlBody
 			from := g.laterFrom
 			if from == 0 {
 				from = 2
 			}
 			if g.graphqlHits.Add(1) >= from && g.laterGraphqlBody != "" {
-				body = g.laterGraphqlBody
+				status, body = cmp.Or(g.laterStatus, status), g.laterGraphqlBody
 			}
 			variables, err := testutil.ParseGraphQLVariables(r)
 			if err != nil {
 				g.t.Errorf("GraphQL body: %v", err)
 			}
 			g.variables.Store(variables)
-			testutil.RespondJSON(w, g.graphqlStatus, body)
+			testutil.RespondJSON(w, status, body)
 		default:
 			g.t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
@@ -438,22 +440,25 @@ func TestTransferFailureReason_NoReason_IsSilent(t *testing.T) {
 
 // TestTransferFailureReason_ItemWithoutAReasonYet_IsReadAgainUntilOneArrives
 // verifies that an item GitLab answers with no reason is read again after
-// each pause until an answer carries the reason or no item, and at most
-// transferReasonRereads times. GitLab's worker creates the item and stores
-// the reason a moment later, in two writes (Projects::TransferWorker and
-// Namespaces::Groups::TransferWorker at v19.6.2-ee), and a loaded instance
-// took more than a second between them on a complete e2e run.
+// each pause until an answer carries the reason or no item, or GitLab answers
+// a read with an error, and at most transferReasonRereads times. GitLab's
+// worker creates the item and stores the reason a moment later, in two writes
+// (Projects::TransferWorker and Namespaces::Groups::TransferWorker at
+// v19.6.2-ee), and a loaded instance took more than a second between them on
+// a complete e2e run.
 func TestTransferFailureReason_ItemWithoutAReasonYet_IsReadAgainUntilOneArrives(t *testing.T) {
 	tests := []struct {
-		name      string
-		later     string
-		laterFrom int64
-		want      string
-		reads     int64
+		name        string
+		later       string
+		laterStatus int
+		laterFrom   int64
+		want        string
+		reads       int64
 	}{
 		{name: "the reason stored by the second read", later: reasonData(t, npmReason), want: npmReason, reads: 2},
 		{name: "the reason stored after three reads without it", later: reasonData(t, npmReason), laterFrom: 4, want: npmReason, reads: 4},
 		{name: "the item gone on a later read", later: `{"data":{"todo":null}}`, laterFrom: 3, want: "", reads: 3},
+		{name: "a server error on a later read", later: `{"message":"500 Internal Server Error"}`, laterStatus: http.StatusInternalServerError, laterFrom: 3, want: "", reads: 3},
 		{name: "still no reason", later: noReasonData, want: "", reads: 1 + transferReasonRereads},
 	}
 	for _, tt := range tests {
@@ -461,7 +466,7 @@ func TestTransferFailureReason_ItemWithoutAReasonYet_IsReadAgainUntilOneArrives(
 			retryAfter(t, time.Millisecond)
 			gitlab := &reasonGitLab{
 				t: t, versionStatus: http.StatusOK, versionBody: version195,
-				graphqlStatus: http.StatusOK, graphqlBody: noReasonData, laterGraphqlBody: tt.later, laterFrom: tt.laterFrom,
+				graphqlStatus: http.StatusOK, graphqlBody: noReasonData, laterGraphqlBody: tt.later, laterStatus: tt.laterStatus, laterFrom: tt.laterFrom,
 			}
 			client := testutil.NewTestClient(t, gitlab.handler())
 

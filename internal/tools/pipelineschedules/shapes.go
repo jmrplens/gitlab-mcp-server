@@ -78,9 +78,10 @@ func lastPipelineOutput(p *gitlab.LastPipeline) *LastPipelineOutput {
 
 // scheduleExtra is what a schedule rendered with PipelineScheduleDetails sends
 // that gl.PipelineSchedule does not carry: the keys of its last pipeline
-// gl.LastPipeline leaves out.
+// gl.LastPipeline leaves out. Whether there is a last pipeline is read from
+// gl.PipelineSchedule, which client-go decodes from the same bytes.
 type scheduleExtra struct {
-	LastPipeline *lastPipelineExtra `json:"last_pipeline"`
+	LastPipeline lastPipelineExtra `json:"last_pipeline"`
 }
 
 // lastPipelineExtra is the rest of the PipelineBasic a schedule's last
@@ -103,7 +104,7 @@ func capturedScheduleOutput(op string, s *gitlab.PipelineSchedule, captured *git
 		return Output{}, toolutil.WrapErr(op, err)
 	}
 	out := toOutput(s)
-	if p, x := out.LastPipeline, extra.LastPipeline; p != nil && x != nil {
+	if p, x := out.LastPipeline, extra.LastPipeline; p != nil {
 		p.IID = x.IID
 		p.ProjectID = x.ProjectID
 		p.Source = x.Source

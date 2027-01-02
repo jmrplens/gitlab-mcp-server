@@ -536,6 +536,30 @@ func TestBoundedSystemOutput_Bound_KeepsTheHeadOnARune(t *testing.T) {
 	}
 }
 
+// TestTextHead_BoundInsideARune_StopsBeforeIt holds where a head ends when
+// its bound falls inside a rune, and that text whose every byte up to the
+// bound continues a rune, which no valid text is, has an empty head.
+func TestTextHead_BoundInsideARune_StopsBeforeIt(t *testing.T) {
+	tests := []struct {
+		name  string
+		in    string
+		limit int
+		want  string
+	}{
+		{"the rune begins at the bound", "abé", 2, "ab"},
+		{"the bound is inside the second rune", "é€", 4, "é"},
+		{"the bound is inside the first rune", "€", 2, ""},
+		{"no byte begins a rune", "\x80\x80\x80", 2, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := textHead(tt.in, tt.limit); got != tt.want {
+				t.Errorf("textHead(%q, %d) = %q, want %q", tt.in, tt.limit, got, tt.want)
+			}
+		})
+	}
+}
+
 // TestJSONText_Unmarshalable_FallsBackToItsPrintedForm covers the one value
 // json.Marshal refuses, which no decoded body can hold.
 func TestJSONText_Unmarshalable_FallsBackToItsPrintedForm(t *testing.T) {
@@ -832,6 +856,15 @@ func TestFormatTestReportMarkdown_Bounds_SayWhatTheyLeaveOut(t *testing.T) {
 		},
 		{"output at the bound", failingSuite(1, strings.Repeat("o", maxMarkdownCaseOutputBytes)), nil, []string{cutNote}},
 		{"output one byte over", failingSuite(1, strings.Repeat("o", maxMarkdownCaseOutputBytes+1)), []string{cutNote}, nil},
+		{
+			"output one byte over before a short one",
+			TestSuiteOutput{Name: "unit", FailedCount: 2, TestCases: []TestCaseOutput{
+				{Status: testCaseStatusFailed, Name: "long", SystemOutput: strings.Repeat("o", maxMarkdownCaseOutputBytes+1)},
+				{Status: testCaseStatusFailed, Name: "short", SystemOutput: "x"},
+			}},
+			[]string{"### unit › short", cutNote},
+			nil,
+		},
 		{
 			"output cut by the structured bound",
 			TestSuiteOutput{Name: "unit", FailedCount: 1, TestCases: []TestCaseOutput{{Status: testCaseStatusFailed, Name: "n", SystemOutput: "short", SystemOutputTruncated: true}}},
