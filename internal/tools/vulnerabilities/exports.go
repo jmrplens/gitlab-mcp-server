@@ -468,10 +468,7 @@ func downloadExportFile(ctx context.Context, client *gitlabclient.Client, op str
 		return ExportDownloadOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, notFoundHint)
 	}
 	data := body.Bytes()
-	out := ExportDownloadOutput{ExportID: exportID, SizeBytes: len(data)}
-	if resp != nil {
-		out.ContentType = resp.Header.Get("Content-Type")
-	}
+	out := ExportDownloadOutput{ExportID: exportID, SizeBytes: len(data), ContentType: resp.Header.Get("Content-Type")}
 	if utf8.Valid(data) && !strings.Contains(strings.ToLower(out.ContentType), "pdf") {
 		out.Content = string(data)
 	} else {

@@ -101,6 +101,6 @@ func UpdateAIDetection(ctx context.Context, client *gitlabclient.Client, input A
 	return AIDetectionOutput{
 		VulnerabilityID: id,
 		Message:         answer.Message,
-		Created:         resp != nil && resp.StatusCode == http.StatusCreated,
+		Created:         resp.StatusCode == http.StatusCreated,
 	}, nil
 }

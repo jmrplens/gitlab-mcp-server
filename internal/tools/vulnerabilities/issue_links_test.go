@@ -13,6 +13,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -130,6 +131,20 @@ func TestListIssueLinks_NoAssignees_LeavesThemOut(t *testing.T) {
 	}
 }
 
+// TestListIssueLinks_AssigneesWithoutAName_AreSkipped holds the assignees to
+// the ones GitLab named: a null and a user with no username are left out
+// rather than published as an empty name.
+func TestListIssueLinks_AssigneesWithoutAName_AreSkipped(t *testing.T) {
+	client, _ := countingClient(t, http.StatusOK, `[{"id":1,"iid":2,"assignees":[null,{"id":3},{"id":4,"username":"bob"}]}]`)
+	out, err := ListIssueLinks(t.Context(), client, IssueLinkListInput{VulnerabilityID: "42"})
+	if err != nil {
+		t.Fatalf("ListIssueLinks() error: %v", err)
+	}
+	if got := out.Issues[0].Assignees; !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("assignees = %q, want only the user GitLab named", got)
+	}
+}
+
 // TestIssueLinks_Errors covers the refusals of the three actions.
 func TestIssueLinks_Errors(t *testing.T) {
 	tests := []struct {
@@ -162,6 +177,10 @@ func TestIssueLinks_Errors(t *testing.T) {
 			_, err := CreateIssueLink(ctx, c, IssueLinkCreateInput{VulnerabilityID: "42", TargetIssueIID: 7})
 			return err
 		}, status: http.StatusNotFound, want: issueLinkCreateHint},
+		{name: "create forbidden", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateIssueLink(ctx, c, IssueLinkCreateInput{VulnerabilityID: "42", TargetIssueIID: 7})
+			return err
+		}, status: http.StatusForbidden, want: issueLinkCreateHint},
 		{name: "create server error", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := CreateIssueLink(ctx, c, IssueLinkCreateInput{VulnerabilityID: "42", TargetIssueIID: 7})
 			return err
@@ -178,6 +197,10 @@ func TestIssueLinks_Errors(t *testing.T) {
 			_, err := DeleteIssueLink(ctx, c, IssueLinkDeleteInput{VulnerabilityID: "42", IssueLinkID: 9})
 			return err
 		}, status: http.StatusForbidden, want: "issue_link_list"},
+		{name: "delete not found", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DeleteIssueLink(ctx, c, IssueLinkDeleteInput{VulnerabilityID: "42", IssueLinkID: 9})
+			return err
+		}, status: http.StatusNotFound, want: issueLinkDeleteHint},
 		{name: "delete server error", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := DeleteIssueLink(ctx, c, IssueLinkDeleteInput{VulnerabilityID: "42", IssueLinkID: 9})
 			return err
@@ -314,6 +337,35 @@ func TestIssueLinks_EndedContext_SendsNothing(t *testing.T) {
 	}
 	if requests.Load() != 0 {
 		t.Errorf("sent %d requests under an ended context", requests.Load())
+	}
+}
+
+// TestFormatIssueLinkListMarkdown_LinkHint_FollowsTheLinks verifies that the
+// listing asks for its links to be kept when any of its rows has one, wherever
+// that row is, and never when none has: an issue whose address GitLab did not
+// send is named without a link.
+func TestFormatIssueLinkListMarkdown_LinkHint_FollowsTheLinks(t *testing.T) {
+	linked := RelatedIssueOutput{IID: 7, Title: "linked", WebURL: "https://gitlab.example.com/g/p/-/issues/7"}
+	plain := RelatedIssueOutput{IID: 8, Title: "plain"}
+	tests := []struct {
+		name   string
+		issues []RelatedIssueOutput
+		want   bool
+	}{
+		{"a linked row and then a plain one", []RelatedIssueOutput{linked, plain}, true},
+		{"a plain row and then a linked one", []RelatedIssueOutput{plain, linked}, true},
+		{"only a plain row", []RelatedIssueOutput{plain}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := FormatIssueLinkListMarkdown(IssueLinkListOutput{VulnerabilityID: 42, Issues: tt.issues})
+			if hinted := strings.Contains(got, toolutil.HintPreserveLinks); hinted != tt.want {
+				t.Errorf("listing asks for its links to be kept: %t, want %t:\n%s", hinted, tt.want, got)
+			}
+			if !strings.Contains(got, "| #8 | plain |") {
+				t.Errorf("listing lacks the row of the issue with no address:\n%s", got)
+			}
+		})
 	}
 }
 
