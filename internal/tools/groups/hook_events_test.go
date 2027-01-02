@@ -60,6 +60,26 @@ func TestHookEventList_Success_CapsThePageAndBlanksTheToken(t *testing.T) {
 	}
 }
 
+// TestRedactHookHeaders_TheTokenHeader_IsBlankedOnlyWhenItCarriesOne verifies
+// the token is blanked however the header is spelled, and that an empty one
+// stays empty: written as redacted it would say the hook has a secret it has
+// not.
+func TestRedactHookHeaders_TheTokenHeader_IsBlankedOnlyWhenItCarriesOne(t *testing.T) {
+	for _, tc := range []struct{ name, key, value, want string }{
+		{name: "a token", key: "X-Gitlab-Token", value: "s3cret", want: redactedHeader},
+		{name: "a token under a lower case header", key: "x-gitlab-token", value: "s3cret", want: redactedHeader},
+		{name: "no token", key: "X-Gitlab-Token", value: "", want: ""},
+		{name: "another header", key: "X-Gitlab-Event", value: "Push Hook", want: "Push Hook"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := redactHookHeaders(map[string]string{tc.key: tc.value})
+			if value, present := got[tc.key]; !present || value != tc.want || len(got) != 1 {
+				t.Errorf("redactHookHeaders(%s: %q) = %v, want %q", tc.key, tc.value, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestHookEventList_OutputSchema_AcceptsADeliveredPayload holds the published
 // output schema to accepting a page whose event carries its request_data
 // object. The individual surface validates every result against that schema,

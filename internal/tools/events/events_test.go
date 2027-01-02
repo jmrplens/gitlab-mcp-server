@@ -365,6 +365,56 @@ func TestListProjectEvents_PushRefCount_IsReadFromTheCapture(t *testing.T) {
 	assertPushRefCounts(t, counts, pushes)
 }
 
+// TestListProjectEvents_KeysTheCaptureReadsAsNull_KeepTheEvent holds the
+// listing to what client-go read where the captured answer holds nothing to
+// add. An answer that names push_data and note twice, the second time as
+// null, is where the two part: client-go's structs keep the first and the
+// capture's pointers end on the null.
+func TestListProjectEvents_KeysTheCaptureReadsAsNull_KeepTheEvent(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/projects/42/events" {
+			testutil.RespondJSON(w, http.StatusOK, `{"id":42,"web_url":"https://gitlab.example.com/g/p"}`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"project_id":42,"action_name":"pushed to",`+
+			`"push_data":{"ref":"main","commit_count":2,"ref_count":3},"push_data":null,`+
+			`"note":{"id":9,"body":"Looks good","resolvable":true},"note":null}]`)
+	}))
+	out, err := ListProjectEvents(t.Context(), client, ListProjectEventsInput{ProjectID: "42"})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if len(out.Events) != 1 {
+		t.Fatalf("events = %+v, want one", out.Events)
+	}
+	if push := out.Events[0].PushData; push == nil || push.Ref != "main" || push.RefCount != nil {
+		t.Errorf("push_data = %+v, want the push to main with no ref_count", push)
+	}
+	if note := out.Events[0].Note; note == nil || note.Body != "Looks good" || note.Resolvable {
+		t.Errorf("note = %+v, want the note as client-go read it", note)
+	}
+}
+
+// TestFillContributionCapturedKeys_ANoteTheCaptureLacks_IsKept holds the
+// filling both contribution listings share to leaving a note alone when the
+// captured event has none to read from.
+func TestFillContributionCapturedKeys_ANoteTheCaptureLacks_IsKept(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"action_name":"commented on"}]`)
+	}))
+	ctx, captured := gitlabclient.WithResponseCapture(t.Context())
+	if _, _, err := client.GL().Events.ListCurrentUserContributionEvents(nil, gl.WithContext(ctx)); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	events := []ContributionEventOutput{{ID: 1, Note: &NoteOutput{ID: 9, Body: "Looks good"}}}
+	if err := FillContributionCapturedKeys(captured, events); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if note := events[0].Note; note == nil || note.ID != 9 || note.Body != "Looks good" {
+		t.Errorf("note = %+v, want it as it was", note)
+	}
+}
+
 // TestEventLists_UndecodablePushRefCount_IsAnError holds both listings to an
 // error when the captured answer cannot be read, rather than to events whose
 // pushes silently lose their count.

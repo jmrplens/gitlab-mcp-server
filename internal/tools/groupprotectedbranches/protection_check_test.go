@@ -164,6 +164,7 @@ func TestUpdate_TheAnswerSaysWhatGitLabStored(t *testing.T) {
 		{name: "a role that is there", input: UpdateInput{AllowedToPush: []BranchPermissionInput{{AccessLevel: new(40)}}}},
 		{name: "a role that is not there", input: UpdateInput{AllowedToPush: []BranchPermissionInput{{AccessLevel: new(30)}}}, says: []string{"allowed_to_push Developer"}},
 		{name: "an entry that was not removed", input: UpdateInput{AllowedToMerge: []BranchPermissionInput{{ID: new(int64(20)), Destroy: new(true)}}}, says: []string{"allowed_to_merge entry 20 removed (it is still there)"}},
+		{name: "an entry that is kept and is there", input: UpdateInput{AllowedToMerge: []BranchPermissionInput{{ID: new(int64(20)), AccessLevel: new(40), Destroy: new(false)}}}},
 		{name: "an unprotect level that was not taken", input: UpdateInput{UnprotectAccessLevel: new(40)}, says: []string{"unprotect_access_level Maintainer"}},
 		{name: "nobody may unprotect, and GitLab answers no entry for it", input: UpdateInput{UnprotectAccessLevel: new(0)}, says: []string{"unprotect_access_level No access"}},
 	}

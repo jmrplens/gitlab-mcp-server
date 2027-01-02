@@ -4466,6 +4466,20 @@ func TestCreate_AISettingsBesideAnAvatar_ReachTheForm(t *testing.T) {
 	}
 }
 
+// TestCreate_AISettingsWithoutAProtectionLevel_SendNone verifies an AI setting
+// given alone is sent alone: an empty protection level is not one GitLab
+// knows, and sending it would have the whole create refused.
+func TestCreate_AISettingsWithoutAProtectionLevel_SendNone(t *testing.T) {
+	client, sentBody := groupBodyRecorder(t, http.MethodPost, "/api/v4/groups", http.StatusCreated)
+	_, err := Create(t.Context(), client, CreateInput{Name: "infra", Path: "infra", AISettingsAttributes: &AISettingsAttributesInput{WebSearchEnabled: new(true)}})
+	if err != nil {
+		t.Fatalf("Create() error: %v", err)
+	}
+	if got, want := sentBody()["ai_settings_attributes"], map[string]any{"web_search_enabled": true}; !reflect.DeepEqual(got, any(want)) {
+		t.Errorf("ai_settings_attributes = %#v, want %#v", got, want)
+	}
+}
+
 // TestGroupHandlers_ACaptureThatDoesNotDecode_IsAnError verifies the group and
 // hook handlers that read keys client-go does not model off the captured
 // answer fail when one of those keys arrives in a shape the extra cannot
