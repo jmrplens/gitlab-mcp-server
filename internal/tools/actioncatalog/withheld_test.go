@@ -234,6 +234,14 @@ func TestWithheld_Message_TheBuild_NamesTheGitLabThatHasIt(t *testing.T) {
 			want: `gitlab_execute_action: action "release.evidence_create" is not available: it needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license. GitLab Enterprise Edition has it with a license for that tier.`,
 		},
 		{
+			name: "a registration feature on Community Edition", entry: TierWithheld{Edition: "premium", RegistrationFeatures: true}, build: edition.BuildCommunity,
+			want: `gitlab_execute_action: action "release.evidence_create" is not available: it needs GitLab Premium or Ultimate, or a self-managed Enterprise Edition with registration features turned on, and this GitLab is Community Edition, which does not have it. GitLab Enterprise Edition has it with a Premium or Ultimate license, or without one once an administrator turns on registration features.`,
+		},
+		{
+			name: "a registration feature and a build nobody read", entry: TierWithheld{Edition: "premium", RegistrationFeatures: true},
+			want: `gitlab_execute_action: action "release.evidence_create" exists but is not available: it needs GitLab Premium or Ultimate, or a self-managed Enterprise Edition with registration features turned on, and this server could not read whether this GitLab is Community or Enterprise Edition, so a narrowed action surface was built. The server asks the instance again while it runs; if this answer stays, ask the operator for a token that may read the instance's version. Do not report the capability as missing.`,
+		},
+		{
 			name: "a build nobody read", entry: TierWithheld{EnterpriseBuildOnly: true},
 			want: unread + ` Do not report the capability as missing.`,
 		},

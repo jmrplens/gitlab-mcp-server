@@ -1116,6 +1116,33 @@ func TestEnvironmentAccessLevelValue_RoleLabelsAndNumericValues(t *testing.T) {
 	}
 }
 
+// TestAccessLevelIn_NamesALevelOnlyForANumberOfTheTable verifies each numeric
+// type names the level it equals, and that a value of any other type names
+// none, a number of a type JSON and the converters never produce included:
+// taken for a level it does not name it would be 0, no access.
+func TestAccessLevelIn_NamesALevelOnlyForANumberOfTheTable(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		value     any
+		wantLevel int
+		wantOK    bool
+	}{
+		{name: "int", value: 30, wantLevel: 30, wantOK: true},
+		{name: "int64", value: int64(30), wantLevel: 30, wantOK: true},
+		{name: "float64", value: float64(30), wantLevel: 30, wantOK: true},
+		{name: "a level of no table", value: 31},
+		{name: "string", value: "30"},
+		{name: "int32", value: int32(30)},
+		{name: "nil", value: nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if level, ok := accessLevelIn([]int{0, 30, 40}, tc.value); ok != tc.wantOK || level != tc.wantLevel {
+				t.Errorf("accessLevelIn(%#v) = %d, %t, want %d, %t", tc.value, level, ok, tc.wantLevel, tc.wantOK)
+			}
+		})
+	}
+}
+
 // TestGitLabBranchProtectionAccessLevelValue_Defaults verifies the
 // branch-protection access level parser handles numeric, string, and
 // unknown values consistently.
