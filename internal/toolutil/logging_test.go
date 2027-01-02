@@ -336,14 +336,9 @@ func TestLogToolCallAll_ErrorResultIsNotLoggedAsSuccess(t *testing.T) {
 		assertContains(t, buf.String(), `"is_error":false`)
 	})
 
-	t.Run("a typed nil result is not an error result", func(t *testing.T) {
-		// A handler that returns its result as a typed nil pointer satisfies the
-		// type assertion, so the flag has to be read off the value rather than
-		// off the assertion succeeding: reading it off the assertion dereferences
-		// nothing and reports every such call as a failure.
+	t.Run("no result is not an error result", func(t *testing.T) {
 		buf := captureSlog(t)
-		var missing *mcp.CallToolResult
-		LogToolCallAll(context.Background(), nil, "gitlab_project_get", time.Now(), missing, nil)
+		LogToolCallAll(context.Background(), nil, "gitlab_project_get", time.Now(), nil, nil)
 
 		assertContains(t, buf.String(), `"is_error":false`)
 	})
@@ -655,5 +650,45 @@ func TestLogToolCallAll_FailureLineCarriesNoUpstreamBodyOrTerminalEscapes(t *tes
 				t.Errorf("%s reached the failure log line: %q", u.name, logged)
 			}
 		})
+	}
+}
+
+// timedOutOutput is a typed output whose formatter, rather than its handler,
+// makes the result an error, as a wait that timed out does.
+type timedOutOutput struct {
+	TimedOut bool `json:"timed_out"`
+}
+
+// TestDispatchers_AFailureTheFormatterReports_IsLoggedAsOne verifies the meta
+// and the standalone dispatchers log the result the client gets. A handler that
+// returns a typed output and no error leaves the failure to its formatter, so a
+// record written from what the handler returned called every such call a
+// success.
+func TestDispatchers_AFailureTheFormatterReports_IsLoggedAsOne(t *testing.T) {
+	format := func(result any) *mcp.CallToolResult {
+		out, _ := result.(timedOutOutput)
+		return &mcp.CallToolResult{IsError: out.TimedOut, Content: []mcp.Content{&mcp.TextContent{Text: "waited"}}}
+	}
+	for _, timedOut := range []bool{true, false} {
+		route := RouteFunc(func(context.Context, struct{}) (timedOutOutput, error) {
+			return timedOutOutput{TimedOut: timedOut}, nil
+		})
+		for name, call := range map[string]func() (*mcp.CallToolResult, any, error){
+			"meta": func() (*mcp.CallToolResult, any, error) {
+				return MakeMetaHandler("gitlab_demo", ActionMap{"wait": route}, format)(t.Context(), nil, MetaToolInput{Action: "wait"})
+			},
+			"standalone": func() (*mcp.CallToolResult, any, error) {
+				return surfaceToolHandler("gitlab_demo_wait", route, format)(t.Context(), nil, map[string]any{})
+			},
+		} {
+			t.Run(fmt.Sprintf("%s, timed out %t", name, timedOut), func(t *testing.T) {
+				buf := captureSlog(t)
+				result, _, err := call()
+				if err != nil || result == nil || result.IsError != timedOut {
+					t.Fatalf("result = %+v, %v; want IsError = %t", result, err, timedOut)
+				}
+				assertContains(t, buf.String(), fmt.Sprintf(`"is_error":%t`, timedOut))
+			})
+		}
 	}
 }

@@ -115,15 +115,17 @@ func NarrowedCallMiddleware(actions func() *ToolActions) mcp.Middleware {
 				toolutil.LogToolRefusal(ctx, nil, callName, toolutil.RefusalInvalidParams)
 				return refusal, nil
 			}
-			if refusal, callName := index.unknownFieldRefusal(raw.Name, raw.Arguments); refusal != nil {
-				toolutil.LogToolRefusal(ctx, nil, callName, toolutil.RefusalInvalidParams)
-				return refusal, nil
-			}
 			if arguments, narrowed := index.withoutEmptyPruned(raw.Name, raw.Arguments); narrowed {
 				params, passed := *raw, *call
 				params.Arguments = arguments
 				passed.Params = &params
-				req = &passed
+				raw, req = &params, &passed
+			}
+			// Asked of the params the handler will read, since an empty member of
+			// another type would stop the decoding before the field it explains.
+			if refusal, callName := index.unknownFieldRefusal(raw.Name, raw.Arguments); refusal != nil {
+				toolutil.LogToolRefusal(ctx, nil, callName, toolutil.RefusalInvalidParams)
+				return refusal, nil
 			}
 			ctx = toolutil.WithWithheldAnswer(ctx, index.withheldAnswer)
 			if index.servedKnown {

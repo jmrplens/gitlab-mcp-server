@@ -155,40 +155,59 @@ func TestProtectedRefs_ARuleThatIsThere_IsAnsweredAndNotChanged(t *testing.T) {
 
 // TestProtectedRefs_ADeployKey_IsAddedAndRemoved lets a deploy key push to a
 // branch and create a tag, which both images take without a license, and removes
-// it from the branch by the id of its entry.
+// it from the branch by the id of its entry. A Community Edition older than the
+// release that reads the entries, 18.11, or their ids, 19.7, drops them from a
+// call it answers as done, so there each is refused before it is sent.
 func TestProtectedRefs_ADeployKey_IsAddedAndRemoved(t *testing.T) {
 	e := harness.New(t)
 
 	harness.SurfacesWith(e, newProtectedProject, func(e *harness.Env, surface harness.Surface, project protectedProject) {
 		s := e.On(surface)
+		community := e.Runtime().Build == edition.BuildCommunity
 		key := entries(map[string]any{"deploy_key_id": project.keyID})
-
 		branch := map[string]any{"project_id": project.IDParam(), "branch_name": e.Name("key")}
+		tag := map[string]any{"project_id": project.IDParam(), "tag_name": e.Name("key")}
+		if community && !e.GitLabAtLeast(18, 11) {
+			harness.ExpectToolError(s, actionBranchProtect, with(branch, map[string]any{"allowed_to_push": key}), "reads allowed_to_push from 18.11")
+			harness.ExpectToolError(s, actionTagProtect, with(tag, map[string]any{"allowed_to_create": key}), "reads allowed_to_create from 18.11")
+			return
+		}
+
 		protected := harness.Do[branches.ProtectedOutput](s, actionBranchProtect, with(branch, map[string]any{"allowed_to_push": key}))
 		if len(protected.PushAccessLevels) != 1 || protected.PushAccessLevels[0].DeployKeyID != project.keyID {
 			e.T.Fatalf("the rule grants push to %+v, want deploy key %d alone", protected.PushAccessLevels, project.keyID)
 		}
-		removed := harness.Do[branches.ProtectedOutput](s, actionBranchUpdateProtected, with(branch, map[string]any{
+		remove := with(branch, map[string]any{
 			"allowed_to_push": entries(map[string]any{"id": protected.PushAccessLevels[0].ID, "_destroy": true}),
-		}))
-		if len(removed.PushAccessLevels) != 0 {
-			e.T.Errorf("the rule grants push to %+v after its one entry was removed, want nobody", removed.PushAccessLevels)
+		})
+		if community && !e.GitLabAtLeast(19, 7) {
+			harness.ExpectToolError(s, actionBranchUpdateProtected, remove, "reads the id and _destroy of an entry of allowed_to_push from 19.7")
+		} else {
+			assertKeyIsRemoved(e, s, branch, remove, protected)
 		}
-		closed := harness.Do[branches.ProtectedOutput](s, actionBranchProtect, with(branch, map[string]any{"push_access_level": levelNoOne}))
-		if closed.ID != protected.ID || len(closed.PushAccessLevels) != 0 {
-			e.T.Errorf("a protect that asks for no one to push answered rule %d with push %+v, want rule %d, which nobody pushes to",
-				closed.ID, closed.PushAccessLevels, protected.ID)
-		}
-		harness.ExpectToolError(s, actionBranchUpdateProtected, with(branch, map[string]any{
-			"allowed_to_push": entries(map[string]any{"id": protected.PushAccessLevels[0].ID, "_destroy": true}),
-		}), "the rule has no entry with an id the call gives")
 
-		tag := map[string]any{"project_id": project.IDParam(), "tag_name": e.Name("key")}
 		protectedTag := harness.Do[tags.ProtectedTagOutput](s, actionTagProtect, with(tag, map[string]any{"allowed_to_create": key}))
 		if len(protectedTag.CreateAccessLevels) != 1 || protectedTag.CreateAccessLevels[0].DeployKeyID != project.keyID {
 			e.T.Errorf("the rule lets %+v create the tag, want deploy key %d alone", protectedTag.CreateAccessLevels, project.keyID)
 		}
 	})
+}
+
+// assertKeyIsRemoved removes the one push entry of the rule protected was, by
+// its id, and holds the rule to letting nobody push afterwards, a protect that
+// asks for that to finding it so, and a second removal to being refused.
+func assertKeyIsRemoved(e *harness.Env, s *harness.Session, branch, remove map[string]any, protected branches.ProtectedOutput) {
+	e.T.Helper()
+	removed := harness.Do[branches.ProtectedOutput](s, actionBranchUpdateProtected, remove)
+	if len(removed.PushAccessLevels) != 0 {
+		e.T.Errorf("the rule grants push to %+v after its one entry was removed, want nobody", removed.PushAccessLevels)
+	}
+	closed := harness.Do[branches.ProtectedOutput](s, actionBranchProtect, with(branch, map[string]any{"push_access_level": levelNoOne}))
+	if closed.ID != protected.ID || len(closed.PushAccessLevels) != 0 {
+		e.T.Errorf("a protect that asks for no one to push answered rule %d with push %+v, want rule %d, which nobody pushes to",
+			closed.ID, closed.PushAccessLevels, protected.ID)
+	}
+	harness.ExpectToolError(s, actionBranchUpdateProtected, remove, "the rule has no entry with an id the call gives")
 }
 
 // TestProtectedRefs_ChangeInPlace_KeepsTheProtection changes who may push to a

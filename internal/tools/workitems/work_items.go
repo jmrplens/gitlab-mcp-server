@@ -792,8 +792,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if err := confirmListClearing(ctx, client, input); err != nil {
 		return GetOutput{}, err
 	}
+	var thumbsUp toolutil.ThumbsUpWatch
 	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals,
-		toolutil.WorkItemDocumentForBuild(client), toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
+		toolutil.WorkItemDocumentForBuild(client), toolutil.WorkItemStatusNameOption(input.StatusName), widgets, thumbsUp.Option(input.AwardEmoji))
 	if err != nil {
 		if input.LockVersion != nil {
 			if refused := toolutil.WorkItemLockRefusal("update_work_item", resp, err,
@@ -801,12 +802,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 				return GetOutput{}, refused
 			}
 		}
-		// Counting a thumbs up locks the row of the item, and Rails raises when
-		// the call has changed that row already (Issue#update_upvotes_count in
-		// app/models/issue.rb at v19.7.0-ee).
-		if input.AwardEmoji != nil && toolutil.IsHTTPStatus(err, http.StatusInternalServerError) {
-			return GetOutput{}, toolutil.WrapErrWithHint("update_work_item", err,
-				"GitLab 19.7 fails this way, and saves nothing, when a thumbs up changes in the same call as a field of the item: send award_emoji in a call of its own")
+		if refused := thumbsUp.Refusal("update_work_item", err); refused != nil {
+			return GetOutput{}, refused
 		}
 		return GetOutput{}, toolutil.WrapErrWithStatusHint("update_work_item", err, http.StatusBadRequest,
 			"verify full_path + iid with issue.work_item_list; only widget-supported fields can be updated for the type; state_event values: close|reopen")

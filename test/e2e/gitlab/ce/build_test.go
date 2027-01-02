@@ -12,6 +12,7 @@
 package ce
 
 import (
+	"context"
 	"maps"
 	"strings"
 	"testing"
@@ -127,11 +128,18 @@ func TestBuild_InstanceSettings_AreRefusedOrSaved(t *testing.T) {
 // assertSizeLimitSentInMegabytes writes the size limit of a repository, which
 // GitLab takes in megabytes and answers in bytes, and puts back the one the
 // instance had: the update confirms it, where it compared the two numbers and
-// said the setting was not saved.
+// said the setting was not saved. The cleanup puts it back too, since an update
+// that fails ends the test before the second write, on an instance the limit is
+// everybody's.
 func assertSizeLimitSentInMegabytes(e *harness.Env, s *harness.Session) {
 	e.T.Helper()
 	const name, megabyte = "repository_size_limit", 1024 * 1024
 	held, _ := harness.Do[settings.GetOutput](s, actionAdminSettingsGet, map[string]any{"names": []string{name}}).Settings[name].(float64)
+	e.Defer("instance setting "+name, func(ctx context.Context) error {
+		_, err := harness.Undo[settings.UpdateOutput](ctx, s, actionAdminSettingsUpdate,
+			map[string]any{"settings": map[string]any{name: held / megabyte}})
+		return err
+	})
 	// sequential: the second write puts back what the first replaced
 	for _, sent := range []float64{4096, held / megabyte} {
 		updated := harness.Do[settings.UpdateOutput](s, actionAdminSettingsUpdate, map[string]any{"settings": map[string]any{name: sent}})

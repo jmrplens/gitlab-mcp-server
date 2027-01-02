@@ -2748,15 +2748,15 @@ func MakeMetaHandler(toolName string, routes ActionMap, formatResult FormatResul
 		if inputResult, needsInput := InputRequiredResultFromError(err); needsInput {
 			return inputResult, nil, nil
 		}
-		LogToolCallAll(ctx, req, metaCallName(toolName, input.Action), start, result, err)
-
 		if err != nil {
+			LogToolCallAll(ctx, req, metaCallName(toolName, input.Action), start, nil, err)
 			if validationErr, matched := errors.AsType[*ParamValidationError](err); matched {
 				return ErrorResult(cmp.Or(callNameFrom(ctx), metaCallName(toolName, input.Action)) + ": " + validationErr.Error()), nil, nil
 			}
 			return nil, nil, FineGrainedErrorNote(ctx, route.ActionID, err)
 		}
 		callResult, structured := FinishToolResult(FineGrainedNotes(ctx, route.ActionID, input.Params, formatResult(result), result), result, route, input.Params)
+		LogToolCallAll(ctx, req, metaCallName(toolName, input.Action), start, callResult, nil)
 		return callResult, structured, nil
 	}
 }

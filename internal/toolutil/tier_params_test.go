@@ -912,6 +912,7 @@ func TestTierPrunedParams_AValueOfAParam_IsRefusedAndItsNeighborIsNot(t *testing
 		}, nil},
 		{"nothing in each", map[string]any{"sort": "", "level": nil, "types": []any{}, "link": map[string]any{"kind": ""}, "rules": nil}, nil},
 		{"a text with a period, in another case", map[string]any{"Sort": "weight.asc"}, []string{"sort=WEIGHT.ASC"}},
+		{"a text with spaces a handler trims", map[string]any{"sort": " WEIGHT.ASC\t"}, []string{"sort=WEIGHT.ASC"}},
 		{"a number JSON decoded", map[string]any{"level": float64(5)}, []string{"level=5"}},
 		{"a number in a list, and alone for one", map[string]any{"types": []any{1, 7}}, []string{"types[1]=7"}},
 		{"below an object", map[string]any{"link": map[string]any{"KIND": "blocks"}}, []string{"link.kind=BLOCKS"}},

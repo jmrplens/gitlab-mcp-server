@@ -3015,25 +3015,39 @@ func TestUpdate_StaleLockVersion_SaysToReadTheEpicAgain(t *testing.T) {
 
 // TestUpdate_ReactionBesideAField_ServerErrorSaysToSendItAlone verifies that
 // the 500 GitLab gives a thumbs up sent with a change to the epic names the
-// reaction as what to send apart, and that a 500 without a reaction, and
-// another status with one, do not.
+// reaction as what to send apart, and that a 500 without a reaction, with
+// another one, with the thumbs up alone or to the lookup before the update, and
+// another status, do not.
 func TestUpdate_ReactionBesideAField_ServerErrorSaysToSendItAlone(t *testing.T) {
 	thumbsUp := &toolutil.WorkItemAwardEmoji{Action: "ADD", Name: "thumbsup"}
 	for _, tc := range []struct {
-		name     string
-		status   int
-		reaction *toolutil.WorkItemAwardEmoji
-		explains bool
+		name        string
+		status      int
+		title       string
+		reaction    *toolutil.WorkItemAwardEmoji
+		lookupFails bool
+		explains    bool
 	}{
-		{"a 500 with a reaction", http.StatusInternalServerError, thumbsUp, true},
-		{"a 500 without one", http.StatusInternalServerError, nil, false},
-		{"a 400 with a reaction", http.StatusBadRequest, thumbsUp, false},
+		{name: "a 500 with a thumbs up beside a title", status: http.StatusInternalServerError, title: "x", reaction: thumbsUp, explains: true},
+		{name: "a 500 without a reaction", status: http.StatusInternalServerError, title: "x"},
+		{name: "a 500 with another reaction", status: http.StatusInternalServerError, title: "x", reaction: &toolutil.WorkItemAwardEmoji{Action: "ADD", Name: "tada"}},
+		{name: "a 500 with a thumbs up alone", status: http.StatusInternalServerError, reaction: thumbsUp},
+		{name: "a 500 to the lookup", status: http.StatusInternalServerError, title: "x", reaction: thumbsUp, lookupFails: true},
+		{name: "a 400 with a thumbs up", status: http.StatusBadRequest, title: "x", reaction: thumbsUp},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				vars, err := testutil.ParseGraphQLVariables(r)
+				if err != nil {
+					t.Errorf("ParseGraphQLVariables: %v", err)
+				}
+				if _, isUpdate := vars["input"]; !isUpdate && !tc.lookupFails {
+					testutil.RespondJSON(w, http.StatusOK, deleteGIDResponseJSON)
+					return
+				}
 				testutil.RespondJSON(w, tc.status, `{"errors":[{"message":"refused"}]}`)
 			}))
-			_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 42, Title: "x", AwardEmoji: tc.reaction})
+			_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 42, Title: tc.title, AwardEmoji: tc.reaction})
 			if err == nil {
 				t.Fatal("Update() error = nil, want the refusal")
 			}

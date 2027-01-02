@@ -30,10 +30,11 @@ const (
 
 // TestProjectBoardUpdate_AssigneeScopeWithoutALicense_FollowsTheBuild creates a
 // board on every surface and asks to scope it to an assignee. Community Edition
-// says what the param needs before anything is sent. An Enterprise Edition
-// image is sent the call, which this instance, whose registration features are
-// off, runs without the scope: the answer shows the board with none. Either way
-// the board is left unscoped.
+// says what the param needs before anything is sent, and the board is left
+// unscoped. An Enterprise Edition image is sent the call, which it runs with the
+// scope where its registration features are on and without it where they are
+// off. The answer and a later read show which, and agree where the token may
+// not read the setting.
 func TestProjectBoardUpdate_AssigneeScopeWithoutALicense_FollowsTheBuild(t *testing.T) {
 	e := harness.New(t)
 	build := func(e *harness.Env) fixture.Project {
@@ -44,21 +45,39 @@ func TestProjectBoardUpdate_AssigneeScopeWithoutALicense_FollowsTheBuild(t *test
 		created := harness.Do[boards.BoardOutput](s, actionProjectBoardCreate, map[string]any{"project_id": project.IDParam(), "name": e.Name("board")})
 		board := map[string]any{"project_id": project.IDParam(), "board_id": created.ID}
 
-		scoped := map[string]any{"project_id": project.IDParam(), "board_id": created.ID, "assignee_id": 1}
+		assignee := e.Runtime().UserID
+		scoped := map[string]any{"project_id": project.IDParam(), "board_id": created.ID, "assignee_id": assignee}
+		var want int64
 		if e.Runtime().Build == edition.BuildCommunity {
 			refusal := harness.ExpectToolError(s, actionProjectBoardUpdate, scoped, "needs GitLab Premium or Ultimate")
-			for _, want := range []string{`"assignee_id"`, "nothing was sent", thisIsCommunity, "turns on registration features"} {
-				e.T.Run(want, func(t *testing.T) {
-					if !strings.Contains(refusal, want) {
-						t.Errorf("the refusal does not say %q: %s", want, refusal)
+			for _, part := range []string{`"assignee_id"`, "nothing was sent", thisIsCommunity, "turns on registration features"} {
+				e.T.Run(part, func(t *testing.T) {
+					if !strings.Contains(refusal, part) {
+						t.Errorf("the refusal does not say %q: %s", part, refusal)
 					}
 				})
 			}
-		} else if updated := harness.Do[boards.BoardOutput](s, actionProjectBoardUpdate, scoped); updated.Assignee != nil {
-			e.T.Errorf("the update answered board %d scoped to assignee %d, want the scope GitLab left out not reported", created.ID, updated.Assignee.ID)
+		} else {
+			updated := scopedAssignee(harness.Do[boards.BoardOutput](s, actionProjectBoardUpdate, scoped))
+			on, known := registrationFeatures(e)
+			if on || (!known && updated != 0) {
+				want = assignee
+			}
+			if updated != want {
+				e.T.Errorf("the update answered board %d scoped to assignee %d, want %d (0 is none) with registration features on = %t, known = %t",
+					created.ID, updated, want, on, known)
+			}
 		}
-		if got := harness.Do[boards.BoardOutput](s, actionProjectBoardGet, board); got.Assignee != nil {
-			e.T.Errorf("board %d is scoped to assignee %d after the update, want it unscoped", created.ID, got.Assignee.ID)
+		if got := scopedAssignee(harness.Do[boards.BoardOutput](s, actionProjectBoardGet, board)); got != want {
+			e.T.Errorf("board %d is scoped to assignee %d after the update, want %d (0 is none)", created.ID, got, want)
 		}
 	})
+}
+
+// scopedAssignee is the ID of the assignee a board is scoped to, 0 for none.
+func scopedAssignee(board boards.BoardOutput) int64 {
+	if board.Assignee == nil {
+		return 0
+	}
+	return board.Assignee.ID
 }

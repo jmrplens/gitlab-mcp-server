@@ -18,11 +18,8 @@ package harness
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"log"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -107,9 +104,9 @@ type runtimeFacts struct {
 	URL string
 	// Version is what GET /api/v4/version reported.
 	Version string
-	// Enterprise is that endpoint's own edition flag: an EE image reports
-	// true whether or not a license is installed, which is why it is kept
-	// apart from Tier.
+	// Enterprise says Build is an Enterprise Edition one, whether or not a
+	// license is installed, which is why it is kept apart from Tier. A build
+	// nothing told is not taken for one.
 	Enterprise bool
 	// Build is the build the tier probe read, the one the binary narrows its
 	// catalog by: [edition.BuildUnknown] when nothing said which it is.
@@ -239,20 +236,19 @@ func settledResolution(ctx context.Context, client *gitlabclient.Client) (gitlab
 }
 
 // probe asks the instance what it is, without changing anything.
-func probe(ctx context.Context, client *gitlabclient.Client, url string, skipTLSVerify bool, token string) (runtimeFacts, error) {
+func probe(ctx context.Context, client *gitlabclient.Client, url string) (runtimeFacts, error) {
 	version, err := client.Ping(ctx)
 	if err != nil {
 		return runtimeFacts{}, err
 	}
 	facts := runtimeFacts{URL: url, Version: version}
 
-	// The edition flag is read with a request of our own rather than through
-	// DetectEnterprise, which sets the client's tier to Premium for any EE
-	// image, licensed or not. The harness wants the two facts apart.
-	facts.Enterprise = instanceIsEnterprise(ctx, url, token, skipTLSVerify)
-
+	// The edition is the build the tier resolution read, asked once: a second
+	// request of the harness's own could fail where that one did not, and send
+	// an Enterprise Edition instance away from the packages it serves.
 	resolution, err := settledResolution(ctx, client)
 	facts.Tier, facts.Build = resolution.Tier, resolution.Build
+	facts.Enterprise = facts.Build != edition.BuildUnknown && facts.Build != edition.BuildCommunity
 	if err != nil {
 		return facts, err
 	}
@@ -284,38 +280,6 @@ func credentialAuthority(ctx context.Context, client *gitlabclient.Client, token
 		return nil
 	}
 	return actiongrants.Build(true, client.ReadFineGrained(ctx, token))
-}
-
-// instanceIsEnterprise reads the edition flag off GET /api/v4/version.
-//
-// An instance that will not answer, or that omits the field as older releases
-// do, is reported as Community: the flag only widens what a refusal message
-// says, and guessing Enterprise would make that message claim something the
-// instance never said.
-func instanceIsEnterprise(ctx context.Context, url, token string, skipTLSVerify bool) bool {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(url, "/")+"/api/v4/version", http.NoBody)
-	if err != nil {
-		return false
-	}
-	req.Header.Set("PRIVATE-TOKEN", token)
-
-	client := &http.Client{Transport: gitlabclient.HTTPTransport(skipTLSVerify), Timeout: probeTimeout}
-	resp, err := client.Do(req)
-	if err != nil {
-		return false
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return false
-	}
-
-	var reported struct {
-		Enterprise *bool `json:"enterprise"`
-	}
-	if err = json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&reported); err != nil || reported.Enterprise == nil {
-		return false
-	}
-	return *reported.Enterprise
 }
 
 // satisfies reports whether facts meet req.

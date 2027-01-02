@@ -75,7 +75,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_delete_work_item — permanently delete a work item by IID (destructive).
 		workItemDeleteSpec(specWorkItemDelete, toolutil.DestructiveAction(client, deleteOutput), "gitlab_delete_work_item"),
 		// gitlab_list_work_item_types — list system-defined and custom work item types for a namespace.
-		workItemReadSpec(specWorkItemTypeList, toolutil.RouteAction(client, ListWorkItemTypes).WithMemberNeeds(toolutil.ValueNeeds("name", paidIssueTypes)), "gitlab_list_work_item_types"),
+		workItemReadSpec(specWorkItemTypeList, toolutil.RouteAction(client, ListWorkItemTypes).WithMemberNeeds(typeNameNeeds()), "gitlab_list_work_item_types"),
 	}
 }
 
@@ -97,6 +97,20 @@ func listRoute(client *gitlabclient.Client) toolutil.ActionRoute {
 var paidIssueTypes = map[string]string{
 	"EPIC": "premium", "KEY_RESULT": "ultimate", "OBJECTIVE": "ultimate",
 	"REQUIREMENT": "ultimate", "TEST_CASE": "ultimate",
+}
+
+// typeNameNeeds says which types the type list can be asked for by name on an
+// Enterprise Edition alone. That edition defines the types of [paidIssueTypes]
+// whatever its license, and with only_available false GitLab looks the name up
+// without asking for one (app/finders/work_items/types_finder.rb and
+// ee/app/models/work_items/types_framework/system_defined/definitions at
+// v19.7.0-ee). Community Edition defines none of them.
+func typeNameNeeds() map[string]string {
+	needs := make(map[string]string, len(paidIssueTypes))
+	for value := range paidIssueTypes {
+		needs[value] = toolutil.NeedsEnterpriseBuild
+	}
+	return toolutil.ValueNeeds("name", needs)
 }
 
 // linkTypeNeeds says which types of a new work item's links a license pays

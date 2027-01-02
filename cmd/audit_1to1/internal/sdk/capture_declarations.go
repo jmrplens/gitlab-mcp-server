@@ -226,6 +226,10 @@ const duoFlagReason = "ee/lib/ee/api/entities/project.rb sends the flag only on 
 // read off the capture.
 const statusChecksFlagReason = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries external_status_checks, and client-go's Project, which models it from v3.40.1, decodes the key an answer leaves out as false, a value a licensed answer also carries"
 
+// projectLicensedFlag opens the condition of a project flag a license decides
+// alone. The name of the licensed feature follows it.
+const projectLicensedFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries "
+
 // The conditions the project settings client-go's Project models from v3.73.0
 // are sent under, each the reason the key is read off the capture once
 // [projectSettingReason] says what the SDK makes of its absence.
@@ -235,10 +239,9 @@ const (
 	projectAdminSetting = "lib/api/entities/project.rb sends the setting from GitLab 19.4 and only to a caller holding " +
 		"admin_project on the project"
 	projectMergeTrainSetting = "ee/lib/ee/api/entities/project.rb sends the limit only on a project whose license carries merge_trains"
-	projectFlowsSetting      = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries ai_workflows"
-	projectPolicySetting     = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries " +
-		"security_orchestration_policies"
-	projectSaasSetting = "ee/lib/ee/api/entities/project.rb sends the flag only on GitLab.com and to a caller holding " +
+	projectFlowsSetting      = projectLicensedFlag + "ai_workflows"
+	projectPolicySetting     = projectLicensedFlag + "security_orchestration_policies"
+	projectSaasSetting       = "ee/lib/ee/api/entities/project.rb sends the flag only on GitLab.com and to a caller holding " +
 		"admin_project on the project"
 )
 
@@ -258,11 +261,9 @@ const (
 	projectMirrorFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project that has repository_mirrors, " +
 		"with a license or with registration features on"
 	projectMirroredFlag    = "ee/lib/ee/api/entities/project.rb sends the flag only on a project that is a pull mirror"
-	projectEnvironmentFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries " +
-		"protected_environments"
-	projectJiraFlag = "ee/lib/ee/api/entities/project.rb sends the flag only on a project whose license carries " +
-		"jira_issue_association_enforcement"
-	projectEditionFlag = "ee/lib/ee/api/entities/project.rb sends the flag on every Enterprise Edition and the Community " +
+	projectEnvironmentFlag = projectLicensedFlag + "protected_environments"
+	projectJiraFlag        = projectLicensedFlag + "jira_issue_association_enforcement"
+	projectEditionFlag     = "ee/lib/ee/api/entities/project.rb sends the flag on every Enterprise Edition and the Community " +
 		"Edition's entity has no such key"
 	projectSecretFlag = "ee/lib/ee/api/entities/project.rb sends the flag only to a caller holding " +
 		"read_secret_push_protection_info on the project"

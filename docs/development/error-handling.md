@@ -586,8 +586,8 @@ form `%v` gives a `float64` of a million or more). `NotFoundResult` builds a
 Markdown result with `IsError: true`, a `## ❓ {Resource} Not Found` heading
 with the identifier, and the hints as next steps. Because the route returns a
 nil error, the call is logged at INFO rather than ERROR, and
-`LogToolCallAll` reads `IsError` off the result so the record still says the
-call failed.
+`LogToolCallAll` reads `IsError` off the formatted result so the record still
+says the call failed.
 
 The pattern is applied through one shared formatter in each of 22 domains:
 award emoji, badges, branches, dependency firewall, deployments, environments,
