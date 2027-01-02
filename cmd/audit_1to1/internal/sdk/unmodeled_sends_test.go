@@ -4,9 +4,14 @@
 package sdk
 
 import (
+	"go/ast"
+	"go/token"
+	"go/types"
 	"slices"
 	"strings"
 	"testing"
+
+	"golang.org/x/tools/go/packages"
 )
 
 // unmodeledTool is a tool package that sends params client-go does not model,
@@ -471,6 +476,14 @@ func RangeKey(c *gl.Client) error {
 	return err
 }
 
+func RangeChannel(c *gl.Client, queue chan toolutil.UnmodeledParams) error {
+	var params toolutil.UnmodeledParams
+	for params = range queue {
+	}
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
 func TypeSwitch(c *gl.Client, value any) error {
 	switch params := value.(type) {
 	case toolutil.UnmodeledParams:
@@ -487,8 +500,9 @@ func TypeSwitch(c *gl.Client, value any) error {
 // decides whether the walk has seen all it can hold. One the caller hands in,
 // to the function or to a closure, and one of the package carry keys nobody
 // here wrote, so an assignment beside them leaves the problem standing. A
-// range hands over the maps of a list and a type switch the value it looks
-// at, a problem each, and a range writes a key when a key is its target. A
+// range hands over the maps of a list, or those a channel delivers, and a type
+// switch the value it looks at, a problem each, and a range writes a key when a
+// key is its target. A
 // named result of the function a call asks for it is local: it holds what the
 // body assigns it, what each return hands it and what a deferred function adds
 // after. One of the function that sends holds the same and leaves with the
@@ -512,6 +526,7 @@ func TestReadToolRequests_AVariableDeclaredElsewhere_IsNotTakenForLocal(t *testi
 		{Site: "owners.PackageVariable", Method: archive, Params: []string{"known"}, Problem: problemOutside},
 		{Site: "owners.Parameter", Method: archive, Params: []string{"known"}, Problem: problemOutside},
 		{Site: "owners.RangeAssigned", Method: archive, Problem: problemUnreadable},
+		{Site: "owners.RangeChannel", Method: archive, Problem: problemUnreadable},
 		{Site: "owners.RangeDeclared", Method: archive, Params: []string{"known"}, Problem: problemUnreadable},
 		{Site: "owners.RangeKey", Method: archive, Params: []string{"counted"}},
 		{Site: "owners.Result", Method: archive, Params: []string{"answered", "known"}, Problem: problemKeptElsewhere},
@@ -811,6 +826,26 @@ func Seam(c *gl.Client) error {
 	return err
 }
 `
+
+// TestUncalledUses_ADeclarationTheParserCouldNotRead_IsPassedOver verifies that
+// a declaration with nothing to walk ends nothing: a use the next declaration
+// of the same file holds is still reported.
+func TestUncalledUses_ADeclarationTheParserCouldNotRead_IsPassedOver(t *testing.T) {
+	use := ast.NewIdent(sendUnmodeledName)
+	file := &ast.File{Decls: []ast.Decl{
+		&ast.BadDecl{},
+		&ast.GenDecl{Tok: token.VAR, Specs: []ast.Spec{&ast.ValueSpec{Names: []*ast.Ident{ast.NewIdent("alias")}, Values: []ast.Expr{use}}}},
+	}}
+	helper := types.NewFunc(token.NoPos, types.NewPackage("example.com/x/internal/toolutil", "toolutil"), sendUnmodeledName, types.NewSignatureType(nil, nil, nil, nil, nil, false))
+	pkg := &packages.Package{
+		PkgPath: "example.com/x/internal/tools/p", Syntax: []*ast.File{file},
+		TypesInfo: &types.Info{Uses: map[*ast.Ident]types.Object{use: helper}},
+	}
+
+	if got := uncalledUses(pkg, sendUnmodeledName, nil); !slices.Equal(got, []string{"p.alias"}) {
+		t.Errorf("uncalledUses = %v, want the variable after the unreadable declaration", got)
+	}
+}
 
 // TestReadToolRequests_AFunctionReachedAsAValue_IsReported verifies that no
 // send is lost behind a function value. toolutil.SendUnmodeledParams under a

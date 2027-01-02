@@ -151,6 +151,27 @@ func TestTypedShapeCheck_AnAnnotatedSearchRoute_IsHeldToTheScopesEntity(t *testi
 	}
 }
 
+// TestTypedShapeCheck_AnAnnotatedSearchRoute_IsNotHeldToAPresentedEntity
+// verifies who may decide for an annotated route that takes a scope: only the
+// scope declaration of the method reaching it. A presented entity is read for
+// a route the record annotates with none, so once the record annotates the
+// route its own entity answers, whatever the handler was read to present.
+func TestTypedShapeCheck_AnAnnotatedSearchRoute_IsNotHeldToAPresentedEntity(t *testing.T) {
+	doc := searchRecord()
+	doc.Routes[0].Entity = blobEntity
+	stubTypeGrainInputs(t, structs.Pairings{
+		ClientGoDir: "/client-go",
+		Outputs:     []structs.OutputPairing{{Package: "search", MCPType: "Output", SDKType: "Widget"}},
+	}, nil, map[string][]sdkRoute{"Widget": {{Method: "GET", Path: "/search", Many: true}}})
+	stubPresentedEntities(t, []presentedEntity{{Method: "GET", Path: "/search", Entity: "API::Entities::Widget"}})
+
+	check := typedShapeCheck("", newOperationIndex(doc), newConditionIndex(doc), []publishedType{{Package: "internal/tools/search", Name: "Output", Fields: []string{"basename", "color"}}})
+
+	if check.Compared != 1 || len(check.Unpublished) != 1 || check.Unpublished[0].Field != "color" {
+		t.Errorf("check = %+v, want the type held to the blob the record names, which has no color", check)
+	}
+}
+
 // TestTypedShapeCheck_AKeyAnAnnotatedRouteSends_IsCreditedToTheEntityItNames
 // verifies the order a key is credited in when a struct is answered by search
 // and by a route the record annotates. Routes are read in the order their

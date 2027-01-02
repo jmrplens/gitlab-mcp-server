@@ -66,6 +66,7 @@ type UpdateRulesOptions struct {
 	Untagged           *string
 	Hidden             *string              ` + tick + `url:"hidden,omitempty" json:"-"` + tick + `
 	BodyOnly           []string             ` + tick + `url:"-" json:"body_only,omitempty"` + tick + `
+	Joined             *[]string            ` + tick + `url:"joined,omitempty,comma" json:"joined,omitempty"` + tick + `
 	unexported         *string              ` + tick + `json:"unexported"` + tick + `
 }
 
@@ -172,6 +173,7 @@ func TestRead_TheStructAMethodIsGiven_IsReadForBothEncoders(t *testing.T) {
 		{GoName: "Untagged", JSON: tag("Untagged", true), Query: tag("Untagged", true)},
 		{GoName: "Hidden", JSON: Tag{Hidden: true}, Query: tag("hidden", false)},
 		{GoName: "BodyOnly", JSON: tag("body_only", false), Query: Tag{Hidden: true}, Many: true},
+		{GoName: "Joined", JSON: tag("joined", false), Query: tag("joined", false), Many: true},
 	}
 	if !reflect.DeepEqual(rules.Fields, want) {
 		t.Errorf("fields =\n%+v\nwant\n%+v", rules.Fields, want)

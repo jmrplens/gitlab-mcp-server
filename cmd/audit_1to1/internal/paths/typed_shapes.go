@@ -273,7 +273,7 @@ type typeJoin struct {
 	requested        map[[2]string]bool
 	projectionRoutes map[string][]sdkRoute
 	// sites collects, for [EntityJudge], every place a type was held against
-	// what the record says, and is nil when nothing asks for them.
+	// what the record says.
 	sites *typeSites
 }
 
@@ -478,19 +478,13 @@ func (join typeJoin) compare(c *TypedShapeCheck, candidate publishedType, named 
 	c.NestedCompared += compared
 	c.Unsurfaced = append(c.Unsurfaced, unsurfacedAtTypeGrain(candidate, paired, join.sdkFields, described, join.conditions)...)
 	c.NestedUnsurfaced = append(c.NestedUnsurfaced, unsurfacedNested(candidate, paired, join.sdkNested, described, join.conditions)...)
-	if join.sites != nil {
-		join.sites.record(candidate, described)
-	}
+	join.sites.record(candidate, described)
 	return outcomeCompared
 }
 
-// skip tells the judge's sites, when a run collects them, that a top-level
-// candidate was not held against its own response.
-func (join typeJoin) skip(candidate publishedType) {
-	if join.sites != nil {
-		join.sites.skip(candidate)
-	}
-}
+// skip tells the judge's sites that a top-level candidate was not held against
+// its own response.
+func (join typeJoin) skip(candidate publishedType) { join.sites.skip(candidate) }
 
 // sdkNestedByType indexes what the structs each client-go struct nests
 // deserialize, per json name of the field carrying them, the way
@@ -746,13 +740,10 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 	}
 	sort.Strings(described.Operations)
 	// A route one method reaches with a scope declaration and another without
-	// one can be searched once and dropped once; it was searched.
-	for name := range dropped {
-		if !seen[name] {
-			described.Dropped = append(described.Dropped, name)
-		}
-	}
-	sort.Strings(described.Dropped)
+	// one is searched as the first and dropped as the second, under the two
+	// names operation gives them: what the second answers with is unknown, and
+	// the entity of the first says nothing about it.
+	described.Dropped = slices.Sorted(maps.Keys(dropped))
 	return described
 }
 

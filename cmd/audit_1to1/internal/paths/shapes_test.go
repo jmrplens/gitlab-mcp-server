@@ -875,6 +875,10 @@ func TestOperationIndex_ValuedLiteral_MatchesOnlyALiteralTheRecordDeclares(t *te
 				Method: "GET", Path: apilive.EndpointPrefix + "/projects/:id/(-/)gadgets/:kind", Entity: integration,
 				Params: map[string]apilive.Param{"kind": {Type: "String", Values: []string{"blue"}}},
 			},
+			{
+				Method: "GET", Path: apilive.EndpointPrefix + "/state/:id/events/:event", Entity: integration,
+				Params: map[string]apilive.Param{"state": {Type: "String", Values: []string{"state"}}},
+			},
 		},
 	})
 	cases := []struct {
@@ -885,6 +889,7 @@ func TestOperationIndex_ValuedLiteral_MatchesOnlyALiteralTheRecordDeclares(t *te
 		{name: "a literal the placeholder lists, under an optional group", path: "/projects/:/-/gadgets/blue", want: true},
 		{name: "a literal the placeholder does not list", path: "/groups/:/integrations/slack"},
 		{name: "a placeholder that lists no values", path: "/projects/:/widgets/blue"},
+		{name: "a literal only a query param named as a segment of the route lists", path: "/state/:/events/state"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

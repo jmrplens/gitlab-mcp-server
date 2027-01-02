@@ -2203,6 +2203,12 @@ func TestDiffPair_TheOrderingFieldsOfListOptions_AreLeftToTheRouteScopes(t *test
 		}
 		return types.NewStruct(vars, tags)
 	}
+	// besideAnother embeds a second struct after ListOptions, which has no
+	// ordering field of its own.
+	besideAnother := types.NewStruct([]*types.Var{
+		types.NewField(token.NoPos, nil, "ListOptions", clientGoListOptions, true),
+		types.NewField(token.NoPos, nil, "Window", namedStruct(clientGo, "Window", makeStruct()), true),
+	}, []string{`url:"" json:"-"`, `url:"" json:"-"`})
 	ownOrderBy := taggedField{name: "OrderBy", tag: `url:"order_by,omitempty" json:"order_by,omitempty"`, goType: types.NewPointer(tString)}
 	input := makeStruct(structField{"Page", "page", tInt})
 	cases := []struct {
@@ -2212,6 +2218,7 @@ func TestDiffPair_TheOrderingFieldsOfListOptions_AreLeftToTheRouteScopes(t *test
 		want     []string
 	}{
 		{name: "an embedded client-go ListOptions leaves both out", sdkType: embedding(clientGoListOptions), want: nil},
+		{name: "another struct embedded after it takes nothing back", sdkType: besideAnother, want: nil},
 		{name: "the struct's own order_by stays an R-INPUT question", sdkType: embedding(clientGoListOptions, ownOrderBy), want: []string{"order_by"}},
 		{name: "a ListOptions of another package is not client-go's", sdkType: embedding(otherListOptions), want: []string{"order_by", "sort"}},
 		{name: "a pair with ListOptions itself leaves both out", sdkType: listFields, sdkNamed: clientGoListOptions, want: nil},
