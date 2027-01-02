@@ -20,10 +20,10 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 28,124 |
-| Unit test functions                                   | 25,868 |
+| Total test functions                                  | 28,127 |
+| Unit test functions                                   | 25,871 |
 | E2E test functions                                    |  2,256 |
-| cmd test functions                                    |  6,667 |
+| cmd test functions                                    |  6,670 |
 | Test files (internal/)                                |  1,081 |
 | Test files (cmd/)                                     |    568 |
 | Test files (test/e2e/)                                |    565 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,695 | 52.3% |
+| `TestFunc_Scenario` (2-part)           | 14,695 | 52.2% |
 | `TestFunc` (no underscore)             |    958 |  3.4% |
-| `TestFunc_Scenario_Expected` (3+ part) | 12,471 | 44.3% |
+| `TestFunc_Scenario_Expected` (3+ part) | 12,474 | 44.3% |
 
 ## Test Distribution
 
@@ -51,8 +51,8 @@
 | Tools orchestration     |            526 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
 | Tool sub-packages (206) |         13,913 |        750 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,256 |        565 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,667 |        568 | server entry point and developer command utilities                                              |
-| **Total**               |     **28,124** |  **2,214** |                                                                                                 |
+| cmd packages            |          6,670 |        568 | server entry point and developer command utilities                                              |
+| **Total**               |     **28,127** |  **2,214** |                                                                                                 |
 
 ### Core Packages
 

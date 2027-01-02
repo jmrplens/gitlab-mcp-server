@@ -67,7 +67,8 @@ func TestSlugBase_KeepsLettersMarksNumbersConnectorsAndHyphens(t *testing.T) {
 // TestHeadingText_IsWhatAReaderSees verifies the source a heading drops
 // before it is slugged: closing hashes, comments (nested ones included),
 // the URL of a link or an image, a reference label, tags, and emphasis
-// written with underscores, which a name keeps.
+// written with underscores, at the end of the heading too, which a name keeps
+// whether a letter or a digit stands before it.
 func TestHeadingText_IsWhatAReaderSees(t *testing.T) {
 	t.Parallel()
 
@@ -89,6 +90,11 @@ func TestHeadingText_IsWhatAReaderSees(t *testing.T) {
 		"é_x_":                                 "é_x_",
 		"_é_ ok":                               "é ok",
 		"a _b_c":                               "a _b_c",
+		// The closing underscore is the last character, so a closing pair
+		// would run past the end of the text.
+		"_alone_": "alone",
+		// A digit is part of a name as a letter is.
+		"v2_x_ stays": "v2_x_ stays",
 	}
 	for raw, want := range cases {
 		t.Run(raw, func(t *testing.T) {

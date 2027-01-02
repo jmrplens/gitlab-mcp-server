@@ -9,6 +9,8 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -158,16 +160,70 @@ func TestDocuments_TheRoots_AreTheRepositoryAndItsTwoDocumentationDotDirectories
 	}
 }
 
+// missedPages returns the pages of index, what `git ls-files -s -z` prints for
+// the repository at root, that are not among files, the sorted pages the check
+// reads. Two are left out, neither a page the walk missed: one under plan/,
+// and a symbolic link that is not in the tree at all.
+//
+// gobco measures the package in a copy of the module, and its copy takes the
+// regular files and no link (copyDir in util.go, v1.3.4), so the copy holds
+// the .git that lists the agents .claude/agents links to and not the links.
+// A checkout has each of them, as a link or, where the platform has none, as
+// the file git writes in its place, so there every one is held. A regular file
+// the tree does not hold is still missed: nothing copies a tree without it.
+func missedPages(root, index string, files []string) []string {
+	const linkMode = "120000 "
+	var missed []string
+	for entry := range strings.SplitSeq(strings.TrimSuffix(index, "\x00"), "\x00") {
+		object, page, _ := strings.Cut(entry, "\t")
+		if strings.HasPrefix(page, "plan/") {
+			continue
+		}
+		if _, read := slices.BinarySearch(files, page); read {
+			continue
+		}
+		if strings.HasPrefix(object, linkMode) {
+			if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(page))); errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+		}
+		missed = append(missed, page)
+	}
+	return missed
+}
+
+// TestMissedPages_OnlyALinkTheTreeDoesNotHold_IsLeftOut verifies what the
+// test below fails on, over an index of its own and a check that read one page
+// alone: a page and a link the tree holds are missed when the check did not
+// read them, and so is a regular page the tree does not hold, while a link the
+// tree does not hold and a page under plan/ are not.
+func TestMissedPages_OnlyALinkTheTreeDoesNotHold_IsLeftOut(t *testing.T) {
+	t.Parallel()
+
+	root := layOut(t, map[string]string{"README.md": "", "docs/page.md": "", ".claude/agents/held.agent.md": "", "plan/draft.md": ""})
+	index := "120000 9051eb5c5eec119da88b8f970a387f63f2fe9fe8 0\t.claude/agents/held.agent.md\x00" +
+		"120000 a8ff70630f1dd1dd32b214c84ab74917671d8467 0\t.claude/agents/uncopied.agent.md\x00" +
+		"100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 0\tREADME.md\x00" +
+		"100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 0\tdocs/gone.md\x00" +
+		"100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 0\tdocs/page.md\x00" +
+		"100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 0\tplan/draft.md\x00"
+	want := []string{".claude/agents/held.agent.md", "docs/gone.md", "docs/page.md"}
+	if got := missedPages(root, index, []string{"README.md"}); !slices.Equal(got, want) {
+		t.Errorf("missed %q, want %q", got, want)
+	}
+}
+
 // TestDocuments_ThisRepository_ReadsEveryTrackedPage holds the roots to the
 // repository: every Markdown and MDX file git tracks outside plan/ is one the
 // check reads, so a page added under a directory the roots miss fails here
 // rather than going unchecked. It needs git and a checkout, which CI has; off
-// CI, a copy of the tree with no .git skips it with the reason.
+// CI, a copy of the tree with no .git skips it with the reason. In the copy
+// gobco measures, [missedPages] says what is not asked for.
 func TestDocuments_ThisRepository_ReadsEveryTrackedPage(t *testing.T) {
 	t.Parallel()
 
 	root := filepath.Join("..", "..")
-	out, err := exec.CommandContext(t.Context(), "git", "-C", root, "ls-files", "-z", "*.md", "*.mdx").Output()
+	out, err := exec.CommandContext(t.Context(), "git", "-C", root, "ls-files", "-s", "-z", "*.md", "*.mdx").Output()
 	if err != nil {
 		if os.Getenv("CI") != "" {
 			t.Fatalf("git ls-files: %v, and CI must run this check rather than skip it", err)
@@ -178,13 +234,8 @@ func TestDocuments_ThisRepository_ReadsEveryTrackedPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for tracked := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
-		if strings.HasPrefix(tracked, "plan/") {
-			continue
-		}
-		if _, found := slices.BinarySearch(files, tracked); !found {
-			t.Errorf("%s is tracked and the check does not read it", tracked)
-		}
+	for _, tracked := range missedPages(root, string(out), files) {
+		t.Errorf("%s is tracked and the check does not read it", tracked)
 	}
 }
 
