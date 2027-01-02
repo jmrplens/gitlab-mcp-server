@@ -161,8 +161,15 @@ func TestCreatedVulnerabilityOutput_WebURL_NeedsTheProjectAndTheID(t *testing.T)
 }
 
 // TestFormatCreateFromFindingMarkdown renders the vulnerability with its link
-// and finding, and escapes what GitLab authored.
+// and finding, and escapes what GitLab authored; one GitLab answered without
+// its finding has no Finding section.
 func TestFormatCreateFromFindingMarkdown(t *testing.T) {
+	t.Run("no finding", func(t *testing.T) {
+		got := FormatCreateFromFindingMarkdown(CreateFromFindingOutput{ID: 42, Title: "XSS", State: "detected"})
+		if strings.Contains(got, "Finding") || !strings.Contains(got, "## Vulnerability 42 Created") {
+			t.Errorf("markdown of a vulnerability with no finding, want its card alone:\n%s", got)
+		}
+	})
 	out := CreateFromFindingOutput{
 		ID: 42, Title: "SQL | injection", State: "detected", Severity: "high", ReportType: "sast", ProjectPath: "g/p",
 		WebURL: "https://gitlab.example.com/g/p/-/security/vulnerabilities/42", Description: "line one\nline two",

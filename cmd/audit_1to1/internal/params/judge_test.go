@@ -43,6 +43,10 @@ func TestPathParams_APlaceholderInsideASegment_IsAPathParam(t *testing.T) {
 			want: []string{"package_name", "package_version", "project_id"},
 		},
 		{name: "an escaped literal with none", path: `/projects/:project_id/packages/nuget/v2/FindPackagesById\(\)`, want: []string{"project_id"}},
+		{name: "a name in camel case", path: "/packages/:packageName", want: []string{"packageName"}},
+		{name: "a name an escape closes", path: `/packages/Find\(:package_name\)`, want: []string{"package_name"}},
+		{name: "a name a tilde closes", path: "/packages/:package_name~:version", want: []string{"package_name", "version"}},
+		{name: "a name the next placeholder closes", path: "/packages/:major:minor", want: []string{"major", "minor"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

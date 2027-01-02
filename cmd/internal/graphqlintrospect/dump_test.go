@@ -187,6 +187,21 @@ func TestFromSDL_AStringDefaultWithEscapes_RoundTripsThroughTheRendering(t *test
 	}
 }
 
+// TestFromSDL_ABlockStringDefault_RendersAsTheStringItIs verifies that a
+// default a dump writes as a block string renders as the quoted literal of the
+// text it holds, its indentation dropped, which is how introspection answers
+// it: printed bare it would not load.
+func TestFromSDL_ABlockStringDefault_RendersAsTheStringItIs(t *testing.T) {
+	dump := "type Query {\n  ok(note: String = \"\"\"\n    say \"hi\"\n    twice\n  \"\"\"): Boolean\n}\n"
+	schema, err := FromSDL("block.graphql", []byte(dump))
+	if err != nil {
+		t.Fatalf("FromSDL() error = %v", err)
+	}
+	if sdl, want := RenderSDL(schema), `note: String = "say \"hi\"\ntwice"`; !strings.Contains(sdl, want) {
+		t.Errorf("the rendering does not hold %s:\n%s", want, sdl)
+	}
+}
+
 // TestFromSDL_NotSDL_NamesTheSource verifies that a dump that does not parse
 // says which file it was, since the release generator reads either a download
 // or a file it was handed.

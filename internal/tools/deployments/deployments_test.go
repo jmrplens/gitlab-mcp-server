@@ -1383,6 +1383,28 @@ func TestFormatOutputMarkdown_AllFields(t *testing.T) {
 	}
 }
 
+// TestDeploymentHints_TheJobBehindIt_IsNamedOnlyWithAnID asserts that the step
+// to read the job carries the ID to pass, and is left out for a deployable
+// GitLab sent without one: job_id 0 is a call that cannot work.
+func TestDeploymentHints_TheJobBehindIt_IsNamedOnlyWithAnID(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		deployable *DeployableOutput
+		want       string
+	}{
+		{name: "a job", deployable: &DeployableOutput{ID: 7}, want: "passing job_id 7 "},
+		{name: "a deployable with no ID", deployable: &DeployableOutput{}},
+		{name: "no deployable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hints := strings.Join(deploymentHints(Output{ID: 1, Deployable: tc.deployable}), "\n")
+			if named := strings.Contains(hints, actionJobGet); named != (tc.want != "") || !strings.Contains(hints, tc.want) {
+				t.Errorf("hints = %q, want the job step to hold %q", hints, tc.want)
+			}
+		})
+	}
+}
+
 // TestFormatOutputMarkdown_Blocked pins what the card was missing entirely: a
 // deployment GitLab is holding for approval says how many are outstanding, who
 // has answered so far and which rules it is counted against, and offers the

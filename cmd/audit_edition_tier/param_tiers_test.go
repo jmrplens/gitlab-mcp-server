@@ -211,6 +211,7 @@ func TestDocSection_Documents_MatchesTheMethodAndThePathShape(t *testing.T) {
 		{name: "other_method", route: "POST /projects/:id/boards/:board_id"},
 		{name: "other_literal", route: "PUT /groups/:id/boards/:board_id"},
 		{name: "literal_against_placeholder", route: "PUT /projects/:id/boards/lists"},
+		{name: "placeholder_against_literal", route: "GET /projects/:id/:resource"},
 		{name: "longer_path", route: "PUT /projects/:id/boards/:board_id/lists"},
 		{name: "no_path", route: "PUT"},
 	}

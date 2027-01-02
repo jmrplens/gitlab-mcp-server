@@ -154,7 +154,8 @@ func TestSlugAnswers_OnlyARouteTheActionDerives_IsAnswered(t *testing.T) {
 
 // TestDerivedMeets_ADerivedSpelling_StandsForAnySegmentItLeavesOpen verifies
 // the comparison a slug rule rests on: the same length, and every segment the
-// same or a placeholder of the derived spelling.
+// same or a placeholder of the derived spelling, one that carries an extension
+// standing for a bare placeholder of the record and for no other.
 func TestDerivedMeets_ADerivedSpelling_StandsForAnySegmentItLeavesOpen(t *testing.T) {
 	cases := []struct {
 		name            string
@@ -164,6 +165,9 @@ func TestDerivedMeets_ADerivedSpelling_StandsForAnySegmentItLeavesOpen(t *testin
 		{name: "placeholder", derived: []string{"projects", ":", "integrations", ":"}, record: []string{"projects", ":", "integrations", "jira"}, want: true},
 		{name: "longer", derived: []string{"projects", ":"}, record: []string{"projects", ":", "integrations"}},
 		{name: "another literal", derived: []string{"projects", ":", "hooks"}, record: []string{"projects", ":", "integrations"}},
+		{name: "an extension on a bare placeholder", derived: []string{"archive", ":.zip"}, record: []string{"archive", ":"}, want: true},
+		{name: "an extension on another extension", derived: []string{"archive", ":.zip"}, record: []string{"archive", ":.mod"}},
+		{name: "a literal on a bare placeholder", derived: []string{"projects", "hooks"}, record: []string{"projects", ":"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

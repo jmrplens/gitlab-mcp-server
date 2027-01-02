@@ -407,6 +407,32 @@ func TestQuery_LLMResponseFormat_RawError(t *testing.T) {
 	}
 }
 
+// TestQuery_EmptyRefusals_AreClassifiedByTheirStatus verifies that a refusal
+// with no body, which names no fault of the query, is told by its status: a
+// 400 is about the query, and a 422, which is about the query only when its
+// body says validation_error, is about the group Orbit bills.
+func TestQuery_EmptyRefusals_AreClassifiedByTheirStatus(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		hint   string
+	}{
+		{name: "400", status: http.StatusBadRequest, hint: queryRefusedHint},
+		{name: "422", status: http.StatusUnprocessableEntity, hint: billingNamespaceHint},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+			}))
+			_, err := Query(context.Background(), client, QueryInput{Query: projectByIDGQL})
+			if err == nil || !strings.Contains(err.Error(), tt.hint) {
+				t.Errorf("Query() error = %v, want the hint %q", err, tt.hint)
+			}
+		})
+	}
+}
+
 // projectTable is GitLab.com's answer to a GQL query in the gql response
 // format, as it answered MATCH (p:Project {full_path: 'plens1/kg-fixtures'})
 // RETURN p.id, p.full_path LIMIT 1 on 2026-10-17: a graph pattern table as

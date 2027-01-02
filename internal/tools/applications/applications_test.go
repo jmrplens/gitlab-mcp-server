@@ -551,6 +551,25 @@ func TestCreate_GranularScopesGitLabWouldRefuse_AreRefusedBeforeAnyRequest(t *te
 	}
 }
 
+// TestCreate_GranularScopesRefusedAsInvalid_KeepsTheCreatesOwnHint verifies
+// that a set GitLab refuses for what it holds, a 400, is not blamed on the
+// feature flag, which answers 404.
+func TestCreate_GranularScopesRefusedAsInvalid_KeepsTheCreatesOwnHint(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":{"redirect_uri":["must be an absolute URI."]}}`)
+	}))
+	_, err := Create(t.Context(), client, CreateInput{
+		Name: "App", RedirectURI: "nowhere", Scopes: "api",
+		GranularScopes: []tokengrantdata.GranularScopeInput{{Access: "user", Permissions: []string{"read_user"}}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "verify redirect_uri") {
+		t.Fatalf("Create() error = %v, want the hint about redirect_uri", err)
+	}
+	if strings.Contains(err.Error(), "granular_oauth_tokens") {
+		t.Errorf("Create() error = %v, want no mention of the feature flag", err)
+	}
+}
+
 // TestCreate_GranularScopesNotFound_NamesTheFeatureFlag verifies that the 404
 // GitLab answers a set with while the flag is off is explained, and that a
 // create without one is not told about it.

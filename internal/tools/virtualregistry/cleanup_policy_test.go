@@ -62,6 +62,33 @@ func TestCleanupPolicy_EveryAction_SendsItsRoute(t *testing.T) {
 	})
 }
 
+// TestUpdateCleanupPolicy_OneField_SendsThatFieldAlone asserts that an update
+// naming any one field is sent, and sends nothing else.
+func TestUpdateCleanupPolicy_OneField_SendsThatFieldAlone(t *testing.T) {
+	no, days := false, int64(7)
+	tests := []struct {
+		name   string
+		fields CleanupPolicyFields
+		body   map[string]any
+	}{
+		{"enabled", CleanupPolicyFields{Enabled: &no}, map[string]any{"enabled": false}},
+		{"cadence", CleanupPolicyFields{Cadence: &days}, map[string]any{"cadence": float64(7)}},
+		{"keep_n_days_after_download", CleanupPolicyFields{KeepNDaysAfterDownload: &days}, map[string]any{"keep_n_days_after_download": float64(7)}},
+		{"notify_on_success", CleanupPolicyFields{NotifyOnSuccess: &no}, map[string]any{"notify_on_success": false}},
+		{"notify_on_failure", CleanupPolicyFields{NotifyOnFailure: &no}, map[string]any{"notify_on_failure": false}},
+	}
+	cases := make([]routeCase, 0, len(tests))
+	for _, tt := range tests {
+		cases = append(cases, routeCase{
+			name: tt.name, answer: policyAnswer, method: http.MethodPatch, path: "/api/v4/groups/7/-/virtual_registries/cleanup/policy", body: tt.body,
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return UpdateCleanupPolicy(ctx, c, CleanupPolicyUpdateInput{GroupID: "7", CleanupPolicyFields: tt.fields})
+			},
+		})
+	}
+	runRouteCases(t, cases)
+}
+
 // TestCleanupPolicy_InvalidInput_IsRefusedBeforeAnyRequest asserts the checks
 // the cleanup policy actions make before they send anything: the group, an
 // update naming nothing, and the cadences and retention GitLab accepts.

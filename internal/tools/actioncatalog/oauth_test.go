@@ -63,8 +63,8 @@ func TestCatalog_FilterServedToOAuth_DropsWhatNoWayRunsAndEmptyGroups(t *testing
 	registry := NewGroup(GroupOptions{ToolName: "gitlab_model_registry", BaseDomain: "model_registry", SurfaceKind: SurfaceKindMetaGroup})
 	registry.SetAction(Action{Name: "download", Route: route, ReadOnly: true, FineGrained: actiongrants.Requirement("model_registry.download")})
 	writes := NewGroup(GroupOptions{ToolName: "gitlab_demo", BaseDomain: "demo", SurfaceKind: SurfaceKindMetaGroup})
+	writes.SetAction(Action{Name: "create", Route: route})
 	writes.SetAction(Action{Name: "read", Route: route, ReadOnly: true})
-	writes.SetAction(Action{Name: "write", Route: route})
 	catalog := NewCatalog()
 	err := errors.Join(catalog.AddGroup(access), catalog.AddGroup(registry), catalog.AddGroup(writes))
 	if err != nil {

@@ -30,7 +30,8 @@ func TestCertClusterDiscover_Found_OrdersTheOwnersByPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CertClusterDiscover() error: %v", err)
 	}
-	if len(out.Groups) != 3 || out.Groups[0].FullPath != "g/a" || out.Groups[2].Clusters == nil || len(out.Projects) != 1 {
+	if len(out.Groups) != 3 || out.Groups[0].FullPath != "g/a" || out.Groups[1].FullPath != "g/b" || out.Groups[2].FullPath != "g/c" ||
+		out.Groups[2].Clusters == nil || len(out.Projects) != 1 {
 		t.Fatalf("CertClusterDiscover() = %+v, want three group owners ordered by path and one project", out)
 	}
 	md := FormatCertClustersMarkdown(out)

@@ -357,6 +357,18 @@ func TestFormatGLQLMarkdown(t *testing.T) {
 			t.Errorf("a table with no link carries the hint to keep links:\n%s", md)
 		}
 	})
+	t.Run("a title without an address", func(t *testing.T) {
+		md := FormatGLQLMarkdown(GLQLOutput{
+			Data:   GLQLData{Count: 1, Nodes: []any{map[string]any{"title": "First issue", "webUrl": ""}}},
+			Fields: []GLQLField{{Key: "title", Label: "Title", Name: "title"}},
+		})
+		if !strings.Contains(md, "| First issue |") {
+			t.Errorf("markdown does not show the title as plain text:\n%s", md)
+		}
+		if strings.Contains(md, toolutil.HintPreserveLinks) {
+			t.Errorf("a table with no link carries the hint to keep links:\n%s", md)
+		}
+	})
 	t.Run("empty", func(t *testing.T) {
 		if md := FormatGLQLMarkdown(GLQLOutput{}); md != toolutil.EmptyMessage("GLQL results") {
 			t.Errorf("markdown = %q, want the empty-list sentence", md)
@@ -391,6 +403,7 @@ func TestGLQLCellText(t *testing.T) {
 		{"user", map[string]any{"username": "jane", "name": "Jane"}, "@jane"},
 		{"label", map[string]any{"title": "", "name": "bug"}, "bug"},
 		{"unnamed object", map[string]any{"count": 2.0}, `{"count":2}`},
+		{"number kept as it was written", json.Number("9007199254740993"), "9007199254740993"},
 		{"unmarshalable", map[string]any{"f": func() {}}, "map[f:"},
 	}
 	for _, tc := range cases {
@@ -443,6 +456,16 @@ func TestFormatGLQLSchemaMarkdown(t *testing.T) {
 		}}})
 		if !strings.Contains(single, "**Standard mode**\n") {
 			t.Errorf("a mode of a single scope says it accepts several:\n%s", single)
+		}
+	})
+	t.Run("a filter with no name", func(t *testing.T) {
+		unnamed := FormatGLQLSchemaMarkdown(GLQLSchemaOutput{Sources: []GLQLSchemaSource{{
+			Name: "Jobs", Modes: []any{map[string]any{
+				"mode": "Standard", "filter_fields": []any{"type", map[string]any{"wildcard": true}, map[string]any{"name": "label"}},
+			}},
+		}}})
+		if !strings.Contains(unnamed, "- Filters: type, label\n") {
+			t.Errorf("a filter with neither a syntax nor a name leaves a gap in the list:\n%s", unnamed)
 		}
 	})
 	t.Run("registry", func(t *testing.T) {

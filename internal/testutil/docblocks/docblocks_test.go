@@ -475,6 +475,7 @@ func TestParse_RunOptionMalformed_IsRefused(t *testing.T) {
 		{name: "run and run=background", src: "```bash run run=background\nls\n```\n", line: "line 1 asks to run twice"},
 		{name: "run on a fence that is no shell", src: "```nginx run\nserver {}\n```\n", line: `line 1 is a nginx block`},
 		{name: "run on a fence with no language", src: "```run\nls\n```\n", line: `line 1 is a run block`},
+		{name: "run=background on a fence with no language", src: "```run=background\nls\n```\n", line: `line 1 is a run=background block`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -139,7 +139,9 @@ func (d describedActions) matches(name string) (actions, held int) {
 		return 0, 0
 	}
 	for action := range d.known {
-		if matched, err := path.Match(name, action); err != nil || !matched {
+		// A pattern is made of the characters actionToken and actionHead take,
+		// none of which path.Match can find malformed.
+		if matched, _ := path.Match(name, action); !matched {
 			continue
 		}
 		actions++

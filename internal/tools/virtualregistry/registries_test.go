@@ -56,6 +56,13 @@ func TestRegistries_EveryAction_SendsItsRoute(t *testing.T) {
 			},
 		},
 		{
+			name: "container update the description alone", answer: `200`, method: http.MethodPatch, path: "/api/v4/virtual_registries/container/registries/3",
+			body: map[string]any{"description": "described"},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return nil, UpdateContainerRegistry(ctx, c, RegistryUpdateInput{RegistryID: 3, Description: &description})
+			},
+		},
+		{
 			name: "container delete", status: http.StatusNoContent, method: http.MethodDelete, path: "/api/v4/virtual_registries/container/registries/3",
 			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
 				return nil, DeleteContainerRegistry(ctx, c, RegistryInput{RegistryID: 3})

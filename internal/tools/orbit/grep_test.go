@@ -380,6 +380,10 @@ func TestFormatGrepMarkdown_ResultsAndMatches(t *testing.T) {
 	if !strings.Contains(cut, "GitLab ended the search at the limit") || strings.Contains(cut, "Scopes not searched") || strings.Contains(cut, "### Results") {
 		t.Errorf("card of a cut search = %q, want it said, no scope listed as not searched and no table of no hit", cut)
 	}
+	unexplained := FormatGrepMarkdown(GrepOutput{Scopes: []GrepScope{{Name: "commits", Status: "unavailable"}}})
+	if !strings.Contains(unexplained, "| commits | unavailable |  |\n") {
+		t.Errorf("card of a scope GitLab gave no reason for = %q, want its row with the reason left empty", unexplained)
+	}
 	if llm := FormatGrepMarkdown(GrepOutput{FormattedText: "orbit_grep version=1.2.0"}); !strings.Contains(llm, "```text\norbit_grep version=1.2.0\n```") {
 		t.Errorf("llm card = %q, want the text in one fence", llm)
 	}

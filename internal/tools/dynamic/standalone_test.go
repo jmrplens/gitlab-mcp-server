@@ -6,10 +6,12 @@ package dynamic
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/surfaces"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -65,6 +67,43 @@ func TestStandalone_AddStandaloneCatalogCreatesCatalogWhenNil(t *testing.T) {
 	}
 	if len(catalog.ActionMaps()) == 0 {
 		t.Fatal("AddStandaloneCatalog(nil) produced no action maps")
+	}
+}
+
+// TestStandalone_AddStandaloneCatalog_AddsTheSpecsItIsGiven verifies that a
+// caller that names the standalone specs gets those and no other, none when it
+// names none: the default set is only for a caller that leaves them out.
+func TestStandalone_AddStandaloneCatalog_AddsTheSpecsItIsGiven(t *testing.T) {
+	var discover []actioncatalog.SurfaceToolSpec
+	for _, spec := range surfaces.StandaloneToolSpecs(nil) {
+		if spec.GroupToolName == "gitlab_discover_project" {
+			discover = append(discover, spec)
+		}
+	}
+	if len(discover) == 0 {
+		t.Fatal("no standalone spec belongs to gitlab_discover_project")
+	}
+	for _, tc := range []struct {
+		name  string
+		specs []actioncatalog.SurfaceToolSpec
+		want  []string
+	}{
+		{name: "one group", specs: discover, want: []string{"gitlab_discover_project"}},
+		{name: "none", specs: []actioncatalog.SurfaceToolSpec{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			catalog, err := AddStandaloneCatalog(nil, nil, StandaloneOptions{Specs: tc.specs})
+			if err != nil {
+				t.Fatalf("AddStandaloneCatalog() error = %v", err)
+			}
+			var got []string
+			for _, group := range catalog.Groups() {
+				got = append(got, group.ToolName)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("AddStandaloneCatalog() added %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

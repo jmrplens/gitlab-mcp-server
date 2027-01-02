@@ -149,6 +149,32 @@ func TestReachedRoutes_ADerivedSpelling_MeetsEveryRouteItCanSend(t *testing.T) {
 	}
 }
 
+// TestDerivedMeets_APlaceholderWithAnExtension_MeetsTheBarePlaceholderAlone
+// verifies what a derived placeholder that carries an extension stands for: a
+// bare placeholder of the record, which takes any file name, and the same
+// extension, never another extension nor a literal.
+func TestDerivedMeets_APlaceholderWithAnExtension_MeetsTheBarePlaceholderAlone(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		record string
+		want   bool
+	}{
+		{name: "a bare placeholder", record: ":", want: true},
+		{name: "the same extension", record: ":.zip", want: true},
+		{name: "another extension", record: ":.mod"},
+		{name: "a literal", record: "latest"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := derivedMeets([]string{"@v", ":.zip"}, []string{"@v", tc.record}); got != tc.want {
+				t.Errorf("derivedMeets(@v/:.zip, @v/%s) = %t, want %t", tc.record, got, tc.want)
+			}
+		})
+	}
+	if derivedMeets([]string{"@v", "latest"}, []string{"@v", ":"}) {
+		t.Error("a derived literal met a bare record placeholder, which only a derived placeholder stands for")
+	}
+}
+
 // TestConstructorOf_NewRequestToURL_EncodesAsNewRequest verifies the one
 // constructor rename: NewRequestToURL builds its request the way NewRequest
 // does, and every other name passes through.

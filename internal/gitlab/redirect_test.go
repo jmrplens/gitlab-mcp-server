@@ -806,9 +806,11 @@ func followOneRedirect(t *testing.T, location string) (*http.Response, error) {
 // The destinations are the ones GitLab 19.7.0 answers: it appends the path's
 // extension once more and writes a space as a plus sign, so following them as
 // written reads a file or a branch that does not exist. A hop that is not a
-// 301, a request that named the project by its ID, a destination that names
-// another project by a path or is no project route, and a chain with no
-// request behind it are left as they came.
+// 301, a request that named the project by its ID or no project at all, a
+// destination that names another project by a path, no project or no project
+// route, one whose path opens with two slashes and would be read as a host,
+// the instance's own included, and a chain with no request behind it are left
+// as they came. A path of three slashes reads as a path and is repaired.
 func TestRestoreMovedProjectPath_OnlyTheProjectChanges(t *testing.T) {
 	const instance = "https://gitlab.example.com"
 	tests := []struct {
@@ -851,6 +853,34 @@ func TestRestoreMovedProjectPath_OnlyTheProjectChanges(t *testing.T) {
 			dest: "/users/sign_in", want: "/users/sign_in",
 		},
 		{
+			name: "sent to the project routes with no project", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold/a.md",
+			dest: "/api/v4/projects/", want: "/api/v4/projects/",
+		},
+		{
+			name: "asked for no project", status: http.StatusMovedPermanently, asked: "/api/v4/groups/team%2Fold/a.md",
+			dest: "/api/v4/projects/42/b.md", want: "/api/v4/projects/42/b.md",
+		},
+		{
+			name: "a path that reads as a host", status: http.StatusMovedPermanently, asked: "//gitlab/api/v4/projects/team%2Fold/a.md",
+			dest: "//gitlab/api/v4/projects/42/a.md.md", want: "//gitlab/api/v4/projects/42/a.md.md",
+		},
+		{
+			name: "a path that reads as a host no address has", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold/a.md",
+			dest: "//[gitlab/api/v4/projects/42/a.md.md", want: "//[gitlab/api/v4/projects/42/a.md.md",
+		},
+		{
+			name: "a path that reads as the instance's own host", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold/a.md",
+			dest: "//gitlab.example.com/api/v4/projects/42/a.md.md", want: "//gitlab.example.com/api/v4/projects/42/a.md.md",
+		},
+		{
+			name: "a path that reads as a login on the instance's own host", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold/a.md",
+			dest: "//x@gitlab.example.com/api/v4/projects/42/a.md.md", want: "//x@gitlab.example.com/api/v4/projects/42/a.md.md",
+		},
+		{
+			name: "a path of three slashes, which reads as a path", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold/a.md",
+			dest: "///gitlab/api/v4/projects/42/a.md.md", want: "///gitlab/api/v4/projects/42/a.md",
+		},
+		{
 			name: "nothing redirected", asked: "/api/v4/projects/team%2Fold/a.md",
 			dest: "/api/v4/projects/42/a.md.md", want: "/api/v4/projects/42/a.md.md",
 		},
@@ -868,6 +898,18 @@ func TestRestoreMovedProjectPath_OnlyTheProjectChanges(t *testing.T) {
 				t.Errorf("the hop goes to %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestRestoreMovedProjectPath_NoRequestBefore_IsLeftAsItCame verifies that a
+// hop with no request before it to take the path from keeps its own.
+func TestRestoreMovedProjectPath_NoRequestBefore_IsLeftAsItCame(t *testing.T) {
+	const dest = "https://gitlab.example.com/api/v4/projects/42/a.md.md"
+	req := newRedirectRequest(t, dest)
+	req.Response = &http.Response{StatusCode: http.StatusMovedPermanently}
+	restoreMovedProjectPath(req, nil)
+	if got := req.URL.String(); got != dest {
+		t.Errorf("the hop goes to %q, want %q", got, dest)
 	}
 }
 

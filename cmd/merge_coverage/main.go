@@ -257,11 +257,10 @@ func prepare(opts *options, stdout, stderr io.Writer) error {
 		}
 	}
 	if opts.runOffline {
-		for _, s := range opts.sources {
-			if s.half == offlineHalf {
-				return runOfflineTests(context.Background(), opts.packages, s.path, stdout, stderr)
-			}
-		}
+		// The command line takes exactly one -offline profile beside
+		// -run-offline, and parseArgs lists the offline half first whatever
+		// order the two were named in.
+		return runOfflineTests(context.Background(), opts.packages, opts.sources[0].path, stdout, stderr)
 	}
 	return nil
 }

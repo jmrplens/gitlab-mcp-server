@@ -5,10 +5,12 @@ package main
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -208,6 +210,20 @@ jobs:
 			},
 		},
 		{
+			name: "caller value in another input of github-script, and a script that is not text, under pull_request_target",
+			workflow: `
+on:
+  pull_request_target:
+jobs:
+  label:
+    steps:
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          result-encoding: ${{ github.head_ref }}
+          script: 1
+`,
+		},
+		{
 			name: "caller value reaching a script through an env expression under pull_request_target",
 			workflow: `
 on:
@@ -317,6 +333,39 @@ jobs:
 				}
 			}
 		})
+	}
+}
+
+// TestWorkflowEvents_EachSpelling_NamesTheEvents verifies the three spellings
+// of an on: key GitHub accepts, and that an item of the list that is not text
+// names no event.
+func TestWorkflowEvents_EachSpelling_NamesTheEvents(t *testing.T) {
+	cases := []struct {
+		name string
+		on   any
+		want []string
+	}{
+		{name: "one event", on: "push", want: []string{"push"}},
+		{name: "a list", on: []any{"push", 1, "pull_request"}, want: []string{"pull_request", "push"}},
+		{name: "a mapping", on: map[string]any{"push": nil, "issues": map[string]any{}}, want: []string{"issues", "push"}},
+		{name: "no key", want: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := slices.Sorted(maps.Keys(workflowEvents(tc.on))); !slices.Equal(got, tc.want) {
+				t.Errorf("workflowEvents(%v) = %q, want %q", tc.on, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestInputValues_AnInputThatIsNotText_IsLeftOut verifies that the values of an
+// input are its texts alone, under any letter case of its name.
+func TestInputValues_AnInputThatIsNotText_IsLeftOut(t *testing.T) {
+	with := map[string]any{"Script": "one", "script": 2, "SCRIPT": "three", "result-encoding": "four"}
+
+	if got := inputValues(with, "script"); !slices.Equal(got, []string{"three", "one"}) {
+		t.Errorf("inputValues = %q, want the two texts under the name, in the order of their keys", got)
 	}
 }
 

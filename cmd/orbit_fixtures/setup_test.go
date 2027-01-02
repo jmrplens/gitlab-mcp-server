@@ -672,6 +672,30 @@ func TestSetup_AsADeveloper_RefusedStepsAreNamedAndTheRunGoesOn(t *testing.T) {
 			want:     []string{"to read the project: GitLab refused it (HTTP 403", "to create the labels, milestone, issues and environments and merge the fixture merge request: not attempted"},
 		},
 		{
+			name:     "the security fixture the account may not read",
+			scenario: "in-line",
+			change:   func(routes map[string]goldenRoute) { routes["GET /api/v4/projects/20"] = forbidden },
+			wantCode: 3,
+			want:     []string{"Not done (1):", "  - plens1/security-fixtures: to read the project: GitLab refused it (HTTP 403"},
+		},
+		{
+			name:     "a mirror the account may not create",
+			scenario: "in-line",
+			change: func(routes map[string]goldenRoute) {
+				routes["GET /api/v4/projects/plens1%2Fglab-mirror"] = jsonRoute(t, 404, map[string]string{"message": "404 Project Not Found"})
+				routes["POST /api/v4/projects"] = forbidden
+			},
+			flag:     "--mirror-cli",
+			wantCode: 3,
+			want: []string{
+				"Not done (1):",
+				"  - plens1/glab-mirror: to create the project: GitLab refused it (HTTP 403",
+				"ask an Owner of the group to create it, with a README",
+				"plens1/glab-mirror       (not in place)",
+			},
+			wantNot: []string{"✓ glab-mirror"},
+		},
+		{
 			name:     "a repository the account may not read",
 			scenario: "in-line",
 			change:   func(routes map[string]goldenRoute) { routes["GET /api/v4/projects/10/repository/tree"] = forbidden },

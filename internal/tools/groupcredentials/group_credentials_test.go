@@ -85,16 +85,19 @@ func TestListPATs_WhatTheSDKDoesNotModel_IsReadOffTheAnswer(t *testing.T) {
 	}
 }
 
-// TestListPATs_KeyOfAnotherType_IsAnError verifies that a row the keys
-// client-go does not carry cannot be read from fails the call rather than
-// answering without them.
+// TestListPATs_KeyOfAnotherType_IsAnError verifies that a row whose keys
+// client-go does not carry cannot be read fails the call rather than
+// answering without them. The key at fault is one client-go has no field for,
+// so the SDK reads the page and the failure has to be the capture's: a key
+// client-go comes to model would be refused before it got there.
 func TestListPATs_KeyOfAnotherType_IsAnError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"granular":"yes"}]`)
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"granular_scopes":"yes"}]`)
 	}))
-	if _, err := ListPATs(t.Context(), client, ListPATsInput{GroupID: "mygroup"}); err == nil {
-		t.Fatal("ListPATs() error = nil, want the decode failure")
-	}
+	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{{Name: "granular_scopes", Call: func() error {
+		_, err := ListPATs(t.Context(), client, ListPATsInput{GroupID: "mygroup"})
+		return err
+	}}})
 }
 
 // TestGroupCredential404Hints verifies that a 404 from the group credential

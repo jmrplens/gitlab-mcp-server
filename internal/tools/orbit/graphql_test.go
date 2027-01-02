@@ -7,8 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -437,6 +439,68 @@ func TestSchema_Paging_FollowsBothCursors(t *testing.T) {
 	}
 	if want := []SchemaDomain{{Name: "d", NodeNames: []string{"A", "B"}}}; !reflect.DeepEqual(out.Domains, want) {
 		t.Fatalf("domains = %+v, want %+v", out.Domains, want)
+	}
+}
+
+// TestSchema_OneConnectionLongerThanTheOther_RepeatsNoEntry verifies that a
+// schema whose edge kinds take more pages than its node kinds, and the
+// reverse, is read whole with each entry once. The stand-in answers the way
+// GitLab does: a request after the last cursor of a connection carries no
+// entry and no cursor, and one without a cursor reads the connection from its
+// start, so a reader that lost the cursor of the connection it had finished
+// would be given its entries again. A connection with no entry never has a
+// cursor, and the request says so by leaving it out, never as an empty one.
+func TestSchema_OneConnectionLongerThanTheOther_RepeatsNoEntry(t *testing.T) {
+	const (
+		nodeEntry = `{"name":%q,"description":null,"primary_key":null,"label_field":null,"domain":{"name":"d"},"display":null}`
+		edgeEntry = `{"name":%q,"description":null,"variants":{"pageInfo":{"hasNextPage":false},"nodes":[]}}`
+	)
+	// connection answers one page of one entry of names, after the cursor the
+	// request named, which is the name of an entry.
+	connection := func(entry string, names []string, after any) string {
+		next := 0
+		if cursor, given := after.(string); given {
+			next = slices.Index(names, cursor) + 1
+		}
+		if next >= len(names) {
+			return `{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}`
+		}
+		return fmt.Sprintf(`{"pageInfo":{"hasNextPage":%t,"endCursor":%q},"nodes":[`+entry+`]}`, next < len(names)-1, names[next], names[next])
+	}
+	tests := []struct {
+		name         string
+		nodes, edges []string
+	}{
+		{name: "more edge kinds than node kinds", nodes: []string{"A"}, edges: []string{"X", "Y", "Z"}},
+		{name: "more node kinds than edge kinds", nodes: []string{"A", "B", "C"}, edges: []string{"X"}},
+		{name: "no node kind at all", nodes: nil, edges: []string{"X", "Y"}},
+		{name: "no edge kind at all", nodes: []string{"A", "B"}, edges: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				variables := readGraphQL(t, r).Variables
+				if variables["nodesAfter"] == "" || variables["edgesAfter"] == "" {
+					t.Errorf("variables = %v, want a cursor GitLab never gave left out", variables)
+				}
+				testutil.RespondGraphQL(w, http.StatusOK, `{"orbit":{"schema":{"nodes":`+connection(nodeEntry, tt.nodes, variables["nodesAfter"])+
+					`,"edges":`+connection(edgeEntry, tt.edges, variables["edgesAfter"])+`}}}`)
+			}))
+			out, err := Schema(context.Background(), client, SchemaInput{})
+			if err != nil {
+				t.Fatalf("Schema() error: %v", err)
+			}
+			var nodes, edges []string
+			for _, node := range out.Nodes {
+				nodes = append(nodes, node.Name)
+			}
+			for _, edge := range out.Edges {
+				edges = append(edges, edge.Name)
+			}
+			if !slices.Equal(nodes, tt.nodes) || !slices.Equal(edges, tt.edges) {
+				t.Errorf("Schema() nodes = %v, edges = %v, want %v and %v, each entry once", nodes, edges, tt.nodes, tt.edges)
+			}
+		})
 	}
 }
 

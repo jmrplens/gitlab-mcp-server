@@ -54,6 +54,7 @@ func TestTransferToOrganization_Refusals(t *testing.T) {
 		{name: "without organization", input: TransferToOrganizationInput{GroupID: "7"}, want: "organization_id"},
 		{name: "already in the organization", input: TransferToOrganizationInput{GroupID: "7", OrganizationID: 1}, status: http.StatusBadRequest, want: "one organization"},
 		{name: "unknown organization", input: TransferToOrganizationInput{GroupID: "7", OrganizationID: 9}, status: http.StatusNotFound, want: "one organization"},
+		{name: "not an owner", input: TransferToOrganizationInput{GroupID: "7", OrganizationID: 9}, status: http.StatusForbidden, want: "one organization"},
 		{name: "refused otherwise", input: TransferToOrganizationInput{GroupID: "7", OrganizationID: 9}, status: http.StatusInternalServerError, want: "group_transfer_to_organization"},
 	}
 	for _, tt := range tests {

@@ -354,6 +354,10 @@ func TestOrganization_Refusals_CarryTheRoutesHint(t *testing.T) {
 			_, err := Restore(ctx, c, OrganizationInput{OrganizationID: 1})
 			return err
 		}, want: "soft-deleted with group.organization_delete"},
+		{name: "restore one it cannot process", status: http.StatusUnprocessableEntity, body: `{"message":"Organization is being deleted"}`, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Restore(ctx, c, OrganizationInput{OrganizationID: 1})
+			return err
+		}, want: "soft-deleted with group.organization_delete"},
 		{name: "transfer users already there", status: http.StatusBadRequest, body: `{"message":"Users are already in the target organization."}`, call: func(ctx context.Context, c *gitlab.Client) error {
 			return TransferUsers(ctx, c, TransferUsersInput{OrganizationID: 1, UserIDs: []int64{7}})
 		}, want: "already in the target organization"},

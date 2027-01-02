@@ -180,6 +180,36 @@ func TestFormatters_EmptyLists_SayThereIsNone(t *testing.T) {
 	}
 }
 
+// TestFormatContainerUpstreamMarkdown_Places_AreTheOnesGitLabSent asserts
+// that a card's Registries section lists the places of whichever key GitLab
+// answered with, and is left out of an upstream no registry holds.
+func TestFormatContainerUpstreamMarkdown_Places_AreTheOnesGitLabSent(t *testing.T) {
+	const section = "Registries"
+	tests := []struct {
+		name string
+		one  *UpstreamLink
+		many []UpstreamLink
+		rows []string
+	}{
+		{"read through a registry", &UpstreamLink{ID: 8, Position: 1, RegistryID: 3}, nil, []string{"| 8 | 3 | 1 |"}},
+		{"read by itself", nil, []UpstreamLink{{ID: 12, Position: 4, RegistryID: 6}}, []string{"| 12 | 6 | 4 |"}},
+		{"in no registry", nil, nil, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := FormatContainerUpstreamMarkdown(ContainerUpstreamOutput{ID: 5, Name: "hub", URL: "https://registry-1.docker.io", RegistryUpstream: tt.one, RegistryUpstreams: tt.many})
+			if has := strings.Contains(got, section); has != (len(tt.rows) > 0) {
+				t.Errorf("card has the %s section: %v, want %v:\n%s", section, has, len(tt.rows) > 0, got)
+			}
+			for _, row := range tt.rows {
+				if !strings.Contains(got, row) {
+					t.Errorf("card lacks the row %q:\n%s", row, got)
+				}
+			}
+		})
+	}
+}
+
 // TestFormatMavenUpstreamMarkdown_Remote_OffersTheRemoteActions asserts that
 // a remote upstream's card names the actions a remote one takes, and a local
 // one's those a local one takes.

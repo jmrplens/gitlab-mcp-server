@@ -605,9 +605,13 @@ func TestRecordedByRoute_TwoPackagesRecordingOneRoute_KeepEachOthersParams(t *te
 // client-go's StreamArchive sends GET .../repository/archive.zip, is joined to
 // the route Grape mounts with its optional (.:format), with format recorded
 // beside the query, and that a path a route spells as it is, a placeholder's
-// extension, a trailing dot and a path no route spells either way are not.
+// extension, a trailing dot and a path no route spells either way are not. A
+// placeholder or a splat with an extension is the route that spells that
+// extension or none: read as a format suffix, it would be placed on the route
+// of another extension.
 func TestRecordedByRoute_AFormatSuffix_IsTheRouteSentItsFormat(t *testing.T) {
 	index := apilive.NewRouteIndex([]apilive.Route{
+		{Method: "GET", Path: apilive.EndpointPrefix + "/projects/:id/packages/go/@v/:module_version.mod"},
 		{Method: "GET", Path: apilive.EndpointPrefix + "/projects/:id/repository/archive"},
 		{Method: "GET", Path: apilive.EndpointPrefix + "/projects/:id/repository/files/:file_path"},
 		{Method: "GET", Path: apilive.EndpointPrefix + "/widgets/latest.json"},
@@ -623,6 +627,9 @@ func TestRecordedByRoute_AFormatSuffix_IsTheRouteSentItsFormat(t *testing.T) {
 		{name: "spelled", path: "/widgets/latest.json", route: "GET /widgets/latest.json", want: []string{"sha"}},
 		{name: "trailing dot", path: "/projects/:project_id/repository/archive.", route: ""},
 		{name: "unknown", path: "/projects/:project_id/repository/blame.zip", route: ""},
+		{name: "placeholder with its extension", path: "/projects/:project_id/packages/go/@v/:version.mod", route: "GET /projects/:id/packages/go/@v/:module_version.mod", want: []string{"sha"}},
+		{name: "placeholder with another extension", path: "/projects/:project_id/packages/go/@v/:version.zip", route: ""},
+		{name: "splat with another extension", path: "/projects/:project_id/packages/go/@v/*version.zip", route: ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

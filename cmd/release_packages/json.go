@@ -253,7 +253,7 @@ func (v *jsonValue) write(out *bytes.Buffer, newline string) {
 		}
 		out.WriteString(newline)
 		out.WriteByte(']')
-	case jsonObject:
+	default: // jsonObject, the last of the six
 		if len(v.members) == 0 {
 			out.WriteString("{}")
 			return

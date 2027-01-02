@@ -132,7 +132,7 @@ func countSettings() counts {
 		n := 0
 		for _, name := range group.Flags {
 			n++
-			if row, ok := config.SettingForFlag(name); ok && row.ShortFlag != "" {
+			if row, _ := config.SettingForFlag(name); row.ShortFlag != "" {
 				n++
 			}
 		}

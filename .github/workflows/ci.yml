@@ -85,11 +85,13 @@ jobs:
   # for no reason. The request inventory check reads the recording the suite
   # leaves, and the e2e support packages' coverage is here because it is the
   # gate that reads coverage (issue 1461), at about a minute. The coverage
-  # profile's only consumer is the SonarCloud scan below.
+  # profile's only consumer is the SonarCloud scan below. The job takes 18 to
+  # 29 minutes by the runner it gets, and a 30 minute limit ended one on main
+  # seconds after its last step had passed.
   coverage:
     name: "🧪 Coverage"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7

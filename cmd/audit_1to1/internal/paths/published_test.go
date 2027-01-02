@@ -324,6 +324,71 @@ type RingOutput struct {
 	t.Error("publishedTypes() names no RingOutput")
 }
 
+// TestPublishedTypes_AShapeEmbeddedTwice_IsNamedOnce verifies that a shape two
+// embeds of one struct both embed is named a single time, in the package that
+// declares them and in the shared one, so the type grain records one site for
+// it rather than one per path to it.
+func TestPublishedTypes_AShapeEmbeddedTwice_IsNamedOnce(t *testing.T) {
+	root := writePackage(t, "sample", `package sample
+
+import "example.com/toolutil"
+
+type SharedOutput = toolutil.PairOutput
+
+type BaseOutput struct {
+	ID int64 `+"`json:\"id\"`"+`
+}
+
+type first struct {
+	BaseOutput
+}
+
+type second struct {
+	BaseOutput
+}
+
+type LocalOutput struct {
+	first
+	second
+	Name string `+"`json:\"name\"`"+`
+}
+`)
+	writeShared(t, root, `package toolutil
+
+type StampOutput struct {
+	Stamp string `+"`json:\"stamp\"`"+`
+}
+
+type created struct {
+	StampOutput
+}
+
+type updated struct {
+	StampOutput
+}
+
+type PairOutput struct {
+	created
+	updated
+	Name string `+"`json:\"name\"`"+`
+}
+`)
+	embeds := map[string][]string{}
+	for _, published := range publishedTypes(root) {
+		embeds[published.Name] = published.Embeds
+	}
+	for name, want := range map[string][]string{
+		"LocalOutput":  {"first", "BaseOutput", "second"},
+		"SharedOutput": {"toolutil.StampOutput"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := embeds[name]; !slices.Equal(got, want) {
+				t.Errorf("%s embeds %q, want %q", name, got, want)
+			}
+		})
+	}
+}
+
 // TestPublishedTypes_ASharedShapeEmbeddingAnother_NamesTheInnerShapeOnEveryPath
 // verifies that a shared shape embedded inside another shared shape is named
 // as an embed however the domain package reaches it.

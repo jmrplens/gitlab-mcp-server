@@ -124,9 +124,10 @@ func TestClearRunnerCache_AValueNoProjectCanHave_IsRefusedWithoutARequest(t *tes
 }
 
 // TestClearRunnerCache_EachRefusal_SaysWhatItMeans verifies a refusal of the
-// mutation, among GraphQL's top-level errors or as a refused request, names
-// the role it takes; an error the payload carries and a path no project has
-// are reported as GitLab put them, without that hint.
+// mutation among GraphQL's top-level errors names the role it takes; a request
+// the endpoint refuses, which refuses the credential before any role is read,
+// an error the payload carries and a path no project has are reported as
+// GitLab put them, without that hint.
 func TestClearRunnerCache_EachRefusal_SaysWhatItMeans(t *testing.T) {
 	const refused = `{"data":{"runnerCacheClear":null},"errors":[{"message":"The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`
 	for _, tc := range []struct {
@@ -144,9 +145,8 @@ func TestClearRunnerCache_EachRefusal_SaysWhatItMeans(t *testing.T) {
 		},
 		{
 			name: "refused request", projectID: "42",
-			gitlab:   &runnerCacheGitLab{mutationStatus: http.StatusForbidden, mutationBody: `{"message":"403 Forbidden"}`},
-			want:     "403",
-			roleHint: true,
+			gitlab: &runnerCacheGitLab{mutationStatus: http.StatusForbidden, mutationBody: `{"message":"403 Forbidden"}`},
+			want:   "403",
 		},
 		{
 			name: "an error of the payload", projectID: "42",
@@ -165,7 +165,7 @@ func TestClearRunnerCache_EachRefusal_SaysWhatItMeans(t *testing.T) {
 			if err == nil || !strings.HasPrefix(err.Error(), opClearRunnerCache+":") || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("ClearRunnerCache() error = %v, want %q under the operation's label", err, tc.want)
 			}
-			if got := strings.Contains(err.Error(), "Maintainer"); got != tc.roleHint {
+			if got := strings.Contains(err.Error(), hintClearRunnerCacheRole); got != tc.roleHint {
 				t.Errorf("the error names the role %t, want %t: %v", got, tc.roleHint, err)
 			}
 		})

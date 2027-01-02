@@ -55,7 +55,10 @@ var groupPairing = structs.Pairings{
 // declared to present no entity is searched too, sends none of a struct's
 // keys, which is what its handler says, and is no longer dropped from the
 // routes beside it. A type whose one route presents nothing has no response
-// to be compared with and is skipped as before.
+// to be compared with and is skipped as before. The record's own annotation
+// stands over a declaration that the handler presents none, and a route
+// searched for one method is still dropped for another that names no entity,
+// whose answer the first says nothing about.
 func TestTypedShapeCheck_ARouteTheRecordGivesNoEntity_IsSearchedAsTheOneItsHandlerPresents(t *testing.T) {
 	restore := sdkRoute{Method: "POST", Path: "/groups/:/restore"}
 	cancel := sdkRoute{Method: "POST", Path: "/groups/:/cancel"}
@@ -75,6 +78,16 @@ func TestTypedShapeCheck_ARouteTheRecordGivesNoEntity_IsSearchedAsTheOneItsHandl
 		{name: "a route whose handler presents an entity", declarations: []presentedEntity{presentsGroup}, routes: []sdkRoute{restore}, unpublished: []string{"phantom"}},
 		{name: "a route whose handler presents none, beside another", declarations: []presentedEntity{presentsNothing}, routes: []sdkRoute{get, cancel}, unpublished: []string{"phantom"}},
 		{name: "a route whose handler presents none, alone", declarations: []presentedEntity{presentsNothing}, routes: []sdkRoute{cancel}, skipped: true},
+		{
+			name:         "a route the record annotates, declared to present none, answers with the record's entity",
+			declarations: []presentedEntity{{Method: "POST", Path: "/groups/:id/archive"}},
+			routes:       []sdkRoute{{Method: "POST", Path: "/groups/:/archive"}}, unpublished: []string{"phantom"},
+		},
+		{
+			name:    "a route one method reaches with an entity and another without one stays dropped for the second",
+			routes:  []sdkRoute{{Method: "POST", Path: "/groups/:/restore", Entity: groupDetailEntity}, restore},
+			dropped: []string{"POST /groups/:/restore"}, unpublished: []string{"phantom"},
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

@@ -123,6 +123,11 @@ func TestCreate_VulnerabilityNotLinked_SaysWhetherTheItemExists(t *testing.T) {
 			[]string{"may exist", "issue.work_item_list", "vulnerability.issue_link_create"},
 			"Do not create it again",
 		},
+		{
+			"an answer that is not JSON", new(int64(5)), http.StatusBadGateway, `<html>502 Bad Gateway</html>`,
+			[]string{"create_work_item", "502"},
+			"Do not create it again",
+		},
 		{"server error with no vulnerability", nil, http.StatusInternalServerError, crashed, nil, "may exist"},
 	}
 	for _, tc := range cases {
@@ -286,6 +291,7 @@ func TestWrites_IncompleteInputs_AreRefusedBeforeAnyRequest(t *testing.T) {
 		{"update to-do with no action", update(UpdateInput{CurrentUserTodos: &toolutil.WorkItemTodoChange{}}), "current_user_todos needs an action"},
 		{"update contact mode with no contacts", update(UpdateInput{CRMContactsOperationMode: "REMOVE"}), "needs the contacts in crm_contact_ids"},
 		{"update no contacts to append", update(UpdateInput{CRMContactIDs: []int64{}, CRMContactsOperationMode: "APPEND"}), "an empty crm_contact_ids removes every contact only with REPLACE"},
+		{"update no contacts to remove", update(UpdateInput{CRMContactIDs: []int64{}, CRMContactsOperationMode: "REMOVE"}), "an empty crm_contact_ids removes every contact only with REPLACE"},
 		{"update progress with no value", update(UpdateInput{Progress: &ProgressInput{EndValue: new(int64(5))}}), "progress.current_value"},
 	}
 	for _, tc := range cases {

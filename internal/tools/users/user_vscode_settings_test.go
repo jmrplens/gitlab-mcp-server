@@ -290,3 +290,33 @@ func TestFormatVSCodeMarkdown_RendersEachOutput(t *testing.T) {
 		})
 	}
 }
+
+// TestFormatVSCodeMarkdown_PartsGitLabLeftOut_AreNotInvented verifies that a
+// manifest of a user with nothing stored has no empty table, that a reference
+// with no creation time is not dated 1970, and that a stored resource with
+// neither machines nor content shows neither.
+func TestFormatVSCodeMarkdown_PartsGitLabLeftOut_AreNotInvented(t *testing.T) {
+	tests := []struct {
+		name   string
+		md     string
+		want   string
+		absent string
+	}{
+		{name: "a manifest of nothing stored", md: FormatVSCodeManifestMarkdownString(VSCodeManifestOutput{Session: "1"}), want: "- **Session**: 1\n", absent: "Latest versions"},
+		{
+			name:   "a reference without a time",
+			md:     FormatVSCodeReferenceListMarkdownString(VSCodeReferenceListOutput{ResourceName: "settings", References: []VSCodeReferenceOutput{{URL: "/api/v4/x"}}}),
+			want:   "| `/api/v4/x` | 0 |\n",
+			absent: "1970",
+		},
+		{name: "a setting without machines", md: FormatVSCodeSettingMarkdownString(VSCodeSettingOutput{ResourceName: "settings", Found: true, Version: 2, Content: "{}"}), want: "{}", absent: "Machines"},
+		{name: "a setting without content", md: FormatVSCodeSettingMarkdownString(VSCodeSettingOutput{ResourceName: "machines", Found: true, Version: 1, Machines: []VSCodeMachineOutput{{ID: 1, Name: "IDE"}}}), want: "| 1 | IDE |", absent: "Content"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !strings.Contains(tt.md, tt.want) || strings.Contains(tt.md, tt.absent) {
+				t.Errorf("markdown = %q, want it to hold %q and not %q", tt.md, tt.want, tt.absent)
+			}
+		})
+	}
+}

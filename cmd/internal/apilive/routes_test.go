@@ -81,10 +81,15 @@ func TestPathSegments_CollapsesEveryIdentifier(t *testing.T) {
 
 // TestPathSegments_KeepsTheExtensionAPlaceholderCarries verifies the Go module
 // proxy's routes stay three: a placeholder followed by a literal extension
-// keeps it, and a dot that ends the segment or precedes anything but letters
-// and digits is no extension.
+// keeps it, letters of either case and digits alike, and a dot that ends the
+// segment or precedes anything but letters and digits is no extension,
+// whichever side of their ranges the other character lies on.
 func TestPathSegments_KeepsTheExtensionAPlaceholderCarries(t *testing.T) {
 	cases := map[string][]string{
+		"/projects/:id/archive/:sha.TAR7z":                              {"projects", ":", "archive", ":.TAR7z"},
+		"/projects/:id/archive/:sha.tar_gz":                             {"projects", ":", "archive", ":"},
+		"/projects/:id/archive/:sha.tar;v1":                             {"projects", ":", "archive", ":"},
+		"/projects/:id/archive/:sha.{format}":                           {"projects", ":", "archive", ":"},
 		"/projects/:id/packages/go/*module_name/@v/:module_version.mod": {"projects", ":", "packages", "go", ":", "@v", ":.mod"},
 		"/projects/:id/packages/helm/:channel/charts/:file_name.tgz":    {"projects", ":", "packages", "helm", ":", "charts", ":.tgz"},
 		"/projects/:id/archive/:sha.":                                   {"projects", ":", "archive", ":"},

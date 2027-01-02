@@ -76,7 +76,9 @@ func parseProcStat(line string) (state string, ppid int, ok bool) {
 // descriptors they share, a listening socket among them, are closed only by
 // the last one, after it has torn down the address space. So a zombie whose
 // task directory still lists another thread is alive: a thread leaves that
-// directory only once it has finished exiting, its descriptors released.
+// directory only once it has finished exiting, its descriptors released. A
+// zombie reaped since its state was read has no such directory, which lists
+// no thread, so it is gone too.
 func alive(pid int) bool {
 	state, _, ok := procStat(pid)
 	if !ok {
@@ -85,8 +87,8 @@ func alive(pid int) bool {
 	if state != "Z" {
 		return true
 	}
-	threads, err := os.ReadDir(filepath.Join(procDir, strconv.Itoa(pid), "task"))
-	return err == nil && len(threads) > 1
+	threads, _ := os.ReadDir(filepath.Join(procDir, strconv.Itoa(pid), "task"))
+	return len(threads) > 1
 }
 
 // serverUnder finds the process running exe whose chain of parents reaches

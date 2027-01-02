@@ -200,6 +200,16 @@ func TestReRequestReview_EachRefusal_SaysWhatItMeans(t *testing.T) {
 			want:   "502", hint: "may have made it",
 		},
 		{
+			name: "a gateway with no server behind it", projectID: "top/app",
+			gitlab: &rereviewGitLab{mutationStatus: http.StatusServiceUnavailable, mutationBody: `{"message":"503 Service Unavailable"}`},
+			want:   "503", hint: "may have made it",
+		},
+		{
+			name: "a gateway that stopped waiting", projectID: "top/app",
+			gitlab: &rereviewGitLab{mutationStatus: http.StatusGatewayTimeout, mutationBody: `{"message":"504 Gateway Timeout"}`},
+			want:   "504", hint: "may have made it",
+		},
+		{
 			name: "a project ID no project has", projectID: "404",
 			gitlab: &rereviewGitLab{lookupStatus: http.StatusNotFound, lookupBody: `{"message":"404 Project Not Found"}`},
 			want:   "404", hint: "no project with this ID",

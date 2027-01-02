@@ -127,7 +127,8 @@ func TestReadDocument_RefusesWhatItWouldOtherwiseMisread(t *testing.T) {
 
 // TestValidate_AFixtureThatHolds_HasNoProblem is the baseline every case of
 // the next test changes one thing in, with every optional member the
-// specification defines set to a value that holds.
+// specification defines set to a value that holds, and with the ones a
+// statement may leave out left out.
 func TestValidate_AFixtureThatHolds_HasNoProblem(t *testing.T) {
 	t.Parallel()
 
@@ -139,6 +140,17 @@ func TestValidate_AFixtureThatHolds_HasNoProblem(t *testing.T) {
 	if problems := validate(doc, fixtureModule); len(problems) != 0 {
 		t.Errorf("validate = %q, want none", problems)
 	}
+	t.Run("optional members left out", func(t *testing.T) {
+		t.Parallel()
+
+		other := fixtureDocument("GO-2099-0001")
+		// A statement inherits the document's timestamp, so its last_updated
+		// has none of its own to be before.
+		other.Statements[0].Vulnerability.ID, other.Statements[0].LastUpdated = "", "2026-11-01T00:00:00Z"
+		if problems := validate(other, fixtureModule); len(problems) != 0 {
+			t.Errorf("validate = %q, want none", problems)
+		}
+	})
 	for _, status := range []string{statusAffected, statusUnderInvestigation} {
 		t.Run(status, func(t *testing.T) {
 			t.Parallel()
@@ -168,6 +180,7 @@ func TestValidate_EachRuleIsReported(t *testing.T) {
 		{name: "another context", change: func(d *document) { d.Context = "https://openvex.dev/ns/v0.1.0" }, want: "@context"},
 		{name: "a document @id that is not https", change: func(d *document) { d.ID = "http://example.com/vex.json" }, want: "is not an https IRI"},
 		{name: "a document @id that does not parse", change: func(d *document) { d.ID = "https://%zz" }, want: "is not an https IRI"},
+		{name: "a document @id with no host", change: func(d *document) { d.ID = "https:///vex.json" }, want: "is not an https IRI"},
 		{name: "no author", change: func(d *document) { d.Author = " " }, want: "names no author"},
 		{name: "no timestamp", change: func(d *document) { d.Timestamp = "" }, want: "the document: timestamp"},
 		{name: "a last_updated that does not parse", change: func(d *document) { d.LastUpdated = "yesterday" }, want: "last_updated \"yesterday\""},
@@ -197,6 +210,10 @@ func TestValidate_EachRuleIsReported(t *testing.T) {
 		{name: "a product that is not a package URL", change: func(d *document) { d.Statements[0].Products[0].ID = "fixture" }, want: "product: \"fixture\" is not a package URL"},
 		{name: "another module", change: func(d *document) { d.Statements[0].Products[0].ID = "pkg:golang/example.com/other" }, want: "is not pkg:golang/" + fixtureModule},
 		{name: "the module at one version", change: func(d *document) { d.Statements[0].Products[0].ID = "pkg:golang/" + fixtureModule + "@v1.0.0" }, want: "this module at every version"},
+		{name: "the module for one architecture", change: func(d *document) { d.Statements[0].Products[0].ID = "pkg:golang/" + fixtureModule + "?arch=amd64" }, want: "this module at every version"},
+		{name: "an image of another name", change: func(d *document) {
+			d.Statements[0].Products[1].ID = strings.Replace(fixtureImage, "pkg:oci/fixture", "pkg:oci/other", 1)
+		}, want: "is not the fixture image"},
 		{name: "an image by tag", change: func(d *document) {
 			d.Statements[0].Products[1].ID = "pkg:oci/fixture?repository_url=ghcr.io/example/fixture&tag=1.0.0"
 		}, want: "pinned by the sha256 digest"},
@@ -267,6 +284,26 @@ func TestImageModules_ReadsEveryImageProduct(t *testing.T) {
 		{product: second, path: "example.com/dep", version: "v0.1.0"},
 	}
 	if got := imageModules(st); !slices.Equal(got, want) {
+		t.Errorf("imageModules = %+v, want %+v", got, want)
+	}
+}
+
+// TestModules_AnIDThatIsNotAPackageURL_NamesNoModule verifies that neither
+// reader takes a module out of an id it cannot read: the one that is no
+// package URL is left to validate, and the ones beside it are still read.
+func TestModules_AnIDThatIsNotAPackageURL_NamesNoModule(t *testing.T) {
+	t.Parallel()
+
+	st := fixtureStatement("GO-2099-0001")
+	for i := range st.Products {
+		st.Products[i].Subcomponents = append([]component{{ID: "stdlib"}}, st.Products[i].Subcomponents...)
+	}
+	st.Products = append([]component{{ID: "fixture", Subcomponents: []component{{ID: "pkg:golang/example.com/unread@v1.0.0"}}}}, st.Products...)
+
+	if got := ownModules(st, fixtureModule); !slices.Equal(got, []string{"stdlib"}) {
+		t.Errorf("ownModules = %q, want the one module a package URL names", got)
+	}
+	if got, want := imageModules(st), []imageModule{{product: fixtureImage, path: "stdlib", version: "v1.27.0"}}; !slices.Equal(got, want) {
 		t.Errorf("imageModules = %+v, want %+v", got, want)
 	}
 }

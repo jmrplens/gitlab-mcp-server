@@ -368,6 +368,10 @@ func TestDescribedActions_Narrow_CutsWhatIsAboutTheActionsLacking(t *testing.T) 
 		{"a label with nothing left", "One.\nSide effects: epic_delete closes it.\nTwo.", "One.\nTwo."},
 		{"a section", "Hooks:\n- hook_add: url*\n\nEpics (see epic_get):\n- epic_get: iid*\n- epic_list\n\nErrors: 404.", "Hooks:\n- hook_add: url*\n\nErrors: 404."},
 		{"a section opened by a sentence, with no blank line after", "Epics: a path for all.\n- epic_get: iid*\nErrors: 404.", "Errors: 404."},
+		{"two names that no list joins", "Send hook_add epic_get in turn. Use get.", "Use get."},
+		{"two names that no list joins, both there", "Call hook_add then hook_edit. Call hook_add hook_edit.", "Call hook_add then hook_edit. Call hook_add hook_edit."},
+		{"an entry that ends in a colon", "- hook_add:\n- epic_get:", "- hook_add:"},
+		{"a text that opens with a space", " epic_get reads one. Use get.", "Use get."},
 		{"the last section", "Hooks:\n- hook_add: url*\n\nEpics:\n- epic_get: iid*", "Hooks:\n- hook_add: url*"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

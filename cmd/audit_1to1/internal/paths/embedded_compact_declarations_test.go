@@ -67,6 +67,34 @@ func TestDeclaredEmbeddedCompactRows_ExpandEachProperty(t *testing.T) {
 	}
 }
 
+// TestTopLevelCompactKeys_ReadsTheRowOfItsPackageAndType verifies the keys
+// come from one row: two packages declare an IssueItem row, and each of them a
+// MergeRequestItem row beside it whose keys are others.
+func TestTopLevelCompactKeys_ReadsTheRowOfItsPackageAndType(t *testing.T) {
+	cases := []struct {
+		name, pkg, typ string
+		has, hasNot    string
+	}{
+		{name: "the issue row", pkg: milestonesPkg, typ: "IssueItem", has: "issue_type", hasNot: "squash"},
+		{name: "the merge request row", pkg: milestonesPkg, typ: "MergeRequestItem", has: "squash", hasNot: "issue_type"},
+		{name: "another package's row", pkg: groupMilestonesPkg, typ: "IssueItem", has: "issue_type", hasNot: "squash"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			keys := topLevelCompactKeys(testCase.pkg, testCase.typ)
+			if !slices.Contains(keys, testCase.has) || slices.Contains(keys, testCase.hasNot) {
+				t.Errorf("keys = %v, want %q among them and not %q", keys, testCase.has, testCase.hasNot)
+			}
+			if sorted := slices.Compact(slices.Sorted(slices.Values(keys))); len(sorted) != len(keys) {
+				t.Errorf("keys = %v, want each once", keys)
+			}
+		})
+	}
+	if keys := topLevelCompactKeys(milestonesPkg, "ProjectItem"); keys != nil {
+		t.Errorf("keys of a row the package does not declare = %v, want none", keys)
+	}
+}
+
 // TestEmbeddedCompactProperties_EachNamesItsDetailAction verifies every row of
 // the table names the action that returns the object whole in its reason, as
 // the compact-row category asks, and names each package, type and property

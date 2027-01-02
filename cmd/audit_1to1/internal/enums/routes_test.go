@@ -408,6 +408,73 @@ func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
 	}
 }
 
+// TestJudgeRouteEnums_AnEnumWiderThanItsRoute_IsAFinding verifies that an enum
+// offering a value its route does not take is a finding although it misses
+// none of the route's own.
+func TestJudgeRouteEnums_AnEnumWiderThanItsRoute_IsAFinding(t *testing.T) {
+	fields := map[string]map[string]publishedField{"thing.list": {"scope": enumField("all", "everyone", "mine")}}
+	record := actionrequests.Record{Actions: []actionrequests.RecordAction{
+		{ID: "thing.list", Requests: []actionrequests.RecordRequest{restRequest("GET /things")}},
+	}}
+	want := []RouteFinding{{
+		Action: "thing.list", Field: "scope", Route: "GET /things", RouteValues: []string{"all", "mine"},
+		Offered: []string{"all", "everyone", "mine"}, Extra: []string{"everyone"},
+	}}
+	got := judgeRouteEnums(fields, record, judgedRoutes(), noTables)
+	if !reflect.DeepEqual(got.Findings, want) {
+		t.Errorf("findings = %+v, want %+v", got.Findings, want)
+	}
+	if got.Summary != (RouteSummary{Fields: 1, Compared: 1, Findings: 1}) {
+		t.Errorf("summary = %+v, want the one field compared and found", got.Summary)
+	}
+}
+
+// TestJudgeRouteEnums_TwoParamsFilledByOneField_KeepTheNotSentDeclaration
+// verifies that a not-sent declaration is used when any param its field fills
+// on the route carries values. One field can fill a placeholder that lists
+// none and a param that lists some, and a route's params are read in no fixed
+// order, so the run is repeated: were the last one read the one that decides,
+// about half of the runs would call the declaration stale.
+func TestJudgeRouteEnums_TwoParamsFilledByOneField_KeepTheNotSentDeclaration(t *testing.T) {
+	routes := []apilive.Route{
+		liveRouteOf("GET", "/stages/:id", map[string]apilive.Param{"id": {Type: "String"}, "stage": {Values: []string{"build", "test"}}}),
+	}
+	fields := map[string]map[string]publishedField{"stage.get": {"stage": enumField("build")}}
+	record := actionrequests.Record{Actions: []actionrequests.RecordAction{
+		{ID: "stage.get", Requests: []actionrequests.RecordRequest{restRequest("GET /stages/:id", "id", "stage")}},
+	}}
+	tables := routeTables{notSent: map[routeKey]string{{action: "stage.get", field: "stage", route: "GET /stages/:id"}: "the name alone"}}
+
+	// sequential: one input judged again, since the order of its params is the map's
+	for range 64 {
+		if got := judgeRouteEnums(fields, record, routes, tables); len(got.Stale) != 0 {
+			t.Fatalf("stale = %q, want the declaration used by the param that carries values", got.Stale)
+		}
+	}
+}
+
+// TestRouteSummary_Clean_FailsOnEachKindItCounts verifies the gate is failed by
+// a finding, by a stale declaration and by an unpublished field, each on its
+// own, and by nothing a declaration answered.
+func TestRouteSummary_Clean_FailsOnEachKindItCounts(t *testing.T) {
+	for _, testCase := range []struct {
+		name    string
+		summary RouteSummary
+		want    bool
+	}{
+		{name: "only answered fields", summary: RouteSummary{Fields: 3, Compared: 2, Declared: 1, Open: 1}, want: true},
+		{name: "a finding", summary: RouteSummary{Findings: 1}},
+		{name: "a stale declaration", summary: RouteSummary{Stale: 1}},
+		{name: "an unpublished field", summary: RouteSummary{Unpublished: 1}},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := testCase.summary.clean(); got != testCase.want {
+				t.Errorf("clean() of %+v = %t, want %t", testCase.summary, got, testCase.want)
+			}
+		})
+	}
+}
+
 // TestJudgeRouteEnums_SeveralFindings_AreSortedByActionFieldAndRoute
 // verifies the order a report lists its findings and its unpublished fields
 // in, whatever order the record holds the actions in.

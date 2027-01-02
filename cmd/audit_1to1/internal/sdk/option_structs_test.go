@@ -400,6 +400,8 @@ func odd(export *gl.ExportWidgetOptions, w gl.Widget, created gl.CreateWidgetOpt
 	_ = gl.WidgetHookFilter{Match: w.Match}
 	_ = gl.Widget{1}
 	_ = gl.Widget(w)
+	_ = gl.ArchiveWidgetOptions(struct{ Name *string }{})
+	_ = (*gl.ArchiveWidgetOptions)(nil)
 	_ = w.String()
 	_ = map[string]*string{"name": export.Format}
 	_ = gl.WidgetsServiceInterface.ListWidgets

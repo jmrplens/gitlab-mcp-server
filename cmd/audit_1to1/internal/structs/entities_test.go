@@ -96,7 +96,8 @@ func TestDiffOutputGroup_WithoutAJudge_ReportsEveryMissingField(t *testing.T) {
 
 // TestCountAnswers_EachVerdict_IsCountedApart verifies the three figures the
 // summary gives the fields the record answered, which a reader weighs the
-// shorter list by.
+// shorter list by, and that a field no record judged is counted in none of
+// them, since nothing answered it.
 func TestCountAnswers_EachVerdict_IsCountedApart(t *testing.T) {
 	answers := []entityAnswer{
 		{Verdict: EntityNotSent},
@@ -105,6 +106,7 @@ func TestCountAnswers_EachVerdict_IsCountedApart(t *testing.T) {
 		{Verdict: EntityPublished},
 		{Verdict: EntityDeclared},
 		{Verdict: EntityDeclared},
+		{Verdict: EntityUnjudged},
 	}
 	var summary reportSummary
 

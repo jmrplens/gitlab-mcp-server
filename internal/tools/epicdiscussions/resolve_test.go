@@ -69,6 +69,7 @@ func TestDiscussionOutputFromREST_Unresolved_ClearsTheResolver(t *testing.T) {
 		wantResolved   bool
 	}{
 		{name: "one of two resolved", resolvedNotes: []bool{true, false}, wantResolvable: true},
+		{name: "the second of two resolved", resolvedNotes: []bool{false, true}, wantResolvable: true},
 		{name: "both resolved", resolvedNotes: []bool{true, true}, wantResolvable: true, wantResolved: true},
 		{name: "none resolvable", resolvedNotes: nil},
 	}

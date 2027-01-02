@@ -341,6 +341,31 @@ func TestFormatQueryMarkdown_FormattedText_RendersOneFence(t *testing.T) {
 	}
 }
 
+// TestFormatQueryMarkdown_PartsGitLabLeftOut_AreNotInvented verifies that a
+// formatted answer with no text, which carries no count, gets no row count of
+// zero, and that a raw answer whose result is null gets no result body.
+func TestFormatQueryMarkdown_PartsGitLabLeftOut_AreNotInvented(t *testing.T) {
+	tests := []struct {
+		name string
+		out  QueryOutput
+		want string
+	}{
+		{name: "a formatted answer with no text", out: QueryOutput{}, want: ""},
+		{
+			name: "a raw answer with a null result", out: QueryOutput{QueryType: "traversal", RowCount: new(int64(0))},
+			want: "\n- **Query type**: traversal\n- **Row count**: 0\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want := "## Orbit Query Result\n" + tt.want + queryHints
+			if got := FormatQueryMarkdown(tt.out); got != want {
+				t.Errorf("FormatQueryMarkdown() =\n%q\nwant\n%q", got, want)
+			}
+		})
+	}
+}
+
 // TestFormatQueryMarkdown_BacktickRuns_WidenEveryFence verifies that a body
 // holding a run of three backticks cannot close the fence it sits in.
 func TestFormatQueryMarkdown_BacktickRuns_WidenEveryFence(t *testing.T) {
@@ -552,6 +577,19 @@ func TestFormatGraphStatusMarkdown_TopLevelGroup_SaysWhatItsAccessMeans(t *testi
 			want: "- **Orbit enabled**: ✅\n" +
 				"- **Orbit access**: LICENSED\n" +
 				"- **Access reason**: PROMO_ADD_ON\n\n" +
+				"The group has Orbit access and GitLab answered no index, which GitLab answers when Orbit is off for the top-level group, " +
+				"is not available to the token's user, or the user is below the Reporter role there.\n" +
+				graphStatusHints,
+		},
+		{
+			name: "licensed with no enabled flag, no index and a trial without credits",
+			out: GraphStatusOutput{
+				Access: &GraphStatusAccess{State: AccessLicensed},
+				Trial:  &GraphStatusTrial{State: "ENDED"},
+			},
+			want: "- **Orbit access**: LICENSED\n" +
+				"- **Orbit trial**:\n" +
+				"  - **State**: ENDED\n\n" +
 				"The group has Orbit access and GitLab answered no index, which GitLab answers when Orbit is off for the top-level group, " +
 				"is not available to the token's user, or the user is below the Reporter role there.\n" +
 				graphStatusHints,

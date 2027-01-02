@@ -26,6 +26,19 @@ func TestReplaceRegion_RewritesOnlyTheTableAfterTheMarker(t *testing.T) {
 	}
 }
 
+// TestReplaceRegion_ATableThatEndsThePage_IsReplacedToTheEnd covers a page
+// whose last line is a row of the table: every row goes, and nothing follows.
+func TestReplaceRegion_ATableThatEndsThePage_IsReplacedToTheEnd(t *testing.T) {
+	lines := strings.Split(markerComment("x")+"\n\n| old |\n| --- |\n| row |", "\n")
+	got, err := replaceRegion(lines, "x", "| new |\n| --- |\n")
+	if err != nil {
+		t.Fatalf("replaceRegion: %v", err)
+	}
+	if want := markerComment("x") + "\n\n| new |\n| --- |"; strings.Join(got, "\n") != want {
+		t.Errorf("replaceRegion gave\n%s\nwant\n%s", strings.Join(got, "\n"), want)
+	}
+}
+
 // TestReplaceRegion_RefusesAMarkerItCannotTrust covers each shape of a
 // marker the command refuses rather than guess at.
 func TestReplaceRegion_RefusesAMarkerItCannotTrust(t *testing.T) {
@@ -41,6 +54,9 @@ func TestReplaceRegion_RefusesAMarkerItCannotTrust(t *testing.T) {
 		{name: "another marker's id", page: markerComment("y") + "\n\n| a |", says: "no line is the marker of x"},
 		{name: "text outside a comment", page: marker("x") + "\n\n| a |", says: "is not a comment of its own"},
 		{name: "comment not closed", page: commentOpen + "\n" + marker("x") + "\n\n| a |", says: "is not a comment of its own"},
+		{name: "comment not opened", page: "text\n" + marker("x") + "\n" + commentClose + "\n\n| a |", says: "is not a comment of its own"},
+		{name: "the page ends at the marker", page: commentOpen + "\n" + marker("x"), says: "is not a comment of its own"},
+		{name: "text where the blank line goes", page: m + "\nprose\n| a |", says: "is not followed by a blank line and a table"},
 		{name: "on one line", page: commentOpen + marker("x") + commentClose + "\n\n| a |", says: "no line is the marker of x"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -134,6 +150,10 @@ func TestLanguages_RenderTheirOwnWords(t *testing.T) {
 			row.NoFlagOnPurpose = true
 			if got := envFlagCell(tc.lang, row); got != tc.lang.noFlagOnPurpose {
 				t.Errorf("a variable without a flag on purpose reads %q", got)
+			}
+			// No table says who reads a flag none of them lists.
+			if got := envFlagCell(tc.lang, config.Setting{Flag: "no-such-flag"}); got != "`--no-such-flag`" {
+				t.Errorf("a flag no command-line table lists reads %q, want it unmarked", got)
 			}
 			if cli := cliTable(tc.lang, config.CLIGeneral); !strings.Contains(cli, "`-h`, `--help`") {
 				t.Errorf("the general flags table does not spell -h beside --help:\n%s", cli)

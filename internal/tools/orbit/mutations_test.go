@@ -435,6 +435,24 @@ func TestAdminWrites_NotFound_NameTheConditions(t *testing.T) {
 	}
 }
 
+// TestAdminWrites_ServiceUnavailable_AreToldToRetry answers each administrator
+// write with a 503, which says nothing about who may run it, and expects the
+// advice to retry rather than the conditions GitLab offers the write under.
+func TestAdminWrites_ServiceUnavailable_AreToldToRetry(t *testing.T) {
+	for _, call := range adminWriteCalls {
+		t.Run(call.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				readGraphQL(t, r)
+				testutil.RespondJSON(w, http.StatusServiceUnavailable, `{"message":"503"}`)
+			}))
+			err := call.run(client)
+			if err == nil || !strings.Contains(err.Error(), "temporarily unavailable") || strings.Contains(err.Error(), call.hint) {
+				t.Errorf("error = %v, want the advice to retry and not %q", err, call.hint)
+			}
+		})
+	}
+}
+
 // orbitWriteCall runs one Orbit write with a complete input and returns its
 // error, naming the root field its document sends.
 type orbitWriteCall struct {

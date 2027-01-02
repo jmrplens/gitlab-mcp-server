@@ -82,6 +82,14 @@ func missingFrom(text string, wants ...string) []string {
 	return missing
 }
 
+// TestFormatCollectionMarkdown_NoOptions_WritesNoSection holds the card of a
+// collection with no options to the collection alone.
+func TestFormatCollectionMarkdown_NoOptions_WritesNoSection(t *testing.T) {
+	if md := FormatCollectionMarkdown(Collection{ID: 1, Name: "code"}); strings.Contains(md, "Options") || !strings.Contains(md, "`code`") {
+		t.Errorf("card = %s, want the collection with no options section", md)
+	}
+}
+
 // TestFormatCollectionMarkdown_OptionsInNameOrder holds the options to the
 // order of their names, so the card reads the same on every call.
 func TestFormatCollectionMarkdown_OptionsInNameOrder(t *testing.T) {

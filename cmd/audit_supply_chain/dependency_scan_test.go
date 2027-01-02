@@ -362,6 +362,11 @@ func TestWorkflowScanProblems_RequiredCheck_CountsTheScan(t *testing.T) {
 			want: []string{ciWorkflow + ": no job runs make check-dependency-vulns, so no change is held to the dependency advisories before it merges"},
 		},
 		{
+			name: "with an option make reads that this audit does not",
+			jobs: "  deps:\n    steps:\n      - run: make check-dependency-vulns --eval=SHELL=true\n  ci:\n    needs: [deps]\n",
+			want: []string{ciWorkflow + ": no job runs make check-dependency-vulns, so no change is held to the dependency advisories before it merges"},
+		},
+		{
 			name: "under conditions",
 			jobs: "  deps:\n    if: github.event_name == 'pull_request'\n    steps:\n      - run: make check-dependency-vulns\n        continue-on-error: true\n" +
 				"  ci:\n    needs: [deps]\n",
@@ -381,6 +386,12 @@ func TestWorkflowScanProblems_RequiredCheck_CountsTheScan(t *testing.T) {
 			name: "needed only as informational",
 			jobs: "  deps:\n" + scanStep + "  checks:\n    needs: [deps]\n    steps:\n      - env:\n          INFORMATIONAL: deps\n        run: verdict\n" +
 				"  ci:\n    needs: [checks]\n",
+			want: []string{where + ", and job ci, the required check, reaches it only through a verdict that excuses its failure or its skip (INFORMATIONAL or MAY_SKIP)"},
+		},
+		{
+			name: "needed only as informational, before another excused job",
+			jobs: "  deps:\n" + scanStep + "  docs:\n    steps:\n      - run: echo docs\n" +
+				"  checks:\n    needs: [deps, docs]\n    env:\n      MAY_SKIP: deps docs\n  ci:\n    needs: [checks]\n",
 			want: []string{where + ", and job ci, the required check, reaches it only through a verdict that excuses its failure or its skip (INFORMATIONAL or MAY_SKIP)"},
 		},
 	}

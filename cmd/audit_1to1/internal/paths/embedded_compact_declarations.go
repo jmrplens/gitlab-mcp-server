@@ -166,7 +166,7 @@ func declaredEmbeddedCompactRows() []sentDeclaration {
 func topLevelCompactKeys(pkg, typ string) []string {
 	var keys []string
 	for _, declaration := range declaredCompactRows() {
-		if declaration.Package == pkg && declaration.Type == typ && declaration.Under == "" {
+		if declaration.Package == pkg && declaration.Type == typ {
 			keys = append(keys, declaration.Field)
 		}
 	}

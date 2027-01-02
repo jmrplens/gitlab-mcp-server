@@ -57,6 +57,7 @@ func TestListOccurrenceVulnerabilities_Errors(t *testing.T) {
 	}{
 		{name: "no occurrence", want: "occurrence_id"},
 		{name: "not found", input: OccurrenceVulnerabilityListInput{OccurrenceID: 12}, status: http.StatusNotFound, want: "dependency occurrence"},
+		{name: "forbidden", input: OccurrenceVulnerabilityListInput{OccurrenceID: 12}, status: http.StatusForbidden, want: occurrenceNotFoundHint},
 		{name: "server error", input: OccurrenceVulnerabilityListInput{OccurrenceID: 12}, status: http.StatusInternalServerError, want: "vulnerability_occurrence_list"},
 	}
 	for _, tt := range tests {
@@ -92,6 +93,14 @@ func TestFormatOccurrenceVulnerabilityListMarkdown(t *testing.T) {
 		{ID: 43, Name: "CVE-2026-2", Severity: "low"},
 	}})
 	empty := FormatOccurrenceVulnerabilityListMarkdown(OccurrenceVulnerabilityListOutput{OccurrenceID: 12})
+	t.Run("no link", func(t *testing.T) {
+		plain := FormatOccurrenceVulnerabilityListMarkdown(OccurrenceVulnerabilityListOutput{OccurrenceID: 12, Vulnerabilities: []OccurrenceVulnerabilityOutput{
+			{ID: 43, Name: "CVE-2026-2", Severity: "low"},
+		}})
+		if strings.Contains(plain, toolutil.HintPreserveLinks) || !strings.Contains(plain, "| 43 | CVE-2026-2 |") {
+			t.Errorf("Markdown of a row with no address, want its name and no instruction to keep links:\n%s", plain)
+		}
+	})
 	for name, check := range map[string]struct{ got, want string }{
 		"link":  {list, "[CVE-2026-1](https://gitlab.example.com/v/42)"},
 		"keeps": {list, toolutil.HintPreserveLinks},

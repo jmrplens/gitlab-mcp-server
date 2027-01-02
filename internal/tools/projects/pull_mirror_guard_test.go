@@ -837,6 +837,34 @@ func TestConfigurePullMirror_AuthUserReaimingAnOverwritingMirror_IsRefused(t *te
 	}
 }
 
+// TestAuthUserReaims_ReportedSource_DecidesForACallWithNoURL verifies that a
+// call sending auth_user and no URL re-aims only a mirror whose reported url
+// the login picks the repository of. A url that does not parse names no such
+// repository, so the question names no source of its own either.
+func TestAuthUserReaims_ReportedSource_DecidesForACallWithNoURL(t *testing.T) {
+	tests := []struct {
+		name     string
+		reported string
+		want     bool
+		shown    string
+	}{
+		{"a home-relative source", "ssh://host.example/~/repo.git", true, "`ssh://alice@host.example/~/repo.git`"},
+		{"a source under the root", "ssh://host.example/group/repo.git", false, ""},
+		{"a source that does not parse", "ssh://host.example:port/~/repo.git", false, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			input := ConfigurePullMirrorInput{ProjectID: "42", AuthUser: new("alice")}
+			if got := authUserReaims(input, tt.reported); got != tt.want {
+				t.Errorf("authUserReaims() = %t, want %t", got, tt.want)
+			}
+			if got := pullMirrorSourceShown(input, tt.reported); got != tt.shown {
+				t.Errorf("pullMirrorSourceShown() = %q, want %q", got, tt.shown)
+			}
+		})
+	}
+}
+
 // TestConfigurePullMirror_ArmingWithAuthUser_NamesTheLoginGitLabUses verifies
 // the question of a call that arms the overwrite and decides it without a
 // read: it names auth_user as the login of a home-relative SSH URL, in place

@@ -119,6 +119,13 @@ func TestTokenExchange_Errors(t *testing.T) {
 			body:     `{"message":"403 Forbidden - This audience does not accept bots or service accounts."}`,
 			wantText: "does not accept bots", notText: "allow every action in scope",
 		},
+		{
+			// An answer with an error code is not about what the caller may
+			// do, whatever words its message uses.
+			name: "forbidden with an error code", input: TokenExchangeInput{Audience: "a"}, status: http.StatusForbidden,
+			body:     `{"error":"restricted","message":"403 Forbidden - This credential cannot grant read access."}`,
+			wantText: "cannot grant", notText: "allow every action in scope",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -194,6 +201,11 @@ func TestFormatTokenExchangeMarkdown(t *testing.T) {
 	if n := strings.Count(got, "eyJ.jwt"); n != 1 {
 		t.Errorf("card writes the token %d times, want once:\n%s", n, got)
 	}
+	t.Run("no lifetime", func(t *testing.T) {
+		if without := FormatTokenExchangeMarkdown(TokenExchangeOutput{AccessToken: "eyJ.jwt"}); strings.Contains(without, "Expires In") || !strings.Contains(without, "`eyJ.jwt`") {
+			t.Errorf("card = %s, want the token and no lifetime, which a 0 would read as expired", without)
+		}
+	})
 }
 
 // TestTokenExchangeSpec_IsACreateOfTheEnterpriseBuild holds the spec to what

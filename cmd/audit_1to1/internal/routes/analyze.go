@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -233,12 +234,12 @@ var (
 // declaration retired once an action called the service's other method,
 // would be decided by nothing here while R-ACTION holds it answered.
 func methodDecisions() map[string]string {
-	out := actions.AcceptedMissingMethods()
+	out := map[string]string{}
 	for key, reason := range sdk.CoveredGraphQLMethods() {
-		if _, held := out[key]; !held {
-			out[key] = adjudicationGraphQL + ". " + reason
-		}
+		out[key] = adjudicationGraphQL + ". " + reason
 	}
+	// A decision somebody wrote about a method stands over the derived one.
+	maps.Copy(out, actions.AcceptedMissingMethods())
 	return out
 }
 

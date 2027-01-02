@@ -111,6 +111,20 @@ func TestJoin_Named_IsTheAssignableTheGrantNamesAPermissionBy(t *testing.T) {
 	}
 }
 
+// TestNamedAssignables_ANameListedTwice_IsTheFirst verifies a permission whose
+// assignable the table lists twice is named by the first of them, and that
+// the one after it is counted from its own place.
+func TestNamedAssignables_ANameListedTwice_IsTheFirst(t *testing.T) {
+	granular := &apilive.Granular{RawToAssignable: map[string]apilive.AssignableMatch{
+		"read_issue": {FirstAvailable: "read_issue"},
+		"read_wiki":  {FirstAvailable: "read_wiki"},
+	}}
+	assignables := []finegrained.Assignable{{Name: "read_issue"}, {Name: "read_issue"}, {Name: "read_wiki"}}
+	if got, want := namedAssignables([]string{"read_wiki", "read_issue"}, granular, assignables), []uint16{3, 1}; !slices.Equal(got, want) {
+		t.Errorf("namedAssignables = %d, want %d", got, want)
+	}
+}
+
 // TestJoin_AssignableWhenTheTableCannotRead_IsAFinding verifies a condition
 // finegrained does not name, a boundary GitLab does not know and one the
 // assignable is not granted at are findings, and are left out of the table

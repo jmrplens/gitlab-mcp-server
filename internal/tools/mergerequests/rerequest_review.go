@@ -77,15 +77,16 @@ func ReRequestReview(ctx context.Context, client *gitlabclient.Client, input ReR
 // reRequestError words what GitLab answered a re-request it refused.
 // client-go returns both a refusal among GraphQL's top-level errors and an
 // error the payload carries as a plain error holding GitLab's message, so the
-// cause is told by that message as well as by the status of a refused
-// request.
+// cause is told by that message, and by the status of a request a gateway
+// failed. A 401 or a 403 of the GraphQL endpoint refuses the token and never
+// the role ([toolutil.IsPermissionRefusal]), so it gets no role hint.
 func reRequestError(err error) error {
 	switch {
 	case toolutil.ContainsAny(err, "Reviewer not found"):
 		return toolutil.WrapErrWithHint(opReRequestReview, err, hintNotAReviewer)
 	case toolutil.ContainsAny(err, "No object found for `userId"):
 		return toolutil.WrapErrWithHint(opReRequestReview, err, hintNoSuchUser)
-	case toolutil.IsPermissionRefusal(err), toolutil.ContainsAny(err, "Invalid permissions", "don't have permission"):
+	case toolutil.ContainsAny(err, "Invalid permissions", "don't have permission"):
 		return toolutil.WrapErrWithHint(opReRequestReview, err, hintReRequestRefused)
 	case toolutil.IsHTTPStatus(err, http.StatusBadGateway), toolutil.IsHTTPStatus(err, http.StatusServiceUnavailable),
 		toolutil.IsHTTPStatus(err, http.StatusGatewayTimeout):

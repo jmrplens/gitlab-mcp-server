@@ -224,9 +224,10 @@ func TestResumeWorkflow_SendsTheDecision(t *testing.T) {
 
 // TestGetWorkflowTrace_SplitsTheLines asserts that the trace is read with
 // the query the caller set, and that each JSON Lines line becomes an entry
-// with its channel apart, a blank line skipped.
+// with its channel apart, a blank line skipped and a line that says nothing
+// but its channel left with no fields at all.
 func TestGetWorkflowTrace_SplitsTheLines(t *testing.T) {
-	body := `{"channel":"goal","value":"Fix it"}` + "\n\n" + `{"channel":"ui_chat_log","message_type":"agent","content":"Done"}` + "\n"
+	body := `{"channel":"goal","value":"Fix it"}` + "\n\n" + `{"channel":"ui_chat_log","message_type":"agent","content":"Done"}` + "\n" + `{"channel":"end"}` + "\n"
 	client, got := recordingClient(t, http.StatusOK, body, "application/x-ndjson")
 	full := true
 	out, err := GetWorkflowTrace(t.Context(), client, WorkflowTraceInput{WorkflowID: 42, Full: &full, Thread: "latest"})
@@ -240,6 +241,7 @@ func TestGetWorkflowTrace_SplitsTheLines(t *testing.T) {
 	want := []TraceEntryOutput{
 		{Channel: "goal", Fields: map[string]any{"value": "Fix it"}},
 		{Channel: "ui_chat_log", Fields: map[string]any{"message_type": "agent", "content": "Done"}},
+		{Channel: "end"},
 	}
 	if out.WorkflowID != 42 || !reflect.DeepEqual(out.Entries, want) {
 		t.Errorf("GetWorkflowTrace() = %+v, want %+v", out, want)
@@ -259,6 +261,12 @@ func TestGetWorkflowTrace_Refusals(t *testing.T) {
 		client, _ := recordingClient(t, http.StatusOK, "not json\n", "application/x-ndjson")
 		if _, err := GetWorkflowTrace(t.Context(), client, WorkflowTraceInput{WorkflowID: 42}); err == nil || !strings.Contains(err.Error(), "line 1") {
 			t.Errorf("GetWorkflowTrace() error = %v, want line 1 named", err)
+		}
+	})
+	t.Run("line with no object", func(t *testing.T) {
+		client, _ := recordingClient(t, http.StatusOK, `{"channel":"goal"}`+"\nnull\n", "application/x-ndjson")
+		if _, err := GetWorkflowTrace(t.Context(), client, WorkflowTraceInput{WorkflowID: 42}); err == nil || !strings.Contains(err.Error(), "line 2 is not a JSON object") {
+			t.Errorf("GetWorkflowTrace() error = %v, want line 2 named", err)
 		}
 	})
 	t.Run("too large", func(t *testing.T) {

@@ -10,7 +10,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -24,21 +26,21 @@ const echoEnv = "STANDIN_TEST_ECHO"
 const startedEnv = "STANDIN_TEST_STARTED"
 
 // TestMain plays a stand-in when this test binary was started as one, and
-// runs the tests otherwise. A stand-in that Load does not know for one fails
-// instead: running the tests there would start another, and that one another,
-// without end.
+// runs the tests otherwise: through Main, as the packages that hold stand-ins
+// do, so every test here that starts one holds Main to ending the process as
+// its Spec says. A stand-in Main comes back from fails instead: running the
+// tests there would start another, and that one another, without end.
 func TestMain(m *testing.M) {
-	spec, ok := Load()
-	if !ok && os.Getenv(startedEnv) != "" {
-		fmt.Fprintln(os.Stderr, "Load does not know this stand-in for one")
-		os.Exit(125)
-	}
-	if ok {
+	if _, ok := Load(); ok {
 		if name := os.Getenv(echoEnv); name != "" {
 			fmt.Print(os.Getenv(name))
 			os.Exit(0)
 		}
-		os.Exit(spec.Play(Name(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	}
+	Main()
+	if os.Getenv(startedEnv) != "" {
+		fmt.Fprintln(os.Stderr, "Main came back from a stand-in instead of playing it")
+		os.Exit(125)
 	}
 	os.Exit(m.Run())
 }
@@ -260,15 +262,92 @@ func TestLoad_AVariableThatCannotBeSet_EndsTheStandInWith125(t *testing.T) {
 }
 
 // TestLoad_ABrokenSpec_EndsTheStandInWith125 verifies that a stand-in whose
-// spec does not decode ends with the status no Spec names, rather than
-// answering as the tool would.
+// spec is there and does not decode, or cannot be read, ends with the status
+// no Spec names, rather than answering as the tool would or running the tests.
 func TestLoad_ABrokenSpec_EndsTheStandInWith125(t *testing.T) {
-	path := Write(t, t.TempDir(), "tool", Spec{Stdout: "never"})
-	if err := os.WriteFile(path+specSuffix, []byte("{"), 0o600); err != nil {
+	for _, tc := range []struct {
+		name  string
+		spoil func(spec string) error
+	}{
+		{name: "not JSON", spoil: func(spec string) error { return os.WriteFile(spec, []byte("{"), 0o600) }},
+		{name: "a directory", spoil: func(spec string) error { return errors.Join(os.Remove(spec), os.Mkdir(spec, 0o750)) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := Write(t, t.TempDir(), "tool", Spec{Stdout: "never"})
+			if err := tc.spoil(path + specSuffix); err != nil {
+				t.Fatal(err)
+			}
+			if stdout, stderr, code := runStandIn(t, path, ""); code != 125 || stdout != "" || !strings.Contains(stderr, "reading its spec") {
+				t.Errorf("a broken spec printed %q and %q and exited %d, want nothing, the reason and 125", stdout, stderr, code)
+			}
+		})
+	}
+}
+
+// TestLoad_TheSpecBesideTheBinary_IsReadAndItsEnvSet verifies what Load hands
+// the process that is a stand-in: the whole Spec written beside its binary,
+// with the variables it names set by the time it returns.
+func TestLoad_TheSpecBesideTheBinary_IsReadAndItsEnvSet(t *testing.T) {
+	t.Setenv("STANDIN_TEST_MODE", "unset")
+	binary := filepath.Join(t.TempDir(), "tool")
+	want := Spec{Stdout: "out", ByArgument: map[string]string{"-v": "1.2"}, Exit: 4, Env: map[string]string{"STANDIN_TEST_MODE": "ok"}}
+	if err := WriteSpec(binary, want); err != nil {
 		t.Fatal(err)
 	}
-	if stdout, stderr, code := runStandIn(t, path, ""); code != 125 || stdout != "" || !strings.Contains(stderr, "reading its spec") {
-		t.Errorf("a broken spec printed %q and %q and exited %d, want nothing, the reason and 125", stdout, stderr, code)
+	answerExecutable(t, binary, nil)
+	spec, ok := Load()
+	if !ok || !reflect.DeepEqual(spec, want) {
+		t.Errorf("Load() = %+v, %t; want %+v", spec, ok, want)
+	}
+	if mode := os.Getenv("STANDIN_TEST_MODE"); mode != "ok" {
+		t.Errorf("STANDIN_TEST_MODE is %q after Load, want ok", mode)
+	}
+}
+
+// TestPlay_ASpec_AnswersAndRecordsOnlyWhatItSays verifies what playing a Spec
+// writes: the answer of the first argument that has one and the standard
+// output of a run none does, no record unless a directory is named, and the
+// record's files under the name asked for or under the tool's own.
+func TestPlay_ASpec_AnswersAndRecordsOnlyWhatItSays(t *testing.T) {
+	answers := map[string]string{"-v": "1.2", "-h": "help"}
+	for _, tc := range []struct {
+		name    string
+		spec    Spec
+		record  bool
+		args    []string
+		stdout  string
+		records []string
+	}{
+		{name: "the first argument with an answer decides", spec: Spec{Stdout: "default", ByArgument: answers}, args: []string{"x", "-h", "-v"}, stdout: "help"},
+		{name: "the only argument has one", spec: Spec{Stdout: "default", ByArgument: answers}, args: []string{"-v"}, stdout: "1.2"},
+		{name: "no argument has one", spec: Spec{Stdout: "default", ByArgument: answers}, args: []string{"x"}, stdout: "default"},
+		{name: "recorded under the tool's name", record: true, args: []string{"a"}, records: []string{"tool.args", "tool.stdin"}},
+		{name: "recorded under another name", spec: Spec{RecordAs: "rsvg"}, record: true, args: []string{"a"}, records: []string{"rsvg.args", "rsvg.stdin"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Chdir(dir)
+			if tc.record {
+				tc.spec.Record = dir
+			}
+			tc.spec.Stderr, tc.spec.Exit = "err", 3
+			var stdout, stderr strings.Builder
+			code := tc.spec.Play("tool", tc.args, strings.NewReader("in"), &stdout, &stderr)
+			if code != 3 || stdout.String() != tc.stdout || stderr.String() != "err" {
+				t.Errorf("Play printed %q and %q and returned %d, want %q, %q and 3", stdout.String(), stderr.String(), code, tc.stdout, "err")
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var left []string
+			for _, entry := range entries {
+				left = append(left, entry.Name())
+			}
+			if !slices.Equal(left, tc.records) {
+				t.Errorf("Play left %q, want %q", left, tc.records)
+			}
+		})
 	}
 }
 

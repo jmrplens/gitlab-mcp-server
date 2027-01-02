@@ -96,9 +96,5 @@ func ScanSAST(ctx context.Context, client *gitlabclient.Client, input SASTScanIn
 		}
 		return SASTScanOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
-	out := SASTScanOutput{FilePath: input.FilePath, Result: body.String()}
-	if resp != nil {
-		out.ContentType = resp.Header.Get("Content-Type")
-	}
-	return out, nil
+	return SASTScanOutput{FilePath: input.FilePath, ContentType: resp.Header.Get("Content-Type"), Result: body.String()}, nil
 }

@@ -947,8 +947,8 @@ func TestDescriptionImpliesEnum(t *testing.T) {
 	}
 }
 
-// TestIsEnumCandidate verifies the INPUT-ENUM field gate: a scalar string/integer
-// property whose prose enumerates values and which has no structured enum is a
+// TestIsEnumCandidate verifies the INPUT-ENUM field gate: a scalar string, integer or
+// number property whose prose enumerates values and which has no structured enum is a
 // candidate, while properties with an existing enum, non-scalar types,
 // normalized fields (access_level family), and free-form names (paths, content)
 // are excluded.
@@ -956,6 +956,9 @@ func TestIsEnumCandidate(t *testing.T) {
 	cand := func(name string, p map[string]any) bool { return isEnumCandidate(name, p) }
 	if !cand("sort", map[string]any{"type": "string", "description": "Sort direction (asc, desc)"}) {
 		t.Error("sort with asc/desc prose should be a candidate")
+	}
+	if !cand("threshold", map[string]any{"type": "number", "description": "Confidence threshold, one of 0.5 or 0.9"}) {
+		t.Error("a number whose prose lists its values should be a candidate")
 	}
 	if cand("sort", map[string]any{"type": "string", "enum": []any{"asc", "desc"}, "description": "Sort direction (asc, desc)"}) {
 		t.Error("field with existing enum must NOT be a candidate")

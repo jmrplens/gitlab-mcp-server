@@ -97,12 +97,17 @@ func TestFormatters_Rows_EscapeWhatGitLabAuthoredAndNameTheNextStep(t *testing.T
 	}
 }
 
-// TestFormatters_AbsentNesting_LeavesTheCellEmpty holds a row whose user or
-// merge request GitLab did not send to an empty cell rather than a failure.
+// TestFormatters_AbsentNesting_LeavesTheCellEmpty holds a row whose user,
+// pipeline or merge request GitLab did not send to an empty cell rather than a
+// failure.
 func TestFormatters_AbsentNesting_LeavesTheCellEmpty(t *testing.T) {
 	award := FormatAwardEmojiListMarkdown(AwardEmojiListOutput{AwardEmoji: []AwardEmojiOutput{{ID: 7, Name: "thumbsup"}}})
 	if !strings.Contains(award, "| 7 | :thumbsup: |  |") {
 		t.Errorf("award row = %s, want an empty user cell", award)
+	}
+	branches := FormatRelatedBranchListMarkdown(RelatedBranchListOutput{Branches: []RelatedBranchOutput{{Name: "2-fix", ComparePath: "/g/p/-/compare/main...2-fix"}}})
+	if !strings.Contains(branches, "| 2-fix |  | /g/p/-/compare/main...2-fix |") {
+		t.Errorf("branch row = %s, want an empty pipeline cell", branches)
 	}
 	closing := FormatClosingMergeRequestListMarkdown(ClosingMergeRequestListOutput{ClosingMergeRequests: []ClosingMergeRequestOutput{{ID: 9}}})
 	if !strings.Contains(closing, "|  |  |  |") {

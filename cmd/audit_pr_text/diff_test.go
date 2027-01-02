@@ -198,8 +198,9 @@ func TestDiff_AnAddedLineThatLooksLikeAFileHeader_IsStillJudged(t *testing.T) {
 }
 
 // TestDiff_TheBase_IsTheArgumentThenTheVariableThenOriginMain verifies where
-// the base comes from: an argument wins, $EM_DASH_BASE comes next, and
-// origin/main is the default, which a repository without it cannot resolve.
+// the base comes from: an argument wins, $EM_DASH_BASE comes next, an empty
+// argument being no argument since that is what make passes, and origin/main
+// is the default, which a repository without it cannot resolve.
 func TestDiff_TheBase_IsTheArgumentThenTheVariableThenOriginMain(t *testing.T) {
 	t.Parallel()
 
@@ -212,6 +213,9 @@ func TestDiff_TheBase_IsTheArgumentThenTheVariableThenOriginMain(t *testing.T) {
 	}
 	if code, stdout, _ := checkDiff(t, dir, map[string]string{"EM_DASH_BASE": base}); code != 1 || !strings.Contains(stdout, "a.md:1:") {
 		t.Errorf("the variable was not used: exit %d, stdout %q", code, stdout)
+	}
+	if code, stdout, _ := checkDiff(t, dir, map[string]string{"EM_DASH_BASE": base}, ""); code != 1 || !strings.Contains(stdout, "a.md:1:") {
+		t.Errorf("an empty argument took the variable's place: exit %d, stdout %q", code, stdout)
 	}
 	code, _, stderr := checkDiff(t, dir, nil)
 	want := "ERROR: cannot resolve the base commit 'origin/main'.\n" +
@@ -285,7 +289,9 @@ func TestDiff_TwoBases_IsAUsageError(t *testing.T) {
 // quoted path, a deleted file, a pure deletion hunk, a no-newline marker, a
 // hunk header whose context carries a plus sign, and a context line, which a
 // diff with more than zero lines of context carries and which counts towards
-// the new file's numbering without being judged.
+// the new file's numbering without being judged. A hunk under no "+++ " header
+// names no file, so an added line of it has nowhere to be reported and the
+// file before it is not blamed for it.
 func TestParseDiff_EachShapeGitWrites_IsRead(t *testing.T) {
 	t.Parallel()
 
@@ -315,7 +321,10 @@ func TestParseDiff_EachShapeGitWrites_IsRead(t *testing.T) {
 		"diff --git \"a/bad\\q.md\" \"b/bad\\q.md\"\n" +
 		"+++ \"b/bad\\q.md\n" +
 		"@@ -0,0 +1 @@\n" +
-		"+unreadable path " + dash + "\n"
+		"+unreadable path " + dash + "\n" +
+		"diff --git a/headless.md b/headless.md\n" +
+		"@@ -0,0 +1 @@\n" +
+		"+of no file " + dash + "\n"
 	got := parseDiff([]byte(diff))
 	want := []finding{
 		{path: "odd\tname.md", line: 4, text: "new " + dash},

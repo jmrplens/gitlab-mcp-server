@@ -85,6 +85,24 @@ func TestLegacyChanges_NoChanges_IsAnEmptyList(t *testing.T) {
 	if out.Changes == nil || len(out.Changes) != 0 {
 		t.Errorf("Changes = %#v, want an empty list", out.Changes)
 	}
+	if md := FormatLegacyChangesMarkdown(out); !strings.Contains(md, "**Files**: 0") || strings.Contains(md, "| Path |") {
+		t.Errorf("markdown = %s, want no file counted and no table of files", md)
+	}
+}
+
+// TestLegacyChanges_ANullChange_IsSkipped asserts that a null among the
+// changes publishes the files around it and no empty one.
+func TestLegacyChanges_ANullChange_IsSkipped(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":700,"iid":7,"project_id":42,"title":"t","state":"opened","changes":[null,{"old_path":"a.go","new_path":"a.go","diff":""}],"overflow":false}`)
+	}))
+	out, err := LegacyChanges(context.Background(), client, LegacyChangesInput{ProjectID: "42", MRIID: 7})
+	if err != nil {
+		t.Fatalf("LegacyChanges() unexpected error: %v", err)
+	}
+	if len(out.Changes) != 1 || out.Changes[0].NewPath != "a.go" {
+		t.Errorf("Changes = %+v, want a.go alone", out.Changes)
+	}
 }
 
 // TestLegacyChanges_RefusedBeforeAnyRequest asserts that a call missing the

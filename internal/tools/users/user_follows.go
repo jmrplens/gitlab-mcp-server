@@ -108,7 +108,7 @@ func sendFollow(ctx context.Context, client *gitlabclient.Client, op, format str
 	if err != nil {
 		return FollowOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, followNotFoundHint)
 	}
-	changed := resp == nil || resp.StatusCode != http.StatusNotModified
+	changed := resp.StatusCode != http.StatusNotModified
 	if user.ID == 0 {
 		user.ID = input.UserID
 	}

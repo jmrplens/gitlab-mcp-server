@@ -466,6 +466,7 @@ func TestRegisterIndividualCatalogTools_EditionFilters(t *testing.T) {
 	}{
 		{name: "base", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true}, want: []string{"gitlab_test_base", "gitlab_test_selfmanaged"}},
 		{name: "enterprise", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, Enterprise: true}, want: []string{"gitlab_test_base", "gitlab_test_build", "gitlab_test_enterprise", "gitlab_test_selfmanaged"}},
+		{name: "gitlab.com free", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, GitLabDotCom: true}, want: []string{"gitlab_test_base", "gitlab_test_build", "gitlab_test_dotcom"}},
 		{name: "gitlab.com enterprise", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, Enterprise: true, GitLabDotCom: true}, want: []string{"gitlab_test_base", "gitlab_test_build", "gitlab_test_dotcom", "gitlab_test_enterprise"}},
 	}
 

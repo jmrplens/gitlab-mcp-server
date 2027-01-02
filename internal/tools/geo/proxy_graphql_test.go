@@ -240,6 +240,11 @@ func TestDefinitionKinds_ReadsTheKeywordOfEachTopLevelDefinition(t *testing.T) {
 		{name: "unterminated block string", document: `{ a(s: """ open } mutation { b }`, want: []string{"query"}},
 		{name: "stray closing brace", document: "} mutation { b }", want: []string{"mutation"}},
 		{name: "names with digits and underscores", document: "query Q_1 { a } _x", want: []string{"query", "_x"}},
+		{name: "comment that ends the document", document: "query Q { a } # mutation { b }", want: []string{"query"}},
+		{name: "unterminated string ends at a carriage return", document: "{ a(s: \"open\r) } mutation { b }", want: []string{"query", "mutation"}},
+		{name: "stray parenthesis before a mutation", document: "() mutation { b }", want: []string{"mutation"}},
+		{name: "stray bracket before a mutation", document: "[] mutation { b }", want: []string{"mutation"}},
+		{name: "a byte past the letters before a mutation", document: "| ~ \u00e9 mutation { b }", want: []string{"mutation"}},
 		{name: "empty document", document: "", want: nil},
 	}
 	for _, tt := range tests {

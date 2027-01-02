@@ -921,33 +921,43 @@ func TestCreatePAT_AGrantAnOlderGitLabRefuses_NamesGitLab196(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		input    CreatePATInput
+		status   int
 		body     string
 		wantHint bool
 	}{
 		{
 			name:     "a grant GitLab 19.5 refuses",
 			input:    CreatePATInput{UserID: 42, Name: "tok", GranularScopes: grant},
+			status:   http.StatusBadRequest,
 			body:     `{"error":"scopes is missing"}`,
 			wantHint: true,
 		},
 		{
-			name:  "a grant refused for another reason",
-			input: CreatePATInput{UserID: 42, Name: "tok", GranularScopes: grant},
-			body:  `{"error":"name is missing"}`,
+			name:   "a grant refused for another reason",
+			input:  CreatePATInput{UserID: 42, Name: "tok", GranularScopes: grant},
+			status: http.StatusBadRequest,
+			body:   `{"error":"name is missing"}`,
 		},
 		{
-			name:  "classic scopes refused the same way",
-			input: CreatePATInput{UserID: 42, Name: "tok", Scopes: []string{"api"}},
-			body:  `{"error":"scopes is missing"}`,
+			name:   "a grant refused with the same words by another status",
+			input:  CreatePATInput{UserID: 42, Name: "tok", GranularScopes: grant},
+			status: http.StatusUnprocessableEntity,
+			body:   `{"error":"scopes is missing"}`,
+		},
+		{
+			name:   "classic scopes refused the same way",
+			input:  CreatePATInput{UserID: 42, Name: "tok", Scopes: []string{"api"}},
+			status: http.StatusBadRequest,
+			body:   `{"error":"scopes is missing"}`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, http.StatusBadRequest, tc.body)
+				testutil.RespondJSON(w, tc.status, tc.body)
 			}))
 			_, err := CreatePAT(t.Context(), client, tc.input)
 			if err == nil {
-				t.Fatal("CreatePAT() error = nil, want the 400")
+				t.Fatalf("CreatePAT() error = nil, want the %d", tc.status)
 			}
 			if got := strings.Contains(err.Error(), grantNeedsGitLab196Hint); got != tc.wantHint {
 				t.Errorf("CreatePAT() error = %q, carries the GitLab 19.6 hint = %t, want %t", err.Error(), got, tc.wantHint)

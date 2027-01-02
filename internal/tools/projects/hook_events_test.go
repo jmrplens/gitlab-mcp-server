@@ -114,6 +114,14 @@ func TestHookEvents_Refusals(t *testing.T) {
 			_, err := ListHookEvents(ctx, c, HookEventListInput{ProjectID: "5", HookID: 9})
 			return err
 		}},
+		{name: "resend not found", status: http.StatusNotFound, hint: hintHookEventResend, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ResendHookEvent(ctx, c, HookEventResendInput{ProjectID: "5", HookID: 9, HookEventID: 1})
+			return err
+		}},
+		{name: "resend forbidden", status: http.StatusForbidden, hint: hintHookEventResend, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ResendHookEvent(ctx, c, HookEventResendInput{ProjectID: "5", HookID: 9, HookEventID: 1})
+			return err
+		}},
 		{name: "resend rate limited", status: http.StatusTooManyRequests, hint: "five resends", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ResendHookEvent(ctx, c, HookEventResendInput{ProjectID: "5", HookID: 9, HookEventID: 1})
 			return err

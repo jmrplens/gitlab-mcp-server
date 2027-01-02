@@ -127,6 +127,11 @@ func TestPersonalSelfAssociations_PagesBothLists(t *testing.T) {
 			headers:  testutil.PaginationHeaders{Page: "1", PerPage: "3", NextPage: "2", Total: "9", TotalPages: "3"},
 			wantNext: 2, wantMore: true, wantHeading: "## Token Associations (2 shown, more available)",
 		},
+		{
+			name: "full pages of both, the next one as GitLab names it", groups: 3, input: PersonalSelfAssociationsInput{PaginationInput: toolutil.PaginationInput{PerPage: 3}},
+			headers:  testutil.PaginationHeaders{Page: "1", PerPage: "3", NextPage: "4", Total: "9", TotalPages: "5"},
+			wantNext: 4, wantMore: true, wantHeading: "## Token Associations (4 shown, more available)",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

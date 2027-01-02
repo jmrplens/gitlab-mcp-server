@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -220,6 +222,13 @@ func TestGetBoard_EmbeddedObjects_CarryEveryKeyGitLabSends(t *testing.T) {
 	}
 	if out.Milestone == nil || !out.Milestone.Expired || out.Milestone.GroupID != 7 || out.Milestone.ProjectID != 0 {
 		t.Errorf("milestone = %+v, want expired, group_id 7 and no project_id", out.Milestone)
+	}
+	for name, expired := range map[string]*bool{"running": new(false), "not said": nil} {
+		t.Run("a milestone "+name, func(t *testing.T) {
+			if got := milestoneOutput(&gl.Milestone{ID: 5, Title: "v1.0", Expired: expired}); got.Expired || got.ID != 5 {
+				t.Errorf("milestoneOutput() = %+v, want milestone 5 not expired", got)
+			}
+		})
 	}
 	want := toolutil.BoardLabelDetailsOutput{
 		ID: 30, Name: "bug", Color: "#f00", TextColor: "#fff", Description: "A *bug*",

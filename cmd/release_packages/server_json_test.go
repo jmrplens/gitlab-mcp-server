@@ -442,6 +442,23 @@ func TestServerJSONCheck_AServerJSONThatIsNotJSON_IsRefused(t *testing.T) {
 	}
 }
 
+// TestServerJSONCheck_AServerJSONWhoseReadFails_IsRefused verifies that a
+// server.json that is there and cannot be read ends the check with the reason,
+// rather than being judged as a document with no packages.
+func TestServerJSONCheck_AServerJSONWhoseReadFails_IsRefused(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	if err := os.Symlink(unreadableFile(t), filepath.Join(root, "server.json")); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := newServerJSONCheck(root, "server.json", &stdout, &stderr, noEnv).run()
+	if want := "ERROR: server.json could not be read as JSON: read "; code != 1 || !strings.HasPrefix(stderr.String(), want) || stdout.Len() != 0 {
+		t.Errorf("exit %d, stdout %q, stderr %q, want 1, nothing and %q", code, stdout.String(), stderr.String(), want)
+	}
+}
+
 // TestServerJSONDifferences_EachNamesALineOfItsScenario holds the table of
 // differences to the record: a difference whose line its scenario does not
 // hold excuses nothing.

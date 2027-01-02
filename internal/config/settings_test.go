@@ -433,6 +433,25 @@ func TestSettingsLookups_FindTheirRows(t *testing.T) {
 	}
 }
 
+// TestSettingsInCLISection_AFlagWithNoRow_IsLeftOut verifies that a flag a
+// table lists and no row describes is left out rather than returned as a row
+// with no name, which the reference would print as an empty line. No compiled
+// table lists one ([TestSettingsTable_EveryFlagIsInOneCLITable]), so the table
+// read here is the test's own.
+func TestSettingsInCLISection_AFlagWithNoRow_IsLeftOut(t *testing.T) {
+	previous := cliLayout
+	t.Cleanup(func() { cliLayout = previous })
+	cliLayout = []CLIGroup{{Section: CLIGeneral, Flags: []string{"help", "no-such-flag", "transport"}}}
+
+	var flags []string
+	for _, row := range SettingsInCLISection(CLIGeneral) {
+		flags = append(flags, row.Flag)
+	}
+	if want := []string{"help", "transport"}; !slices.Equal(flags, want) {
+		t.Errorf("SettingsInCLISection(general) lists %q, want %q", flags, want)
+	}
+}
+
 // TestCLISection_HTTPOnly_IsTheHTTPModeTables pins which tables a stdio
 // server reads: the first three, and none of the HTTP mode ones.
 func TestCLISection_HTTPOnly_IsTheHTTPModeTables(t *testing.T) {

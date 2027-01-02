@@ -332,6 +332,59 @@ func TestMcpbBuild_AnInputItCannotRead_IsRefused(t *testing.T) {
 	}
 }
 
+// unreadableFile is a path the kernel reports as a regular file and refuses to
+// read, which a file without read permission is not for the privileged user
+// these tests may run as. It skips the test where the system has none.
+func unreadableFile(t *testing.T) string {
+	t.Helper()
+	const path = "/proc/self/mem"
+	if !regularFile(path) {
+		t.Skipf("%s is no regular file here", path)
+	}
+	if _, err := os.ReadFile(path); err == nil {
+		t.Skipf("%s reads here", path)
+	}
+	return path
+}
+
+// TestMcpbBuild_AnInputWhoseReadFails_IsRefused verifies that a file that is
+// there and cannot be read stops the build as one with the wrong content does,
+// with its path and why the read failed named and no bundle written: the
+// manifest and the third-party notices.
+func TestMcpbBuild_AnInputWhoseReadFails_IsRefused(t *testing.T) {
+	t.Parallel()
+
+	unreadable := unreadableFile(t)
+	var record buildRecord
+	readRecord(t, "build_mcpb.json", &record)
+	for _, tc := range []struct {
+		name, path, want string
+	}{
+		{name: "the manifest", path: manifestPath, want: "ERROR: mcpb/manifest.json could not be read as JSON: read "},
+		{name: "the notices", path: "dist/" + noticesName, want: "ERROR: dist/THIRD_PARTY_NOTICES could not be read: read "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := layOutTree(t, &record, buildRun{})
+			file := filepath.Join(root, filepath.FromSlash(tc.path))
+			if err := os.Remove(file); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(unreadable, file); err != nil {
+				t.Fatal(err)
+			}
+			got := runBuild(t, root, record.Version, buildRun{})
+			if got.code != 1 || !strings.HasPrefix(got.stderr, tc.want) || strings.Count(got.stderr, "\n") != 1 {
+				t.Errorf("exit %d and stderr %q, want 1 and one line %q", got.code, got.stderr, tc.want)
+			}
+			if left := bundlesLeft(root); len(left) != 0 {
+				t.Errorf("bundles left %q, want none", left)
+			}
+		})
+	}
+}
+
 // TestMcpbBuild_FindBinary_ADirectoryThatIsNotThere_HoldsNone verifies that
 // a dist directory that cannot be walked reads as holding no binary, said as
 // the missing binary it is.

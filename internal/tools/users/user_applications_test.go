@@ -156,13 +156,17 @@ func TestUserApplicationWrites_GranularScopes_ReachTheBody(t *testing.T) {
 }
 
 // TestUserApplicationWrites_GranularScopesRefused_SayWhy verifies both writes
-// refuse a grant GitLab would not take before any request, and name the
-// feature flag when GitLab answers 404 to one it was sent.
+// refuse a grant GitLab would not take before any request, name the feature
+// flag when GitLab answers 404 to one it was sent, and name what the fields
+// take when GitLab refuses the request itself with 400.
 func TestUserApplicationWrites_GranularScopesRefused_SayWhy(t *testing.T) {
 	valid := []tokengrantdata.GranularScopeInput{{Access: "user", Permissions: []string{"read_user"}}}
 	invalid := []tokengrantdata.GranularScopeInput{{Access: "user"}}
 	notFound := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	badRequest := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"Redirect URI must be an absolute URI."}`)
 	}))
 	create := func(c *gitlabclient.Client, scopes []tokengrantdata.GranularScopeInput) error {
 		_, err := UserApplicationCreate(t.Context(), c, UserApplicationCreateInput{Name: "CLI", RedirectURI: "https://example.com/cb", Scopes: "api", GranularScopes: scopes})
@@ -180,6 +184,8 @@ func TestUserApplicationWrites_GranularScopesRefused_SayWhy(t *testing.T) {
 		"update without permissions": {update(refusingClient(t), invalid), "granular_scopes[0].permissions"},
 		"create not found":           {create(notFound, valid), "granular_oauth_tokens"},
 		"update not found":           {update(notFound, valid), "granular_oauth_tokens"},
+		"create bad request":         {create(badRequest, valid), userApplicationInvalidHint},
+		"update bad request":         {update(badRequest, valid), userApplicationInvalidHint},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

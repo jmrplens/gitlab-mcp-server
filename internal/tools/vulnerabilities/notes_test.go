@@ -186,6 +186,10 @@ func TestNotes_Errors(t *testing.T) {
 			_, err := UpdateNote(ctx, c, NoteUpdateInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1, Body: "x"})
 			return err
 		}, status: http.StatusForbidden, want: "only the note's author"},
+		{name: "update not found", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := UpdateNote(ctx, c, NoteUpdateInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1, Body: "x"})
+			return err
+		}, status: http.StatusNotFound, want: noteWriteHint},
 		{name: "update server error", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := UpdateNote(ctx, c, NoteUpdateInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1, Body: "x"})
 			return err
@@ -196,6 +200,9 @@ func TestNotes_Errors(t *testing.T) {
 		{name: "delete not found", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return DeleteNote(ctx, c, NoteDeleteInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1})
 		}, status: http.StatusNotFound, want: "only the note's author"},
+		{name: "delete forbidden", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return DeleteNote(ctx, c, NoteDeleteInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1})
+		}, status: http.StatusForbidden, want: noteWriteHint},
 		{name: "delete server error", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return DeleteNote(ctx, c, NoteDeleteInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 1})
 		}, status: http.StatusInternalServerError, want: "vulnerability_note_delete"},
