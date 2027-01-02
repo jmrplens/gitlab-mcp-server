@@ -40,8 +40,8 @@ func document(pkg, name, text string) graphqldocs.Document {
 // both sets of documents at once: a document the release accepts passes, one
 // it refuses with no declaration fails the run, one a declaration answers is
 // counted and passes, a declaration answering nothing fails the run, a
-// client-go shell nobody can render is named rather than judged, and the two
-// sides are counted apart.
+// client-go shell nobody can render is named rather than judged while one the
+// walk rendered is judged like a constant, and the two sides are counted apart.
 func TestJudgeRelease_SortsEveryRefusalByTheDeclarations(t *testing.T) {
 	schema := cmdutil.Must(graphqlschema.Load([]byte(narrowRelease)))
 	own := []graphqldocs.Document{
@@ -52,6 +52,10 @@ func TestJudgeRelease_SortsEveryRefusalByTheDeclarations(t *testing.T) {
 	sdk := sdkRead{documents: []graphqldocs.Document{
 		document(graphqldocs.SDKImportPath, "sdkAccepted", "query { ok }"),
 		document(graphqldocs.SDKImportPath, "sdkSelectsANewField", "query { closedBy }"),
+		{
+			Package: graphqldocs.SDKImportPath, Name: "assembled", Position: token.Position{Filename: "/mod/workitems.go", Line: 5},
+			Text: "query { ok }", Assembly: &graphqldocs.Assembly{},
+		},
 		{
 			Package: graphqldocs.SDKImportPath, Name: "shell", Position: token.Position{Filename: "/mod/workitems.go", Line: 9},
 			Text: "query { {{ .Fields }} }", Assembly: &graphqldocs.Assembly{Unrendered: "the fields are the caller's"},
@@ -80,8 +84,32 @@ func TestJudgeRelease_SortsEveryRefusalByTheDeclarations(t *testing.T) {
 		t.Errorf("unjudged = %v, want the shell named with where it is and why", verdict.unjudged)
 	}
 	counts := [4]int{verdict.judged, verdict.ownRefusals, verdict.sdkJudged, verdict.sdkRefusals}
-	if counts != [4]int{3, 2, 2, 1} {
-		t.Errorf("judged, refused, client-go judged, client-go refused = %v, want [3 2 2 1]", counts)
+	if counts != [4]int{3, 2, 3, 1} {
+		t.Errorf("judged, refused, client-go judged, client-go refused = %v, want [3 2 3 1]", counts)
+	}
+}
+
+// TestJudgeRelease_ADeclarationOfAnotherDocument_AnswersNothing verifies that a
+// declaration answers the document it names and no other of the same package,
+// and that the declaration left over fails the run on its own.
+func TestJudgeRelease_ADeclarationOfAnotherDocument_AnswersNothing(t *testing.T) {
+	schema := cmdutil.Must(graphqlschema.Load([]byte(narrowRelease)))
+	documents := []graphqldocs.Document{document("fixture/saas", "declared", "query { orbit }")}
+	declarations := []releaseDeclaration{
+		{Package: "fixture/saas", Document: "another", Reason: "a document of the same package that is accepted"},
+		{Package: "fixture/saas", Document: "declared", Reason: "served by GitLab.com alone"},
+	}
+
+	verdict := judgeRelease(schema, documents, sdkRead{}, declarations)
+
+	if len(verdict.refused) != 0 || len(verdict.declared) != 1 {
+		t.Errorf("refused = %v, declared = %v; want the one refusal answered", labels(verdict.refused), labels(verdict.declared))
+	}
+	if len(verdict.stale) != 1 || verdict.stale[0].Document != "another" {
+		t.Errorf("stale = %+v, want the declaration of the other document", verdict.stale)
+	}
+	if !verdict.failed() {
+		t.Error("the pass does not fail a run whose only finding is a stale declaration")
 	}
 }
 
@@ -142,6 +170,7 @@ func TestDocumentLabel_Shapes_NameTheOperationOfAnInlineDocument(t *testing.T) {
 		{name: "a named document", document: document("fixture/ok", "accepted", "query Accepted { ok }"), want: "accepted"},
 		{name: "an inline operation", document: document("fixture/ok", "", "query GetLater { later }"), want: "an inline document (GetLater)"},
 		{name: "an anonymous inline query", document: document("fixture/ok", "", "query { ok }"), want: "an inline document"},
+		{name: "an inline fragment definition", document: document("fixture/ok", "", "fragment Fields on Query { ok }"), want: "an inline document"},
 		{name: "text that does not parse", document: document("fixture/ok", "", "query {"), want: "an inline document"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {

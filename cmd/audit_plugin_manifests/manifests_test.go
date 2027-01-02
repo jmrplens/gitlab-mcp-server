@@ -19,6 +19,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -168,6 +169,29 @@ func TestRun_TheRepositorysManifests_Pass(t *testing.T) {
 	}
 }
 
+// TestServerRules_ValuesThatAreNotStrings_AreLeftToTheSchema verifies that the
+// rules read the strings of args and env and nothing else: a number among them
+// is the schema's to refuse, so it adds no problem here and hides none of the
+// strings beside it.
+func TestServerRules_ValuesThatAreNotStrings_AreLeftToTheSchema(t *testing.T) {
+	t.Parallel()
+
+	rules := func(env map[string]any) []string {
+		return serverRules(&manifest{path: mcpConfigPath, doc: map[string]any{"mcpServers": map[string]any{serverKey: map[string]any{
+			"type": "stdio", "command": dockerCommand,
+			"args": []any{"run", float64(1), "-i", imagePrefix + "latest"},
+			"env":  env,
+		}}}})
+	}
+	if got := rules(map[string]any{"A": float64(3), "B": "${PLUGIN_DATA}/b"}); len(got) != 0 {
+		t.Errorf("problems %q, want none for a number in args and in env", got)
+	}
+	want := mcpConfigPath + " uses ${...} interpolation Agent Plugins does not expand"
+	if got := rules(map[string]any{"A": float64(3), "B": "${HOME}"}); !slices.Equal(got, []string{want}) {
+		t.Errorf("problems %q, want %q for the string beside the number", got, want)
+	}
+}
+
 // TestCheckManifests_SingleFaults_AreReportedOnceInTheScriptsWords verifies
 // the exact output of the rules kept in code, one fault at a time on the
 // committed manifests, and that each is reported alone where nothing else
@@ -198,6 +222,10 @@ func TestCheckManifests_SingleFaults_AreReportedOnceInTheScriptsWords(t *testing
 		},
 		{
 			name: "a PLUGIN_ROOT and then a HOME", file: "mcp.json", from: `"--rm",`, to: `"${PLUGIN_ROOT}/${HOME}",`,
+			want: []string{"mcp.json uses ${...} interpolation Agent Plugins does not expand"},
+		},
+		{
+			name: "a PLUGIN_DATA and then a HOME", file: "mcp.json", from: `"--rm",`, to: `"${PLUGIN_DATA}/${HOME}",`,
 			want: []string{"mcp.json uses ${...} interpolation Agent Plugins does not expand"},
 		},
 		{

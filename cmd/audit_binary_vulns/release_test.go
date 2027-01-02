@@ -85,8 +85,8 @@ func TestMainModule_IsTheModuleTheOnlyRootNames(t *testing.T) {
 // TestAffects_ReadsTheRangesAsGovulncheckDoes covers the range semantics the
 // judgement relies on: an introduction at "0", a fix, a range whose events are
 // written out of order, a fix backported to an older line, a reintroduction,
-// and the ranges that affect every version because they say nothing a
-// version can fall outside of.
+// a second introduction before the fix, and the ranges that affect every
+// version because they say nothing a version can fall outside of.
 func TestAffects_ReadsTheRangesAsGovulncheckDoes(t *testing.T) {
 	t.Parallel()
 
@@ -128,6 +128,13 @@ func TestAffects_ReadsTheRangesAsGovulncheckDoes(t *testing.T) {
 		{name: "newer line before its fix", ranges: backported, version: "v3.5.1", want: true},
 		{name: "reintroduced", ranges: reintroduced, version: "v3.9.0", want: true},
 		{name: "fixed again", ranges: reintroduced, version: "v3.10.0", want: false},
+		{
+			name: "introduced again before the fix",
+			ranges: []osvRange{{Type: "SEMVER", Events: []osvEvent{
+				{Introduced: "0"}, {Introduced: "3.1.0"}, {Fixed: "3.4.0"},
+			}}},
+			version: "v3.2.0", want: true,
+		},
 		{name: "no ranges", ranges: nil, version: "v3.9.0", want: true},
 		{name: "no SEMVER range", ranges: []osvRange{{Type: "GIT", Events: []osvEvent{{Fixed: "abc"}}}}, version: "v3.9.0", want: true},
 		{name: "a range with no events", ranges: []osvRange{{Type: "SEMVER"}}, version: "v3.9.0", want: true},
@@ -137,6 +144,34 @@ func TestAffects_ReadsTheRangesAsGovulncheckDoes(t *testing.T) {
 
 			if got := affects(tc.ranges, tc.version); got != tc.want {
 				t.Errorf("affects(%+v, %s) = %v, want %v", tc.ranges, tc.version, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestEventBefore_OrdersByTheVersionNamed verifies the order the events of a
+// range are read in: by the version each names, an introduction at "0" first,
+// and two of those equal, so neither is before the other and the sort keeps
+// them as the advisory wrote them.
+func TestEventBefore_OrdersByTheVersionNamed(t *testing.T) {
+	t.Parallel()
+
+	zero := osvEvent{Introduced: "0"}
+	for _, tc := range []struct {
+		name string
+		a, b osvEvent
+		want bool
+	}{
+		{name: "the introduction at 0 before a fix", a: zero, b: osvEvent{Fixed: "0.0.1"}, want: true},
+		{name: "a fix before the introduction at 0", a: osvEvent{Fixed: "0.0.1"}, b: zero},
+		{name: "two introductions at 0", a: zero, b: zero},
+		{name: "a fix before a later introduction", a: osvEvent{Fixed: "3.9.0"}, b: osvEvent{Introduced: "3.10.0"}, want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := eventBefore(tc.a, tc.b); got != tc.want {
+				t.Errorf("eventBefore(%+v, %+v) = %v, want %v", tc.a, tc.b, got, tc.want)
 			}
 		})
 	}

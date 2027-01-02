@@ -153,7 +153,7 @@ func TestUpstreamReferences_EachSpellingGitLabResolves_IsFound(t *testing.T) {
 func TestDescription_AnUpstreamReference_FailsAndIsNamed(t *testing.T) {
 	t.Parallel()
 
-	code, output := judgeFiles(t, "Follow gitlab-org/api/client-go!3063", "Refs #1114\n\nSee https://gitlab.com/gitlab-org/gitlab/-/issues/1 and `gitlab-org/gitlab#2`.\n")
+	code, output := judgeFiles(t, "Follow gitlab-org/api/client-go!3063", "Refs #1114\n\nSee https://gitlab.com/gitlab-org/gitlab/-/issues/1 and `gitlab-org/gitlab#2`.\nAgain gitlab-org/gitlab#2.\n")
 	if absent := lacking(output,
 		"title: Follow gitlab-org/api/client-go!3063\n",
 		"body:3:See https://gitlab.com/gitlab-org/gitlab/-/issues/1 and `gitlab-org/gitlab#2`.\n",
@@ -169,6 +169,9 @@ func TestDescription_AnUpstreamReference_FailsAndIsNamed(t *testing.T) {
 		"Re-check with: make check-pr-description",
 	); len(absent) > 0 {
 		t.Errorf("output lacks %q:\n%s", absent, output)
+	}
+	if !strings.Contains(output, "body:4:") || strings.Count(output, "    gitlab-org/gitlab#2\n") != 1 {
+		t.Errorf("a reference written on two lines is not listed by each line and named once:\n%s", output)
 	}
 	if strings.Contains(output, "body:1:") {
 		t.Errorf("a bare issue number was reported:\n%s", output)

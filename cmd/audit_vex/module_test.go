@@ -57,14 +57,18 @@ func TestReadGoMod_ReadsTheModuleDirective(t *testing.T) {
 // TestReadGoMod_ReadsEveryRequireDirective covers a requirement written on
 // one line and in a block, quoted and marked indirect, and the directives
 // beside them that name modules without requiring them, which a reader of
-// require lines alone would otherwise take for requirements.
+// require lines alone would otherwise take for requirements. A directive cut
+// short, which go itself refuses, is passed over rather than read past its
+// end.
 func TestReadGoMod_ReadsEveryRequireDirective(t *testing.T) {
 	t.Parallel()
 
-	content := `module example.com/fixture
+	content := `module
+module example.com/fixture
 
 go 1.27
 
+require example.com/unversioned
 require example.com/single v1.0.0
 
 require (

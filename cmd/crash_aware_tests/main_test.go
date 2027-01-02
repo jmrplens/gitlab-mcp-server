@@ -284,8 +284,9 @@ func crashTable(rows ...string) string {
 }
 
 // TestRun_ARerunThatDoesNotPass_FailsTheRun verifies each way a rerun fails
-// the run: a package crashing again, one failing, a rerun gotestsum exits
-// non-zero on with a clean stream, and a rerun that wrote no stream at all.
+// the run: a package crashing again, one failing, whatever status gotestsum
+// gives, a rerun gotestsum exits non-zero on with a clean stream, and a rerun
+// that wrote no stream at all.
 func TestRun_ARerunThatDoesNotPass_FailsTheRun(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -300,6 +301,11 @@ func TestRun_ARerunThatDoesNotPass_FailsTheRun(t *testing.T) {
 		{
 			name:     "a pass and a failure",
 			s:        suite{streams: map[string]string{"first": "crash.json", "rerun": "rerun-fail.json"}, statuses: map[string]int{"rerun": 1}},
+			outcomes: [2]string{"passed", "failed"},
+		},
+		{
+			name:     "a pass and a failure under a zero status",
+			s:        suite{streams: map[string]string{"first": "crash.json", "rerun": "rerun-fail.json"}},
 			outcomes: [2]string{"passed", "failed"},
 		},
 		{

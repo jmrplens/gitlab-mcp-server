@@ -475,7 +475,9 @@ func envVarsOf(body *ast.BlockStmt, names *types.Info) envVars {
 	hold := func(id *ast.Ident) {
 		if object := names.ObjectOf(id); object != nil {
 			envs.held[object] = true
-		} else if id.Name != "_" {
+		} else {
+			// The blank identifier lands here as well, and matches nothing,
+			// since no expression can name it.
 			envs.elsewhere[id.Name] = true
 		}
 	}
