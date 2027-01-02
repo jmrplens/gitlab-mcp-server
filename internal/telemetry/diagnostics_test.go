@@ -446,6 +446,10 @@ func TestNewCredentialRedactor_WhatAnyVariableHoldsIsSubstituted(t *testing.T) {
 			"unexpected " + secret, "unexpected [redacted]",
 		},
 		{
+			"one line of a key with carriage returns", "OTEL_EXPORTER_OTLP_CLIENT_KEY", "-----BEGIN PRIVATE KEY-----\r" + secret + "\r-----END PRIVATE KEY-----",
+			"unexpected " + secret, "unexpected [redacted]",
+		},
+		{
 			"a login taken for the host", endpoint, "user:" + secret + "@127.0.0.1:4317",
 			"dial tcp: lookup user:" + secret + "@127.0.0.1:4317", "dial tcp: lookup [redacted]",
 		},

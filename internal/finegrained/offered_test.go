@@ -127,17 +127,47 @@ func offeredTable() *Table {
 // TestTable_OfferedOnly_NamesEachConditionalBoundaryOfAGroup verifies a group
 // is worded with an offer per permission and boundary the token creation page
 // restricts, in the words the grant names the permission by, written once
-// when the group repeats the permission; that a boundary the group does not
-// accept is left out although the assignable restricts it; and that a
-// permission no token can be granted, or a table that names no assignable per
-// permission, offers nothing.
+// when the group repeats the permission and apart when another permission is
+// offered at the same boundary, or the same words under other conditions; that
+// a boundary the group does not accept is left out although the assignable
+// restricts it; and that a permission no token can be granted, or a table that
+// names no assignable per permission, offers nothing.
 func TestTable_OfferedOnly_NamesEachConditionalBoundaryOfAGroup(t *testing.T) {
+	// restrictedPlain is the table with the second assignable offered under
+	// conditions of its own at the instance, where the first is too.
+	restrictedPlain := func(condition Condition) *Table {
+		table := offeredTable()
+		table.Assignables[1].When = []Offering{{Condition: condition, At: BoundaryInstance}}
+		return table
+	}
 	tests := []struct {
 		name  string
 		table *Table
 		group Group
 		want  []Offer
 	}{
+		{
+			name:  "two_permissions_at_one_boundary",
+			table: restrictedPlain(ConditionAdmin | ConditionSelfManaged),
+			group: Group{Perms: []uint16{0, 1}, Any: BoundaryInstance},
+			want: []Offer{
+				{Permission: "Member Role: Create", At: "instance", When: []string{"admin", "self_managed"}},
+				{Permission: "Plain: Read", At: "instance", When: []string{"admin", "self_managed"}},
+			},
+		},
+		{
+			name: "one_wording_under_two_conditions",
+			table: func() *Table {
+				table := restrictedPlain(ConditionSaaS)
+				table.Display[1] = table.Display[0]
+				return table
+			}(),
+			group: Group{Perms: []uint16{0, 1}, Any: BoundaryInstance},
+			want: []Offer{
+				{Permission: "Member Role: Create", At: "instance", When: []string{"admin", "self_managed"}},
+				{Permission: "Member Role: Create", At: "instance", When: []string{"saas"}},
+			},
+		},
 		{
 			name:  "every_boundary",
 			table: offeredTable(),

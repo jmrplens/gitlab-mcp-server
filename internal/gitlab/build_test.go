@@ -197,6 +197,36 @@ func TestResolveBuild_AVersionThatNamedNoBuild_IsNotAskedAgain(t *testing.T) {
 	}
 }
 
+// TestResolveBuild_ARefusedVersion_IsNotAskedAgain verifies that a token
+// GitLab refused the version, which asking again does not change, is told the
+// build by the license route without a second version read.
+func TestResolveBuild_ARefusedVersion_IsNotAskedAgain(t *testing.T) {
+	refused := buildAnswer{http.StatusForbidden, `{"error":"insufficient_granular_scope"}`}
+	instance := newBuildInstance(t, refused, buildAnswer{http.StatusForbidden, forbiddenLicenseAnswer})
+	client := instance.client(t)
+	if _, answered := client.ReadVersion(t.Context()); !answered {
+		t.Fatal("the refusal of the version is not read as an answer")
+	}
+	if _, known := client.VersionRefusal(); !known {
+		t.Fatal("the refusal of the version is not kept")
+	}
+	if got := client.ResolveBuild(t.Context()); got != edition.BuildEnterprise {
+		t.Errorf("ResolveBuild() = %s, want ee", got)
+	}
+	if got := instance.times("/version"); got != 1 {
+		t.Errorf("the version was asked %d times, want once", got)
+	}
+}
+
+// TestBuild_AnAddressThatDoesNotParse_IsNotGitLabDotCom verifies that a client
+// whose address cannot be read as one is taken for an instance that has not
+// said its build, rather than for GitLab.com or a crash.
+func TestBuild_AnAddressThatDoesNotParse_IsNotGitLabDotCom(t *testing.T) {
+	if got := (&Client{baseURL: "https://staging.gitlab.com:port"}).Build(); got != edition.BuildUnknown {
+		t.Errorf("Build() = %s, want unknown", got)
+	}
+}
+
 // TestTierResolution_Unread_NamesWhatIsAskedAgain verifies the names a line
 // about an answer to ask again gives: the steps left unread, and the build.
 func TestTierResolution_Unread_NamesWhatIsAskedAgain(t *testing.T) {

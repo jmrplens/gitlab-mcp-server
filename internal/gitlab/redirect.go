@@ -111,7 +111,8 @@ const projectsRoute = "/api/v4/projects/"
 // It touches nothing else: the hop has to be a 301, from a project named by a
 // path, whose slash client-go escapes, to one named by a numeric ID, which is
 // the one form that redirect has, and the caller applies it only to a hop
-// that stayed on the instance.
+// that stayed on the instance. A path that opens with two slashes is left
+// too, since it reads as another host's address and not as a path.
 func restoreMovedProjectPath(req *http.Request, via []*http.Request) {
 	if req.Response == nil || req.Response.StatusCode != http.StatusMovedPermanently || len(via) == 0 {
 		return
@@ -124,7 +125,7 @@ func restoreMovedProjectPath(req *http.Request, via []*http.Request) {
 	if !named || !moved || !strings.Contains(strings.ToUpper(oldProject), "%2F") || strings.Trim(newProject, "0123456789") != "" {
 		return
 	}
-	if next, err := req.URL.Parse(prefix + newProject + asked); err == nil {
+	if next, err := req.URL.Parse(prefix + newProject + asked); err == nil && next.Host == req.URL.Host {
 		req.URL.Path, req.URL.RawPath = next.Path, next.RawPath
 	}
 }

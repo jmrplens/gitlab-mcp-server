@@ -29,6 +29,7 @@ func TestTable_OAuthRefusal_NamesTheRefusedRoutesAndWhetherEveryWaySendsOne(t *t
 	}{
 		{name: "every way", row: &Requirement{Paths: [][]uint32{{1}, {0, 1}}}, routes: []string{"DELETE /tokens/self", "GET /tokens/self"}, everyWay: true},
 		{name: "some ways", row: &Requirement{Paths: [][]uint32{{0}, {2}}}, routes: []string{"GET /tokens/self"}},
+		{name: "some ways, the refused one last", row: &Requirement{Paths: [][]uint32{{2}, {0}}}, routes: []string{"GET /tokens/self"}},
 		{name: "none", row: &Requirement{Paths: [][]uint32{{2}}}},
 		{name: "no way", row: &Requirement{}},
 		{name: "no row", row: nil},

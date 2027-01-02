@@ -169,6 +169,31 @@ func redirectedRequest(t *testing.T, hops []string, authorization string) *http.
 	return req
 }
 
+// TestBaseLoginTransport_AnAnswerThatNamesNoRequest_EndsTheChain verifies that
+// a request made on an answer that does not say which request it is to, as a
+// transport other than net/http's may leave it, is judged by its own address:
+// the chain ends there, and the login goes to the instance alone.
+func TestBaseLoginTransport_AnAnswerThatNamesNoRequest_EndsTheChain(t *testing.T) {
+	t.Parallel()
+
+	const instance = "https://gitlab.example.com"
+	for address, want := range map[string]bool{instance + "/a": true, "https://evil.example/a": false} {
+		t.Run(address, func(t *testing.T) {
+			t.Parallel()
+
+			req := newRedirectRequest(t, address)
+			req.Response = &http.Response{}
+			base, err := url.Parse(instance)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := (&baseLoginTransport{instance: base}).neverLeft(req); got != want {
+				t.Errorf("neverLeft() = %t, want %t", got, want)
+			}
+		})
+	}
+}
+
 // TestBaseLoginTransport_OnlyAChainThatNeverLeft_CarriesTheLogin verifies which
 // requests are given the login: those to the instance's own origin, reached
 // without passing through another host, that carry no Authorization header.
