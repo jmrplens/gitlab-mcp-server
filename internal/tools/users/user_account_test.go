@@ -357,6 +357,29 @@ func TestFormatAccountMarkdown_RendersEachOutput(t *testing.T) {
 	}
 }
 
+// TestFormatPreferencesMarkdown_HalfAWorkingWindow_HasNoRow verifies that the
+// working hours are a row only when GitLab sent both ends of the window: an
+// account can store one of them, or neither, and one end is no window.
+func TestFormatPreferencesMarkdown_HalfAWorkingWindow_HasNoRow(t *testing.T) {
+	nine := int64(540)
+	tests := []struct {
+		name string
+		out  PreferencesOutput
+	}{
+		{name: "neither end", out: PreferencesOutput{EmojiSkinTone: "dark"}},
+		{name: "a start alone", out: PreferencesOutput{EmojiSkinTone: "dark", MobilePushWorkingHoursStart: &nine}},
+		{name: "an end alone", out: PreferencesOutput{EmojiSkinTone: "dark", MobilePushWorkingHoursEnd: &nine}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			md := FormatPreferencesMarkdownString(tt.out)
+			if !strings.Contains(md, "- **Emoji skin tone**: dark\n") || strings.Contains(md, "**Working hours**") {
+				t.Errorf("markdown = %q, want the card without a working hours row", md)
+			}
+		})
+	}
+}
+
 // refusingClient fails the test on any request it receives.
 func refusingClient(t *testing.T) *gitlabclient.Client {
 	t.Helper()

@@ -238,7 +238,7 @@ func VSCodeSettingsGet(ctx context.Context, client *gitlabclient.Client, input V
 	}
 	return VSCodeSettingOutput{
 		ResourceName: input.ResourceName,
-		Found:        resp == nil || resp.StatusCode != http.StatusNoContent,
+		Found:        resp.StatusCode != http.StatusNoContent,
 		Content:      answer.Content, Machines: answer.Machines, Version: answer.Version, MachineID: answer.MachineID,
 	}, nil
 }
@@ -266,11 +266,9 @@ func VSCodeSettingsUpdate(ctx context.Context, client *gitlabclient.Client, inpu
 	if err != nil {
 		return VSCodeUpdateOutput{}, toolutil.WrapErrWithStatusHint(opVSCodeUpdate, err, http.StatusBadRequest, vscodeResourceHint)
 	}
-	out := VSCodeUpdateOutput{ResourceName: input.ResourceName, Stored: true}
-	if resp != nil {
-		out.ETag = vscodeVersionID(resp.Header.Get("Etag"))
-	}
-	return out, nil
+	return VSCodeUpdateOutput{
+		ResourceName: input.ResourceName, Stored: true, ETag: vscodeVersionID(resp.Header.Get("Etag")),
+	}, nil
 }
 
 // VSCodeSettingsDeleteAll deletes every resource the caller stored (DELETE
