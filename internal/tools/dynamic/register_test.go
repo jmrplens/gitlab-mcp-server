@@ -7686,6 +7686,19 @@ type testEnumStringer string
 // String returns the display label for testEnumStringer.
 func (value testEnumStringer) String() string { return string(value) }
 
+// TestSchemaPropertyDescriptions_TheRegistrationFeaturesCondition_IsNotSearched
+// verifies the condition the descriptions of the inputs registration features
+// open state in the same words is left out of what a query matches: a query
+// about a runner's registration token is not about a board's scope.
+func TestSchemaPropertyDescriptions_TheRegistrationFeaturesCondition_IsNotSearched(t *testing.T) {
+	schema := map[string]any{"properties": map[string]any{
+		"weight": map[string]any{"description": "Weight of the board. Needs " + toolutil.RegistrationFeaturesNeed + "."},
+	}}
+	if got := schemaPropertyDescriptions(schema); len(got) != 1 || got[0] != "weight of the board needs" {
+		t.Errorf("schemaPropertyDescriptions() = %q, want the condition left out", got)
+	}
+}
+
 // TestSchemaSearchTermHelpers_Branches verifies schema descriptions and enum
 // values are extracted from mixed JSON-schema shapes. It covers non-object
 // properties, empty descriptions, stringers, numbers, booleans, and strings.

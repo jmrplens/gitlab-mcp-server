@@ -20,6 +20,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/netfixture"
 )
@@ -208,6 +209,28 @@ func TestRunCheck_AWorkingConfiguration_ReportsWhatAClientIsServed(t *testing.T)
 				if !strings.Contains(printed, want) {
 					t.Errorf("report does not carry %q:\n%s", want, printed)
 				}
+			}
+		})
+	}
+}
+
+// TestCheckBuildLine_EachBuild_IsNamed holds the build line of the report to
+// one wording per build, GitLab.com among them, which no stand-in on the
+// loopback interface can be taken for.
+func TestCheckBuildLine_EachBuild_IsNamed(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		build edition.Build
+		want  string
+	}{
+		{"unknown", edition.BuildUnknown, "not readable with this token, so what only Enterprise Edition has is withheld at Free"},
+		{"Community Edition", edition.BuildCommunity, "Community Edition"},
+		{"Enterprise Edition", edition.BuildEnterprise, "Enterprise Edition"},
+		{"GitLab.com", edition.BuildGitLabDotCom, "GitLab.com, which runs Enterprise Edition"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := checkBuildLine(tc.build); got != tc.want {
+				t.Errorf("checkBuildLine() = %q, want %q", got, tc.want)
 			}
 		})
 	}

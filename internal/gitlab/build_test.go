@@ -243,15 +243,29 @@ func TestLicenseRouteBuild_ARequestThatCannotBeMadeOrRead_TellsNothing(t *testin
 	}
 }
 
-// TestBuild_GitLabDotCom_IsEnterpriseEditionUnasked verifies that GitLab.com is
-// asked nothing for its build.
-func TestBuild_GitLabDotCom_IsEnterpriseEditionUnasked(t *testing.T) {
-	client, err := NewClient(newTestConfig("https://"+GitLabDotComHost, testValidToken))
-	if err != nil {
-		t.Fatalf(fmtNewClientErr, err)
-	}
-	if got := client.Build(); got != edition.BuildEnterprise {
-		t.Errorf("Build() = %s, want ee", got)
+// TestBuild_GitLabDotCom_IsToldByItsHostUnasked verifies that GitLab.com is
+// asked nothing for its build, that a host below it counts as GitLab itself
+// counts one, and that a host that only spells it, or a Dedicated instance, is
+// told nothing by its name.
+func TestBuild_GitLabDotCom_IsToldByItsHostUnasked(t *testing.T) {
+	for host, want := range map[string]edition.Build{
+		GitLabDotComHost:                edition.BuildGitLabDotCom,
+		"staging.gitlab.com":            edition.BuildGitLabDotCom,
+		"Staging.GitLab.com":            edition.BuildGitLabDotCom,
+		"notgitlab.com":                 edition.BuildUnknown,
+		"gitlab.com.example.org":        edition.BuildUnknown,
+		"tenant.gitlab-dedicated.com":   edition.BuildUnknown,
+		"gitlab.example.com/gitlab.com": edition.BuildUnknown,
+	} {
+		t.Run(host, func(t *testing.T) {
+			client, err := NewClient(newTestConfig("https://"+host, testValidToken))
+			if err != nil {
+				t.Fatalf(fmtNewClientErr, err)
+			}
+			if got := client.Build(); got != want {
+				t.Errorf("Build() = %s, want %s", got, want)
+			}
+		})
 	}
 }
 

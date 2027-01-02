@@ -3686,7 +3686,11 @@ func settingsUpdateSurfaces() []config.ServerConfig {
 // whether the served schema described the setting or not and whatever it is set
 // to, and one the instance has is sent.
 func TestCreateServer_SettingsUpdateOfASettingTheInstanceDoesNotHave_IsRefusedOnEverySurface(t *testing.T) {
-	const noBuild, noLicense = "needs GitLab Enterprise Edition", "needs GitLab Premium or Ultimate"
+	const (
+		noBuild        = "needs GitLab Enterprise Edition, and"
+		noLicense      = "needs GitLab Premium or Ultimate, and"
+		noRegistration = "needs GitLab Premium or Ultimate, or a self-managed Enterprise Edition with registration features turned on, and"
+	)
 	calls := []struct {
 		name  string
 		patch map[string]any
@@ -3697,7 +3701,7 @@ func TestCreateServer_SettingsUpdateOfASettingTheInstanceDoesNotHave_IsRefusedOn
 		{name: "one every instance has", patch: map[string]any{"signup_enabled": false}},
 		{name: "one the schema describes", patch: map[string]any{"signup_enabled": false, "duo_availability": "never_on"}, refused: map[edition.Build]string{edition.BuildCommunity: noBuild}},
 		{name: "one the schema does not", patch: map[string]any{"elasticsearch_search": true}, refused: map[edition.Build]string{edition.BuildCommunity: noBuild}},
-		{name: "a null", patch: map[string]any{"maintenance_mode_message": nil}, refused: map[edition.Build]string{edition.BuildCommunity: noBuild}},
+		{name: "a null", patch: map[string]any{"maintenance_mode_message": nil}, refused: map[edition.Build]string{edition.BuildCommunity: noRegistration}},
 		{name: "one GitLab drops without a license", patch: map[string]any{"npm_package_requests_forwarding": true}, refused: map[edition.Build]string{edition.BuildCommunity: noLicense, edition.BuildEnterprise: noLicense}},
 	}
 	for _, build := range []edition.Build{edition.BuildCommunity, edition.BuildEnterprise} {
@@ -7984,18 +7988,19 @@ func TestToolSearchDescription_AnActionCommunityEditionLacks_SaysTheBuild(t *tes
 	if err != nil {
 		t.Fatalf("buildToolSearchCatalog: %v", err)
 	}
-	for id, marked := range map[actioncatalog.ActionID]bool{"admin.license_get": true, "release.evidence_create": true, "release.get": false} {
+	for id, mark := range map[actioncatalog.ActionID]string{
+		"admin.license_get":       "[Enterprise Edition build only] ",
+		"release.evidence_create": "[Enterprise Edition build only] ",
+		"group.wiki_list":         "[Premium, or Enterprise Edition with registration features] ",
+		"release.get":             "",
+	} {
 		t.Run(string(id), func(t *testing.T) {
 			action, ok := catalog.Action(id)
 			if !ok {
 				t.Fatalf("a search at Free does not list %s", id)
 			}
-			got := toolSearchDescription(action)
-			if strings.HasPrefix(got, toolSearchEnterpriseMark) != marked {
-				t.Errorf("the row reads %q, want the build named: %t", got, marked)
-			}
-			if !strings.HasSuffix(got, truncateDescription(actionSearchDescription(action))) {
-				t.Errorf("the row reads %q, want it to end with the action's own description", got)
+			if got, want := toolSearchDescription(action), mark+truncateDescription(actionSearchDescription(action)); got != want {
+				t.Errorf("the row reads %q, want %q", got, want)
 			}
 		})
 	}

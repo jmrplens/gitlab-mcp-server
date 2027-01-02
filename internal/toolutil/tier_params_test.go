@@ -253,6 +253,31 @@ func TestTierPrunedParams_PathsThroughOneParam_AreEachSpelledAsTheyAre(t *testin
 	}
 }
 
+// TestTierPrunedParams_NumbersAmongTheValuesOfOneParam_AreEachFound verifies
+// that a param whose paths name two numbers and a text finds each of them in a
+// call, in whichever order the paths are read.
+func TestTierPrunedParams_NumbersAmongTheValuesOfOneParam_AreEachFound(t *testing.T) {
+	route := ActionRoute{TierPruned: map[string]string{
+		ValuePath("access_level", "5"): "premium", ValuePath("access_level", "25"): "ultimate", ValuePath("access_level", "admin"): "premium",
+	}}
+	for _, tc := range []struct {
+		name  string
+		given any
+		want  []string
+	}{
+		{"the first number", float64(5), []string{"access_level=5"}},
+		{"the second number", float64(25), []string{"access_level=25"}},
+		{"the text", "ADMIN", []string{"access_level=admin"}},
+		{"a number the instance takes", float64(30), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := TierPrunedParams(route, map[string]any{"access_level": tc.given}); !slices.Equal(got, tc.want) {
+				t.Errorf("TierPrunedParams() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // prunedPathsRoute is a route whose instance does not serve count members of
 // its settings object, as many as a Community Edition one lacks of the
 // settings of an instance.
@@ -475,6 +500,59 @@ func TestTierPrunedRoots_NamesTheParamsAPrunedFieldSitsIn(t *testing.T) {
 	}
 }
 
+// TestDroppableRoots_NamesTheParamsAMemberIsTakenOutOf verifies that only a
+// root param a droppable member sits in is named: not one refused whatever it
+// holds, not one the instance lacks a value of, and not one with a member whose
+// null is a value.
+func TestDroppableRoots_NamesTheParamsAMemberIsTakenOutOf(t *testing.T) {
+	route := ActionRoute{
+		TierPruned: map[string]string{
+			"weight": "premium", "filters.weight": "premium", "push[].role_id": "ultimate", "sort=WEIGHT": "premium",
+			"include[]=status": "premium", "rows[].type=EPIC": "premium", "settings.forwarding": "premium",
+		},
+		MemberNeeds: map[string]string{"settings.forwarding": "premium", "sort=WEIGHT": "premium", "include[]=status": "premium", "rows[].type=EPIC": "premium"},
+	}
+	if got, want := DroppableRoots(route), []string{"filters", "push"}; !slices.Equal(got, want) {
+		t.Errorf("DroppableRoots() = %v, want %v", got, want)
+	}
+}
+
+// TestTierPrunedParams_ANumberAmongTextValues_IsStillFound verifies that a
+// number a call gives is judged where the paths name one beside the texts, and
+// names nothing where they name texts alone.
+func TestTierPrunedParams_ANumberAmongTextValues_IsStillFound(t *testing.T) {
+	route := ActionRoute{TierPruned: map[string]string{"level[]=PLANNER": "premium", "level[]=5": "premium", "sort[]=WEIGHT": "premium"}}
+	params := map[string]any{"level": []any{float64(30), float64(5)}, "sort": []any{float64(5)}}
+	if got, want := TierPrunedParams(route, params), []string{"level[1]=5"}; !slices.Equal(got, want) {
+		t.Errorf("TierPrunedParams() = %v, want %v", got, want)
+	}
+}
+
+// TestPrunedReading_NumbersWhereThePathsNameTexts_AreNotSpelled holds what the
+// reading spends on a list of numbers given to a param whose paths name texts
+// alone: nothing for each. Spelling one to compare it allocates, and changes no
+// answer, so only the count tells whether it is done.
+func TestPrunedReading_NumbersWhereThePathsNameTexts_AreNotSpelled(t *testing.T) {
+	const entries = 1000
+	numbers := make([]any, entries)
+	for i := range numbers {
+		numbers[i] = float64(1000 + i)
+	}
+	read := func(path string) float64 {
+		params := newPrunedParams(ActionRoute{TierPruned: map[string]string{path: "premium"}})
+		return testing.AllocsPerRun(10, func() {
+			var reading prunedReading
+			reading.object(params, map[string]any{"include": numbers})
+		})
+	}
+	if spelled := read("include[]=5"); spelled < entries {
+		t.Fatalf("a path that names a number allocated %.0f times over %d numbers, so the count does not tell a number that is spelled", spelled, entries)
+	}
+	if allocated := read("include[]=status"); allocated > entries/10 {
+		t.Errorf("a path that names a text allocated %.0f times over %d numbers, want none of them spelled", allocated, entries)
+	}
+}
+
 // TestTierPrunedParamsRefusal_WordsEachParamAndTheSessionTier pins the answer
 // a tier-pruned param gets: what each needs, the tier the session was built
 // for, pinned or detected, the way out, and, when nothing told the caller the
@@ -496,7 +574,7 @@ func TestTierPrunedParamsRefusal_WordsEachParamAndTheSessionTier(t *testing.T) {
 		},
 		{
 			name: "two params, a pinned Premium tier", pruned: []string{"assignee_id", "health_status"}, tier: edition.Premium, pinned: true, known: true,
-			want: `demo/update: param "assignee_id" needs GitLab Premium or Ultimate and param "health_status" needs GitLab Ultimate, and this deployment is configured for GitLab Premium, so the action's schema at this tier leaves them out and nothing was sent. If the instance is licensed for it, ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier. Send the call without them to run the action at this tier.`,
+			want: `demo/update: param "assignee_id" needs GitLab Premium or Ultimate and param "health_status" needs GitLab Ultimate, and this deployment is configured for GitLab Premium, so the action's schema at this tier leaves them out and nothing was sent. If the instance is licensed for them, ask the operator to configure the tier it has with GITLAB_MCP_TIER or --tier. Send the call without them to run the action at this tier.`,
 		},
 		{
 			name: "a tier nothing told", pruned: []string{"health_status"},
@@ -659,7 +737,7 @@ func TestTierPrunedParamsRefusal_ABuildParam_NamesTheBuildAndNoLicense(t *testin
 		},
 		{
 			name: "both on Community Edition", pruned: []string{"approved_by_ids", "weight"}, served: community,
-			want: `demo/list: param "approved_by_ids" needs GitLab Enterprise Edition and param "weight" needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license, so the action's schema leaves them out and nothing was sent. GitLab Enterprise Edition has it with a license for that tier. Send the call without them to run the action on this instance.`,
+			want: `demo/list: param "approved_by_ids" needs GitLab Enterprise Edition and param "weight" needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license, so the action's schema leaves them out and nothing was sent. GitLab Enterprise Edition has them with a license for that tier. Send the call without them to run the action on this instance.`,
 		},
 		{
 			name: "a build nobody read", pruned: []string{"approved_by_ids"},
@@ -667,7 +745,7 @@ func TestTierPrunedParamsRefusal_ABuildParam_NamesTheBuildAndNoLicense(t *testin
 		},
 		{
 			name: "both on a build nobody read", pruned: []string{"approved_by_ids", "weight"},
-			want: `this instance's tier was detected as GitLab Free and this server could not read whether this GitLab is Community or Enterprise Edition, so the action's schema leaves them out and nothing was sent. If the instance is licensed for it, the detection was wrong: ask the operator to pin the tier with GITLAB_MCP_TIER or --tier. The server asks the instance again`,
+			want: `this instance's tier was detected as GitLab Free, and this server could not read whether this GitLab is Community or Enterprise Edition, so the action's schema leaves them out and nothing was sent. For "weight": If the instance is licensed for it, the detection was wrong: ask the operator to pin the tier with GITLAB_MCP_TIER or --tier. For "approved_by_ids": The server asks the instance again`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

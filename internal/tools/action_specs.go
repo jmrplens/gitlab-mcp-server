@@ -670,9 +670,9 @@ func buildSnippetActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 }
 
 // buildStorageMoveActionSpecs contributes the gitlab_storage_move catalog
-// group. Project and snippet storage moves are Free; group storage moves are
-// Premium (self-tagged). All are collected here and gated by the central tier
-// filter.
+// group. Project and snippet storage moves are on every instance; group storage
+// moves are marked for an Enterprise Edition build by their own package. All
+// are collected here and gated by the central filter.
 func buildStorageMoveActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs := make([]toolutil.ActionSpec, 0, 18)
 	specs = append(specs, projectstoragemoves.ActionSpecs(client)...)

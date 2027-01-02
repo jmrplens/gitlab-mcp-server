@@ -410,7 +410,7 @@ func (p *ServerPool) replaceTier(ctx context.Context, key string, old *Entry, go
 		gitlabclient.WarnPinOnCommunityEdition(ctx, old.serverConfig.Tier)
 	}
 	// The build an entry was made without is read once, so this is said once.
-	if p.cfg.TierSpelledCE && old.serverConfig.Build == edition.BuildUnknown && served.Build == edition.BuildEnterprise {
+	if p.cfg.TierSpelledCE && old.serverConfig.Build == edition.BuildUnknown && served.Build.IsEnterprise() {
 		gitlabclient.NoteTierSpelledCE(ctx)
 	}
 	p.watchUnauthorized(key, next) //nolint:contextcheck // the hook runs on a later 401, on the refused call's goroutine, under no context of this sweep's

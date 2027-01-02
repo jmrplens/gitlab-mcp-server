@@ -96,6 +96,92 @@ func TestInstanceBuild_EnterpriseEditionWithoutALicense_IsServedWhatItHas(t *tes
 	}
 }
 
+// TestInstanceBuild_WhatAnAdministratorOpensAndWhatGitLabDotComHas_SaysSo calls
+// an action, a param and an integration on an unlicensed instance of each build
+// on every surface. The first two are paid features registration features open
+// without a license, so Enterprise Edition is served them, and Community
+// Edition is told both ways it could have them; the integration is GitLab.com's
+// alone, so neither is offered it and both are told so.
+func TestInstanceBuild_WhatAnAdministratorOpensAndWhatGitLabDotComHas_SaysSo(t *testing.T) {
+	const (
+		opened = "GitLab Enterprise Edition has it with a Premium or Ultimate license, or without one once an administrator turns on registration features."
+		saas   = "GitLab serves it on GitLab.com alone, so nothing the operator changes gives it to this instance."
+	)
+	probes := []instanceProbe{
+		{
+			name: "a group wiki", action: "group.wiki_list", tool: "gitlab_group_wiki_list", meta: "gitlab_group", params: `{"group_id":"42"}`,
+			refused: "needs GitLab Premium or Ultimate, or a self-managed Enterprise Edition with registration features turned on", onCommunity: opened,
+		},
+		{
+			name: "a pull mirror", action: "project.update", tool: "gitlab_project_update", meta: "gitlab_project", params: `{"project_id":"42","mirror":true}`,
+			refused: `"mirror" needs GitLab Premium or Ultimate, or a self-managed Enterprise Edition with registration features turned on`, onCommunity: opened,
+		},
+		{
+			name: "a Google Cloud integration", action: "project.integration_set", tool: "gitlab_set_integration", meta: "gitlab_project",
+			params:  `{"project_id":"42","slug":"google-cloud-platform-artifact-registry"}`,
+			refused: `needs GitLab.com, and this instance is not GitLab.com`, onCommunity: saas, enterprise: saas,
+		},
+	}
+	for _, build := range []string{"ce", "ee"} {
+		for _, surface := range []string{"individual", "meta", "dynamic"} {
+			fake := startFakeGitLab(t)
+			fake.build = build
+			env := baseEnv(fake.URL)
+			env["GITLAB_MCP_TOOL_SURFACE"] = surface
+			s := startSession(t, env)
+
+			for id, probe := range probes {
+				if build == "ce" && surface == "individual" && probe.action == "group.wiki_list" {
+					// The tool is registered nowhere there, and the SDK answers it as unknown.
+					continue
+				}
+				t.Run(build+" "+surface+" "+probe.name, func(t *testing.T) {
+					probe.assert(t, build, resultText(t, s.call(t, request(id+1, "tools/call", probe.call(surface)))))
+				})
+			}
+		}
+	}
+}
+
+// instanceProbe is a call and what an unlicensed instance of each build
+// answers it with: the refusal, and what it says beside it on Community and on
+// Enterprise Edition, empty where the build serves the call.
+type instanceProbe struct {
+	name                    string
+	action, tool, meta      string
+	params                  string
+	refused                 string
+	onCommunity, enterprise string
+}
+
+// assert checks the answer an instance of a build gave the probe.
+func (p instanceProbe) assert(t *testing.T, build, text string) {
+	t.Helper()
+	want := p.enterprise
+	if build == "ce" {
+		want = p.onCommunity
+	}
+	if refused := strings.Contains(text, p.refused); refused != (want != "") {
+		t.Fatalf("the answer %q is refused with %q = %t, want %t", text, p.refused, refused, want != "")
+	}
+	if !strings.Contains(text, want) {
+		t.Errorf("the answer %q does not say %q", text, want)
+	}
+}
+
+// call is the tools/call params of the probe on a surface.
+func (p instanceProbe) call(surface string) string {
+	switch surface {
+	case "individual":
+		return `{"name":"` + p.tool + `","arguments":` + p.params + `}`
+	case "meta":
+		_, name, _ := strings.Cut(p.action, ".")
+		return `{"name":"` + p.meta + `","arguments":{"action":"` + name + `","params":` + p.params + `}}`
+	default:
+		return `{"name":"gitlab_execute_action","arguments":{"action":"` + p.action + `","params":` + p.params + `}}`
+	}
+}
+
 // TestInstanceBuild_WhatTheInstanceSays_DecidesThePinToo reads the license,
 // which only an Enterprise Edition build has, and the epics of a group, which
 // need Premium, on each instance and under each pin. A paid pin cannot make a

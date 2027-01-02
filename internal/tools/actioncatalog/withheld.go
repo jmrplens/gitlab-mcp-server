@@ -197,21 +197,21 @@ func (w *Withheld) credentialKindMessage(toolName, action string, withheld Scope
 // schema among them (issue 1239), so they are toolutil's.
 //
 // An action only an Enterprise Edition build has is explained by the build
-// instead, and no license is named for it. On a Community Edition instance
+// instead, and no license is named for it; one of the registration features is
+// explained by the build too, except on GitLab.com, where the tier alone gives
+// it ([toolutil.NeedsRefusal]). On a Community Edition instance
 // neither kind can be had by anything the operator changes, so the answer says
 // which GitLab has it and stops there: it names nothing else that would
 // withhold the action, and does not ask that the capability not be reported
 // missing, since on that instance it is.
 func (w *Withheld) tierWithheldMessage(toolName, action string, withheld TierWithheld) string {
-	needs, clause, wayOut := toolutil.TierRequired(withheld.Edition), toolutil.SessionTierClause(w.served), toolutil.TierWayOut(w.served)
-	if withheld.EnterpriseBuildOnly {
-		needs, clause, wayOut = toolutil.TierRequired(toolutil.NeedsEnterpriseBuild), toolutil.SessionBuildClause(w.served.Build), toolutil.BuildWayOut(w.served.Build)
-	}
+	clauses, waysOut, byTier := toolutil.NeedsRefusal([]string{withheld.needs()}, nil, w.served, true)
+	needs, clause, wayOut := toolutil.TierRequired(withheld.needs()), clauses[0], waysOut[0]
 	if w.served.Build == edition.BuildCommunity {
 		return fmt.Sprintf("%s: action %q is not available: it needs %s, and %s. %s", toolName, action, needs, clause, wayOut)
 	}
 	return fmt.Sprintf("%s: action %q exists but is not available: it needs %s, and %s, so a narrowed action surface was built. %s", toolName, action, needs, clause, wayOut) +
-		tierAlsoWithheld(withheld) + " Do not report the capability as missing."
+		tierAlsoWithheld(withheld, byTier) + " Do not report the capability as missing."
 }
 
 // tierAlsoWithheld is the sentence the tier's answer adds when pinning the
@@ -222,12 +222,13 @@ func (w *Withheld) tierWithheldMessage(toolName, action string, withheld TierWit
 // operator to pin the tier, and the pinned deployment then answered that it
 // withholds the action, so the operator was asked twice. It is empty when
 // nothing else stands in the way.
-func tierAlsoWithheld(withheld TierWithheld) string {
+// byTier is false when the build is what the answer explained.
+func tierAlsoWithheld(withheld TierWithheld, byTier bool) string {
 	if withheld.ReadOnlyMode {
 		return " This deployment is also read-only, which withholds the action at any tier, so the operator would have to allow writes as well."
 	}
 	served := "the tier serves"
-	if withheld.EnterpriseBuildOnly {
+	if !byTier {
 		served = "the build is known to have"
 	}
 	scope := ScopeWithheld{ByGitLab: withheld.ByGitLab, ByServer: withheld.ByServer}

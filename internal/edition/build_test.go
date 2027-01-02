@@ -6,13 +6,14 @@ package edition
 import "testing"
 
 // TestBuild_String_SpellsEachBuild pins the spelling the logs and the cache
-// keys use, a value outside the three included.
+// keys use, a value outside the four included.
 func TestBuild_String_SpellsEachBuild(t *testing.T) {
 	cases := map[Build]string{
-		BuildUnknown:    "unknown",
-		BuildCommunity:  "ce",
-		BuildEnterprise: "ee",
-		Build(9):        "unknown",
+		BuildUnknown:      "unknown",
+		BuildCommunity:    "ce",
+		BuildEnterprise:   "ee",
+		BuildGitLabDotCom: "gitlab.com",
+		Build(9):          "unknown",
 	}
 	for build, want := range cases {
 		t.Run(want, func(t *testing.T) {
@@ -23,9 +24,22 @@ func TestBuild_String_SpellsEachBuild(t *testing.T) {
 	}
 }
 
-// TestBuild_Serving_PaidTiersAndGitLabComAreEnterprise verifies that the build
-// read decides only at the Free tier of a self-managed instance.
-func TestBuild_Serving_PaidTiersAndGitLabComAreEnterprise(t *testing.T) {
+// TestBuild_IsEnterprise_GitLabComRunsThatBuild verifies which builds have what
+// Enterprise Edition alone has.
+func TestBuild_IsEnterprise_GitLabComRunsThatBuild(t *testing.T) {
+	for build, want := range map[Build]bool{BuildUnknown: false, BuildCommunity: false, BuildEnterprise: true, BuildGitLabDotCom: true} {
+		t.Run(build.String(), func(t *testing.T) {
+			if got := build.IsEnterprise(); got != want {
+				t.Errorf("%s.IsEnterprise() = %t, want %t", build, got, want)
+			}
+		})
+	}
+}
+
+// TestBuild_Serving_PaidTiersAndGitLabComAreKnown verifies that the build read
+// decides only at the Free tier of an instance that is not GitLab.com, which is
+// itself at every tier.
+func TestBuild_Serving_PaidTiersAndGitLabComAreKnown(t *testing.T) {
 	cases := []struct {
 		name   string
 		build  Build
@@ -36,7 +50,9 @@ func TestBuild_Serving_PaidTiersAndGitLabComAreEnterprise(t *testing.T) {
 		{"free self-managed unread", BuildUnknown, Free, false, BuildUnknown},
 		{"free self-managed community", BuildCommunity, Free, false, BuildCommunity},
 		{"free self-managed enterprise", BuildEnterprise, Free, false, BuildEnterprise},
-		{"free on GitLab.com", BuildUnknown, Free, true, BuildEnterprise},
+		{"free on GitLab.com", BuildUnknown, Free, true, BuildGitLabDotCom},
+		{"ultimate on GitLab.com", BuildEnterprise, Ultimate, true, BuildGitLabDotCom},
+		{"premium on an instance read as GitLab.com", BuildGitLabDotCom, Premium, false, BuildGitLabDotCom},
 		{"premium unread", BuildUnknown, Premium, false, BuildEnterprise},
 		{"ultimate unread", BuildUnknown, Ultimate, false, BuildEnterprise},
 	}

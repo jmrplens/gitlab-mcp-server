@@ -197,7 +197,7 @@ func TestToolActions_Filter_KeepsOrderAndTheSDKsOwnTools(t *testing.T) {
 // both; a standalone utility the server did not register leaves the index;
 // and a nil index stays nil.
 func TestToolActions_KeepRegistered_AnswersOnlyForTheToolsTheServerHolds(t *testing.T) {
-	board := boardUpdateTool(t)
+	board := boardListTool(t)
 	pruned := json.RawMessage(`{"project_id":"42","board_id":7,"assignee_id":5}`)
 	t.Run("individual", func(t *testing.T) {
 		kept := freeIndex(t, config.ToolSurfaceIndividual)

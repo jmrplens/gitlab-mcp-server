@@ -47,8 +47,40 @@ func TestEnterpriseSettings_AreSettingsOfTheEnterpriseRoute(t *testing.T) {
 	if got, want := len(EditionNeeds()), len(seen); got != want {
 		t.Errorf("EditionNeeds() names %d settings, want %d", got, want)
 	}
-	if need := EditionNeeds()["settings.maintenance_mode"]; need != toolutil.NeedsEnterpriseBuild {
-		t.Errorf("maintenance_mode needs %q, want the build", need)
+	for name, want := range map[string]string{
+		"maintenance_mode":        toolutil.NeedsInstanceRegistrationFeatures,
+		"mirror_max_capacity":     toolutil.NeedsInstanceRegistrationFeatures,
+		"enforce_pipl_compliance": toolutil.NeedsGitLabDotCom,
+		"elasticsearch_url":       toolutil.NeedsEnterpriseBuild,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if need := EditionNeeds()["settings."+name]; need != want {
+				t.Errorf("%s needs %q, want %q", name, need, want)
+			}
+		})
+	}
+}
+
+// TestSettingSpec_Does_NamesWhatStandsInForTheLicense verifies what a setting
+// says of the license it needs: the license alone, and registration features
+// beside it for one they open.
+func TestSettingSpec_Does_NamesWhatStandsInForTheLicense(t *testing.T) {
+	for name, tc := range map[string]struct {
+		spec settingSpec
+		want string
+	}{
+		"none":                  {flag("Audits it."), "Audits it."},
+		"a license":             {flag("Audits it.").premium(), "Audits it. Premium license."},
+		"registration features": {flag("Audits it.").premium().orRegistration(), "Audits it. Premium license, or registration features turned on."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := tc.spec.does(); got != tc.want {
+				t.Errorf("does() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+	if does := knownSettings()["maintenance_mode"].does(); !strings.HasSuffix(does, "or registration features turned on.") {
+		t.Errorf("maintenance_mode says %q, want it to name registration features", does)
 	}
 }
 
@@ -97,11 +129,13 @@ func assertTaken(t *testing.T, out GetOutput, name, want string) {
 // and is not listed among the ones to look up.
 func TestGet_NamesOfSettingsTheInstanceDoesNotTake_SayWhatEachNeeds(t *testing.T) {
 	const (
-		community  = `{"version":"19.7.0","enterprise":false}`
-		enterprise = `{"version":"19.7.0-ee","enterprise":true}`
-		noBuild    = "Not taken here: it needs GitLab Enterprise Edition, and this GitLab is Community Edition, which does not have it."
-		noLicense  = "Not taken here: it needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license."
-		detected   = "Not taken here: it needs GitLab Premium or Ultimate, and this instance's tier was detected as GitLab Free."
+		community      = `{"version":"19.7.0","enterprise":false}`
+		enterprise     = `{"version":"19.7.0-ee","enterprise":true}`
+		noBuild        = "Not taken here: it needs GitLab Enterprise Edition, and this GitLab is Community Edition, which does not have it."
+		noRegistration = "Not taken here: it needs GitLab Premium or Ultimate, or a self-managed Enterprise Edition with registration features turned on, and this GitLab is Community Edition, which does not have it."
+		notDotCom      = "Not taken here: it needs GitLab.com, and this instance is not GitLab.com."
+		noLicense      = "Not taken here: it needs GitLab Premium or Ultimate, and this GitLab is Community Edition, which takes no license."
+		detected       = "Not taken here: it needs GitLab Premium or Ultimate, and this instance's tier was detected as GitLab Free."
 	)
 	for _, tc := range []struct {
 		name    string
@@ -110,10 +144,13 @@ func TestGet_NamesOfSettingsTheInstanceDoesNotTake_SayWhatEachNeeds(t *testing.T
 		// search is client-go's and described nowhere here, forwarding is
 		// GitLab's own route's, and availability is described here.
 		search, forwarding, availability string
+		// maintenance comes with registration features too, and pipl is
+		// GitLab.com's alone.
+		maintenance, pipl string
 	}{
-		{name: "Community Edition", version: community, search: noBuild, forwarding: noLicense, availability: noBuild},
-		{name: "Enterprise Edition without a license", version: enterprise, forwarding: detected},
-		{name: "Premium", version: enterprise, tier: edition.Premium},
+		{name: "Community Edition", version: community, search: noBuild, forwarding: noLicense, availability: noBuild, maintenance: noRegistration, pipl: notDotCom},
+		{name: "Enterprise Edition without a license", version: enterprise, forwarding: detected, pipl: notDotCom},
+		{name: "Premium", version: enterprise, tier: edition.Premium, pipl: notDotCom},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -125,12 +162,13 @@ func TestGet_NamesOfSettingsTheInstanceDoesNotTake_SayWhatEachNeeds(t *testing.T
 			}))
 			client.ResolveBuild(t.Context())
 			client.SetTier(tc.tier)
-			out, err := Get(t.Context(), client, GetInput{Names: []string{"elasticsearch_url", "npm_package_requests_forwarding", "duo_availability"}})
+			out, err := Get(t.Context(), client, GetInput{Names: []string{"elasticsearch_url", "npm_package_requests_forwarding", "duo_availability", "maintenance_mode", "enforce_pipl_compliance"}})
 			if err != nil {
 				t.Fatalf("Get() error = %v", err)
 			}
 			for name, want := range map[string]string{
 				"elasticsearch_url": tc.search, "npm_package_requests_forwarding": tc.forwarding, "duo_availability": tc.availability,
+				"maintenance_mode": tc.maintenance, "enforce_pipl_compliance": tc.pipl,
 			} {
 				assertTaken(t, out, name, want)
 			}

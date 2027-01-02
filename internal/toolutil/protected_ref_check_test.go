@@ -107,6 +107,16 @@ func TestCompareProtectedRef_AList_FindsWhatIsNotThereAndNothingElse(t *testing.
 			entries: entries(askGroup, askGroup), rows: rows(rowHidGroup, ProtectedRefRow{ID: 11, AccessLevel: 40, Description: "Group"}),
 			unconfirmed: []string{"list group 6"},
 		},
+		{
+			name:    "a hidden group asked for twice leaves the other hidden one to another group",
+			entries: entries(askGroup, askGroup, ProtectedRefEntry{GroupID: new(int64(66))}), rows: rows(rowHidGroup, ProtectedRefRow{ID: 11, AccessLevel: 40, Description: "Group"}),
+			unconfirmed: []string{"list group 6", "list group 66"},
+		},
+		{
+			name:    "a hidden group asked for twice does not cover another group",
+			entries: entries(askGroup, askGroup, ProtectedRefEntry{GroupID: new(int64(66))}), rows: rows(rowHidGroup),
+			missing: []string{"list group 66"}, unconfirmed: []string{"list group 6"},
+		},
 		{name: "a role dropped is named once", entries: entries(askMaintainer, askMaintainer), rows: rows(rowDeveloper), missing: []string{"list Maintainer"}},
 		{name: "a hidden group is not a deploy key", entries: entries(askDeployKey), rows: rows(rowHidGroup), missing: []string{"list deploy key 7"}},
 		{name: "a group the rule shows is not another group", entries: entries(askGroup), rows: rows(ProtectedRefRow{GroupID: 66, AccessLevel: 40, Description: "Other team"}), missing: []string{"list group 6"}},
@@ -116,6 +126,11 @@ func TestCompareProtectedRef_AList_FindsWhatIsNotThereAndNothingElse(t *testing.
 		{name: "a custom role may be an entry nobody knows", entries: entries(askCustomRole), rows: rows(rowUnknown), unconfirmed: []string{"list custom role 8"}},
 		{name: "a hidden entry is not a role", entries: entries(askMaintainer), rows: rows(rowHidGroup, rowHidKey), missing: []string{"list Maintainer"}},
 		{name: "a role may be an entry nobody knows", entries: entries(askMaintainer), rows: rows(rowUnknown), unconfirmed: []string{"list Maintainer"}},
+		{
+			name:    "a role asked for twice is named once beside two entries nobody knows",
+			entries: entries(askMaintainer, askMaintainer), rows: rows(rowUnknown, ProtectedRefRow{ID: 11, AccessLevel: 40, Description: "Something newer"}),
+			unconfirmed: []string{"list Maintainer"},
+		},
 		{name: "two IDs of one entry", entries: entries(ProtectedRefEntry{UserID: new(int64(5)), GroupID: new(int64(6))}), rows: rows(rowUser), missing: []string{"list user 5 and group 6"}},
 		{name: "an entry is removed by its id", entries: entries(removed(1)), rows: rows(rowDeveloper)},
 		{name: "an entry is still there", entries: entries(removed(1)), rows: rows(rowMaintainer), missing: []string{"list entry 1 removed (it is still there)"}},

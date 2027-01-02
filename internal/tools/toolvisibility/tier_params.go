@@ -31,26 +31,26 @@ func (t *ToolActions) ServedAt(served edition.Served) *ToolActions {
 	return t
 }
 
-// TierPrunedRefusal answers a call to a registered individual or meta tool
-// that sends params its action's tier left out of the served schema
-// ([toolutil.TierPrunedParams]), with what each needs (issue 1239). The
-// SDK validates an individual tool's arguments, and a meta tool's in the full
-// and compact modes its definition does, before any handler runs, and both
-// would refuse such a param as an unexpected property, which reads as a typo
-// of a param this session can never send; on the default opaque mode nothing
-// refused it, and it was sent.
+// TierPrunedRefusal answers a call to a registered individual tool that sends
+// params its action's tier left out of the served schema
+// ([toolutil.TierPrunedParams]), with what each needs (issue 1239). The SDK
+// validates the arguments of such a tool before any handler runs, and would
+// refuse the param as an unexpected property, which reads as a typo of a param
+// this session can never send. It validates the envelope alone of a meta tool,
+// whose dispatcher asks the same of the params before anything else reads them,
+// so a call to one is left to it rather than decoded twice: a request body has
+// room for two million values.
 //
-// The call's names are read with a streaming decoder first, the params of a
-// meta call being the members of its params object, and the params are
-// decoded whole only when one of those names is a pruned one, or holds a
-// pruned field below it, so any other call costs a scan of its names. It is nil for every other call, a
-// tool this index runs no route of, and an index nothing told the tier.
+// The call's names are read with a streaming decoder first, and the params are
+// decoded whole only when one of those names is a pruned one, or holds a pruned
+// field below it, so any other call costs a scan of its names. It is nil for
+// every other call, a tool this index runs no route of, and an index nothing
+// told the tier.
 //
-// callName is the name the refusal calls the call by, which a log record of
-// it names too: the tool for an individual tool, and tool/action for a meta
-// tool, as the meta dispatcher names the same refusal in its own record.
+// callName is the name the refusal calls the call by, the tool's, which a log
+// record of it names too.
 func (t *ToolActions) TierPrunedRefusal(name string, arguments json.RawMessage) (refusal *mcp.CallToolResult, callName string) {
-	if !t.servedKnown {
+	if _, dispatched := t.groups[name]; dispatched || !t.servedKnown {
 		return nil, ""
 	}
 	route, callName, params := t.paramsRoute(name, arguments)
@@ -96,7 +96,7 @@ func (t *ToolActions) unknownFieldRefusal(name string, arguments json.RawMessage
 // describes the params.
 func (t *ToolActions) withoutEmptyPruned(name string, arguments json.RawMessage) (json.RawMessage, bool) {
 	route, _, params := t.paramsRoute(name, arguments)
-	if !t.servedKnown || !namesAny(params, toolutil.TierPrunedRoots(route)) {
+	if !t.servedKnown || !namesAny(params, toolutil.DroppableRoots(route)) {
 		return nil, false
 	}
 	// A number is kept as it was written, since an id can be wider than the

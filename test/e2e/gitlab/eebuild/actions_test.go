@@ -25,4 +25,10 @@ const (
 	actionGroupMemberStateUpdate             harness.ActionID = "group.group_member_state_update"
 	actionMRCreateCIConfig                   harness.ActionID = "merge_request.create_ci_config"
 	actionReleaseEvidenceCreate              harness.ActionID = "release.evidence_create"
+	actionStorageMoveRetrieveAllGroup        harness.ActionID = "storage_move.retrieve_all_group"
+	actionStorageMoveRetrieveGroup           harness.ActionID = "storage_move.retrieve_group"
+	actionStorageMoveGetGroup                harness.ActionID = "storage_move.get_group"
+	actionStorageMoveGetGroupForGroup        harness.ActionID = "storage_move.get_group_for_group"
+	actionStorageMoveScheduleGroup           harness.ActionID = "storage_move.schedule_group"
+	actionStorageMoveScheduleAllGroup        harness.ActionID = "storage_move.schedule_all_group"
 )

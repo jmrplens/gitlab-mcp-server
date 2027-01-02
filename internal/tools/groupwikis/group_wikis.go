@@ -27,6 +27,10 @@ type Output struct {
 	FrontMatter    map[string]any `json:"front_matter,omitempty"`
 }
 
+// needHint says what a group wiki needs, for every refusal that may mean the
+// group has none.
+const needHint = "group wikis need " + toolutil.RegistrationFeaturesNeed
+
 // ListOutput is the result of the List action containing all wiki pages for a group.
 type ListOutput struct {
 	toolutil.HintableOutput
@@ -104,7 +108,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	pages, _, err := client.GL().GroupWikis.ListGroupWikis(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("listGroupWikis", err, http.StatusNotFound,
-			"verify group_id with group.get; group wikis require GitLab Premium or higher")
+			"verify group_id with group.get; "+needHint)
 	}
 	extras, err := toolutil.CapturedWikis(captured, len(pages))
 	if err != nil {
@@ -176,7 +180,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"front_matter": input.FrontMatter}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("createGroupWikiPage", err, http.StatusBadRequest,
-			"title and content are required; format must be 'markdown', 'rdoc', 'asciidoc', or 'org'; group wikis require GitLab Premium or higher")
+			"title and content are required; format must be 'markdown', 'rdoc', 'asciidoc', or 'org'; "+needHint)
 	}
 	extra, err := toolutil.CapturedWiki(captured)
 	if err != nil {

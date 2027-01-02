@@ -89,7 +89,7 @@ type GetInput struct {
 	Project      string               `json:"project,omitempty" jsonschema:"Project name to write where a license template names the project. Only a license has such a place"`
 	Fullname     string               `json:"fullname,omitempty" jsonschema:"Name of the copyright holder to write where a license template names one. Left out, GitLab writes the name of the token's user. Only a license has such a place"`
 
-	SourceTemplateProjectID *int64 `json:"source_template_project_id,omitempty" tier:"premium" jsonschema:"ID of the project that holds the custom template, for a key that templates of several ancestor groups share. Left out, GitLab returns the one of the closest ancestor. An ID that holds no custom template of that key returns the built-in one instead"`
+	SourceTemplateProjectID *int64 `json:"source_template_project_id,omitempty" build:"registration" jsonschema:"ID of the project that holds the custom template, for a key that templates of several ancestor groups share. Custom templates need Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Left out, GitLab returns the one of the closest ancestor. An ID that holds no custom template of that key returns the built-in one instead"`
 }
 
 // GetOutput contains a single project template.

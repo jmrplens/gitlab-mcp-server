@@ -66,21 +66,20 @@ var (
 )
 
 // editionSlugs are the integrations only Enterprise Edition has, each with
-// what an instance needs for it. Only workday always needs a license. No
-// license gates git-guardian, whose page says Premium, and github asks for a
-// feature an administrator also gets without one, by turning on GitLab's
-// registration features (github_integration in
-// PREMIUM_FEATURES_WITH_USAGE_PING), which nothing the server reads tells
-// apart. Workday and the Google Cloud ones are also kept to GitLab.com, by
-// Gitlab::Saas, which the description of the slug says, since a need names a
-// tier or a build alone (ee/app/models/ee/project.rb,
+// what an instance needs for it. No license gates git-guardian, whose page says
+// Premium, and github asks a project for a feature registration features open
+// without one (github_integration in PREMIUM_FEATURES_WITH_USAGE_PING).
+// Workday and the Google Cloud ones are GitLab.com's alone, by Gitlab::Saas,
+// workday with Ultimate and the other two on every plan
+// (ee/app/models/ee/project.rb,
 // ee/app/models/concerns/ee/integrations/base/integration.rb and
 // ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee).
 var editionSlugs = map[string]string{
-	"workday":      "ultimate",
-	"git-guardian": toolutil.NeedsEnterpriseBuild, "github": toolutil.NeedsEnterpriseBuild,
-	"google-cloud-platform-artifact-registry":            toolutil.NeedsEnterpriseBuild,
-	"google-cloud-platform-workload-identity-federation": toolutil.NeedsEnterpriseBuild,
+	"workday":      toolutil.NeedsGitLabDotComUltimate,
+	"git-guardian": toolutil.NeedsEnterpriseBuild,
+	"github":       toolutil.NeedsRegistrationFeatures,
+	"google-cloud-platform-artifact-registry":            toolutil.NeedsGitLabDotCom,
+	"google-cloud-platform-workload-identity-federation": toolutil.NeedsGitLabDotCom,
 }
 
 // slugNeeds says it by the path of each value of the slug input that slugs, the

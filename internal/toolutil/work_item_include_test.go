@@ -369,6 +369,34 @@ func TestWorkItemInclude_DevelopmentOfEachBuild_AsksForWhatItsSchemaHas(t *testi
 	}
 }
 
+// TestGraphQLSelection_AMarkedField_IsLeftOutOnCommunityAlone holds the
+// selection written for Community Edition to the fields its schema has: one a
+// license pays for and one another edition alone has are both left out, by the
+// tag each carries, and every other build is asked for all three.
+func TestGraphQLSelection_AMarkedField_IsLeftOutOnCommunityAlone(t *testing.T) {
+	type marked struct {
+		State  string `json:"state"`
+		Weight int    `json:"weight"  tier:"premium"`
+		Flags  int    `json:"flags"   build:"ee"`
+	}
+	for _, tc := range []struct {
+		name      string
+		community bool
+		want      string
+	}{
+		{"Community Edition", true, " { state }"},
+		{"another build", false, " { state weight flags }"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			selection := graphQLSelection{community: tc.community}
+			selection.writeObject(reflect.TypeFor[marked]())
+			if got := selection.String(); got != tc.want {
+				t.Errorf("the selection is %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestWorkItemInclude_NotOffered_IsRefused verifies a feature the action does
 // not offer is refused by naming the ones it does.
 func TestWorkItemInclude_NotOffered_IsRefused(t *testing.T) {

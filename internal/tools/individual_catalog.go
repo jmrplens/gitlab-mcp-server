@@ -348,6 +348,7 @@ func actionSpecFromCatalogAction(action actioncatalog.Action) toolutil.ActionSpe
 		GitLabDotComOnly:       action.GitLabDotComOnly,
 		SelfManagedOnly:        action.SelfManagedOnly,
 		EnterpriseBuildOnly:    action.EnterpriseBuildOnly,
+		RegistrationFeatures:   action.RegistrationFeatures,
 		OwnerPackage:           action.OwnerPackage,
 		IndividualTool:         action.IndividualTool,
 		ContentKind:            action.ContentKind,

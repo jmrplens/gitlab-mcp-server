@@ -73,6 +73,8 @@ func TestScanSAST_Errors(t *testing.T) {
 		{name: "no content", input: SASTScanInput{ProjectID: "42", FilePath: "a"}, want: "content"},
 		{name: "bad endpoint", input: SASTScanInput{ProjectID: "42", FilePath: "a", Content: "b", SASTEndpoint: "lint"}, want: "must contain"},
 		{name: "unauthorized", input: valid, status: http.StatusUnauthorized, want: "Cloud Connector"},
+		{name: "forbidden", input: valid, status: http.StatusForbidden, want: "Cloud Connector"},
+		{name: "not found", input: valid, status: http.StatusNotFound, want: "Cloud Connector"},
 		{name: "server error", input: valid, status: http.StatusInternalServerError, want: "vulnerability_sast_scan"},
 	}
 	for _, tt := range tests {
@@ -81,6 +83,18 @@ func TestScanSAST_Errors(t *testing.T) {
 			_, err := ScanSAST(t.Context(), client, tt.input)
 			assertRefused(t, err, tt.want, tt.status, requests)
 		})
+	}
+}
+
+// TestScanSAST_TokenRefused_CarriesNoScannerHint verifies that a 401 GitLab
+// says is about the token is reported as that alone: what the scanner service
+// needs is no remedy for an expired token, and naming it after that verdict
+// sends the caller to the wrong place.
+func TestScanSAST_TokenRefused_CarriesNoScannerHint(t *testing.T) {
+	client, _ := countingClient(t, http.StatusUnauthorized, `{"error":"invalid_token","error_description":"Token is expired. You can either do re-authorization or token refresh."}`)
+	_, err := ScanSAST(t.Context(), client, SASTScanInput{ProjectID: "42", FilePath: "a", Content: "b"})
+	if err == nil || strings.Contains(err.Error(), "Cloud Connector") {
+		t.Errorf("ScanSAST() error = %v, want the refused token and no hint about the scanner", err)
 	}
 }
 

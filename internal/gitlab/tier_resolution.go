@@ -192,7 +192,7 @@ func (r TierResolution) merge(name string, step tierStep) TierResolution {
 // build takes no license, so its answer is never provisional.
 func (c *Client) ResolveTier(ctx, membershipBase context.Context) TierResolution {
 	resolution, licenseAsked := c.resolveTier(ctx, membershipBase)
-	resolution.Build = edition.BuildEnterprise
+	resolution.Build = c.Build().Serving(resolution.Tier, false)
 	if !resolution.Tier.IsEnterprise() {
 		// What a step just asked is not asked again for the build: an answer
 		// told it already, and the next round asks both again.
@@ -293,7 +293,7 @@ func (c *Client) DetectPinnedTier(ctx context.Context, pinned edition.Tier, spel
 	switch {
 	case resolution.Build == edition.BuildCommunity && pinned.IsEnterprise():
 		WarnPinOnCommunityEdition(ctx, pinned)
-	case resolution.Build == edition.BuildEnterprise && spelledCE:
+	case resolution.Build.IsEnterprise() && spelledCE:
 		NoteTierSpelledCE(ctx)
 	case resolution.Build == edition.BuildUnknown:
 		WarnUnreadBuild(ctx, pinned)

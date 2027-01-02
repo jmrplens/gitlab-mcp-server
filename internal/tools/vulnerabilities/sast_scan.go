@@ -91,7 +91,7 @@ func ScanSAST(ctx context.Context, client *gitlabclient.Client, input SASTScanIn
 	var body bytes.Buffer
 	resp, err := client.GL().Do(req, &body)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusUnauthorized) || toolutil.IsPermissionRefusal(err) || toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+		if toolutil.IsPermissionRefusal(err) || toolutil.IsHTTPStatus(err, http.StatusNotFound) {
 			return SASTScanOutput{}, toolutil.WrapErrWithHint(op, err, sastScanHint)
 		}
 		return SASTScanOutput{}, toolutil.WrapErrWithMessage(op, err)

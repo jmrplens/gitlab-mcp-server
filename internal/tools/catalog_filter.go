@@ -351,7 +351,7 @@ func TierWithheld(dotcom bool, cfg *config.ServerConfig) ([]actioncatalog.TierWi
 // deployment then answered that it withholds the action, which sent the model
 // to the operator twice.
 func tierWithheldEntry(action actioncatalog.Action, cfg *config.ServerConfig) actioncatalog.TierWithheld {
-	entry := actioncatalog.TierWithheld{Edition: action.Edition, EnterpriseBuildOnly: action.EnterpriseBuildOnly}
+	entry := actioncatalog.TierWithheld{Edition: action.Edition, EnterpriseBuildOnly: action.EnterpriseBuildOnly, RegistrationFeatures: action.RegistrationFeatures}
 	if cfg.ReadOnly && !action.ReadOnly {
 		entry.ReadOnlyMode = true
 		return entry

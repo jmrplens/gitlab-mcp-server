@@ -295,11 +295,15 @@ func (r *ProtectedRefReport) compareEntryAtID(param string, entry ProtectedRefEn
 }
 
 // compareGrantee judges an entry that names a user, a group, a deploy key or a
-// custom role.
+// custom role. One the call repeats takes no hidden entry: the first was given
+// the one that may be it, and a second would leave the next entry asked for,
+// which may be there as well, without one.
 func (r *ProtectedRefReport) compareGrantee(param string, entry ProtectedRefEntry, stored *refRows) {
 	who := entry.grantee()
 	_, there := stored.take(entry.answeredBy)
-	there = there || stored.found[who]
+	if _, repeated := stored.found[who]; repeated {
+		return
+	}
 	stored.found[who] = there
 	hidden := false
 	if !there {

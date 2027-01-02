@@ -191,8 +191,8 @@ type CreateInput struct {
 	PublicJobs                      *bool  `json:"public_jobs,omitempty" jsonschema:"Enable public access to pipelines"`
 
 	// Mirroring
-	Mirror              *bool `json:"mirror,omitempty" tier:"premium" jsonschema:"Enable pull mirroring from import_url. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead"`
-	MirrorTriggerBuilds *bool `json:"mirror_trigger_builds,omitempty" tier:"premium" jsonschema:"Trigger pipelines for mirror updates. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
+	Mirror              *bool `json:"mirror,omitempty" build:"registration" jsonschema:"Enable pull mirroring from import_url. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead"`
+	MirrorTriggerBuilds *bool `json:"mirror_trigger_builds,omitempty" build:"registration" jsonschema:"Trigger pipelines for mirror updates. Needs what mirror needs. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
 
 	// Container registry cleanup
 	ContainerExpirationPolicyAttributes *ContainerExpirationPolicyInput `json:"container_expiration_policy_attributes,omitempty" jsonschema:"Container registry cleanup policy attributes"`
@@ -336,7 +336,7 @@ type Output struct {
 	LFSEnabled                                bool     `json:"lfs_enabled"`
 	CIConfigPath                              string   `json:"ci_config_path,omitempty"`
 	AllowMergeOnSkippedPipeline               bool     `json:"allow_merge_on_skipped_pipeline"`
-	MergePipelinesEnabled                     *bool    `json:"merge_pipelines_enabled,omitempty" tier:"premium"`
+	MergePipelinesEnabled                     *bool    `json:"merge_pipelines_enabled,omitempty" build:"registration"`
 	MergeTrainsEnabled                        *bool    `json:"merge_trains_enabled,omitempty" tier:"premium"`
 	ProtectMergeRequestPipelines              *bool    `json:"protect_merge_request_pipelines,omitempty"`
 	MergeCommitTemplate                       string   `json:"merge_commit_template,omitempty"`
@@ -348,7 +348,7 @@ type Output struct {
 	PackageRegistryAccessLevel                string   `json:"package_registry_access_level,omitempty"`
 	BuildTimeout                              int64    `json:"build_timeout,omitempty"`
 	SuggestionCommitMessage                   string   `json:"suggestion_commit_message,omitempty"`
-	ComplianceFrameworks                      []string `json:"compliance_frameworks,omitempty" tier:"premium"`
+	ComplianceFrameworks                      []string `json:"compliance_frameworks,omitempty" build:"ee"`
 	ImportURL                                 string   `json:"import_url,omitempty"`
 	MergeRequestTitleRegex                    string   `json:"merge_request_title_regex,omitempty" tier:"premium"`
 	MergeRequestTitleRegexDescription         string   `json:"merge_request_title_regex_description,omitempty" tier:"premium"`
@@ -370,7 +370,7 @@ type Output struct {
 	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty"`
 	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty"`
 	MonitorAccessLevel               string `json:"monitor_access_level,omitempty"`
-	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" tier:"ultimate"`
+	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" build:"ee"`
 	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty"`
 	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty"`
 	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty"`
@@ -402,11 +402,11 @@ type Output struct {
 	MaxArtifactsSize                         int64    `json:"max_artifacts_size,omitempty"`
 
 	// Mirror settings (1:1 SDK parity).
-	Mirror                           *bool `json:"mirror,omitempty" tier:"premium"`
-	MirrorUserID                     int64 `json:"mirror_user_id,omitempty" tier:"premium"`
-	MirrorTriggerBuilds              *bool `json:"mirror_trigger_builds,omitempty" tier:"premium"`
-	OnlyMirrorProtectedBranches      *bool `json:"only_mirror_protected_branches,omitempty" tier:"premium"`
-	MirrorOverwritesDivergedBranches *bool `json:"mirror_overwrites_diverged_branches,omitempty" tier:"premium"`
+	Mirror                           *bool `json:"mirror,omitempty" build:"registration"`
+	MirrorUserID                     int64 `json:"mirror_user_id,omitempty" build:"registration"`
+	MirrorTriggerBuilds              *bool `json:"mirror_trigger_builds,omitempty" build:"registration"`
+	OnlyMirrorProtectedBranches      *bool `json:"only_mirror_protected_branches,omitempty" build:"registration"`
+	MirrorOverwritesDivergedBranches *bool `json:"mirror_overwrites_diverged_branches,omitempty" build:"registration"`
 
 	// Import status (1:1 SDK parity).
 	ImportType   string `json:"import_type,omitempty"`
@@ -417,7 +417,7 @@ type Output struct {
 	ContainerRegistryImagePrefix string `json:"container_registry_image_prefix,omitempty"`
 
 	// Security and compliance (1:1 SDK parity).
-	SecurityAndComplianceEnabled     *bool `json:"security_and_compliance_enabled,omitempty" tier:"ultimate"`
+	SecurityAndComplianceEnabled     *bool `json:"security_and_compliance_enabled,omitempty" build:"ee"`
 	EnforceAuthChecksOnUploads       bool  `json:"enforce_auth_checks_on_uploads,omitempty"`
 	PreReceiveSecretDetectionEnabled *bool `json:"pre_receive_secret_detection_enabled,omitempty" tier:"ultimate"`
 	AutoDuoCodeReviewEnabled         *bool `json:"auto_duo_code_review_enabled,omitempty"`
@@ -431,7 +431,7 @@ type Output struct {
 	MergeRequestsTemplate                    string `json:"merge_requests_template,omitempty" tier:"premium"`
 	IssueBranchTemplate                      string `json:"issue_branch_template,omitempty"`
 	ExternalAuthorizationClassificationLabel string `json:"external_authorization_classification_label,omitempty" tier:"premium"`
-	RequirementsEnabled                      *bool  `json:"requirements_enabled,omitempty" tier:"ultimate"`
+	RequirementsEnabled                      *bool  `json:"requirements_enabled,omitempty" build:"ee"`
 	EmailsEnabled                            bool   `json:"emails_enabled"`
 	GroupRunnersEnabled                      *bool  `json:"group_runners_enabled,omitempty"`
 	ResourceGroupDefaultProcessMode          string `json:"resource_group_default_process_mode,omitempty"`
@@ -628,7 +628,7 @@ type UpdateInput struct {
 	MergeCommitTemplate                       *string              `json:"merge_commit_template,omitempty"    jsonschema:"Template for merge commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
 	SquashCommitTemplate                      *string              `json:"squash_commit_template,omitempty"   jsonschema:"Template for squash commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
 	MRDefaultTitleTemplate                    *string              `json:"mr_default_title_template,omitempty" jsonschema:"Template for default merge request titles. Pass an empty string to go back to the default template. Omit the field to leave it untouched"`
-	MergePipelinesEnabled                     *bool                `json:"merge_pipelines_enabled,omitempty"  build:"ee" jsonschema:"Enable merged results pipelines. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free whose administrator turned registration features on: anywhere else GitLab ignores it"`
+	MergePipelinesEnabled                     *bool                `json:"merge_pipelines_enabled,omitempty"  build:"registration" jsonschema:"Enable merged results pipelines. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it"`
 	MergeTrainsEnabled                        *bool                `json:"merge_trains_enabled,omitempty"     tier:"premium" jsonschema:"Enable merge trains. Needs merged results pipelines, which merge_pipelines_enabled turns on"`
 	ProtectMergeRequestPipelines              *bool                `json:"protect_merge_request_pipelines,omitempty" jsonschema:"Prevent merge request pipeline settings from being modified by users with lower permissions"`
 	ResolveOutdatedDiffDiscussions            *bool                `json:"resolve_outdated_diff_discussions,omitempty" jsonschema:"Auto-resolve outdated diff discussions"`
@@ -639,7 +639,7 @@ type UpdateInput struct {
 
 	// Basic metadata (additive 1:1 SDK parity)
 	Path              string   `json:"path,omitempty" jsonschema:"New project path slug"`
-	ImportURL         string   `json:"import_url,omitempty" tier:"premium" jsonschema:"URL to import/mirror repository from" secret:"url"`
+	ImportURL         string   `json:"import_url,omitempty" build:"registration" jsonschema:"URL to import/mirror repository from. Needs what mirror needs" secret:"url"`
 	RepositoryStorage string   `json:"repository_storage,omitempty" jsonschema:"Repository storage shard name (admin only)"`
 	TagList           []string `json:"tag_list,omitempty" jsonschema:"Project tags (deprecated: use topics). Pass [] to remove every tag. Omit the field to leave them untouched"`
 
@@ -712,18 +712,18 @@ type UpdateInput struct {
 	PublicJobs                               *bool    `json:"public_jobs,omitempty" jsonschema:"Enable public access to pipelines"`
 
 	// Mirroring (additive)
-	Mirror                           *bool   `json:"mirror,omitempty" tier:"premium" jsonschema:"Enable pull mirroring from import_url. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead"`
-	MirrorTriggerBuilds              *bool   `json:"mirror_trigger_builds,omitempty" tier:"premium" jsonschema:"Trigger pipelines for mirror updates. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
-	MirrorBranchRegex                *string `json:"mirror_branch_regex,omitempty" tier:"premium" jsonschema:"Only mirror branches matching this regex. Pass an empty string to remove it, so every branch is mirrored. GitLab before 19.6 refuses an update carrying this field alone, so send it beside another setting. Omit the field to leave it untouched. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
-	MirrorOverwritesDivergedBranches *bool   `json:"mirror_overwrites_diverged_branches,omitempty" tier:"premium" jsonschema:"Replace each diverged branch the mirror pulls with the source's version on every sync, discarding this project's own commits on it. Without it GitLab stops updating a diverged branch instead. Setting it true, also while turning the mirror off, needs the user's approval: confirm=true once they approve, or an elicitation prompt. Clearing it never does. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
-	MirrorUserID                     *int64  `json:"mirror_user_id,omitempty" tier:"premium" jsonschema:"User ID used to run mirror updates (admin only). Deprecated by GitLab on this route, but project.pull_mirror_configure always runs the mirror as the caller, so this param is the only way to run it as another user"`
-	OnlyMirrorProtectedBranches      *bool   `json:"only_mirror_protected_branches,omitempty" tier:"premium" jsonschema:"Only mirror protected branches. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
+	Mirror                           *bool   `json:"mirror,omitempty" build:"registration" jsonschema:"Enable pull mirroring from import_url. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it, as it does every other mirror param. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead"`
+	MirrorTriggerBuilds              *bool   `json:"mirror_trigger_builds,omitempty" build:"registration" jsonschema:"Trigger pipelines for mirror updates. Needs what mirror needs. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
+	MirrorBranchRegex                *string `json:"mirror_branch_regex,omitempty" build:"registration" jsonschema:"Only mirror branches matching this regex. Needs what mirror needs. Pass an empty string to remove it, so every branch is mirrored. GitLab before 19.6 refuses an update carrying this field alone, so send it beside another setting. Omit the field to leave it untouched. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
+	MirrorOverwritesDivergedBranches *bool   `json:"mirror_overwrites_diverged_branches,omitempty" build:"registration" jsonschema:"Replace each diverged branch the mirror pulls with the source's version on every sync, discarding this project's own commits on it. Needs what mirror needs. Without it GitLab stops updating a diverged branch instead. Setting it true, also while turning the mirror off, needs the user's approval: confirm=true once they approve, or an elicitation prompt. Clearing it never does. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
+	MirrorUserID                     *int64  `json:"mirror_user_id,omitempty" build:"registration" jsonschema:"User ID used to run mirror updates (admin only). Needs what mirror needs. Deprecated by GitLab on this route, but project.pull_mirror_configure always runs the mirror as the caller, so this param is the only way to run it as another user"`
+	OnlyMirrorProtectedBranches      *bool   `json:"only_mirror_protected_branches,omitempty" build:"registration" jsonschema:"Only mirror protected branches. Needs what mirror needs. Deprecated by GitLab on this route: use project.pull_mirror_configure instead"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
 	// the caller's confirmation from the raw request instead. It answers only
-	// the pull-mirror question, so it carries that question's tier.
-	Confirm bool `json:"confirm,omitempty" tier:"premium" jsonschema:"Confirms arming mirror_overwrites_diverged_branches, which discards local commits on each diverged branch the mirror pulls. Pass true only after the user approves that. Only required when this call sets it true, also while turning the mirror off, or when it enables, re-aims or changes the branch filter of a mirror that is on and has it, or one whose settings cannot be read. A change of the filter asks even when it narrows, unless the mirror already pulls every branch. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
+	// the pull-mirror question, so it needs what the mirror params need.
+	Confirm bool `json:"confirm,omitempty" build:"registration" jsonschema:"Confirms arming mirror_overwrites_diverged_branches, which discards local commits on each diverged branch the mirror pulls. Pass true only after the user approves that. Only required when this call sets it true, also while turning the mirror off, or when it enables, re-aims or changes the branch filter of a mirror that is on and has it, or one whose settings cannot be read. A change of the filter asks even when it narrows, unless the mirror already pulls every branch. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
 
 	// Container registry cleanup (additive)
 	ContainerExpirationPolicyAttributes *ContainerExpirationPolicyInput `json:"container_expiration_policy_attributes,omitempty" jsonschema:"Container registry cleanup policy attributes"`
@@ -732,7 +732,7 @@ type UpdateInput struct {
 	EnforceAuthChecksOnUploads               *bool   `json:"enforce_auth_checks_on_uploads,omitempty" jsonschema:"Enforce authorization checks on uploads"`
 	ExternalAuthorizationClassificationLabel *string `json:"external_authorization_classification_label,omitempty" tier:"premium" jsonschema:"External authorization classification label. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	WarnAboutPotentiallyUnwantedCharacters   *bool   `json:"warn_about_potentially_unwanted_characters,omitempty" jsonschema:"Warn about potentially unwanted characters in the project, such as invisible or bidirectional ones"`
-	WebBasedCommitSigningEnabled             *bool   `json:"web_based_commit_signing_enabled,omitempty" build:"ee" jsonschema:"Sign the commits made in the GitLab UI. GitLab.com only: GitLab drops it elsewhere, and where the project's group already turns it on"`
+	WebBasedCommitSigningEnabled             *bool   `json:"web_based_commit_signing_enabled,omitempty" build:"gitlab.com" jsonschema:"Sign the commits made in the GitLab UI. GitLab.com only: GitLab drops it elsewhere, and where the project's group already turns it on"`
 	SPPRepositoryPipelineAccess              *bool   `json:"spp_repository_pipeline_access,omitempty" tier:"ultimate" jsonschema:"Let the pipelines of the projects a security policy project governs read its policy configuration without a membership"`
 
 	// Access control (additive)

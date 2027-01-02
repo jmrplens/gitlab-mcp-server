@@ -749,17 +749,17 @@ func TestFormatScheduleAllMarkdown(t *testing.T) {
 // for every handler here, that its corrective hint reaches the caller at the
 // HTTP status that handler classifies, and at no other status.
 //
-// Both halves matter because these six endpoints are admin, Premium/Ultimate,
+// Both halves matter because these six endpoints are administrator-only,
 // self-managed surfaces that refuse with a bare 403, 404 or 400 and no body:
-// the hint is the only thing that tells a model whether it lacked admin, lacked
-// the license, or named an id that does not exist. The status each hint is
+// the hint is the only thing that tells a model whether it lacked admin or
+// named an id that does not exist. The status each hint is
 // written for was asserted nowhere — three of the six handlers were never even
 // driven at their own status, since the error tests answer 403 to handlers that
 // classify 404 and 400 — so a hint attached to a status GitLab never sends for
 // that call would have failed nothing while silently going missing in
 // production. The negative half is what keeps the hint from being handed out
-// for an unrelated failure, which would send a caller hunting for a license
-// when GitLab simply fell over.
+// for an unrelated failure, which would send a caller hunting for a role when
+// GitLab simply fell over.
 func TestGroupStorageMoves_StatusHint_IsOfferedOnlyAtTheStatusItExplains(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -770,7 +770,7 @@ func TestGroupStorageMoves_StatusHint_IsOfferedOnlyAtTheStatusItExplains(t *test
 		{
 			name:   "retrieve_all",
 			status: http.StatusForbidden,
-			hint:   "requires administrator access + Premium/Ultimate; self-managed only; group wiki storage moves between Gitaly nodes",
+			hint:   "requires administrator access; self-managed only; group wiki storage moves between Gitaly nodes",
 			call: func(c *gitlabclient.Client) error {
 				_, err := RetrieveAll(context.Background(), c, ListInput{})
 				return err
@@ -779,7 +779,7 @@ func TestGroupStorageMoves_StatusHint_IsOfferedOnlyAtTheStatusItExplains(t *test
 		{
 			name:   "retrieve_for_group",
 			status: http.StatusNotFound,
-			hint:   "requires admin + Premium/Ultimate; verify group_id exists; only storage moves for the given group are returned",
+			hint:   "requires administrator access; verify group_id exists; only storage moves for the given group are returned",
 			call: func(c *gitlabclient.Client) error {
 				_, err := RetrieveForGroup(context.Background(), c, ListForGroupInput{GroupID: "10"})
 				return err
@@ -788,7 +788,7 @@ func TestGroupStorageMoves_StatusHint_IsOfferedOnlyAtTheStatusItExplains(t *test
 		{
 			name:   "get",
 			status: http.StatusNotFound,
-			hint:   "requires admin + Premium/Ultimate; verify id with storage_move.retrieve_all_group",
+			hint:   "requires administrator access; verify id with storage_move.retrieve_all_group",
 			call: func(c *gitlabclient.Client) error {
 				_, err := Get(context.Background(), c, IDInput{ID: 1})
 				return err
@@ -797,7 +797,7 @@ func TestGroupStorageMoves_StatusHint_IsOfferedOnlyAtTheStatusItExplains(t *test
 		{
 			name:   "get_for_group",
 			status: http.StatusNotFound,
-			hint:   "requires admin + Premium/Ultimate; verify the group_id + id pair with storage_move.retrieve_group, which lists this group's own moves; a move id belonging to another group answers 404 here, and the record may have been pruned after completion",
+			hint:   "requires administrator access; verify the group_id + id pair with storage_move.retrieve_group, which lists this group's own moves; a move id belonging to another group answers 404 here, and the record may have been pruned after completion",
 			call: func(c *gitlabclient.Client) error {
 				_, err := GetForGroup(context.Background(), c, GroupMoveInput{GroupID: "10", ID: 1})
 				return err
@@ -806,7 +806,7 @@ func TestGroupStorageMoves_StatusHint_IsOfferedOnlyAtTheStatusItExplains(t *test
 		{
 			name:   "schedule",
 			status: http.StatusBadRequest,
-			hint:   "requires admin + Premium/Ultimate; destination_storage_name must reference an existing Gitaly shard; cannot move to the same shard",
+			hint:   "requires administrator access; destination_storage_name must reference an existing Gitaly shard; cannot move to the same shard",
 			call: func(c *gitlabclient.Client) error {
 				_, err := Schedule(context.Background(), c, ScheduleInput{GroupID: "10"})
 				return err
@@ -815,7 +815,7 @@ func TestGroupStorageMoves_StatusHint_IsOfferedOnlyAtTheStatusItExplains(t *test
 		{
 			name:   "schedule_all",
 			status: http.StatusBadRequest,
-			hint:   "requires admin + Premium/Ultimate; source_storage_name and destination_storage_name must reference configured Gitaly shards; bulk operation. May schedule many concurrent moves",
+			hint:   "requires administrator access; source_storage_name and destination_storage_name must reference configured Gitaly shards; bulk operation. May schedule many concurrent moves",
 			call: func(c *gitlabclient.Client) error {
 				_, err := ScheduleAll(context.Background(), c, ScheduleAllInput{})
 				return err

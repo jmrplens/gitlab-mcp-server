@@ -113,9 +113,9 @@ type UserOutput struct {
 	External                       bool                 `json:"external"`
 	PrivateProfile                 bool                 `json:"private_profile"`
 	Identities                     []IdentityOutput     `json:"identities,omitempty"`
-	SCIMIdentities                 []SCIMIdentityOutput `json:"scim_identities,omitempty" tier:"premium"`
-	SharedRunnersMinutesLimit      *int64               `json:"shared_runners_minutes_limit,omitempty" tier:"premium"`
-	ExtraSharedRunnersMinutesLimit *int64               `json:"extra_shared_runners_minutes_limit,omitempty" tier:"premium"`
+	SCIMIdentities                 []SCIMIdentityOutput `json:"scim_identities,omitempty" build:"ee"`
+	SharedRunnersMinutesLimit      *int64               `json:"shared_runners_minutes_limit,omitempty" build:"ee"`
+	ExtraSharedRunnersMinutesLimit *int64               `json:"extra_shared_runners_minutes_limit,omitempty" build:"ee"`
 	Followers                      *int64               `json:"followers,omitempty"`
 	Following                      *int64               `json:"following,omitempty"`
 	IsFollowed                     *bool                `json:"is_followed,omitempty"`
@@ -123,13 +123,13 @@ type UserOutput struct {
 
 // IdentityOutput is one external identity of the user behind a key, as
 // API::Entities::Identity renders it: the provider, the user's ID there, and,
-// with a license, the SAML provider the identity belongs to, which
+// on Enterprise Edition, the SAML provider the identity belongs to, which
 // client-go's UserIdentity does not model and is read from the captured
 // response.
 type IdentityOutput struct {
 	Provider       string `json:"provider"`
 	ExternUID      string `json:"extern_uid"`
-	SAMLProviderID *int64 `json:"saml_provider_id,omitempty" tier:"premium"`
+	SAMLProviderID *int64 `json:"saml_provider_id,omitempty" build:"ee"`
 }
 
 // SCIMIdentityOutput is one SCIM identity of the user behind a key. GitLab

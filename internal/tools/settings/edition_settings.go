@@ -12,6 +12,7 @@ package settings
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -35,20 +36,22 @@ const (
 // two of unconfirmed users, everything that reads the value asks the license
 // first, or, for enable_member_promotion_management, update_service.rb saves
 // false whatever was sent (it keeps true, too, while a promotion waits for its
-// approval). Every other one needs the build alone, and its description names the
-// license of what it governs. One whose feature Registration Features give an
-// instance without a license is among them, such as maintenance_mode and the
-// settings of advanced search, and so are the GitLab Duo ones the license does
-// not decide, which an instance may hold credits for.
+// approval). One that call drops unless the instance has a feature registration
+// features give without a license is offered to every Enterprise Edition build
+// and says so ([toolutil.NeedsInstanceRegistrationFeatures]), and
+// enforce_pipl_compliance is saved on GitLab.com alone. Every other one needs
+// the build alone, and its description names the license of what it governs. The
+// settings of advanced search are among them, which GitLab saves whatever the
+// instance has, and so are the GitLab Duo ones the license does not decide,
+// which an instance may hold credits for.
 //
 // Needing the build alone does not say that GitLab saves it. That call and
 // ee/app/services/ee/application_settings/update_service.rb drop some of them
 // for a reason that is neither the build nor the license, and that this server
-// does not read: enforce_pipl_compliance anywhere but on GitLab.com,
-// disabled_direct_code_suggestions without a GitLab Duo add-on, the two of CI
-// job telemetry and the sub-settings of AI Governance, with their locks, while
-// the feature flag of their page is off, and those of GitLab Duo Code Review
-// where the instance is not offered them. The description of each says what it
+// does not read: disabled_direct_code_suggestions without a GitLab Duo add-on,
+// the two of CI job telemetry and the sub-settings of AI Governance, with their
+// locks, while the feature flag of their page is off, and those of GitLab Duo
+// Code Review where the instance is not offered them. The description of each says what it
 // takes, and an update names in unconfirmed_settings one the answer does not
 // hold as it was sent.
 //
@@ -162,10 +165,8 @@ var enterpriseSettings = map[string][]string{
 		"elasticsearch_url",
 		"elasticsearch_username",
 		"elasticsearch_worker_number_of_shards",
-		"email_additional_text",
 		"enabled_expanded_logging",
 		"enforce_namespace_storage_limit",
-		"enforce_pipl_compliance",
 		"epic_move_list_limit",
 		"fetch_observability_alerts_from_cloud",
 		"foundational_agents_default_enabled",
@@ -195,12 +196,7 @@ var enterpriseSettings = map[string][]string{
 		"lock_memberships_to_ldap",
 		"lock_memberships_to_saml",
 		"lock_model_prompt_cache_enabled",
-		"maintenance_mode",
-		"maintenance_mode_message",
 		"merge_train_removal_limit_per_user",
-		"mirror_capacity_threshold",
-		"mirror_max_capacity",
-		"mirror_max_delay",
 		"model_prompt_cache_enabled",
 		"orbit_auto_index_root_namespace",
 		"orbit_dap_enabled_by_default",
@@ -209,10 +205,6 @@ var enterpriseSettings = map[string][]string{
 		"orbit_query_limit",
 		"orbit_rate_limit_allowlist_raw",
 		"package_metadata_purl_types",
-		"password_lowercase_required",
-		"password_number_required",
-		"password_symbol_required",
-		"password_uppercase_required",
 		"pipeline_execution_policies_per_configuration_limit",
 		"policy_store_experiment_enabled",
 		"preview_billable_user_change_limit",
@@ -279,6 +271,21 @@ var enterpriseSettings = map[string][]string{
 		"zoekt_rollout_retry_interval",
 		"zoekt_search_enabled",
 		"zoekt_trigram_max",
+	},
+	toolutil.NeedsInstanceRegistrationFeatures: {
+		"email_additional_text",
+		"maintenance_mode",
+		"maintenance_mode_message",
+		"mirror_capacity_threshold",
+		"mirror_max_capacity",
+		"mirror_max_delay",
+		"password_lowercase_required",
+		"password_number_required",
+		"password_symbol_required",
+		"password_uppercase_required",
+	},
+	toolutil.NeedsGitLabDotCom: {
+		"enforce_pipl_compliance",
 	},
 	needsPremium: {
 		"audit_events_api_limit",
@@ -347,12 +354,9 @@ func notTaken(client *gitlabclient.Client) map[string]string {
 		if toolutil.ServesNeed(need, served.Tier, served.Build) {
 			continue
 		}
-		why := toolutil.SessionTierClause(served)
-		if need == toolutil.NeedsEnterpriseBuild {
-			why = toolutil.SessionBuildClause(served.Build)
-		}
+		why, _, _ := toolutil.NeedsRefusal([]string{need}, nil, served, true)
 		for name := range slices.Values(names) {
-			reasons[name] = "Not taken here: it needs " + toolutil.TierRequired(need) + ", and " + why + "."
+			reasons[name] = "Not taken here: it needs " + toolutil.TierRequired(need) + ", and " + strings.Join(why, ", and ") + "."
 		}
 	}
 	return reasons

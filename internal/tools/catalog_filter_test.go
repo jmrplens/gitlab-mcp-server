@@ -782,7 +782,7 @@ func tierRemovedKeys(t *testing.T, dotcom bool, tier edition.Tier, skip func(act
 			continue
 		}
 		for _, key := range actionKeys(action) {
-			want = append(want, actioncatalog.TierWithheld{ID: key, Edition: action.Edition})
+			want = append(want, actioncatalog.TierWithheld{ID: key, Edition: action.Edition, RegistrationFeatures: action.RegistrationFeatures})
 		}
 	}
 	return want

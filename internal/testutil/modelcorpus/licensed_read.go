@@ -300,7 +300,10 @@ func licensedReadCases() []Case {
 			Prompt: "Read the storage move `{{ .Facts.storage_move_id }}` of group " +
 				"`{{ .Facts.group_id }}`.",
 			Recipe: RecipeStorageMove,
-			Needs:  Needs{Tier: TierPremium, Admin: true},
+			// The action needs the Enterprise Edition build and no license.
+			// [Needs] has no field for the build, and Premium keeps the case
+			// off a Community Edition instance, which has no such action.
+			Needs: Needs{Tier: TierPremium, Admin: true},
 			key: Key{Steps: []Step{
 				step("storage_move.get_group_for_group",
 					req("group_id", fact(FactGroupID)),

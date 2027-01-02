@@ -32,6 +32,8 @@ Measured on 2026-12-28 against GitLab 19.7.0, Community and unlicensed Enterpris
   CI/CD configuration merge request and the token exchange. Seven of them were served as Free, so
   a Community Edition instance was offered routes it answers with `404`. Eleven were filed as
   Premium, so an unlicensed Enterprise Edition was told it needs a license it does not need.
+  Six more were found later in GitLab's source, without a trial on an instance: the storage moves
+  of a group, which the code holds behind an administrator and no license. That makes twenty-four.
 - **A parameter Community Edition does not declare is dropped without a word.**
   `approved_by_ids` in `merge_request.list` returned every merge request there, and the answer
   carried nothing that said the filter was ignored. A model that filters by approver and is
@@ -56,6 +58,13 @@ GitLab says that build is running.**
 - **What declares it**: `ActionSpec.EnterpriseBuildOnly` on an action, the struct tag
   `build:"ee"` on an input, and `ActionRoute.MemberNeeds` on the members of an object the caller
   fills, which the instance settings are, and on a single value of an input. A paid tier implies the build, so nothing carries both.
+- **A paid feature an administrator can open without a license is offered to Enterprise Edition**
+  on Free, with the condition in its description (`ActionSpec.RegistrationFeatures` and the needs
+  `registration` and `instance-registration`). GitLab's registration features open it, and nothing
+  the server reads says whether they are on.
+- **GitLab.com is a build of its own.** It runs the Enterprise Edition code and is given features
+  no other instance has (`Gitlab::Saas`), so what needs GitLab.com is offered there alone and
+  refused elsewhere with that reason. It is told by its host, as GitLab tells it.
 - **Community Edition is Free.** A Premium or Ultimate pinned there is served as Free, with a WARN
   that names the pin. The pin says which license to assume, and that build takes none.
 - **`ce` stays a spelling of `free`** and says nothing about the build. An instance named so that
@@ -96,7 +105,7 @@ GitLab says that build is running.**
   included: a parameter or a value nobody marked is still offered
   ([Tier Gating](../tier-gating.md#the-build-of-the-instance)).
 - POS-002: An Enterprise Edition instance without a license is served eleven actions it was
-  refused, without any setting.
+  refused, without any setting, and the twenty-eight an administrator can open there.
 - POS-003: The work item actions run on Community Edition.
 - POS-004: What the tool reference prints for the Free tier says which of the two instances it is
   about.
@@ -116,16 +125,18 @@ GitLab says that build is running.**
 - NEG-005: A new action or input needs its build declared as well as its tier. The record of
   GitLab's routes does not say which of them live in `ee/`, so what the audits can hold is limited
   until it does ([Tier Gating](../tier-gating.md#the-build-of-the-instance)).
+- NEG-006: An unlicensed Enterprise Edition whose registration features are off is offered what
+  GitLab then refuses or ignores there. The description is what tells the model.
 
 ## Compliance
 
 | Gate                                                                                                 | What it holds                                                                                                 |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools` (`internal/tools`)               | The eighteen are absent on Community Edition and on an unread build, and present on Enterprise Edition        |
+| `TestRegisterAll_CommunityEdition_LeavesOutTheEnterpriseBuildTools` (`internal/tools`)               | The twenty-four are absent on Community Edition and on an unread build, and present on Enterprise Edition     |
 | `TestWorkItems_TierTags_CoverEveryEnterpriseWidget` and the build tests (`internal/tools/workitems`) | Every widget only Enterprise Edition defines is left out of the document Community Edition is sent            |
 | `make audit-edition-tier` (`cmd/audit_edition_tier`)                                                 | The marks agree with the tiers, the instance class and the exceptions that cite Enterprise Edition code       |
 | `test/e2e/stdio`                                                                                     | The real binary against a stand-in Community Edition, a stand-in Enterprise Edition and one that says neither |
-| `make test-e2e-ce` and `make test-e2e-ee-free` (`test/e2e/gitlab/common`, `ce` and `eebuild`)        | The same scenarios on the two Free instances, and the eighteen on the one that has them                       |
+| `make test-e2e-ce` and `make test-e2e-ee-free` (`test/e2e/gitlab/common`, `ce` and `eebuild`)        | The same scenarios on the two Free instances, and the twenty-four on the one that has them                    |
 
 ## References
 

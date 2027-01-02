@@ -28,10 +28,10 @@ type GroupBoardOutput struct {
 	ID              int64                 `json:"id"`
 	Name            string                `json:"name"`
 	Group           *GroupRefOutput       `json:"group,omitempty"`
-	Milestone       *MilestoneOutput      `json:"milestone,omitempty" tier:"premium"`
-	Assignee        *BasicUserOutput      `json:"assignee,omitempty" tier:"premium"`
-	Weight          *int64                `json:"weight,omitempty" tier:"premium"`
-	Labels          []*LabelDetailsOutput `json:"labels,omitempty"`
+	Milestone       *MilestoneOutput      `json:"milestone,omitempty" build:"registration"`
+	Assignee        *BasicUserOutput      `json:"assignee,omitempty" build:"registration"`
+	Weight          *int64                `json:"weight,omitempty" build:"registration"`
+	Labels          []*LabelDetailsOutput `json:"labels,omitempty" build:"registration"`
 	HideBacklogList bool                  `json:"hide_backlog_list"`
 	HideClosedList  bool                  `json:"hide_closed_list"`
 	Lists           []BoardListOutput     `json:"lists,omitempty"`
@@ -262,9 +262,11 @@ func CreateGroupBoard(ctx context.Context, client *gitlabclient.Client, input Cr
 }
 
 // UpdateGroupBoardInput represents input for updating a group board. The four
-// scope fields are tagged Premium because doc/api/group_boards.md marks them
-// "Premium and Ultimate only": a Free instance updates the board and leaves
-// the scope out, so the Free schema does not offer them. Weight is a pointer
+// scope fields need scoped_issue_board, which registration features open
+// without a license: elsewhere GitLab updates the board and leaves the scope
+// out, so its schema does not offer them (EE::Boards::UpdateService#permitted_params
+// and STARTER_FEATURES_WITH_USAGE_PING in
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee). Weight is a pointer
 // because 0 is a scope of its own: GitLab reads only nil and -1 as no weight
 // scope (EMPTY_SCOPE_STATE in ee/app/models/ee/board.rb), and an issue created
 // on a board scoped to 0 gets weight 0. MilestoneID is a pointer for the same
@@ -281,10 +283,10 @@ type UpdateGroupBoardInput struct {
 	GroupID         toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or path,required"`
 	BoardID         int64                `json:"board_id" jsonschema:"Board ID,required"`
 	Name            string               `json:"name,omitempty" jsonschema:"Board name"`
-	AssigneeID      *int64               `json:"assignee_id,omitempty" tier:"premium" jsonschema:"User ID of the assignee the board is scoped to. Pass 0 to remove the assignee from the scope. Omit the field to leave it untouched"`
-	MilestoneID     *int64               `json:"milestone_id,omitempty" tier:"premium" jsonschema:"Milestone ID the board is scoped to: 0 for issues with no milestone, -1 to remove the milestone from the scope, -2 for upcoming and -3 for started milestones. Omit the field to leave it untouched"`
-	Labels          []string             `json:"labels,omitempty" tier:"premium" jsonschema:"Label names the board is scoped to. Pass [] to remove every label from the scope. Omit the field to leave it untouched"`
-	Weight          *int64               `json:"weight,omitempty" tier:"premium" jsonschema:"Weight from 0 to 9 the board is scoped to"`
+	AssigneeID      *int64               `json:"assignee_id,omitempty" build:"registration" jsonschema:"User ID of the assignee the board is scoped to. A scope needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it. Pass 0 to remove the assignee from the scope. Omit the field to leave it untouched"`
+	MilestoneID     *int64               `json:"milestone_id,omitempty" build:"registration" jsonschema:"Milestone ID the board is scoped to: 0 for issues with no milestone, -1 to remove the milestone from the scope, -2 for upcoming and -3 for started milestones. Needs what assignee_id needs. Omit the field to leave it untouched"`
+	Labels          []string             `json:"labels,omitempty" build:"registration" jsonschema:"Label names the board is scoped to. Needs what assignee_id needs. Pass [] to remove every label from the scope. Omit the field to leave it untouched"`
+	Weight          *int64               `json:"weight,omitempty" build:"registration" jsonschema:"Weight from 0 to 9 the board is scoped to. Needs what assignee_id needs"`
 	HideBacklogList *bool                `json:"hide_backlog_list,omitempty" jsonschema:"Hide the board's Open list (true) or show it (false). Omit the field to leave it untouched"`
 	HideClosedList  *bool                `json:"hide_closed_list,omitempty" jsonschema:"Hide the board's Closed list (true) or show it (false). Omit the field to leave it untouched"`
 }

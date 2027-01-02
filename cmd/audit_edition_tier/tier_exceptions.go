@@ -59,6 +59,9 @@ const (
 
 	docLDAPOverridePremium = "the LDAP override of a group member is mounted only by ee/lib/ee/api/members.rb (404 on CE), and the override applies to a member LDAP group sync added, which ldap_group_sync, a Premium feature, runs"
 
+	// The setting it names only puts the tier in GitLab's OpenAPI document.
+	noLicenseGroupStorageMoves = "ee/lib/api/group_repository_storage_moves.rb asks for an administrator and no license, and its route_setting :tier, :premium is documentation: what it needs is the build that mounts it, which its EnterpriseBuildOnly mark says"
+
 	// What asks for the license of the exceptions above that rest on where
 	// GitLab mounts the route.
 	licenseTierSetting     = "route_setting :tier, :premium"
@@ -174,6 +177,15 @@ var acceptedTierExceptions = map[string]tierException{
 	// releases/_index.md is badged Premium, Ultimate up to the 19.7 release and
 	// Free after it, when GitLab corrected it for the reason this entry has.
 	"release.evidence_create": {tier: tierFree, reason: "ee/lib/ee/api/releases.rb asks no license for it and an unlicensed Enterprise Edition collects the evidence: what it needs is that build, which its EnterpriseBuildOnly mark says"},
+
+	// Group repository storage moves: the page and each route's documentation
+	// setting say Premium, and the code behind them asks for no license.
+	"storage_move.retrieve_all_group":  {tier: tierFree, reason: noLicenseGroupStorageMoves},
+	"storage_move.retrieve_group":      {tier: tierFree, reason: noLicenseGroupStorageMoves},
+	"storage_move.get_group":           {tier: tierFree, reason: noLicenseGroupStorageMoves},
+	"storage_move.get_group_for_group": {tier: tierFree, reason: noLicenseGroupStorageMoves},
+	"storage_move.schedule_group":      {tier: tierFree, reason: noLicenseGroupStorageMoves},
+	"storage_move.schedule_all_group":  {tier: tierFree, reason: noLicenseGroupStorageMoves},
 
 	// Epic resource label events — owned via resourceevents (resource_label_events.md
 	// = Free) but epic-scoped events are Premium (epics are Premium).

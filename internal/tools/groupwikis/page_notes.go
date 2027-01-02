@@ -41,8 +41,9 @@ const (
 var noteActivityFilters = []string{"all_notes", "only_comments", "only_activity"}
 
 // pageNotFoundHint is what a 404 from a route of a page's comments names:
-// the identifier GitLab wants in the path and where to read it.
-const pageNotFoundHint = "verify group_id, and pass the page's wiki_page_meta_id as group.wiki_get answers it, not its slug; a note_id must be one group.wiki_note_list lists; group wikis need Premium/Ultimate"
+// the identifier GitLab wants in the path, where to read it, and what a group
+// wiki needs.
+const pageNotFoundHint = "verify group_id, and pass the page's wiki_page_meta_id as group.wiki_get answers it, not its slug; a note_id must be one group.wiki_note_list lists; " + needHint
 
 // NoteOutput is a comment on a group wiki page: a type of its own over
 // [toolutil.NoteOutput], the canonical REST note shape, so the Markdown

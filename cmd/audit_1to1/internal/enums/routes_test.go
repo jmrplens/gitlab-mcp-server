@@ -122,20 +122,32 @@ func TestInputFields_NestedProperties_AreNamedAsTheRecordNamesThem(t *testing.T)
 	}
 }
 
-// TestPublishedFields_TakesEachActionFromTheFirstCatalogHoldingIt verifies
-// that an action two catalogs hold is read once, from the first.
-func TestPublishedFields_TakesEachActionFromTheFirstCatalogHoldingIt(t *testing.T) {
-	first := map[string]any{"properties": map[string]any{"sort": map[string]any{"type": "string", "enum": []any{"asc"}}}}
-	second := map[string]any{"properties": map[string]any{"sort": map[string]any{"type": "string", "enum": []any{"desc"}}}}
-	built := []*actioncatalog.Catalog{
-		catalogWith(t, actioncatalog.Action{ID: "thing.list", Name: "list", Route: toolutil.ActionRoute{InputSchema: first}}),
-		catalogWith(t, actioncatalog.Action{ID: "thing.list", Name: "list", Route: toolutil.ActionRoute{InputSchema: second}}),
+// TestPublishedFields_AnActionOfTwoCatalogs_PublishesWhatEitherDoes verifies
+// that a field two catalogs hold publishes the values of both, once each, that
+// one either leaves open is open whichever of the two it is, and that a field
+// only one holds is read from it.
+func TestPublishedFields_AnActionOfTwoCatalogs_PublishesWhatEitherDoes(t *testing.T) {
+	closed := func(values ...any) map[string]any { return map[string]any{"type": "string", "enum": values} }
+	open := map[string]any{"type": "string"}
+	holding := func(properties map[string]any) *actioncatalog.Catalog {
+		schema := map[string]any{"properties": properties}
+		return catalogWith(t, actioncatalog.Action{ID: "thing.list", Name: "list", Route: toolutil.ActionRoute{InputSchema: schema}})
 	}
 
-	got := publishedFields(built)
+	got := publishedFields([]*actioncatalog.Catalog{
+		holding(map[string]any{"slug": closed("jira", "asana"), "state": open, "scope": closed("all"), "first": closed("a")}),
+		holding(map[string]any{"slug": closed("workday", "asana"), "state": closed("opened"), "scope": open, "second": closed("b")}),
+	})
 
-	if values := got["thing.list"]["sort"].enum; !reflect.DeepEqual(values, []string{"asc"}) {
-		t.Errorf("thing.list sort = %v, want the first catalog's [asc]", values)
+	want := map[string]map[string]publishedField{"thing.list": {
+		"slug":   {enum: []string{"asana", "jira", "workday"}, scalar: true},
+		"state":  {scalar: true},
+		"scope":  {scalar: true},
+		"first":  {enum: []string{"a"}, scalar: true},
+		"second": {enum: []string{"b"}, scalar: true},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("publishedFields =\n %#v\nwant\n %#v", got, want)
 	}
 }
 

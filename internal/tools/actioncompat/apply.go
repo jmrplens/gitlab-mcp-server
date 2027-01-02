@@ -128,6 +128,7 @@ func cloneSpecWithCompatibility(spec toolutil.ActionSpec, compatibility toolutil
 		GitLabDotComOnly:       spec.GitLabDotComOnly,
 		SelfManagedOnly:        spec.SelfManagedOnly,
 		EnterpriseBuildOnly:    spec.EnterpriseBuildOnly,
+		RegistrationFeatures:   spec.RegistrationFeatures,
 		OwnerPackage:           spec.OwnerPackage,
 		IndividualTool:         spec.IndividualTool,
 		ContentKind:            spec.ContentKind,

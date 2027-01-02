@@ -899,7 +899,7 @@ func TestFormatGroupBoardMarkdown_AllFields(t *testing.T) {
 		"| 11 | Iteration: Sprint 3 | 1 | - | - | - |\n\n" +
 		"---\n\U0001F4A1 **Next steps:**\n" +
 		"- Use action 'group.group_board_create_list' to add a column to this board\n" +
-		"- Use action 'group.group_board_update' to rename this board or toggle its Open and Closed lists, and on Premium and Ultimate change its scope\n" +
+		"- Use action 'group.group_board_update' to rename this board or toggle its Open and Closed lists, and where scoped boards are available change its scope\n" +
 		"- Use action 'group.group_board_delete' to remove this board\n"
 	if md != want {
 		t.Errorf("FormatGroupBoardMarkdown()\n got %q\nwant %q", md, want)
@@ -1587,7 +1587,7 @@ func TestFormatGroupBoardMarkdown_Minimal(t *testing.T) {
 		"- **Hide Closed**: " + toolutil.EmojiCross + "\n\n" +
 		"---\n\U0001F4A1 **Next steps:**\n" +
 		"- Use action 'group.group_board_create_list' to add a column to this board\n" +
-		"- Use action 'group.group_board_update' to rename this board or toggle its Open and Closed lists, and on Premium and Ultimate change its scope\n" +
+		"- Use action 'group.group_board_update' to rename this board or toggle its Open and Closed lists, and where scoped boards are available change its scope\n" +
 		"- Use action 'group.group_board_delete' to remove this board\n"
 	if md != want {
 		t.Errorf("FormatGroupBoardMarkdown()\n got %q\nwant %q", md, want)
@@ -1830,7 +1830,7 @@ func TestMarkdownHelpers_NilFallbacks(t *testing.T) {
 		"| 9 |  | 0 | - | - | - |\n\n" +
 		"---\n\U0001F4A1 **Next steps:**\n" +
 		"- Use action 'group.group_board_create_list' to add a column to this board\n" +
-		"- Use action 'group.group_board_update' to rename this board or toggle its Open and Closed lists, and on Premium and Ultimate change its scope\n" +
+		"- Use action 'group.group_board_update' to rename this board or toggle its Open and Closed lists, and where scoped boards are available change its scope\n" +
 		"- Use action 'group.group_board_delete' to remove this board\n"
 	if md != want {
 		t.Errorf("FormatGroupBoardMarkdown()\n got %q\nwant %q", md, want)

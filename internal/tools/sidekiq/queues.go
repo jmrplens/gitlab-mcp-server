@@ -50,7 +50,7 @@ type QueueMetadata struct {
 	GlRootNamespaceID            string `json:"gl_root_namespace_id,omitempty"            url:"gl_root_namespace_id,omitempty"            jsonschema:"ID of the root namespace"`
 	GlUserID                     string `json:"gl_user_id,omitempty"                      url:"gl_user_id,omitempty"                      jsonschema:"ID of the GitLab user in the job's context"`
 	OrganizationID               string `json:"organization_id,omitempty"                 url:"organization_id,omitempty"                 jsonschema:"ID of the organization"`
-	SubscriptionPlan             string `json:"subscription_plan,omitempty"               url:"subscription_plan,omitempty"               build:"ee" jsonschema:"Subscription plan of the root namespace, GitLab.com only"`
+	SubscriptionPlan             string `json:"subscription_plan,omitempty"               url:"subscription_plan,omitempty"               build:"gitlab.com" jsonschema:"Subscription plan of the root namespace, GitLab.com only"`
 	CallerID                     string `json:"caller_id,omitempty"                       url:"caller_id,omitempty"                       jsonschema:"Endpoint or background job that scheduled the jobs, such as ProjectsController#create or PostReceive"`
 	RootCallerID                 string `json:"root_caller_id,omitempty"                  url:"root_caller_id,omitempty"                  jsonschema:"Endpoint or background job at the root of the chain that scheduled the jobs"`
 	FeatureCategory              string `json:"feature_category,omitempty"                url:"feature_category,omitempty"                jsonschema:"Feature category of the jobs, such as team_planning or code_review"`

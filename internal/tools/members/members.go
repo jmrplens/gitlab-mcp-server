@@ -52,7 +52,7 @@ type Output struct {
 	GroupSAMLIdentity *SAMLIdentityOutput `json:"group_saml_identity,omitempty" tier:"premium"`
 	GroupSCIMIdentity *SCIMIdentityOutput `json:"group_scim_identity,omitempty" tier:"premium"`
 	Override          *bool               `json:"override,omitempty" tier:"premium"`
-	MembershipState   string              `json:"membership_state,omitempty" tier:"premium"`
+	MembershipState   string              `json:"membership_state,omitempty" build:"ee"`
 	MemberRole        *MemberRoleOutput   `json:"member_role,omitempty" tier:"ultimate"`
 	IsUsingSeat       bool                `json:"is_using_seat,omitempty"`
 	// AvatarPath is the avatar as a path on the instance rather than a full

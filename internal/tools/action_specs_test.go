@@ -691,7 +691,9 @@ func TestIndividualToolProjection_RepresentativeDomainParity(t *testing.T) {
 	}
 }
 
-// TestIndividualToolProjection_GoldenSnapshotParity verifies IndividualToolProjection when golden snapshot parity.
+// TestIndividualToolProjection_GoldenSnapshotParity verifies that every tool of
+// the golden snapshot is what its spec projects on the instance the snapshot is
+// taken for, a self-managed Ultimate one, so without what GitLab.com alone has.
 func TestIndividualToolProjection_GoldenSnapshotParity(t *testing.T) {
 	goldenPath := filepath.Join("testdata", "tools_individual.json")
 	goldenData, err := os.ReadFile(goldenPath)
@@ -720,6 +722,7 @@ func TestIndividualToolProjection_GoldenSnapshotParity(t *testing.T) {
 			continue
 		}
 		for _, spec := range specs {
+			spec = pruneSpecFieldsByTier(spec, edition.Ultimate, edition.BuildEnterprise)
 			projected, projectionErr := toolutil.IndividualToolFromActionSpec(spec, toolutil.IndividualToolProjectionOptions{Description: snapshot.Description})
 			if projectionErr != nil {
 				t.Fatalf("project %s from ActionSpec: %v", snapshot.Name, projectionErr)

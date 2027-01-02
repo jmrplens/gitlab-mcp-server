@@ -79,8 +79,8 @@ overrides:
   "katex@<0.18.2": 0.18.10
   # glob's AbortSignal cancellation bypass (GHSA-3g3m-2fjr-6pw4), fixed in
   # 14.0.2 and in no 13.x release. htmlhint asks for ^13.0.6 and calls only
-  # globSync and globStream, which 14 keeps; dev deps only. glob 14 also moves
-  # its matching to minimatch 11, the only line with the fix for the globParts
+  # globSync and globStream, both of which 14 has. glob 14 also moves its
+  # matching to minimatch 11, the only line with the fix for the globParts
   # amplification (GHSA-g3hv-75wg-m249), which only glob reached here, through
   # the optimizationLevel 2 it sets. The advisory lists every minimatch from
   # 7.0.0 on as well; no consumer here asks for a 7.x to 10.x line any more,
@@ -92,11 +92,20 @@ overrides:
   # with braces (GHSA-c6wh-w8c3-cv3g) lists every release up to 14.0.5, so
   # the range now starts at 0: pa11y-ci 5.0.0, the newest, reaches
   # glob 7.2.3 through globby ~7.1.1, which calls only glob's sync and
-  # hasMagic, and 14 still exports both from its CommonJS entry. The nonull
+  # hasMagic, and 15 still exports both from its CommonJS entry. The nonull
   # option globby passes is gone since glob 9, which matters only to URLs given
   # on pa11y-ci's command line; the test:a11y script passes none and reads them
-  # from .pa11yci.json. Dev deps only, and pa11y runs outside CI.
-  "glob@<14.0.6": 14.0.6
+  # from .pa11yci.json. Dev deps only, and pa11y runs outside CI. 14.0.6 then
+  # became vulnerable itself: an absolute ignore dropped when the root holds
+  # braces under windowsPathsNoEscape (GHSA-hp5p-9wvv-f553, fixed in 14.0.8) or
+  # a backslash on POSIX (GHSA-c2rc-mfgr-7g6v, fixed in 14.0.9), and two more,
+  # an ignore built from an unescaped directory name (GHSA-ph72-6qx5-m2gq) and
+  # one bypassed by a pattern with a literal prefix (GHSA-w4g8-mp59-hhc3), are
+  # fixed in 15.0.5 and 15.0.14 and in no 14.x release, so the pin moves to
+  # 15.0.20, the newest. glob 15 removed the globStream htmlhint 1.9.2, the
+  # newest, walks with, which the patch under patchedDependencies below
+  # replaces.
+  "glob@<15.0.20": 15.0.20
   # cross-spawn regular-expression denial of service (GHSA-ghv9-86vm-4v8m,
   # critical), fixed in 7.1.0 and in no earlier 7.0.x release. Reached through
   # eslint in the dev tooling; dev deps only. Pins the 7.x line, the only major
@@ -206,3 +215,13 @@ allowBuilds:
 # Disable the supply-chain release-age gate so dependencies always resolve to
 # the latest published versions (pnpm 11.8 applies a non-zero default otherwise).
 minimumReleaseAge: 0
+
+# htmlhint 1.9.2, the newest, walks the files with glob's globStream, which
+# glob 15 removed, and the glob override above needs 15. The patch reads the
+# same walk from globIterate, which 15 keeps, through a Node stream. htmlhint
+# merged its own support for glob 15 after 1.9.2: remove the patch, and glob's
+# override if it is no longer needed, with the release that carries it. The
+# key names the version, so pnpm install fails once htmlhint moves past it and
+# the patch is left unused.
+patchedDependencies:
+  htmlhint@1.9.2: patches/htmlhint@1.9.2.patch

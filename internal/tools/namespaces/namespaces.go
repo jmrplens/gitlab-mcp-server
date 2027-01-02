@@ -71,10 +71,10 @@ type Output struct {
 	ExtraSharedRunnersMinutesLimit   *int64 `json:"extra_shared_runners_minutes_limit,omitempty"`
 	AdditionalPurchasedStorageSize   *int64 `json:"additional_purchased_storage_size,omitempty"`
 	AdditionalPurchasedStorageEndsOn string `json:"additional_purchased_storage_ends_on,omitempty"`
-	BillableMembersCount             int64  `json:"billable_members_count,omitempty" tier:"premium"`
-	Plan                             string `json:"plan,omitempty" tier:"premium"`
-	TrialEndsOn                      string `json:"trial_ends_on,omitempty" tier:"premium"`
-	Trial                            bool   `json:"trial,omitempty" tier:"premium"`
+	BillableMembersCount             int64  `json:"billable_members_count,omitempty" build:"ee"`
+	Plan                             string `json:"plan,omitempty" build:"ee"`
+	TrialEndsOn                      string `json:"trial_ends_on,omitempty" build:"ee"`
+	Trial                            bool   `json:"trial,omitempty" build:"ee"`
 	MaxSeatsUsed                     *int64 `json:"max_seats_used,omitempty"`
 	SeatsInUse                       *int64 `json:"seats_in_use,omitempty"`
 	// MaxSeatsUsedChangedAt and EndDate are sent for a namespace that has a

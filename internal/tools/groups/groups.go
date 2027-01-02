@@ -32,7 +32,7 @@ type ListInput struct {
 	CustomAttributes     map[string]string `json:"custom_attributes,omitempty" jsonschema:"Filter groups by custom attribute key/value pairs (administrators only). Distinct from with_custom_attributes, which only includes them in the response"`
 	SkipGroups           []int64           `json:"skip_groups,omitempty"           jsonschema:"Group IDs to exclude from results"`
 	MinAccessLevel       int               `json:"min_access_level,omitempty"      jsonschema:"Minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)"`
-	RepositoryStorage    string            `json:"repository_storage,omitempty"    tier:"premium" jsonschema:"Filter by the storage shard of the group's wiki repository (administrators only)"`
+	RepositoryStorage    string            `json:"repository_storage,omitempty"    build:"registration" jsonschema:"Filter by the storage shard of the group's wiki repository (administrators only). Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on, as group wikis do"`
 	Active               *bool             `json:"active,omitempty"                jsonschema:"Filter by active (true) or inactive/archived (false) groups"`
 	Archived             *bool             `json:"archived,omitempty"              jsonschema:"Limit to archived groups (true) or non-archived (false)"`
 	MarkedForDeletionOn  string            `json:"marked_for_deletion_on,omitempty" jsonschema:"Filter to groups marked for deletion on this date (YYYY-MM-DD)"`
@@ -77,8 +77,8 @@ type Output struct {
 	// Remaining gl.Group fields (1:1 audit).
 	MaxArtifactsSize                int64                        `json:"max_artifacts_size,omitempty"`
 	DefaultBranchProtectionDefaults *BranchProtectionDefaults    `json:"default_branch_protection_defaults,omitempty"`
-	RepositoryStorage               string                       `json:"repository_storage,omitempty" tier:"premium"`
-	FileTemplateProjectID           int64                        `json:"file_template_project_id,omitempty" tier:"premium"`
+	RepositoryStorage               string                       `json:"repository_storage,omitempty" build:"registration"`
+	FileTemplateProjectID           int64                        `json:"file_template_project_id,omitempty" build:"registration"`
 	Statistics                      *StatisticsOutput            `json:"statistics,omitempty"`
 	RootStorageStatistics           *RootStorageStatisticsOutput `json:"root_storage_statistics,omitempty"`
 	CustomAttributes                []CustomAttributeOutput      `json:"custom_attributes,omitempty"`
@@ -90,12 +90,14 @@ type Output struct {
 	EmailsDisabled                  bool                         `json:"emails_disabled"`
 	MentionsDisabled                bool                         `json:"mentions_disabled"`
 	CRMEnabled                      bool                         `json:"crm_enabled" jsonschema:"Whether Customer Relations Management (CRM) is enabled for the group"`
-	LDAPCN                          string                       `json:"ldap_cn,omitempty" tier:"premium"`
-	LDAPAccess                      int                          `json:"ldap_access,omitempty" tier:"premium"`
-	LDAPGroupLinks                  []LDAPGroupLinkOutput        `json:"ldap_group_links,omitempty"`
-	SAMLGroupLinks                  []SAMLGroupLinkOutput        `json:"saml_group_links,omitempty"`
-	WikiAccessLevel                 string                       `json:"wiki_access_level,omitempty" tier:"premium"`
 	DefaultBranchProtection         int64                        `json:"default_branch_protection,omitempty"`
+	// What GitLab's EE prepend of the entity sends without asking for a
+	// license, so every Enterprise Edition build answers it.
+	LDAPCN          string                `json:"ldap_cn,omitempty" build:"ee"`
+	LDAPAccess      int                   `json:"ldap_access,omitempty" build:"ee"`
+	LDAPGroupLinks  []LDAPGroupLinkOutput `json:"ldap_group_links,omitempty" build:"ee"`
+	SAMLGroupLinks  []SAMLGroupLinkOutput `json:"saml_group_links,omitempty" build:"ee"`
+	WikiAccessLevel string                `json:"wiki_access_level,omitempty" build:"ee"`
 	// What lib/api/entities/group.rb and its EE prepend send that client-go's
 	// Group does not model, read from the captured response (ADR-0021).
 	ShowDiffPreviewInEmail                 bool  `json:"show_diff_preview_in_email"`
@@ -111,10 +113,10 @@ type Output struct {
 	DuoCodeReviewDecisionsEnabled      *bool                                   `json:"duo_code_review_decisions_enabled,omitempty" tier:"ultimate"`
 	BuiltInProjectTemplatesEnabled     *bool                                   `json:"built_in_project_templates_enabled,omitempty" tier:"premium"`
 	LockBuiltInProjectTemplatesEnabled *bool                                   `json:"lock_built_in_project_templates_enabled,omitempty" tier:"premium"`
-	DuoNamespaceAccessRules            []toolutil.DuoNamespaceAccessRuleOutput `json:"duo_namespace_access_rules,omitempty" tier:"premium"`
+	DuoNamespaceAccessRules            []toolutil.DuoNamespaceAccessRuleOutput `json:"duo_namespace_access_rules,omitempty" build:"ee"`
 	// GitLab.com only: ee/lib/gitlab/saas.rb gates both on Gitlab.com?, so a
 	// self-managed instance never sends either whatever its license.
-	WebBasedCommitSigningEnabled *bool `json:"web_based_commit_signing_enabled,omitempty" tier:"premium"`
+	WebBasedCommitSigningEnabled *bool `json:"web_based_commit_signing_enabled,omitempty" build:"gitlab.com"`
 	AllowPersonalSnippets        *bool `json:"allow_personal_snippets,omitempty" tier:"premium"`
 	// The Code Review Flow level settings, a beta sent under these names from
 	// 19.7 to a caller who may administer the group (groups.md).
@@ -140,13 +142,13 @@ type DetailOutput struct {
 	PreventSharingGroupsOutsideHierarchy      bool                    `json:"prevent_sharing_groups_outside_hierarchy"`
 	EnabledGitAccessProtocol                  string                  `json:"enabled_git_access_protocol,omitempty"`
 	ExperimentFeaturesEnabled                 bool                    `json:"experiment_features_enabled" tier:"premium"`
-	MembershipLock                            bool                    `json:"membership_lock" tier:"premium"`
+	MembershipLock                            bool                    `json:"membership_lock" build:"ee"`
 	RunnersToken                              string                  `json:"runners_token,omitempty"`
 	SharedWithGroups                          []SharedWithGroupOutput `json:"shared_with_groups,omitempty"`
-	SharedRunnersMinutesLimit                 int64                   `json:"shared_runners_minutes_limit,omitempty" tier:"premium"`
-	ExtraSharedRunnersMinutesLimit            int64                   `json:"extra_shared_runners_minutes_limit,omitempty" tier:"premium"`
-	PreventForkingOutsideGroup                bool                    `json:"prevent_forking_outside_group" tier:"premium"`
-	IPRestrictionRanges                       string                  `json:"ip_restriction_ranges,omitempty" tier:"premium"`
+	SharedRunnersMinutesLimit                 int64                   `json:"shared_runners_minutes_limit,omitempty" build:"ee"`
+	ExtraSharedRunnersMinutesLimit            int64                   `json:"extra_shared_runners_minutes_limit,omitempty" build:"ee"`
+	PreventForkingOutsideGroup                bool                    `json:"prevent_forking_outside_group" build:"ee"`
+	IPRestrictionRanges                       string                  `json:"ip_restriction_ranges,omitempty" build:"registration"`
 	AllowedEmailDomainsList                   string                  `json:"allowed_email_domains_list,omitempty" tier:"premium"`
 	OnlyAllowMergeIfPipelineSucceeds          bool                    `json:"only_allow_merge_if_pipeline_succeeds" tier:"premium"`
 	AllowMergeOnSkippedPipeline               bool                    `json:"allow_merge_on_skipped_pipeline" tier:"premium"`
@@ -160,7 +162,7 @@ type DetailOutput struct {
 	RequireSHAForMerge                     *bool                      `json:"require_sha_for_merge,omitempty"`
 	LockRequireSHAForMerge                 *bool                      `json:"lock_require_sha_for_merge,omitempty"`
 	StepUpAuthRequiredOAuthProvider        string                     `json:"step_up_auth_required_oauth_provider,omitempty"`
-	ServiceAccessTokensExpirationEnforced  *bool                      `json:"service_access_tokens_expiration_enforced,omitempty" tier:"premium"`
+	ServiceAccessTokensExpirationEnforced  *bool                      `json:"service_access_tokens_expiration_enforced,omitempty" build:"ee"`
 	AISettings                             *toolutil.AISettingsOutput `json:"ai_settings,omitempty" tier:"premium"`
 	UniqueProjectDownloadLimit             *int64                     `json:"unique_project_download_limit,omitempty" tier:"ultimate"`
 	UniqueProjectDownloadLimitIntervalSecs *int64                     `json:"unique_project_download_limit_interval_in_seconds,omitempty" tier:"ultimate"`
@@ -322,7 +324,7 @@ type MemberOutput struct {
 	GroupSAMLIdentity *SAMLIdentityOutput `json:"group_saml_identity,omitempty"`
 	GroupSCIMIdentity *SCIMIdentityOutput `json:"group_scim_identity,omitempty" tier:"premium"`
 	Override          *bool               `json:"override,omitempty" tier:"premium"`
-	MembershipState   string              `json:"membership_state,omitempty" tier:"premium"`
+	MembershipState   string              `json:"membership_state,omitempty" build:"ee"`
 	MemberRole        *MemberRoleOutput   `json:"member_role,omitempty"`
 	IsUsingSeat       bool                `json:"is_using_seat,omitempty"`
 }
@@ -368,7 +370,7 @@ type SubgroupsListInput struct {
 	WithCustomAttributes bool                 `json:"with_custom_attributes,omitempty" jsonschema:"Include custom attributes in the response"`
 	CustomAttributes     map[string]string    `json:"custom_attributes,omitempty" jsonschema:"Filter subgroups by custom attribute key/value pairs (administrators only). Distinct from with_custom_attributes, which only includes them in the response"`
 	SkipGroups           []int64              `json:"skip_groups,omitempty"   jsonschema:"Group IDs to exclude from results"`
-	RepositoryStorage    string               `json:"repository_storage,omitempty" tier:"premium" jsonschema:"Filter by the storage shard of the subgroup's wiki repository (administrators only)"`
+	RepositoryStorage    string               `json:"repository_storage,omitempty" build:"registration" jsonschema:"Filter by the storage shard of the subgroup's wiki repository (administrators only). Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on, as group wikis do"`
 	Active               *bool                `json:"active,omitempty"        jsonschema:"Filter by active (true) or inactive/archived (false) subgroups"`
 	Archived             *bool                `json:"archived,omitempty"      jsonschema:"Limit to archived subgroups (true) or non-archived (false)"`
 	MarkedForDeletionOn  string               `json:"marked_for_deletion_on,omitempty" jsonschema:"Filter to subgroups marked for deletion on this date (YYYY-MM-DD)"`
@@ -1086,24 +1088,42 @@ func accessLevelOptions(levels []int) []*gl.GroupAccessLevel {
 // Premium or Ultimate, or on a Free namespace with a GitLab Credits add-on,
 // so the field that holds it carries no tier tag, as duo_features_enabled
 // does not (issue 1240). The keys apply on different tiers and deployments,
-// which each description states, since a tier tag prunes only the
-// properties at the top of an input schema.
+// which each description states.
+//
+// Ten carry the need of GitLab.com, where GitLab reads the value of the
+// top-level group. Another instance at v19.7.0-ee does nothing with them: the
+// group update drops the file attachments
+// (strip_self_managed_file_attachments_setting! in
+// ee/app/services/ee/groups/update_service.rb), and the rest are read from the
+// setting of the instance, web search and the Agent Platform itself in
+// ee/lib/ai/duo_workflow.rb, the sandbox and its network access through
+// parent_settings in ee/lib/gitlab/duo_workflow/sandbox.rb, the two access
+// levels that execute through resolve_ai_settings in
+// ee/app/models/concerns/ai/customizable_permission.rb, and the foundational
+// agents in ee/app/models/ai/user_authorizer.rb.
+//
+// The others stay offered. GitLab documents ai_usage_data_collection_enabled
+// for GitLab.com alone, but its code reads the group's value without asking
+// where it runs. minimum_access_level_manage and
+// minimum_access_level_enable_on_projects are stored and shown on every
+// instance and read by nothing else, so nothing there tells GitLab.com from
+// another.
 type AISettingsAttributesInput struct {
-	AllowAllUnixSockets                 *bool  `json:"allow_all_unix_sockets,omitempty"                  jsonschema:"Allow all Unix sockets for network access of GitLab Duo Agent Platform"`
-	AllowProjectExtension               *bool  `json:"allow_project_extension,omitempty"                 jsonschema:"Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform"`
-	IncludeRecommendedAllowed           *bool  `json:"include_recommended_allowed,omitempty"             jsonschema:"Include the recommended domains in the network access allowlist of GitLab Duo Agent Platform"`
+	AllowAllUnixSockets                 *bool  `json:"allow_all_unix_sockets,omitempty"                  build:"gitlab.com" jsonschema:"Allow all Unix sockets for network access of GitLab Duo Agent Platform. Top-level groups on GitLab.com only"`
+	AllowProjectExtension               *bool  `json:"allow_project_extension,omitempty"                 build:"gitlab.com" jsonschema:"Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform. Top-level groups on GitLab.com only"`
+	IncludeRecommendedAllowed           *bool  `json:"include_recommended_allowed,omitempty"             build:"gitlab.com" jsonschema:"Include the recommended domains in the network access allowlist of GitLab Duo Agent Platform. Top-level groups on GitLab.com only"`
 	PromptInjectionProtectionLevel      string `json:"prompt_injection_protection_level,omitempty"       jsonschema:"Prompt injection protection level (no_checks, log_only, interrupt)"`
 	AICatalogRestrictedToGroupHierarchy *bool  `json:"ai_catalog_restricted_to_group_hierarchy,omitempty" jsonschema:"Confine the AI Catalog to items in this top-level group hierarchy. Top-level groups only. Premium and Ultimate only"`
-	DuoAgentPlatformEnabled             *bool  `json:"duo_agent_platform_enabled,omitempty"              jsonschema:"Enable GitLab Duo Agent Platform features. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com"`
+	DuoAgentPlatformEnabled             *bool  `json:"duo_agent_platform_enabled,omitempty"              build:"gitlab.com" jsonschema:"Enable GitLab Duo Agent Platform features. Top-level groups on GitLab.com only, on Premium and Ultimate or with GitLab Credits on a Free namespace"`
 	DuoWorkflowMCPEnabled               *bool  `json:"duo_workflow_mcp_enabled,omitempty"                jsonschema:"Enable MCP support for GitLab Duo Agent Platform. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com"`
 	AIUsageDataCollectionEnabled        *bool  `json:"ai_usage_data_collection_enabled,omitempty"        jsonschema:"Enable AI usage data collection for this group. GitLab.com only"`
-	DuoWorkflowFileAttachmentsEnabled   *bool  `json:"duo_workflow_file_attachments_enabled,omitempty"   jsonschema:"Allow file attachments in GitLab Duo Chat. Top-level groups on GitLab.com only"`
-	FoundationalAgentsDefaultEnabled    *bool  `json:"foundational_agents_default_enabled,omitempty"     jsonschema:"Enable new foundational agents by default. GitLab.com only"`
-	RequireSandbox                      *bool  `json:"require_sandbox,omitempty"                         jsonschema:"Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only"`
-	WebSearchEnabled                    *bool  `json:"web_search_enabled,omitempty"                      jsonschema:"Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only"`
+	DuoWorkflowFileAttachmentsEnabled   *bool  `json:"duo_workflow_file_attachments_enabled,omitempty"   build:"gitlab.com" jsonschema:"Allow file attachments in GitLab Duo Chat. Top-level groups on GitLab.com only"`
+	FoundationalAgentsDefaultEnabled    *bool  `json:"foundational_agents_default_enabled,omitempty"     build:"gitlab.com" jsonschema:"Enable new foundational agents by default. Top-level groups on GitLab.com only"`
+	RequireSandbox                      *bool  `json:"require_sandbox,omitempty"                         build:"gitlab.com" jsonschema:"Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only"`
+	WebSearchEnabled                    *bool  `json:"web_search_enabled,omitempty"                      build:"gitlab.com" jsonschema:"Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only"`
 	MinimumAccessLevelEnableOnProjects  *int   `json:"minimum_access_level_enable_on_projects,omitempty" jsonschema:"Minimum access level to enable GitLab Duo Agent Platform on projects (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
-	MinimumAccessLevelExecute           *int   `json:"minimum_access_level_execute,omitempty"            jsonschema:"Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
-	MinimumAccessLevelExecuteAsync      *int   `json:"minimum_access_level_execute_async,omitempty"      jsonschema:"Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
+	MinimumAccessLevelExecute           *int   `json:"minimum_access_level_execute,omitempty"            build:"gitlab.com" jsonschema:"Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Top-level groups on GitLab.com only. Needs the dap_group_customizable_permissions feature flag"`
+	MinimumAccessLevelExecuteAsync      *int   `json:"minimum_access_level_execute_async,omitempty"      build:"gitlab.com" jsonschema:"Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Top-level groups on GitLab.com only. Needs the dap_group_customizable_permissions feature flag"`
 	MinimumAccessLevelManage            *int   `json:"minimum_access_level_manage,omitempty"             jsonschema:"Minimum access level to manage GitLab Duo Agent Platform (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
 }
 
@@ -1185,7 +1205,7 @@ type CreateInput struct {
 	SharedRunnersMinutesLimit       *int64                         `json:"shared_runners_minutes_limit,omitempty"       build:"ee" jsonschema:"Shared runner compute-minutes limit (administrators only). Needs GitLab Enterprise Edition"`
 	SubGroupCreationLevel           string                         `json:"subgroup_creation_level,omitempty"            jsonschema:"Who can create subgroups (owner, maintainer)"`
 	TwoFactorGracePeriod            *int64                         `json:"two_factor_grace_period,omitempty"            jsonschema:"Grace period in hours before two-factor authentication is enforced"`
-	WikiAccessLevel                 string                         `json:"wiki_access_level,omitempty"                  tier:"premium" jsonschema:"Wiki access level (disabled, private, enabled)"`
+	WikiAccessLevel                 string                         `json:"wiki_access_level,omitempty"                  build:"registration" jsonschema:"Wiki access level (disabled, private, enabled). Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on, as group wikis do"`
 	AISettingsAttributes            *AISettingsAttributesInput     `json:"ai_settings_attributes,omitempty"             build:"ee" jsonschema:"AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere"`
 	DuoRemoteFlowsAvailability      *bool                          `json:"duo_remote_flows_availability,omitempty"      tier:"premium" jsonschema:"Enable GitLab Duo remote flows for this group (Premium/Ultimate)"`
 
@@ -1208,7 +1228,7 @@ type UpdateInput struct {
 	LFSEnabled                   *bool                `json:"lfs_enabled,omitempty"   jsonschema:"Enable Git LFS"`
 	DefaultBranch                *string              `json:"default_branch,omitempty" jsonschema:"Default branch name for new projects. Pass an empty string to remove it, so new projects fall back to the instance default. Omit the field to leave it untouched"`
 	MathRenderingLimitsEnabled   *bool                `json:"math_rendering_limits_enabled,omitempty"   jsonschema:"Enable math rendering limits"`
-	WebBasedCommitSigningEnabled *bool                `json:"web_based_commit_signing_enabled,omitempty" build:"ee" jsonschema:"Sign the commits made in the GitLab UI in every project of this group. GitLab.com only: GitLab drops it elsewhere"`
+	WebBasedCommitSigningEnabled *bool                `json:"web_based_commit_signing_enabled,omitempty" build:"gitlab.com" jsonschema:"Sign the commits made in the GitLab UI in every project of this group. GitLab.com only: GitLab drops it elsewhere"`
 	AllowPersonalSnippets        *bool                `json:"allow_personal_snippets,omitempty"          tier:"premium" jsonschema:"Allow the group's enterprise users to create personal snippets. Takes effect only on a top-level group of GitLab.com on Premium or Ultimate"`
 	CRMEnabled                   *bool                `json:"crm_enabled,omitempty"         jsonschema:"Enable Customer Relations Management (CRM) for the group"`
 
@@ -1223,8 +1243,8 @@ type UpdateInput struct {
 	EnabledGitAccessProtocol        string                         `json:"enabled_git_access_protocol,omitempty"        jsonschema:"Allowed Git access protocol (ssh, http, all)"`
 	ExperimentFeaturesEnabled       *bool                          `json:"experiment_features_enabled,omitempty"        build:"ee" jsonschema:"Enable experimental features"`
 	ExtraSharedRunnersMinutesLimit  *int64                         `json:"extra_shared_runners_minutes_limit,omitempty" build:"ee" jsonschema:"Extra shared runner compute-minutes (administrators only). Needs GitLab Enterprise Edition"`
-	FileTemplateProjectID           *int64                         `json:"file_template_project_id,omitempty"           tier:"premium" jsonschema:"Project ID providing file templates for this group (Premium/Ultimate)"`
-	IPRestrictionRanges             *string                        `json:"ip_restriction_ranges,omitempty"              tier:"premium" jsonschema:"Comma-separated list of IP addresses or subnet masks allowed to access the group. Premium and Ultimate only. Pass an empty string to remove the restriction. Omit the field to leave it untouched"`
+	FileTemplateProjectID           *int64                         `json:"file_template_project_id,omitempty"           build:"registration" jsonschema:"Project ID providing file templates for this group. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it"`
+	IPRestrictionRanges             *string                        `json:"ip_restriction_ranges,omitempty"              build:"registration" jsonschema:"Comma-separated list of IP addresses or subnet masks allowed to access the group. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it. Pass an empty string to remove the restriction. Omit the field to leave it untouched"`
 	AllowedEmailDomainsList         *string                        `json:"allowed_email_domains_list,omitempty"         tier:"premium" jsonschema:"Comma-separated list of email domains allowed for members (Premium/Ultimate). Pass an empty string to allow every domain again. Omit the field to leave it untouched"`
 	LockMathRenderingLimitsEnabled  *bool                          `json:"lock_math_rendering_limits_enabled,omitempty" jsonschema:"Prevent subgroups from changing the math rendering limits setting"`
 	MaxArtifactsSize                *int64                         `json:"max_artifacts_size,omitempty"                 jsonschema:"Maximum job artifacts size in MB (administrators only)"`
@@ -1240,7 +1260,7 @@ type UpdateInput struct {
 	SubGroupCreationLevel           string                         `json:"subgroup_creation_level,omitempty"            jsonschema:"Who can create subgroups (owner, maintainer)"`
 	StepUpAuthRequiredOAuthProvider *string                        `json:"step_up_auth_required_oauth_provider,omitempty" jsonschema:"OAuth provider required for step-up authentication. Pass an empty string to turn step-up authentication off. Omit the field to leave it untouched"`
 	TwoFactorGracePeriod            *int64                         `json:"two_factor_grace_period,omitempty"            jsonschema:"Grace period in hours before two-factor authentication is enforced"`
-	WikiAccessLevel                 string                         `json:"wiki_access_level,omitempty"                  tier:"premium" jsonschema:"Wiki access level (disabled, private, enabled)"`
+	WikiAccessLevel                 string                         `json:"wiki_access_level,omitempty"                  build:"registration" jsonschema:"Wiki access level (disabled, private, enabled). Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on, as group wikis do"`
 
 	OnlyAllowMergeIfPipelineSucceeds          *bool `json:"only_allow_merge_if_pipeline_succeeds,omitempty"           tier:"premium" jsonschema:"Only allow merging when the pipeline succeeds"`
 	AllowMergeOnSkippedPipeline               *bool `json:"allow_merge_on_skipped_pipeline,omitempty"                tier:"premium" jsonschema:"Allow merging when the pipeline is skipped"`

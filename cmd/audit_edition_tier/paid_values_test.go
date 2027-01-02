@@ -62,6 +62,18 @@ func TestCheckPaidValues_EachRule_IsReadFromTheCatalogs(t *testing.T) {
 			needs: map[string]string{"slug=google-cloud": toolutil.NeedsEnterpriseBuild},
 		},
 		{
+			name: "its own route says registration features open it", properties: map[string]any{"slug": enumOf("github")},
+			needs: map[string]string{"slug=github": toolutil.NeedsRegistrationFeatures},
+		},
+		{
+			name: "another action gives it to GitLab.com alone", properties: map[string]any{"slug": enumOf("calendar")},
+			elsewhere: map[string]string{"slug=calendar": toolutil.NeedsGitLabDotComUltimate},
+			want: []paidValueFinding{
+				{"widget.list", "slug", "calendar", "free", "another action's route says the value needs gitlab.com-ultimate, and this one's says nothing of it"},
+				{"widget.list", "slug", "calendar", "premium", "another action's route says the value needs gitlab.com-ultimate, and this one's says nothing of it"},
+			},
+		},
+		{
 			name: "another action withholds it", properties: map[string]any{"state": enumOf("held")},
 			elsewhere: map[string]string{"filters.state[]=held": "premium"},
 			want: []paidValueFinding{{

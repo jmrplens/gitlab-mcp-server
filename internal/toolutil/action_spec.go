@@ -45,7 +45,14 @@ type ActionSpec struct {
 	// Ultimate needs the build already. A catalog built for an instance that
 	// is Community Edition, or that has not said which it is, leaves it out
 	// (ADR-0028).
-	EnterpriseBuildOnly    bool
+	EnterpriseBuildOnly bool
+	// RegistrationFeatures marks a paid action GitLab also gives a self-managed
+	// Enterprise Edition without a license, once an administrator turns
+	// registration features on ([NeedsRegistrationFeatures]). Edition names the
+	// tier that serves it otherwise, on GitLab.com the only way to it. A
+	// catalog built for such an instance holds the action at Free, and its
+	// Usage states the condition, which nothing the server reads settles.
+	RegistrationFeatures   bool
 	OwnerPackage           string
 	IndividualTool         IndividualToolSpec
 	ContentKind            string
@@ -163,6 +170,7 @@ type ActionSpecOptions struct {
 	GitLabDotComOnly       bool
 	SelfManagedOnly        bool
 	EnterpriseBuildOnly    bool
+	RegistrationFeatures   bool
 	OwnerPackage           string
 	IndividualTool         IndividualToolSpec
 	ContentKind            string
@@ -207,6 +215,7 @@ func NewActionSpec(name string, route ActionRoute, opts ActionSpecOptions) Actio
 		GitLabDotComOnly:       opts.GitLabDotComOnly,
 		SelfManagedOnly:        opts.SelfManagedOnly,
 		EnterpriseBuildOnly:    opts.EnterpriseBuildOnly,
+		RegistrationFeatures:   opts.RegistrationFeatures,
 		OwnerPackage:           strings.TrimSpace(opts.OwnerPackage),
 		IndividualTool:         CloneIndividualToolSpec(opts.IndividualTool),
 		ContentKind:            strings.TrimSpace(opts.ContentKind),
@@ -349,6 +358,7 @@ func actionSpecOptionsFromSpec(spec ActionSpec) ActionSpecOptions {
 		GitLabDotComOnly:       spec.GitLabDotComOnly,
 		SelfManagedOnly:        spec.SelfManagedOnly,
 		EnterpriseBuildOnly:    spec.EnterpriseBuildOnly,
+		RegistrationFeatures:   spec.RegistrationFeatures,
 		OwnerPackage:           spec.OwnerPackage,
 		IndividualTool:         spec.IndividualTool,
 		ContentKind:            spec.ContentKind,
@@ -428,14 +438,8 @@ func (spec ActionSpec) Validate() error {
 	if spec.ReadOnly && spec.Destructive {
 		return fmt.Errorf("action spec %q cannot be read-only and destructive", spec.Name)
 	}
-	if spec.GitLabDotComOnly && spec.SelfManagedOnly {
-		return fmt.Errorf("action spec %q cannot be GitLab.com-only and self-managed-only", spec.Name)
-	}
-	if spec.EnterpriseBuildOnly && spec.GitLabDotComOnly {
-		return fmt.Errorf("action spec %q cannot be Enterprise-build-only and GitLab.com-only: GitLab.com runs that build and no other instance serves the action", spec.Name)
-	}
-	if spec.EnterpriseBuildOnly && edition.TierFromEdition(spec.Edition) > edition.Free {
-		return fmt.Errorf("action spec %q cannot be Enterprise-build-only and need the %s tier, which needs that build already", spec.Name, spec.Edition)
+	if err := validateActionSpecInstance(spec); err != nil {
+		return err
 	}
 	if err := validateActionSpecPolicies(spec); err != nil {
 		return err
@@ -456,6 +460,24 @@ func (spec ActionSpec) Validate() error {
 		if tag != strings.ToLower(strings.TrimSpace(tag)) || strings.ContainsAny(tag, " \t\n\r") {
 			return fmt.Errorf("action spec %q has non-normalized tag %q", spec.Name, tag)
 		}
+	}
+	return nil
+}
+
+// validateActionSpecInstance refuses the marks of the instances an action is
+// served on that no instance could answer together.
+func validateActionSpecInstance(spec ActionSpec) error {
+	if spec.GitLabDotComOnly && spec.SelfManagedOnly {
+		return fmt.Errorf("action spec %q cannot be GitLab.com-only and self-managed-only", spec.Name)
+	}
+	if spec.EnterpriseBuildOnly && spec.GitLabDotComOnly {
+		return fmt.Errorf("action spec %q cannot be Enterprise-build-only and GitLab.com-only: GitLab.com runs that build and no other instance serves the action", spec.Name)
+	}
+	if spec.EnterpriseBuildOnly && edition.TierFromEdition(spec.Edition) > edition.Free {
+		return fmt.Errorf("action spec %q cannot be Enterprise-build-only and need the %s tier, which needs that build already", spec.Name, spec.Edition)
+	}
+	if spec.RegistrationFeatures && (spec.GitLabDotComOnly || edition.TierFromEdition(spec.Edition) == edition.Free) {
+		return fmt.Errorf("action spec %q cannot be marked as a registration feature: that is a paid action a self-managed instance may have without a license", spec.Name)
 	}
 	return nil
 }

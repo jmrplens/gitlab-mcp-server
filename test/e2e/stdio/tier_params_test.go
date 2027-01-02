@@ -14,10 +14,10 @@ import (
 )
 
 // TestTierParams_APremiumParamOnAFreeInstanceIsAnsweredWithItsTier scopes a
-// board to an assignee on a pinned Free instance on each surface: the
+// board list to an assignee on a pinned Free instance on each surface: the
 // individual one, where the SDK refused the param as an unexpected property,
-// the meta one, where it was sent and dropped by GitLab in silence, and the
-// dynamic one, where it was listed among the unknown params.
+// the meta one, where it was sent, and the dynamic one, where it was listed
+// among the unknown params.
 func TestTierParams_APremiumParamOnAFreeInstanceIsAnsweredWithItsTier(t *testing.T) {
 	const scoped = `"project_id":"42","board_id":7,"assignee_id":5`
 	cases := []struct {
@@ -25,9 +25,9 @@ func TestTierParams_APremiumParamOnAFreeInstanceIsAnsweredWithItsTier(t *testing
 		call    string
 		opens   string
 	}{
-		{surface: "individual", call: `{"name":"gitlab_board_update","arguments":{` + scoped + `}}`, opens: "gitlab_board_update: "},
-		{surface: "meta", call: `{"name":"gitlab_project","arguments":{"action":"board_update","params":{` + scoped + `}}}`, opens: "gitlab_project/board_update: "},
-		{surface: "dynamic", call: `{"name":"gitlab_execute_action","arguments":{"action":"project.board_update","params":{` + scoped + `}}}`, opens: "gitlab_execute_action/project.board_update: "},
+		{surface: "individual", call: `{"name":"gitlab_board_list_create","arguments":{` + scoped + `}}`, opens: "gitlab_board_list_create: "},
+		{surface: "meta", call: `{"name":"gitlab_project","arguments":{"action":"board_list_create","params":{` + scoped + `}}}`, opens: "gitlab_project/board_list_create: "},
+		{surface: "dynamic", call: `{"name":"gitlab_execute_action","arguments":{"action":"project.board_list_create","params":{` + scoped + `}}}`, opens: "gitlab_execute_action/project.board_list_create: "},
 	}
 	for _, tc := range cases {
 		t.Run(tc.surface, func(t *testing.T) {

@@ -109,28 +109,28 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupReadSpec("invited_groups", toolutil.RouteAction(client, InvitedList), "gitlab_group_invited_list"),
 		// gitlab_group_transfer_locations — list candidate parent groups for a transfer.
 		groupReadSpec("transfer_locations", toolutil.RouteAction(client, TransferLocationsList), "gitlab_group_transfer_locations"),
-		// gitlab_group_hook_list — list group webhooks (Premium/Ultimate).
-		groupPremiumSpec(groupReadSpec("hook_list", toolutil.RouteAction(client, ListHooks), "gitlab_group_hook_list")),
-		// gitlab_group_hook_get — fetch a single group webhook by ID (Premium/Ultimate).
-		groupPremiumSpec(groupReadSpec("hook_get", toolutil.RouteAction(client, GetHook), "gitlab_group_hook_get")),
-		// gitlab_group_hook_add — create a new group webhook (Premium/Ultimate).
-		groupPremiumSpec(groupHookAddSpec("hook_add", toolutil.RouteAction(client, AddHook), toolGroupHookAdd)),
-		// gitlab_group_hook_edit — update an existing group webhook (Premium/Ultimate).
-		groupPremiumSpec(groupUpdateSpec("hook_edit", toolutil.RouteAction(client, EditHook), "gitlab_group_hook_edit")),
-		// gitlab_group_hook_delete — delete a group webhook (Premium/Ultimate, destructive).
-		groupPremiumSpec(groupDeleteSpec("hook_delete", toolutil.DestructiveVoidAction(client, DeleteHook), "gitlab_group_hook_delete")),
-		// gitlab_group_hook_set_custom_header — set a custom header on a group webhook (Premium/Ultimate).
-		groupPremiumSpec(groupUpdateSpec("hook_set_custom_header", toolutil.RouteAction(client, SetHookCustomHeaderOutput), toolGroupHookSetHeader)),
-		// gitlab_group_hook_delete_custom_header — delete a custom header from a group webhook (Premium/Ultimate, destructive).
-		groupPremiumSpec(groupDeleteSpec("hook_delete_custom_header", toolutil.DestructiveVoidAction(client, DeleteHookCustomHeader), toolGroupHookDelHeader)),
-		// gitlab_group_hook_set_url_variable — set a templated URL variable on a group webhook (Premium/Ultimate).
-		groupPremiumSpec(groupUpdateSpec("hook_set_url_variable", toolutil.RouteAction(client, SetHookURLVariableOutput), toolGroupHookSetURLVar)),
-		// gitlab_group_hook_delete_url_variable — delete a URL variable from a group webhook (Premium/Ultimate, destructive).
-		groupPremiumSpec(groupDeleteSpec("hook_delete_url_variable", toolutil.DestructiveVoidAction(client, DeleteHookURLVariable), toolGroupHookDelURLVar)),
-		// gitlab_group_hook_test — trigger a test group hook event (Premium/Ultimate).
-		groupPremiumSpec(groupUpdateSpec("hook_test", toolutil.RouteAction(client, TestHookOutput).WithMemberNeeds(toolutil.ValueNeeds("trigger", map[string]string{"vulnerability_events": "ultimate"})), toolGroupHookTest)),
-		// gitlab_group_hook_resend_event — resend a specific group hook event (Premium/Ultimate).
-		groupPremiumSpec(groupUpdateSpec("hook_resend_event", toolutil.RouteAction(client, ResendHookEventOutput), toolGroupHookResend)),
+		// gitlab_group_hook_list: list group webhooks.
+		groupHookSpec(groupReadSpec("hook_list", toolutil.RouteAction(client, ListHooks), "gitlab_group_hook_list")),
+		// gitlab_group_hook_get: fetch a single group webhook by ID.
+		groupHookSpec(groupReadSpec("hook_get", toolutil.RouteAction(client, GetHook), "gitlab_group_hook_get")),
+		// gitlab_group_hook_add: create a new group webhook.
+		groupHookSpec(groupHookAddSpec("hook_add", toolutil.RouteAction(client, AddHook), toolGroupHookAdd)),
+		// gitlab_group_hook_edit: update an existing group webhook.
+		groupHookSpec(groupUpdateSpec("hook_edit", toolutil.RouteAction(client, EditHook), "gitlab_group_hook_edit")),
+		// gitlab_group_hook_delete: delete a group webhook (destructive).
+		groupHookSpec(groupDeleteSpec("hook_delete", toolutil.DestructiveVoidAction(client, DeleteHook), "gitlab_group_hook_delete")),
+		// gitlab_group_hook_set_custom_header: set a custom header on a group webhook.
+		groupHookSpec(groupUpdateSpec("hook_set_custom_header", toolutil.RouteAction(client, SetHookCustomHeaderOutput), toolGroupHookSetHeader)),
+		// gitlab_group_hook_delete_custom_header: delete a custom header from a group webhook (destructive).
+		groupHookSpec(groupDeleteSpec("hook_delete_custom_header", toolutil.DestructiveVoidAction(client, DeleteHookCustomHeader), toolGroupHookDelHeader)),
+		// gitlab_group_hook_set_url_variable: set a templated URL variable on a group webhook.
+		groupHookSpec(groupUpdateSpec("hook_set_url_variable", toolutil.RouteAction(client, SetHookURLVariableOutput), toolGroupHookSetURLVar)),
+		// gitlab_group_hook_delete_url_variable: delete a URL variable from a group webhook (destructive).
+		groupHookSpec(groupDeleteSpec("hook_delete_url_variable", toolutil.DestructiveVoidAction(client, DeleteHookURLVariable), toolGroupHookDelURLVar)),
+		// gitlab_group_hook_test: trigger a test group hook event.
+		groupHookSpec(groupUpdateSpec("hook_test", toolutil.RouteAction(client, TestHookOutput).WithMemberNeeds(toolutil.ValueNeeds("trigger", map[string]string{"vulnerability_events": "ultimate"})), toolGroupHookTest)),
+		// gitlab_group_hook_resend_event: resend a specific group hook event.
+		groupHookSpec(groupUpdateSpec("hook_resend_event", toolutil.RouteAction(client, ResendHookEventOutput), toolGroupHookResend)),
 		// gitlab_group_share_with_group — share a group with another group (Groups API).
 		groupCreateSpec("share_with_group", toolutil.RouteAction(client, ShareGroupWithGroup).WithMemberNeeds(toolutil.GroupAccessLevels.LevelNeeds("group_access")), "gitlab_group_share_with_group"),
 		// gitlab_group_unshare_from_group — revoke a group-to-group share (Groups API, destructive).
@@ -158,9 +158,20 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupReadSpec("subgroup_direct_list", toolutil.RouteAction(client, SubgroupDirectList), toolGroupSubgroupDirectList),
 		groupConfirmedUpdateSpec("transfer_to_organization", toolutil.RouteAction(client, TransferToOrganization), toolGroupTransferToOrg),
 		groupListSpec("cert_cluster_discover", toolutil.RouteAction(client, CertClusterDiscover), toolGroupCertClusterDiscover),
-		groupPremiumSpec(groupReadSpec("hook_event_list", toolutil.RouteAction(client, HookEventList), toolGroupHookEventList)),
+		groupHookSpec(groupReadSpec("hook_event_list", toolutil.RouteAction(client, HookEventList), toolGroupHookEventList)),
 		groupReadSpec("avatar_download", toolutil.RouteAction(client, AvatarDownload), toolGroupAvatarDownload),
 	}
+}
+
+// groupHookSpec marks a spec as one of the group webhook actions. GitLab's
+// routes check no license, and it sends a group webhook nothing without the
+// group_webhooks feature, which Premium has and registration features open as
+// well (EE::Group#execute_hooks in ee/app/models/ee/group.rb and
+// STARTER_FEATURES_WITH_USAGE_PING in
+// ee/app/models/gitlab_subscriptions/features.rb at v19.7.0-ee). So a webhook
+// is offered where it may fire, and the condition says what happens elsewhere.
+func groupHookSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
+	return spec.AsRegistrationFeature("Elsewhere GitLab keeps a group webhook and sends it no event.")
 }
 
 // groupPremiumSpec marks a spec as a GitLab Premium/Ultimate (Enterprise) action.
@@ -855,12 +866,12 @@ func applyGroupHierarchyMetadata(individualTool string, options *toolutil.Action
 		}
 		options.IndividualTool.Description = "Discover the certificate-based clusters in a GitLab group's hierarchy. Returns: the clusters (id, name) of each group and project that holds any. See also: gitlab_group_get, gitlab_subgroups_list."
 	case toolGroupHookEventList:
-		options.Usage = "List the events a group webhook delivered, with the request it sent and the answer it got, filtered by status code or class (Premium/Ultimate, Owner role). Pages hold at most 20 events. The hook's secret token is never shown."
+		options.Usage = "List the events a group webhook delivered, with the request it sent and the answer it got, filtered by status code or class. Requires Owner role. Pages hold at most 20 events. The hook's secret token is never shown."
 		options.Aliases = []string{"list group hook events", "group webhook delivery log", "group webhook history"}
 		options.RelatedActions = []string{actionGroupHookGet, actionGroupHookList, "group.hook_resend_event"}
 		options.ParameterGuidance = groupIDParamGuidance("Group numeric ID or full path that owns the hook.")
 		options.ParameterGuidance[paramHookID] = toolutil.ParameterGuidance{SemanticRole: "hook_id", ValueSource: hintHookIDSource, ExampleBinding: "params.hook_id:7"}
-		options.IndividualTool.Description = "List the delivered events of a GitLab group webhook (Premium/Ultimate). Returns: each event's trigger, URL, request and response headers and bodies, status, and duration, and pagination. See also: gitlab_group_hook_get, gitlab_group_hook_resend_event."
+		options.IndividualTool.Description = "List the delivered events of a GitLab group webhook. Returns: each event's trigger, URL, request and response headers and bodies, status, and duration, and pagination. See also: gitlab_group_hook_get, gitlab_group_hook_resend_event."
 	case toolGroupAvatarDownload:
 		options.Usage = "Download a group's avatar image, base64-encoded, up to the shared download ceiling. GitLab answers 404 for a group that has no avatar."
 		options.Aliases = []string{"download group avatar", "get group image", "fetch group logo"}
