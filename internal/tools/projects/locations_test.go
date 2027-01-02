@@ -106,6 +106,10 @@ func TestLocations_Refusals(t *testing.T) {
 			_, err := ListTransferLocations(ctx, c, TransferLocationListInput{ProjectID: "5"})
 			return err
 		}},
+		{name: "transfer not found", status: http.StatusNotFound, hint: hintTransferLocations, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListTransferLocations(ctx, c, TransferLocationListInput{ProjectID: "5"})
+			return err
+		}},
 		{name: "transfer server error", status: http.StatusInternalServerError, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListTransferLocations(ctx, c, TransferLocationListInput{ProjectID: "5"})
 			return err
@@ -114,11 +118,23 @@ func TestLocations_Refusals(t *testing.T) {
 			_, err := ImportMembers(ctx, c, MemberImportInput{ProjectID: "5", SourceProjectID: 7})
 			return err
 		}},
+		{name: "import not found", status: http.StatusNotFound, hint: hintMemberImport, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportMembers(ctx, c, MemberImportInput{ProjectID: "5", SourceProjectID: 7})
+			return err
+		}},
+		{name: "import forbidden", status: http.StatusForbidden, hint: hintMemberImport, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportMembers(ctx, c, MemberImportInput{ProjectID: "5", SourceProjectID: 7})
+			return err
+		}},
 		{name: "import server error", status: http.StatusInternalServerError, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ImportMembers(ctx, c, MemberImportInput{ProjectID: "5", SourceProjectID: 7})
 			return err
 		}},
 		{name: "size forbidden", status: http.StatusForbidden, hint: "Maintainer role", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RecalculateRepositorySize(ctx, c, RepositorySizeInput{ProjectID: "5"})
+			return err
+		}},
+		{name: "size not found", status: http.StatusNotFound, hint: hintRepositorySize, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := RecalculateRepositorySize(ctx, c, RepositorySizeInput{ProjectID: "5"})
 			return err
 		}},
@@ -378,6 +394,17 @@ func TestImportMembers_TargetNoIDCanBe_IsReadFirst(t *testing.T) {
 	}
 	if got, _ := mock.request(); got.method != http.MethodGet {
 		t.Errorf("last request = %s %s, want only the project read", got.method, got.path)
+	}
+}
+
+// TestImportMembers_NoStatus_IsNotAFailure holds an accepted import whose
+// answer names no status to the answer as GitLab gave it: only a status other
+// than success says the import failed.
+func TestImportMembers_NoStatus_IsNotAFailure(t *testing.T) {
+	client, _ := newSettingsMock(t, http.StatusCreated, `{"message":"Queued","total_members_count":2}`)
+	out, err := ImportMembers(t.Context(), client, MemberImportInput{ProjectID: "5", SourceProjectID: 7})
+	if err != nil || out.Status != "" || out.Message != "Queued" || out.TotalMembersCount != 2 {
+		t.Errorf("ImportMembers() = %+v, %v; want the answer and no error", out, err)
 	}
 }
 

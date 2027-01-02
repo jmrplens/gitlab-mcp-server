@@ -167,6 +167,12 @@ func TestApprovalSettings_Refusals(t *testing.T) {
 			t.Fatalf("error = %v, want the approval settings hint", err)
 		}
 	})
+	t.Run("bad request carries the hint", func(t *testing.T) {
+		client, _ := newSettingsMock(t, http.StatusBadRequest, `{"message":"400 Bad request"}`)
+		if _, err := CreateApprovalSettingRule(t.Context(), client, ApprovalSettingRuleCreateInput{ProjectID: "5", Name: "x"}); err == nil || !strings.Contains(err.Error(), hintApprovalSettings) {
+			t.Fatalf("error = %v, want the approval settings hint", err)
+		}
+	})
 	t.Run("server error", func(t *testing.T) {
 		client, _ := newSettingsMock(t, http.StatusInternalServerError, `{"message":"boom"}`)
 		if _, err := DeleteApprovalSettingRule(t.Context(), client, ApprovalSettingRuleDeleteInput{ProjectID: "5", ApprovalRuleID: 7}); err == nil || strings.Contains(err.Error(), "Premium or Ultimate") {
