@@ -432,6 +432,7 @@ func TestWorkItemInclude_Hint_NamesWhatToChange(t *testing.T) {
 	}{
 		{"too complex", named, tooComplex, "name fewer widgets"},
 		{"unknown widget", &WorkItemInclude{names: []string{"notes", "agent_plan"}}, errors.New("Field 'agentPlan' doesn't exist on type 'WorkItemFeatures'"), "out of include"},
+		{"the one widget named", &WorkItemInclude{names: []string{"agent_plan"}}, errors.New("Field 'agentPlan' doesn't exist on type 'WorkItemFeatures'"), "out of include"},
 		{"unknown field of a widget", named, errors.New("Field 'softwareFactory' doesn't exist on type 'WorkItemWidgetAgentPlan'"), "out of include"},
 		{"widget client-go selects", &WorkItemInclude{names: []string{"agent_plan"}}, errors.New("Field 'agentPlan' doesn't exist on type 'WorkItemFeatures', Field 'color' doesn't exist on type 'WorkItemFeatures'"), ""},
 		{"something else", named, errors.New("404 Not Found"), ""},

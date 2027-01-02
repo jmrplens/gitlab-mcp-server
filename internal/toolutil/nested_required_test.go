@@ -405,6 +405,114 @@ func TestMissingNestedParamsRefusal_ManyUnknownMembers_NamesTheFirstTen(t *testi
 	}
 }
 
+// TestMissingNestedParamsRefusal_AroundTenNames_SaysThereAreMoreOnlyPastTen
+// verifies the bound on what a refusal names: ten names are all of them, an
+// eleventh is what "and more" stands for, wherever in the params it is, and an
+// object that misses nothing has none of its unknown members named.
+func TestMissingNestedParamsRefusal_AroundTenNames_SaysThereAreMoreOnlyPastTen(t *testing.T) {
+	ran := 0
+	route := nestedRoute(&ran)
+	junk := func(count int) map[string]any {
+		members := map[string]any{}
+		for i := range count {
+			members["junk"+strconv.Itoa(10+i)] = i
+		}
+		return members
+	}
+	complete := junk(2)
+	complete["key"] = "k"
+	names := func(format func(i int) string) string {
+		list := make([]string, 10)
+		for i := range list {
+			list[i] = format(i)
+		}
+		return strings.Join(list, ", ")
+	}
+	unknown := names(func(i int) string { return "rows[0].junk" + strconv.Itoa(10+i) })
+	missing := names(func(i int) string { return "rows[" + strconv.Itoa(i) + "].key" })
+	for _, tc := range []struct {
+		name string
+		rows []any
+		want string
+	}{
+		{"ten missing", slices.Repeat([]any{map[string]any{}}, 10), missing + "."},
+		{"eleven missing", slices.Repeat([]any{map[string]any{}}, 11), missing + " and more."},
+		{"ten unknown in one entry", []any{junk(10)}, "rows[0].key. Unknown params beside them: " + unknown + "."},
+		{"ten unknown in one entry and one in the next", []any{junk(10), junk(1)}, "rows[0].key, rows[1].key. Unknown params beside them: " + unknown + " and more."},
+		{"unknown in an entry that misses nothing", []any{complete, map[string]any{}}, "rows[1].key."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := refusalText(MissingNestedParamsRefusal("demo", route, map[string]any{"rows": tc.rows}))
+			if want := "demo: missing required params: " + tc.want + " Nothing was sent."; got != want {
+				t.Errorf("refusal = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestFirstNames_AFullList_KeepsTheElevenThatSortFirst verifies which names are
+// kept for a refusal, whatever the order they come in: the eleventh, which says
+// there are more than it names, a name that sorts before one held, and none
+// past the eleventh or held already.
+func TestFirstNames_AFullList_KeepsTheElevenThatSortFirst(t *testing.T) {
+	names := func(numbers ...int) []string {
+		list := make([]string, len(numbers))
+		for i, number := range numbers {
+			list[i] = "junk" + strconv.Itoa(number)
+		}
+		return list
+	}
+	ten := names(11, 12, 13, 14, 15, 16, 17, 18, 19, 20)
+	eleven := append(slices.Clone(ten), "junk21")
+	for _, tc := range []struct {
+		name string
+		held []string
+		add  string
+		want []string
+	}{
+		{"an eleventh that sorts last", ten, "junk21", eleven},
+		{"a twelfth that sorts last", eleven, "junk22", eleven},
+		{"a twelfth that sorts first", eleven, "junk10", append([]string{"junk10"}, ten...)},
+		{"one held already", ten, "junk15", ten},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := firstNames(slices.Clone(tc.held), tc.add); !slices.Equal(got, tc.want) {
+				t.Errorf("firstNames(%q) = %q, want %q", tc.add, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRequiresBelow_OnlyAMemberUnderTheRoot_IsAsked verifies which schemas the
+// check of the nested members reads a call for: one that requires a member of
+// an object or of a list's entries at any depth, and not one whose only
+// required params are the root's.
+func TestRequiresBelow_OnlyAMemberUnderTheRoot_IsAsked(t *testing.T) {
+	object := func(name string, value any) map[string]any {
+		return map[string]any{"type": "object", "properties": map[string]any{name: value}}
+	}
+	requiring := map[string]any{"type": "object", "properties": map[string]any{"key": map[string]any{"type": "string"}}, "required": []any{"key"}}
+	optional := object("key", map[string]any{"type": "string"})
+	for _, tc := range []struct {
+		name   string
+		schema map[string]any
+		want   bool
+	}{
+		{"the root alone requires one", requiring, false},
+		{"an object that requires none", object("filter", optional), false},
+		{"an object that requires one", object("filter", requiring), true},
+		{"the entries of a list", object("rows", map[string]any{"type": "array", "items": requiring}), true},
+		{"the entries of a list that require none", object("rows", map[string]any{"type": "array", "items": optional}), false},
+		{"an object below an object", object("filter", object("window", requiring)), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := requiresBelow(tc.schema); got != tc.want {
+				t.Errorf("requiresBelow() = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
 // caseVariants returns the first count spellings of name that differ from it in
 // the case of a letter.
 func caseVariants(name string, count int) []string {

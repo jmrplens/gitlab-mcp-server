@@ -419,6 +419,25 @@ func containedParts(s string, parts []string) []string {
 	return found
 }
 
+// TestTruncateRunes_CutsOnlyWhatIsLonger verifies a text as long as the limit
+// is written whole, with no ellipsis to say something was left out of it, and
+// that a longer one is cut between characters.
+func TestTruncateRunes_CutsOnlyWhatIsLonger(t *testing.T) {
+	for _, tt := range []struct {
+		name, in, want string
+	}{
+		{"shorter than the limit", "añ", "añ"},
+		{"as long as the limit", "año", "año"},
+		{"longer than the limit", "años", "año…"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := truncateRunes(tt.in, 3); got != tt.want {
+				t.Errorf("truncateRunes(%q, 3) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
 // TestRedactLineURLs_WritesEachAddressByItsOrigin walks the addresses a line
 // can carry. Each is reduced to its scheme and host, with "/..." where
 // something was dropped and the placeholder for one that does not parse, and

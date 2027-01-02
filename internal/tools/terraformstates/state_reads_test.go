@@ -319,6 +319,26 @@ func TestFormatStateMarkdown_VersionsAndPeople(t *testing.T) {
 	}
 }
 
+// TestFormatStateMarkdown_NoVersionsAfterThePage_SaysNothingOfMore verifies
+// that a card whose page of versions is the last one, or that carries no
+// pagination at all, names no cursor to follow.
+func TestFormatStateMarkdown_NoVersionsAfterThePage_SaysNothingOfMore(t *testing.T) {
+	for name, page := range map[string]*toolutil.GraphQLForwardPaginationOutput{
+		"the last page": {EndCursor: "c9"},
+		"no pagination": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			state := fullState()
+			state.Versions = []VersionItem{{Serial: 11}}
+			state.VersionsPagination = page
+			got := FormatStateMarkdown(state)
+			if !strings.Contains(got, "### Versions") || strings.Contains(got, "versions_after") {
+				t.Errorf("FormatStateMarkdown() =\n%s\nwant the versions and no cursor", got)
+			}
+		})
+	}
+}
+
 // stateReadsComplexity is what each document costs at a page of a hundred, by
 // the estimate.
 var stateReadsComplexity = map[string]int{"list": 33, "base list": 31, "get": 46, "base get": 26}

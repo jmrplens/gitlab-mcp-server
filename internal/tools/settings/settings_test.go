@@ -1047,6 +1047,23 @@ func TestUpdate_KeysOfEveryKind_AreNamedInOneRefusal(t *testing.T) {
 	}
 }
 
+// TestUpdate_KeysOfOneKind_AreNamedUnderThatReasonAlone verifies the whole
+// refusal of a patch with one thing wrong in it: a reason no key falls under is
+// left out, since a heading with nothing behind it sends the caller looking for
+// a mistake the patch does not have.
+func TestUpdate_KeysOfOneKind_AreNamedUnderThatReasonAlone(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+
+	_, err := Update(t.Context(), client, UpdateInput{Settings: map[string]any{"not_a_setting": true}})
+
+	const want = "settings_update: 1 of the 1 keys in this patch cannot be sent as written, so nothing was sent and no setting changed." +
+		" Names this server knows no setting by, so check the spelling, which is lower case: not_a_setting." +
+		" Correct or remove them, then send the patch again"
+	if err == nil || err.Error() != want {
+		t.Errorf("Update() error = %v, want %s", err, want)
+	}
+}
+
 // TestUndeclaredSettingKeys_AreTheModeledKeysTheUpdateRouteDoesNotDeclare
 // holds the list of settings the update refuses although client-go models
 // them to the two things it is derived from: the options struct this server

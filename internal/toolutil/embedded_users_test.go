@@ -308,3 +308,16 @@ func TestFillEmbeddedUsers_NilOutput_IsLeftAlone(t *testing.T) {
 	var out *BasicUserOutput
 	FillEmbeddedUsers(gitlabclient.CapturedBody([]byte(`{"id":1,"username":"a"}`)), out)
 }
+
+// TestFillEmbeddedUsers_KeyNullInOneRendering_IsReadFromAnother verifies that
+// a key an answer sends as null does not stand for the user: another rendering
+// of the same user that carries a value is the one read.
+func TestFillEmbeddedUsers_KeyNullInOneRendering_IsReadFromAnother(t *testing.T) {
+	capture := gitlabclient.CapturedBody([]byte(`[{"id":1,"username":"a","public_email":null},` +
+		`{"id":1,"username":"a","public_email":"a@example.com"}]`))
+	user := BasicUserOutput{ID: 1, Username: "a"}
+	FillEmbeddedUsers(capture, &user)
+	if user.PublicEmail != "a@example.com" {
+		t.Errorf("public_email = %q, want the value the second rendering carries", user.PublicEmail)
+	}
+}

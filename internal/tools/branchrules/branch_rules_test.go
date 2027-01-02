@@ -1850,6 +1850,29 @@ func TestApproversCell(t *testing.T) {
 	}
 }
 
+// TestCoverageCell_EveryThreshold_IsWrittenWithTheDigitsItHas verifies that the
+// coverage threshold is written as GitLab holds it, neither rounded to a fixed
+// number of decimals nor padded to one.
+func TestCoverageCell_EveryThreshold_IsWrittenWithTheDigitsItHas(t *testing.T) {
+	tests := []struct {
+		name      string
+		threshold *float64
+		want      string
+	}{
+		{"none", nil, "-"},
+		{"whole", new(80.0), "80%"},
+		{"one decimal", new(82.5), "82.5%"},
+		{"two decimals", new(66.67), "66.67%"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := coverageCell(tt.threshold); got != tt.want {
+				t.Errorf("coverageCell() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestBoolPtrCell pins the three answers a flag the Community document never
 // asks about can have.
 func TestBoolPtrCell(t *testing.T) {

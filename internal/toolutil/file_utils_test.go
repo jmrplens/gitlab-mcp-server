@@ -358,6 +358,22 @@ func TestCapArchive_ReadsUnderTheCeiling(t *testing.T) {
 	}
 }
 
+// TestCapArchive_BufferTheCeilingFills_IsFilledAndNotPassed verifies that a
+// caller whose buffer holds exactly what the ceiling leaves is handed that
+// many bytes: the byte read past the ceiling to refuse it is asked for only
+// where the caller's own buffer has room for it.
+func TestCapArchive_BufferTheCeilingFills_IsFilledAndNotPassed(t *testing.T) {
+	buffer := make([]byte, 4)
+	capped := CapArchive(strings.NewReader("12345"), int64(len(buffer)))
+	if n, err := capped.Read(buffer); n != len(buffer) || err != nil || string(buffer) != "1234" {
+		t.Fatalf("Read() = %d, %v with %q; want the four bytes under the ceiling", n, err, buffer)
+	}
+	var tooLarge ArchiveTooLargeError
+	if _, err := capped.Read(buffer); !errors.As(err, &tooLarge) {
+		t.Errorf("the next Read() error = %v, want the ceiling's refusal", err)
+	}
+}
+
 // TestCanonicalImportArchivePath_RejectsUnsafePermissions verifies import
 // archives cannot be group- or world-writable on Unix-like systems.
 func TestCanonicalImportArchivePath_RejectsUnsafePermissions(t *testing.T) {
@@ -2598,6 +2614,14 @@ func TestHoldRoot_NamesTheDirectoryItOpens(t *testing.T) {
 		{
 			name:   "the descriptor cannot be read",
 			opened: func(*os.File) (string, bool, error) { return canonical, false, errRaced },
+		},
+		{
+			name:   "the name is one the platform does not vouch for",
+			opened: func(*os.File) (string, bool, error) { return canonical, false, nil },
+		},
+		{
+			name:   "the name came with an error",
+			opened: func(*os.File) (string, bool, error) { return canonical, true, errRaced },
 		},
 	}
 	held := holdRoot(canonical)

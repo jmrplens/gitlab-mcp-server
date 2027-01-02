@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // TestListOccurrenceVulnerabilities_Success holds the listing to its route,
@@ -88,10 +89,12 @@ func TestListOccurrenceVulnerabilities_Context(t *testing.T) {
 func TestFormatOccurrenceVulnerabilityListMarkdown(t *testing.T) {
 	list := FormatOccurrenceVulnerabilityListMarkdown(OccurrenceVulnerabilityListOutput{OccurrenceID: 12, Vulnerabilities: []OccurrenceVulnerabilityOutput{
 		{ID: 42, Name: "CVE-2026-1", Severity: "high", URL: "https://gitlab.example.com/v/42"},
+		{ID: 43, Name: "CVE-2026-2", Severity: "low"},
 	}})
 	empty := FormatOccurrenceVulnerabilityListMarkdown(OccurrenceVulnerabilityListOutput{OccurrenceID: 12})
 	for name, check := range map[string]struct{ got, want string }{
 		"link":  {list, "[CVE-2026-1](https://gitlab.example.com/v/42)"},
+		"keeps": {list, toolutil.HintPreserveLinks},
 		"hint":  {list, actionVulnGet},
 		"empty": {empty, "No vulnerabilities for dependency occurrence 12"},
 	} {

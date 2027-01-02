@@ -128,10 +128,7 @@ func failurePattern(input TraceInput) (*regexp.Regexp, error) {
 // beginning or a window was left out or cut.
 func traceFailures(ctx context.Context, r *bytes.Reader, jobID int64, re *regexp.Regexp, window int) (TraceOutput, error) {
 	part, start, from := tracePart(r, window)
-	omitted := 0
-	if start > 0 {
-		omitted = start + part.RawOffset(from)
-	}
+	omitted := start + part.RawOffset(from) // 0 when the part is the whole log
 	search, err := searchFailures(ctx, part.Text[from:], re)
 	if err != nil {
 		return TraceOutput{}, err

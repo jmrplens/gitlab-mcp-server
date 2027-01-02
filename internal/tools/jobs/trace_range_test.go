@@ -56,6 +56,7 @@ func TestTrace_ByteRange_ReadsForward(t *testing.T) {
 	const log = "first line\nsecond line\nthird line\n"
 	long := strings.Repeat("0123456789abcde\n", 10000) // 160000 bytes of whole lines
 	unbroken := strings.Repeat("é", 60000)             // 120000 bytes and no line end
+	exact := "one\n" + strings.Repeat("x", maxTraceBytes-4)
 	cases := []struct {
 		name          string
 		log           string
@@ -76,6 +77,7 @@ func TestTrace_ByteRange_ReadsForward(t *testing.T) {
 		{"past the end answers nothing", log, TraceInput{ByteOffset: new(int64(90))}, "byte_offset=90", "", 90, true},
 		{"markup is counted and not returned", "\x1b[31mred\x1b[0m\nplain\n", TraceInput{ByteLimit: 14}, "byte_limit=14", "red\n", 13, true},
 		{"text over 100 KB is cut at a line", long, TraceInput{ByteOffset: new(int64(16))}, "byte_offset=16", long[:maxTraceBytes], 16 + maxTraceBytes, true},
+		{"text of exactly 100 KB is answered whole", exact, TraceInput{ByteOffset: new(int64(0))}, "byte_offset=0", exact, maxTraceBytes, false},
 		{"text over 100 KB with no line end is cut at a character", "x" + unbroken, TraceInput{ByteOffset: new(int64(0))}, "byte_offset=0", "x" + unbroken[:maxTraceBytes-2], maxTraceBytes - 1, true},
 		{"a character cut by the limit is left for the next read", "aé", TraceInput{ByteLimit: 2}, "byte_limit=2", "a", 1, true},
 		{"bytes at the start that begin no character are kept", "\x93quoted\x94\n", TraceInput{ByteLimit: 100}, "byte_limit=100", "\x93quoted\x94\n", 9, false},
@@ -300,6 +302,7 @@ func TestTrace_ByteRange_EndOfALogStillWritten_LeavesWhatTheRunnerMayContinue(t 
 		{"a flushed piece of a color code", lineHeader + "ab\x1b[31\n", TraceInput{ByteLimit: 100}, 200, runningJob, logReadAt, "ab", 34, 1},
 		{"a log with no timestamps", "one\ntwo\n", TraceInput{ByteOffset: new(int64(2))}, 200, runningJob, logReadAt, "e\ntwo\n", 8, 0},
 		{"one line with no timestamp", "one\n", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, "one\n", 4, 0},
+		{"text of exactly 100 KB", lineHeader + strings.Repeat("x", maxTraceBytes-1) + "\n", TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, strings.Repeat("x", maxTraceBytes-1), int64(len(lineHeader) + maxTraceBytes - 1), 1},
 		{"text over 100 KB, which ends before the log does", big, TraceInput{ByteOffset: new(int64(0))}, 200, runningJob, logReadAt, strings.Repeat("0123456789abcde\n", maxTraceBytes/16), maxTraceBytes / 16 * 48, 0},
 	}
 	for _, tc := range cases {

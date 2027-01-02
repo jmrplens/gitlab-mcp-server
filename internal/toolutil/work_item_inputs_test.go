@@ -162,6 +162,31 @@ func TestSendWorkItemInput_NothingGiven_IsNoOption(t *testing.T) {
 	}
 }
 
+// TestAddContentTo_CustomFields_GoAmongTheParamsOnlyWhenGiven verifies the
+// widget of the custom fields is among the params of a call that names one,
+// and is not there, empty, for a call that names none.
+func TestAddContentTo_CustomFields_GoAmongTheParamsOnlyWhenGiven(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		fields []WorkItemCustomFieldValue
+		want   bool
+	}{
+		{"left out", nil, false},
+		{"an empty list", []WorkItemCustomFieldValue{}, false},
+		{"one field", []WorkItemCustomFieldValue{{CustomFieldID: 1, TextValue: new("x")}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			params := UnmodeledParams{}
+			if err := (WorkItemContentInputs{CustomFields: tc.fields}).AddContentTo(params, false); err != nil {
+				t.Fatalf("AddContentTo: %v", err)
+			}
+			if _, got := params["customFieldsWidget"]; got != tc.want {
+				t.Errorf("customFieldsWidget among the params = %t, want %t: %v", got, tc.want, params)
+			}
+		})
+	}
+}
+
 // TestSendWorkItemInput_CannotBePlaced_FailsTheRequest verifies an input with
 // no place in the mutation fails the request instead of being dropped.
 func TestSendWorkItemInput_CannotBePlaced_FailsTheRequest(t *testing.T) {

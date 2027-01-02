@@ -285,6 +285,8 @@ func TestUnconfirmedSettings_AnswersThatDiffer_AreNamedUnlessTheyCanBeTheSame(t 
 		{"a size nobody can read", "repository_size_limit", "10", float64(10485760), false},
 		{"an empty list answered empty", "iframe_rendering_allowlist", []any{}, []any{}, false},
 		{"an empty list answered with entries", "iframe_rendering_allowlist", []any{}, []any{"youtube"}, true},
+		{"an empty list answered null", "iframe_rendering_allowlist", []any{}, nil, false},
+		{"a list with entries answered null", "iframe_rendering_allowlist", []any{"youtube"}, nil, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := unconfirmedSettings(map[string]any{tt.setting: tt.sent}, map[string]any{tt.setting: tt.answered})
@@ -369,6 +371,24 @@ func TestGet_NamesTheServerDoesNotDescribe_AreListed(t *testing.T) {
 	text := markdownText(t, FormatGetMarkdown(out))
 	if said := "has no description of these: " + strings.Join(want, "; "); !strings.Contains(text, said) {
 		t.Errorf("the card is %q, want it to contain %q", text, said)
+	}
+}
+
+// TestGet_OneNamedSettingTheServerDoesNotDescribe_IsAnswered verifies that a
+// read answered by one setting alone, which this server has no description of,
+// is an answer: the setting is counted once among the values and once among
+// the undescribed, and the two must not read as nothing found.
+func TestGet_OneNamedSettingTheServerDoesNotDescribe_IsAnswered(t *testing.T) {
+	client := testutil.NewTestClient(t, answering(`{"max_artifacts_size": 100}`))
+	out, err := Get(t.Context(), client, GetInput{Names: []string{"max_artifacts_size"}})
+	if err != nil {
+		t.Fatalf("Get() error = %v, want the setting", err)
+	}
+	if want := map[string]any{"max_artifacts_size": float64(100)}; !reflect.DeepEqual(out.Settings, want) {
+		t.Errorf("Settings = %v, want %v", out.Settings, want)
+	}
+	if want := []string{"max_artifacts_size"}; len(out.About) != 0 || !slices.Equal(out.Undescribed, want) {
+		t.Errorf("About = %v and Undescribed = %v, want nothing and %v", out.About, out.Undescribed, want)
 	}
 }
 

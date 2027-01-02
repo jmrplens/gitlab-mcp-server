@@ -367,6 +367,20 @@ func TestImportMembers_TargetPathNotFound_NamesTheNumericID(t *testing.T) {
 	}
 }
 
+// TestImportMembers_TargetNoIDCanBe_IsReadFirst holds a number no project has
+// as its ID to the read a path takes: nothing is imported into it, and the
+// refusal names what to pass instead.
+func TestImportMembers_TargetNoIDCanBe_IsReadFirst(t *testing.T) {
+	client, mock := newSettingsMock(t, http.StatusNotFound, `{"message":"404 Project Not Found"}`)
+	_, err := ImportMembers(t.Context(), client, MemberImportInput{ProjectID: "0", SourceProjectID: 7})
+	if err == nil || !strings.Contains(err.Error(), "numeric ID") {
+		t.Fatalf("error = %v, want the hint naming the numeric ID", err)
+	}
+	if got, _ := mock.request(); got.method != http.MethodGet {
+		t.Errorf("last request = %s %s, want only the project read", got.method, got.path)
+	}
+}
+
 // TestImportMembers_ErrorStatus_IsAnErrorCarryingTheReasons holds an import
 // GitLab answered 201 with status "error" to an error, so the tool result is
 // marked as one, that names each member's reason and the whole message.

@@ -278,6 +278,25 @@ func TestProjectOptions_PushRuleAddGuidance(t *testing.T) {
 	}
 }
 
+// TestProjectOptions_PushRuleRelaxUsage_IsTheEditsAlone verifies that the
+// confirmation a relaxing edit needs is explained by the edit and by no other
+// push rule action: the others never ask for it.
+func TestProjectOptions_PushRuleRelaxUsage_IsTheEditsAlone(t *testing.T) {
+	for tool, want := range map[string]bool{
+		toolProjectEditPushRule:           true,
+		toolProjectAddPushRule:            false,
+		"gitlab_project_get_push_rules":   false,
+		"gitlab_project_delete_push_rule": false,
+	} {
+		t.Run(tool, func(t *testing.T) {
+			usage := projectOptions(tool, tagPushRule).Usage
+			if got := strings.Contains(usage, toolutil.PushRuleRelaxUsage); got != want {
+				t.Errorf("Usage = %q; naming the relaxing edit = %t, want %t", usage, got, want)
+			}
+		})
+	}
+}
+
 // TestActionSpecs_ProjectGetAndListGuidance verifies project metadata actions
 // expose disambiguation and constrained sort schemas for meta/dynamic callers.
 func TestActionSpecs_ProjectGetAndListGuidance(t *testing.T) {

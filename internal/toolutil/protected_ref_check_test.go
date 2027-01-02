@@ -261,7 +261,7 @@ func TestProtectedRefCard_EachOutcome_SaysWhatHappened(t *testing.T) {
 		},
 		{
 			name: "a rule that was there holds it all", report: &ProtectedRefReport{Write: ProtectedRefExisting},
-			says: []string{"nothing was changed. This is the rule that was there"}, omits: []string{"Not there"}, hints: []string{"usual"},
+			says: []string{"nothing was changed. This is the rule that was there"}, omits: []string{"Not there", "not confirmed"}, hints: []string{"usual"},
 		},
 		{
 			name: "a part is not confirmed", report: &ProtectedRefReport{Write: ProtectedRefCreated, Unconfirmed: []string{"one"}},

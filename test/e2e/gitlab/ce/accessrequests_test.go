@@ -11,7 +11,6 @@
 package ce
 
 import (
-	"strings"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -31,10 +30,10 @@ const (
 // TestAccessRequests_MinimalAccessApproval_OnTheFreeTier_IsRefusedAndTheRequestStaysPending
 // has one fixture user per surface ask for access to a public group and the
 // owner approve it at Minimal access (issue 1280). The session's tier is
-// Free, where GitLab has no Minimal Access role, so the approval is refused
-// before it is sent on every surface (the group's input schema lists 5, for
-// the licensed top-level groups that grant it, so the refusal is the
-// handler's own), and the request is still listed afterwards.
+// Free, where GitLab has no Minimal Access role, so the group's input schema
+// leaves level 5 out, the approval is refused before it is sent on every
+// surface with the license the level needs, and the request is still listed
+// afterwards.
 func TestAccessRequests_MinimalAccessApproval_OnTheFreeTier_IsRefusedAndTheRequestStaysPending(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
@@ -48,11 +47,9 @@ func TestAccessRequests_MinimalAccessApproval_OnTheFreeTier_IsRefusedAndTheReque
 		if requested := harness.Do[accessrequests.Output](asking, actionAccessRequestGroup, scope); requested.ID != requester.ID {
 			e.T.Errorf("the request for access answered user %d, want the requester %d", requested.ID, requester.ID)
 		}
-		refusal := harness.ExpectToolError(owner, actionAccessApproveGroup,
-			map[string]any{"group_id": group.IDParam(), "user_id": requester.ID, "access_level": int(gl.MinimalAccessPermissions)}, "Free tier")
-		if !strings.Contains(refusal, "top-level group") {
-			e.T.Errorf("the refusal does not say where Minimal access is granted: %q", refusal)
-		}
+		harness.ExpectToolError(owner, actionAccessApproveGroup,
+			map[string]any{"group_id": group.IDParam(), "user_id": requester.ID, "access_level": int(gl.MinimalAccessPermissions)},
+			`param "access_level=5" needs GitLab Premium or Ultimate`)
 
 		pending := harness.Do[accessrequests.ListOutput](owner, actionAccessRequestListGroup, scope)
 		still := false
