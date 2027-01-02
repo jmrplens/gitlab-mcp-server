@@ -163,12 +163,16 @@ func AddInstanceScope(ctx context.Context, client *gitlabclient.Client, input Ad
 
 	is, _, err := client.GL().RunnerControllerScopes.AddRunnerControllerInstanceScope(input.ControllerID, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		switch {
+		case toolutil.IsHTTPStatus(err, http.StatusForbidden):
 			return InstanceScopeOutput{}, toolutil.WrapErrWithHint("add runner controller instance scope", err,
 				"adding instance scope requires admin privileges")
+		case toolutil.IsHTTPStatus(err, http.StatusNotFound):
+			return InstanceScopeOutput{}, toolutil.WrapErrWithHint("add runner controller instance scope", err,
+				"verify controller_id with runner.controller_list")
 		}
 		return InstanceScopeOutput{}, toolutil.WrapErrWithStatusHint("add runner controller instance scope", err, http.StatusConflict,
-			"the controller may already have instance scope assigned. Use runner.controller_scope_list to verify")
+			"read the controller's scopes with runner.controller_scope_list: either it has the instance scope already, or it has runner scopes, which runner.controller_scope_remove_runner removes one by one first")
 	}
 	return toInstanceScopeOutput(is), nil
 }
@@ -197,8 +201,10 @@ func RemoveInstanceScope(ctx context.Context, client *gitlabclient.Client, input
 			return toolutil.WrapErrWithHint("remove instance scope", err,
 				"removing instance scope requires admin privileges")
 		}
+		// Removing a scope that is not there is a success in GitLab, so a 404
+		// is about the controller.
 		return toolutil.WrapErrWithStatusHint("remove instance scope", err, http.StatusNotFound,
-			"the controller may not have instance scope assigned. Use runner.controller_scope_list to verify")
+			"verify controller_id with runner.controller_list")
 	}
 	return nil
 }
@@ -265,8 +271,10 @@ func RemoveRunnerScope(ctx context.Context, client *gitlabclient.Client, input R
 			return toolutil.WrapErrWithHint("remove runner scope", err,
 				"removing runner scope requires admin privileges")
 		}
+		// Removing a scope that is not there is a success in GitLab, so a 404
+		// is about the controller or the runner.
 		return toolutil.WrapErrWithStatusHint("remove runner scope", err, http.StatusNotFound,
-			"the runner may not be scoped to this controller. Use runner.controller_scope_list to verify")
+			"verify controller_id with runner.controller_list and runner_id with runner.list_all")
 	}
 	return nil
 }

@@ -231,7 +231,7 @@ A hint is left out where it cannot be right:
 
 ### Permission hints on a 401
 
-Every action whose GitLab route refuses a permission with `401` carries a suggestion naming the permission: the route family listed [above](#why-a-401-names-two-causes). Two kinds of action differ. The four group SAML link actions (`group.saml_link_add`, `group.saml_link_delete`, `group.saml_link_get`, `group.saml_link_list`) add their hint to every error, a rejected token included. The self-rotations (`access.token_personal_rotate_self`, `access.token_project_rotate_self`, `access.token_group_rotate_self`) add a hint about the calling token to every `401`, which agrees with the verdict that the token was refused rather than contradicting it.
+Every action whose GitLab route refuses a permission with `401` carries a suggestion naming the permission: the route family listed [above](#why-a-401-names-two-causes). For the four group SAML link actions (`group.saml_link_add`, `group.saml_link_delete`, `group.saml_link_get`, `group.saml_link_list`) the Owner role is not enough: GitLab also answers `401` while neither the top-level group has SAML SSO nor the instance a SAML provider, and the suggestion says so. One kind of action differs. The self-rotations (`access.token_personal_rotate_self`, `access.token_project_rotate_self`, `access.token_group_rotate_self`) add a hint about the calling token to every `401`, which agrees with the verdict that the token was refused rather than contradicting it.
 
 ### Routes whose 401 and 403 mean different things
 

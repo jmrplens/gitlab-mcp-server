@@ -5,6 +5,7 @@ package branches
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -144,7 +145,9 @@ func FormatProtectedMarkdown(pb ProtectedOutput) string {
 	// Without an entry here every Maintainer may unprotect the branch.
 	c.Field("Unprotect Access Levels", accessLevelsSummary(pb.UnprotectAccessLevels, "-"))
 	c.Bool("Allow Force Push", pb.AllowForcePush)
-	c.Bool("Code Owner Approval Required", pb.CodeOwnerApprovalRequired)
+	// Said only where it holds: a Community Edition sends no such key, and a
+	// "no" here would state a setting its GitLab does not have.
+	c.Flag("", "Code owner approval required", pb.CodeOwnerApprovalRequired)
 	c.Flag("", "Inherited from the group, not set on the project", pb.Inherited)
 	c.End(pb.report.Hints(
 		toolutil.HintAction(actionBranchGetProtected, "check the entry this answer does not confirm, with a token that can read it"),
@@ -162,22 +165,31 @@ func formatProtectedResult(pb ProtectedOutput) *mcp.CallToolResult {
 }
 
 // FormatProtectedListMarkdown renders a page of protected branch rules as a
-// Markdown table.
+// Markdown table. The column of the code owner approval is there when a rule of
+// the page requires it, for the reason the card gives.
 func FormatProtectedListMarkdown(out ProtectedListOutput) string {
 	if len(out.Branches) == 0 {
 		return toolutil.EmptyMessage("protected branches")
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Protected Branches", len(out.Branches), out.Pagination)
-	b.WriteString(toolutil.MarkdownTableHeader("Name", "Push Levels", "Merge Levels", "Force Push", "Code Owner Approval"))
+	columns := []string{"Name", "Push Levels", "Merge Levels", "Force Push"}
+	codeOwners := slices.ContainsFunc(out.Branches, func(pb ProtectedOutput) bool { return pb.CodeOwnerApprovalRequired })
+	if codeOwners {
+		columns = append(columns, "Code Owner Approval")
+	}
+	b.WriteString(toolutil.MarkdownTableHeader(columns...))
 	for _, pb := range out.Branches {
-		b.WriteString(toolutil.MarkdownTableRow(
+		cells := []string{
 			toolutil.EscapeMdTableCell(pb.Name),
 			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.PushAccessLevels, toolutil.ProtectedRefNobody)),
 			toolutil.EscapeMdTableCell(accessLevelsSummary(pb.MergeAccessLevels, toolutil.ProtectedRefNobody)),
 			toolutil.BoolEmoji(pb.AllowForcePush),
-			toolutil.BoolEmoji(pb.CodeOwnerApprovalRequired),
-		))
+		}
+		if codeOwners {
+			cells = append(cells, toolutil.BoolEmoji(pb.CodeOwnerApprovalRequired))
+		}
+		b.WriteString(toolutil.MarkdownTableRow(cells...))
 	}
 	// The table carries no link, so the instruction to preserve one is dropped.
 	toolutil.WriteListFooter(&b, out.Pagination, false,

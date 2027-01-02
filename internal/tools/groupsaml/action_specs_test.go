@@ -91,6 +91,24 @@ func TestSAMLLinkGetDeleteMetadata_Discoverability(t *testing.T) {
 	}
 }
 
+// TestSAMLLinkSpecs_SayWhatGitLabAsksForBeforeTheCall holds the usage of the
+// four link actions, and the description of each tool that has one, to what
+// GitLab refuses an action without: the Owner role, and a SAML sign-in on the
+// top-level group or the instance, which a licensed instance can lack.
+func TestSAMLLinkSpecs_SayWhatGitLabAsksForBeforeTheCall(t *testing.T) {
+	byTool := groupSAMLSpecsByTool(t, ActionSpecs(nil))
+	for _, tool := range []string{"gitlab_group_saml_link_list", "gitlab_group_saml_link_get", "gitlab_group_saml_link_add", "gitlab_group_saml_link_delete"} {
+		t.Run(tool, func(t *testing.T) {
+			spec := byTool[tool]
+			for _, text := range []string{spec.Usage, spec.IndividualTool.Description} {
+				if text != "" && !strings.Contains(text, linkNeedsText) {
+					t.Errorf("%q does not say %q", text, linkNeedsText)
+				}
+			}
+		})
+	}
+}
+
 func samlAliasHas(aliases []string, sub string) bool {
 	for _, a := range aliases {
 		if strings.Contains(a, sub) {

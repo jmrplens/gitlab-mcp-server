@@ -342,21 +342,58 @@ func TestSAMLUsersList_AllFilters(t *testing.T) {
 	}
 }
 
-// TestSAMLUsersList_APIError verifies that an upstream error is wrapped with the SAML hint.
-// The test makes the mock return 403.
-// It asserts a non-nil error is returned.
-func TestSAMLUsersList_APIError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v4/groups/mygroup/saml_users" {
-			testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	_, err := SAMLUsersList(context.Background(), client, SAMLUsersListInput{GroupID: "mygroup"})
-	if err == nil {
-		t.Fatal("expected error from 403 response")
+// refusal is one answer of GitLab to a call it does not serve, with what the
+// error has to say of it and what it must not.
+type refusal struct {
+	name    string
+	status  int
+	body    string
+	says    []string
+	without []string
+}
+
+// assertRefusals gives call each answer in turn and holds its error to it.
+func assertRefusals(t *testing.T, refusals []refusal, call func(*gitlabclient.Client) error) {
+	t.Helper()
+	for _, answer := range refusals {
+		t.Run(answer.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, answer.status, answer.body)
+			}))
+
+			err := call(client)
+
+			if err == nil {
+				t.Fatalf("no error for a %d", answer.status)
+			}
+			for _, want := range answer.says {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %q, want it to say %q", err, want)
+				}
+			}
+			for _, unwanted := range answer.without {
+				if strings.Contains(err.Error(), unwanted) {
+					t.Errorf("error = %q, want it not to say %q", err, unwanted)
+				}
+			}
+		})
 	}
+}
+
+// TestSAMLUsersList_EachRefusal_SaysItsOwnCause holds the listing of the SAML
+// users to the reasons GitLab has: a subgroup is refused with 400, a caller who
+// is no Owner with 403, and a group the token cannot see with 404. SAML SSO is
+// not one of them, since GitLab answers a group without it with an empty list.
+func TestSAMLUsersList_EachRefusal_SaysItsOwnCause(t *testing.T) {
+	assertRefusals(t, []refusal{
+		{name: "a subgroup", status: http.StatusBadRequest, body: `{"message":"400 Bad request - Must be a top-level group"}`, says: []string{"Suggestion: GitLab lists the SAML users of a top-level group alone"}, without: []string{"SSO"}},
+		{name: "no Owner", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, says: []string{"Suggestion:", "Owner role"}, without: []string{"SSO"}},
+		{name: "no such group", status: http.StatusNotFound, body: `{"message":"404 Group Not Found"}`, says: []string{"Suggestion:", "group.get"}, without: []string{"SSO"}},
+		{name: "a failure of GitLab", status: http.StatusConflict, body: `{"message":"409 Conflict"}`, without: []string{"Suggestion:"}},
+	}, func(client *gitlabclient.Client) error {
+		_, err := SAMLUsersList(t.Context(), client, SAMLUsersListInput{GroupID: "mygroup"})
+		return err
+	})
 }
 
 // TestSAMLUsersList_MissingGroupID verifies that SAMLUsersList validates group_id.
@@ -584,58 +621,56 @@ func TestLinkByName_SeveralOfOneName_NamesTheProvider(t *testing.T) {
 	}
 }
 
-// TestSAMLLinkErrorHints verifies that SAMLLinkErrorHints returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
-func TestSAMLLinkErrorHints(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.RespondJSON(w, http.StatusUnauthorized, `{"message":"401 Unauthorized"}`)
-	}))
-
-	tests := []struct {
+// TestSAMLLinks_EachRefusal_SaysItsOwnCause holds the four link actions to
+// the reasons GitLab has. Its one 401 is the permission on the links
+// (admin_saml_group_links), which takes the Owner role and a SAML sign-in that
+// serves the group, the top-level group's own or the instance's. A 404 is the
+// group or the link, which needs no word about SAML, and a token GitLab
+// rejected or a failure of its own gets no such suggestion either.
+func TestSAMLLinks_EachRefusal_SaysItsOwnCause(t *testing.T) {
+	for _, tt := range []struct {
 		name string
-		run  func() error
+		call func(*gitlabclient.Client) error
+		// lost is what a 404 may be about.
+		lost []string
 	}{
 		{
-			name: "list",
-			run: func() error {
-				_, err := List(context.Background(), client, ListInput{GroupID: "mygroup"})
+			name: "list", lost: []string{"group.get"},
+			call: func(client *gitlabclient.Client) error {
+				_, err := List(t.Context(), client, ListInput{GroupID: "mygroup"})
 				return err
 			},
 		},
 		{
-			name: "get",
-			run: func() error {
-				_, err := Get(context.Background(), client, GetInput{GroupID: "mygroup", SAMLGroupName: "saml-devs"})
+			name: "get", lost: []string{"group.get", "group.saml_link_list"},
+			call: func(client *gitlabclient.Client) error {
+				_, err := Get(t.Context(), client, GetInput{GroupID: "mygroup", SAMLGroupName: "saml-devs"})
 				return err
 			},
 		},
 		{
-			name: "add",
-			run: func() error {
-				_, err := Add(context.Background(), client, AddInput{GroupID: "mygroup", SAMLGroupName: "saml-devs", AccessLevel: 30})
+			name: "add", lost: []string{"group.get"},
+			call: func(client *gitlabclient.Client) error {
+				_, err := Add(t.Context(), client, AddInput{GroupID: "mygroup", SAMLGroupName: "saml-devs", AccessLevel: 30})
 				return err
 			},
 		},
 		{
-			name: "delete",
-			run: func() error {
-				return Delete(context.Background(), client, DeleteInput{GroupID: "mygroup", SAMLGroupName: "saml-devs"})
+			name: "delete", lost: []string{"group.get", "group.saml_link_list"},
+			call: func(client *gitlabclient.Client) error {
+				return Delete(t.Context(), client, DeleteInput{GroupID: "mygroup", SAMLGroupName: "saml-devs"})
 			},
 		},
-	}
-
-	for _, tt := range tests {
+	} {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.run()
-			if err == nil {
-				t.Fatal("expected error, got nil")
-			}
-			for _, want := range []string{"group SAML SSO", "Premium/Ultimate", "Owner access", "401 or 404"} {
-				if !strings.Contains(err.Error(), want) {
-					t.Fatalf("error %q does not contain %q", err.Error(), want)
-				}
-			}
+			permission := []string{"Suggestion: GitLab refuses a valid token here as well: ", "Owner role", "top-level group has SAML SSO", "the instance has a SAML provider", "Premium or Ultimate"}
+			assertRefusals(t, []refusal{
+				{name: "the permission", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, says: permission},
+				{name: "the permission, as a 403", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, says: permission, without: []string{"401"}},
+				{name: "the group or the link", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, says: append([]string{"Suggestion:"}, tt.lost...), without: []string{"SSO"}},
+				{name: "a revoked token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`, without: []string{"Suggestion:"}},
+				{name: "a failure of GitLab", status: http.StatusConflict, body: `{"message":"409 Conflict"}`, says: []string{"group SAML link"}, without: []string{"Suggestion:"}},
+			}, tt.call)
 		})
 	}
 }

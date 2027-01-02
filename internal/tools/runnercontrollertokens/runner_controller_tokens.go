@@ -18,6 +18,11 @@ import (
 const (
 	errControllerIDRequired = "controller_id is required and must be > 0"
 	errTokenIDRequired      = "token_id is required and must be > 0" //#nosec G101 -- false positive: error message, not a credential
+
+	// verifyControllerAndToken is the suggestion for a 404 on a route that
+	// names a token. GitLab looks for the controller and then for the token
+	// among its active ones, and answers the same bare 404 for either.
+	verifyControllerAndToken = "the controller may not exist, or the token may already be revoked. Verify controller_id with runner.controller_list and token_id with runner.controller_token_list"
 )
 
 // ---------------------------------------------------------------------------
@@ -132,7 +137,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	t, _, err := client.GL().RunnerControllerTokens.GetRunnerControllerToken(input.ControllerID, input.TokenID, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("get runner controller token", err, http.StatusNotFound,
-			"verify token_id with runner.controller_token_list; admin-only API")
+			verifyControllerAndToken)
 	}
 	return toOutput(t), nil
 }
@@ -201,10 +206,9 @@ func Rotate(ctx context.Context, client *gitlabclient.Client, input RotateInput)
 			return Output{}, toolutil.WrapErrWithHint("rotate runner controller token", err,
 				"rotating runner controller tokens requires admin privileges")
 		}
-		// GitLab looks for the token among the active ones, so a revoked one is
-		// a 404. A 401 is about the calling token.
+		// A 401 is about the calling token.
 		return Output{}, toolutil.WrapErrWithStatusHint("rotate runner controller token", err, http.StatusNotFound,
-			"the token may already be revoked or never existed. Verify token_id with runner.controller_token_list, or create a new token with runner.controller_token_create")
+			verifyControllerAndToken+", or create a new token with runner.controller_token_create")
 	}
 	return toOutput(t), nil
 }
@@ -238,7 +242,7 @@ func Revoke(ctx context.Context, client *gitlabclient.Client, input RevokeInput)
 				"revoking runner controller tokens requires admin privileges")
 		}
 		return toolutil.WrapErrWithStatusHint("revoke runner controller token", err, http.StatusNotFound,
-			"the token may already be revoked or never existed. Verify token_id with runner.controller_token_list")
+			verifyControllerAndToken)
 	}
 	return nil
 }

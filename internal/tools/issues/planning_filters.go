@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strconv"
 
+	retryablehttp "github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -27,6 +28,7 @@ type PlanningFilters struct {
 	Weight            toolutil.StringOrInt `json:"weight,omitempty"              tier:"premium"  jsonschema:"Filter by weight: a number (0 is a weight of its own), None for issues with no weight, or Any for issues with one"`
 	NotWeight         *int64               `json:"not_weight,omitempty"          tier:"premium"  jsonschema:"Exclude issues with this weight, 0 or higher"`
 	EpicID            toolutil.StringOrInt `json:"epic_id,omitempty"             tier:"premium"  jsonschema:"Filter by epic: the epic's ID (its id, not its iid), None for issues in no epic, or Any for issues in one"`
+	IterationID       toolutil.StringOrInt `json:"iteration_id,omitempty"        tier:"premium"  jsonschema:"Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group's or the project's list. Refused beside iteration_title"`
 	IterationTitle    string               `json:"iteration_title,omitempty"     tier:"premium"  jsonschema:"Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id"`
 	NotIterationID    toolutil.StringOrInt `json:"not_iteration_id,omitempty"    tier:"premium"  jsonschema:"Exclude issues in this iteration: an iteration's ID, or Current for the iterations running today, which needs the group's or the project's list. Refused beside not_iteration_title"`
 	NotIterationTitle string               `json:"not_iteration_title,omitempty" tier:"premium"  jsonschema:"Exclude issues in the iteration of this title. Refused beside not_iteration_id"`
@@ -39,6 +41,8 @@ type PlanningFilters struct {
 type planningOptions struct {
 	weight         *gl.WeightValue
 	epicID         *gl.EpicIDValue
+	iterationID    *int64
+	iterationWord  gl.RequestOptionFunc
 	notIterationID *gl.IterationIDValue
 }
 
@@ -46,7 +50,6 @@ type planningOptions struct {
 // refuses beside one of [PlanningFilters].
 type listedBeside struct {
 	milestone, notMilestone string
-	iterationID             *int64
 }
 
 // read refuses the filters GitLab answers with 400 or takes and does not
@@ -59,7 +62,7 @@ func (f PlanningFilters) read(beside listedBeside, scoped bool) (planningOptions
 	}{
 		{"milestone", "milestone_id", beside.milestone != "" && f.MilestoneID != ""},
 		{"not_milestone", "not_milestone_id", beside.notMilestone != "" && f.NotMilestoneID != ""},
-		{"iteration_id", "iteration_title", beside.iterationID != nil && f.IterationTitle != ""},
+		{"iteration_id", "iteration_title", f.IterationID != "" && f.IterationTitle != ""},
 		{"not_iteration_id", "not_iteration_title", f.NotIterationID != "" && f.NotIterationTitle != ""},
 	} {
 		if pair.both {
@@ -78,16 +81,27 @@ func (f PlanningFilters) read(beside listedBeside, scoped bool) (planningOptions
 	if !ok {
 		return planningOptions{}, fmt.Errorf("epic_id must be 1 or higher, None or Any, got %q", f.EpicID)
 	}
+	current := string(gl.FilterWildcardCurrent)
+	iterationID, ok := toolutil.NumberOrWord(f.IterationID, 1, append(noneOrAny, current))
+	if !ok {
+		return planningOptions{}, fmt.Errorf("iteration_id must be 1 or higher, None, Any or Current, got %q", f.IterationID)
+	}
 	// GitLab takes None and Any here and matches them as an iteration's ID, so
 	// they are refused with the filter that leaves out the issues they name.
-	notIterationID, ok := toolutil.NumberOrWord(f.NotIterationID, 1, []string{string(gl.FilterWildcardCurrent)})
+	notIterationID, ok := toolutil.NumberOrWord(f.NotIterationID, 1, []string{current})
 	if !ok {
 		return planningOptions{}, fmt.Errorf("not_iteration_id must be 1 or higher or Current, got %q", f.NotIterationID)
 	}
-	if notIterationID == string(gl.FilterWildcardCurrent) && !scoped {
-		return planningOptions{}, fmt.Errorf("not_iteration_id Current is read against the cadences of a group or a project, and this list names neither: use %s or %s, or pass an iteration's ID", actionIssueListGroup, actionIssueList)
+	for _, iteration := range []struct{ field, value string }{
+		{"iteration_id", iterationID},
+		{"not_iteration_id", notIterationID},
+	} {
+		if iteration.value == current && !scoped {
+			return planningOptions{}, fmt.Errorf("%s Current is read against the cadences of a group or a project, and this list names neither: use %s or %s, or pass an iteration's ID", iteration.field, actionIssueListGroup, actionIssueList)
+		}
 	}
 	var options planningOptions
+	options.iterationID, options.iterationWord = iterationFilter(iterationID)
 	if weight != "" {
 		options.weight = gl.Weight(numberOrWildcard(weight))
 	}
@@ -98,6 +112,26 @@ func (f PlanningFilters) read(beside listedBeside, scoped bool) (planningOptions
 		options.notIterationID = gl.IterationID(numberOrWildcard(notIterationID))
 	}
 	return options, nil
+}
+
+// iterationFilter sends an iteration_id [toolutil.NumberOrWord] accepted.
+// client-go's three issue list options type it *int64, so an ID comes back as
+// the pointer for the option, and None, Any and Current as a request option
+// that writes the word into the query, the option struct's field left nil. A
+// filter left out returns neither.
+func iterationFilter(value string) (*int64, gl.RequestOptionFunc) {
+	if value == "" {
+		return nil, nil
+	}
+	if id, err := strconv.ParseInt(value, 10, 64); err == nil {
+		return &id, nil
+	}
+	return nil, func(req *retryablehttp.Request) error {
+		query := req.URL.Query()
+		query.Set("iteration_id", value)
+		req.URL.RawQuery = query.Encode()
+		return nil
+	}
 }
 
 // numberOrWildcard types a value [toolutil.NumberOrWord] accepted the way

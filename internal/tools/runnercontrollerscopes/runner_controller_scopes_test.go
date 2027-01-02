@@ -195,17 +195,41 @@ func TestAddInstanceScope_APIError(t *testing.T) {
 	}
 }
 
-// TestAddInstanceScope_Conflict verifies already-assigned instance scope hints.
-func TestAddInstanceScope_Conflict(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusConflict, `{"message":"conflict"}`)
-	}))
-	_, err := AddInstanceScope(context.Background(), client, AddInstanceScopeInput{ControllerID: 1})
-	if err == nil {
-		t.Fatal(errExpAPIErr)
-	}
-	if !strings.Contains(err.Error(), "already have instance scope") {
-		t.Fatalf("error = %v, want instance scope hint", err)
+// TestAddInstanceScope_ARefusalWithACause_NamesTheActionThatSettlesIt holds
+// the two refusals of the route a caller can act on to what they mean: a 404
+// is the controller alone, and a 409 either of the two states GitLab refuses
+// the scope in, the instance scope being there already or runner scopes that
+// have to go first.
+func TestAddInstanceScope_ARefusalWithACause_NamesTheActionThatSettlesIt(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		want   []string
+	}{
+		{
+			name: "no such controller", status: http.StatusNotFound, body: `{"message":"404 Runner Controller Not Found"}`,
+			want: []string{"Suggestion: verify controller_id with runner.controller_list"},
+		},
+		{
+			name: "a scope is in the way", status: http.StatusConflict, body: `{"message":"conflict"}`,
+			want: []string{"runner.controller_scope_list", "it has the instance scope already", "runner.controller_scope_remove_runner"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := AddInstanceScope(t.Context(), client, AddInstanceScopeInput{ControllerID: 1})
+			if err == nil {
+				t.Fatal(errExpAPIErr)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %v, want it to carry %q", err, want)
+				}
+			}
+		})
 	}
 }
 
@@ -257,7 +281,8 @@ func TestRemoveInstanceScope_APIError(t *testing.T) {
 	}
 }
 
-// TestRemoveInstanceScope_NotFound verifies missing instance scope hints.
+// TestRemoveInstanceScope_NotFound verifies that a 404 is blamed on the
+// controller, since GitLab answers success when there is no scope to remove.
 func TestRemoveInstanceScope_NotFound(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"not found"}`)
@@ -266,8 +291,8 @@ func TestRemoveInstanceScope_NotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpAPIErr)
 	}
-	if !strings.Contains(err.Error(), "may not have instance scope") {
-		t.Fatalf("error = %v, want missing instance scope hint", err)
+	if want := "verify controller_id with runner.controller_list"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("error = %v, want it to say %q", err, want)
 	}
 }
 
@@ -445,7 +470,9 @@ func TestRemoveRunnerScope_APIError(t *testing.T) {
 	}
 }
 
-// TestRemoveRunnerScope_NotFound verifies missing runner scope hints.
+// TestRemoveRunnerScope_NotFound verifies that a 404 is blamed on the
+// controller or the runner, since GitLab answers success when the runner is not
+// scoped to the controller.
 func TestRemoveRunnerScope_NotFound(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"not found"}`)
@@ -454,8 +481,8 @@ func TestRemoveRunnerScope_NotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpAPIErr)
 	}
-	if !strings.Contains(err.Error(), "may not be scoped") {
-		t.Fatalf("error = %v, want missing runner scope hint", err)
+	if want := "verify controller_id with runner.controller_list and runner_id with runner.list_all"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("error = %v, want it to say %q", err, want)
 	}
 }
 

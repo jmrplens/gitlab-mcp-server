@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -98,6 +99,15 @@ func GetPullMirror(ctx context.Context, client *gitlabclient.Client, input GetPu
 	return pullMirrorToOutput(details), nil
 }
 
+// pullMirrorSettings are the settings of a pull mirror. GitLab refuses a
+// configuration that names none of them (at_least_one_of in
+// ee/lib/api/project_mirror.rb), so the handler refuses one before it sends
+// anything and names them.
+var pullMirrorSettings = []string{
+	"enabled", "url", "auth_user", "auth_password", "mirror_branch_regex",
+	"mirror_trigger_builds", "only_mirror_protected_branches", "mirror_overwrites_diverged_branches",
+}
+
 // ConfigurePullMirrorInput defines parameters for configuring pull mirroring.
 type ConfigurePullMirrorInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
@@ -131,6 +141,9 @@ func ConfigurePullMirror(ctx context.Context, client *gitlabclient.Client, input
 	}
 	if input.ProjectID == "" {
 		return PullMirrorOutput{}, errors.New("projectConfigurePullMirror: project_id is required")
+	}
+	if input == (ConfigurePullMirrorInput{ProjectID: input.ProjectID, Confirm: input.Confirm}) {
+		return PullMirrorOutput{}, errors.New("projectConfigurePullMirror: provide at least one setting to change: " + strings.Join(pullMirrorSettings, ", "))
 	}
 	if err := confirmDivergedOverwrite(ctx, client, "projectConfigurePullMirror", input); err != nil {
 		return PullMirrorOutput{}, err

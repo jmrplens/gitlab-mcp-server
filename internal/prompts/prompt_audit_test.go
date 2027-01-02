@@ -7,6 +7,7 @@ package prompts
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -232,16 +234,7 @@ func TestAuditProject_Full(t *testing.T) {
 			respondJSON(w, http.StatusOK, `[{"id": 1, "url": "https://ci.example.com/hook", "push_events": true, "merge_requests_events": true, "issues_events": false, "enable_ssl_verification": true}]`)
 		})
 
-		session := newMCPSession(t, mux)
-		result, err := session.GetPrompt(t.Context(), &mcp.GetPromptParams{
-			Name:      "audit_project_full",
-			Arguments: map[string]string{"project_id": "42"},
-		})
-		if err != nil {
-			t.Fatalf(errMsgUnexpected, err)
-		}
-
-		text := result.Messages[0].Content.(*mcp.TextContent).Text
+		text := sessionPromptText(t, newPremiumMCPSession(t, mux), "audit_project_full", map[string]string{"project_id": "42"})
 
 		checks := []string{
 			"Full Project Audit",
@@ -314,13 +307,16 @@ func TestAuditProject_Full(t *testing.T) {
 func TestAuditProjectFull_SectionThatCouldNotBeRead_SaysSoInsteadOfScoringIt(t *testing.T) {
 	mux := http.NewServeMux()
 	// Only the project itself answers; every supporting call is refused, which
-	// is what a token without the scope for them, or a Free instance asked for
-	// push rules, produces.
+	// is what a token without the permission for them produces. The push rules
+	// are refused with 403, since a 404 there is about the project's plan.
 	mux.HandleFunc(routeProject, func(w http.ResponseWriter, _ *http.Request) {
 		respondJSON(w, http.StatusOK, `{"id":42,"path_with_namespace":"group/my-project","default_branch":"main"}`)
 	})
+	mux.HandleFunc(routePushRule, func(w http.ResponseWriter, _ *http.Request) {
+		respondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+	})
 
-	text := getPromptText(t, mux, "audit_project_full", map[string]string{"project_id": "42"})
+	text := sessionPromptText(t, newPremiumMCPSession(t, mux), "audit_project_full", map[string]string{"project_id": "42"})
 
 	for _, row := range []string{
 		"| Default branch protected | " + unreadSection + " |",
@@ -384,6 +380,71 @@ func TestAuditProjectFull_SectionThatCouldNotBeRead_SaysSoInsteadOfScoringIt(t *
 			t.Errorf("the closing instruction does not say what an unread section means:\n%s", text)
 		}
 	})
+}
+
+// TestAuditProjectFull_WhatTheLicenseAdds_IsLeftToAnInstanceThatHasIt holds
+// the full audit to the instance it is run for. Push rules and the code owner
+// approval of a protected branch are features of a Premium license, which no
+// Community Edition build has, whatever tier was pinned for it, and no
+// unlicensed Enterprise Edition one. Such an instance is asked for no push rule
+// and told of neither feature, with the sections before it numbered the same,
+// and one served at Premium is audited for both. A project GitLab answers a 404
+// for is on a plan without push rules, which on GitLab.com a caller with a paid
+// group elsewhere can meet, and its report names neither feature.
+func TestAuditProjectFull_WhatTheLicenseAdds_IsLeftToAnInstanceThatHasIt(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		tier       edition.Tier
+		enterprise bool
+		asked      int64
+		planLacks  bool
+	}{
+		{name: "Community Edition"},
+		{name: "Community Edition with Premium pinned", tier: edition.Premium},
+		{name: "Enterprise Edition without a license", enterprise: true},
+		{name: "Premium", tier: edition.Premium, enterprise: true, asked: 1},
+		{name: "Ultimate", tier: edition.Ultimate, enterprise: true, asked: 1},
+		{name: "Premium, and a project on the Free plan", tier: edition.Premium, enterprise: true, asked: 1, planLacks: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var asked atomic.Int64
+			mux := fullAuditBranchesMux(`[{"id":1,"name":"main","push_access_levels":[{"id":11,"access_level":40}],` +
+				`"merge_access_levels":[{"id":12,"access_level":30}],"code_owner_approval_required":false}]`)
+			mux.HandleFunc(routePushRule, func(w http.ResponseWriter, _ *http.Request) {
+				asked.Add(1)
+				if tt.planLacks {
+					respondJSON(w, http.StatusNotFound, `{"message":"404 Not found"}`)
+					return
+				}
+				respondJSON(w, http.StatusOK, `{"id":1,"prevent_secrets":true}`)
+			})
+			mux.HandleFunc("GET /api/v4/version", func(w http.ResponseWriter, _ *http.Request) {
+				respondJSON(w, http.StatusOK, `{"version":"19.7.0","enterprise":`+strconv.FormatBool(tt.enterprise)+`}`)
+			})
+			client := newTestClient(t, mux)
+			client.SetTier(tt.tier)
+			client.ResolveBuild(t.Context())
+			text := sessionPromptText(t, newMCPSessionOf(t, client), "audit_project_full", map[string]string{"project_id": "42"})
+
+			table := "| Branch | Push Access | Merge Access | Force Push |"
+			row := "| main | Maintainer | Developer | " + toolutil.EmojiCross + " |"
+			audited := tt.asked == 1 && !tt.planLacks
+			if audited {
+				table += " Code Owners |"
+				row += " " + toolutil.EmojiCross + " |"
+			}
+			assertCarries(t, "report", text, []string{table + "\n", row + "\n", "## 7. Webhooks"}, true)
+			assertCarries(t, "report", text, []string{
+				"| Push rules configured | " + toolutil.EmojiSuccess + " |", "## 8. Push Rules", "| Prevent secrets | " + toolutil.EmojiSuccess + " |",
+			}, audited)
+			if !audited {
+				assertCarries(t, "report", strings.ToLower(text), []string{"push rule", "code owner", "premium"}, false)
+			}
+			if got := asked.Load(); got != tt.asked {
+				t.Errorf("the push rules were asked for %d time(s), want %d", got, tt.asked)
+			}
+		})
+	}
 }
 
 // TestFormatAccessLevels_NamesTheLevelsThroughTheSharedTable verifies that the
@@ -829,7 +890,7 @@ func TestWriteFullScorecard_EachRowAnswersItsOwnQuestion(t *testing.T) {
 
 	t.Run("nothing is configured", func(t *testing.T) {
 		var b strings.Builder
-		writeFullScorecard(&b, scorecardData{project: project})
+		writeFullScorecard(&b, scorecardData{project: project, licensed: true})
 		got := b.String()
 		for _, want := range []string{
 			"| Default branch protected | " + toolutil.EmojiCross + " |",
@@ -852,6 +913,7 @@ func TestWriteFullScorecard_EachRowAnswersItsOwnQuestion(t *testing.T) {
 		var b strings.Builder
 		writeFullScorecard(&b, scorecardData{
 			project:    project,
+			licensed:   true,
 			branches:   []*gl.ProtectedBranch{{Name: "main"}},
 			labels:     []*gl.Label{{Name: "bug"}},
 			milestones: []*gl.Milestone{{Title: "v1.0"}},
@@ -893,7 +955,7 @@ func TestWriteFullScorecard_EachRowAnswersItsOwnQuestion(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				var b strings.Builder
-				writeFullScorecard(&b, scorecardData{project: project, pushRule: tt.rule})
+				writeFullScorecard(&b, scorecardData{project: project, licensed: true, pushRule: tt.rule})
 				if !strings.Contains(b.String(), "| Push rules configured | "+tt.want+" |") {
 					t.Errorf("expected %q:\n%s", tt.want, b.String())
 				}

@@ -248,6 +248,63 @@ func TestGet_UserOnAProfileTheCallerMayNotReadSendsNoCounts(t *testing.T) {
 	}
 }
 
+// TestGet_UserReadsWhatOnlyAnAdministratorIsSent verifies the four keys
+// UserDetailsWithAdmin adds to GET /users/:id for an administrator or an
+// auditor, none of which client-go's User models: the highest role and the
+// sign-in count of any build, and the plan and the trial flag of the personal
+// namespace, which an Enterprise Edition alone sends. A zero or a false GitLab
+// sent is published, and a key it did not send, or sent as null, is absent:
+// a role of 0 is no access, and no role at all is a caller who may not see it.
+func TestGet_UserReadsWhatOnlyAnAdministratorIsSent(t *testing.T) {
+	cases := []struct {
+		name string
+		sent string
+		want map[string]any
+	}{
+		{
+			name: "a user of an Enterprise Edition", sent: `,"highest_role":50,"sign_in_count":12,"plan":"ultimate","trial":true`,
+			want: map[string]any{"highest_role": float64(50), "sign_in_count": float64(12), "plan": "ultimate", "trial": true},
+		},
+		{
+			name: "zeros GitLab sent", sent: `,"highest_role":0,"sign_in_count":0,"plan":null,"trial":false`,
+			want: map[string]any{"highest_role": float64(0), "sign_in_count": float64(0), "trial": false},
+		},
+		{name: "Community Edition", sent: `,"highest_role":30,"sign_in_count":1`, want: map[string]any{"highest_role": float64(30), "sign_in_count": float64(1)}},
+		{name: "a caller who is no administrator", want: map[string]any{}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet && r.URL.Path == pathGetUser {
+					testutil.RespondJSON(w, http.StatusOK, `{"id":42,"username":"testuser"`+testCase.sent+`}`)
+					return
+				}
+				http.NotFound(w, r)
+			}))
+
+			out, err := Get(t.Context(), client, GetInput{UserID: 42})
+			if err != nil {
+				t.Fatalf("Get() unexpected error: %v", err)
+			}
+			encoded, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("encoding the output: %v", err)
+			}
+			var published map[string]any
+			if err = json.Unmarshal(encoded, &published); err != nil {
+				t.Fatalf("decoding the published output: %v", err)
+			}
+			for _, key := range []string{"highest_role", "sign_in_count", "plan", "trial"} {
+				got, sent := published[key]
+				want, wanted := testCase.want[key]
+				if sent != wanted || got != want {
+					t.Errorf("%s = %v (published %t), want %v (published %t)", key, got, sent, want, wanted)
+				}
+			}
+		})
+	}
+}
+
 // TestGet_UserReadsTheProvisioningProject verifies provisioned_by_project_id,
 // which lib/api/entities/user_with_admin.rb exposes to an administrator with
 // no license and client-go's User does not model, reaches the output when

@@ -130,9 +130,9 @@ type MergeRequestInput struct {
 type ListInput struct {
 	ProjectID              toolutil.StringOrInt       `json:"project_id"              jsonschema:"Project ID or URL-encoded path,required"`
 	State                  string                     `json:"state,omitempty"         jsonschema:"Filter by state (opened, closed, merged, all)"`
-	Labels                 []string                   `json:"labels,omitempty"        jsonschema:"Label names to filter by"`
+	Labels                 []string                   `json:"labels,omitempty"        jsonschema:"Label names to filter by (or None/Any)"`
 	NotLabels              []string                   `json:"not_labels,omitempty"    jsonschema:"Label names to exclude"`
-	Milestone              string                     `json:"milestone,omitempty"     jsonschema:"Milestone title to filter by"`
+	Milestone              string                     `json:"milestone,omitempty"     jsonschema:"Milestone title to filter by (or None/Any)"`
 	Scope                  string                     `json:"scope,omitempty"         jsonschema:"Filter by scope (created_by_me, assigned_to_me, reviews_for_me, all)"`
 	Search                 string                     `json:"search,omitempty"        jsonschema:"Search in title and description"`
 	SourceBranch           string                     `json:"source_branch,omitempty" jsonschema:"Filter by source branch name"`
@@ -142,7 +142,7 @@ type ListInput struct {
 	NotAuthorUsername      string                     `json:"not_author_username,omitempty" jsonschema:"Exclude MRs authored by this username"`
 	ReviewerUsername       string                     `json:"reviewer_username,omitempty"   jsonschema:"Filter by reviewer username"`
 	Environment            string                     `json:"environment,omitempty"         jsonschema:"Filter by deployment environment name"`
-	MyReactionEmoji        string                     `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)"`
+	MyReactionEmoji        string                     `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)"`
 	View                   string                     `json:"view,omitempty"                jsonschema:"Set to 'simple' to return only basic MR fields"`
 	WIP                    string                     `json:"wip,omitempty"                 jsonschema:"Filter by draft/WIP status: 'yes' for draft MRs, 'no' for non-draft"`
 	AuthorID               int64                      `json:"author_id,omitempty"           jsonschema:"Filter by author user ID"`
@@ -1534,9 +1534,9 @@ func Rebase(ctx context.Context, client *gitlabclient.Client, input RebaseInput)
 // created unless Scope names another scope.
 type ListGlobalInput struct {
 	State                  string                     `json:"state,omitempty"           jsonschema:"Filter by state (opened, closed, merged, all)"`
-	Labels                 []string                   `json:"labels,omitempty"          jsonschema:"Label names to filter by"`
+	Labels                 []string                   `json:"labels,omitempty"          jsonschema:"Label names to filter by (or None/Any)"`
 	NotLabels              []string                   `json:"not_labels,omitempty"      jsonschema:"Label names to exclude"`
-	Milestone              string                     `json:"milestone,omitempty"       jsonschema:"Milestone title to filter by"`
+	Milestone              string                     `json:"milestone,omitempty"       jsonschema:"Milestone title to filter by (or None/Any)"`
 	Scope                  string                     `json:"scope,omitempty"           jsonschema:"Which merge requests to return: created_by_me (the caller's own, and GitLab's default when scope is omitted), assigned_to_me, reviews_for_me, or all (every merge request the caller can see)"`
 	Search                 string                     `json:"search,omitempty"          jsonschema:"Search in title and description"`
 	SourceBranch           string                     `json:"source_branch,omitempty"   jsonschema:"Filter by source branch name"`
@@ -1546,7 +1546,7 @@ type ListGlobalInput struct {
 	NotAuthorUsername      string                     `json:"not_author_username,omitempty" jsonschema:"Exclude MRs authored by this username"`
 	ReviewerUsername       string                     `json:"reviewer_username,omitempty"   jsonschema:"Filter by reviewer username"`
 	In                     string                     `json:"in,omitempty"                  jsonschema:"Scope of the search filter (e.g. title, description, or title,description)"`
-	MyReactionEmoji        string                     `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)"`
+	MyReactionEmoji        string                     `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)"`
 	View                   string                     `json:"view,omitempty"                jsonschema:"Set to 'simple' to return only basic MR fields"`
 	WIP                    string                     `json:"wip,omitempty"                 jsonschema:"Filter by draft/WIP status: 'yes' for draft MRs, 'no' for non-draft"`
 	AuthorID               int64                      `json:"author_id,omitempty"           jsonschema:"Filter by author user ID"`
@@ -1802,9 +1802,9 @@ func setTimePtr(target **time.Time) func(*time.Time) {
 type ListGroupInput struct {
 	GroupID                toolutil.StringOrInt       `json:"group_id"                    jsonschema:"Group ID or URL-encoded path,required"`
 	State                  string                     `json:"state,omitempty"             jsonschema:"Filter by state (opened, closed, merged, all)"`
-	Labels                 []string                   `json:"labels,omitempty"            jsonschema:"Label names to filter by"`
+	Labels                 []string                   `json:"labels,omitempty"            jsonschema:"Label names to filter by (or None/Any)"`
 	NotLabels              []string                   `json:"not_labels,omitempty"        jsonschema:"Label names to exclude"`
-	Milestone              string                     `json:"milestone,omitempty"         jsonschema:"Milestone title to filter by"`
+	Milestone              string                     `json:"milestone,omitempty"         jsonschema:"Milestone title to filter by (or None/Any)"`
 	Scope                  string                     `json:"scope,omitempty"             jsonschema:"Filter by scope (created_by_me, assigned_to_me, reviews_for_me, all)"`
 	Search                 string                     `json:"search,omitempty"            jsonschema:"Search in title and description"`
 	SourceBranch           string                     `json:"source_branch,omitempty"     jsonschema:"Filter by source branch name"`
@@ -1813,7 +1813,7 @@ type ListGroupInput struct {
 	NotAuthorUsername      string                     `json:"not_author_username,omitempty" jsonschema:"Exclude MRs authored by this username"`
 	ReviewerUsername       string                     `json:"reviewer_username,omitempty"   jsonschema:"Filter by reviewer username"`
 	In                     string                     `json:"in,omitempty"                  jsonschema:"Scope of the search filter (e.g. title, description, or title,description)"`
-	MyReactionEmoji        string                     `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)"`
+	MyReactionEmoji        string                     `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)"`
 	View                   string                     `json:"view,omitempty"                jsonschema:"Set to 'simple' to return only basic MR fields"`
 	WIP                    string                     `json:"wip,omitempty"                 jsonschema:"Filter by draft/WIP status: 'yes' for draft MRs, 'no' for non-draft"`
 	AuthorID               int64                      `json:"author_id,omitempty"           jsonschema:"Filter by author user ID"`

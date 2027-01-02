@@ -81,7 +81,8 @@ func TestUserMe_Alias_NamesTheRunUser(t *testing.T) {
 
 // TestUserAccount_ListAndGet_FindTheRunUser lists users filtered to the run
 // user's name and reads the account by ID, on every surface, checking both
-// answer with the run's own user.
+// answer with the run's own user, and that the read carries what GitLab sends
+// an administrator alone.
 //
 // Replaces: TestIndividual_Users, TestMeta_Users
 func TestUserAccount_ListAndGet_FindTheRunUser(t *testing.T) {
@@ -104,6 +105,15 @@ func TestUserAccount_ListAndGet_FindTheRunUser(t *testing.T) {
 		got := harness.Do[users.Output](s, actionUserGet, map[string]any{"user_id": rt.UserID})
 		if got.ID != rt.UserID || got.Username != rt.Username {
 			e.T.Errorf("user get answered %d %q, want %d %q", got.ID, got.Username, rt.UserID, rt.Username)
+		}
+		// GitLab sends the role and the sign-in count to an administrator alone,
+		// and the trial flag of the namespace only where it is an Enterprise
+		// Edition, whatever its license.
+		if sent := got.HighestRole != nil && got.SignInCount != nil; sent != rt.Admin {
+			e.T.Errorf("user get answered highest_role %v and sign_in_count %v to a run user whose administrator flag is %t", got.HighestRole, got.SignInCount, rt.Admin)
+		}
+		if sent, want := got.Trial != nil, rt.Admin && rt.Enterprise; sent != want {
+			e.T.Errorf("user get answered trial %v, want it present: %t (administrator %t, build %s)", got.Trial, want, rt.Admin, rt.Build)
 		}
 	})
 }

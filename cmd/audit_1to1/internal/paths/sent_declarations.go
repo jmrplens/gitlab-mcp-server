@@ -400,14 +400,15 @@ const searchPkg = "internal/tools/search"
 // in one is a mutant the mutation run reports as not covered.
 const reasonCodeSearchGroupID = "lib/api/entities/blob.rb exposes group_id only `if: ->(object) { object.is_a?(Gitlab::Search::FoundWikiPage) }`. The blobs scope presents Gitlab::Search::FoundBlob on every engine: basic search (Gitlab::FileFinder in lib/gitlab/file_finder.rb, for a path match and a content match alike), advanced search (parse_search_result in ee/lib/gitlab/elastic/search_results.rb) and exact code search (parse_zoekt_search_result in ee/lib/search/zoekt/search_results.rb), and FoundWikiPage is a SimpleDelegator over a FoundBlob that only the wiki_blobs scope builds. search.WikiBlobOutput, which that scope fills, publishes the key."
 
-// The four user entities the eleven endpoints behind client-go's User present.
-// UserPublic is what every group-scoped list answers with; the other three
+// The five user entities the eleven endpoints behind client-go's User present.
+// UserPublic is what every group-scoped list answers with; the other four
 // belong to routes only internal/tools/users calls.
 const (
-	userPublicEntity     = "API::Entities::UserPublic"
-	userProfileEntity    = "API::Entities::UserProfile"
-	userWithAdminEntity  = "API::Entities::UserWithAdmin"
-	serviceAccountEntity = "API::Entities::ServiceAccount"
+	userPublicEntity           = "API::Entities::UserPublic"
+	userProfileEntity          = "API::Entities::UserProfile"
+	userWithAdminEntity        = "API::Entities::UserWithAdmin"
+	userDetailsWithAdminEntity = "API::Entities::UserDetailsWithAdmin"
+	serviceAccountEntity       = "API::Entities::ServiceAccount"
 )
 
 // reasonGroupScopedUserRoutes answers the six keys held against the three
@@ -429,6 +430,14 @@ const reasonGroupScopedUserRoutes = "the three group-scoped user endpoints prese
 	"unconfirmed_email is not a user key at all but one of the six on lib/api/entities/service_account.rb, which POST /service_accounts " +
 	"answers with. All six reach this type only because it decodes the same gl.User those endpoints do, and internal/tools/users is " +
 	"the package those routes fill."
+
+// reasonGroupScopedUserDetails answers the keys of the second entity
+// GET /users/:id presents ([besideEntities]) on the same three types.
+const reasonGroupScopedUserDetails = "the three group-scoped user endpoints present ::API::Entities::UserPublic, and " +
+	"API::Entities::UserDetailsWithAdmin (lib/api/entities/user_details_with_admin.rb, and its Enterprise Edition half for plan and trial) is what " +
+	"GET /users/:id alone presents, to an administrator, an auditor or a holder of a custom admin role that reads users " +
+	"(lib/api/users.rb, line 302 at v19.7.0-ee). The keys reach this " +
+	"type only because it decodes the same gl.User, and internal/tools/users, which that route fills, publishes all six."
 
 // The two entities internal/tools/groupmembers publishes: a membership, and a
 // user who costs a seat, which the billable members route annotates as what it
@@ -982,6 +991,27 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: enterpriseUsersPkg, Entity: userWithAdminEntity, Field: "provisioned_by_project_id", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserRoutes},
 	{Package: groupsPkg, Entity: userWithAdminEntity, Field: "provisioned_by_project_id", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserRoutes},
 	{Package: groupSAMLPkg, Entity: userWithAdminEntity, Field: "provisioned_by_project_id", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserRoutes},
+
+	// The six keys UserDetailsWithAdmin adds, which the second entity of
+	// GET /users/:id brings in front of the same three types.
+	{Package: enterpriseUsersPkg, Entity: userDetailsWithAdminEntity, Field: "current_sign_in_ip", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: enterpriseUsersPkg, Entity: userDetailsWithAdminEntity, Field: "highest_role", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: enterpriseUsersPkg, Entity: userDetailsWithAdminEntity, Field: "last_sign_in_ip", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: enterpriseUsersPkg, Entity: userDetailsWithAdminEntity, Field: "plan", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: enterpriseUsersPkg, Entity: userDetailsWithAdminEntity, Field: "sign_in_count", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: enterpriseUsersPkg, Entity: userDetailsWithAdminEntity, Field: "trial", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupsPkg, Entity: userDetailsWithAdminEntity, Field: "current_sign_in_ip", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupsPkg, Entity: userDetailsWithAdminEntity, Field: "highest_role", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupsPkg, Entity: userDetailsWithAdminEntity, Field: "last_sign_in_ip", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupsPkg, Entity: userDetailsWithAdminEntity, Field: "plan", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupsPkg, Entity: userDetailsWithAdminEntity, Field: "sign_in_count", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupsPkg, Entity: userDetailsWithAdminEntity, Field: "trial", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupSAMLPkg, Entity: userDetailsWithAdminEntity, Field: "current_sign_in_ip", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupSAMLPkg, Entity: userDetailsWithAdminEntity, Field: "highest_role", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupSAMLPkg, Entity: userDetailsWithAdminEntity, Field: "last_sign_in_ip", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupSAMLPkg, Entity: userDetailsWithAdminEntity, Field: "plan", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupSAMLPkg, Entity: userDetailsWithAdminEntity, Field: "sign_in_count", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
+	{Package: groupSAMLPkg, Entity: userDetailsWithAdminEntity, Field: "trial", Category: categorySDKRouteFillsAnotherType, Reason: reasonGroupScopedUserDetails},
 
 	// The same two user keys on the project's user list. GET /projects/:id/users
 	// declares search, skip_users and pagination and neither option, so it is

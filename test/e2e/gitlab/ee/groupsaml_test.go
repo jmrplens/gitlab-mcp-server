@@ -36,7 +36,7 @@ func TestGroupSAMLLinks_NoSSO_EveryActionIsRefusedWithTheSSOHint(t *testing.T) {
 		s := e.On(surface)
 		params := map[string]any{"group_id": group.IDParam()}
 		named := withParams(params, map[string]any{"saml_group_name": e.Name("saml")})
-		hint := []string{"group SAML SSO", "Premium/Ultimate", "Owner access", "401 or 404"}
+		hint := []string{"Owner role", "Premium or Ultimate", "top-level group has SAML SSO", "the instance has a SAML provider"}
 
 		refused := harness.Refused(s, actionGroupSAMLLinkList, params, harness.FailureForbidden)
 		assertMentions(e, "the SAML link listing", refused, hint...)

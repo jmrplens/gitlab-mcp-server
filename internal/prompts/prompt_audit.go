@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -39,7 +41,7 @@ func isDefaultBranchProtected(branches []*gl.ProtectedBranch, defaultBranch stri
 //     templates for completeness and consistency.
 //   - audit_project_full: a comprehensive audit covering settings, branch
 //     protection, access, labels, milestones, templates, webhooks, and
-//     push rules.
+//     push rules where the license has them.
 func registerAuditPrompts(server promptAdder, client *gitlabclient.Client) {
 	registerAuditProjectWorkflowPrompt(server, client)
 	registerAuditProjectFullPrompt(server, client)
@@ -243,7 +245,7 @@ func registerAuditProjectFullPrompt(server promptAdder, client *gitlabclient.Cli
 		Name:  "audit_project_full",
 		Title: toolutil.TitleFromName("audit_project_full"),
 		Description: "Audit a GitLab project in one report: a quick scorecard, then settings, branch protection, " +
-			"access management, labels, active milestones, templates, webhooks, and push rules, up to 100 per list. " +
+			"access management, labels, active milestones, templates, webhooks, and what the instance's license adds to them, up to 100 per list. " +
 			"Use this for a complete project health assessment with actionable recommendations.",
 		Icons: toolutil.IconSecurity,
 		Arguments: []*mcp.PromptArgument{
@@ -269,7 +271,7 @@ func handleAuditProjectFull(ctx context.Context, client *gitlabclient.Client, re
 		return nil, fmt.Errorf("audit_project_full: failed to get project: %w", err)
 	}
 
-	s := scorecardData{project: project}
+	s := scorecardData{project: project, licensed: client.Build().TierOn(client.Tier()).IsEnterprise()}
 
 	// The custom role names of the access levels are read off the captured
 	// answer, as the protected branch tools read them, since client-go does
@@ -304,7 +306,16 @@ func handleAuditProjectFull(ctx context.Context, client *gitlabclient.Client, re
 		PerPage: maxListItems,
 	}, gl.WithContext(ctx))
 
-	s.pushRule, _, s.pushRuleErr = client.GL().Projects.GetProjectPushRules(projectID, gl.WithContext(ctx))
+	if s.licensed {
+		s.pushRule, _, s.pushRuleErr = client.GL().Projects.GetProjectPushRules(projectID, gl.WithContext(ctx))
+		// GitLab answers 404 here for a project whose own plan has no push
+		// rules (check_project_feature_available!), and a project with none
+		// configured with a null. On GitLab.com that plan is the one of the
+		// project's top-level group, while the session is served at the
+		// highest the caller has. A plan without push rules has no code owner
+		// approval either.
+		s.licensed = !toolutil.IsHTTPStatus(s.pushRuleErr, http.StatusNotFound)
+	}
 
 	s.webhooks, _, s.webhooksErr = client.GL().Projects.ListProjectHooks(projectID, &gl.ListProjectHooksOptions{
 		PerPage: maxListItems,
@@ -317,13 +328,15 @@ func handleAuditProjectFull(ctx context.Context, client *gitlabclient.Client, re
 
 	writeFullScorecard(&b, s)
 	writeFullSettingsSection(&b, project)
-	writeFullBranchSection(&b, s.branches, s.branchExtras, s.branchesErr)
+	writeFullBranchSection(&b, s)
 	writeFullAccessSection(&b, s.members, project.SharedWithGroups, s.membersErr)
 	writeFullLabelsSection(&b, s.labels, s.labelsErr)
 	writeFullMilestonesSection(&b, s.milestones, s.milestonesErr)
 	writeFullTemplatesSection(&b, s.issueTPL, s.mrTPL, s.issueTPLErr, s.mrTPLErr)
 	writeFullWebhooksSection(&b, s.webhooks, s.webhooksErr)
-	writeFullPushRulesSection(&b, s.pushRule, s.pushRuleErr)
+	if s.licensed {
+		writeFullPushRulesSection(&b, s.pushRule, s.pushRuleErr)
+	}
 
 	writeClosingRule(&b, "Please provide a comprehensive assessment of this project's configuration health. "+
 		"For each section, identify issues ranked by severity (critical/important/suggestion) and provide "+
@@ -336,16 +349,24 @@ func handleAuditProjectFull(ctx context.Context, client *gitlabclient.Client, re
 // scorecardData holds every section's data for the full audit, and the error,
 // if any, that stopped it being read.
 //
-// The errors are carried because this report asks eight questions of GitLab and
-// answers all eight whatever comes back. Each list used to be taken with its
-// error discarded, so a call that failed produced an empty slice and the empty
-// slice produced a verdict: a project whose protected branches could not be
-// read scored "default branch not protected", one whose labels could not be
-// read reported no label missing a description, and a push-rules call refused
-// for want of a license read as a project with no push rules. Every one of
-// those is a finding about the project, taken from an answer nobody got.
+// The errors are carried because this report answers every question it asks of
+// GitLab whatever comes back. Each list used to be taken with its error
+// discarded, so a call that failed produced an empty slice and the empty slice
+// produced a verdict: a project whose protected branches could not be read
+// scored "default branch not protected", and one whose labels could not be
+// read reported no label missing a description. Every one of those is a
+// finding about the project, taken from an answer nobody got.
 type scorecardData struct {
 	project *gl.Project
+
+	// licensed is whether the instance is served at Premium or Ultimate and
+	// the project's own plan has what that adds. Push rules and the code owner
+	// approval of a protected branch are features of those licenses
+	// (ee/app/models/gitlab_subscriptions/features.rb) and registration
+	// features open neither, so the report asks no other instance for push
+	// rules, and names neither of them where the license or the plan lacks
+	// them.
+	licensed bool
 
 	branches     []*gl.ProtectedBranch
 	branchExtras []toolutil.ProtectedBranchExtra
@@ -419,8 +440,10 @@ func writeFullScorecard(b *strings.Builder, s scorecardData) {
 	fmt.Fprintf(b, "| Default branch protected | %s |\n", auditVerdict(isDefaultBranchProtected(s.branches, s.project.DefaultBranch), s.branchesErr))
 	fmt.Fprintf(b, "| Pipeline required for merge | %s |\n", toolutil.BoolEmoji(s.project.OnlyAllowMergeIfPipelineSucceeds))
 	fmt.Fprintf(b, "| Discussions must be resolved | %s |\n", toolutil.BoolEmoji(s.project.OnlyAllowMergeIfAllDiscussionsAreResolved))
-	hasPushRules := s.pushRule != nil && (s.pushRule.CommitMessageRegex != "" || s.pushRule.PreventSecrets || s.pushRule.MemberCheck)
-	fmt.Fprintf(b, "| Push rules configured | %s |\n", auditVerdict(hasPushRules, s.pushRuleErr))
+	if s.licensed {
+		hasPushRules := s.pushRule != nil && (s.pushRule.CommitMessageRegex != "" || s.pushRule.PreventSecrets || s.pushRule.MemberCheck)
+		fmt.Fprintf(b, "| Push rules configured | %s |\n", auditVerdict(hasPushRules, s.pushRuleErr))
+	}
 	fmt.Fprintf(b, "| Labels configured | %s |\n", auditVerdict(len(s.labels) > 0, s.labelsErr))
 	fmt.Fprintf(b, "| Active milestones | %s |\n", auditVerdict(len(s.milestones) > 0, s.milestonesErr))
 	fmt.Fprintf(b, "| Issue templates | %s |\n", auditVerdict(len(s.issueTPL) > 0, s.issueTPLErr))
@@ -445,26 +468,36 @@ func writeFullSettingsSection(b *strings.Builder, project *gl.Project) {
 }
 
 // writeFullBranchSection writes the branch protection section of the full
-// audit, each branch's access levels with the custom role names extras holds
-// for it at the same index.
-func writeFullBranchSection(b *strings.Builder, branches []*gl.ProtectedBranch, extras []toolutil.ProtectedBranchExtra, fetchErr error) {
+// audit, each branch's access levels with the custom role names its extras
+// hold for it at the same index. The Code Owners column is there where the
+// license has the approval, and where GitLab answered that a branch takes it,
+// which it does only under such a license.
+func writeFullBranchSection(b *strings.Builder, s scorecardData) {
 	b.WriteString("## 2. Branch Protection\n\n")
-	if fetchErr != nil {
+	if s.branchesErr != nil {
 		b.WriteString(unreadSection + ".\n\n")
 		return
 	}
-	fmt.Fprintf(b, "**Protected branches:** %d\n\n", len(branches))
-	if len(branches) == 0 {
+	fmt.Fprintf(b, "**Protected branches:** %d\n\n", len(s.branches))
+	if len(s.branches) == 0 {
 		return
 	}
-	b.WriteString("| Branch | Push Access | Merge Access | Force Push | Code Owners |\n")
-	b.WriteString("|--------|-----------|-------------|-----------|------------|\n")
-	for i, pb := range branches {
-		extra := protectedBranchExtraAt(extras, i)
+	codeOwners := s.licensed || slices.ContainsFunc(s.branches, func(pb *gl.ProtectedBranch) bool { return pb.CodeOwnerApprovalRequired })
+	header, rule := "| Branch | Push Access | Merge Access | Force Push |", "|--------|-----------|-------------|-----------|"
+	if codeOwners {
+		header += " Code Owners |"
+		rule += "------------|"
+	}
+	b.WriteString(header + "\n" + rule + "\n")
+	for i, pb := range s.branches {
+		extra := protectedBranchExtraAt(s.branchExtras, i)
 		push := formatAccessLevels(pb.PushAccessLevels, extra.PushAccessLevels)
 		merge := formatAccessLevels(pb.MergeAccessLevels, extra.MergeAccessLevels)
-		fmt.Fprintf(b, "| %s | %s | %s | %s | %s |\n",
-			mdInline(pb.Name), push, merge, toolutil.BoolEmoji(pb.AllowForcePush), toolutil.BoolEmoji(pb.CodeOwnerApprovalRequired))
+		fmt.Fprintf(b, "| %s | %s | %s | %s |", mdInline(pb.Name), push, merge, toolutil.BoolEmoji(pb.AllowForcePush))
+		if codeOwners {
+			fmt.Fprintf(b, " %s |", toolutil.BoolEmoji(pb.CodeOwnerApprovalRequired))
+		}
+		b.WriteString("\n")
 	}
 	b.WriteString("\n")
 }
@@ -579,21 +612,20 @@ func writeFullWebhooksSection(b *strings.Builder, webhooks []*gl.ProjectHook, fe
 	b.WriteString("\n")
 }
 
-// writeFullPushRulesSection writes the push rules section of the full audit.
+// writeFullPushRulesSection writes the push rules section of the full audit,
+// for a project whose license has them alone.
 //
 // A refused call and a project with no push rules are different answers and
 // read differently here: the first says the section was not audited, the second
-// that there is nothing to audit. GitLab answers this endpoint with a 404 on a
-// project that has none and with a 403 where the license does not cover them,
-// so the distinction is exactly the one a reader needs.
+// that there is nothing to audit.
 func writeFullPushRulesSection(b *strings.Builder, pushRule *gl.ProjectPushRules, fetchErr error) {
 	b.WriteString("## 8. Push Rules\n\n")
 	if fetchErr != nil {
-		b.WriteString(unreadSection + " (push rules may require GitLab Premium).\n\n")
+		b.WriteString(unreadSection + ".\n\n")
 		return
 	}
 	if pushRule == nil {
-		b.WriteString("Push rules not configured (may require GitLab Premium).\n\n")
+		b.WriteString("Push rules not configured.\n\n")
 		return
 	}
 	b.WriteString("| Rule | Value |\n|------|-------|\n")

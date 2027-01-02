@@ -415,9 +415,10 @@ func AnnotationsForContentKind(kind string) *mcp.Annotations {
 // output, since the action produced none of what its schema describes;
 // every text block is annotated with the route's content kind and
 // every image block for the user; the next-step hints the Markdown carries
-// are set on the typed output when its type declares them; and the canonical
-// resource is embedded last, so the JSON it carries agrees with the
-// structured output, hints included.
+// are set on the typed output when its type declares them; the fields a
+// Community Edition never sends leave the output where they hold nothing
+// ([ActionRoute.UnsentOutput]); and the canonical resource is embedded last, so
+// the JSON it carries agrees with the structured output, hints included.
 //
 // The hints are set through the output's own [HintSetter], never spliced
 // into its JSON: the individual surface validates the structured output
@@ -432,7 +433,7 @@ func FinishToolResult(callResult *mcp.CallToolResult, result any, route ActionRo
 		return callResult, nil
 	}
 	annotateContent(callResult, AnnotationsForContentKind(route.ContentKind))
-	result = withHintsSet(callResult, result)
+	result = withoutUnsentFields(withHintsSet(callResult, result), route)
 	EmbedCanonicalResource(callResult, route.EmbeddedResource, embedParams(route, params), result)
 	return callResult, result
 }

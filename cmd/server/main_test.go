@@ -178,7 +178,10 @@ type createdServerKey struct {
 	capabilitySurface string
 	tier              edition.Tier
 	tierExplicit      bool
-	readOnly          bool
+	// build belongs in the key for the reason the tier does: the two builds
+	// of GitLab are served different schemas and actions at Free.
+	build    edition.Build
+	readOnly bool
 	// readAPIOnly belongs in the key because it changes which actions are
 	// registered and what the surface says about the ones it withheld, so a
 	// cache that ignored it handed one test the other's surface.
@@ -254,6 +257,7 @@ func mustCreateServer(t *testing.T, client *gitlabclient.Client, cfg *config.Ser
 		capabilitySurface:     cfg.CapabilitySurface,
 		tier:                  cfg.Tier,
 		tierExplicit:          cfg.TierExplicit,
+		build:                 cfg.Build,
 		readOnly:              cfg.ReadOnly,
 		readAPIOnly:           cfg.ReadAPIOnly,
 		oauthCredential:       cfg.OAuthCredential,
@@ -4601,6 +4605,55 @@ func listedToolNames(t *testing.T, client *gitlabclient.Client, cfg *config.Serv
 		names[tool.Name] = struct{}{}
 	}
 	return names
+}
+
+// TestCreateServer_GuidedFlows_ListWhatTheirInstanceSends verifies that a
+// server hands the guided flows its own tier and build on both surfaces that
+// register them as tools. They join a surface outside the catalog, so nothing
+// else there prunes them, and a server that passed another tier would tell a
+// Free instance that the issue a flow creates carries an epic.
+func TestCreateServer_GuidedFlows_ListWhatTheirInstanceSends(t *testing.T) {
+	client := newMockGitLabClient(t)
+	flows := []struct{ tool, key string }{
+		{"gitlab_interactive_project_create", "compliance_frameworks"},
+		{"gitlab_interactive_issue_create", "epic"},
+	}
+	instances := []struct {
+		name  string
+		tier  edition.Tier
+		build edition.Build
+		// lists says which of flows lists its key on this instance.
+		lists []bool
+	}{
+		{"Community Edition", edition.Free, edition.BuildCommunity, []bool{false, false}},
+		{"Enterprise Edition without a license", edition.Free, edition.BuildEnterprise, []bool{true, false}},
+		{"Premium", edition.Premium, edition.BuildEnterprise, []bool{true, true}},
+	}
+	for _, surface := range []string{config.ToolSurfaceMeta, config.ToolSurfaceIndividual} {
+		for _, instance := range instances {
+			server := mustCreateServer(t, client, &config.ServerConfig{ToolSurface: surface, Tier: instance.tier, Build: instance.build})
+			listed, err := listRegisteredTools(server, "guided-flows")
+			if err != nil {
+				t.Fatalf("list tools: %v", err)
+			}
+			for i, flow := range flows {
+				t.Run(surface+"/"+instance.name+"/"+flow.tool, func(t *testing.T) {
+					at := slices.IndexFunc(listed, func(tool *mcp.Tool) bool { return tool.Name == flow.tool })
+					if at < 0 {
+						t.Fatalf("%s is not listed", flow.tool)
+					}
+					schema, _ := listed[at].OutputSchema.(map[string]any)
+					properties, _ := schema["properties"].(map[string]any)
+					if _, described := properties["web_url"]; !described {
+						t.Fatalf("the output schema of %s lists no web_url, which every instance sends", flow.tool)
+					}
+					if _, lists := properties[flow.key]; lists != instance.lists[i] {
+						t.Errorf("the output schema of %s lists %s = %t, want %t", flow.tool, flow.key, lists, instance.lists[i])
+					}
+				})
+			}
+		}
+	}
 }
 
 // TestCreateServer_ToolManifestInspectionError verifies what a registration

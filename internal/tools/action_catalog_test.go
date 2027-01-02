@@ -515,6 +515,27 @@ func TestPruneOverrideValues_LeavesOutWhatTheInstanceLacks(t *testing.T) {
 	}
 }
 
+// TestPruneSchemaProperties_AListOfLists_LosesWhatItsEntriesName verifies that
+// a path written through two lists reaches the entries of the inner one, and
+// that the schema given is not written to.
+func TestPruneSchemaProperties_AListOfLists_LosesWhatItsEntriesName(t *testing.T) {
+	grid := func(entry map[string]any) map[string]any {
+		return map[string]any{"properties": map[string]any{
+			"rows": map[string]any{"type": "array", "items": map[string]any{"type": "array", "items": map[string]any{"properties": entry}}},
+		}}
+	}
+	text := map[string]any{"type": "string"}
+	schema := grid(map[string]any{"secret": text, "kept": text})
+
+	pruned := pruneSchemaProperties(schema, map[string]bool{"rows[][].secret": true}, false)
+	if want := grid(map[string]any{"kept": text}); !reflect.DeepEqual(pruned, want) {
+		t.Errorf("pruned = %v, want %v", pruned, want)
+	}
+	if want := grid(map[string]any{"secret": text, "kept": text}); !reflect.DeepEqual(schema, want) {
+		t.Errorf("schema = %v, want the shared schema left as it was", schema)
+	}
+}
+
 // TestGuidanceWithoutValues_CutsTheChoicesTheInstanceLacks verifies that the
 // guidance of a param loses the choices written for the values left out, that
 // nothing else of it and no other param's changes, that the guidance given is
@@ -2179,6 +2200,107 @@ func TestActionCatalog_InstanceSettings_AreOfferedWhereTheInstanceHasThem(t *tes
 	}
 }
 
+// sampleOutput returns a value of rt with every list holding one entry and
+// every pointer to an object set, to the depth a type that holds itself allows,
+// and every other field at its zero, which is what client-go decodes an answer
+// into where GitLab sent none of them. A field a tag marks is left alone.
+func sampleOutput(rt reflect.Type, depth int) reflect.Value {
+	value := reflect.New(rt).Elem()
+	if depth == 0 {
+		return value
+	}
+	switch rt.Kind() {
+	case reflect.Pointer:
+		if rt.Elem().Kind() == reflect.Struct {
+			value.Set(reflect.New(rt.Elem()))
+			value.Elem().Set(sampleOutput(rt.Elem(), depth-1))
+		}
+	case reflect.Slice:
+		value.Set(reflect.Append(value, sampleOutput(rt.Elem(), depth-1)))
+	case reflect.Struct:
+		for field := range rt.Fields() {
+			if field.IsExported() && field.Tag.Get("tier") == "" && field.Tag.Get("build") == "" {
+				value.FieldByIndex(field.Index).Set(sampleOutput(field.Type, depth-1))
+			}
+		}
+	}
+	return value
+}
+
+// statedPaths returns every path of a decoded JSON document, spelled as
+// [toolutil.TierPrunedFields] spells one.
+func statedPaths(document any, prefix string, paths map[string]bool) {
+	switch node := document.(type) {
+	case map[string]any:
+		for name, value := range node {
+			paths[prefix+name] = true
+			statedPaths(value, prefix+name+".", paths)
+		}
+	case []any:
+		for _, entry := range node {
+			statedPaths(entry, strings.TrimSuffix(prefix, ".")+"[].", paths)
+		}
+	}
+}
+
+// TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSends
+// holds the answer of every action a Community Edition serves to what its
+// GitLab can send: an output whose Enterprise Edition fields hold nothing, which
+// is what an answer without them decodes into, is published without them, at
+// any depth. An Enterprise Edition keeps them, since GitLab may have sent the
+// zero, so the same output is published whole there.
+func TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSends(t *testing.T) {
+	publish := func(t *testing.T, action actioncatalog.Action) map[string]bool {
+		t.Helper()
+		formatted := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "done"}}}
+		route := action.Route
+		route.EmbeddedResource = ""
+		_, structured := toolutil.FinishToolResult(formatted, sampleOutput(route.OutputType, 8).Interface(), route, nil)
+		encoded, err := json.Marshal(structured)
+		if err != nil {
+			t.Fatalf("encoding the output of %s: %v", action.ID, err)
+		}
+		var document any
+		if err = json.Unmarshal(encoded, &document); err != nil {
+			t.Fatalf("decoding the output of %s: %v", action.ID, err)
+		}
+		paths := map[string]bool{}
+		statedPaths(document, "", paths)
+		return paths
+	}
+	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity})
+	enterprise := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise})
+	held := 0
+	for _, action := range community.Actions() {
+		lacks := toolutil.TierPrunedFields(action.Route.OutputType, edition.Free, edition.BuildCommunity)
+		if len(lacks) == 0 {
+			continue
+		}
+		t.Run(string(action.ID), func(t *testing.T) {
+			stated := publish(t, action)
+			for path := range lacks {
+				if stated[path] {
+					t.Errorf("%s states %s, which a Community Edition never sends", action.ID, path)
+				}
+			}
+			there, ok := enterprise.Action(action.ID)
+			if !ok {
+				return
+			}
+			whole := publish(t, there)
+			for path := range action.Route.UnsentOutput {
+				if !whole[path] {
+					t.Errorf("%s leaves out %s on an Enterprise Edition, where GitLab may have sent its zero", action.ID, path)
+				}
+			}
+			held += len(action.Route.UnsentOutput)
+		})
+	}
+	if held == 0 {
+		t.Error("no action has a field to leave out, so this test holds nothing")
+	}
+}
+
 // TestActionCatalog_PremiumTierHidesUltimate verifies the central tier filter
 // gates Ultimate-only groups out of a Premium instance while keeping Premium
 // groups. A Premium catalog must sit strictly between Free and Ultimate.
@@ -3644,8 +3766,8 @@ type permission401Route struct {
 	site   string // GitLab's file:line at b183f4fad4bd
 	params map[string]any
 	// hintIsAboutTheToken marks a route whose 401 hint is about the calling
-	// token rather than a permission, or is appended whatever the status, so
-	// it stays after GitLab has said the token itself was refused.
+	// token rather than a permission, so it stays after GitLab has said the
+	// token itself was refused.
 	hintIsAboutTheToken bool
 }
 
@@ -3706,10 +3828,10 @@ func permission401Routes() []permission401Route {
 		{action: "project.security_settings_get", site: "ee/lib/api/project_security_settings.rb:30", params: project},
 		{action: "project.security_settings_update", site: "ee/lib/api/project_security_settings.rb:53", params: with(project, map[string]any{"secret_push_protection_enabled": true})},
 		{action: "group.security_settings_update", site: "ee/lib/api/group_security_settings.rb:36", params: map[string]any{"group_id": "10", "secret_push_protection_enabled": true}},
-		{action: "group.saml_link_list", site: "ee/lib/api/saml_group_links.rb:44", params: map[string]any{"group_id": "10"}, hintIsAboutTheToken: true},
-		{action: "group.saml_link_get", site: "ee/lib/api/saml_group_links.rb:112", params: samlLink, hintIsAboutTheToken: true},
-		{action: "group.saml_link_add", site: "ee/lib/api/saml_group_links.rb:75", params: with(samlLink, map[string]any{"access_level": 30}), hintIsAboutTheToken: true},
-		{action: "group.saml_link_delete", site: "ee/lib/api/saml_group_links.rb:139", params: samlLink, hintIsAboutTheToken: true},
+		{action: "group.saml_link_list", site: "ee/lib/api/saml_group_links.rb:44", params: map[string]any{"group_id": "10"}},
+		{action: "group.saml_link_get", site: "ee/lib/api/saml_group_links.rb:112", params: samlLink},
+		{action: "group.saml_link_add", site: "ee/lib/api/saml_group_links.rb:75", params: with(samlLink, map[string]any{"access_level": 30})},
+		{action: "group.saml_link_delete", site: "ee/lib/api/saml_group_links.rb:139", params: samlLink},
 		{action: "issue.emoji_issue_delete", site: "lib/api/award_emoji.rb:124", params: with(project, map[string]any{"issue_iid": 1, "award_id": 2})},
 		{action: "issue.emoji_issue_note_delete", site: "lib/api/award_emoji.rb:124", params: with(project, map[string]any{"issue_iid": 1, "note_id": 4, "award_id": 2})},
 		{action: "merge_request.emoji_mr_delete", site: "lib/api/award_emoji.rb:124", params: with(mergeRequest, map[string]any{"award_id": 2})},
@@ -5894,5 +6016,48 @@ func TestBuildActionCatalog_OrderingNoRouteDeclares_IsRefusedBeforeAnyRequest(t 
 				}
 			}
 		})
+	}
+}
+
+// predefinedFilterWords are the text filters GitLab reads None and Any in
+// beside a name, by the list action that offers them. The issue lists' title
+// of a milestone is left out: GitLab plans to drop the words there and sends
+// its callers to milestone_id, which those lists offer with its own values.
+var predefinedFilterWords = map[actioncatalog.ActionID][]string{
+	"merge_request.list":                    {"labels", "milestone", "my_reaction_emoji"},
+	"merge_request.list_global":             {"labels", "milestone", "my_reaction_emoji"},
+	"merge_request.list_group":              {"labels", "milestone", "my_reaction_emoji"},
+	"environment.deployment_merge_requests": {"labels", "milestone", "my_reaction_emoji"},
+	"issue.list":                            {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.list_group":                      {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.list_all":                        {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.statistics_get":                  {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.statistics_get_group":            {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+	"issue.statistics_get_project":          {"labels", "my_reaction_emoji", "iteration_id", "milestone_id", "weight", "epic_id"},
+}
+
+// TestBuildActionCatalog_FiltersThatTakeAWord_NameItInTheirSchema holds every
+// filter of predefinedFilterWords to saying that it takes None and Any, in its
+// description or its published values: a caller who reads only that it takes a
+// name has no way to ask for what has no label, milestone or iteration.
+func TestBuildActionCatalog_FiltersThatTakeAWord_NameItInTheirSchema(t *testing.T) {
+	catalog := mustBuildActionCatalog(t, UnboundClient(false), ActionCatalogOptions{Tier: edition.Ultimate})
+	for _, id := range slices.Sorted(maps.Keys(predefinedFilterWords)) {
+		for _, param := range predefinedFilterWords[id] {
+			t.Run(string(id)+"/"+param, func(t *testing.T) {
+				action, found := catalog.Action(id)
+				if !found {
+					t.Fatalf("no catalog action %s", id)
+				}
+				property, offered := schemaPropertyAt(action.Route.InputSchema, param)
+				if !offered {
+					t.Fatalf("%s offers no %s", id, param)
+				}
+				published := strings.ToLower(fmt.Sprint(property["description"], property["enum"]))
+				if !strings.Contains(published, "none") || !strings.Contains(published, "any") {
+					t.Errorf("%s of %s does not name both None and Any: %s", param, id, published)
+				}
+			})
+		}
 	}
 }

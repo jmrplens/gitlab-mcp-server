@@ -377,6 +377,16 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"issues.iterationFilter"},
+		Predicates: []Predicate{
+			FieldKind{Type: "ListIssuesOptions", Field: "IterationID", Kind: kindInt64Pointer},
+			FieldKind{Type: "ListGroupIssuesOptions", Field: "IterationID", Kind: kindInt64Pointer},
+			FieldKind{Type: "ListProjectIssuesOptions", Field: "IterationID", Kind: kindInt64Pointer},
+		},
+		Reason: "the issue list options type iteration_id *int64, which cannot carry None, Any or Current, while their not[iteration_id] takes an IterationIDValue, so the three issue lists write the word into the query through a request option",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"toolutil.TimestampParam"},
 		Predicates: []Predicate{
 			FieldKind{Type: "AddSSHKeyOptions", Field: "ExpiresAt", Kind: kindISOTimePointer},

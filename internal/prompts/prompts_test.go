@@ -1615,8 +1615,21 @@ func marshalJSON(t *testing.T, v any) []byte {
 // that has all prompts registered against the given mock GitLab handler.
 func newMCPSession(t *testing.T, handler http.Handler) *mcp.ClientSession {
 	t.Helper()
-	client := newTestClient(t, handler)
+	return newMCPSessionOf(t, newTestClient(t, handler))
+}
 
+// newPremiumMCPSession is [newMCPSession] for an instance served at Premium.
+func newPremiumMCPSession(t *testing.T, handler http.Handler) *mcp.ClientSession {
+	t.Helper()
+	client := newTestClient(t, handler)
+	client.SetTier(edition.Premium)
+	return newMCPSessionOf(t, client)
+}
+
+// newMCPSessionOf connects a client session to a server with every prompt
+// registered over client.
+func newMCPSessionOf(t *testing.T, client *gitlabclient.Client) *mcp.ClientSession {
+	t.Helper()
 	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, nil)
 	Register(server, client)
 
@@ -3564,7 +3577,7 @@ func TestPromptsThatRenderWhatTheyCanFetch_LogNothingWhenEveryCallSucceeds(t *te
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			logs := captureLogs(t)
-			getPromptText(t, everythingAnswersHandler(), tt.prompt, tt.args)
+			sessionPromptText(t, newPremiumMCPSession(t, everythingAnswersHandler()), tt.prompt, tt.args)
 			if got := logs.complaints(); len(got) != 0 {
 				t.Errorf("%s logged %v although every call succeeded", tt.prompt, got)
 			}
@@ -4210,8 +4223,9 @@ func TestEveryPrompt_StatesTheBoundOfEachListItReads(t *testing.T) {
 // closed and makes no issue query, branch_mr_summary approval counts it never
 // reads, release_cadence a chart where it writes a table, weekly_team_recap
 // events, issue activity and Mermaid charts where it writes counts and tables,
-// and audit_project_full left out the scorecard, the webhooks and the push
-// rules it renders.
+// and audit_project_full left out the scorecard and the webhooks it renders.
+// The last one is listed to every instance and writes push rules for a licensed
+// one alone, so its description names what a license adds and not the feature.
 func TestPromptDescriptions_PromiseOnlyWhatTheHandlerRenders(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -4253,14 +4267,15 @@ func TestPromptDescriptions_PromiseOnlyWhatTheHandlerRenders(t *testing.T) {
 			pathsMustNot: []string{"/events"},
 		},
 		{
-			name:     "audit_project_full",
-			args:     map[string]string{argProjectID: "42"},
-			descMust: []string{"scorecard", "webhooks", "push rules"},
-			textMust: []string{"## Quick Scorecard", "## 7. Webhooks", "## 8. Push Rules"},
+			name:        "audit_project_full",
+			args:        map[string]string{argProjectID: "42"},
+			descMust:    []string{"scorecard", "webhooks", "what the instance's license adds"},
+			descMustNot: []string{"push rule", "code owner"},
+			textMust:    []string{"## Quick Scorecard", "## 7. Webhooks", "## 8. Push Rules"},
 		},
 	}
 	gitlab := &readsEveryList{}
-	session := newMCPSession(t, gitlab)
+	session := newPremiumMCPSession(t, gitlab)
 	listed, err := session.ListPrompts(t.Context(), nil)
 	if err != nil {
 		t.Fatalf("list prompts: %v", err)

@@ -58,6 +58,14 @@ func TestIssueLists_PlanningFilters_ReachTheQueryAsGitLabReadsThem(t *testing.T)
 		{name: "epic", filters: map[string]any{"epic_id": "12"}, want: map[string]string{"epic_id": "12"}},
 		{name: "epic any", filters: map[string]any{"epic_id": "ANY"}, want: map[string]string{"epic_id": "Any"}},
 		{name: "health status", filters: map[string]any{"health_status": "at_risk"}, want: map[string]string{"health_status": "at_risk"}},
+		{name: "iteration", filters: map[string]any{"iteration_id": 7}, want: map[string]string{"iteration_id": "7"}},
+		{name: "iteration as text", filters: map[string]any{"iteration_id": "7"}, want: map[string]string{"iteration_id": "7"}},
+		{name: "iteration none", filters: map[string]any{"iteration_id": "none"}, want: map[string]string{"iteration_id": "None"}},
+		{
+			name:    "iteration any beside another filter",
+			filters: map[string]any{"iteration_id": "ANY", "weight": 2},
+			want:    map[string]string{"iteration_id": "Any", "weight": "2"},
+		},
 		{name: "iteration title", filters: map[string]any{"iteration_title": "Sprint 1"}, want: map[string]string{"iteration_title": "Sprint 1"}},
 		{name: "milestone state", filters: map[string]any{"milestone_id": "Upcoming"}, want: map[string]string{"milestone_id": "Upcoming"}},
 		{name: "closed by", filters: map[string]any{"closed_by_id": 8}, want: map[string]string{"closed_by_id": "8"}},
@@ -83,6 +91,26 @@ func TestIssueLists_PlanningFilters_ReachTheQueryAsGitLabReadsThem(t *testing.T)
 			})
 		}
 	}
+}
+
+// TestList_PageTokenBesideAnIterationWord_IsTheWholeQuery holds the next link
+// GitLab wrote to being the whole query of the call that carries it back: a
+// word for the iteration goes on the request as an option of its own, so it
+// must run before the one that applies the link, or it would filter a page of
+// the listing the link continues. The project's list is the one of the three
+// GitLab pages by keyset.
+func TestList_PageTokenBesideAnIterationWord_IsTheWholeQuery(t *testing.T) {
+	client, query := listQueryFixture(t, pathIssues)
+	_, err := List(t.Context(), client, ListInput{
+		ProjectID:   testProjectID,
+		IterationID: "None",
+		Pagination:  "keyset",
+		PageToken:   "https://gitlab.example.com" + pathIssues + "?cursor=abc&iteration_id=Any",
+	})
+	if err != nil {
+		t.Fatalf("List() error: %v", err)
+	}
+	assertQuery(t, query, map[string]string{"cursor": "abc", "iteration_id": "Any"})
 }
 
 // TestIssueLists_NonArchived_IsSentOnlyWhenGiven holds non_archived to the two
@@ -114,30 +142,43 @@ func TestIssueLists_NonArchived_IsSentOnlyWhenGiven(t *testing.T) {
 	}
 }
 
-// TestIssueLists_CurrentIterationExcluded_NeedsAGroupOrAProject holds Current
-// to the two lists that have cadences to read it against: GitLab finds the
-// current iteration from the group or the project.
-func TestIssueLists_CurrentIterationExcluded_NeedsAGroupOrAProject(t *testing.T) {
+// TestIssueLists_CurrentIteration_NeedsAGroupOrAProject holds Current, asked
+// for or excluded, to the two lists that have cadences to read it against:
+// GitLab finds the current iteration from the group or the project.
+func TestIssueLists_CurrentIteration_NeedsAGroupOrAProject(t *testing.T) {
+	filters := []struct{ field, param string }{
+		{"iteration_id", "iteration_id"},
+		{"not_iteration_id", "not[iteration_id]"},
+	}
 	for _, action := range issueListActions() {
-		t.Run(action.name, func(t *testing.T) {
-			client, recorder := testutil.RecordQueries(t, "[]")
-			err := action.call(t.Context(), client, action.with(map[string]any{"not_iteration_id": "current"}))
-			if action.scope == nil {
-				if err == nil || !strings.Contains(err.Error(), actionIssueListGroup) || !strings.Contains(err.Error(), "not_iteration_id") {
-					t.Errorf("error = %v, want not_iteration_id refused with the lists that take Current", err)
+		for _, filter := range filters {
+			t.Run(action.name+"/"+filter.field, func(t *testing.T) {
+				client, recorder := testutil.RecordQueries(t, "[]")
+				err := action.call(t.Context(), client, action.with(map[string]any{filter.field: "current"}))
+				if action.scope == nil {
+					assertCurrentRefused(t, err, filter.field, recorder.Requests())
+					return
 				}
-				if n := recorder.Requests(); n != 0 {
-					t.Errorf("a refused call sent %d requests", n)
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
 				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got, _ := recorder.Param("not[iteration_id]"); got != "Current" {
-				t.Errorf("not[iteration_id] = %q, want Current", got)
-			}
-		})
+				if got, _ := recorder.Param(filter.param); got != "Current" {
+					t.Errorf("%s = %q, want Current", filter.param, got)
+				}
+			})
+		}
+	}
+}
+
+// assertCurrentRefused requires Current in field refused in words that name
+// the field and a list that takes it, with none of requests sent.
+func assertCurrentRefused(t *testing.T, err error, field string, requests int) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), actionIssueListGroup) || !strings.Contains(err.Error(), ": "+field+" Current") {
+		t.Errorf("error = %v, want %s refused with the lists that take Current", err, field)
+	}
+	if requests != 0 {
+		t.Errorf("a refused call sent %d requests", requests)
 	}
 }
 
@@ -159,6 +200,9 @@ func TestIssueLists_PlanningFilters_RefusedBeforeAnyRequest(t *testing.T) {
 		{name: "weight below zero", filters: map[string]any{"weight": -1}, want: []string{"weight must be 0 or higher, None or Any", `"-1"`}},
 		{name: "weight in words", filters: map[string]any{"weight": "heavy"}, want: []string{"weight must be 0 or higher, None or Any", `"heavy"`}},
 		{name: "epic zero", filters: map[string]any{"epic_id": 0}, want: []string{"epic_id must be 1 or higher, None or Any", `"0"`}},
+		{name: "iteration zero", filters: map[string]any{"iteration_id": 0}, want: []string{"iteration_id must be 1 or higher, None, Any or Current", `"0"`}},
+		{name: "iteration in words", filters: map[string]any{"iteration_id": "next"}, want: []string{"iteration_id must be 1 or higher, None, Any or Current", `"next"`}},
+		{name: "any iteration by ID and by title", filters: map[string]any{"iteration_id": "Any", "iteration_title": "S"}, want: []string{"iteration_id and iteration_title"}},
 		{name: "not iteration none", filters: map[string]any{"not_iteration_id": "None"}, want: []string{"not_iteration_id must be 1 or higher or Current", `"None"`}},
 		{name: "not weight below zero", filters: map[string]any{"not_weight": -2}, want: []string{"not_weight must be 0 or higher", "-2"}},
 	}

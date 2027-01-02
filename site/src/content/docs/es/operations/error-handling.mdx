@@ -231,7 +231,7 @@ Una sugerencia se omite donde no puede ser correcta:
 
 ### Sugerencias de permiso en un 401
 
-Toda acción cuya ruta de GitLab deniega un permiso con `401` lleva una sugerencia que nombra el permiso: la familia de rutas listada [arriba](#por-qué-un-401-nombra-dos-causas). Dos tipos de acción son distintos. Las cuatro acciones de enlaces SAML de grupo (`group.saml_link_add`, `group.saml_link_delete`, `group.saml_link_get`, `group.saml_link_list`) añaden su sugerencia a cualquier error, también al de un token rechazado. Las autorrotaciones (`access.token_personal_rotate_self`, `access.token_project_rotate_self`, `access.token_group_rotate_self`) añaden a todo `401` una sugerencia sobre el token que llama, que coincide con el veredicto de que el token fue rechazado en lugar de contradecirlo.
+Toda acción cuya ruta de GitLab deniega un permiso con `401` lleva una sugerencia que nombra el permiso: la familia de rutas listada [arriba](#por-qué-un-401-nombra-dos-causas). En las cuatro acciones de enlaces SAML de grupo (`group.saml_link_add`, `group.saml_link_delete`, `group.saml_link_get`, `group.saml_link_list`) no basta el rol Owner: GitLab también responde `401` mientras ni el grupo de nivel superior tenga SAML SSO ni la instancia un proveedor SAML, y la sugerencia lo dice. Un tipo de acción es distinto. Las autorrotaciones (`access.token_personal_rotate_self`, `access.token_project_rotate_self`, `access.token_group_rotate_self`) añaden a todo `401` una sugerencia sobre el token que llama, que coincide con el veredicto de que el token fue rechazado en lugar de contradecirlo.
 
 ### Rutas cuyos 401 y 403 significan cosas distintas
 

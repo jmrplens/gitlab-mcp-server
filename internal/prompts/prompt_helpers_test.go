@@ -1050,7 +1050,7 @@ func TestWriteFullPushRulesSection(t *testing.T) {
 func TestWriteFullBranchSection(t *testing.T) {
 	t.Run("no_branches", func(t *testing.T) {
 		var b strings.Builder
-		writeFullBranchSection(&b, nil, nil, nil)
+		writeFullBranchSection(&b, scorecardData{})
 		out := b.String()
 		if !strings.Contains(out, "**Protected branches:** 0") {
 			t.Errorf("expected zero count, got: %s", out)
@@ -1066,7 +1066,7 @@ func TestWriteFullBranchSection(t *testing.T) {
 				PushAccessLevels: []*gl.BranchAccessDescription{{AccessLevel: 40}},
 			},
 		}
-		writeFullBranchSection(&b, branches, nil, nil)
+		writeFullBranchSection(&b, scorecardData{branches: branches})
 		out := b.String()
 		if !strings.Contains(out, "**Protected branches:** 1") {
 			t.Errorf("expected one branch, got: %s", out)
@@ -1086,9 +1086,30 @@ func TestWriteFullBranchSection(t *testing.T) {
 			{},
 			{MergeAccessLevels: []toolutil.ProtectedRefAccessExtra{{MemberRoleName: "Release role"}}},
 		}
-		writeFullBranchSection(&b, branches, extras, nil)
+		writeFullBranchSection(&b, scorecardData{branches: branches, branchExtras: extras})
 		if want := "| stable | - | Custom role Release role #8 (Developer) |"; !strings.Contains(b.String(), want) {
 			t.Errorf("expected %q, got: %s", want, b.String())
+		}
+	})
+
+	// GitLab answers true only under a license with the approval, so the
+	// column is written for it even where the session is served at Free, as a
+	// project of a paid GitLab.com group can be to a user of no other.
+	t.Run("a_branch_that_takes_the_approval_shows_the_column", func(t *testing.T) {
+		var b strings.Builder
+		writeFullBranchSection(&b, scorecardData{branches: []*gl.ProtectedBranch{
+			{Name: "main", CodeOwnerApprovalRequired: true}, {Name: "stable"},
+		}})
+		for _, want := range []string{
+			"| Force Push | Code Owners |\n|--------|-----------|-------------|-----------|------------|\n",
+			"| main | - | - | " + toolutil.EmojiCross + " | " + toolutil.EmojiSuccess + " |\n",
+			"| stable | - | - | " + toolutil.EmojiCross + " | " + toolutil.EmojiCross + " |\n",
+		} {
+			t.Run(want, func(t *testing.T) {
+				if !strings.Contains(b.String(), want) {
+					t.Errorf("expected %q, got: %s", want, b.String())
+				}
+			})
 		}
 	})
 }

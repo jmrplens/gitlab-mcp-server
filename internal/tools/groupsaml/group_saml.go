@@ -14,7 +14,46 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-const groupSAMLLinkHint = "verify group_id with group.get; group SAML links require Premium/Ultimate, Owner access, and group SAML SSO configured for the group; self-managed instances without SAML SSO can return 401 or 404"
+// The suggestions of this package's refusals, each for the one status whose
+// cause it names.
+//
+// GitLab asks one permission of all four link routes, admin_saml_group_links,
+// and answers its absence with 401 (ee/lib/api/saml_group_links.rb). An Owner
+// holds it only where the license has SAML group sync and the top-level group
+// has SAML SSO or the instance a SAML provider (ee/app/policies/ee/group_policy.rb),
+// so an Owner of a licensed instance with no SAML at all is refused too. The
+// listing of the users asks for the Owner role alone, and answers a group
+// without SAML SSO with an empty list.
+const (
+	linkRefusedHint = "GitLab refuses a valid token here as well: the SAML links of a group take the Owner role in it and a SAML sign-in that serves it, on Premium or Ultimate, where either its top-level group has SAML SSO enabled or the instance has a SAML provider. Without one nobody can read or change the links; an administrator or an Owner of the top-level group sets it up in GitLab"
+	groupLostHint   = "verify group_id with group.get"
+	linkLostHint    = "verify group_id with group.get, and the name and its provider with group.saml_link_list"
+	usersRootHint   = "GitLab lists the SAML users of a top-level group alone: give the top-level group of this one"
+	usersOwnerHint  = "listing the SAML users of a group takes the Owner role in it"
+)
+
+// linkError describes the refusal of a call on the links of a group: the
+// permission, or the group or link lost names. Any other answer carries only
+// what GitLab said.
+func linkError(operation string, err error, lost string) error {
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(operation, err, linkRefusedHint)
+	}
+	return toolutil.WrapErrWithStatusHint(operation, err, http.StatusNotFound, lost)
+}
+
+// usersError describes the refusal of the listing of the SAML users.
+func usersError(err error) error {
+	const operation = "list group SAML users"
+	switch {
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(operation, err, usersOwnerHint)
+	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+		return toolutil.WrapErrWithHint(operation, err, usersRootHint)
+	default:
+		return toolutil.WrapErrWithStatusHint(operation, err, http.StatusNotFound, groupLostHint)
+	}
+}
 
 // Output represents a single group SAML link.
 type Output struct {
@@ -52,7 +91,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	links, _, err := client.GL().Groups.ListGroupSAMLLinks(string(input.GroupID), gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint("list group SAML links", err, groupSAMLLinkHint)
+		return ListOutput{}, linkError("list group SAML links", err, groupLostHint)
 	}
 	out := make([]Output, len(links))
 	for i, l := range links {
@@ -322,7 +361,7 @@ func SAMLUsersList(ctx context.Context, client *gitlabclient.Client, input SAMLU
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	users, resp, err := client.GL().Groups.ListSAMLUsers(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
-		return SAMLUsersListOutput{}, toolutil.WrapErrWithHint("list group SAML users", err, groupSAMLLinkHint)
+		return SAMLUsersListOutput{}, usersError(err)
 	}
 	extras, err := toolutil.CapturedUsers(captured, len(users))
 	if err != nil {
@@ -356,7 +395,7 @@ func linkByNameError(operation string, err error) error {
 	if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) {
 		return toolutil.WrapErrWithHint(operation, err, "several SAML group links of this group have that name: set provider to the one meant, as group.saml_link_list shows it, or to an empty string for the link with no provider")
 	}
-	return toolutil.WrapErrWithHint(operation, err, groupSAMLLinkHint)
+	return linkError(operation, err, linkLostHint)
 }
 
 // Get retrieves a single SAML link for a group.
@@ -403,7 +442,7 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 	}
 	link, _, err := client.GL().Groups.AddGroupSAMLLink(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint("add group SAML link", err, groupSAMLLinkHint)
+		return Output{}, linkError("add group SAML link", err, groupLostHint)
 	}
 	return toOutput(link), nil
 }
