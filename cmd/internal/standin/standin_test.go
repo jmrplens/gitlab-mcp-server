@@ -319,6 +319,7 @@ func TestPlay_ASpec_AnswersAndRecordsOnlyWhatItSays(t *testing.T) {
 		records []string
 	}{
 		{name: "the first argument with an answer decides", spec: Spec{Stdout: "default", ByArgument: answers}, args: []string{"x", "-h", "-v"}, stdout: "help"},
+		{name: "the only argument has one", spec: Spec{Stdout: "default", ByArgument: answers}, args: []string{"-v"}, stdout: "1.2"},
 		{name: "no argument has one", spec: Spec{Stdout: "default", ByArgument: answers}, args: []string{"x"}, stdout: "default"},
 		{name: "recorded under the tool's name", record: true, args: []string{"a"}, records: []string{"tool.args", "tool.stdin"}},
 		{name: "recorded under another name", spec: Spec{RecordAs: "rsvg"}, record: true, args: []string{"a"}, records: []string{"rsvg.args", "rsvg.stdin"}},
