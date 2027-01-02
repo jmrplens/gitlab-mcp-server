@@ -49,9 +49,10 @@ func ClearRunnerCache(ctx context.Context, client *gitlabclient.Client, input Cl
 	if _, err = client.GL().Projects.ClearRunnerCache(pid, gl.WithContext(ctx)); err != nil {
 		// client-go answers GitLab's refusal of the mutation, which arrives
 		// among the top-level errors with the payload null, as a plain error
-		// carrying GitLab's message, so the refusal is told by that message
-		// as well as by the status of a refused HTTP request.
-		if toolutil.IsPermissionRefusal(err) || toolutil.ContainsAny(err, "don't have permission") {
+		// carrying GitLab's message, so the refusal is told by that message.
+		// No status tells it: a 401 or 403 from the GraphQL endpoint refuses
+		// the credential before any role is read.
+		if toolutil.ContainsAny(err, "don't have permission") {
 			return toolutil.WrapErrWithHint(opClearRunnerCache, err, hintClearRunnerCacheRole)
 		}
 		return toolutil.WrapErrWithMessage(opClearRunnerCache, err)
