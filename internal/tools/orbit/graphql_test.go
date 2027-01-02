@@ -448,7 +448,8 @@ func TestSchema_Paging_FollowsBothCursors(t *testing.T) {
 // GitLab does: a request after the last cursor of a connection carries no
 // entry and no cursor, and one without a cursor reads the connection from its
 // start, so a reader that lost the cursor of the connection it had finished
-// would be given its entries again.
+// would be given its entries again. A connection with no entry never has a
+// cursor, and the request says so by leaving it out, never as an empty one.
 func TestSchema_OneConnectionLongerThanTheOther_RepeatsNoEntry(t *testing.T) {
 	const (
 		nodeEntry = `{"name":%q,"description":null,"primary_key":null,"label_field":null,"domain":{"name":"d"},"display":null}`
@@ -473,11 +474,15 @@ func TestSchema_OneConnectionLongerThanTheOther_RepeatsNoEntry(t *testing.T) {
 		{name: "more edge kinds than node kinds", nodes: []string{"A"}, edges: []string{"X", "Y", "Z"}},
 		{name: "more node kinds than edge kinds", nodes: []string{"A", "B", "C"}, edges: []string{"X"}},
 		{name: "no node kind at all", nodes: nil, edges: []string{"X", "Y"}},
+		{name: "no edge kind at all", nodes: []string{"A", "B"}, edges: nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				variables := readGraphQL(t, r).Variables
+				if variables["nodesAfter"] == "" || variables["edgesAfter"] == "" {
+					t.Errorf("variables = %v, want a cursor GitLab never gave left out", variables)
+				}
 				testutil.RespondGraphQL(w, http.StatusOK, `{"orbit":{"schema":{"nodes":`+connection(nodeEntry, tt.nodes, variables["nodesAfter"])+
 					`,"edges":`+connection(edgeEntry, tt.edges, variables["edgesAfter"])+`}}}`)
 			}))
