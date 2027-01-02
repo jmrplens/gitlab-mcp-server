@@ -64,11 +64,7 @@ func AvatarDownload(ctx context.Context, client *gitlabclient.Client, input Avat
 	data := make([]byte, reader.Len())
 	_, _ = reader.Read(data)
 	out := AvatarDownloadOutput{GroupID: string(input.GroupID), SizeBytes: len(data), ContentBase64: base64.StdEncoding.EncodeToString(data)}
-	served := ""
-	if resp != nil && resp.Response != nil {
-		served = resp.Header.Get("Content-Type")
-	}
-	out.ContentType = avatarContentType(served, data)
+	out.ContentType = avatarContentType(resp.Header.Get("Content-Type"), data)
 	return out, nil
 }
 

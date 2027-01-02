@@ -67,7 +67,7 @@ func CreateTodo(ctx context.Context, client *gitlabclient.Client, input TodoInpu
 	}
 	todo := new(gl.Todo)
 	resp, err := client.GL().Do(req, todo)
-	if resp != nil && resp.Response != nil && resp.StatusCode == http.StatusNotModified {
+	if resp != nil && resp.StatusCode == http.StatusNotModified {
 		return TodoOutput{AlreadyPending: true, FullPath: string(input.FullPath), EpicIID: input.IID}, nil
 	}
 	if err != nil {

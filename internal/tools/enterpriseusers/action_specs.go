@@ -22,8 +22,8 @@ const (
 // ActionSpecs returns canonical specs for enterprise user actions.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
-		enterpriseUserReadSpec("list", toolutil.RouteAction(client, List), "gitlab_list_enterprise_users"),
-		enterpriseUserReadSpec("get", toolutil.RouteAction(client, Get), "gitlab_get_enterprise_user"),
+		enterpriseUserListSpec(client),
+		enterpriseUserGetSpec(client),
 		enterpriseUserUpdateSpec(client),
 		enterpriseUserDisable2FASpec(client),
 		enterpriseUserDestructiveSpec("delete", toolutil.DestructiveAction(client, DeleteOutput), "gitlab_delete_enterprise_user"),
@@ -46,24 +46,27 @@ func DeleteOutput(ctx context.Context, client *gitlabclient.Client, input Delete
 	return toolutil.DeleteOutput{Status: "success", Message: fmt.Sprintf("Successfully deleted enterprise user %d from group %s.", input.UserID, input.GroupID)}, nil
 }
 
-func enterpriseUserReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+func enterpriseUserListSpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	const individualTool = "gitlab_list_enterprise_users"
 	options := enterpriseUserOptions(individualTool)
-	switch individualTool {
-	case "gitlab_list_enterprise_users":
-		options.Usage = "List the enterprise users managed by a top-level group's enterprise namespace. Use filters such as username, search, active, blocked, two_factor, created_after/created_before, plus offset pagination."
-		options.Aliases = []string{individualTool, "list enterprise users", "show enterprise users", "browse enterprise users"}
-		options.RelatedActions = []string{actionEnterpriseUserGet, actionEnterpriseUserUpdate, actionEnterpriseUserDisable2FA, actionEnterpriseUserDelete}
-		options.IndividualTool.Description = "List enterprise users for a top-level group with filtering and pagination. Returns: enterprise users with full profile fields (identities, SCIM identities, custom attributes, sign-in metadata, license seat usage) and pagination metadata. See also: gitlab_get_enterprise_user, gitlab_disable_2fa_enterprise_user, gitlab_delete_enterprise_user."
-		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("two_factor", "enabled", "disabled"),
-		}
-	case "gitlab_get_enterprise_user":
-		options.Usage = "Get one enterprise user by group_id plus user_id. Use after a list result or when the prompt already names a concrete enterprise user."
-		options.Aliases = []string{individualTool, "get enterprise user", "show enterprise user details", "fetch enterprise user"}
-		options.RelatedActions = []string{actionEnterpriseUserList, actionEnterpriseUserUpdate, actionEnterpriseUserDisable2FA, actionEnterpriseUserDelete}
-		options.IndividualTool.Description = "Get a single enterprise user by group_id and user_id. Returns: the full user profile (identities, SCIM identities, custom attributes, sign-in metadata, admin/auditor flags, license seat usage, and web URL). See also: gitlab_list_enterprise_users, gitlab_disable_2fa_enterprise_user, gitlab_delete_enterprise_user."
+	options.Usage = "List the enterprise users managed by a top-level group's enterprise namespace. Use filters such as username, search, active, blocked, two_factor, created_after/created_before, plus offset pagination."
+	options.Aliases = []string{individualTool, "list enterprise users", "show enterprise users", "browse enterprise users"}
+	options.RelatedActions = []string{actionEnterpriseUserGet, actionEnterpriseUserUpdate, actionEnterpriseUserDisable2FA, actionEnterpriseUserDelete}
+	options.IndividualTool.Description = "List enterprise users for a top-level group with filtering and pagination. Returns: enterprise users with full profile fields (identities, SCIM identities, custom attributes, sign-in metadata, license seat usage) and pagination metadata. See also: gitlab_get_enterprise_user, gitlab_disable_2fa_enterprise_user, gitlab_delete_enterprise_user."
+	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+		toolutil.SchemaEnumOverride("two_factor", "enabled", "disabled"),
 	}
-	return toolutil.NewReadActionSpec(name, route, options)
+	return toolutil.NewReadActionSpec("list", toolutil.RouteAction(client, List), options)
+}
+
+func enterpriseUserGetSpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	const individualTool = "gitlab_get_enterprise_user"
+	options := enterpriseUserOptions(individualTool)
+	options.Usage = "Get one enterprise user by group_id plus user_id. Use after a list result or when the prompt already names a concrete enterprise user."
+	options.Aliases = []string{individualTool, "get enterprise user", "show enterprise user details", "fetch enterprise user"}
+	options.RelatedActions = []string{actionEnterpriseUserList, actionEnterpriseUserUpdate, actionEnterpriseUserDisable2FA, actionEnterpriseUserDelete}
+	options.IndividualTool.Description = "Get a single enterprise user by group_id and user_id. Returns: the full user profile (identities, SCIM identities, custom attributes, sign-in metadata, admin/auditor flags, license seat usage, and web URL). See also: gitlab_list_enterprise_users, gitlab_disable_2fa_enterprise_user, gitlab_delete_enterprise_user."
+	return toolutil.NewReadActionSpec("get", toolutil.RouteAction(client, Get), options)
 }
 
 func enterpriseUserDestructiveSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {

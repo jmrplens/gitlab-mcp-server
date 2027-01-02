@@ -5,8 +5,9 @@ package groups
 
 import (
 	"context"
+	"maps"
 	"net/http"
-	"sort"
+	"slices"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -65,13 +66,13 @@ type certClustersAPI struct {
 // reads the same on every call.
 func certClusterOwners(byPath map[string][]CertClusterOutput) []CertClusterOwnerOutput {
 	out := make([]CertClusterOwnerOutput, 0, len(byPath))
-	for path, clusters := range byPath {
+	for _, path := range slices.Sorted(maps.Keys(byPath)) {
+		clusters := byPath[path]
 		if clusters == nil {
 			clusters = []CertClusterOutput{}
 		}
 		out = append(out, CertClusterOwnerOutput{FullPath: path, Clusters: clusters})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].FullPath < out[j].FullPath })
 	return out
 }
 
