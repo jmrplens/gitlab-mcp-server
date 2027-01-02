@@ -382,7 +382,7 @@ func TestToolActions_TierPrunedRefusal_LeavesEveryOtherCallAlone(t *testing.T) {
 		})
 	}
 	t.Run("an object this cannot read whole names no params", func(t *testing.T) {
-		for _, raw := range []string{`{"params":{"a":1},"params":{"b":2}}`, `{"params":}`, `{"params":{"a":1}`} {
+		for _, raw := range []string{`{"params":{"a":1},"params":{"b":2}}`, `{"params":}`, `{"params":{"a":1}`, `{"other":{"b":1,"b":2},"params":{"a":1}}`, `{"params":{"a":1},"other":{"b":1,"b":2}}`, ``} {
 			t.Run(raw, func(t *testing.T) {
 				if got := paramsMember(json.RawMessage(raw)); got != nil {
 					t.Errorf("paramsMember(%s) = %s, want nil", raw, got)
@@ -402,6 +402,16 @@ func TestToolActions_TierPrunedRefusal_LeavesEveryOtherCallAlone(t *testing.T) {
 		}
 		if namesAny(json.RawMessage(`["assignee_id",5]`), []string{"assignee_id"}) {
 			t.Error("namesAny() read an array's string as a member name")
+		}
+	})
+	// A value that names a member twice cannot be skipped, and reading stops
+	// there: a name after it is no member this read.
+	t.Run("a value that cannot be skipped ends the names", func(t *testing.T) {
+		if namesAny(json.RawMessage(`{"other":{"b":1,"b":2},"assignee_id":5}`), []string{"assignee_id"}) {
+			t.Error("namesAny() read a name past a value it could not skip")
+		}
+		if !namesAny(json.RawMessage(`{"other":{"b":1,"c":2},"assignee_id":5}`), []string{"assignee_id"}) {
+			t.Error("namesAny() missed a name after a value it can skip")
 		}
 	})
 	t.Run("a nil index", func(t *testing.T) {
