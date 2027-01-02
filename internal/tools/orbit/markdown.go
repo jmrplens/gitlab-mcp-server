@@ -770,8 +770,8 @@ func FormatQueryMarkdown(out QueryOutput) string {
 	c.Field("Query type", out.QueryType)
 	// Int, not Count: a raw query answers row_count on every call, and a zero
 	// is the count of a query that matched nothing, not "GitLab did not say".
-	// A formatted answer carries no count and returns above, so the pointer is
-	// non-nil here; the guard keeps a fabricated zero out should it ever be.
+	// A formatted answer carries no count: one with text returned above, and one
+	// GitLab answered with no text gets here with a nil count, which is not zero.
 	if out.RowCount != nil {
 		c.Int("Row count", *out.RowCount)
 	}

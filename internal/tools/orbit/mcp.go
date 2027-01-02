@@ -141,8 +141,8 @@ func isMCPProtocolStatus(err error) bool {
 }
 
 // decodedMCPError reads a JSON-RPC error object out of the captured response,
-// returning its code and message, and reporting false when the capture is
-// absent, is not JSON, or carries no error object. The body is decoded into a
+// returning its code and message, and reporting false when the capture holds
+// no response, is not JSON, or carries no error object. The body is decoded into a
 // map rather than into [mcpResponse], the way [servesNoSkills] reads its 404:
 // POST /orbit/mcp is a route client-go has no method for, so its answer pairs
 // with no SDK response, and decoding it into an own struct would read to the
@@ -151,7 +151,7 @@ func isMCPProtocolStatus(err error) bool {
 // returning nil from a decode-error branch.
 func decodedMCPError(capture *gitlabclient.ResponseCapture) (code int, message string, ok bool) {
 	var body map[string]any
-	if capture == nil || capture.Decode(&body) != nil {
+	if capture.Decode(&body) != nil {
 		return 0, "", false
 	}
 	object, hasError := body["error"].(map[string]any)

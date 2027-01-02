@@ -867,9 +867,10 @@ func wrapOrbitErr(op string, err error) error {
 // named as refusable, and a string message, GitLab's account of what to fix.
 func orbitCodeMessageRefusal(err error, codes map[string]bool) string {
 	var glErr *gl.ErrorResponse
-	if !errors.As(err, &glErr) || len(glErr.Body) == 0 {
+	if !errors.As(err, &glErr) {
 		return ""
 	}
+	// An empty body does not decode either, so it needs no check of its own.
 	var body map[string]json.RawMessage
 	if json.Unmarshal(glErr.Body, &body) != nil || len(body) != 2 {
 		return ""
