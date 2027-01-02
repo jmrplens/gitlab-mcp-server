@@ -222,7 +222,7 @@ type IssueRefOutput struct {
 	UserNotesCount       int64                       `json:"user_notes_count,omitempty"`
 	MergeRequestCount    int64                       `json:"merge_requests_count,omitempty"`
 	TaskCompletionStatus *TaskCompletionStatusOutput `json:"task_completion_status,omitempty"`
-	BlockingIssuesCount  *int64                      `json:"blocking_issues_count,omitempty"`
+	BlockingIssuesCount  *int64                      `json:"blocking_issues_count,omitempty" build:"ee"`
 	StartDate            string                      `json:"start_date,omitempty"`
 	Type                 string                      `json:"type,omitempty"`
 }

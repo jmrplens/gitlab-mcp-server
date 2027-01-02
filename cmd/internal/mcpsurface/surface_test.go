@@ -748,7 +748,7 @@ func listingSurfaces(client *gitlabclient.Client) []listingSurface {
 				setup: func(s *mcp.Server) {
 					catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise, IncludeMCP: true}))
 					tools.RegisterMetaCatalog(s, catalog)
-					tools.RegisterMetaStandaloneTools(s, client)
+					tools.RegisterMetaStandaloneTools(s, client, tier, edition.BuildEnterprise)
 				},
 			})
 		}
@@ -761,7 +761,7 @@ func listingSurfaces(client *gitlabclient.Client) []listingSurface {
 					IncludeStandaloneUtilities: true,
 					SchemaCacheKey:             tools.IndividualSchemaCacheKey(tier, edition.BuildEnterprise),
 				})
-				tools.RegisterMetaStandaloneTools(s, client)
+				tools.RegisterMetaStandaloneTools(s, client, tier, edition.BuildEnterprise)
 			},
 		})
 	}

@@ -53,7 +53,7 @@ type AgentItem struct {
 	Name            string              `json:"name"`
 	CreatedAt       string              `json:"created_at,omitempty"`
 	CreatedByUserID int64               `json:"created_by_user_id,omitempty"`
-	IsReceptive     bool                `json:"is_receptive"`
+	IsReceptive     bool                `json:"is_receptive" build:"ee"`
 	ConfigProject   ConfigProjectOutput `json:"config_project"`
 }
 

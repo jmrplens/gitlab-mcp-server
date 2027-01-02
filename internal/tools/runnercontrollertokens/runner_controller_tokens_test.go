@@ -440,17 +440,37 @@ func TestRotate_APIError(t *testing.T) {
 	}
 }
 
-// TestRotate_Unauthorized verifies revoked or expired token hints on unauthorized responses.
-func TestRotate_Unauthorized(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusUnauthorized, `{"message":"unauthorized"}`)
-	}))
-	_, err := Rotate(context.Background(), client, RotateInput{ControllerID: 1, TokenID: 10})
-	if err == nil {
-		t.Fatal(errExpAPIErr)
+// TestRotate_Refusals_CarryTheHintOfTheirStatus holds each refusal of a
+// rotation to what GitLab answers it for: 404 for a token already revoked,
+// since the route looks among the active ones, 403 for a caller who is no
+// administrator, and 401 for the caller's own token, which says nothing of the
+// one to rotate.
+func TestRotate_Refusals_CarryTheHintOfTheirStatus(t *testing.T) {
+	const revoked = "may already be revoked"
+	tests := []struct {
+		name   string
+		status int
+		body   string
+		want   string
+	}{
+		{name: "revoked or unknown token", status: http.StatusNotFound, body: `{"message":"404 Runner Controller Token Not Found"}`, want: revoked},
+		{name: "not an administrator", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, want: "requires admin privileges"},
+		{name: "the calling token refused", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`},
 	}
-	if !strings.Contains(err.Error(), "already be revoked or expired") {
-		t.Fatalf("error = %v, want revoked/expired hint", err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := Rotate(t.Context(), client, RotateInput{ControllerID: 1, TokenID: 10})
+			if err == nil {
+				t.Fatal(errExpAPIErr)
+			}
+			_, suggestion, hinted := strings.Cut(err.Error(), "Suggestion: ")
+			if hinted != (tt.want != "") || !strings.Contains(suggestion, tt.want) {
+				t.Errorf("error = %v, want a suggestion naming %q, or none for an empty one", err, tt.want)
+			}
+		})
 	}
 }
 

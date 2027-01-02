@@ -38,12 +38,21 @@ const (
 // false whatever was sent (it keeps true, too, while a promotion waits for its
 // approval). One that call drops unless the instance has a feature registration
 // features give without a license is offered to every Enterprise Edition build
-// and says so ([toolutil.NeedsInstanceRegistrationFeatures]), and
-// enforce_pipl_compliance is saved on GitLab.com alone. Every other one needs
-// the build alone, and its description names the license of what it governs. The
-// settings of advanced search are among them, which GitLab saves whatever the
-// instance has, and so are the GitLab Duo ones the license does not decide,
-// which an instance may hold credits for.
+// and says so ([toolutil.NeedsInstanceRegistrationFeatures]).
+//
+// One that needs GitLab.com does nothing anywhere else. That call drops
+// enforce_pipl_compliance there, and GitLab saves the others and reads them
+// only behind Gitlab::Saas (the limits of what a subscription, a trial or a
+// sales contact asks for, and the secret detection service) or, for
+// check_namespace_plan, where should_check_namespace_plan? asks which
+// instance it is. GitLab's page gives resource_usage_limits and the
+// observability provisioner to GitLab.com too, but its code reads them on any
+// instance once their feature flags are on, so every instance keeps them.
+//
+// Every other one needs the build alone, and its description names the license
+// of what it governs. The settings of advanced search are among them, which
+// GitLab saves whatever the instance has, and so are the GitLab Duo ones the
+// license does not decide, which an instance may hold credits for.
 //
 // Needing the build alone does not say that GitLab saves it. That call and
 // ee/app/services/ee/application_settings/update_service.rb drop some of them
@@ -82,19 +91,10 @@ var enterpriseSettings = map[string][]string{
 		"billed_users_scan_per_day_limit",
 		"billed_users_scan_per_hour_limit",
 		"billed_users_scan_per_minute_limit",
-		"budget_cap_update_per_day_limit",
-		"budget_cap_update_per_hour_limit",
-		"budget_cap_update_per_minute_limit",
-		"check_namespace_plan",
 		"ci_cd_catalog_projects_allowlist",
 		"ci_cd_catalog_projects_allowlist_raw",
 		"ci_job_telemetry_sampling_rate",
-		"ci_minutes_usage_projects_per_hour_limit",
-		"ci_minutes_usage_projects_per_minute_limit",
 		"ci_telemetry_otel_endpoint",
-		"credits_usage_per_day_limit",
-		"credits_usage_per_hour_limit",
-		"credits_usage_per_minute_limit",
 		"cube_api_base_url",
 		"cube_api_key",
 		"dast_configuration_show_limit",
@@ -179,7 +179,6 @@ var enterpriseSettings = map[string][]string{
 		"global_search_wiki_enabled",
 		"globally_allowed_ips",
 		"group_secrets_limit",
-		"hand_raise_lead_create_limit",
 		"insights_query_limit",
 		"instance_level_ai_beta_features_enabled",
 		"issues_analytics_limit",
@@ -222,8 +221,6 @@ var enterpriseSettings = map[string][]string{
 		"scanned_resources_pipelines_query_limit",
 		"seat_usage_export_limit",
 		"secret_detection_revocation_token_types_url",
-		"secret_detection_service_auth_token",
-		"secret_detection_service_url",
 		"secret_detection_token_revocation_enabled",
 		"secret_detection_token_revocation_token",
 		"secret_detection_token_revocation_url",
@@ -232,18 +229,12 @@ var enterpriseSettings = map[string][]string{
 		"security_scan_stale_after_days",
 		"service_access_tokens_expiration_enforced",
 		"shared_runners_minutes",
-		"subscription_usage_per_day_limit",
-		"subscription_usage_per_hour_limit",
-		"subscription_usage_per_minute_limit",
-		"subscriptions_payment_form_per_hour_limit",
-		"subscriptions_validate_payment_method_per_hour_limit",
 		"third_party_agents_direct_access_limit",
 		"throttle_incident_management_notification_enabled",
 		"throttle_incident_management_notification_per_period",
 		"throttle_incident_management_notification_period_in_seconds",
 		"tool_approval_for_session_availability",
 		"tool_approval_for_session_enabled",
-		"trial_create_limit",
 		"use_nats_for_audit_streaming",
 		"user_add_on_assignment_bulk_create_limit",
 		"vac_project_ids_raw",
@@ -285,7 +276,25 @@ var enterpriseSettings = map[string][]string{
 		"password_uppercase_required",
 	},
 	toolutil.NeedsGitLabDotCom: {
+		"budget_cap_update_per_day_limit",
+		"budget_cap_update_per_hour_limit",
+		"budget_cap_update_per_minute_limit",
+		"check_namespace_plan",
+		"ci_minutes_usage_projects_per_hour_limit",
+		"ci_minutes_usage_projects_per_minute_limit",
+		"credits_usage_per_day_limit",
+		"credits_usage_per_hour_limit",
+		"credits_usage_per_minute_limit",
 		"enforce_pipl_compliance",
+		"hand_raise_lead_create_limit",
+		"secret_detection_service_auth_token",
+		"secret_detection_service_url",
+		"subscription_usage_per_day_limit",
+		"subscription_usage_per_hour_limit",
+		"subscription_usage_per_minute_limit",
+		"subscriptions_payment_form_per_hour_limit",
+		"subscriptions_validate_payment_method_per_hour_limit",
+		"trial_create_limit",
 	},
 	needsPremium: {
 		"audit_events_api_limit",

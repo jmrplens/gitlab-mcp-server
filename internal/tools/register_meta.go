@@ -6,6 +6,7 @@ package tools
 import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -16,9 +17,10 @@ import (
 // catalog-backed tools of the meta and individual surfaces: the project
 // discovery helper (gitlab_discover_project) and the guided elicitation
 // flows (gitlab_interactive_*). The dynamic surface adds the same specs
-// ([StandaloneSurfaceToolSpecs]) to its own catalog instead.
-func RegisterMetaStandaloneTools(server *mcp.Server, client *gitlabclient.Client) {
-	RegisterMetaStandaloneToolsFor(server, client, nil)
+// ([StandaloneSurfaceToolSpecsFor]) to its own catalog instead. tier and build
+// are the instance's, as the catalog beside them was built for.
+func RegisterMetaStandaloneTools(server *mcp.Server, client *gitlabclient.Client, tier edition.Tier, build edition.Build) {
+	RegisterMetaStandaloneToolsFor(server, client, tier, build, nil)
 }
 
 // RegisterMetaStandaloneToolsFor is [RegisterMetaStandaloneTools] for a surface
@@ -26,8 +28,9 @@ func RegisterMetaStandaloneTools(server *mcp.Server, client *gitlabclient.Client
 // tools write are resolved by calls, [MetaActionCalls] or
 // [IndividualActionCalls] of the catalog the surface serves (issue 1325). A
 // nil calls leaves them as they are written.
-func RegisterMetaStandaloneToolsFor(server *mcp.Server, client *gitlabclient.Client, calls toolutil.ActionCallResolver) {
-	RegisterSurfaceTools(server, specsResolvingNextSteps(StandaloneSurfaceToolSpecs(client), calls))
+func RegisterMetaStandaloneToolsFor(server *mcp.Server, client *gitlabclient.Client, tier edition.Tier, build edition.Build, calls toolutil.ActionCallResolver) {
+	specs := specsResolvingNextSteps(StandaloneSurfaceToolSpecsFor(client, tier, build), calls)
+	RegisterSurfaceTools(server, specs, schemaLevel(tier, build.Serving(tier, client.IsGitLabDotCom())))
 }
 
 // specsResolvingNextSteps returns specs with each one's formatter wrapped by

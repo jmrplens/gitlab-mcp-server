@@ -274,7 +274,7 @@ func TestCreate_EpicNotResolved_ReturnsTheReasonWithTheHint(t *testing.T) {
 		{
 			name: "graphql error",
 			handler: graphqlMux(map[string]http.HandlerFunc{"workItem(iid": func(w http.ResponseWriter, _ *http.Request) {
-				http.Error(w, "forbidden", http.StatusForbidden)
+				http.Error(w, "bad request", http.StatusBadRequest)
 			}}),
 			wantErr: "epicNoteCreate",
 		},

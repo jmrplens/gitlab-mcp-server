@@ -631,7 +631,7 @@ func buildInputSchemaForType(rt reflect.Type) map[string]any {
 // Free) are omitted. Anonymous embedded structs are flattened, mirroring the
 // JSON field promotion encoding/json applies. The result drives
 // per-instance-tier schema pruning so Free/Premium instances never see fields
-// that require a higher tier, an input's at every depth ([TierPrunedFields]).
+// that require a higher tier, at every depth ([TierPrunedFields]).
 func FieldTiers(rt reflect.Type) map[string]string {
 	return fieldTags(rt, "tier")
 }

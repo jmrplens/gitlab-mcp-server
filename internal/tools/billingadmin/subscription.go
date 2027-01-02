@@ -142,14 +142,16 @@ type NamespaceOutput struct {
 	// MembersCountWithDescendants, ProjectsCount and RootRepositorySize are
 	// sent for a group, the first to whoever may administer its members and
 	// the other two to an administrator, which this route's caller is.
-	MembersCountWithDescendants      *int64  `json:"members_count_with_descendants,omitempty"`
-	ProjectsCount                    *int64  `json:"projects_count,omitempty"`
-	RootRepositorySize               *int64  `json:"root_repository_size,omitempty"`
-	Plan                             string  `json:"plan,omitempty"`
-	SharedRunnersMinutesLimit        *int64  `json:"shared_runners_minutes_limit"`
-	ExtraSharedRunnersMinutesLimit   *int64  `json:"extra_shared_runners_minutes_limit"`
-	AdditionalPurchasedStorageSize   *int64  `json:"additional_purchased_storage_size"`
-	AdditionalPurchasedStorageEndsOn *string `json:"additional_purchased_storage_ends_on"`
+	MembersCountWithDescendants *int64 `json:"members_count_with_descendants,omitempty"`
+	ProjectsCount               *int64 `json:"projects_count,omitempty"`
+	RootRepositorySize          *int64 `json:"root_repository_size,omitempty"`
+	Plan                        string `json:"plan,omitempty"`
+	// GitLab saves the four limits on any instance and answers with them on
+	// GitLab.com alone (update_subscription_limit in ee/app/policies/ee).
+	SharedRunnersMinutesLimit        *int64  `json:"shared_runners_minutes_limit" build:"gitlab.com"`
+	ExtraSharedRunnersMinutesLimit   *int64  `json:"extra_shared_runners_minutes_limit" build:"gitlab.com"`
+	AdditionalPurchasedStorageSize   *int64  `json:"additional_purchased_storage_size" build:"gitlab.com"`
+	AdditionalPurchasedStorageEndsOn *string `json:"additional_purchased_storage_ends_on" build:"gitlab.com"`
 	BillableMembersCount             *int64  `json:"billable_members_count,omitempty"`
 	SeatsInUse                       *int64  `json:"seats_in_use,omitempty"`
 	MaxSeatsUsed                     *int64  `json:"max_seats_used,omitempty"`

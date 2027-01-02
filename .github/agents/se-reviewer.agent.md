@@ -326,7 +326,7 @@ Remember: Goal is enterprise-grade code that is secure, maintainable, and compli
 
 When reviewing a PR that touches the catalog or per-tool tier gating:
 
-- `pruneSpecFieldsByTier` in `internal/tools/action_catalog.go` calls `pruneSchemaFieldsByTier` once with `lenientExtra=false` (input schema) and once with `lenientExtra=true` (output schema). Confirm the asymmetry is intentional and documented at the call site.
+- `pruneRouteFieldsByTier` in `internal/tools/action_catalog.go` calls `pruneSchemaFieldsByTier` once with `lenientExtra=false` (input schema) and once with `lenientExtra=true` (output schema), both at every depth. Confirm the asymmetry is intentional and documented at the call site.
 - Per-field gating uses struct tags `tier:"premium"` and `tier:"ultimate"` on the input and output structs of `internal/tools/*/` (`shapes.go` and the handler files). `toolutil.FieldTiers` reads those tags by reflection, so there is no second place to declare a field's tier; confirm every new field that only exists at a higher tier carries the tag.
 - Action-level gating (whole actions withheld below `premium` or `ultimate`) is set via `ActionSpec.Edition` (empty means `free`), which `filterActionSpecGroupsByTier` compares with the resolved tier. Cross-check against `cmd/audit_edition_tier` output (`make audit-edition-tier`), which grounds each action's tier in GitLab's documentation.
 - `GITLAB_ENTERPRISE` was removed in 3.0.0; code reads `GITLAB_MCP_TIER` instead (HTTP mode `--tier` flag is the parallel path).

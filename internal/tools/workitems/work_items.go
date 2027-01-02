@@ -956,7 +956,7 @@ func ListWorkItemTypes(ctx context.Context, client *gitlabclient.Client, input L
 	types, resp, err := client.GL().WorkItems.ListWorkItemTypes(input.FullPath, opts, gl.WithContext(ctx))
 	if err != nil {
 		return WorkItemTypeListOutput{}, toolutil.WrapErrWithStatusHint("list_work_item_types", err, http.StatusNotFound,
-			"verify full_path with project.list or group.list; Work Items API requires Premium/Ultimate for some types")
+			"verify full_path with project.list or group.list")
 	}
 	out := make([]WorkItemTypeOutput, 0, len(types))
 	for _, t := range types {

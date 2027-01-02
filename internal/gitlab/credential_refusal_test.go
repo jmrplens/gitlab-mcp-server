@@ -6,6 +6,7 @@
 package gitlab
 
 import (
+	"cmp"
 	"net/http"
 	"testing"
 )
@@ -230,14 +231,17 @@ func TestRefusalMayBePermission_CredentialOrOtherAnswers_AreNot(t *testing.T) {
 	}
 }
 
-// TestRefusesTheCredential_ForbiddenAnswers_TellTheTokenAndTheAccountApart
-// verifies which 403 refuses the credential: the two scope codes and every
-// reason the guard gives for an account, on that status alone. A role, a
-// route's refusal in Grape's error member and a page that is no JSON are not.
-func TestRefusesTheCredential_ForbiddenAnswers_TellTheTokenAndTheAccountApart(t *testing.T) {
+// TestRefusesTheCredential_EachAnswer_TellsTheCredentialFromTheCall verifies
+// which 401 and 403 refuse the credential: on a 401 the codes the guard writes
+// for a token it cannot use, on a 403 the two scope codes and every reason it
+// gives for an account, and either status from GraphQL. A role, a route's
+// refusal in Grape's error member, a page that is no JSON, a code under the
+// other status and any other status are not.
+func TestRefusesTheCredential_EachAnswer_TellsTheCredentialFromTheCall(t *testing.T) {
 	tests := []struct {
 		name   string
 		status int
+		url    string
 		body   string
 		want   bool
 	}{
@@ -247,17 +251,26 @@ func TestRefusesTheCredential_ForbiddenAnswers_TellTheTokenAndTheAccountApart(t 
 		{name: "a missing role", status: http.StatusForbidden, body: plainForbiddenBody},
 		{name: "a route's own refusal", status: http.StatusForbidden, body: `{"error":"403 Forbidden"}`},
 		{name: "a page", status: http.StatusForbidden, body: "<html><body>403 Forbidden</body></html>"},
+		{name: "an expired token", status: http.StatusUnauthorized, body: expiredTokenBody, want: true},
+		{name: "a DPoP refusal", status: http.StatusUnauthorized, body: dpopErrorBody, want: true},
+		{name: "a restricted language server client", status: http.StatusUnauthorized, body: restrictedLanguageClientBody, want: true},
+		{name: "an expired token under another status", status: http.StatusForbidden, body: expiredTokenBody},
+		{name: "a permission refused with 401", status: http.StatusUnauthorized, body: plainUnauthorizedBody},
+		{name: "a route's own 401", status: http.StatusUnauthorized, body: `{"error":"401 Unauthorized"}`},
+		{name: "GraphQL 401", status: http.StatusUnauthorized, url: graphQLURL, body: graphQLInvalidTokenBody, want: true},
+		{name: "GraphQL 403", status: http.StatusForbidden, url: graphQLURL, body: `{"errors":[{"message":"API not accessible for user"}]}`, want: true},
+		{name: "GraphQL 500", status: http.StatusInternalServerError, url: graphQLURL, body: `{"errors":[{"message":"Internal server error"}]}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := RefusesTheCredential(tt.status, []byte(tt.body)); got != tt.want {
+			if got := RefusesTheCredential(tt.status, requestTo(t, cmp.Or(tt.url, restURL)), []byte(tt.body)); got != tt.want {
 				t.Errorf("RefusesTheCredential(%d, %q) = %t, want %t", tt.status, tt.body, got, tt.want)
 			}
 		})
 	}
 	for name, body := range accountRefusalBodies {
 		t.Run(name, func(t *testing.T) {
-			if !RefusesTheCredential(http.StatusForbidden, []byte(body)) {
+			if !RefusesTheCredential(http.StatusForbidden, nil, []byte(body)) {
 				t.Errorf("RefusesTheCredential(403, %q) = false, want true: the guard refused the account", body)
 			}
 		})

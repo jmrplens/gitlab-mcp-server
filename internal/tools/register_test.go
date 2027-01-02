@@ -231,7 +231,7 @@ func registerMetaSurface(server *mcp.Server, client *gitlabclient.Client, tier e
 		return fmt.Errorf("build meta action catalog: %w", err)
 	}
 	RegisterMetaCatalog(server, catalog)
-	RegisterMetaStandaloneTools(server, client)
+	RegisterMetaStandaloneTools(server, client, tier, edition.BuildEnterprise)
 	return nil
 }
 

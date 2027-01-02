@@ -1599,8 +1599,10 @@ func WrapErrWithMessage(operation string, err error) error {
 //
 // The hint is left out where it cannot be right: for a request this server
 // never sent or declined to send, for a refusal of a fine-grained token's
-// grant, whose description already says what is missing, and for a 403 that
-// refuses the token's scopes or the account ([refusesTheCredential]).
+// grant, whose description already says what is missing, and for a 401 or 403
+// that refuses the token, its scopes or the account ([refusesTheCredential]).
+// A hint that is about the calling credential goes through
+// [WrapErrWithCredentialHint] instead.
 func WrapErrWithHint(operation string, err error, hint string) error {
 	if unattributed := wrapUnattributed(operation, err); unattributed != nil {
 		return unattributed
@@ -1632,16 +1634,35 @@ func WrapErrWithHint(operation string, err error, hint string) error {
 	return hintedError(operation, err, hint)
 }
 
-// refusesTheCredential reports whether err is the 403 GitLab gives a token
-// whose scopes do not reach the route, or an account its API does not serve
-// (blocked, deactivated, the Terms of Service not accepted). Neither says
-// anything of a role, a license or the state of what the call named, which is
-// what the hint of a handler is about, and more than a hundred handlers key one
-// on the 403 alone. The description names the scope, and GitLab's own message
-// the account.
+// HintTokenRefused is the hint for a 401 from a route that asks for a signed-in
+// user and no permission, such as GET /user: the description of a 401 names a
+// missing permission as a second cause, and there it cannot be one. A missing
+// scope is no cause either, since GitLab answers it with 403.
+const HintTokenRefused = "GitLab answers this request with 401 only when it refused the token itself, not for a missing permission: check that the token is valid, has not expired and has not been revoked" //nolint:gosec // Prose about a token, not one.
+
+// WrapErrWithCredentialHint is [WrapErrWithHint] for a hint that is about the
+// credential the call was made with: which kind the route accepts, or what a
+// rotation did to it. Such a hint is right where GitLab says it refused that
+// token, a 401, which is where WrapErrWithHint drops every other one. Whatever
+// else drops a hint there drops this one.
+func WrapErrWithCredentialHint(operation string, err error, hint string) error {
+	if IsHTTPStatus(err, http.StatusUnauthorized) {
+		return hintedError(operation, err, hint)
+	}
+	return WrapErrWithHint(operation, err, hint)
+}
+
+// refusesTheCredential reports whether err is the 401 GitLab gives a token it
+// cannot use, or the 403 it gives a token whose scopes do not reach the route
+// or an account its API does not serve (blocked, deactivated, the Terms of
+// Service not accepted). None says anything of a role, a license or the state
+// of what the call named, which is what the hint of a handler is about: more
+// than a hundred handlers key one on the 403 alone, and others on nothing. The
+// description names the token or the scope, and GitLab's own message the
+// account.
 func refusesTheCredential(err error) bool {
 	glErr, ok := gitLabResponseOf(err)
-	return ok && gitlabclient.RefusesTheCredential(answeredStatus(glErr), glErr.Body)
+	return ok && gitlabclient.RefusesTheCredential(answeredStatus(glErr), answeredRequest(glErr), glErr.Body)
 }
 
 // hintedError is the composition [WrapErrWithHint] produces, shared with

@@ -8,6 +8,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -17,10 +18,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/surfaces"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // TestStandaloneToolsBeyond_NamesTheFlowsReadAPIDoesNotReach verifies the
@@ -66,7 +69,72 @@ func TestRegisterSurfaceTools_UnprojectableSpec_PanicsNamingTheTool(t *testing.T
 
 	// A name and nothing else: the spec carries no description, no route and no
 	// owner, so validation refuses it at the first field it reads.
-	RegisterSurfaceTools(server, []actioncatalog.SurfaceToolSpec{{Name: "gitlab_broken_surface_tool"}})
+	RegisterSurfaceTools(server, []actioncatalog.SurfaceToolSpec{{Name: "gitlab_broken_surface_tool"}}, "")
+}
+
+// TestRegisterMetaStandaloneTools_OutputSchemas_FollowTheInstance registers the
+// standalone tools for two instances in one process, as an HTTP deployment that
+// serves both does, and reads what each server lists for the project flow. The
+// compiled schema of a tool is kept for the process, so a key that named the
+// tool alone would list the keys of Ultimate to a Community Edition instance,
+// or hide them from Ultimate, by which server was built first.
+func TestRegisterMetaStandaloneTools_OutputSchemas_FollowTheInstance(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		tier  edition.Tier
+		build edition.Build
+		lists bool
+	}{
+		{"Community Edition", edition.Free, edition.BuildCommunity, false},
+		{"Ultimate", edition.Ultimate, edition.BuildEnterprise, true},
+		{"Community Edition after Ultimate", edition.Free, edition.BuildCommunity, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := newListingServer()
+			RegisterMetaStandaloneTools(server, nil, tc.tier, tc.build)
+			listed, err := toolutil.ListRegisteredTools(t.Context(), server, "standalone")
+			if err != nil {
+				t.Fatalf("ListRegisteredTools() error = %v", err)
+			}
+			i := slices.IndexFunc(listed, func(tool *mcp.Tool) bool { return tool.Name == "gitlab_interactive_project_create" })
+			if i < 0 {
+				t.Fatal("gitlab_interactive_project_create is not listed")
+			}
+			schema := asMap(listed[i].OutputSchema)
+			if _, both := schemaPropertyAt(schema, "path_with_namespace"); !both {
+				t.Error("the schema lists no path_with_namespace, which every instance sends")
+			}
+			if _, lists := schemaPropertyAt(schema, "compliance_frameworks"); lists != tc.lists {
+				t.Errorf("the schema lists compliance_frameworks = %t, want %t", lists, tc.lists)
+			}
+		})
+	}
+}
+
+// TestRegisterAll_ListAnswerWithKeysItsSchemaLeavesOut_IsServedWhole verifies
+// that leaving a key out of the entries of a list takes nothing from the
+// answer: a Community Edition session reads a member list whose entries carry
+// the email and the seat its schema does not describe, and the tool answers
+// with both rather than with a validation error of its own.
+func TestRegisterAll_ListAnswerWithKeysItsSchemaLeavesOut_IsServedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		respondJSON(w, http.StatusOK, `[{"id":7,"username":"alex","email":"alex@example.com","is_using_seat":true}]`)
+	}))
+	server := newListingServer()
+	RegisterAll(server, client, edition.Free, edition.BuildCommunity)
+
+	result := callTool(t, server, "gitlab_project_members_list", json.RawMessage(`{"project_id":"43"}`))
+	if result.IsError {
+		t.Fatalf("gitlab_project_members_list answered an error: %q", extractText(t, result))
+	}
+	members, _ := asMap(result.StructuredContent)["members"].([]any)
+	if len(members) != 1 {
+		t.Fatalf("members = %v, want the one GitLab sent", members)
+	}
+	member := asMap(members[0])
+	if member["email"] != "alex@example.com" || member["is_using_seat"] != true {
+		t.Errorf("member = %v, want the email and the seat GitLab sent", member)
+	}
 }
 
 // refusalActionID matches a dotted token that could be offered as an action

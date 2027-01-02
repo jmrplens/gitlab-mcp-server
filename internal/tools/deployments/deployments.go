@@ -91,10 +91,10 @@ type Output struct {
 	// Approvals is what has been recorded against the deployment,
 	// ApprovalSummary the rules it is counted against, and
 	// PendingApprovalCount how many are still outstanding. A deployment that
-	// needs no approval carries them empty.
-	Approvals            []toolutil.DeploymentApprovalOutput       `json:"approvals,omitempty"`
-	ApprovalSummary      *toolutil.DeploymentApprovalSummaryOutput `json:"approval_summary,omitempty"`
-	PendingApprovalCount int64                                     `json:"pending_approval_count"`
+	// needs no approval carries them empty, on any Enterprise Edition build.
+	Approvals            []toolutil.DeploymentApprovalOutput       `json:"approvals,omitempty" build:"ee"`
+	ApprovalSummary      *toolutil.DeploymentApprovalSummaryOutput `json:"approval_summary,omitempty" build:"ee"`
+	PendingApprovalCount int64                                     `json:"pending_approval_count" build:"ee"`
 }
 
 // ListOutput represents a paginated list of deployments.

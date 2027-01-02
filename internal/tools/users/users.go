@@ -134,8 +134,7 @@ func Current(ctx context.Context, client *gitlabclient.Client, _ CurrentInput) (
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	u, _, err := client.GL().Users.CurrentUser(gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("userCurrent", err, http.StatusUnauthorized,
-			"verify your token is valid and has read_user or api scope; expired tokens must be refreshed")
+		return Output{}, toolutil.WrapErrWithStatusHint("userCurrent", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 	return userOutput("userCurrent", u, captured)
 }
@@ -402,8 +401,7 @@ func ListSSHKeys(ctx context.Context, client *gitlabclient.Client, input ListSSH
 
 	keys, resp, err := client.GL().Users.ListSSHKeys(opts, gl.WithContext(ctx))
 	if err != nil {
-		return SSHKeyListOutput{}, toolutil.WrapErrWithStatusHint("list_ssh_keys", err, http.StatusUnauthorized,
-			"listing your SSH keys requires a valid token with read_user or api scope")
+		return SSHKeyListOutput{}, toolutil.WrapErrWithStatusHint("list_ssh_keys", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 
 	out := make([]SSHKeyOutput, 0, len(keys))
@@ -445,8 +443,7 @@ type ListEmailsInput struct {
 func ListEmails(ctx context.Context, client *gitlabclient.Client, input ListEmailsInput) (EmailListOutput, error) {
 	emails, resp, err := client.GL().Users.ListEmails(gl.WithContext(ctx), toolutil.PaginationRequestOption(input.PaginationInput))
 	if err != nil {
-		return EmailListOutput{}, toolutil.WrapErrWithStatusHint("list_emails", err, http.StatusUnauthorized,
-			"listing your emails requires a valid token with read_user or api scope")
+		return EmailListOutput{}, toolutil.WrapErrWithStatusHint("list_emails", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 
 	out := make([]EmailOutput, 0, len(emails))

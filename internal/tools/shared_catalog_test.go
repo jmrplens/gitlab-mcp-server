@@ -638,7 +638,7 @@ func TestSharedMetaCatalog_ConcurrentEntriesBuildSafely(t *testing.T) {
 		registering.Go(func() {
 			server := newListingServer()
 			RegisterMetaCatalog(server, catalogs[i])
-			RegisterMetaStandaloneTools(server, clients[i])
+			RegisterMetaStandaloneTools(server, clients[i], cfg.Tier, cfg.Build)
 			tools, err := toolutil.ListRegisteredTools(context.Background(), server, "race")
 			if err != nil {
 				failures[i] = err
@@ -702,7 +702,7 @@ func TestSharedMetaCatalog_SafeModePreviewsOnEveryServerOfOneKey(t *testing.T) {
 		t.Run("server "+strconv.Itoa(i), func(t *testing.T) {
 			server := newListingServer()
 			RegisterMetaCatalog(server, catalogs[i])
-			RegisterMetaStandaloneTools(server, clients[i])
+			RegisterMetaStandaloneTools(server, clients[i], cfg.Tier, cfg.Build)
 			result := callTool(t, server, "gitlab_issue", json.RawMessage(`{"action":"create","params":{"project_id":"1","title":"t"}}`))
 			if result.IsError {
 				t.Fatalf("gitlab_issue create returned an error result: %q", extractText(t, result))
@@ -1282,7 +1282,7 @@ func readByRegisteringMeta(t *testing.T, catalog *actioncatalog.Catalog, client 
 	t.Helper()
 	server := newListingServer()
 	RegisterMetaCatalog(server, catalog)
-	RegisterMetaStandaloneTools(server, client)
+	RegisterMetaStandaloneTools(server, client, edition.Free, edition.BuildCommunity)
 	listSharedCatalogTools(t, server, label)
 }
 

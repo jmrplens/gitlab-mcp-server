@@ -122,10 +122,11 @@ type BasicOutput struct {
 	TaskCompletionStatus *toolutil.TaskCompletionStatusOutput `json:"task_completion_status,omitempty"`
 	// What lib/api/entities/issue_basic.rb sends that client-go's Issue does
 	// not model, read from the captured response (ADR-0021).
-	// blocking_issues_count carries no tier: ee/lib/ee/api/entities/
-	// issue_basic.rb exposes it under no licensed feature, so an Enterprise
-	// build sends it licensed or not, and a Community one sends nothing.
-	BlockingIssuesCount *int64 `json:"blocking_issues_count,omitempty"`
+	// blocking_issues_count needs the build and no tier: ee/lib/ee/api/
+	// entities/issue_basic.rb exposes it under no licensed feature, so an
+	// Enterprise build sends it licensed or not, and a Community one sends
+	// nothing.
+	BlockingIssuesCount *int64 `json:"blocking_issues_count,omitempty" build:"ee"`
 	StartDate           string `json:"start_date,omitempty"`
 	Type                string `json:"type,omitempty"`
 }

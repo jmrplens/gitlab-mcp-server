@@ -17,18 +17,19 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 )
 
-// TierPrunedFields returns the input fields of rt an instance at tier, running
-// build, does not serve ([FieldsAbove]), each with what it needs: the tier its
-// `tier:` struct tag asks for ("premium" or "ultimate"), or the need its
-// `build:` tag names, such as [NeedsEnterpriseBuild]. It is nil when there are
-// none. A field is named by its path in JSON names: weight at the root,
-// filters.not.weight below two objects, allowed_to_push[].member_role_id in the
-// entries of a list. Nothing below a field that is named is named again.
+// TierPrunedFields returns the fields of rt, the input or the output type of an
+// action, an instance at tier, running build, does not serve ([FieldsAbove]),
+// each with what it needs: the tier its `tier:` struct tag asks for ("premium"
+// or "ultimate"), or the need its `build:` tag names, such as
+// [NeedsEnterpriseBuild]. It is nil when there are none. A field is named by
+// its path in JSON names: weight at the root, filters.not.weight below two
+// objects, allowed_to_push[].member_role_id in the entries of a list. Nothing
+// below a field that is named is named again.
 //
-// They are what the catalog prunes from the action's served input schema at
-// that tier, computed once when the catalog is built and carried on the route
-// ([ActionRoute.TierPruned]), so a call sending one is refused with the tier
-// it needs rather than sent, or refused as unknown (issue 1239).
+// They are what the catalog prunes from the action's served schemas at that
+// tier, computed once when the catalog is built. Those of the input are carried
+// on the route ([ActionRoute.TierPruned]), so a call sending one is refused
+// with the tier it needs rather than sent, or refused as unknown (issue 1239).
 func TierPrunedFields(rt reflect.Type, tier edition.Tier, build edition.Build) map[string]string {
 	pruned := map[string]string{}
 	collectTierPruned(rt, tier, build, "", nil, pruned)

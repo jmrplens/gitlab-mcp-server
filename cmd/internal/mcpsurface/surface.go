@@ -279,7 +279,7 @@ func IndividualTools(client *gitlabclient.Client, tier edition.Tier) []*mcp.Tool
 				// listing may not share the schemas of a self-managed one.
 				SchemaCacheKey: tools.IndividualSchemaCacheKey(tier, edition.DescribedBuild(tier).Serving(tier, client.IsGitLabDotCom())),
 			})
-			tools.RegisterMetaStandaloneTools(server, client)
+			tools.RegisterMetaStandaloneTools(server, client, tier, edition.DescribedBuild(tier))
 		})
 }
 
@@ -298,7 +298,7 @@ func MetaTools(client *gitlabclient.Client, tier edition.Tier) []*mcp.Tool {
 		func(server *mcp.Server) {
 			catalog := cmdutil.Must(tools.BuildActionCatalog(client, tools.ActionCatalogOptions{Tier: tier, Build: edition.DescribedBuild(tier), IncludeMCP: true}))
 			tools.RegisterMetaCatalog(server, catalog)
-			tools.RegisterMetaStandaloneTools(server, client)
+			tools.RegisterMetaStandaloneTools(server, client, tier, edition.DescribedBuild(tier))
 		})
 }
 

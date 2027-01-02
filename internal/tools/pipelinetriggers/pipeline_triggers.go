@@ -338,16 +338,20 @@ func RunTrigger(ctx context.Context, client *gitlabclient.Client, input RunInput
 		string(input.ProjectID), opts, gl.WithContext(ctx),
 	)
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusUnauthorized) || toolutil.IsHTTPStatus(err, http.StatusForbidden) {
+		// GitLab looks the token input up as a trigger token and then as a
+		// CI/CD job token (app/services/ci/pipeline_trigger_service.rb). One it
+		// finds as neither, or a trigger token of another project, is a 404,
+		// and only a job token it found and no longer accepts is a 401.
+		if toolutil.IsHTTPStatus(err, http.StatusUnauthorized) {
 			return RunOutput{}, toolutil.WrapErrWithHint("pipeline_trigger_run", err,
-				"the token is invalid or has been revoked. Use pipeline.trigger_list to find a valid token (Maintainer+ required to read tokens)")
+				"if the token input is a CI/CD job token, GitLab accepts it only while its job runs; pass the token of a running job, or a trigger token, which does not depend on a job")
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return RunOutput{}, toolutil.WrapErrWithHint("pipeline_trigger_run", err,
 				"the ref does not exist, the project has no .gitlab-ci.yml, or CI/CD is disabled. Verify with branch.get/tag.get and template.lint")
 		}
 		return RunOutput{}, toolutil.WrapErrWithStatusHint("pipeline_trigger_run", err, http.StatusNotFound,
-			"verify project_id and that the ref (branch/tag) exists with branch.get or tag.get")
+			"verify project_id, and that the token input is a trigger token of that project that has not been deleted; pipeline.trigger_list lists them (Maintainer+), showing in full only the ones you created")
 	}
 	extra, err := toolutil.CapturedPipeline(captured)
 	if err != nil {

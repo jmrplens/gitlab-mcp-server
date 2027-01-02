@@ -2747,6 +2747,11 @@ func TestCentralTierFilter_OutputSchemasArePrunedLenientlyPerTier(t *testing.T) 
 func TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicense(t *testing.T) {
 	enterprise := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise, IncludeMCP: true})
 	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity, IncludeMCP: true})
+	approvalState := []string{
+		"id", "iid", "project_id", "title", "description", "state", "created_at", "updated_at", "merge_status",
+		"approvals_required", "approvals_left", "require_password_to_approve", "suggested_approvers", "approvers", "approver_groups",
+		"approval_rules_left", "has_approval_rules", "merge_request_approvers_available", "multiple_approval_rules_available", "invalid_approvers_rules",
+	}
 	for _, tc := range []struct {
 		id     actioncatalog.ActionID
 		both   string
@@ -2756,12 +2761,29 @@ func TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicens
 			"ldap_cn", "ldap_access", "ldap_group_links", "saml_group_links", "wiki_access_level", "duo_namespace_access_rules", "membership_lock",
 			"shared_runners_minutes_limit", "extra_shared_runners_minutes_limit", "prevent_forking_outside_group", "service_access_tokens_expiration_enforced",
 		}},
-		{"group.group_member_get", "username", []string{"membership_state"}},
-		{"project.get", "path_with_namespace", []string{"compliance_frameworks", "requirements_enabled", "requirements_access_level", "security_and_compliance_enabled"}},
-		{"project.member_get", "username", []string{"membership_state"}},
+		{"access.approve_group", "username", []string{"membership_state", "email"}},
+		{"access.approve_project", "username", []string{"membership_state", "email"}},
+		{"admin.cluster_agent_get", "name", []string{"is_receptive"}},
+		{"branch.get_protected", "push_access_levels", []string{"unprotect_access_levels", "code_owner_approval_required", "inherited"}},
+		{"environment.deployment_get", "iid", []string{"approvals", "approval_summary", "pending_approval_count"}},
+		{"group.group_board_get", "hide_backlog_list", []string{"group"}},
+		{"group.group_member_get", "username", []string{"membership_state", "is_using_seat", "email"}},
+		{"issue.get", "iid", []string{"blocking_issues_count"}},
+		{"merge_request.approval_config", "user_can_approve", approvalState},
+		{"merge_request.approve", "user_can_approve", approvalState},
+		{"merge_request.unapprove", "user_can_approve", approvalState},
+		{"project.board_get", "hide_backlog_list", []string{"group"}},
+		{"project.get", "path_with_namespace", []string{
+			"compliance_frameworks", "requirements_enabled", "requirements_access_level", "security_and_compliance_enabled",
+			"auto_duo_code_review_enabled", "ai_governance_enabled",
+		}},
+		{"project.member_get", "username", []string{"membership_state", "is_using_seat", "email"}},
+		{"project.mirror_get", "url", []string{"mirror_branch_regex"}},
 		{"snippet.get", "raw_url", []string{"repository_storage"}},
 		{"user.get", "username", []string{"using_license_seat", "scim_identities", "shared_runners_minutes_limit", "extra_shared_runners_minutes_limit"}},
-		{"user.namespace_get", "full_path", []string{"billable_members_count", "plan", "trial", "trial_ends_on"}},
+		{"user.namespace_get", "full_path", []string{
+			"billable_members_count", "plan", "trial", "trial_ends_on", "seats_in_use", "max_seats_used", "max_seats_used_changed_at", "end_date", "ci_minutes_usage",
+		}},
 	} {
 		t.Run(string(tc.id), func(t *testing.T) {
 			licensed, _ := actionOutputSchema(t, enterprise, tc.id)["properties"].(map[string]any)
@@ -2778,6 +2800,153 @@ func TestActionCatalog_KeysEveryEnterpriseBuildSends_AreAdvertisedWithoutALicens
 				}
 			}
 		})
+	}
+}
+
+// TestActionCatalog_KeysOfAnotherInstance_AreTaggedAtEveryDepth verifies that a
+// key GitLab's ee/ entities send carries the need GitLab's code asks for before
+// it sends the key, below the root too, since the tag decides which output
+// schemas leave the key out. A need other than the build is read on an
+// Enterprise Edition without a license, which is the instance that must not be
+// told it gets the key.
+func TestActionCatalog_KeysOfAnotherInstance_AreTaggedAtEveryDepth(t *testing.T) {
+	catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate, Build: edition.BuildEnterprise, IncludeMCP: true})
+	const enterprise, dotCom, premium, ultimate = toolutil.NeedsEnterpriseBuild, toolutil.NeedsGitLabDotCom, "premium", "ultimate"
+	for _, tc := range []struct {
+		id     actioncatalog.ActionID
+		needs  string
+		fields []string
+	}{
+		{"admin.cluster_agent_list", enterprise, []string{"agents[].is_receptive"}},
+		{"admin.namespace_update", dotCom, []string{
+			"shared_runners_minutes_limit", "extra_shared_runners_minutes_limit", "additional_purchased_storage_size", "additional_purchased_storage_ends_on",
+		}},
+		{"branch.get_protected", ultimate, []string{"push_access_levels[].member_role_id", "push_access_levels[].member_role_name"}},
+		{"branch.get_protected", enterprise, []string{"push_access_levels[].user_id", "push_access_levels[].group_id"}},
+		{"environment.get", enterprise, []string{"cluster_agent.is_receptive"}},
+		{"group.get", dotCom, []string{"web_based_commit_signing_enabled"}},
+		{"group.get", ultimate, []string{"shared_with_groups[].member_role_id", "ldap_group_links[].member_role_id", "saml_group_links[].member_role_id"}},
+		{"group.group_board_list", enterprise, []string{"boards[].group"}},
+		{"group.members", enterprise, []string{"members[].membership_state", "members[].is_using_seat", "members[].email"}},
+		{"group.members", premium, []string{"members[].group_saml_identity", "members[].group_scim_identity", "members[].override"}},
+		{"group.members", ultimate, []string{"members[].member_role"}},
+		{"issue.link_get", enterprise, []string{"source_issue.blocking_issues_count"}},
+		{"issue.link_list", enterprise, []string{"relations[].blocking_issues_count"}},
+		{"issue.work_item_closing_mr_list", premium, []string{"closing_merge_requests[].merge_request.approvals_before_merge"}},
+		{"project.board_list", enterprise, []string{"boards[].group"}},
+		{"project.get", dotCom, []string{"web_based_commit_signing_enabled"}},
+		{"project.get", ultimate, []string{"secret_push_protection_enabled", "pre_receive_secret_detection_enabled"}},
+		{"project.integration_get", enterprise, []string{"integration.vulnerability_events"}},
+		{"project.members", enterprise, []string{"members[].membership_state", "members[].is_using_seat", "members[].email"}},
+		{"tag.get_protected", enterprise, []string{"create_access_levels[].user_id", "create_access_levels[].group_id"}},
+		{"user.get", enterprise, []string{"identities[].saml_provider_id"}},
+		{"user.key_get_with_user", enterprise, []string{
+			"user.scim_identities", "user.identities[].saml_provider_id", "user.shared_runners_minutes_limit", "user.extra_shared_runners_minutes_limit",
+		}},
+		{"user.namespace_get", dotCom, []string{
+			"shared_runners_minutes_limit", "extra_shared_runners_minutes_limit", "additional_purchased_storage_size", "additional_purchased_storage_ends_on",
+		}},
+		{"user.todo_list", premium, []string{"todos[].target.approvals_before_merge"}},
+	} {
+		t.Run(string(tc.id)+"/"+tc.needs, func(t *testing.T) {
+			action, ok := catalog.Action(tc.id)
+			if !ok {
+				t.Fatalf("%s missing from catalog", tc.id)
+			}
+			build := edition.BuildEnterprise
+			if tc.needs == enterprise {
+				build = edition.BuildCommunity
+			}
+			pruned := toolutil.TierPrunedFields(action.Route.OutputType, edition.Free, build)
+			for _, field := range tc.fields {
+				if got := pruned[field]; got != tc.needs {
+					t.Errorf("%s says its %s needs %q, want %q", tc.id, field, got, tc.needs)
+				}
+			}
+		})
+	}
+}
+
+// outputLandmarks are keys of an answer that not every instance sends, at the
+// root of a schema and in the entries of a list, by whether the schema of
+// Community Edition, of an Enterprise Edition without a license, at Premium and
+// at Ultimate, and of a Free GitLab.com lists each.
+var outputLandmarks = []struct {
+	id    actioncatalog.ActionID
+	field string
+	lists [5]bool
+}{
+	{"environment.deployment_list", "deployments[].approvals", [5]bool{false, true, true, true, true}},
+	{"group.members", "members[].member_role", [5]bool{false, false, false, true, false}},
+	{"interactive.issue_create", "epic", [5]bool{false, false, true, true, false}},
+	{"interactive.issue_create", "health_status", [5]bool{false, false, false, true, false}},
+	{"interactive.mr_create", "approvals_before_merge", [5]bool{false, false, true, true, false}},
+	{"interactive.project_create", "compliance_frameworks", [5]bool{false, true, true, true, true}},
+	{"interactive.project_create", "path_with_namespace", [5]bool{true, true, true, true, true}},
+	{"project.members", "members[].email", [5]bool{false, true, true, true, true}},
+	{"project.members", "members[].is_using_seat", [5]bool{false, true, true, true, true}},
+	{"project.members", "members[].username", [5]bool{true, true, true, true, true}},
+	{"user.namespace_list", "namespaces[].additional_purchased_storage_size", [5]bool{false, false, false, false, true}},
+}
+
+// TestActionCatalog_OutputSchemas_LeaveOutWhatTheInstanceDoesNotSend walks
+// every action an instance is served, the standalone ones with them, and holds
+// its output schema to the type it describes at every depth: a field whose tag
+// needs another tier or another build is not in it, and the object it was taken
+// from accepts a key it does not list, since GitLab may send the field all the
+// same and the server must not refuse its own answer. [outputLandmarks] says
+// what that comes to for keys a reader looks for.
+func TestActionCatalog_OutputSchemas_LeaveOutWhatTheInstanceDoesNotSend(t *testing.T) {
+	for i, instance := range []struct {
+		name   string
+		client *gitlabclient.Client
+		tier   edition.Tier
+		build  edition.Build
+	}{
+		{"Community Edition", nil, edition.Free, edition.BuildCommunity},
+		{"Enterprise Edition without a license", nil, edition.Free, edition.BuildEnterprise},
+		{"Premium", nil, edition.Premium, edition.BuildEnterprise},
+		{"Ultimate", nil, edition.Ultimate, edition.BuildEnterprise},
+		{"GitLab.com Free", newGitLabDotComClient(t), edition.Free, edition.BuildGitLabDotCom},
+	} {
+		t.Run(instance.name, func(t *testing.T) {
+			catalog, err := dynamictools.AddStandaloneCatalog(
+				mustBuildActionCatalog(t, instance.client, ActionCatalogOptions{Tier: instance.tier, Build: instance.build, IncludeMCP: true}),
+				instance.client,
+				dynamictools.StandaloneOptions{Specs: StandaloneSurfaceToolSpecsFor(instance.client, instance.tier, instance.build)},
+			)
+			if err != nil {
+				t.Fatalf("AddStandaloneCatalog() error = %v", err)
+			}
+			for _, action := range catalog.Actions() {
+				for field, needs := range toolutil.TierPrunedFields(action.Route.OutputType, instance.tier, instance.build) {
+					assertOutputFieldLeftOut(t, action, field, needs)
+				}
+			}
+			for _, landmark := range outputLandmarks {
+				if _, lists := schemaPropertyAt(actionOutputSchema(t, catalog, landmark.id), landmark.field); lists != landmark.lists[i] {
+					t.Errorf("%s lists %s = %t, want %t", landmark.id, landmark.field, lists, landmark.lists[i])
+				}
+			}
+		})
+	}
+}
+
+// assertOutputFieldLeftOut holds the output schema of action to not listing
+// field, a path into it, and the object that would hold the field to accepting
+// a key it does not list.
+func assertOutputFieldLeftOut(t *testing.T, action actioncatalog.Action, field, needs string) {
+	t.Helper()
+	schema := action.Route.OutputSchema
+	if _, lists := schemaPropertyAt(schema, field); lists {
+		t.Errorf("%s lists %s, which needs %s", action.ID, field, needs)
+	}
+	if holderPath, _, nested := strings.CutLast(field, "."); nested {
+		holder, _ := schemaPropertyAt(schema, holderPath)
+		schema = entrySchema(holder)
+	}
+	if open, _ := schema["additionalProperties"].(bool); !open {
+		t.Errorf("%s refuses an answer that carries %s, which its schema leaves out", action.ID, field)
 	}
 }
 
@@ -3729,24 +3898,39 @@ func TestRoleHint_EveryCorrectedRoute_FollowsAPermissionRefusalAndNothingElse(t 
 	}
 }
 
-// TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion drives every
-// action of the Ultimate catalog, with a placeholder in every required input,
-// against a GitLab that refuses the token's scope and one that refuses the
-// account, and requires an answer with no suggestion: what a handler suggests
-// for its 403 is a role, a license or an owner, and neither refusal is about
-// one. [roleHintRoutes] holds the hint itself for the actions it lists; this
-// holds that no other action gives one where it cannot be right.
-func TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion(t *testing.T) {
-	for name, body := range map[string]string{
-		"a scope the token lacks": `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`,
-		"a blocked account":       `{"message":"403 Forbidden - Your account has been blocked"}`,
+// credentialHintActions are the actions whose suggestion for a 401 is about the
+// calling token itself, so it stays when GitLab says it refused that token: a
+// rotation revokes the token it was called with.
+var credentialHintActions = []string{
+	"access.token_group_rotate_self",
+	"access.token_personal_rotate_self",
+	"access.token_project_rotate_self",
+}
+
+// TestEveryAction_CredentialRefused_CarriesNoSuggestion drives every action of
+// the Ultimate catalog, with a placeholder in every required input, against a
+// GitLab that refuses the token's scope, one that refuses the account and one
+// that refuses the token, and requires an answer with no suggestion: what a
+// handler suggests is a role, a license, an owner or an argument to check, and
+// none of the three refusals is about one. [roleHintRoutes] holds the hint
+// itself for the actions it lists; this holds that no other action gives one
+// where it cannot be right, [credentialHintActions] aside.
+func TestEveryAction_CredentialRefused_CarriesNoSuggestion(t *testing.T) {
+	for name, refusal := range map[string]struct {
+		status int
+		body   string
+		hinted []string
+	}{
+		"a scope the token lacks": {status: http.StatusForbidden, body: `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`},
+		"a blocked account":       {status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked"}`},
+		"a revoked token":         {status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`, hinted: credentialHintActions},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// A server of its own rather than [testutil.NewTestClient], which
 			// would write a placeholder request for every action into the
 			// request inventory.
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, http.StatusForbidden, body)
+				testutil.RespondJSON(w, refusal.status, refusal.body)
 			}))
 			t.Cleanup(srv.Close)
 			client, err := gitlabclient.NewClient(&config.Config{GitLabURL: srv.URL, GitLabToken: "test-token", DisableRetries: true})
@@ -3756,14 +3940,15 @@ func TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion(t *testing.T) 
 			refused := 0
 			for _, action := range mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Actions() {
 				answer := errorWithPlaceholders(action)
-				if !strings.Contains(answer, "403") {
+				if !strings.Contains(answer, strconv.Itoa(refusal.status)) && !strings.Contains(answer, "GitLab rejected the token") {
 					continue
 				}
 				refused++
 				// The answer to a HEAD has no body, so nothing there tells a
 				// refused credential from a missing role.
-				if action.ID != "branch.exists" && strings.Contains(answer, "Suggestion:") {
-					t.Errorf("%s answers %q, want no suggestion", action.ID, answer)
+				want := slices.Contains(refusal.hinted, string(action.ID))
+				if action.ID != "branch.exists" && strings.Contains(answer, "Suggestion:") != want {
+					t.Errorf("%s answers %q, carries a suggestion: %t, want %t", action.ID, answer, !want, want)
 				}
 			}
 			// The rest stop before a request over a rule of their own, or
@@ -3775,10 +3960,70 @@ func TestEveryAction_CredentialRefusedWith403_CarriesNoSuggestion(t *testing.T) 
 	}
 }
 
+// tokenOnlyActions are the actions whose route asks for a signed-in user, or
+// for nobody, and for no permission, so GitLab answers it with a plain 401 only
+// when it refused the token (the user routes, the global notification settings
+// and the caller's snippets run authenticate!, and the group list runs the API
+// guard alone).
+var tokenOnlyActions = []string{
+	"group.list",
+	"group.search",
+	"issue.list_all",
+	"merge_request.list_global",
+	"snippet.list",
+	"user.current",
+	"user.current_user_status",
+	"user.emails",
+	"user.gpg_keys",
+	"user.me",
+	"user.notification_global_get",
+	"user.ssh_keys",
+	"user.upload_avatar",
+}
+
+// TestTokenOnlyActions_PlainUnauthorized_SayTheTokenWasRefused holds the
+// suggestion each of [tokenOnlyActions] gives for a plain 401 to the one thing
+// that answer can mean. A scope is not it, since GitLab refuses a missing one
+// with 403, nor is an argument of the call.
+func TestTokenOnlyActions_PlainUnauthorized_SayTheTokenWasRefused(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusUnauthorized, `{"message":"401 Unauthorized"}`)
+	}))
+	t.Cleanup(srv.Close)
+	client, err := gitlabclient.NewClient(&config.Config{GitLabURL: srv.URL, GitLabToken: "test-token", DisableRetries: true})
+	if err != nil {
+		t.Fatalf("create the refused GitLab client: %v", err)
+	}
+	catalog := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate})
+	for _, id := range tokenOnlyActions {
+		t.Run(id, func(t *testing.T) {
+			action, ok := catalog.Action(actioncatalog.ActionID(id))
+			if !ok {
+				t.Fatalf("%s is not in the catalog", id)
+			}
+			params := map[string]any{}
+			if id == "user.upload_avatar" {
+				params["content_base64"] = "AA=="
+			}
+			answer := errorWithPlaceholdersAnd(action, params)
+			_, suggestion, _ := strings.Cut(answer, "Suggestion: ")
+			if !strings.Contains(suggestion, "refused the token itself, not for a missing permission") || strings.Contains(suggestion, "scope") {
+				t.Errorf("%s answers %q, want a suggestion about the token alone", id, answer)
+			}
+		})
+	}
+}
+
 // errorWithPlaceholders runs action with a placeholder in every required input,
 // and in one group of a rule over several, and returns the text of its error,
 // or "" for none.
 func errorWithPlaceholders(action actioncatalog.Action) string {
+	return errorWithPlaceholdersAnd(action, nil)
+}
+
+// errorWithPlaceholdersAnd is [errorWithPlaceholders] with the inputs of extra
+// added over the placeholders.
+func errorWithPlaceholdersAnd(action actioncatalog.Action, extra map[string]any) string {
 	props, _ := action.Route.InputSchema["properties"].(map[string]any)
 	names := requiredInputs(action.Route.InputSchema)
 	if groups := actioncatalog.RequiredParamAlternatives(action.Route.InputSchema); len(groups) > 0 {
@@ -3790,6 +4035,7 @@ func errorWithPlaceholders(action actioncatalog.Action) string {
 		params[name] = placeholderParam(name, prop)
 	}
 	maps.Copy(params, dateInputCompanions[string(action.ID)])
+	maps.Copy(params, extra)
 	if _, err := action.Route.Handler(context.Background(), params); err != nil {
 		return err.Error()
 	}

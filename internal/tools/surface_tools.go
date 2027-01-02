@@ -12,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
@@ -25,6 +26,19 @@ import (
 // the project discovery helper (gitlab_discover_project).
 func StandaloneSurfaceToolSpecs(client *gitlabclient.Client) []actioncatalog.SurfaceToolSpec {
 	return surfaces.StandaloneToolSpecs(client)
+}
+
+// StandaloneSurfaceToolSpecsFor returns [StandaloneSurfaceToolSpecs] as an
+// instance at tier, running build, is served them. A guided flow answers with
+// the very object the create action of its domain answers with, so its schemas
+// leave out the same fields that action's do ([pruneRouteFieldsByTier]).
+func StandaloneSurfaceToolSpecsFor(client *gitlabclient.Client, tier edition.Tier, build edition.Build) []actioncatalog.SurfaceToolSpec {
+	specs := StandaloneSurfaceToolSpecs(client)
+	build = build.Serving(tier, client.IsGitLabDotCom())
+	for i := range specs {
+		specs[i].Route = pruneRouteFieldsByTier(specs[i].Route, tier, build)
+	}
+	return specs
 }
 
 // ExcludedStandaloneTools resolves an --exclude-tools list against the
@@ -96,7 +110,11 @@ var excludedStandaloneSpecs = surfaces.ExcludedToolSpecs // test seam
 // specs. Each spec is projected through [toolutil.RegisterSurfaceToolFromSpec]
 // and panics on projection failure because surface tools are part of the
 // declared MCP surface and a malformed spec should fail startup.
-func RegisterSurfaceTools(server *mcp.Server, specs []actioncatalog.SurfaceToolSpec) {
+//
+// level names what the schemas of specs were pruned by ([schemaLevel]), since
+// the compiled form of each is kept for the process: two servers built for
+// different instances in one process do not share one.
+func RegisterSurfaceTools(server *mcp.Server, specs []actioncatalog.SurfaceToolSpec, level string) {
 	for _, spec := range specs {
 		actionSpec, err := spec.ActionSpec()
 		if err != nil {
@@ -105,6 +123,7 @@ func RegisterSurfaceTools(server *mcp.Server, specs []actioncatalog.SurfaceToolS
 		toolutil.RegisterSurfaceToolFromSpec(server, actionSpec, toolutil.SurfaceToolRegisterOptions{
 			Icons:        spec.Icons,
 			FormatResult: spec.FormatResult,
+			SchemaLevel:  level,
 		})
 	}
 }

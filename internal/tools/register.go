@@ -35,7 +35,7 @@ func RegisterAll(server *mcp.Server, client *gitlabclient.Client, tier edition.T
 		IncludeStandaloneUtilities: true,
 		SchemaCacheKey:             IndividualSchemaCacheKey(tier, build.Serving(tier, client.IsGitLabDotCom())),
 	})
-	RegisterMetaStandaloneTools(server, client)
+	RegisterMetaStandaloneTools(server, client, tier, build)
 	return catalog
 }
 

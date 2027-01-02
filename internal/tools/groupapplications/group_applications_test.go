@@ -198,7 +198,8 @@ func TestApplications_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 // TestApplications_Refusals_CarryTheHint holds each refusal to its hint: the
 // identifiers on every application request, the fields on an invalid create,
 // and the Owner role only where GitLab's answer leaves a missing permission
-// open, never after a 404, a 400 or a 401 GitLab said was about the token.
+// open, never after a 404 or a 400. A 401 GitLab said was about the token gets
+// no hint at all.
 func TestApplications_Refusals_CarryTheHint(t *testing.T) {
 	const (
 		notFound     = `{"message":"404 Not found"}`
@@ -223,7 +224,7 @@ func TestApplications_Refusals_CarryTheHint(t *testing.T) {
 	}{
 		{name: "get missing", status: http.StatusNotFound, body: notFound, call: get, want: "group.application_list"},
 		{name: "get forbidden", status: http.StatusForbidden, body: forbidden, call: get, want: "group.application_list", wantOwner: true},
-		{name: "get rejected token", status: http.StatusUnauthorized, body: invalidToken, call: get, want: "group.application_list"},
+		{name: "get rejected token", status: http.StatusUnauthorized, body: invalidToken, call: get, want: "GitLab rejected the token"},
 		{name: "list forbidden", status: http.StatusForbidden, body: forbidden, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := List(ctx, c, ListInput{GroupID: "7"})
 			return err

@@ -248,33 +248,15 @@ func tierRemovedSpecGroups(groups []ActionSpecGroup, tier edition.Tier, build ed
 // that require a higher tier than the instance tier, or an Enterprise Edition
 // build the instance is not known to run, removed. What a field needs comes
 // from the input/output type's `tier:"premium|ultimate"` and `build:"ee"`
-// struct tags via [toolutil.FieldsAbove], and for a member of a free-form
+// struct tags via [toolutil.TierPrunedFields], and for a member of a free-form
 // object from what its route declares ([toolutil.ActionRoute.MemberNeeds]). The
 // cached shared schemas are never mutated: a clone is produced only when at
 // least one field must be dropped, so a Free instance never advertises
 // Premium/Ultimate-only parameters or result fields, nor a Community Edition
-// one the parameters its build does not have.
+// one the parameters or the result fields its build does not have.
 func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier, build edition.Build) toolutil.ActionSpec {
-	// Input pruning stays strict (lenientExtra=false): a lower-tier client must
-	// not send Premium/Ultimate parameters. Output pruning is lenient
-	// (lenientExtra=true): the model-facing output schema omits the higher-tier
-	// fields, but the GitLab instance may still return them (some CE/Free
-	// responses include Premium/Ultimate keys with default values), and the MCP
-	// server must not reject its own tool output over those extra properties.
-	//
-	// The input is pruned at every depth, the entries of its lists included.
-	// The output is pruned at its root alone, the tags below it saying what a
-	// field needs to a reader of the type.
-	//
-	// What was pruned from the input travels on the route, read once here, so
-	// a dispatcher refuses a call sending one of those params with the tier
-	// it needs instead of decoding it into the input type, where the field
-	// still exists, and sending it (issue 1239).
-	spec.Route.TierPruned = toolutil.TierPrunedInput(spec.Route, tier, build)
-	spec.Route.InputSchema = pruneSchemaFieldsByTier(spec.Route.InputSchema, spec.Route.TierPruned, false)
+	spec.Route = pruneRouteFieldsByTier(spec.Route, tier, build)
 	spec.ParameterGuidance = guidanceWithoutValues(spec.ParameterGuidance, spec.Route.TierPruned)
-	above := toolutil.FieldsAbove(spec.Route.OutputType, tier, build)
-	spec.Route.OutputSchema = pruneSchemaFieldsByTier(spec.Route.OutputSchema, above, true)
 	// Tier pruning may have removed properties that carried an input-schema
 	// override (e.g. an ultimate-only parameter on a Free instance). Drop those
 	// now-dangling overrides so catalog assembly does not reject them; the
@@ -286,6 +268,30 @@ func pruneSpecFieldsByTier(spec toolutil.ActionSpec, tier edition.Tier, build ed
 		spec.InputSchemaOverrides[i].Values = pruneOverrideValues(override, spec.Route.TierPruned)
 	}
 	return spec
+}
+
+// pruneRouteFieldsByTier is the part of [pruneSpecFieldsByTier] that is about
+// the schemas of the route. The standalone tools, which no catalog of a tier
+// holds, are pruned by it alone ([StandaloneSurfaceToolSpecsFor]).
+func pruneRouteFieldsByTier(route toolutil.ActionRoute, tier edition.Tier, build edition.Build) toolutil.ActionRoute {
+	// Input pruning stays strict (lenientExtra=false): a lower-tier client must
+	// not send Premium/Ultimate parameters. Output pruning is lenient
+	// (lenientExtra=true): the model-facing output schema omits the higher-tier
+	// fields, but the GitLab instance may still return them (some CE/Free
+	// responses include Premium/Ultimate keys with default values), and the MCP
+	// server must not reject its own tool output over those extra properties.
+	//
+	// Both are pruned at every depth, the entries of their lists included.
+	//
+	// What was pruned from the input travels on the route, read once here, so
+	// a dispatcher refuses a call sending one of those params with the tier
+	// it needs instead of decoding it into the input type, where the field
+	// still exists, and sending it (issue 1239).
+	route.TierPruned = toolutil.TierPrunedInput(route, tier, build)
+	route.InputSchema = pruneSchemaFieldsByTier(route.InputSchema, route.TierPruned, false)
+	above := toolutil.TierPrunedFields(route.OutputType, tier, build)
+	route.OutputSchema = pruneSchemaFieldsByTier(route.OutputSchema, above, true)
+	return route
 }
 
 // pruneOverrideValues returns what override writes over its property without

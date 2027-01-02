@@ -246,7 +246,7 @@ type SharedWithGroupOutput struct {
 	GroupFullPath    string `json:"group_full_path"`
 	GroupAccessLevel int64  `json:"group_access_level"`
 	ExpiresAt        string `json:"expires_at,omitempty"`
-	MemberRoleID     int64  `json:"member_role_id,omitempty"`
+	MemberRoleID     int64  `json:"member_role_id,omitempty" tier:"ultimate"`
 }
 
 // LDAPGroupLinkOutput mirrors gl.LDAPGroupLink (an ldap_group_links entry).
@@ -255,14 +255,14 @@ type LDAPGroupLinkOutput struct {
 	Filter       string `json:"filter,omitempty"`
 	GroupAccess  int    `json:"group_access"`
 	Provider     string `json:"provider"`
-	MemberRoleID int64  `json:"member_role_id,omitempty"`
+	MemberRoleID int64  `json:"member_role_id,omitempty" tier:"ultimate"`
 }
 
 // SAMLGroupLinkOutput mirrors gl.SAMLGroupLink (a saml_group_links entry).
 type SAMLGroupLinkOutput struct {
 	Name         string `json:"name"`
 	AccessLevel  int    `json:"access_level"`
-	MemberRoleID int64  `json:"member_role_id,omitempty"`
+	MemberRoleID int64  `json:"member_role_id,omitempty" tier:"ultimate"`
 	Provider     string `json:"provider,omitempty"`
 }
 
@@ -318,15 +318,15 @@ type MemberOutput struct {
 	CreatedAt         string              `json:"created_at,omitempty"`
 	CreatedBy         *MemberUserOutput   `json:"created_by,omitempty"`
 	ExpiresAt         string              `json:"expires_at,omitempty"`
-	Email             string              `json:"email,omitempty"`
+	Email             string              `json:"email,omitempty" build:"ee"`
 	PublicEmail       string              `json:"public_email,omitempty"`
 	TwoFactorEnabled  *bool               `json:"two_factor_enabled,omitempty"`
-	GroupSAMLIdentity *SAMLIdentityOutput `json:"group_saml_identity,omitempty"`
+	GroupSAMLIdentity *SAMLIdentityOutput `json:"group_saml_identity,omitempty" tier:"premium"`
 	GroupSCIMIdentity *SCIMIdentityOutput `json:"group_scim_identity,omitempty" tier:"premium"`
 	Override          *bool               `json:"override,omitempty" tier:"premium"`
 	MembershipState   string              `json:"membership_state,omitempty" build:"ee"`
-	MemberRole        *MemberRoleOutput   `json:"member_role,omitempty"`
-	IsUsingSeat       bool                `json:"is_using_seat,omitempty"`
+	MemberRole        *MemberRoleOutput   `json:"member_role,omitempty" tier:"ultimate"`
+	IsUsingSeat       bool                `json:"is_using_seat,omitempty" build:"ee"`
 }
 
 // MemberUserOutput mirrors gl.MemberCreatedBy (the created_by object);
@@ -852,8 +852,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	groups, resp, err := client.GL().Groups.ListGroups(opts, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("List", err, http.StatusUnauthorized,
-			"verify the token is valid; non-authenticated requests only return public groups")
+		return ListOutput{}, toolutil.WrapErrWithStatusHint("List", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 
 	return groupListOutput("List", groups, resp, captured)
@@ -1723,8 +1722,7 @@ func Search(ctx context.Context, client *gitlabclient.Client, input SearchInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	groups, _, err := client.GL().Groups.SearchGroup(input.Query, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("groupSearch", err, http.StatusUnauthorized,
-			"search returns groups visible to the authenticated user; pass a non-empty query string")
+		return ListOutput{}, toolutil.WrapErrWithStatusHint("groupSearch", err, http.StatusUnauthorized, toolutil.HintTokenRefused)
 	}
 
 	return groupListOutput("groupSearch", groups, nil, captured)

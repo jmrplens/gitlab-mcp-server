@@ -66,25 +66,27 @@ type Output struct {
 	ProjectsCount      int64 `json:"projects_count,omitempty"`
 	RootRepositorySize int64 `json:"root_repository_size,omitempty"`
 	// The compute-minute and purchased-storage fields are sent to a caller
-	// allowed to change the namespace's limits.
-	SharedRunnersMinutesLimit        *int64 `json:"shared_runners_minutes_limit,omitempty"`
-	ExtraSharedRunnersMinutesLimit   *int64 `json:"extra_shared_runners_minutes_limit,omitempty"`
-	AdditionalPurchasedStorageSize   *int64 `json:"additional_purchased_storage_size,omitempty"`
-	AdditionalPurchasedStorageEndsOn string `json:"additional_purchased_storage_ends_on,omitempty"`
+	// allowed to change the namespace's limits, which is an administrator of
+	// GitLab.com alone (update_subscription_limit in ee/app/policies/ee).
+	SharedRunnersMinutesLimit        *int64 `json:"shared_runners_minutes_limit,omitempty" build:"gitlab.com"`
+	ExtraSharedRunnersMinutesLimit   *int64 `json:"extra_shared_runners_minutes_limit,omitempty" build:"gitlab.com"`
+	AdditionalPurchasedStorageSize   *int64 `json:"additional_purchased_storage_size,omitempty" build:"gitlab.com"`
+	AdditionalPurchasedStorageEndsOn string `json:"additional_purchased_storage_ends_on,omitempty" build:"gitlab.com"`
 	BillableMembersCount             int64  `json:"billable_members_count,omitempty" build:"ee"`
 	Plan                             string `json:"plan,omitempty" build:"ee"`
 	TrialEndsOn                      string `json:"trial_ends_on,omitempty" build:"ee"`
 	Trial                            bool   `json:"trial,omitempty" build:"ee"`
-	MaxSeatsUsed                     *int64 `json:"max_seats_used,omitempty"`
-	SeatsInUse                       *int64 `json:"seats_in_use,omitempty"`
-	// MaxSeatsUsedChangedAt and EndDate are sent for a namespace that has a
-	// subscription.
-	MaxSeatsUsedChangedAt string `json:"max_seats_used_changed_at,omitempty"`
-	EndDate               string `json:"end_date,omitempty"`
+	// MaxSeatsUsed, SeatsInUse, MaxSeatsUsedChangedAt and EndDate are sent for
+	// a namespace that has a subscription, which an administrator can write on
+	// any Enterprise Edition build.
+	MaxSeatsUsed          *int64 `json:"max_seats_used,omitempty" build:"ee"`
+	SeatsInUse            *int64 `json:"seats_in_use,omitempty" build:"ee"`
+	MaxSeatsUsedChangedAt string `json:"max_seats_used_changed_at,omitempty" build:"ee"`
+	EndDate               string `json:"end_date,omitempty" build:"ee"`
 
 	// CIMinutesUsage is sent for a top-level namespace to its owner or an
 	// administrator, on an enterprise build from GitLab 19.4.
-	CIMinutesUsage *toolutil.CIMinutesUsageOutput `json:"ci_minutes_usage,omitempty"`
+	CIMinutesUsage *toolutil.CIMinutesUsageOutput `json:"ci_minutes_usage,omitempty" build:"ee"`
 }
 
 // ListOutput represents a paginated list of namespaces.

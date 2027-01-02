@@ -47,7 +47,7 @@ type Output struct {
 	CreatedAt         string              `json:"created_at,omitempty"`
 	CreatedBy         *MemberUserOutput   `json:"created_by,omitempty"`
 	ExpiresAt         string              `json:"expires_at,omitempty"`
-	Email             string              `json:"email,omitempty"`
+	Email             string              `json:"email,omitempty" build:"ee"`
 	PublicEmail       string              `json:"public_email,omitempty"`
 	TwoFactorEnabled  *bool               `json:"two_factor_enabled,omitempty"`
 	GroupSAMLIdentity *SAMLIdentityOutput `json:"group_saml_identity,omitempty" tier:"premium"`
@@ -55,7 +55,7 @@ type Output struct {
 	Override          *bool               `json:"override,omitempty" tier:"premium"`
 	MembershipState   string              `json:"membership_state,omitempty" build:"ee"`
 	MemberRole        *MemberRoleOutput   `json:"member_role,omitempty" tier:"ultimate"`
-	IsUsingSeat       bool                `json:"is_using_seat,omitempty"`
+	IsUsingSeat       bool                `json:"is_using_seat,omitempty" build:"ee"`
 }
 
 // MemberUserOutput mirrors gl.MemberCreatedBy (the created_by object);

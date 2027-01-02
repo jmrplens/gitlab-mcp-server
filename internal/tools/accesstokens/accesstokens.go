@@ -899,7 +899,10 @@ func rotateSelfAccessToken(ctx context.Context, scopeID toolutil.StringOrInt, ex
 		if toolutil.IsHTTPStatus(err, http.StatusMethodNotAllowed) {
 			return Output{}, toolutil.WrapErrWithHint(operation, err, hintResourceTokenRotateSelfWrongKind)
 		}
-		return Output{}, toolutil.WrapErrWithStatusHint(operation, err, http.StatusUnauthorized, unauthorizedHint)
+		if toolutil.IsHTTPStatus(err, http.StatusUnauthorized) {
+			return Output{}, toolutil.WrapErrWithCredentialHint(operation, err, unauthorizedHint)
+		}
+		return Output{}, toolutil.WrapErrWithMessage(operation, err)
 	}
 	return out, nil
 }
@@ -1196,8 +1199,10 @@ func PersonalRotateSelf(ctx context.Context, client *gitlabclient.Client, input 
 		if toolutil.IsHTTPStatus(err, http.StatusMethodNotAllowed) {
 			return Output{}, toolutil.WrapErrWithHint(opSelfRotatePersonalToken, err, hintNotAPersonalToken)
 		}
-		return Output{}, toolutil.WrapErrWithStatusHint(opSelfRotatePersonalToken, err, http.StatusUnauthorized,
-			hintPersonalTokenRotateSelfUnauthenticated)
+		if toolutil.IsHTTPStatus(err, http.StatusUnauthorized) {
+			return Output{}, toolutil.WrapErrWithCredentialHint(opSelfRotatePersonalToken, err, hintPersonalTokenRotateSelfUnauthenticated)
+		}
+		return Output{}, toolutil.WrapErrWithMessage(opSelfRotatePersonalToken, err)
 	}
 	out, err := capturedPersonalOutput(token, captured)
 	if err != nil {

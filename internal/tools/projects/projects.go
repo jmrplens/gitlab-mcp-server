@@ -420,7 +420,7 @@ type Output struct {
 	SecurityAndComplianceEnabled     *bool `json:"security_and_compliance_enabled,omitempty" build:"ee"`
 	EnforceAuthChecksOnUploads       bool  `json:"enforce_auth_checks_on_uploads,omitempty"`
 	PreReceiveSecretDetectionEnabled *bool `json:"pre_receive_secret_detection_enabled,omitempty" tier:"ultimate"`
-	AutoDuoCodeReviewEnabled         *bool `json:"auto_duo_code_review_enabled,omitempty"`
+	AutoDuoCodeReviewEnabled         *bool `json:"auto_duo_code_review_enabled,omitempty" build:"ee"`
 
 	// Service desk (1:1 SDK parity).
 	ServiceDeskEnabled bool   `json:"service_desk_enabled"`
@@ -474,12 +474,13 @@ type Output struct {
 	ShowDiffPreviewInEmail                 *bool   `json:"show_diff_preview_in_email,omitempty"`
 	WarnAboutPotentiallyUnwantedCharacters *bool   `json:"warn_about_potentially_unwanted_characters,omitempty"`
 	// SecretPushProtectionEnabled is gated on the read_secret_push_protection_info
-	// ability rather than on a license, and carries the same value as the older
+	// ability, which the project policy prevents without the
+	// secret_push_protection license, and carries the same value as the older
 	// spelling PreReceiveSecretDetectionEnabled.
-	SecretPushProtectionEnabled *bool `json:"secret_push_protection_enabled,omitempty"`
+	SecretPushProtectionEnabled *bool `json:"secret_push_protection_enabled,omitempty" tier:"ultimate"`
 	// WebBasedCommitSigningEnabled is a GitLab.com feature (Gitlab::Saas), so a
 	// self-managed instance never sends it whatever its license.
-	WebBasedCommitSigningEnabled *bool `json:"web_based_commit_signing_enabled,omitempty"`
+	WebBasedCommitSigningEnabled *bool `json:"web_based_commit_signing_enabled,omitempty" build:"gitlab.com"`
 	// MergeTrainEnforcement is one of allow_bypass, enforce_for_all_users and
 	// enforce_with_owner_override, as GitLab spells the setting: a string, not
 	// the flag it was first declared as, which no licensed answer decoded into.
@@ -509,7 +510,7 @@ type Output struct {
 	DuoScheduledAutomationsEnabled *bool   `json:"duo_scheduled_automations_enabled,omitempty" tier:"premium"`
 	// Whether AI Governance is on for the project, sent from 19.7 by the read
 	// of one project to the Developer role and above and to an auditor.
-	AIGovernanceEnabled *bool `json:"ai_governance_enabled,omitempty"`
+	AIGovernanceEnabled *bool `json:"ai_governance_enabled,omitempty" build:"ee"`
 }
 
 // GetInput defines parameters for retrieving a project.

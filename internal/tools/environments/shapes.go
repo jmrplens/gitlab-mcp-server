@@ -20,7 +20,7 @@ type ClusterAgentOutput struct {
 	ConfigProject   *ConfigProjectOutput `json:"config_project,omitempty"`
 	CreatedAt       string               `json:"created_at,omitempty"`
 	CreatedByUserID int64                `json:"created_by_user_id,omitempty"`
-	IsReceptive     bool                 `json:"is_receptive"`
+	IsReceptive     bool                 `json:"is_receptive" build:"ee"`
 }
 
 // ConfigProjectOutput mirrors the `cluster_agent.config_project` object

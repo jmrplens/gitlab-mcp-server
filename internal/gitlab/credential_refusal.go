@@ -128,21 +128,36 @@ func RefusalMayBePermission(status int, req *http.Request, body []byte) bool {
 	return !answeredByGraphQL(req) && errorCode(body) == "" && !refusesAccount(body)
 }
 
-// RefusesTheCredential reports whether a 403 with body refuses the credential
-// of the call rather than what the call asked for: the token's scopes or its
-// fine-grained grant, which the API guard names with an RFC 6750 code, or the
-// account itself ([accountRefusalReasons]). GitLab writes both before any role,
-// license or owner is read.
+// credentialRefusalCodes are the RFC 6750 error codes the API guard writes
+// into a 401 (lib/api/api_guard.rb): a token it cannot use, a missing or
+// invalid DPoP proof, and a restricted language server client.
+var credentialRefusalCodes = map[string]bool{
+	invalidTokenCode: true,
+	"dpop_error":     true,
+	"restricted_language_server_client_error": true,
+}
+
+// RefusesTheCredential reports whether a 401 or 403 with body, answered to
+// req, refuses the credential of the call rather than what the call asked for:
+// the token itself, its scopes or its fine-grained grant, each of which the
+// API guard names with an RFC 6750 code, or the account
+// ([accountRefusalReasons]). GitLab writes them before any role, license or
+// owner is read. Either status from the GraphQL endpoint is one too, since it
+// refuses a field with a 200. req may be nil.
 //
-// It is narrower than what [RefusalMayBePermission] leaves out: a 403 whose
-// body has an error member that is no such code is a route's own refusal in
-// Grape's shape, and what a handler knows of the route may well explain it.
-func RefusesTheCredential(status int, body []byte) bool {
-	if status != http.StatusForbidden {
+// It is narrower than what [RefusalMayBePermission] leaves out: a REST answer
+// whose body has an error member that is no such code is a route's own refusal
+// in Grape's shape, and what a handler knows of the route may well explain it.
+func RefusesTheCredential(status int, req *http.Request, body []byte) bool {
+	switch status {
+	case http.StatusUnauthorized:
+		return answeredByGraphQL(req) || credentialRefusalCodes[errorCode(body)]
+	case http.StatusForbidden:
+		code := errorCode(body)
+		return answeredByGraphQL(req) || code == scopeRefusalCode || code == GranularScopeRefusalCode || refusesAccount(body)
+	default:
 		return false
 	}
-	code := errorCode(body)
-	return code == scopeRefusalCode || code == GranularScopeRefusalCode || refusesAccount(body)
 }
 
 // accountRefusalReasons are the fixed parts of the reasons GitLab's API guard

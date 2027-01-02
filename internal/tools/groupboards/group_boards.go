@@ -27,7 +27,7 @@ type GroupBoardOutput struct {
 	toolutil.HintableOutput
 	ID              int64                 `json:"id"`
 	Name            string                `json:"name"`
-	Group           *GroupRefOutput       `json:"group,omitempty"`
+	Group           *GroupRefOutput       `json:"group,omitempty" build:"ee"`
 	Milestone       *MilestoneOutput      `json:"milestone,omitempty" build:"registration"`
 	Assignee        *BasicUserOutput      `json:"assignee,omitempty" build:"registration"`
 	Weight          *int64                `json:"weight,omitempty" build:"registration"`
