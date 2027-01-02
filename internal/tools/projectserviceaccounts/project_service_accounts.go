@@ -45,9 +45,7 @@ type ListOutput struct {
 }
 
 // PATOutput represents a personal access token for a project service
-// account: what [gl.PersonalAccessToken] decodes, plus what
-// lib/api/entities/personal_access_token.rb sends and the SDK struct does not
-// carry, read from the captured response (ADR-0021).
+// account, as [gl.PersonalAccessToken] decodes it.
 type PATOutput struct {
 	toolutil.HintableOutput
 	ID             int64                               `json:"id"`
@@ -87,7 +85,7 @@ func toOutput(account *gl.ProjectServiceAccount, extra toolutil.ServiceAccountEx
 	}
 }
 
-func toPATOutput(token *gl.PersonalAccessToken, extra toolutil.TokenExtra) PATOutput {
+func toPATOutput(token *gl.PersonalAccessToken) PATOutput {
 	out := PATOutput{
 		ID:             token.ID,
 		Name:           token.Name,
@@ -95,7 +93,7 @@ func toPATOutput(token *gl.PersonalAccessToken, extra toolutil.TokenExtra) PATOu
 		LastUsedIPs:    token.LastUsedIPs,
 		Description:    token.Description,
 		Scopes:         token.Scopes,
-		Granular:       extra.Granular,
+		Granular:       token.Granular,
 		GranularScopes: toolutil.NewTokenGranularScopes(token.GranularScopes),
 		UserID:         token.UserID,
 		Active:         token.Active,
@@ -343,18 +341,13 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, input ListPATInp
 	if err != nil {
 		return ListPATOutput{}, err
 	}
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	tokens, resp, err := client.GL().Projects.ListProjectServiceAccountPersonalAccessTokens(input.ProjectID.String(), input.ServiceAccountID, opts, gl.WithContext(ctx))
-	if err != nil {
-		return ListPATOutput{}, toolutil.WrapErr("list project service account PATs", err)
-	}
-	extras, err := toolutil.CapturedTokens(captured, len(tokens))
 	if err != nil {
 		return ListPATOutput{}, toolutil.WrapErr("list project service account PATs", err)
 	}
 	out := make([]PATOutput, len(tokens))
 	for i, token := range tokens {
-		out[i] = toPATOutput(token, extras[i])
+		out[i] = toPATOutput(token)
 	}
 	return ListPATOutput{Tokens: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
@@ -399,22 +392,11 @@ func CreatePAT(ctx context.Context, client *gitlabclient.Client, input CreatePAT
 	if input.Description != "" {
 		opts.Description = &input.Description
 	}
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	token, _, err := client.GL().Projects.CreateProjectServiceAccountPersonalAccessToken(input.ProjectID.String(), input.ServiceAccountID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return PATOutput{}, toolutil.WrapErrWithMessage("create project service account PAT", err)
 	}
-	return capturedPATOutput("create project service account PAT", token, captured)
-}
-
-// capturedPATOutput converts one token with what its captured answer carries
-// beside the SDK's decode, or reports the answer the type cannot hold.
-func capturedPATOutput(op string, token *gl.PersonalAccessToken, captured *gitlabclient.ResponseCapture) (PATOutput, error) {
-	extra, err := toolutil.CapturedToken(captured)
-	if err != nil {
-		return PATOutput{}, toolutil.WrapErr(op, err)
-	}
-	return toPATOutput(token, extra), nil
+	return toPATOutput(token), nil
 }
 
 // RevokePATInput holds parameters for revoking a project service account PAT.
@@ -477,7 +459,6 @@ func RotatePAT(ctx context.Context, client *gitlabclient.Client, input RotatePAT
 		return PATOutput{}, err
 	}
 	opts := &gl.RotateProjectServiceAccountPersonalAccessTokenOptions{ExpiresAt: expiresAt}
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	token, _, err := client.GL().Projects.RotateProjectServiceAccountPersonalAccessToken(input.ProjectID.String(), input.ServiceAccountID, input.TokenID, opts, gl.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) || toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) {
@@ -485,7 +466,7 @@ func RotatePAT(ctx context.Context, client *gitlabclient.Client, input RotatePAT
 		}
 		return PATOutput{}, toolutil.WrapErrWithMessage(opRotateProjectServiceAccountPAT, err)
 	}
-	return capturedPATOutput(opRotateProjectServiceAccountPAT, token, captured)
+	return toPATOutput(token), nil
 }
 
 func listPATOptions(input ListPATInput) (*gl.ListProjectServiceAccountPersonalAccessTokensOptions, error) {

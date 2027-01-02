@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -1759,7 +1760,12 @@ var enterpriseBuildInputs = map[actioncatalog.ActionID][]string{
 		"model_prompt_cache_enabled", "duo_template_project_id", "enabled_foundational_flows",
 		"create_code_review_flow_consent", "foundational_agents_statuses", "duo_namespace_access_rules",
 	}, groupDuoInputs...),
-	"search.code":                {"num_context_lines"},
+	"search.code":   {"num_context_lines"},
+	"search.issues": {"fields", "author_username", "not_author_username", "label_name"},
+	"search.merge_requests": {
+		"fields", "author_username", "not_author_username", "label_name",
+		"source_branch", "not_source_branch", "target_branch", "not_target_branch",
+	},
 	"group.group_member_edit":    {"member_role_id"},
 	"group.member_direct_list":   {"skip_users", "show_seat_info"},
 	"group.members":              {"show_seat_info"},
@@ -1851,6 +1857,7 @@ var gitLabDotComInputs = map[actioncatalog.ActionID][]string{
 var gitLabDotComAISettings = []string{
 	"ai_settings_attributes.allow_all_unix_sockets",
 	"ai_settings_attributes.allow_project_extension",
+	"ai_settings_attributes.auto_model_routing_enabled",
 	"ai_settings_attributes.duo_agent_platform_enabled",
 	"ai_settings_attributes.duo_workflow_file_attachments_enabled",
 	"ai_settings_attributes.foundational_agents_default_enabled",
@@ -4436,6 +4443,139 @@ func TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest(t *testing.T)
 	if missing := slices.DeleteFunc(slices.Clone(wantNull), func(id actioncatalog.ActionID) bool { return nullDriven[id] }); len(missing) > 0 {
 		t.Errorf("drove a null list item in %v, want %v among them", slices.Sorted(maps.Keys(nullDriven)), missing)
 	}
+}
+
+// idOrPathText matches the description of a param that names one thing by its
+// ID or by its path, in the wordings the inputs use.
+var idOrPathText = regexp.MustCompile(`(?i)\b(ID or (URL-encoded |full )?path|path or (numeric )?ID)\b`)
+
+// idOrPathNames are the params that name a project or a group by either,
+// whatever their description says.
+var idOrPathNames = []string{"project_id", "group_id", "target_project_id", "target_group_id"}
+
+// TestEveryIDOrPath_TakenAsText_IsPublishedAsANumberToo holds every param of
+// the catalog that takes an ID or a path as text, by its name
+// ([idOrPathNames]) or by what its description offers ([idOrPathText]), to
+// taking the numeric ID as a number as well. The individual tools publish the
+// action's input schema as their own and the SDK validates a call against it
+// before the handler decodes anything, so an ID published as a string alone
+// refuses the number GitLab itself answers with, which a model passes on as it
+// read it, and a param declared as a plain string refuses it on every surface.
+// The actions are the self-managed catalog's and those only GitLab.com's
+// catalog holds.
+func TestEveryIDOrPath_TakenAsText_IsPublishedAsANumberToo(t *testing.T) {
+	actions := slices.Concat(
+		mustBuildActionCatalog(t, testutil.NewTestClient(t, http.NotFoundHandler()), ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
+		mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
+	)
+	judged := map[string]bool{}
+	for _, action := range actions {
+		props, _ := action.Route.InputSchema["properties"].(map[string]any)
+		for name := range props {
+			prop, _ := props[name].(map[string]any)
+			description, _ := prop["description"].(string)
+			types := publishedTypes(prop)
+			call := string(action.ID) + "/" + name
+			if judged[call] || !slices.Contains(types, "string") ||
+				!slices.Contains(idOrPathNames, name) && !idOrPathText.MatchString(description) {
+				continue
+			}
+			judged[call] = true
+			t.Run(call, func(t *testing.T) {
+				if !slices.Contains(types, "integer") {
+					t.Errorf("%s publishes %s as %v, want integer beside string", action.ID, name, types)
+				}
+			})
+		}
+	}
+	// One action of each shape an ID is declared in: the shared reflection, a
+	// schema of the package's own, an optional scope, a second project or group,
+	// and each wording of a param of another name.
+	want := []string{
+		"project.get/project_id", "snippet.project_create/project_id", "search.code/group_id",
+		"issue.link_create/target_project_id", "group.epic_related_create/target_group_id",
+		"group.epic_todo_create/full_path", "user.namespace_get/id", "project.transfer/namespace",
+		"project.import_from_file/namespace", "repository.commit_create/start_project", "admin.feature_set/organization",
+	}
+	if missing := slices.DeleteFunc(want, func(call string) bool { return judged[call] }); len(missing) > 0 {
+		t.Errorf("judged %d IDs, want %v among them", len(judged), missing)
+	}
+}
+
+// TestIDOrPathParams_GivenAsANumber_ReachGitLab calls an action of each package
+// that took such a param as text alone with the number GitLab answers, and
+// verifies that the request names it. They refused the number while decoding
+// it, on every surface, before a request was sent.
+func TestIDOrPathParams_GivenAsANumber_ReachGitLab(t *testing.T) {
+	for _, tc := range []struct {
+		id     actioncatalog.ActionID
+		params map[string]any
+		want   string
+	}{
+		{"admin.feature_set", map[string]any{"name": "flag", "value": true, "organization": 4207}, `"organization":"4207"`},
+		{"admin.feature_set", map[string]any{"name": "flag", "value": true, "runner": 4207}, `"runner":"4207"`},
+		{"group.emoji_epic_note_list", map[string]any{"full_path": 4207, "epic_iid": 3, "note_id": 5}, "/groups/4207/epics/3/notes/5/award_emoji"},
+		{"group.epic_discussion_resolve", map[string]any{"full_path": 4207, "epic_id": 3, "discussion_id": "abc", "resolved": true}, "/groups/4207/epics/3/discussions/abc"},
+		{"group.epic_related_create", map[string]any{"full_path": 9, "epic_iid": 3, "target_group_id": 4207, "target_epic_iid": 5}, `"target_group_id":"4207"`},
+		{"group.epic_related_link_list", map[string]any{"full_path": 4207}, "/groups/4207/related_epic_links"},
+		{"group.epic_todo_create", map[string]any{"full_path": 4207, "epic_iid": 3}, "/groups/4207/epics/3/todo"},
+		{"issue.link_create", map[string]any{"project_id": 9, "issue_iid": 3, "target_project_id": 4207, "target_issue_iid": 5}, `"target_project_id":"4207","target_issue_iid":"5"`},
+		{"project.fork", map[string]any{"project_id": 9, "namespace": 4207}, `"namespace":"4207"`},
+		{"project.import_from_url", map[string]any{"path": "copy", "url": "https://example.com/export.tar.gz", "namespace": 4207}, `"namespace":"4207"`},
+		{"project.transfer", map[string]any{"project_id": 9, "namespace": 4207}, `"namespace":"4207"`},
+		{"repository.commit_create", map[string]any{
+			"project_id": 9, "branch": "topic", "commit_message": "m", "start_project": 4207,
+			"actions": []any{map[string]any{"action": "create", "file_path": "a.txt", "content": "a"}},
+		}, `"start_project":"4207"`},
+		{"user.namespace_get", map[string]any{"id": 4207}, "/namespaces/4207"},
+	} {
+		t.Run(string(tc.id)+" "+tc.want, func(t *testing.T) {
+			var mu sync.Mutex
+			var sent strings.Builder
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Errorf("reading the request body: %v", err)
+				}
+				if strings.HasSuffix(r.URL.Path, "/version") || strings.HasSuffix(r.URL.Path, "/metadata") {
+					testutil.RespondJSON(w, http.StatusOK, `{"version":"19.7.0-ee"}`)
+					return
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				_, _ = fmt.Fprintf(&sent, "%s %s %s\n", r.Method, r.URL.Path, body)
+				testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"read"}`)
+			}))
+			action, ok := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Action(tc.id)
+			if !ok {
+				t.Fatalf("%s missing from catalog", tc.id)
+			}
+			_, err := action.Route.Handler(t.Context(), tc.params)
+			mu.Lock()
+			defer mu.Unlock()
+			if !strings.Contains(sent.String(), tc.want) {
+				t.Errorf("%s sent %q and answered %v, want a request that names %s", tc.id, sent.String(), err, tc.want)
+			}
+		})
+	}
+}
+
+// publishedTypes returns the types a schema property states, whether it
+// states one or a list of them.
+func publishedTypes(prop map[string]any) []string {
+	switch stated := prop["type"].(type) {
+	case string:
+		return []string{stated}
+	case []any:
+		types := make([]string, 0, len(stated))
+		for _, one := range stated {
+			if text, ok := one.(string); ok {
+				types = append(types, text)
+			}
+		}
+		return types
+	}
+	return nil
 }
 
 // enumGuardRefusal is the wording of the refusal toolutil's enum guard makes,

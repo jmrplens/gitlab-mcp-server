@@ -1,11 +1,13 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-// unmodeled_settings.go describes the settings GitLab's PUT
-// /application/settings takes that client-go's UpdateSettingsOptions does not
-// model: what kind of value each one takes, the closed list of values where
-// GitLab holds it to one, the tier it needs and what it does. The patch is held
-// to it before anything is sent, and a refusal is written from it.
+// described_settings.go describes the settings GitLab's PUT
+// /application/settings takes that client-go's UpdateSettingsOptions did not
+// model when they were added here: what kind of value each one takes, the
+// closed list of values where GitLab holds it to one, the tier it needs and
+// what it does. The patch is held to it before anything is sent, and a refusal
+// is written from it. A row stays when a client-go release models its setting,
+// which moves how the value is sent and nothing a caller sees.
 //
 // Every row was read against GitLab 19.7.0-ee: lib/api/settings.rb and
 // ee/lib/ee/api/helpers/settings_helpers.rb for the declaration, the
@@ -46,8 +48,7 @@ const (
 	tierUltimate = "Ultimate"
 )
 
-// settingSpec is what the server knows about one setting client-go does not
-// model.
+// settingSpec is what the server knows about one setting.
 type settingSpec struct {
 	kind valueKind
 	// tier is the lowest license the setting works on, and empty for one
@@ -224,6 +225,12 @@ func (s settingSpec) describe() string {
 	return "Takes " + s.takes() + ". " + s.does()
 }
 
+// misfit is what the refusal of a value the setting does not take says of key,
+// the name the caller gave it, and never repeats the value.
+func (s settingSpec) misfit(key string) string {
+	return key + " takes " + s.takes() + " (" + strings.TrimSuffix(s.about, ".") + ")"
+}
+
 // accepts reports whether value, as encoding/json decodes one into an any, is
 // of the kind the setting takes and on its closed list when it has one. A
 // number inside a range is left to GitLab, which refuses one outside it with
@@ -290,14 +297,15 @@ var renamedSettings = map[string]string{
 	"signin_enabled":                  "password_authentication_enabled_for_web",
 }
 
-// unmodeledSettings are the settings of [unmodeledSettingParams], each with
-// what it takes and does. TestUnmodeledSettings_AreTheSettingsTheRequestCarries
-// holds the two to the same names.
+// describedSettings are the settings of [unmodeledSettingParams] and the ones
+// client-go has modeled since they were described here, each with what it takes
+// and does. TestDescribedSettings_AreTheSettingsTheRequestCarries holds every
+// row to one of the two ways of being sent.
 //
 // GitLab also saves a null ci_job_telemetry_sampling_rate, and then fails on
 // it: Ci::Build compares the rate with 0.0 as a job changes state. That
 // setting is therefore not one null clears.
-var unmodeledSettings = map[string]settingSpec{
+var describedSettings = map[string]settingSpec{
 	"active_context_pause_indexing":                              flag("Pauses the indexing that feeds GitLab Duo's semantic code search.").premium(),
 	"ai_audit_events_storage_enabled":                            flag("Stores AI audit events for every group and project, and changes the setting in all of them. Turning it on or off also sets the AI Governance settings that are not locked.").premium(),
 	"ai_audit_events_streaming_enabled":                          flag("Streams AI audit events to the instance's audit event destinations.").premium(),

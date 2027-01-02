@@ -57,12 +57,12 @@ func TestSettingSpec_Accepts_HoldsAValueToItsKind(t *testing.T) {
 	}
 }
 
-// TestUnmodeledSettings_MLDSAKeyRestriction_TakesWhatGitLabAccepts holds the
+// TestDescribedSettings_MLDSAKeyRestriction_TakesWhatGitLabAccepts holds the
 // closed list of the MLDSA44_ED25519 key restriction to the one GitLab's
 // KeyRestrictionValidator builds: any size (0), the one size such a key has
 // (512), and none at all (-1).
-func TestUnmodeledSettings_MLDSAKeyRestriction_TakesWhatGitLabAccepts(t *testing.T) {
-	spec := unmodeledSettings["mldsa44_ed25519_key_restriction"]
+func TestDescribedSettings_MLDSAKeyRestriction_TakesWhatGitLabAccepts(t *testing.T) {
+	spec := describedSettings["mldsa44_ed25519_key_restriction"]
 	for value, want := range map[string]bool{"0": true, "512": true, "-1": true, "1": false, "256": false} {
 		t.Run(value, func(t *testing.T) {
 			if got := spec.accepts(decodedValue(t, value)); got != want {
@@ -163,12 +163,12 @@ func TestSettingSpec_Describe_SaysWhatItTakesAndNeeds(t *testing.T) {
 	}
 }
 
-// TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid pins what GitLab 19.7
+// TestDescribedSettings_WhereGitLabIgnoresOne_IsSaid pins what GitLab 19.7
 // needs, besides the license, before a setting has an effect: a feature flag
 // that is off by default, a site, another setting, or code that reads it at
 // all. A row that leaves it out describes a setting as working on an instance
 // that saves the value and ignores it.
-func TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
+func TestDescribedSettings_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
 	const (
 		readNowhere = "GitLab 19.7 saves the value and does nothing with it."
 		notOnSaaS   = "Ignored on GitLab.com."
@@ -248,7 +248,7 @@ func TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
 		"zoekt_auto_index_root_namespace":                            {notOnSaaS},
 	} {
 		t.Run(name, func(t *testing.T) {
-			described := unmodeledSettings[name].describe()
+			described := describedSettings[name].describe()
 			for _, part := range said {
 				if !strings.Contains(described, part) {
 					t.Errorf("%s is described as %q, want %q in it", name, described, part)
@@ -258,12 +258,12 @@ func TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
 	}
 }
 
-// TestUnmodeledSettings_WhereAFeatureFlagIsAllItNeeds_ItIsNamed pins the
+// TestDescribedSettings_WhereAFeatureFlagIsAllItNeeds_ItIsNamed pins the
 // feature flag of the settings the table above leaves out: a setting that
 // GitLab 19.7 reads only while one flag of its own is on, which is off by
 // default, and that has nothing else to say of when it counts than its
 // license or site.
-func TestUnmodeledSettings_WhereAFeatureFlagIsAllItNeeds_ItIsNamed(t *testing.T) {
+func TestDescribedSettings_WhereAFeatureFlagIsAllItNeeds_ItIsNamed(t *testing.T) {
 	for name, featureFlag := range map[string]string{
 		"billed_users_scan_per_day_limit":                                   "enforce_billed_users_scan_rate_limits",
 		"billed_users_scan_per_hour_limit":                                  "enforce_billed_users_scan_rate_limits",
@@ -324,17 +324,17 @@ func TestUnmodeledSettings_WhereAFeatureFlagIsAllItNeeds_ItIsNamed(t *testing.T)
 	} {
 		t.Run(name, func(t *testing.T) {
 			said := " It counts only while GitLab's " + featureFlag + " feature flag is on."
-			if described := unmodeledSettings[name].describe(); !strings.Contains(described, said) {
+			if described := describedSettings[name].describe(); !strings.Contains(described, said) {
 				t.Errorf("%s is described as %q, want %q in it", name, described, said)
 			}
 		})
 	}
 }
 
-// TestUnmodeledSettings_WhereItsNameSaysLess_TheEffectIsSaid pins what GitLab
+// TestDescribedSettings_WhereItsNameSaysLess_TheEffectIsSaid pins what GitLab
 // 19.7 does with a value where the setting's name, or GitLab's own line about
 // it, leaves out who else it reaches or who it does not.
-func TestUnmodeledSettings_WhereItsNameSaysLess_TheEffectIsSaid(t *testing.T) {
+func TestDescribedSettings_WhereItsNameSaysLess_TheEffectIsSaid(t *testing.T) {
 	const ownLimit = "unless its top-level group has a limit of its own"
 	for name, said := range map[string][]string{
 		"allow_possible_spam":                                       {"Lets through everything Akismet or Spamcheck calls spam."},
@@ -364,7 +364,7 @@ func TestUnmodeledSettings_WhereItsNameSaysLess_TheEffectIsSaid(t *testing.T) {
 		"zoekt_max_restarts_15m":                                    {"may have before it counts as unhealthy"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			described := unmodeledSettings[name].describe()
+			described := describedSettings[name].describe()
 			for _, part := range said {
 				if !strings.Contains(described, part) {
 					t.Errorf("%s is described as %q, want %q in it", name, described, part)
@@ -374,12 +374,12 @@ func TestUnmodeledSettings_WhereItsNameSaysLess_TheEffectIsSaid(t *testing.T) {
 	}
 }
 
-// TestUnmodeledSettings_WhereAChangeIsWrittenOverOthers_IsSaid pins the
+// TestDescribedSettings_WhereAChangeIsWrittenOverOthers_IsSaid pins the
 // settings whose changed value GitLab 19.7 writes into every group, and into
 // every project where they have the setting (CascadeDuoSettingsWorker and
 // CascadeBuiltInProjectTemplatesEnabledWorker), and which of them a group can
 // keep out by locking its own.
-func TestUnmodeledSettings_WhereAChangeIsWrittenOverOthers_IsSaid(t *testing.T) {
+func TestDescribedSettings_WhereAChangeIsWrittenOverOthers_IsSaid(t *testing.T) {
 	const (
 		written  = "A change is written over the value of every "
 		unlocked = ", except where a group locked its own."
@@ -413,14 +413,14 @@ func TestUnmodeledSettings_WhereAChangeIsWrittenOverOthers_IsSaid(t *testing.T) 
 		"duo_scheduled_automations_enabled":               written + "group and project" + unlocked,
 	} {
 		t.Run(name, func(t *testing.T) {
-			if described := unmodeledSettings[name].describe(); !strings.Contains(described, said) {
+			if described := describedSettings[name].describe(); !strings.Contains(described, said) {
 				t.Errorf("%s is described as %q, want %q in it", name, described, said)
 			}
 		})
 	}
 }
 
-// TestUnmodeledSettings_ReadAgainstGitLab_SayWhatItDoes verifies the facts
+// TestDescribedSettings_ReadAgainstGitLab_SayWhatItDoes verifies the facts
 // read in GitLab's source that a description or a refusal rests on: null is
 // taken where the reader answers the default for it and refused where a job
 // would fail on it or the model requires a value, both feature flags of the
@@ -428,7 +428,7 @@ func TestUnmodeledSettings_WhereAChangeIsWrittenOverOthers_IsSaid(t *testing.T) 
 // be set already, and every scope the API takes is on the list. A setting that
 // takes null is on no closed list, since the enum of its schema could not say
 // so.
-func TestUnmodeledSettings_ReadAgainstGitLab_SayWhatItDoes(t *testing.T) {
+func TestDescribedSettings_ReadAgainstGitLab_SayWhatItDoes(t *testing.T) {
 	for name, takes := range map[string]bool{
 		"security_mr_report_cache_lifetime_minutes": true,
 		"security_scan_stale_after_days":            true,
@@ -436,7 +436,7 @@ func TestUnmodeledSettings_ReadAgainstGitLab_SayWhatItDoes(t *testing.T) {
 		"helm_max_packages_count":                   false,
 	} {
 		t.Run(name+" null", func(t *testing.T) {
-			if got := unmodeledSettings[name].accepts(nil); got != takes {
+			if got := describedSettings[name].accepts(nil); got != takes {
 				t.Errorf("%s accepts null = %t, want %t", name, got, takes)
 			}
 		})
@@ -449,13 +449,13 @@ func TestUnmodeledSettings_ReadAgainstGitLab_SayWhatItDoes(t *testing.T) {
 	} {
 		t.Run(name+" description", func(t *testing.T) {
 			for _, part := range said {
-				if described := unmodeledSettings[name].describe(); !strings.Contains(described, part) {
+				if described := describedSettings[name].describe(); !strings.Contains(described, part) {
 					t.Errorf("%s is described as %q, want %q in it", name, described, part)
 				}
 			}
 		})
 	}
-	for name, spec := range unmodeledSettings {
+	for name, spec := range describedSettings {
 		if !spec.nullable {
 			continue
 		}
@@ -467,11 +467,11 @@ func TestUnmodeledSettings_ReadAgainstGitLab_SayWhatItDoes(t *testing.T) {
 	}
 }
 
-// TestUnmodeledSettings_EachSaysWhatItDoes verifies that every setting
+// TestDescribedSettings_EachSaysWhatItDoes verifies that every setting
 // carries a sentence of its own, and that a credential says it is one, since
 // that sentence is all a model reads before it writes the value.
-func TestUnmodeledSettings_EachSaysWhatItDoes(t *testing.T) {
-	for name, spec := range unmodeledSettings {
+func TestDescribedSettings_EachSaysWhatItDoes(t *testing.T) {
+	for name, spec := range describedSettings {
 		t.Run(name, func(t *testing.T) {
 			if !strings.HasSuffix(spec.about, ".") || strings.Contains(spec.about, "  ") {
 				t.Errorf("%s is described as %q, want whole sentences", name, spec.about)
@@ -480,8 +480,8 @@ func TestUnmodeledSettings_EachSaysWhatItDoes(t *testing.T) {
 	}
 	for _, name := range []string{"cube_api_key", "product_analytics_configurator_connection_string", "secret_detection_service_auth_token"} {
 		t.Run(name+" is a credential", func(t *testing.T) {
-			if !strings.Contains(unmodeledSettings[name].about, "A credential.") {
-				t.Errorf("%s is described as %q, want it called a credential", name, unmodeledSettings[name].about)
+			if !strings.Contains(describedSettings[name].about, "A credential.") {
+				t.Errorf("%s is described as %q, want it called a credential", name, describedSettings[name].about)
 			}
 		})
 	}

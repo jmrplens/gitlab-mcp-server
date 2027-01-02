@@ -139,7 +139,7 @@ services:
   # .env.docker; GitLab reaches it as http://e2e-bitbucket:7990 over the
   # compose network.
   e2e-bitbucket:
-    image: atlassian/bitbucket:10.5
+    image: atlassian/bitbucket:11.0
     hostname: bitbucket-e2e
     container_name: e2e-bitbucket
     profiles: ["bitbucket"]

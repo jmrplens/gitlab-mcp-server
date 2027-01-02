@@ -141,31 +141,25 @@ func TestCapturedMeasureReaders_KeepNullApartFromZero(t *testing.T) {
 	}
 }
 
-// TestCapturedTokenReaders_ReadEachTokenEntity verifies the three token
-// readers: the flag every personal access token entity sends, the
-// impersonation token's own two fields, and the resource token's three, each
-// read off the key GitLab spells.
+// TestCapturedTokenReaders_ReadEachTokenEntity verifies the two token readers:
+// the impersonation token's own two fields and the resource token's three,
+// each read off the key GitLab spells.
 func TestCapturedTokenReaders_ReadEachTokenEntity(t *testing.T) {
-	body := `{"id":1,"granular":true,"role":"Maintainer",` +
+	body := `{"id":1,"role":"Maintainer",` +
 		`"impersonation":true,"user_id":9,"resource_type":"project","resource_id":77}`
 
-	plain, err := CapturedToken(gitlabclient.CapturedBody([]byte(body)))
-	if err != nil || !plain.Granular {
-		t.Errorf("CapturedToken() = %+v, %v; want the shared flag", plain, err)
-	}
-
 	impersonation, err := CapturedImpersonationToken(gitlabclient.CapturedBody([]byte(body)))
-	if err != nil || !impersonation.Impersonation || impersonation.UserID != 9 || !impersonation.Granular {
-		t.Errorf("CapturedImpersonationToken() = %+v, %v; want its own two beside the shared flag", impersonation, err)
+	if err != nil || !impersonation.Impersonation || impersonation.UserID != 9 {
+		t.Errorf("CapturedImpersonationToken() = %+v, %v; want its own two", impersonation, err)
 	}
 
 	resource, err := CapturedResourceToken(gitlabclient.CapturedBody([]byte(body)))
-	if err != nil || resource.ResourceType != "project" || resource.ResourceID != 77 || resource.Role != "Maintainer" || !resource.Granular {
-		t.Errorf("CapturedResourceToken() = %+v, %v; want its role and resource beside the shared flag", resource, err)
+	if err != nil || resource.ResourceType != "project" || resource.ResourceID != 77 || resource.Role != "Maintainer" {
+		t.Errorf("CapturedResourceToken() = %+v, %v; want its role and resource", resource, err)
 	}
 }
 
-// TestCapturedTokenReaders_ACaptureNothingRanUnder verifies each of the three
+// TestCapturedTokenReaders_ACaptureNothingRanUnder verifies each of the two
 // token readers reports the empty capture rather than answering with a zero
 // token.
 func TestCapturedTokenReaders_ACaptureNothingRanUnder(t *testing.T) {
@@ -174,7 +168,6 @@ func TestCapturedTokenReaders_ACaptureNothingRanUnder(t *testing.T) {
 		name string
 		call func() error
 	}{
-		{name: "token", call: func() error { _, readErr := CapturedToken(untouched); return readErr }},
 		{name: "impersonation token", call: func() error { _, readErr := CapturedImpersonationToken(untouched); return readErr }},
 		{name: "resource access token", call: func() error { _, readErr := CapturedResourceToken(untouched); return readErr }},
 	}
@@ -197,9 +190,9 @@ func TestCapturedTokenListReaders_HoldTheCountToTheSDKs(t *testing.T) {
 		want string
 	}{
 		{
-			name: "tokens",
+			name: "group tokens",
 			read: func(c *gitlabclient.ResponseCapture, n int) (int, error) {
-				got, err := CapturedTokens(c, n)
+				got, err := CapturedGroupTokens(c, n)
 				return len(got), err
 			},
 			want: "holds 2 tokens and the SDK decoded 1",
@@ -229,7 +222,7 @@ func TestCapturedTokenListReaders_HoldTheCountToTheSDKs(t *testing.T) {
 			want: "holds 2 jobs and the SDK decoded 1",
 		},
 	}
-	body := []byte(`[{"id":1,"granular":true},{"id":2}]`)
+	body := []byte(`[{"id":1},{"id":2}]`)
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			count, err := testCase.read(gitlabclient.CapturedBody(body), 2)
@@ -592,7 +585,7 @@ func tailReaderCases() []capturedReaderCase {
 			body: `[{"id":1,"granular":true,"granular_scopes":[{"access":"user"}]}]`,
 			want: func(v any) bool {
 				e, _ := v.([]GroupTokenExtra)
-				return len(e) == 1 && e[0].Granular && len(e[0].GranularScopes) == 1
+				return len(e) == 1 && len(e[0].GranularScopes) == 1
 			},
 		},
 		{

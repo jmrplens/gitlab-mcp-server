@@ -24,6 +24,21 @@ type GetPullMirrorInput struct {
 // mean the project has none of it.
 const pullMirrorNeedHint = "Pull mirroring needs " + toolutil.RegistrationFeaturesNeed
 
+// notMirroredNextStep is what to do about a project that has no pull mirror.
+const notMirroredNextStep = "configure pull mirroring first with project.pull_mirror_configure"
+
+// pullMirrorRefusal wraps a refused pull mirror call with the hint its status
+// can be right about. GitLab answers 403 both to a caller below Maintainer and
+// to every caller of a project that has no pull mirroring at all, an
+// administrator included, so that hint names the two causes; hint is what
+// status means, and any other status carries none.
+func pullMirrorRefusal(op string, err error, status int, hint string) error {
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(op, err, "pull mirroring requires the Maintainer role or higher. "+pullMirrorNeedHint)
+	}
+	return toolutil.WrapErrWithStatusHint(op, err, status, hint)
+}
+
 // PullMirrorOutput holds pull mirror configuration details.
 type PullMirrorOutput struct {
 	toolutil.HintableOutput
@@ -76,9 +91,9 @@ func GetPullMirror(ctx context.Context, client *gitlabclient.Client, input GetPu
 	details, _, err := client.GL().Projects.GetProjectPullMirrorDetails(string(input.ProjectID), gl.WithContext(ctx))
 	if err != nil {
 		if isNotMirrored(err) {
-			return PullMirrorOutput{}, toolutil.WrapErrWithHint("projectGetPullMirror", err, "configure pull mirroring first with project.pull_mirror_configure, then retry project.pull_mirror_get")
+			return PullMirrorOutput{}, toolutil.WrapErrWithHint("projectGetPullMirror", err, notMirroredNextStep+", then retry project.pull_mirror_get")
 		}
-		return PullMirrorOutput{}, toolutil.WrapErrWithStatusHint("projectGetPullMirror", err, http.StatusNotFound, "verify project_id with project.get. "+pullMirrorNeedHint)
+		return PullMirrorOutput{}, pullMirrorRefusal("projectGetPullMirror", err, http.StatusNotFound, "verify project_id with project.get")
 	}
 	return pullMirrorToOutput(details), nil
 }
@@ -142,7 +157,8 @@ func ConfigurePullMirror(ctx context.Context, client *gitlabclient.Client, input
 	}
 	details, _, err := client.GL().Projects.ConfigureProjectPullMirror(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
-		return PullMirrorOutput{}, toolutil.WrapErrWithStatusHint("projectConfigurePullMirror", err, http.StatusBadRequest, "verify project_id and mirror_url are correct. "+pullMirrorNeedHint)
+		return PullMirrorOutput{}, pullMirrorRefusal("projectConfigurePullMirror", err, http.StatusBadRequest,
+			"verify url, and send only one of only_mirror_protected_branches and mirror_branch_regex")
 	}
 	return pullMirrorToOutput(details), nil
 }
@@ -168,7 +184,10 @@ func StartMirroring(ctx context.Context, client *gitlabclient.Client, input Star
 			return toolutil.WrapErrWithHint("projectStartMirroring", err,
 				"GitLab paused this mirror after repeated failures. Send force true to reset it and retry, which GitLab reads from 19.3, once project.pull_mirror_get shows what failed and it is fixed")
 		}
-		return toolutil.WrapErrWithStatusHint("projectStartMirroring", err, http.StatusNotFound, "verify project_id. Pull mirroring must be configured first")
+		if isNotMirrored(err) {
+			return toolutil.WrapErrWithHint("projectStartMirroring", err, notMirroredNextStep)
+		}
+		return pullMirrorRefusal("projectStartMirroring", err, http.StatusNotFound, "verify project_id with project.get")
 	}
 	return nil
 }

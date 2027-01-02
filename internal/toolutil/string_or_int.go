@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 // StringOrInt is a string type that accepts both JSON strings and JSON numbers
@@ -60,4 +61,25 @@ func (s StringOrInt) Int64() (int64, error) {
 		return 0, errors.New("StringOrInt: empty value")
 	}
 	return strconv.ParseInt(string(s), 10, 64)
+}
+
+// NumberOrWord reads a filter GitLab takes as a number or as one of a few
+// words: the digits of a number of at least lowest, or the word in GitLab's
+// spelling whatever the caller's capitals. It reads a filter left out as
+// empty, and reports whether the value is one of the two.
+func NumberOrWord(value StringOrInt, lowest int64, words []string) (string, bool) {
+	text := strings.TrimSpace(value.String())
+	if text == "" {
+		return "", true
+	}
+	for _, word := range words {
+		if strings.EqualFold(text, word) {
+			return word, true
+		}
+	}
+	number, err := strconv.ParseInt(text, 10, 64)
+	if err != nil {
+		return "", false
+	}
+	return strconv.FormatInt(number, 10), number >= lowest
 }

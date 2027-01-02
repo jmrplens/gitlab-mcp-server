@@ -31,6 +31,24 @@ type Output struct {
 // group has none.
 const needHint = "group wikis need " + toolutil.RegistrationFeaturesNeed
 
+// The hints a missing permission carries. GitLab answers 403 both to a caller
+// without the role and to every caller of a group that has no wiki at all, an
+// administrator included, so each names the two causes.
+const (
+	readDeniedHint  = "reading a group wiki requires access to the group, with its wiki enabled; " + needHint
+	writeDeniedHint = "writing a group wiki requires the Planner role, or the Developer role or higher, with the wiki enabled; " + needHint
+)
+
+// refusal wraps a refused group wiki call with the hint its status can be right
+// about: denied for a missing permission, hint for status, and none for any
+// other.
+func refusal(op string, err error, denied string, status int, hint string) error {
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(op, err, denied)
+	}
+	return toolutil.WrapErrWithStatusHint(op, err, status, hint)
+}
+
 // ListOutput is the result of the List action containing all wiki pages for a group.
 type ListOutput struct {
 	toolutil.HintableOutput
@@ -107,8 +125,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	pages, _, err := client.GL().GroupWikis.ListGroupWikis(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint("listGroupWikis", err, http.StatusNotFound,
-			"verify group_id with group.get; "+needHint)
+		return ListOutput{}, refusal("listGroupWikis", err, readDeniedHint, http.StatusNotFound,
+			"verify group_id with group.get")
 	}
 	extras, err := toolutil.CapturedWikis(captured, len(pages))
 	if err != nil {
@@ -143,7 +161,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	w, _, err := client.GL().GroupWikis.GetGroupWikiPage(string(input.GroupID), input.Slug, opts, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("getGroupWikiPage", err, http.StatusNotFound,
+		return Output{}, refusal("getGroupWikiPage", err, readDeniedHint, http.StatusNotFound,
 			"verify slug with group.wiki_list; slugs are case-sensitive and use hyphens for spaces")
 	}
 	extra, err := toolutil.CapturedWiki(captured)
@@ -179,8 +197,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	w, _, err := client.GL().GroupWikis.CreateGroupWikiPage(string(input.GroupID), opts, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"front_matter": input.FrontMatter}))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("createGroupWikiPage", err, http.StatusBadRequest,
-			"title and content are required; format must be 'markdown', 'rdoc', 'asciidoc', or 'org'; "+needHint)
+		return Output{}, refusal("createGroupWikiPage", err, writeDeniedHint, http.StatusBadRequest,
+			"title and content are required; format must be 'markdown', 'rdoc', 'asciidoc', or 'org'")
 	}
 	extra, err := toolutil.CapturedWiki(captured)
 	if err != nil {
@@ -215,7 +233,7 @@ func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (Ou
 	w, _, err := client.GL().GroupWikis.EditGroupWikiPage(string(input.GroupID), input.Slug, opts, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"front_matter": input.FrontMatter}))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("editGroupWikiPage", err, http.StatusNotFound,
+		return Output{}, refusal("editGroupWikiPage", err, writeDeniedHint, http.StatusNotFound,
 			"verify slug with group.wiki_list; slugs are case-sensitive")
 	}
 	extra, err := toolutil.CapturedWiki(captured)
@@ -239,11 +257,8 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	}
 	_, err := client.GL().GroupWikis.DeleteGroupWikiPage(string(input.GroupID), input.Slug, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsPermissionRefusal(err) {
-			return toolutil.WrapErrWithHint("deleteGroupWikiPage", err,
-				"deleting group wiki pages requires the Planner role, or the Developer role or higher")
-		}
-		return toolutil.WrapErrWithMessage("deleteGroupWikiPage", err)
+		return refusal("deleteGroupWikiPage", err, writeDeniedHint, http.StatusNotFound,
+			"verify slug with group.wiki_list; slugs are case-sensitive")
 	}
 	return nil
 }

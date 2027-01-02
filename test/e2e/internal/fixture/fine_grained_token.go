@@ -36,7 +36,6 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
@@ -275,25 +274,18 @@ func waitForGrantedAccess(ctx context.Context, client *gitlabclient.Client, scop
 }
 
 // createFineGrainedToken sends one creation request with the creating user's
-// own client and reads back the token it made.
-//
-// The granular flag GitLab answers with is not modeled by client-go's
-// PersonalAccessToken, so it is read from the captured response (ADR-0021).
-// An answer GitLab did not mark granular is refused: a token created without
-// its grant would make every scenario on it test a classic token instead,
-// and pass.
+// own client and reads back the token it made. An answer GitLab did not mark
+// granular is refused: a token created without its grant would make every
+// scenario on it test a classic token instead, and pass.
 func createFineGrainedToken(ctx context.Context, client *gitlabclient.Client, body fineGrainedTokenRequest) (Token, error) {
-	captureCtx, captured := gitlabclient.WithResponseCapture(ctx)
-	created, _, err := client.GL().Users.CreatePersonalAccessTokenForCurrentUser(body.options(), gl.WithContext(captureCtx))
+	created, _, err := client.GL().Users.CreatePersonalAccessTokenForCurrentUser(body.options(), gl.WithContext(ctx))
 	if err != nil {
 		return Token{}, err
 	}
 	if created.Token == "" {
 		return Token{}, fmt.Errorf("fine-grained token %q was created without a value", body.Name)
 	}
-	// The capture holds the body the SDK has just decoded, so it cannot fail
-	// to decode here; an error would read as a token not marked granular.
-	if extra, captureErr := toolutil.CapturedToken(captured); captureErr != nil || !extra.Granular {
+	if !created.Granular {
 		return Token{}, fmt.Errorf("token %q was created, and GitLab does not report it as fine-grained", body.Name)
 	}
 	return Token{ID: created.ID, Value: created.Token, Name: created.Name}, nil

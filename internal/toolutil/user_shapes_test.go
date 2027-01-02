@@ -167,8 +167,9 @@ func TestNewPersonalTokenOutput(t *testing.T) {
 		ID: 7, Name: "ci-token", Active: true, Token: "glpat-x",
 		Scopes: []string{"api"}, Revoked: false, Description: "ci", UserID: 42,
 		CreatedAt: &created, ExpiresAt: &expires, LastUsedIPs: []string{"192.0.2.10"},
+		Granular:       true,
 		GranularScopes: []*gl.GranularScope{{Access: gl.GranularScopeAccessPersonalProjects, Permissions: []string{"read_job"}, ProjectID: new(int64(3))}},
-	}, TokenExtra{Granular: true})
+	})
 	if got.ID != 7 || got.Name != "ci-token" || !got.Active || got.Token != "glpat-x" ||
 		len(got.Scopes) != 1 || got.UserID != 42 {
 		t.Errorf("NewPersonalTokenOutput identity fields = %+v, want mirror", got)
@@ -180,7 +181,7 @@ func TestNewPersonalTokenOutput(t *testing.T) {
 		t.Errorf("NewPersonalTokenOutput last used IPs = %v, want the SDK's one address", got.LastUsedIPs)
 	}
 	if !got.Granular {
-		t.Error("NewPersonalTokenOutput granular = false, want the flag the capture read")
+		t.Error("NewPersonalTokenOutput granular = false, want the SDK's flag")
 	}
 	if got.CreatedAt != created.Format(time.RFC3339) {
 		t.Errorf("CreatedAt = %q, want RFC3339", got.CreatedAt)
@@ -192,7 +193,7 @@ func TestNewPersonalTokenOutput(t *testing.T) {
 		t.Errorf("LastUsedAt = %q, want empty for nil source", got.LastUsedAt)
 	}
 	used := time.Date(2026, 6, 1, 8, 0, 0, 0, time.UTC)
-	if withUse := NewPersonalTokenOutput(&gl.PersonalAccessToken{LastUsedAt: &used}, TokenExtra{}); withUse.LastUsedAt != used.Format(time.RFC3339) {
+	if withUse := NewPersonalTokenOutput(&gl.PersonalAccessToken{LastUsedAt: &used}); withUse.LastUsedAt != used.Format(time.RFC3339) {
 		t.Errorf("LastUsedAt = %q, want RFC3339 for a token that has been used", withUse.LastUsedAt)
 	}
 }

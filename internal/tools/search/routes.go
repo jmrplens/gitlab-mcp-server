@@ -40,7 +40,7 @@ func searchTypeEnumValues() []any {
 }
 
 func searchInputSchema[T any]() *jsonschema.Schema {
-	schema, err := jsonschema.For[T](nil)
+	schema, err := toolutil.SchemaFor[T]()
 	if err != nil {
 		panic(fmt.Sprintf("search input schema: %v", err))
 	}

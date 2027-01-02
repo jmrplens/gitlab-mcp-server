@@ -176,7 +176,7 @@ func toOutput(t *gl.ImpersonationToken, extra toolutil.ImpersonationTokenExtra) 
 		Active:         t.Active,
 		Token:          t.Token,
 		Scopes:         t.Scopes,
-		Granular:       extra.Granular,
+		Granular:       t.Granular,
 		GranularScopes: toolutil.NewTokenGranularScopes(t.GranularScopes),
 		Revoked:        t.Revoked,
 		Description:    t.Description,
@@ -196,8 +196,8 @@ func toOutput(t *gl.ImpersonationToken, extra toolutil.ImpersonationTokenExtra) 
 	return o
 }
 
-func toPATOutput(t *gl.PersonalAccessToken, extra toolutil.TokenExtra) PATOutput {
-	return PATOutput{PersonalTokenOutput: toolutil.NewPersonalTokenOutput(t, extra)}
+func toPATOutput(t *gl.PersonalAccessToken) PATOutput {
+	return PATOutput{PersonalTokenOutput: toolutil.NewPersonalTokenOutput(t)}
 }
 
 // --- Handlers ---.
@@ -346,7 +346,6 @@ func CreatePAT(ctx context.Context, client *gitlabclient.Client, input CreatePAT
 	if input.Description != "" {
 		opts.Description = new(input.Description)
 	}
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	token, _, err := client.GL().Users.CreatePersonalAccessToken(input.UserID, opts, gl.WithContext(ctx))
 	if err != nil && granular != nil && toolutil.IsHTTPStatus(err, http.StatusBadRequest) && toolutil.ContainsAny(err, "scopes is missing") {
 		return PATOutput{}, toolutil.WrapErrWithHint("create_personal_access_token", err, grantNeedsGitLab196Hint)
@@ -355,11 +354,7 @@ func CreatePAT(ctx context.Context, client *gitlabclient.Client, input CreatePAT
 		return PATOutput{}, tokengrantdata.WrapCreateErr("create_personal_access_token", err, granular != nil, toolutil.IsPermissionRefusal,
 			"creating PAT for another user requires admin token; scopes must include valid PAT scopes; expires_at format YYYY-MM-DD")
 	}
-	extra, err := toolutil.CapturedToken(captured)
-	if err != nil {
-		return PATOutput{}, toolutil.WrapErr("create_personal_access_token", err)
-	}
-	return toPATOutput(token, extra), nil
+	return toPATOutput(token), nil
 }
 
 // The Markdown formatters of this package live in markdown.go, with the

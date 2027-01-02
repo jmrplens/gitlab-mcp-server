@@ -201,7 +201,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Stat
 
 // GetGroupInput contains parameters for group issue statistics.
 type GetGroupInput struct {
-	GroupID          string               `json:"group_id"                    jsonschema:"Group ID or URL-encoded path,required"`
+	GroupID          toolutil.StringOrInt `json:"group_id"                    jsonschema:"Group ID or URL-encoded path,required"`
 	Labels           []string             `json:"labels,omitempty"            jsonschema:"Label names to filter by"`
 	Milestone        string               `json:"milestone,omitempty"         jsonschema:"Milestone title to filter by"`
 	Scope            string               `json:"scope,omitempty"             jsonschema:"Scope: created_by_me, assigned_to_me, all"`
@@ -244,7 +244,7 @@ func GetGroup(ctx context.Context, client *gitlabclient.Client, input GetGroupIn
 	if searchErr := requireSearch(input.In, input.Search); searchErr != nil {
 		return StatisticsOutput{}, searchErr
 	}
-	stats, _, err := client.GL().IssuesStatistics.GetGroupIssuesStatistics(input.GroupID, opts, gl.WithContext(ctx), assigneeQuery,
+	stats, _, err := client.GL().IssuesStatistics.GetGroupIssuesStatistics(string(input.GroupID), opts, gl.WithContext(ctx), assigneeQuery,
 		toolutil.SendUnmodeledParams(planning.unmodeled()), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"in": input.In, "assignee_username": input.AssigneeUsername}))
 	if err != nil {
 		return StatisticsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_group_issue_statistics", err, http.StatusNotFound, "verify group_id with group.get")
@@ -334,7 +334,7 @@ func groupIssueStatsOptions(filters statisticsFilters) (*gl.GetGroupIssuesStatis
 
 // GetProjectInput contains parameters for project issue statistics.
 type GetProjectInput struct {
-	ProjectID        string               `json:"project_id"                  jsonschema:"Project ID or URL-encoded path,required"`
+	ProjectID        toolutil.StringOrInt `json:"project_id"                  jsonschema:"Project ID or URL-encoded path,required"`
 	Labels           []string             `json:"labels,omitempty"            jsonschema:"Label names to filter by"`
 	Milestone        string               `json:"milestone,omitempty"         jsonschema:"Milestone title to filter by"`
 	Scope            string               `json:"scope,omitempty"             jsonschema:"Scope: created_by_me, assigned_to_me, all"`
@@ -377,7 +377,7 @@ func GetProject(ctx context.Context, client *gitlabclient.Client, input GetProje
 	if searchErr := requireSearch(input.In, input.Search); searchErr != nil {
 		return StatisticsOutput{}, searchErr
 	}
-	stats, _, err := client.GL().IssuesStatistics.GetProjectIssuesStatistics(input.ProjectID, opts, gl.WithContext(ctx), assigneeQuery,
+	stats, _, err := client.GL().IssuesStatistics.GetProjectIssuesStatistics(string(input.ProjectID), opts, gl.WithContext(ctx), assigneeQuery,
 		toolutil.SendUnmodeledParams(planning.unmodeled()), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"in": input.In, "assignee_username": input.AssigneeUsername}))
 	if err != nil {
 		return StatisticsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_project_issue_statistics", err, http.StatusNotFound, "verify project_id with project.get")

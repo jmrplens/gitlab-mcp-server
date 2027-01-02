@@ -24,9 +24,11 @@ const takesNoNull = `%s takes no null: send the value it has to hold, which for 
 //
 // GitLab 19.7 stores no value for these on a new instance, and its model takes
 // null for each while nothing that needs the value is on, which it answers
-// with a 400 that names it. The other settings client-go models have no place
-// here: a column that is never null, a default of their own a null would
-// erase, or a writer that meets null by keeping what was there or by failing.
+// with a 400 that names it. Two more, security_mr_report_cache_lifetime_minutes
+// and security_scan_stale_after_days, answer null with their default. The other
+// settings client-go models have no place here: a column that is never null, a
+// default of their own a null would erase, or a writer that meets null by
+// keeping what was there or by failing.
 //
 // The names are written out, one a line, because the 1:1 audit reads them from
 // here and holds each to the wait that says client-go cannot send its null.
@@ -87,6 +89,8 @@ func clearableSettings() toolutil.BodyEdit {
 		"secret_detection_revocation_token_types_url":    nil,
 		"secret_detection_token_revocation_token":        nil,
 		"secret_detection_token_revocation_url":          nil,
+		"security_mr_report_cache_lifetime_minutes":      nil,
+		"security_scan_stale_after_days":                 nil,
 		"security_txt_content":                           nil,
 		"sentry_clientside_dsn":                          nil,
 		"sentry_dsn":                                     nil,

@@ -90,18 +90,19 @@ type MemberExtra struct {
 	// them receives. Both come from the user object merged into the member.
 	AvatarPath       string                  `json:"avatar_path"`
 	CustomAttributes []CustomAttributeOutput `json:"custom_attributes"`
-	// MemberRole is the half of the member's custom role client-go's
-	// MemberRole does not model, nil when the member holds none. The other
-	// half is what the SDK decoded into the member's own MemberRole.
+	// MemberRole is the half of the member's custom role read from the
+	// capture, nil when the member holds none. The other half is what the SDK
+	// decoded into the member's own MemberRole.
 	MemberRole *MemberRoleExtra `json:"member_role"`
 }
 
 // MemberRoleExtra is what ee/lib/api/entities/member_role.rb sends on a member
-// role that client-go's MemberRole does not carry, read from the captured
-// response beside the SDK's own decode (ADR-0021). It is one declaration for
-// every place a role arrives: the member role routes, which answer with the
-// role itself, and the member, access request and group member routes, which
-// nest it under member_role.
+// role that client-go's MemberRole does not carry, or carries as a bool that
+// cannot tell a permission the instance never sent from a denied one, read
+// from the captured response beside the SDK's own decode (ADR-0021). It is one
+// declaration for every place a role arrives: the member role routes, which
+// answer with the role itself, and the member, access request and group member
+// routes, which nest it under member_role.
 //
 // These are not a subset anybody chose. The entity exposes its permissions by
 // looping over `::MemberRole.all_customizable_permissions`, so the names exist
@@ -155,10 +156,10 @@ type MemberRoleExtra struct {
 // MemberRoleOutput mirrors the member_role object a member carries. Custom
 // member roles are an Enterprise Ultimate feature; the object is nil on
 // instances or members without a custom role. It is published whole: the
-// permission flags gl.MemberRole models, and after them [MemberRoleExtra], the
-// ones it does not, read from the captured response.
+// twenty permission flags read from gl.MemberRole, and after them
+// [MemberRoleExtra], the ones read from the captured response.
 //
-// The flags gl.MemberRole models are pointers too, the shape the member role
+// The flags read from gl.MemberRole are pointers too, the shape the member role
 // routes' own output gives them, and [NewMemberRoleOutput] always sets them,
 // so a denied one is published as false beside a denied one from the capture.
 // The SDK decodes them into plain bools, which cannot tell an unsent key from
@@ -196,8 +197,9 @@ type MemberRoleOutput struct {
 
 // NewMemberRoleOutput mirrors a gl.MemberRole into the shared output shape,
 // with extra, the permissions the capture read beside it, placed after the
-// SDK's. It returns nil when the SDK value is nil. Every flag the SDK models
-// is set, false included, and a nil extra leaves the captured ones unset.
+// SDK's. It returns nil when the SDK value is nil. Each of the twenty flags
+// read from the SDK is set, false included, and a nil extra leaves the captured
+// ones unset.
 func NewMemberRoleOutput(r *gl.MemberRole, extra *MemberRoleExtra) *MemberRoleOutput {
 	if r == nil {
 		return nil

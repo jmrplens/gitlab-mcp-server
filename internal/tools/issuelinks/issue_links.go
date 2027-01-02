@@ -45,8 +45,8 @@ type GetInput struct {
 type CreateInput struct {
 	ProjectID       toolutil.StringOrInt `json:"project_id" jsonschema:"Source project ID or URL-encoded path,required"`
 	IssueIID        int                  `json:"issue_iid" jsonschema:"Source issue IID,required"`
-	TargetProjectID string               `json:"target_project_id" jsonschema:"Target project ID or path,required"`
-	TargetIssueIID  string               `json:"target_issue_iid" jsonschema:"Target issue IID,required"`
+	TargetProjectID toolutil.StringOrInt `json:"target_project_id" jsonschema:"Target project ID or path,required"`
+	TargetIssueIID  toolutil.StringOrInt `json:"target_issue_iid" jsonschema:"Target issue IID,required"`
 	LinkType        string               `json:"link_type" jsonschema:"How the source issue relates to the target. Defaults to relates_to"`
 }
 
@@ -314,8 +314,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 
 	opts := &gitlab.CreateIssueLinkOptions{
-		TargetProjectID: &input.TargetProjectID,
-		TargetIssueIID:  &input.TargetIssueIID,
+		TargetProjectID: new(string(input.TargetProjectID)),
+		TargetIssueIID:  new(string(input.TargetIssueIID)),
 	}
 	if input.LinkType != "" {
 		opts.LinkType = &input.LinkType

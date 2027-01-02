@@ -23015,6 +23015,7 @@
     {
       "id": "issue.group_work_item_award_emoji_list",
       "handlers": [
+        "workitemrelations.GroupAwardEmoji",
         "workitemrelations.GroupAwardEmoji"
       ],
       "classic": "read_api",
@@ -23042,6 +23043,7 @@
     {
       "id": "issue.group_work_item_closing_mr_list",
       "handlers": [
+        "workitemrelations.GroupClosingMRs",
         "workitemrelations.GroupClosingMRs"
       ],
       "classic": "read_api",
@@ -23097,6 +23099,7 @@
     {
       "id": "issue.group_work_item_email_participant_list",
       "handlers": [
+        "workitemrelations.GroupEmailParticipants",
         "workitemrelations.GroupEmailParticipants"
       ],
       "classic": "read_api",
@@ -23124,6 +23127,7 @@
     {
       "id": "issue.group_work_item_feature_flag_list",
       "handlers": [
+        "workitemrelations.GroupFeatureFlags",
         "workitemrelations.GroupFeatureFlags"
       ],
       "classic": "read_api",
@@ -23151,6 +23155,7 @@
     {
       "id": "issue.group_work_item_linked_item_list",
       "handlers": [
+        "workitemrelations.GroupLinkedItems",
         "workitemrelations.GroupLinkedItems"
       ],
       "classic": "read_api",
@@ -23178,6 +23183,7 @@
     {
       "id": "issue.group_work_item_linked_resource_list",
       "handlers": [
+        "workitemrelations.GroupLinkedResources",
         "workitemrelations.GroupLinkedResources"
       ],
       "classic": "read_api",
@@ -23205,6 +23211,7 @@
     {
       "id": "issue.group_work_item_related_branch_list",
       "handlers": [
+        "workitemrelations.GroupRelatedBranches",
         "workitemrelations.GroupRelatedBranches"
       ],
       "classic": "read_api",
@@ -23232,6 +23239,7 @@
     {
       "id": "issue.group_work_item_related_mr_list",
       "handlers": [
+        "workitemrelations.GroupRelatedMRs",
         "workitemrelations.GroupRelatedMRs"
       ],
       "classic": "read_api",
@@ -23259,6 +23267,7 @@
     {
       "id": "issue.group_work_item_todo_list",
       "handlers": [
+        "workitemrelations.GroupTodos",
         "workitemrelations.GroupTodos"
       ],
       "classic": "read_api",
@@ -23743,6 +23752,7 @@
     {
       "id": "issue.namespace_work_item_award_emoji_list",
       "handlers": [
+        "workitemrelations.NamespaceAwardEmoji",
         "workitemrelations.NamespaceAwardEmoji"
       ],
       "classic": "read_api",
@@ -23825,6 +23835,7 @@
     {
       "id": "issue.namespace_work_item_closing_mr_list",
       "handlers": [
+        "workitemrelations.NamespaceClosingMRs",
         "workitemrelations.NamespaceClosingMRs"
       ],
       "classic": "read_api",
@@ -24107,6 +24118,7 @@
     {
       "id": "issue.namespace_work_item_email_participant_list",
       "handlers": [
+        "workitemrelations.NamespaceEmailParticipants",
         "workitemrelations.NamespaceEmailParticipants"
       ],
       "classic": "read_api",
@@ -24134,6 +24146,7 @@
     {
       "id": "issue.namespace_work_item_feature_flag_list",
       "handlers": [
+        "workitemrelations.NamespaceFeatureFlags",
         "workitemrelations.NamespaceFeatureFlags"
       ],
       "classic": "read_api",
@@ -24161,6 +24174,7 @@
     {
       "id": "issue.namespace_work_item_linked_item_list",
       "handlers": [
+        "workitemrelations.NamespaceLinkedItems",
         "workitemrelations.NamespaceLinkedItems"
       ],
       "classic": "read_api",
@@ -24188,6 +24202,7 @@
     {
       "id": "issue.namespace_work_item_linked_resource_list",
       "handlers": [
+        "workitemrelations.NamespaceLinkedResources",
         "workitemrelations.NamespaceLinkedResources"
       ],
       "classic": "read_api",
@@ -24354,6 +24369,7 @@
     {
       "id": "issue.namespace_work_item_related_branch_list",
       "handlers": [
+        "workitemrelations.NamespaceRelatedBranches",
         "workitemrelations.NamespaceRelatedBranches"
       ],
       "classic": "read_api",
@@ -24381,6 +24397,7 @@
     {
       "id": "issue.namespace_work_item_related_mr_list",
       "handlers": [
+        "workitemrelations.NamespaceRelatedMRs",
         "workitemrelations.NamespaceRelatedMRs"
       ],
       "classic": "read_api",
@@ -24408,6 +24425,7 @@
     {
       "id": "issue.namespace_work_item_todo_list",
       "handlers": [
+        "workitemrelations.NamespaceTodos",
         "workitemrelations.NamespaceTodos"
       ],
       "classic": "read_api",
@@ -25042,6 +25060,7 @@
     {
       "id": "issue.work_item_award_emoji_list",
       "handlers": [
+        "workitemrelations.ProjectAwardEmoji",
         "workitemrelations.ProjectAwardEmoji"
       ],
       "classic": "read_api",
@@ -25124,6 +25143,7 @@
     {
       "id": "issue.work_item_closing_mr_list",
       "handlers": [
+        "workitemrelations.ProjectClosingMRs",
         "workitemrelations.ProjectClosingMRs"
       ],
       "classic": "read_api",
@@ -25575,6 +25595,7 @@
     {
       "id": "issue.work_item_email_participant_list",
       "handlers": [
+        "workitemrelations.ProjectEmailParticipants",
         "workitemrelations.ProjectEmailParticipants"
       ],
       "classic": "read_api",
@@ -25602,6 +25623,7 @@
     {
       "id": "issue.work_item_feature_flag_list",
       "handlers": [
+        "workitemrelations.ProjectFeatureFlags",
         "workitemrelations.ProjectFeatureFlags"
       ],
       "classic": "read_api",
@@ -25692,6 +25714,7 @@
     {
       "id": "issue.work_item_linked_item_list",
       "handlers": [
+        "workitemrelations.ProjectLinkedItems",
         "workitemrelations.ProjectLinkedItems"
       ],
       "classic": "read_api",
@@ -25719,6 +25742,7 @@
     {
       "id": "issue.work_item_linked_resource_list",
       "handlers": [
+        "workitemrelations.ProjectLinkedResources",
         "workitemrelations.ProjectLinkedResources"
       ],
       "classic": "read_api",
@@ -25948,6 +25972,7 @@
     {
       "id": "issue.work_item_related_branch_list",
       "handlers": [
+        "workitemrelations.ProjectRelatedBranches",
         "workitemrelations.ProjectRelatedBranches"
       ],
       "classic": "read_api",
@@ -25975,6 +26000,7 @@
     {
       "id": "issue.work_item_related_mr_list",
       "handlers": [
+        "workitemrelations.ProjectRelatedMRs",
         "workitemrelations.ProjectRelatedMRs"
       ],
       "classic": "read_api",
@@ -26232,6 +26258,7 @@
     {
       "id": "issue.work_item_todo_list",
       "handlers": [
+        "workitemrelations.ProjectTodos",
         "workitemrelations.ProjectTodos"
       ],
       "classic": "read_api",
@@ -44485,6 +44512,9 @@
           ],
           "sdk_methods": [
             "Search.IssuesByProject"
+          ],
+          "directives": [
+            "alternatives: the search goes to exactly one of the project, group and instance routes, the narrowest scope the caller named, and refusalHint, a function in the same literal, sends nothing and only explains a refusal"
           ]
         },
         {
@@ -44497,6 +44527,9 @@
           ],
           "sdk_methods": [
             "Search.IssuesByGroup"
+          ],
+          "directives": [
+            "alternatives: the search goes to exactly one of the project, group and instance routes, the narrowest scope the caller named, and refusalHint, a function in the same literal, sends nothing and only explains a refusal"
           ]
         },
         {
@@ -44509,6 +44542,9 @@
           ],
           "sdk_methods": [
             "Search.Issues"
+          ],
+          "directives": [
+            "alternatives: the search goes to exactly one of the project, group and instance routes, the narrowest scope the caller named, and refusalHint, a function in the same literal, sends nothing and only explains a refusal"
           ]
         }
       ],
@@ -44541,6 +44577,9 @@
           ],
           "sdk_methods": [
             "Search.MergeRequestsByProject"
+          ],
+          "directives": [
+            "alternatives: the search goes to exactly one of the project, group and instance routes, the narrowest scope the caller named, and refusalHint, a function in the same literal, sends nothing and only explains a refusal"
           ]
         },
         {
@@ -44553,6 +44592,9 @@
           ],
           "sdk_methods": [
             "Search.MergeRequestsByGroup"
+          ],
+          "directives": [
+            "alternatives: the search goes to exactly one of the project, group and instance routes, the narrowest scope the caller named, and refusalHint, a function in the same literal, sends nothing and only explains a refusal"
           ]
         },
         {
@@ -44565,6 +44607,9 @@
           ],
           "sdk_methods": [
             "Search.MergeRequests"
+          ],
+          "directives": [
+            "alternatives: the search goes to exactly one of the project, group and instance routes, the narrowest scope the caller named, and refusalHint, a function in the same literal, sends nothing and only explains a refusal"
           ]
         }
       ],

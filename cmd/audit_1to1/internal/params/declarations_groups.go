@@ -28,8 +28,6 @@ func groupsDeclarations() []paramDeclaration {
 			"lib/api/helpers/groups_helpers.rb (optional_params_ce) and ee/lib/ee/api/helpers/groups_helpers.rb " +
 			"(optional_params_ee and optional_update_params_ee) declare on PUT /groups/:id at v19.6.1-ee " +
 			"and Groups::UpdateService applies"
-		reasonGroupAISettings = "client-go's group AiSettingsAttributes models neither key of ai_settings_attributes GitLab " +
-			"19.7 added, and a client-go merge request that adds both is open"
 		reasonGroupCreateAgents = "ee/app/services/ee/groups/create_service.rb deletes foundational_agents_statuses in " +
 			"remove_unallowed_params, so a new group stores none; group.update sets them"
 		reasonGroupCreateAmazonQ = "ee/app/services/ee/groups/update_service.rb alone reads amazon_q_auto_review_enabled " +
@@ -80,14 +78,10 @@ func groupsDeclarations() []paramDeclaration {
 			"(find_saml_group_link_with_provider answers 422 without it when two match)"
 	)
 	var declared []paramDeclaration
-	add := func(route, category, reason string, params ...string) {
+	notApplied := func(route, reason string, params ...string) {
 		for _, param := range params {
-			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: category, Reason: reason})
+			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryDeclaredNotApplied, Reason: reason})
 		}
-	}
-	for _, route := range []string{routeGroupCreate, routeGroupUpdate} {
-		add(route, categoryUpstream, reasonGroupAISettings,
-			"ai_settings_attributes[auto_model_routing_enabled]", "ai_settings_attributes[external_agent_audit_event_content_enabled]")
 	}
 	sharedSettings := []string{
 		"duo_auto_mode_availability", "duo_code_suggestions_availability", "duo_custom_agents_availability",
@@ -96,9 +90,9 @@ func groupsDeclarations() []paramDeclaration {
 		"resource_access_token_notify_inherited", "tool_approval_for_session_availability",
 	}
 	declared = append(declared, awaiting(routeGroupCreate, reasonGroupCreate, append([]string{"ldap_access", "ldap_cn"}, sharedSettings...)...)...)
-	add(routeGroupCreate, categoryDeclaredNotApplied, reasonGroupCreateAgents, "foundational_agents_statuses")
-	add(routeGroupCreate, categoryDeclaredNotApplied, reasonGroupCreateAmazonQ, "amazon_q_auto_review_enabled")
-	add(routeGroupCreate, categoryDeclaredNotApplied, reasonGroupCreateBeforeSettings, "model_prompt_cache_enabled", "show_diff_preview_in_email")
+	notApplied(routeGroupCreate, reasonGroupCreateAgents, "foundational_agents_statuses")
+	notApplied(routeGroupCreate, reasonGroupCreateAmazonQ, "amazon_q_auto_review_enabled")
+	notApplied(routeGroupCreate, reasonGroupCreateBeforeSettings, "model_prompt_cache_enabled", "show_diff_preview_in_email")
 	declared = append(declared, awaiting(routeGroupUpdate, reasonGroupUpdate, append([]string{
 		"ai_governance_dap_dashboard_enabled", "ai_governance_external_agents_dashboard_enabled",
 		"ai_governance_mcp_auditing_enabled", "amazon_q_auto_review_enabled", "auto_duo_code_review_enabled",
@@ -108,9 +102,9 @@ func groupsDeclarations() []paramDeclaration {
 		"lock_ai_governance_dap_dashboard_enabled", "lock_ai_governance_external_agents_dashboard_enabled",
 		"lock_ai_governance_mcp_auditing_enabled", "model_prompt_cache_enabled", "show_diff_preview_in_email",
 	}, sharedSettings...)...)...)
-	add(routeGroupUpdate, categoryDeclaredNotApplied, reasonGroupRuleNames,
+	notApplied(routeGroupUpdate, reasonGroupRuleNames,
 		"duo_namespace_access_rules[through_namespace][full_path]", "duo_namespace_access_rules[through_namespace][name]")
-	add(routeGroupUpdate, categoryDeclaredNotApplied, reasonGroupUpdateLDAP, "ldap_access", "ldap_cn")
+	notApplied(routeGroupUpdate, reasonGroupUpdateLDAP, "ldap_access", "ldap_cn")
 	for _, route := range []string{"POST /groups/:id/hooks", "PUT /groups/:id/hooks/:hook_id"} {
 		declared = append(declared, awaiting(route, reasonGroupHook,
 			"duo_flow_callback_enabled", "log_failed_deliveries", "log_successful_deliveries")...)
@@ -118,10 +112,10 @@ func groupsDeclarations() []paramDeclaration {
 	declared = append(declared, awaiting("GET /groups/:id/projects", reasonGroupProjects, "custom_attributes", "include_ancestor_groups")...)
 	declared = append(declared, awaiting("GET /groups/:id/projects/shared", reasonGroupSharedProjects, "custom_attributes")...)
 	for _, route := range []string{"GET /groups/:id", "GET /groups/:id/groups/shared", "GET /groups/:id/invited_groups"} {
-		add(route, categoryDeclaredNotApplied, reasonCustomAttributesUnread, "custom_attributes")
+		notApplied(route, reasonCustomAttributesUnread, "custom_attributes")
 	}
 	declared = append(declared, awaiting("GET /groups/:id/members", reasonMemberFilters, "skip_users", "with_saml_identity")...)
-	add("GET /projects/:id/members", categoryDeclaredNotApplied, reasonProjectSAMLIdentity, "with_saml_identity")
+	notApplied("GET /projects/:id/members", reasonProjectSAMLIdentity, "with_saml_identity")
 	declared = append(declared, awaiting("GET /projects/:id/members", reasonMemberFilters, "skip_users")...)
 	for _, scope := range []string{"groups", "projects"} {
 		declared = append(declared, awaiting("GET /"+scope+"/:id/members/all", reasonMemberState, "state")...)

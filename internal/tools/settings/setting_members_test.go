@@ -209,7 +209,7 @@ func TestSettingMembers_AreTheOnesTheUpdateRouteDeclares(t *testing.T) {
 	}
 
 	listed := map[string]struct{}{}
-	for _, table := range []map[string]settingSpec{unmodeledSettings, modeledObjects} {
+	for _, table := range []map[string]settingSpec{describedSettings, modeledObjects} {
 		for name, spec := range table {
 			if !slices.Contains(bare, name) {
 				memberParams(name, spec, listed)

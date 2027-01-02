@@ -134,11 +134,9 @@ func ResolveProjectWebURLs(ctx context.Context, projects gl.ProjectsServiceInter
 // PersonalTokenOutput mirrors gl.PersonalAccessToken as surfaced by the
 // impersonation-token and current-user PAT tools: identity, scopes, and
 // RFC3339/ISO-date lifecycle timestamps. The token value is only present on
-// creation responses. Its granular scopes, set when the token is granular and
-// the endpoint asked for them, and the addresses it was last used from, while
-// the instance exposes them, come from the SDK. Whether the token is granular
-// is what lib/api/entities/personal_access_token.rb sends and the SDK struct
-// does not model, read from the captured response (ADR-0021).
+// creation responses. Its granular scopes are set when the token is granular
+// and the endpoint asked for them, and the addresses it was last used from
+// while the instance exposes them.
 type PersonalTokenOutput struct {
 	ID             int64                      `json:"id"`
 	Name           string                     `json:"name"`
@@ -158,15 +156,15 @@ type PersonalTokenOutput struct {
 
 // NewPersonalTokenOutput converts a gl.PersonalAccessToken into the shared
 // output shape, formatting created/last-used as RFC3339 and expiry as an ISO
-// date, and takes the fields the capture read beside the SDK.
-func NewPersonalTokenOutput(t *gl.PersonalAccessToken, extra TokenExtra) PersonalTokenOutput {
+// date.
+func NewPersonalTokenOutput(t *gl.PersonalAccessToken) PersonalTokenOutput {
 	o := PersonalTokenOutput{
 		ID:             t.ID,
 		Name:           t.Name,
 		Active:         t.Active,
 		Token:          t.Token,
 		Scopes:         t.Scopes,
-		Granular:       extra.Granular,
+		Granular:       t.Granular,
 		GranularScopes: NewTokenGranularScopes(t.GranularScopes),
 		Revoked:        t.Revoked,
 		Description:    t.Description,

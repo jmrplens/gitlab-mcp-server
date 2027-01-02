@@ -2002,7 +2002,7 @@ type ForkInput struct {
 	Path                          string               `json:"path,omitempty" jsonschema:"Path slug for the forked project"`
 	NamespaceID                   int64                `json:"namespace_id,omitempty" jsonschema:"Namespace ID to fork into"`
 	NamespacePath                 string               `json:"namespace_path,omitempty" jsonschema:"Namespace path to fork into"`
-	Namespace                     string               `json:"namespace,omitempty" jsonschema:"Namespace ID or path to fork into (deprecated: use namespace_id or namespace_path)"`
+	Namespace                     toolutil.StringOrInt `json:"namespace,omitempty" jsonschema:"Namespace ID or path to fork into (deprecated: use namespace_id or namespace_path)"`
 	Description                   *string              `json:"description,omitempty" jsonschema:"Description for the forked project. Omit it to copy the upstream project's. An empty string leaves the fork with none"`
 	Visibility                    string               `json:"visibility,omitempty" jsonschema:"Visibility level (private, internal, public)"`
 	Branches                      string               `json:"branches,omitempty" jsonschema:"Branches to fork (empty=all)"`
@@ -2031,7 +2031,7 @@ func Fork(ctx context.Context, client *gitlabclient.Client, input ForkInput) (Ou
 		opts.NamespacePath = new(input.NamespacePath)
 	}
 	if input.Namespace != "" {
-		opts.Namespace = new(input.Namespace) //nolint:staticcheck // 1:1 SDK parity; prefer namespace_id or namespace_path.
+		opts.Namespace = new(string(input.Namespace)) //nolint:staticcheck // 1:1 SDK parity; prefer namespace_id or namespace_path.
 	}
 	if input.Visibility != "" {
 		v := gl.VisibilityValue(input.Visibility)

@@ -35,33 +35,33 @@ const (
 
 // RelatedListInput names the epic whose related epics are listed.
 type RelatedListInput struct {
-	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	IID      int64  `json:"epic_iid" jsonschema:"Epic IID within the group,required"`
+	FullPath toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	IID      int64                `json:"epic_iid" jsonschema:"Epic IID within the group,required"`
 }
 
 // RelatedCreateInput names the two epics to relate and how.
 type RelatedCreateInput struct {
-	FullPath      string `json:"full_path" jsonschema:"Full path or numeric ID of the group the source epic belongs to,required"`
-	IID           int64  `json:"epic_iid" jsonschema:"IID of the source epic within its group,required"`
-	TargetGroupID string `json:"target_group_id" jsonschema:"Full path or numeric ID of the group the target epic belongs to,required"`
-	TargetEpicIID int64  `json:"target_epic_iid" jsonschema:"IID of the target epic within its group,required"`
-	LinkType      string `json:"link_type,omitempty" jsonschema:"Kind of relation: relates_to (GitLab's default), blocks (the source epic blocks the target) or is_blocked_by"`
+	FullPath      toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the source epic belongs to,required"`
+	IID           int64                `json:"epic_iid" jsonschema:"IID of the source epic within its group,required"`
+	TargetGroupID toolutil.StringOrInt `json:"target_group_id" jsonschema:"Full path or numeric ID of the group the target epic belongs to,required"`
+	TargetEpicIID int64                `json:"target_epic_iid" jsonschema:"IID of the target epic within its group,required"`
+	LinkType      string               `json:"link_type,omitempty" jsonschema:"Kind of relation: relates_to (GitLab's default), blocks (the source epic blocks the target) or is_blocked_by"`
 }
 
 // RelatedDeleteInput names the related epic link to remove.
 type RelatedDeleteInput struct {
-	FullPath          string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	IID               int64  `json:"epic_iid" jsonschema:"Epic IID within the group,required"`
-	RelatedEpicLinkID int64  `json:"related_epic_link_id" jsonschema:"ID of the link, the related_epic_link_id group.epic_related_list answers for each related epic,required"`
+	FullPath          toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	IID               int64                `json:"epic_iid" jsonschema:"Epic IID within the group,required"`
+	RelatedEpicLinkID int64                `json:"related_epic_link_id" jsonschema:"ID of the link, the related_epic_link_id group.epic_related_list answers for each related epic,required"`
 }
 
 // RelatedLinkListInput filters the related epic links of a group.
 type RelatedLinkListInput struct {
-	FullPath      string `json:"full_path" jsonschema:"Full path or numeric ID of the group whose related epic links are listed (its subgroups' links included),required"`
-	CreatedAfter  string `json:"created_after,omitempty" jsonschema:"Only links created after this time (ISO 8601)"`
-	CreatedBefore string `json:"created_before,omitempty" jsonschema:"Only links created before this time (ISO 8601)"`
-	UpdatedAfter  string `json:"updated_after,omitempty" jsonschema:"Only links updated after this time (ISO 8601)"`
-	UpdatedBefore string `json:"updated_before,omitempty" jsonschema:"Only links updated before this time (ISO 8601)"`
+	FullPath      toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group whose related epic links are listed (its subgroups' links included),required"`
+	CreatedAfter  string               `json:"created_after,omitempty" jsonschema:"Only links created after this time (ISO 8601)"`
+	CreatedBefore string               `json:"created_before,omitempty" jsonschema:"Only links created before this time (ISO 8601)"`
+	UpdatedAfter  string               `json:"updated_after,omitempty" jsonschema:"Only links updated after this time (ISO 8601)"`
+	UpdatedBefore string               `json:"updated_before,omitempty" jsonschema:"Only links updated before this time (ISO 8601)"`
 	toolutil.PaginationInput
 }
 
@@ -147,7 +147,7 @@ type relatedEpicLinksQuery struct {
 }
 
 // requireRelatedEpic checks the group and epic a related epic action names.
-func requireRelatedEpic(ctx context.Context, op, fullPath string, iid int64) error {
+func requireRelatedEpic(ctx context.Context, op string, fullPath toolutil.StringOrInt, iid int64) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -203,7 +203,7 @@ func ListRelated(ctx context.Context, client *gitlabclient.Client, input Related
 	if err := requireRelatedEpic(ctx, op, input.FullPath, input.IID); err != nil {
 		return RelatedListOutput{}, err
 	}
-	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(relatedEpicsPathFormat, gl.PathEscape(input.FullPath), input.IID), nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(relatedEpicsPathFormat, gl.PathEscape(string(input.FullPath)), input.IID), nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return RelatedListOutput{}, toolutil.WrapErr(op, err)
 	}
@@ -211,7 +211,7 @@ func ListRelated(ctx context.Context, client *gitlabclient.Client, input Related
 	if _, err = client.GL().Do(req, &related); err != nil {
 		return RelatedListOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, relatedEpicsNotFoundHint)
 	}
-	out := RelatedListOutput{FullPath: input.FullPath, EpicIID: input.IID, Epics: make([]RelatedEpicOutput, 0, len(related))}
+	out := RelatedListOutput{FullPath: string(input.FullPath), EpicIID: input.IID, Epics: make([]RelatedEpicOutput, 0, len(related))}
 	for _, epic := range related {
 		if epic == nil {
 			continue
@@ -241,8 +241,8 @@ func CreateRelated(ctx context.Context, client *gitlabclient.Client, input Relat
 	if input.TargetEpicIID <= 0 {
 		return RelatedEpicLinkOutput{}, toolutil.ErrRequiredInt64(op, "target_epic_iid")
 	}
-	body := &relatedEpicCreateBody{TargetGroupID: input.TargetGroupID, TargetEpicIID: input.TargetEpicIID, LinkType: input.LinkType}
-	out, err := doRelatedEpicLink(ctx, client, http.MethodPost, fmt.Sprintf(relatedEpicsPathFormat, gl.PathEscape(input.FullPath), input.IID), body)
+	body := &relatedEpicCreateBody{TargetGroupID: string(input.TargetGroupID), TargetEpicIID: input.TargetEpicIID, LinkType: input.LinkType}
+	out, err := doRelatedEpicLink(ctx, client, http.MethodPost, fmt.Sprintf(relatedEpicsPathFormat, gl.PathEscape(string(input.FullPath)), input.IID), body)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) ||
 			toolutil.IsHTTPStatus(err, http.StatusConflict) || toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) {
@@ -264,7 +264,7 @@ func DeleteRelated(ctx context.Context, client *gitlabclient.Client, input Relat
 	if input.RelatedEpicLinkID <= 0 {
 		return RelatedEpicLinkOutput{}, toolutil.ErrRequiredInt64(op, "related_epic_link_id")
 	}
-	out, err := doRelatedEpicLink(ctx, client, http.MethodDelete, fmt.Sprintf(relatedEpicPathFormat, gl.PathEscape(input.FullPath), input.IID, input.RelatedEpicLinkID), nil)
+	out, err := doRelatedEpicLink(ctx, client, http.MethodDelete, fmt.Sprintf(relatedEpicPathFormat, gl.PathEscape(string(input.FullPath)), input.IID, input.RelatedEpicLinkID), nil)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) {
 			return RelatedEpicLinkOutput{}, toolutil.WrapErrWithHint(op, err, relatedEpicDeleteHint)
@@ -295,7 +295,7 @@ func ListRelatedLinks(ctx context.Context, client *gitlabclient.Client, input Re
 	); err != nil {
 		return RelatedLinkListOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
-	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(relatedEpicLinksPathFormat, gl.PathEscape(input.FullPath)), query, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(relatedEpicLinksPathFormat, gl.PathEscape(string(input.FullPath))), query, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return RelatedLinkListOutput{}, toolutil.WrapErr(op, err)
 	}

@@ -24,8 +24,8 @@ const epicTodoNotFoundHint = "verify full_path and epic_iid with group.epic_list
 
 // TodoInput names the epic to raise a to-do on.
 type TodoInput struct {
-	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	IID      int64  `json:"epic_iid" jsonschema:"Epic IID within the group,required"`
+	FullPath toolutil.StringOrInt `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
+	IID      int64                `json:"epic_iid" jsonschema:"Epic IID within the group,required"`
 }
 
 // TodoOutput is the to-do raised on an epic, as lib/api/entities/todo.rb
@@ -61,14 +61,14 @@ func CreateTodo(ctx context.Context, client *gitlabclient.Client, input TodoInpu
 		return TodoOutput{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	req, err := client.GL().NewRequest(http.MethodPost, fmt.Sprintf(epicTodoPathFormat, gl.PathEscape(input.FullPath), input.IID), nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := client.GL().NewRequest(http.MethodPost, fmt.Sprintf(epicTodoPathFormat, gl.PathEscape(string(input.FullPath)), input.IID), nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return TodoOutput{}, toolutil.WrapErr(op, err)
 	}
 	todo := new(gl.Todo)
 	resp, err := client.GL().Do(req, todo)
 	if resp != nil && resp.Response != nil && resp.StatusCode == http.StatusNotModified {
-		return TodoOutput{AlreadyPending: true, FullPath: input.FullPath, EpicIID: input.IID}, nil
+		return TodoOutput{AlreadyPending: true, FullPath: string(input.FullPath), EpicIID: input.IID}, nil
 	}
 	if err != nil {
 		return TodoOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, epicTodoNotFoundHint)
@@ -78,7 +78,7 @@ func CreateTodo(ctx context.Context, client *gitlabclient.Client, input TodoInpu
 		return TodoOutput{}, toolutil.WrapErr(op, err)
 	}
 	out := TodoOutput{
-		FullPath:   input.FullPath,
+		FullPath:   string(input.FullPath),
 		EpicIID:    input.IID,
 		ID:         todo.ID,
 		ActionName: string(todo.ActionName),

@@ -17,6 +17,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 const actionSpecFeatureJSON = `{"name":"flag1","state":"on","gates":[{"key":"boolean","value":true}]}`
@@ -92,25 +93,25 @@ func TestSetInputSchemaMap_ADerivationOrEncodingThatFails_Panics(t *testing.T) {
 	forced := errors.New("forced failure")
 	cases := []struct {
 		name    string
-		derive  func(*jsonschema.ForOptions) (*jsonschema.Schema, error)
+		derive  func() (*jsonschema.Schema, error)
 		marshal func(any) ([]byte, error)
 		want    string
 	}{
 		{
 			name:    "the derivation",
-			derive:  func(*jsonschema.ForOptions) (*jsonschema.Schema, error) { return nil, forced },
+			derive:  func() (*jsonschema.Schema, error) { return nil, forced },
 			marshal: json.Marshal,
 			want:    "build feature set input schema: forced failure",
 		},
 		{
 			name:    "the encoding",
-			derive:  jsonschema.For[SetInput],
+			derive:  toolutil.SchemaFor[SetInput],
 			marshal: func(any) ([]byte, error) { return nil, forced },
 			want:    "marshal feature set input schema: forced failure",
 		},
 		{
 			name:    "the decode back",
-			derive:  jsonschema.For[SetInput],
+			derive:  toolutil.SchemaFor[SetInput],
 			marshal: func(any) ([]byte, error) { return []byte("{"), nil },
 			want:    "unmarshal feature set input schema: ",
 		},

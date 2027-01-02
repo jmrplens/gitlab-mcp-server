@@ -48,9 +48,8 @@ const (
 		"created_at":"2026-02-20T12:00:00Z"
 	}]`
 
-	// capturedTokenJSON is what GitLab sends beside the fields the SDK
-	// decodes: the impersonation flag and the personal access token fields
-	// gl.ImpersonationToken does not model.
+	// capturedTokenJSON carries the two fields gl.ImpersonationToken does not
+	// model, the impersonation flag and the user, beside the ones it does.
 	capturedTokenJSON = `{"id":1,"name":"test-token","active":true,"scopes":["api"],"impersonation":true,
 		"description":"acting as","user_id":42,"granular":true,"last_used_ips":["192.0.2.10"],
 		"granular_scopes":[{"access":"personal_projects","permissions":["read_job"],"project_id":3}]}`
@@ -70,11 +69,10 @@ const (
 )
 
 // TestGet_ReadsWhatTheSDKDoesNotModel verifies an impersonation token carries,
-// beside what client-go decoded, the fields
+// beside what client-go decoded, the two fields
 // lib/api/entities/impersonation_token.rb sends and gl.ImpersonationToken does
-// not: its impersonation flag, and the description, user_id, granular,
-// granular_scopes and last_used_ips of the personal access token entity it
-// inherits.
+// not model: its impersonation flag and the user_id of the personal access
+// token entity it inherits.
 func TestGet_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, capturedTokenJSON)
@@ -90,10 +88,10 @@ func TestGet_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	}
 }
 
-// TestCreatePAT_ReadsWhatTheSDKDoesNotModel verifies the personal access
-// token this package creates carries the three fields
-// lib/api/entities/personal_access_token.rb sends and the SDK struct lacks.
-func TestCreatePAT_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
+// TestCreatePAT_FineGrainedFields_ArePublished verifies the personal access
+// token this package creates carries whether it is fine-grained, its grants
+// and the addresses it was last used from.
+func TestCreatePAT_FineGrainedFields_ArePublished(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusCreated, `{"id":10,"name":"my-pat","active":true,"scopes":["api"],`+
 			`"granular":true,"last_used_ips":["192.0.2.10"],"granular_scopes":[{"access":"group","permissions":["read_job"],"group_id":5}]}`)
@@ -104,7 +102,7 @@ func TestCreatePAT_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 		t.Fatalf("CreatePAT() unexpected error: %v", err)
 	}
 	if !out.Granular || len(out.GranularScopes) != 1 || out.GranularScopes[0].GroupID != 5 || len(out.LastUsedIPs) != 1 {
-		t.Errorf("CreatePAT() = %+v, want the captured fields", out)
+		t.Errorf("CreatePAT() = %+v, want the fine-grained fields", out)
 	}
 }
 
@@ -113,8 +111,8 @@ func TestCreatePAT_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 // carry.
 //
 // The label is an argument at the wrap site rather than a branch of the
-// handler, and two of the four reach that site as [capturedOutput]'s op
-// parameter, given by the caller. So any two of the four can trade places
+// handler, and two of the three reach that site as [capturedOutput]'s op
+// parameter, given by the caller. So any two of the three can trade places
 // while every error test in this file still passes: those read the label on
 // the branch GitLab refuses, which is a different argument at a different
 // line. Pairing each call with its own label in one table is what makes the
@@ -126,7 +124,8 @@ type capturedDecodeCase struct {
 }
 
 // capturedDecodeCases drives every handler that presents a token read from a
-// captured answer.
+// captured answer, which are the impersonation tokens: client-go models the
+// whole personal access token.
 func capturedDecodeCases() []capturedDecodeCase {
 	return []capturedDecodeCase{
 		{name: "list", op: "list_impersonation_tokens", call: func(ctx context.Context, c *gitlabclient.Client) error {
@@ -141,20 +140,16 @@ func capturedDecodeCases() []capturedDecodeCase {
 			_, err := Create(ctx, c, CreateInput{UserID: 42, Name: "t", Scopes: []string{"api"}})
 			return err
 		}},
-		{name: "create personal access token", op: "create_personal_access_token", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := CreatePAT(ctx, c, CreatePATInput{UserID: 42, Name: "t", Scopes: []string{"api"}})
-			return err
-		}},
 	}
 }
 
-// unreadableCaptureClient answers every call with a token whose granular flag
-// is a string: the SDK's own decode passes over it, and the capture reading
+// unreadableCaptureClient answers every call with a token whose impersonation
+// flag is a string: the SDK's own decode passes over it, and the capture reading
 // the fields beside it cannot hold it.
 func unreadableCaptureClient(t *testing.T) *gitlabclient.Client {
 	t.Helper()
 	return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body := `{"id":1,"name":"test-token","granular":"not-a-bool"}`
+		body := `{"id":1,"name":"test-token","impersonation":"not-a-bool"}`
 		if r.Method == http.MethodGet && r.URL.Path == pathListTokens {
 			body = "[" + body + "]"
 		}
@@ -163,10 +158,10 @@ func unreadableCaptureClient(t *testing.T) *gitlabclient.Client {
 }
 
 // TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported verifies the one
-// failure the captured response adds to every handler that presents a token:
-// GitLab's answer decodes for the SDK and not for the fields read beside it,
-// and the handler reports it rather than swallowing it, on a token alone and
-// on a list of them.
+// failure the captured response adds to every handler that presents an
+// impersonation token: GitLab's answer decodes for the SDK and not for the
+// fields read beside it, and the handler reports it rather than swallowing it,
+// on a token alone and on a list of them.
 func TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported(t *testing.T) {
 	client := unreadableCaptureClient(t)
 	all := capturedDecodeCases()
@@ -184,7 +179,7 @@ func TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported(t *testing.T) {
 // those failures to the operation it belongs to.
 //
 // The assertion beside it judges only that the message carries the decoder's
-// own text, which is the same sentence for all four handlers, so a caller told
+// own text, which is the same sentence for all three handlers, so a caller told
 // "create_impersonation_token" for a list that failed reads as an account of
 // something it never asked for. The label opens the wrapped message, so the
 // prefix is the whole of it and no other part of the sentence can satisfy it.

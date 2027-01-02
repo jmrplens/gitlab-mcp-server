@@ -42,7 +42,7 @@ func toOutput(l *gl.SAMLGroupLink) Output {
 
 // ListInput holds parameters for listing group SAML links.
 type ListInput struct {
-	GroupID string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 }
 
 // List retrieves all SAML links for a group.
@@ -50,7 +50,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if input.GroupID == "" {
 		return ListOutput{}, toolutil.ErrFieldRequired("group_id")
 	}
-	links, _, err := client.GL().Groups.ListGroupSAMLLinks(input.GroupID, gl.WithContext(ctx))
+	links, _, err := client.GL().Groups.ListGroupSAMLLinks(string(input.GroupID), gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithHint("list group SAML links", err, groupSAMLLinkHint)
 	}
@@ -284,13 +284,13 @@ type SAMLUsersListOutput struct {
 
 // SAMLUsersListInput holds parameters for listing the SAML users of a top-level group.
 type SAMLUsersListInput struct {
-	GroupID       string `json:"group_id" jsonschema:"Top-level group ID or URL-encoded path,required"`
-	Search        string `json:"search,omitempty" jsonschema:"Filter SAML users by name, username, or public email"`
-	Username      string `json:"username,omitempty" jsonschema:"Filter by an exact username"`
-	Active        *bool  `json:"active,omitempty" jsonschema:"Limit to active users only"`
-	Blocked       *bool  `json:"blocked,omitempty" jsonschema:"Limit to blocked users only"`
-	CreatedAfter  string `json:"created_after,omitempty" jsonschema:"Return users created after the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)"`
-	CreatedBefore string `json:"created_before,omitempty" jsonschema:"Return users created before the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)"`
+	GroupID       toolutil.StringOrInt `json:"group_id" jsonschema:"Top-level group ID or URL-encoded path,required"`
+	Search        string               `json:"search,omitempty" jsonschema:"Filter SAML users by name, username, or public email"`
+	Username      string               `json:"username,omitempty" jsonschema:"Filter by an exact username"`
+	Active        *bool                `json:"active,omitempty" jsonschema:"Limit to active users only"`
+	Blocked       *bool                `json:"blocked,omitempty" jsonschema:"Limit to blocked users only"`
+	CreatedAfter  string               `json:"created_after,omitempty" jsonschema:"Return users created after the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)"`
+	CreatedBefore string               `json:"created_before,omitempty" jsonschema:"Return users created before the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)"`
 	toolutil.PaginationInput
 }
 
@@ -320,7 +320,7 @@ func SAMLUsersList(ctx context.Context, client *gitlabclient.Client, input SAMLU
 		return SAMLUsersListOutput{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	users, resp, err := client.GL().Groups.ListSAMLUsers(input.GroupID, opts, gl.WithContext(ctx))
+	users, resp, err := client.GL().Groups.ListSAMLUsers(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return SAMLUsersListOutput{}, toolutil.WrapErrWithHint("list group SAML users", err, groupSAMLLinkHint)
 	}
@@ -341,8 +341,8 @@ func SAMLUsersList(ctx context.Context, client *gitlabclient.Client, input SAMLU
 
 // GetInput holds parameters for getting a single group SAML link.
 type GetInput struct {
-	GroupID       string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	SAMLGroupName string `json:"saml_group_name" jsonschema:"Name of the SAML group,required"`
+	GroupID       toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	SAMLGroupName string               `json:"saml_group_name" jsonschema:"Name of the SAML group,required"`
 	// Provider is a pointer because the empty string selects something: the
 	// link that names no provider.
 	Provider *string `json:"provider,omitempty" jsonschema:"Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique"`
@@ -367,7 +367,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	if input.SAMLGroupName == "" {
 		return Output{}, toolutil.ErrFieldRequired("saml_group_name")
 	}
-	link, _, err := client.GL().Groups.GetGroupSAMLLink(input.GroupID, input.SAMLGroupName, gl.WithContext(ctx),
+	link, _, err := client.GL().Groups.GetGroupSAMLLink(string(input.GroupID), input.SAMLGroupName, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"provider": input.Provider}))
 	if err != nil {
 		return Output{}, linkByNameError("get group SAML link", err)
@@ -377,11 +377,11 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 
 // AddInput holds parameters for adding a group SAML link.
 type AddInput struct {
-	GroupID       string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	SAMLGroupName string `json:"saml_group_name" jsonschema:"Name of the SAML group,required"`
-	AccessLevel   int    `json:"access_level" jsonschema:"Access level (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A SAML group link takes no other level,required"`
-	MemberRoleID  *int64 `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID the link's members get (Ultimate)"`
-	Provider      string `json:"provider,omitempty" jsonschema:"SAML provider name"`
+	GroupID       toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	SAMLGroupName string               `json:"saml_group_name" jsonschema:"Name of the SAML group,required"`
+	AccessLevel   int                  `json:"access_level" jsonschema:"Access level (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A SAML group link takes no other level,required"`
+	MemberRoleID  *int64               `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID the link's members get (Ultimate)"`
+	Provider      string               `json:"provider,omitempty" jsonschema:"SAML provider name"`
 }
 
 // Add creates a new group SAML link.
@@ -401,7 +401,7 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 	if input.Provider != "" {
 		opts.Provider = &input.Provider
 	}
-	link, _, err := client.GL().Groups.AddGroupSAMLLink(input.GroupID, opts, gl.WithContext(ctx))
+	link, _, err := client.GL().Groups.AddGroupSAMLLink(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithHint("add group SAML link", err, groupSAMLLinkHint)
 	}
@@ -410,8 +410,8 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 
 // DeleteInput holds parameters for deleting a group SAML link.
 type DeleteInput struct {
-	GroupID       string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	SAMLGroupName string `json:"saml_group_name" jsonschema:"Name of the SAML group to delete,required"`
+	GroupID       toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	SAMLGroupName string               `json:"saml_group_name" jsonschema:"Name of the SAML group to delete,required"`
 	// Provider is a pointer for the reason GetInput's is.
 	Provider *string `json:"provider,omitempty" jsonschema:"Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique"`
 }
@@ -424,7 +424,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	if input.SAMLGroupName == "" {
 		return toolutil.ErrFieldRequired("saml_group_name")
 	}
-	_, err := client.GL().Groups.DeleteGroupSAMLLink(input.GroupID, input.SAMLGroupName, gl.WithContext(ctx),
+	_, err := client.GL().Groups.DeleteGroupSAMLLink(string(input.GroupID), input.SAMLGroupName, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"provider": input.Provider}))
 	if err != nil {
 		return linkByNameError("delete group SAML link", err)

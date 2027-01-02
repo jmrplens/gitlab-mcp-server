@@ -308,7 +308,7 @@ type ImportOverrideParamsInput struct {
 type ImportFromFileInput struct {
 	FilePath       string                     `json:"file_path,omitempty" jsonschema:"Canonical path to a local export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Symlinks are resolved and escapes are rejected. Only one of file_path or content_base64 should be provided."`
 	ContentBase64  string                     `json:"content_base64,omitempty" jsonschema:"Base64-encoded export archive content. Only one of file_path or content_base64 should be provided."`
-	Namespace      string                     `json:"namespace,omitempty" jsonschema:"Namespace to import the project into, a user or group by its ID or path. GitLab deprecates it for namespace_id and namespace_path, which it reads from 18.7. Send only one of the three, and this one to an older instance. With none, the project goes into the caller's own namespace"`
+	Namespace      toolutil.StringOrInt       `json:"namespace,omitempty" jsonschema:"Namespace to import the project into, a user or group by its ID or path. GitLab deprecates it for namespace_id and namespace_path, which it reads from 18.7. Send only one of the three, and this one to an older instance. With none, the project goes into the caller's own namespace"`
 	NamespaceID    *int64                     `json:"namespace_id,omitempty" jsonschema:"ID of the user or group namespace to import the project into. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead"`
 	NamespacePath  string                     `json:"namespace_path,omitempty" jsonschema:"Full path of the user or group namespace to import the project into, such as my-group/subgroup. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead"`
 	Name           string                     `json:"name,omitempty" jsonschema:"Name for the imported project"`
@@ -414,7 +414,7 @@ var openArchive = toolutil.OpenImportArchive
 func importTarget(input ImportFromFileInput) (string, error) {
 	named := make([]string, 0, 1)
 	if input.Namespace != "" {
-		named = append(named, input.Namespace)
+		named = append(named, string(input.Namespace))
 	}
 	if input.NamespaceID != nil {
 		named = append(named, strconv.FormatInt(*input.NamespaceID, 10))
@@ -490,7 +490,7 @@ func ImportFromFile(ctx context.Context, client *gitlabclient.Client, input Impo
 
 	opts := &gl.ImportFileOptions{}
 	if input.Namespace != "" {
-		opts.Namespace = new(input.Namespace)
+		opts.Namespace = new(string(input.Namespace))
 	}
 	if input.Name != "" {
 		opts.Name = new(input.Name)

@@ -207,7 +207,7 @@ type ListInput struct {
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (e.g. thumbsup, or None/Any)"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
 	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, task or ticket, or another one the schema lists"`
-	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
+	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID. Refused beside iteration_title"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
 	CreatedAfter        string               `json:"created_after,omitempty"        jsonschema:"Return issues created after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)"`
@@ -216,6 +216,7 @@ type ListInput struct {
 	UpdatedBefore       string               `json:"updated_before,omitempty"       jsonschema:"Return issues updated before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)"`
 	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists"`
 	Sort                string               `json:"sort,omitempty"                 jsonschema:"Sort direction (asc, desc)"`
+	PlanningFilters
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }
@@ -290,7 +291,7 @@ type ListGroupInput struct {
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
 	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, task or ticket, or another one the schema lists"`
-	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
+	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID. Refused beside iteration_title"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
 	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists"`
@@ -299,6 +300,8 @@ type ListGroupInput struct {
 	CreatedBefore       string               `json:"created_before,omitempty"       jsonschema:"Return issues created before date (ISO 8601)"`
 	UpdatedAfter        string               `json:"updated_after,omitempty"        jsonschema:"Return issues updated after date (ISO 8601)"`
 	UpdatedBefore       string               `json:"updated_before,omitempty"       jsonschema:"Return issues updated before date (ISO 8601)"`
+	NonArchived         *bool                `json:"non_archived,omitempty"         jsonschema:"Whether to leave out the issues of an archived project, which GitLab does unless it is false. Pass false to return them as well"`
+	PlanningFilters
 	toolutil.PaginationInput
 }
 
@@ -639,8 +642,6 @@ func oneID(id *int64) *[]int64 {
 // Supports filtering by state, labels, milestone, search text, assignee,
 // author, negation filters, iteration, and sorting. Returns the issues with
 // pagination metadata.
-//
-//nolint:dupl // ListInput and ListGroupInput are two published tool schemas whose fields share names, and client-go types their options apart; the only way to share the copy is an embedded input struct, which would reshape both schemas.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ListOutput{}, err
@@ -649,6 +650,10 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		return ListOutput{}, errors.New("issueList: project_id is required. Use project.list to find the project ID first, then pass it as project_id")
 	}
 	assignee, filterErr := toolutil.AssigneeFilter("assignee_id", input.AssigneeID)
+	if filterErr != nil {
+		return ListOutput{}, fmt.Errorf("issueList: %w", filterErr)
+	}
+	planning, filterErr := input.read(listedBeside{input.Milestone, input.NotMilestone, input.IterationID}, true)
 	if filterErr != nil {
 		return ListOutput{}, fmt.Errorf("issueList: %w", filterErr)
 	}
@@ -677,6 +682,17 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		Confidential:        input.Confidential,
 		OrderBy:             optStr(input.OrderBy),
 		Sort:                optStr(input.Sort),
+		MilestoneID:         optStr(input.MilestoneID),
+		NotMilestoneID:      optStr(input.NotMilestoneID),
+		NotIIDs:             optIIDs(input.NotIIDs),
+		ClosedByID:          input.ClosedByID,
+		EpicID:              planning.epicID,
+		Weight:              planning.weight,
+		NotWeight:           input.NotWeight,
+		IterationTitle:      optStr(input.IterationTitle),
+		NotIterationID:      planning.notIterationID,
+		NotIterationTitle:   optStr(input.NotIterationTitle),
+		HealthStatus:        optStr(input.HealthStatus),
 	}
 	if err := applyIssueListFilters(
 		issueListFilterValues{input.CreatedAfter, input.CreatedBefore, input.UpdatedAfter, input.UpdatedBefore, input.DueDate},
@@ -909,10 +925,8 @@ func parseDueDate(s string) (*gl.ISOTime, error) {
 }
 
 // ListGroup retrieves a paginated list of issues across the projects of a
-// group that are not archived: GitLab defaults non_archived to true on this
-// route, and client-go does not model it.
-//
-//nolint:dupl // see List: the same copy between a published schema and an option type of its own.
+// group. GitLab defaults non_archived to true on this route, so the issues of
+// archived projects are left out unless the caller passes it false.
 func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroupInput) (ListGroupOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ListGroupOutput{}, err
@@ -924,8 +938,13 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 	if filterErr != nil {
 		return ListGroupOutput{}, fmt.Errorf("issueListGroup: %w", filterErr)
 	}
+	planning, filterErr := input.read(listedBeside{input.Milestone, input.NotMilestone, input.IterationID}, true)
+	if filterErr != nil {
+		return ListGroupOutput{}, fmt.Errorf("issueListGroup: %w", filterErr)
+	}
 
 	opts := &gl.ListGroupIssuesOptions{
+		NonArchived:         input.NonArchived,
 		State:               optStr(input.State),
 		Labels:              labelOptions(input.Labels),
 		NotLabels:           labelOptions(input.NotLabels),
@@ -950,6 +969,17 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 		Confidential:        input.Confidential,
 		OrderBy:             optStr(input.OrderBy),
 		Sort:                optStr(input.Sort),
+		MilestoneID:         optStr(input.MilestoneID),
+		NotMilestoneID:      optStr(input.NotMilestoneID),
+		NotIIDs:             optIIDs(input.NotIIDs),
+		ClosedByID:          input.ClosedByID,
+		EpicID:              planning.epicID,
+		Weight:              planning.weight,
+		NotWeight:           input.NotWeight,
+		IterationTitle:      optStr(input.IterationTitle),
+		NotIterationID:      planning.notIterationID,
+		NotIterationTitle:   optStr(input.NotIterationTitle),
+		HealthStatus:        optStr(input.HealthStatus),
 	}
 	if err := applyIssueListFilters(
 		issueListFilterValues{input.CreatedAfter, input.CreatedBefore, input.UpdatedAfter, input.UpdatedBefore, input.DueDate},
@@ -997,7 +1027,7 @@ type ListAllInput struct {
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
 	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, task or ticket, or another one the schema lists"`
-	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
+	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID. Refused beside iteration_title"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
 	OrderBy             string               `json:"order_by,omitempty"             jsonschema:"Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists"`
@@ -1006,6 +1036,8 @@ type ListAllInput struct {
 	CreatedBefore       string               `json:"created_before,omitempty"       jsonschema:"Return issues created before date (ISO 8601)"`
 	UpdatedAfter        string               `json:"updated_after,omitempty"        jsonschema:"Return issues updated after date (ISO 8601)"`
 	UpdatedBefore       string               `json:"updated_before,omitempty"       jsonschema:"Return issues updated before date (ISO 8601)"`
+	NonArchived         *bool                `json:"non_archived,omitempty"         jsonschema:"Whether to leave out the issues of an archived project, which GitLab does unless it is false. Pass false to return them as well"`
+	PlanningFilters
 	toolutil.PaginationInput
 }
 
@@ -1032,10 +1064,10 @@ const scopeAllRefusal = "`scope=all` is not supported on this endpoint"
 // GitLab.com has refused. GitLab Self-Managed and Dedicated accept scope=all
 // here, so the action keeps offering it, and the project and group lists
 // answer with the issues the caller can see in them whatever the instance.
-// The group list, like this one, defaults non_archived to true, which
-// client-go does not model, so it leaves out the issues of archived projects,
-// and only the project list returns them.
-const hintScopeAllRefused = "GitLab.com refused scope=all on the global issue list, a restriction it is rolling out per user and GitLab Self-Managed and Dedicated do not apply: pass scope=created_by_me or scope=assigned_to_me, or list one group's or project's issues with issue.list_group or issue.list, which return the issues the caller can see in it. The group list leaves out the issues of archived projects, as this one does, and the project list returns them"
+// The group list, like this one, defaults non_archived to true, so it leaves
+// out the issues of archived projects until it is passed false, while the
+// project list returns them always.
+const hintScopeAllRefused = "GitLab.com refused scope=all on the global issue list, a restriction it is rolling out per user and GitLab Self-Managed and Dedicated do not apply: pass scope=created_by_me or scope=assigned_to_me, or list one group's or project's issues with issue.list_group or issue.list, which return the issues the caller can see in it. The group list leaves out the issues of archived projects unless non_archived is false, as this one does, and the project list returns them"
 
 // refusesGlobalScopeAll reports whether GitLab answered err with GitLab.com's
 // refusal of scope=all on the global issue list (issue 1779).
@@ -1047,8 +1079,8 @@ func refusesGlobalScopeAll(err error) bool {
 // through as the caller wrote it, so an omitted one gets GitLab's default,
 // created_by_me: the issues the caller created, not every issue it can see,
 // which takes scope=all, and which GitLab.com may refuse on this list. Whatever
-// the scope, GitLab leaves out the issues of archived projects, since
-// non_archived defaults to true and client-go does not model it.
+// the scope, GitLab leaves out the issues of archived projects unless
+// non_archived is false.
 func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInput) (ListAllOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ListAllOutput{}, err
@@ -1057,8 +1089,13 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInpu
 	if filterErr != nil {
 		return ListAllOutput{}, fmt.Errorf("issueListAll: %w", filterErr)
 	}
+	planning, filterErr := input.read(listedBeside{input.Milestone, input.NotMilestone, input.IterationID}, false)
+	if filterErr != nil {
+		return ListAllOutput{}, fmt.Errorf("issueListAll: %w", filterErr)
+	}
 
 	opts := &gl.ListIssuesOptions{
+		NonArchived:         input.NonArchived,
 		State:               optStr(input.State),
 		Labels:              labelOptions(input.Labels),
 		NotLabels:           labelOptions(input.NotLabels),
@@ -1083,6 +1120,17 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInpu
 		Confidential:        input.Confidential,
 		OrderBy:             optStr(input.OrderBy),
 		Sort:                optStr(input.Sort),
+		MilestoneID:         optStr(input.MilestoneID),
+		NotMilestoneID:      optStr(input.NotMilestoneID),
+		NotIIDs:             optIIDs(input.NotIIDs),
+		ClosedByID:          input.ClosedByID,
+		EpicID:              planning.epicID,
+		Weight:              planning.weight,
+		NotWeight:           input.NotWeight,
+		IterationTitle:      optStr(input.IterationTitle),
+		NotIterationID:      planning.notIterationID,
+		NotIterationTitle:   optStr(input.NotIterationTitle),
+		HealthStatus:        optStr(input.HealthStatus),
 	}
 	if err := applyIssueListFilters(
 		issueListFilterValues{input.CreatedAfter, input.CreatedBefore, input.UpdatedAfter, input.UpdatedBefore, input.DueDate},

@@ -3713,7 +3713,7 @@ Action guidance:
 - group_board_get_list: Inspect one column of a group issue board, including its label, assignee, milestone, iteration, or work item status scope.
 - group_board_list: Browse the issue boards configured for a group to see how the group plans and tracks work.
 - group_board_list_lists: Enumerate the columns of a group issue board to see how its workflow stages are arranged.
-- group_board_update: Rename a group issue board or toggle its Open and Closed columns, and on Premium and Ultimate retune its assignee, milestone, label, and weight scope.
+- group_board_update: Rename a group issue board or toggle its Open and Closed columns, and where scoped boards are available retune its assignee, milestone, label, and weight scope.
 - group_board_update_list: Move a column to a new position in a group issue board to reorder its workflow stages.
 - group_export_download: Download the finished export archive for a group as a base64-encoded .tar.gz. Use this only after group_export_schedule has completed. The call fails until the archive is ready.
 - group_export_schedule: Start an asynchronous export of a whole group (subgroups, projects, and metadata) into a downloadable archive. Use this first, then poll and download with group_export_download once GitLab finishes building the archive.
@@ -3751,7 +3751,7 @@ Action guidance:
 - group_upload_download_by_secret: Use to download a file from a group's Markdown attachments store by its secret and file name, the two segments of its URL after /uploads/. The content is returned base64-encoded, up to the size one response carries.
 - group_upload_list: Use to enumerate files uploaded into a group's Markdown attachments store.
 - invited_groups: List the groups invited to this group. Use when the user asks which groups were invited (directly or by inheritance) to collaborate on a group.
-- issues: List issues across a group and its projects. Use this when the prompt scopes work to a group or subgroup rather than a single project. GitLab leaves out the issues of archived projects and this action cannot ask for them, so list an archived project's issues with issue.list.
+- issues: List issues across a group and its projects. Use this when the prompt scopes work to a group or subgroup rather than a single project. GitLab leaves out the issues of archived projects unless non_archived is false. For one archived project alone, use issue.list.
 - list: List groups visible to the authenticated user. Use search, owned, min_access_level, and pagination when the user asks for matching or accessible groups.
 - member_direct_list: List only the direct members of a group, leaving out anyone who reaches it through an ancestor group or an invited group. group.members lists every member, the inherited ones included.
 - members: List the direct and inherited members of a group. Use query, user_ids, show_seat_info, and pagination when the user asks who belongs to a group or at what access level.
@@ -3867,6 +3867,7 @@ Parameter guidance:
 - invited_groups.group_id: scope_group. Source: Group numeric ID or full path whose invited groups are listed.
 - invited_groups.relation. Source: Inheritance filter: direct, inherited, or both. Avoid: relation filters by how the invitation reaches the group. It is not an access level.
 - issues.group_id: scope_group. Source: Group ID or full group path from the user's request. Avoid: Use group_id for group paths or IDs. Use project_id only with issue.list for a single project.
+- issues.milestone_id: milestone_id. Source: Milestone ID (project- or group-scoped, depending on the endpoint).
 - list.search. Source: Group name/path keywords from the user query. Avoid: search filters visible groups. It does not accept project paths.
 - member_direct_list.group_id: scope_group. Source: Group numeric ID or full path whose direct members are listed.
 - members.group_id: scope_group. Source: Group numeric ID or full path whose members are listed.
@@ -6026,8 +6027,8 @@ Action guidance:
 - link_get: Get one issue link by its issue_link_id. Use issue.link_list first to find the issue_link_id, then this for the link's source/target issue details.
 - link_list: List every issue linked to a source issue, with the type of each link. Use after locating the source issue with issue.get or issue.list to inspect its relationships, then issue.link_get for one link's details.
 - list: List issues in one project. Use filters such as state, labels, search, assignee_username, milestone, order_by, sort, and pagination when the prompt asks for matching or recent issues in a known project.
-- list_all: List issues across projects. When scope is omitted GitLab answers scope=created_by_me, only the issues the caller created. Pass scope=assigned_to_me for the caller's assigned issues, or scope=all for every issue the caller can see in a project that is not archived, which GitLab Self-Managed and Dedicated accept. Whatever the scope, GitLab leaves out the issues of archived projects and this action cannot ask for them, so list an archived project's issues with issue.list. GitLab.com may refuse scope=all on this list with 400, a restriction it is rolling out per user. When it does, pass scope=created_by_me or scope=assigned_to_me, or list one group's or project's issues with issue.list_group or issue.list, which return the issues the caller can see in it, the group list leaving out its archived projects' issues as well.
-- list_group: List issues across a group and its subgroups and projects. Use when work is scoped to a group rather than a single project. GitLab leaves out the issues of archived projects and this action cannot ask for them, so list an archived project's issues with issue.list.
+- list_all: List issues across projects. When scope is omitted GitLab answers scope=created_by_me, only the issues the caller created. Pass scope=assigned_to_me for the caller's assigned issues, or scope=all for every issue the caller can see in a project that is not archived, which GitLab Self-Managed and Dedicated accept. Whatever the scope, GitLab leaves out the issues of archived projects unless non_archived is false. GitLab.com may refuse scope=all on this list with 400, a restriction it is rolling out per user. When it does, pass scope=created_by_me or scope=assigned_to_me, or list one group's or project's issues with issue.list_group or issue.list, which return the issues the caller can see in it, the group list leaving out its archived projects' issues by default as well.
+- list_group: List issues across a group and its subgroups and projects. Use when work is scoped to a group rather than a single project. GitLab leaves out the issues of archived projects unless non_archived is false. For one archived project alone, use issue.list.
 - move: Move an issue to a different project, preserving its discussion and metadata. Destructive: the issue is closed where it was and recreated in the target project under another IID, and moving it back creates a third issue rather than restoring the first, so confirm with the user first.
 - mrs_closing: List merge requests that will close this issue when merged (those referencing it with a closing keyword).
 - mrs_related: List merge requests related to this issue (those mentioning it), a broader set than the closing MRs.
@@ -6188,10 +6189,13 @@ Parameter guidance:
 - link_get.project_id: project. Source: Project that owns the issue holding the link.
 - link_list.issue_iid: source_issue. Source: IID of the issue whose links are listed. Avoid: Use the issue IID, not its global ID.
 - link_list.project_id: project. Source: Project that owns the source issue.
+- list.milestone_id: milestone_id. Source: Milestone ID (project- or group-scoped, depending on the endpoint).
 - list.order_by: issue_list_sort_field. Source: Field requested for sorting, such as created_at or updated_at for recent or oldest issues, or title for alphabetical order. Avoid: Combine order_by with sort. Do not pass natural-language phrases like newest first as the field value.
 - list.project_id: scope_project. Source: Project ID or namespace path whose issues should be listed. Avoid: Use project_id for the project scope. Use group_id only with issue.list_group.
 - list.search. Source: Keywords from the user's issue title or description request. Avoid: search narrows within the selected project. It does not replace project_id.
+- list_all.milestone_id: milestone_id. Source: Milestone ID (project- or group-scoped, depending on the endpoint).
 - list_group.group_id: scope_group. Source: Group ID or URL-encoded path (e.g. "my-group" or "my-group/sub").
+- list_group.milestone_id: milestone_id. Source: Milestone ID (project- or group-scoped, depending on the endpoint).
 - move.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - mrs_closing.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - mrs_related.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -10435,7 +10439,7 @@ Action guidance:
 - board_list_get: Fetch one column of an issue board to inspect its label, assignee, milestone, iteration, or work item status scope and issue limits.
 - board_list_list: Enumerate the columns of an issue board in order to see how the kanban workflow stages are arranged.
 - board_list_update: Move an issue board column to a new position to reorder the kanban workflow stages.
-- board_update: Rename an issue board or toggle its Open and Closed columns, and on Premium and Ultimate retune its assignee, milestone, label, and weight scope.
+- board_update: Rename an issue board or toggle its Open and Closed columns, and where scoped boards are available retune its assignee, milestone, label, and weight scope.
 - clear_runner_cache: Clear a project's CI/CD runner caches, as the Clear runner caches button of its pipelines page does. Send project_id. GitLab moves the project to a new cache index and deletes no stored cache: jobs stop using the caches saved before the clear and save new ones under the new index. Each call moves the index again, so do not repeat it to retry. Requires the Maintainer or Owner role.
 - create: Create a new project in a namespace you can write to. Provide name, path or both (GitLab derives the one left out), and optionally namespace_id, visibility, description. Use create_for_user to create on behalf of another user as admin.
 - create_for_user: Create a project owned by a specific user (admin only). Provide user_id and name. The project is created in that user's personal namespace.
@@ -13569,12 +13573,12 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 Use {"action":"code","params":{...}}. The only top-level keys are action and params.
 Action params schema: gitlab://tools/gitlab_search.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so search.code is {"action":"code"} on this one.
 Action guidance:
-- code: Search code blobs and file contents. Use for text, symbols, snippets, or filenames inside repositories. Do not use for project or repository name discovery. num_context_lines asks advanced or exact search for more or fewer lines around each match, and regex chooses a regular expression or literal text on exact search.
+- code: Search code blobs and file contents. Use for text, symbols, snippets, or filenames inside repositories. Do not use for project or repository name discovery. num_context_lines asks advanced or exact search for more or fewer lines around each match, and regex chooses a regular expression or literal text on exact search. A group or instance search leaves archived projects out unless include_archived is true.
 - commits: Search commit messages across global, group (group_id), or project (project_id) scope. Use to find commits by message keywords. Use repository.commit_get when the SHA is already known.
 - glql: Run a GLQL (GitLab Query Language) query over work items, merge requests, pipelines, jobs, projects and the other sources search.glql_schema lists, across a project or a group. glql_yaml is either the bare query, such as project = "group/project" AND type = Issue AND state = opened, or YAML with a query key and optional fields (comma-separated, title by default), group, project, limit (1 to 100), sort (such as created desc) and mode (analytics, with dimensions and metrics) keys. Answers up to limit nodes with the requested fields and data.pageInfo. To read the next page, send the same glql_yaml with after set to data.pageInfo.endCursor. A query GitLab cannot compile is refused with its reason. Served by GitLab 18.7 and later.
 - glql_schema: Read the GLQL schema before writing a query for search.glql: each data source (WorkItems, MergeRequests, Pipelines, Jobs, Projects and more) with, per query mode, the scopes it can be queried in, its filter, display and sort fields and, in analytics mode, its dimensions and metrics, plus the operators, value kinds, reference types, functions and display types of the language. Takes no parameters and answers the same document to every caller. Served by GitLab 19.3 and later.
-- issues: Search issues by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt gives keywords. If it already names a project plus an issue number, use issue.get instead. order_by with sort orders the results by created_at or title.
-- merge_requests: Search merge requests by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt names keywords from an MR rather than a specific MR IID in a known project. order_by with sort orders the results by created_at or title.
+- issues: Search issues by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt gives keywords. If it already names a project plus an issue number, use issue.get instead. state and confidential narrow the results, and order_by with sort orders them by created_at or title.
+- merge_requests: Search merge requests by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt names keywords from an MR rather than a specific MR IID in a known project. state narrows the results, and order_by with sort orders them by created_at or title.
 - milestones: Search milestones by title and description across global, group (group_id), or project (project_id) scope. Use to locate a milestone by name when its ID is unknown.
 - notes: Search note bodies within a single project (project_id is required). Use to find comments on issues, merge requests, or commits that mention given keywords.
 - projects: Search project records by fuzzy project name, path fragment, namespace, or description. Use for broad discovery across many projects. If the prompt gives one exact namespace path like group/project and asks for metadata, use project.get instead. Do not use for code contents.

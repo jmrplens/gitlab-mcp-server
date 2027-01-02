@@ -521,6 +521,7 @@ func TestAssemble_RealCatalog_RegistrationFeaturesAndGitLabDotCom_AreMarked(t *t
 		"project.update":                   {"`mirror` (Premium, Registration Features)", "`web_based_commit_signing_enabled` (GitLab.com)", "`visibility` |"},
 		"group.wiki_list":                  {"`group_id` |"},
 		"search.code":                      {"`num_context_lines` (Premium, Registration Features)", "`advanced` (Premium, Registration Features)"},
+		"search.merge_requests":            {"`author_username` (Premium, Registration Features)", "`source_branch` (Premium, Registration Features)", "`state` |"},
 		"project.integration_delete":       {"`google-cloud-platform-artifact-registry` (GitLab.com)", "`github` (Premium, Registration Features)"},
 		"project.integration_delete_group": {"`workday` (Ultimate, GitLab.com)"},
 	} {

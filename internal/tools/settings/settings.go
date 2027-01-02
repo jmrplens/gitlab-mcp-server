@@ -108,7 +108,7 @@ type UpdateOutput struct {
 // It accepts a map of setting keys and values and sends them in one request:
 // the settings client-go's UpdateSettingsOptions models through it, the nulls
 // among them, which that struct leaves out, by hand ([clearSettings]), and the
-// ones it does not model ([unmodeledSettings]) beside them.
+// ones it does not model ([unmodeledSettingParams]) beside them.
 //
 // A patch is all or nothing. encoding/json drops a member its target does not
 // carry without a word, and GitLab drops a param its route does not declare
@@ -187,7 +187,7 @@ const maxNamedSettings = 20
 // unsendable is what a patch holds that cannot be sent as written, by the
 // reason, each entry in the words the refusal gives it.
 type unsendable struct {
-	// unknown are the names neither client-go nor [unmodeledSettings] has.
+	// unknown are the names neither client-go nor [describedSettings] has.
 	unknown []string
 	// undeclared are the settings client-go models and the update route does
 	// not declare ([undeclaredSettingKeys]), which GitLab would discard.
@@ -206,12 +206,12 @@ type unsendable struct {
 	hidden []string
 }
 
-// unsendableSettings reads a patch for what cannot be sent as written. The
-// value of a setting client-go models is left to its options struct and to
-// GitLab, but for a null, which that struct would leave out in silence or,
-// inside a list or a map, turn into a value, and for the members of an object,
-// which it and GitLab drop the same way; one it
-// does not model has no struct to refuse it.
+// unsendableSettings reads a patch for what cannot be sent as written. A
+// setting of [describedSettings] is held to its row, whether or not client-go
+// models it. The value of any other one client-go models is left to its options
+// struct and to GitLab, but for a null, which that struct would leave out in
+// silence or, inside a list or a map, turn into a value, and for the members of
+// an object, which it and GitLab drop the same way.
 func unsendableSettings(patch map[string]any) unsendable {
 	var found unsendable
 	modeled, clearable := modeledSettingKeys(), clearableSettings().Set
@@ -224,9 +224,12 @@ func unsendableSettings(patch map[string]any) unsendable {
 		if _, ok := modeled[name]; ok {
 			_, dropped := undeclaredSettingKeys[name]
 			_, clears := clearable[name]
+			spec, described := describedSettings[name]
 			switch {
 			case dropped:
 				found.undeclared = append(found.undeclared, key)
+			case described && !spec.accepts(patch[key]):
+				found.misfits = append(found.misfits, spec.misfit(key))
 			case patch[key] == nil && !clears:
 				found.misfits = append(found.misfits, fmt.Sprintf(takesNoNull, key))
 			default:
@@ -242,12 +245,12 @@ func unsendableSettings(patch map[string]any) unsendable {
 			found.renamed = append(found.renamed, fmt.Sprintf("for %s, send %s", key, present))
 			continue
 		}
-		spec, ok := unmodeledSettings[key]
+		spec, ok := describedSettings[key]
 		switch {
 		case !ok:
 			found.unknown = append(found.unknown, key)
 		case !spec.accepts(patch[key]):
-			found.misfits = append(found.misfits, fmt.Sprintf("%s takes %s (%s)", key, spec.takes(), strings.TrimSuffix(spec.about, ".")))
+			found.misfits = append(found.misfits, spec.misfit(key))
 		default:
 			found.lost = withLost(found.lost, spec.lostMembers(key, patch[key], false))
 		}
@@ -332,7 +335,7 @@ func namedSettings(entries []string) string {
 
 // undeclaredSettingKeys are the settings client-go's update options model and
 // GitLab's PUT /application/settings does not declare, as the pinned live
-// record of GitLab 19.7.0 and client-go v3.73.0 have them. GitLab's handler
+// record of GitLab 19.7.0 and client-go v3.81.1 have them. GitLab's handler
 // reads the declared params alone, so a patch naming one of these beside a
 // setting it takes is applied without it and answered 200.
 //

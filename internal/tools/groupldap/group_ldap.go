@@ -91,7 +91,7 @@ func toOutput(l *gl.LDAPGroupLink) Output {
 
 // ListInput holds parameters for listing group LDAP links.
 type ListInput struct {
-	GroupID string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 }
 
 // groupExists reports whether a group is reachable. It is used only to
@@ -110,9 +110,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if input.GroupID == "" {
 		return ListOutput{}, toolutil.ErrFieldRequired("group_id")
 	}
-	links, _, err := client.GL().Groups.ListGroupLDAPLinks(input.GroupID, gl.WithContext(ctx))
+	links, _, err := client.GL().Groups.ListGroupLDAPLinks(string(input.GroupID), gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusNotFound) && groupExists(ctx, client, input.GroupID) {
+		if toolutil.IsHTTPStatus(err, http.StatusNotFound) && groupExists(ctx, client, string(input.GroupID)) {
 			return ListOutput{Links: []Output{}}, nil
 		}
 		return ListOutput{}, toolutil.WrapErrWithHint("list group LDAP links", err, groupLDAPHint)
@@ -126,12 +126,12 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 // AddInput holds parameters for adding a group LDAP link.
 type AddInput struct {
-	GroupID      string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	CN           string `json:"cn,omitempty" jsonschema:"LDAP Common Name (CN) of the group to link. Send exactly one of cn or filter, not both."`
-	Filter       string `json:"filter,omitempty" jsonschema:"LDAP filter selecting the users to link. Send exactly one of cn or filter, not both."`
-	GroupAccess  int    `json:"group_access" jsonschema:"Default access level for members of the LDAP group (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). An LDAP group link takes Minimal access on a subgroup as well, and no other level,required"`
-	Provider     string `json:"provider" jsonschema:"LDAP provider name,required"`
-	MemberRoleID *int64 `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID the link's members get (Ultimate)"`
+	GroupID      toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	CN           string               `json:"cn,omitempty" jsonschema:"LDAP Common Name (CN) of the group to link. Send exactly one of cn or filter, not both."`
+	Filter       string               `json:"filter,omitempty" jsonschema:"LDAP filter selecting the users to link. Send exactly one of cn or filter, not both."`
+	GroupAccess  int                  `json:"group_access" jsonschema:"Default access level for members of the LDAP group (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). An LDAP group link takes Minimal access on a subgroup as well, and no other level,required"`
+	Provider     string               `json:"provider" jsonschema:"LDAP provider name,required"`
+	MemberRoleID *int64               `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID the link's members get (Ultimate)"`
 }
 
 // Add creates a new group LDAP link.
@@ -157,7 +157,7 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 	if input.Filter != "" {
 		opts.Filter = &input.Filter
 	}
-	link, _, err := client.GL().Groups.AddGroupLDAPLink(input.GroupID, opts, gl.WithContext(ctx))
+	link, _, err := client.GL().Groups.AddGroupLDAPLink(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithHint(opAddLink, err, groupLDAPLinkHint)
 	}
@@ -166,10 +166,10 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 
 // DeleteWithCNOrFilterInput holds parameters for deleting a group LDAP link by CN or filter.
 type DeleteWithCNOrFilterInput struct {
-	GroupID  string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	CN       string `json:"cn,omitempty" jsonschema:"LDAP Common Name of the link to delete. Send exactly one of cn or filter, not both."`
-	Filter   string `json:"filter,omitempty" jsonschema:"LDAP filter of the link to delete. Send exactly one of cn or filter, not both."`
-	Provider string `json:"provider,omitempty" jsonschema:"LDAP provider name,required"`
+	GroupID  toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	CN       string               `json:"cn,omitempty" jsonschema:"LDAP Common Name of the link to delete. Send exactly one of cn or filter, not both."`
+	Filter   string               `json:"filter,omitempty" jsonschema:"LDAP filter of the link to delete. Send exactly one of cn or filter, not both."`
+	Provider string               `json:"provider,omitempty" jsonschema:"LDAP provider name,required"`
 }
 
 // DeleteWithCNOrFilter deletes a group LDAP link by CN or filter.
@@ -190,7 +190,7 @@ func DeleteWithCNOrFilter(ctx context.Context, client *gitlabclient.Client, inpu
 	if input.Provider != "" {
 		opts.Provider = &input.Provider
 	}
-	_, err := client.GL().Groups.DeleteGroupLDAPLinkWithCNOrFilter(input.GroupID, opts, gl.WithContext(ctx))
+	_, err := client.GL().Groups.DeleteGroupLDAPLinkWithCNOrFilter(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return toolutil.WrapErrWithHint(opDeleteLink, err, groupLDAPLinkHint)
 	}
@@ -199,7 +199,7 @@ func DeleteWithCNOrFilter(ctx context.Context, client *gitlabclient.Client, inpu
 
 // SyncInput holds parameters for triggering a group LDAP sync.
 type SyncInput struct {
-	GroupID string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 }
 
 // Sync triggers a synchronization of the group's LDAP group links. The GitLab
@@ -209,7 +209,7 @@ func Sync(ctx context.Context, client *gitlabclient.Client, input SyncInput) (De
 	if input.GroupID == "" {
 		return DeleteOutput{}, toolutil.ErrFieldRequired("group_id")
 	}
-	_, err := client.GL().Groups.SyncGroupWithLDAP(input.GroupID, gl.WithContext(ctx))
+	_, err := client.GL().Groups.SyncGroupWithLDAP(string(input.GroupID), gl.WithContext(ctx))
 	if err != nil {
 		return DeleteOutput{}, toolutil.WrapErrWithHint("sync group with LDAP", err, groupLDAPHint)
 	}
@@ -218,9 +218,9 @@ func Sync(ctx context.Context, client *gitlabclient.Client, input SyncInput) (De
 
 // DeleteForProviderInput holds parameters for deleting a group LDAP link for a specific provider.
 type DeleteForProviderInput struct {
-	GroupID  string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Provider string `json:"provider" jsonschema:"LDAP provider name,required"`
-	CN       string `json:"cn" jsonschema:"LDAP Common Name,required"`
+	GroupID  toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	Provider string               `json:"provider" jsonschema:"LDAP provider name,required"`
+	CN       string               `json:"cn" jsonschema:"LDAP Common Name,required"`
 }
 
 // DeleteForProvider deletes a group LDAP link for a specific provider.
@@ -234,7 +234,7 @@ func DeleteForProvider(ctx context.Context, client *gitlabclient.Client, input D
 	if input.CN == "" {
 		return toolutil.ErrFieldRequired("cn")
 	}
-	_, err := client.GL().Groups.DeleteGroupLDAPLinkForProvider(input.GroupID, input.Provider, input.CN, gl.WithContext(ctx))
+	_, err := client.GL().Groups.DeleteGroupLDAPLinkForProvider(string(input.GroupID), input.Provider, input.CN, gl.WithContext(ctx))
 	if err != nil {
 		return toolutil.WrapErrWithHint("delete group LDAP link for provider", err, groupLDAPProviderHint)
 	}

@@ -10496,20 +10496,8 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
-        "additional_purchased_storage_ends_on": {
-          "type": [
-            "null",
-            "string"
-          ]
-        },
-        "additional_purchased_storage_size": {
-          "type": [
-            "null",
-            "integer"
-          ]
-        },
         "avatar_url": {
           "type": "string"
         },
@@ -10546,12 +10534,6 @@
           "type": [
             "null",
             "string"
-          ]
-        },
-        "extra_shared_runners_minutes_limit": {
-          "type": [
-            "null",
-            "integer"
           ]
         },
         "full_path": {
@@ -10623,12 +10605,6 @@
             "integer"
           ]
         },
-        "shared_runners_minutes_limit": {
-          "type": [
-            "null",
-            "integer"
-          ]
-        },
         "trial": {
           "type": [
             "null",
@@ -10650,11 +10626,7 @@
         "name",
         "path",
         "kind",
-        "full_path",
-        "shared_runners_minutes_limit",
-        "extra_shared_runners_minutes_limit",
-        "additional_purchased_storage_size",
-        "additional_purchased_storage_ends_on"
+        "full_path"
       ],
       "type": "object"
     },
@@ -12392,10 +12364,6 @@
         },
         "sidekiq_destination_shard_redis": {
           "description": "Redis shard the jobs were routed to",
-          "type": "string"
-        },
-        "subscription_plan": {
-          "description": "Subscription plan of the root namespace, GitLab.com only",
           "type": "string"
         },
         "user": {
@@ -20833,12 +20801,12 @@
   },
   {
     "name": "gitlab_board_update",
-    "description": "Update an issue board's name or list visibility, and on Premium and Ultimate its scope (assignee, milestone, labels, weight). Returns: the updated board with its project, scope, and lists. See also: gitlab_board_get, gitlab_board_delete, gitlab_board_list.",
+    "description": "Update an issue board's name or list visibility, and where scoped boards are available its scope (assignee, milestone, labels, weight). Returns: the updated board with its project, scope, and lists. See also: gitlab_board_get, gitlab_board_delete, gitlab_board_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "assignee_id": {
-          "description": "User ID of the assignee the board is scoped to. Pass 0 to remove the assignee from the scope. Omit the field to leave it untouched",
+          "description": "User ID of the assignee the board is scoped to. A scope needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it. Pass 0 to remove the assignee from the scope. Omit the field to leave it untouched",
           "type": [
             "null",
             "integer"
@@ -20863,7 +20831,7 @@
           ]
         },
         "labels": {
-          "description": "Label names the board is scoped to. Pass [] to remove every label from the scope. Omit the field to leave it untouched",
+          "description": "Label names the board is scoped to. Needs what assignee_id needs. Pass [] to remove every label from the scope. Omit the field to leave it untouched",
           "items": {
             "type": "string"
           },
@@ -20873,7 +20841,7 @@
           ]
         },
         "milestone_id": {
-          "description": "Milestone ID the board is scoped to: 0 for issues with no milestone, -1 to remove the milestone from the scope, -2 for upcoming and -3 for started milestones. Omit the field to leave it untouched",
+          "description": "Milestone ID the board is scoped to: 0 for issues with no milestone, -1 to remove the milestone from the scope, -2 for upcoming and -3 for started milestones. Needs what assignee_id needs. Omit the field to leave it untouched",
           "type": [
             "null",
             "integer"
@@ -20891,7 +20859,7 @@
           ]
         },
         "weight": {
-          "description": "Weight from 0 to 9 the board is scoped to",
+          "description": "Weight from 0 to 9 the board is scoped to. Needs what assignee_id needs",
           "type": [
             "null",
             "integer"
@@ -26004,7 +25972,10 @@
         },
         "start_project": {
           "description": "Project ID or path of the source project to start the branch from (for cross-project commits)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "start_sha": {
           "description": "SHA to start from if target branch does not exist (alternative to start_branch)",
@@ -38699,6 +38670,20 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "admin_ai_catalog_item": {
+          "description": "Allow creating, editing and deleting custom agents and flows in a project's AI catalog. GitLab 19.0 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_ai_catalog_item_consumer": {
+          "description": "Allow enabling, disabling and configuring AI catalog items for a project. GitLab 19.0 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "admin_cicd_variables": {
           "description": "Allow admin CI/CD variables",
           "type": [
@@ -38720,6 +38705,13 @@
             "boolean"
           ]
         },
+        "admin_integrations": {
+          "description": "Allow managing the integrations with external applications of a group or project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "admin_merge_request": {
           "description": "Allow admin merge requests",
           "type": [
@@ -38727,8 +38719,36 @@
             "boolean"
           ]
         },
+        "admin_protected_branch": {
+          "description": "Allow managing the protected branches and branch rules of a project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_protected_environments": {
+          "description": "Allow managing the protected environments of a group or project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "admin_push_rules": {
           "description": "Allow admin push rules",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_runners": {
+          "description": "Allow managing the runners of a group or project and their settings. Needs read_runners as well, unless the base access level includes it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_security_attributes": {
+          "description": "Allow managing security categories and attributes. Needs read_security_attribute as well, unless the base access level includes it",
           "type": [
             "null",
             "boolean"
@@ -38755,8 +38775,22 @@
             "boolean"
           ]
         },
+        "apply_security_scan_profiles": {
+          "description": "Allow applying security scan profiles. GitLab 18.9 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "archive_project": {
           "description": "Allow archive project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "archive_subgroup": {
+          "description": "Allow archiving and unarchiving subgroups, but not a top-level group. GitLab 19.6 or later",
           "type": [
             "null",
             "boolean"
@@ -38766,9 +38800,30 @@
           "description": "Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level",
           "type": "integer"
         },
+        "create_security_scan_profiles": {
+          "description": "Allow creating security scan profiles. GitLab 19.3 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "delete_security_scan_profiles": {
+          "description": "Allow deleting security scan profiles. GitLab 19.3 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "description": {
           "description": "Description of the custom role",
           "type": "string"
+        },
+        "destroy_package": {
+          "description": "Allow deleting packages and package files from the package registry. GitLab 19.2 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "dismiss_vulnerability": {
           "description": "Allow dismissing vulnerabilities, with an optional comment and reason. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later",
@@ -38823,6 +38878,27 @@
           "description": "Name of the custom role. GitLab names a role created without one",
           "type": "string"
         },
+        "pull_container_image": {
+          "description": "Allow pulling images from the container registry. GitLab 19.6 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "push_container_image": {
+          "description": "Allow pushing images to a project's container registry. Needs pull_container_image as well, unless the base access level includes it. GitLab 19.6 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_agent_artifacts": {
+          "description": "Allow reading GitLab Duo Agent Platform artifacts, audit events and session metadata included. GitLab 19.2 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_code": {
           "description": "Allow read code",
           "type": [
@@ -38830,8 +38906,22 @@
             "boolean"
           ]
         },
+        "read_compliance_dashboard": {
+          "description": "Allow reading the compliance center of a group or project, adherence and violations included",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_container_registry_protection_rule": {
           "description": "Allow read-only access to a project's container registry protection rules, for repositories and for tags, immutable tag rules included. GitLab 19.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_crm_contact": {
+          "description": "Allow reading a group's customer relations contacts",
           "type": [
             "null",
             "boolean"
@@ -38858,6 +38948,27 @@
             "boolean"
           ]
         },
+        "read_security_attribute": {
+          "description": "Allow read-only access to security categories and attributes. GitLab 18.6 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_security_scan_profiles": {
+          "description": "Allow reading security scan profiles. GitLab 18.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_virtual_registry": {
+          "description": "Allow resolving packages through the virtual registries of a top-level group. GitLab 18.10 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_vulnerability": {
           "description": "Allow read vulnerability",
           "type": [
@@ -38874,6 +38985,20 @@
         },
         "remove_project": {
           "description": "Allow remove project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_sec_ai_workflow_settings": {
+          "description": "Allow updating a project's security AI workflow settings, such as SAST vulnerability resolution. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.1 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_security_scan_profiles": {
+          "description": "Allow updating security scan profiles. GitLab 19.3 or later",
           "type": [
             "null",
             "boolean"
@@ -39604,6 +39729,20 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "admin_ai_catalog_item": {
+          "description": "Allow creating, editing and deleting custom agents and flows in a project's AI catalog. GitLab 19.0 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_ai_catalog_item_consumer": {
+          "description": "Allow enabling, disabling and configuring AI catalog items for a project. GitLab 19.0 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "admin_cicd_variables": {
           "description": "Allow admin CI/CD variables",
           "type": [
@@ -39625,6 +39764,13 @@
             "boolean"
           ]
         },
+        "admin_integrations": {
+          "description": "Allow managing the integrations with external applications of a group or project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "admin_merge_request": {
           "description": "Allow admin merge requests",
           "type": [
@@ -39632,8 +39778,36 @@
             "boolean"
           ]
         },
+        "admin_protected_branch": {
+          "description": "Allow managing the protected branches and branch rules of a project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_protected_environments": {
+          "description": "Allow managing the protected environments of a group or project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "admin_push_rules": {
           "description": "Allow admin push rules",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_runners": {
+          "description": "Allow managing the runners of a group or project and their settings. Needs read_runners as well, unless the base access level includes it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_security_attributes": {
+          "description": "Allow managing security categories and attributes. Needs read_security_attribute as well, unless the base access level includes it",
           "type": [
             "null",
             "boolean"
@@ -39660,8 +39834,22 @@
             "boolean"
           ]
         },
+        "apply_security_scan_profiles": {
+          "description": "Allow applying security scan profiles. GitLab 18.9 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "archive_project": {
           "description": "Allow archive project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "archive_subgroup": {
+          "description": "Allow archiving and unarchiving subgroups, but not a top-level group. GitLab 19.6 or later",
           "type": [
             "null",
             "boolean"
@@ -39671,9 +39859,30 @@
           "description": "Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level",
           "type": "integer"
         },
+        "create_security_scan_profiles": {
+          "description": "Allow creating security scan profiles. GitLab 19.3 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "delete_security_scan_profiles": {
+          "description": "Allow deleting security scan profiles. GitLab 19.3 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "description": {
           "description": "Description of the custom role",
           "type": "string"
+        },
+        "destroy_package": {
+          "description": "Allow deleting packages and package files from the package registry. GitLab 19.2 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "dismiss_vulnerability": {
           "description": "Allow dismissing vulnerabilities, with an optional comment and reason. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later",
@@ -39721,6 +39930,27 @@
           "description": "Name of the custom role. GitLab names a role created without one",
           "type": "string"
         },
+        "pull_container_image": {
+          "description": "Allow pulling images from the container registry. GitLab 19.6 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "push_container_image": {
+          "description": "Allow pushing images to a project's container registry. Needs pull_container_image as well, unless the base access level includes it. GitLab 19.6 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_agent_artifacts": {
+          "description": "Allow reading GitLab Duo Agent Platform artifacts, audit events and session metadata included. GitLab 19.2 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_code": {
           "description": "Allow read code",
           "type": [
@@ -39728,8 +39958,22 @@
             "boolean"
           ]
         },
+        "read_compliance_dashboard": {
+          "description": "Allow reading the compliance center of a group or project, adherence and violations included",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_container_registry_protection_rule": {
           "description": "Allow read-only access to a project's container registry protection rules, for repositories and for tags, immutable tag rules included. GitLab 19.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_crm_contact": {
+          "description": "Allow reading a group's customer relations contacts",
           "type": [
             "null",
             "boolean"
@@ -39756,6 +40000,27 @@
             "boolean"
           ]
         },
+        "read_security_attribute": {
+          "description": "Allow read-only access to security categories and attributes. GitLab 18.6 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_security_scan_profiles": {
+          "description": "Allow reading security scan profiles. GitLab 18.7 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_virtual_registry": {
+          "description": "Allow resolving packages through the virtual registries of a top-level group. GitLab 18.10 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_vulnerability": {
           "description": "Allow read vulnerability",
           "type": [
@@ -39772,6 +40037,20 @@
         },
         "remove_project": {
           "description": "Allow remove project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_sec_ai_workflow_settings": {
+          "description": "Allow updating a project's security AI workflow settings, such as SAST vulnerability resolution. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.1 or later",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_security_scan_profiles": {
+          "description": "Allow updating security scan profiles. GitLab 19.3 or later",
           "type": [
             "null",
             "boolean"
@@ -45448,7 +45727,6 @@
             "external-wiki",
             "git-guardian",
             "gitlab-slack-application",
-            "google-cloud-platform-workload-identity-federation",
             "hangouts-chat",
             "harbor",
             "irker",
@@ -45473,7 +45751,6 @@
             "unify-circuit",
             "webex-teams",
             "youtrack",
-            "workday",
             "zentao"
           ],
           "type": "string"
@@ -45899,7 +46176,7 @@
           ]
         },
         "slug": {
-          "description": "Integration slug. The API cannot disable jira-cloud-app. slack-application is an earlier name of gitlab-slack-application. slack-slash-commands is taken before GitLab 19.0 alone. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or, on a self-managed Enterprise Edition without a license, Service Ping with the paid features it opens turned on",
+          "description": "Integration slug. The API cannot disable jira-cloud-app. slack-application is an earlier name of gitlab-slack-application. slack-slash-commands is taken before GitLab 19.0 alone. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on",
           "enum": [
             "asana",
             "assembla",
@@ -45919,7 +46196,6 @@
             "external-wiki",
             "git-guardian",
             "gitlab-slack-application",
-            "google-cloud-platform-workload-identity-federation",
             "hangouts-chat",
             "harbor",
             "irker",
@@ -45946,7 +46222,6 @@
             "youtrack",
             "apple-app-store",
             "github",
-            "google-cloud-platform-artifact-registry",
             "google-play",
             "jenkins",
             "slack-application"
@@ -61657,7 +61932,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "resolved": {
           "description": "true resolves the thread and false reopens it",
@@ -61905,7 +62183,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "name": {
           "description": "Emoji name without colons (e.g. thumbsup)",
@@ -62026,7 +62307,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -62085,7 +62369,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -62194,7 +62481,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -67387,7 +67677,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "name": {
           "description": "Emoji name without colons (e.g. thumbsup)",
@@ -67513,7 +67806,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "note_id": {
           "description": "Numeric ID of the note on the epic",
@@ -67577,7 +67873,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "note_id": {
           "description": "Numeric ID of the note on the epic",
@@ -67691,7 +67990,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "note_id": {
           "description": "Numeric ID of the note on the epic",
@@ -68650,7 +68952,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the source epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "link_type": {
           "description": "Kind of relation: relates_to (GitLab's default), blocks (the source epic blocks the target) or is_blocked_by",
@@ -68667,7 +68972,10 @@
         },
         "target_group_id": {
           "description": "Full path or numeric ID of the group the target epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -69140,7 +69448,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "related_epic_link_id": {
           "description": "ID of the link, the related_epic_link_id group.epic_related_list answers for each related epic",
@@ -69619,7 +69930,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group whose related epic links are listed (its subgroups' links included)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -70161,7 +70475,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -70746,7 +71063,10 @@
         },
         "full_path": {
           "description": "Full path or numeric ID of the group the epic belongs to",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -78089,7 +78409,6 @@
             "external-wiki",
             "git-guardian",
             "gitlab-slack-application",
-            "google-cloud-platform-workload-identity-federation",
             "hangouts-chat",
             "harbor",
             "irker",
@@ -78115,7 +78434,6 @@
             "unify-circuit",
             "webex-teams",
             "youtrack",
-            "workday",
             "zentao"
           ],
           "type": "string"
@@ -78314,7 +78632,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "health_status": {
           "description": "Filter by health status: on_track, needs_attention, at_risk, none for issues with no health status, or any for issues with one",
@@ -79284,7 +79605,7 @@
           ]
         },
         "slug": {
-          "description": "Integration slug. slack-slash-commands is taken before GitLab 19.0 alone. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or, on a self-managed Enterprise Edition without a license, Service Ping with the paid features it opens turned on",
+          "description": "Integration slug. slack-slash-commands is taken before GitLab 19.0 alone. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on",
           "enum": [
             "asana",
             "assembla",
@@ -79304,7 +79625,6 @@
             "external-wiki",
             "git-guardian",
             "gitlab-slack-application",
-            "google-cloud-platform-workload-identity-federation",
             "hangouts-chat",
             "harbor",
             "irker",
@@ -79332,7 +79652,6 @@
             "youtrack",
             "apple-app-store",
             "github",
-            "google-cloud-platform-artifact-registry",
             "google-play",
             "jenkins"
           ],
@@ -82747,7 +83066,10 @@
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "scope": {
           "description": "Scope: created_by_me, assigned_to_me, all",
@@ -83569,7 +83891,7 @@
           ]
         },
         "source_template_project_id": {
-          "description": "ID of the project that holds the custom template, for a key that templates of several ancestor groups share. Left out, GitLab returns the one of the closest ancestor. An ID that holds no custom template of that key returns the built-in one instead",
+          "description": "ID of the project that holds the custom template, for a key that templates of several ancestor groups share. Custom templates need Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Left out, GitLab returns the one of the closest ancestor. An ID that holds no custom template of that key returns the built-in one instead",
           "type": [
             "null",
             "integer"
@@ -96747,12 +97069,12 @@
   },
   {
     "name": "gitlab_group_board_update",
-    "description": "Update a group issue board's name or list visibility, and on Premium and Ultimate its scope (assignee, milestone, labels, weight). Returns: the updated board with its group, milestone, labels, and lists. See also: gitlab_group_board_get, gitlab_group_board_list.",
+    "description": "Update a group issue board's name or list visibility, and where scoped boards are available its scope (assignee, milestone, labels, weight). Returns: the updated board with its group, milestone, labels, and lists. See also: gitlab_group_board_get, gitlab_group_board_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "assignee_id": {
-          "description": "User ID of the assignee the board is scoped to. Pass 0 to remove the assignee from the scope. Omit the field to leave it untouched",
+          "description": "User ID of the assignee the board is scoped to. A scope needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it. Pass 0 to remove the assignee from the scope. Omit the field to leave it untouched",
           "type": [
             "null",
             "integer"
@@ -96784,7 +97106,7 @@
           ]
         },
         "labels": {
-          "description": "Label names the board is scoped to. Pass [] to remove every label from the scope. Omit the field to leave it untouched",
+          "description": "Label names the board is scoped to. Needs what assignee_id needs. Pass [] to remove every label from the scope. Omit the field to leave it untouched",
           "items": {
             "type": "string"
           },
@@ -96794,7 +97116,7 @@
           ]
         },
         "milestone_id": {
-          "description": "Milestone ID the board is scoped to: 0 for issues with no milestone, -1 to remove the milestone from the scope, -2 for upcoming and -3 for started milestones. Omit the field to leave it untouched",
+          "description": "Milestone ID the board is scoped to: 0 for issues with no milestone, -1 to remove the milestone from the scope, -2 for upcoming and -3 for started milestones. Needs what assignee_id needs. Omit the field to leave it untouched",
           "type": [
             "null",
             "integer"
@@ -96805,7 +97127,7 @@
           "type": "string"
         },
         "weight": {
-          "description": "Weight from 0 to 9 the board is scoped to",
+          "description": "Weight from 0 to 9 the board is scoped to. Needs what assignee_id needs",
           "type": [
             "null",
             "integer"
@@ -97434,34 +97756,6 @@
                 "boolean"
               ]
             },
-            "allow_all_unix_sockets": {
-              "description": "Allow all Unix sockets for network access of GitLab Duo Agent Platform",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "allow_project_extension": {
-              "description": "Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "duo_agent_platform_enabled": {
-              "description": "Enable GitLab Duo Agent Platform features. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "duo_workflow_file_attachments_enabled": {
-              "description": "Allow file attachments in GitLab Duo Chat. Top-level groups on GitLab.com only",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
             "duo_workflow_mcp_enabled": {
               "description": "Enable MCP support for GitLab Duo Agent Platform. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com",
               "type": [
@@ -97469,15 +97763,8 @@
                 "boolean"
               ]
             },
-            "foundational_agents_default_enabled": {
-              "description": "Enable new foundational agents by default. GitLab.com only",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "include_recommended_allowed": {
-              "description": "Include the recommended domains in the network access allowlist of GitLab Duo Agent Platform",
+            "external_agent_audit_event_content_enabled": {
+              "description": "Keep prompts, tool arguments and other content in the AI audit events of external agent sessions that glab uploads. Pass false to keep their metadata alone. Top-level groups only. GitLab 19.7 or later",
               "type": [
                 "null",
                 "boolean"
@@ -97485,20 +97772,6 @@
             },
             "minimum_access_level_enable_on_projects": {
               "description": "Minimum access level to enable GitLab Duo Agent Platform on projects (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
-              "type": [
-                "null",
-                "integer"
-              ]
-            },
-            "minimum_access_level_execute": {
-              "description": "Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
-              "type": [
-                "null",
-                "integer"
-              ]
-            },
-            "minimum_access_level_execute_async": {
-              "description": "Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
               "type": [
                 "null",
                 "integer"
@@ -97519,20 +97792,6 @@
                 "interrupt"
               ],
               "type": "string"
-            },
-            "require_sandbox": {
-              "description": "Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "web_search_enabled": {
-              "description": "Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only",
-              "type": [
-                "null",
-                "boolean"
-              ]
             }
           },
           "type": [
@@ -97887,7 +98146,7 @@
           "type": "string"
         },
         "wiki_access_level": {
-          "description": "Wiki access level (disabled, private, enabled)",
+          "description": "Wiki access level (disabled, private, enabled). Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on, as group wikis do",
           "enum": [
             "disabled",
             "private",
@@ -97903,7 +98162,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "ai_settings": {
           "additionalProperties": false,
@@ -98785,12 +99044,6 @@
         },
         "visibility": {
           "type": "string"
-        },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
         },
         "web_url": {
           "type": "string"
@@ -99917,7 +100170,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "ai_settings": {
           "additionalProperties": false,
@@ -100800,12 +101053,6 @@
         "visibility": {
           "type": "string"
         },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "web_url": {
           "type": "string"
         },
@@ -100953,7 +101200,7 @@
   },
   {
     "name": "gitlab_group_hook_add",
-    "description": "Create a webhook on a GitLab group. Requires confirmation. Returns: the created hook with URL, enabled events, and SSL/header metadata. See also: gitlab_group_hook_list, gitlab_group_hook_get, gitlab_group_hook_delete.",
+    "description": "Create a webhook on a GitLab group. Requires confirmation. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: the created hook with URL, enabled events, and SSL/header metadata. See also: gitlab_group_hook_list, gitlab_group_hook_get, gitlab_group_hook_delete.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -101470,7 +101717,7 @@
   },
   {
     "name": "gitlab_group_hook_delete",
-    "description": "Delete a GitLab group webhook. Returns: a success confirmation. See also: gitlab_group_hook_list, gitlab_group_hook_get, gitlab_group_hook_add.",
+    "description": "Delete a GitLab group webhook. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: a success confirmation. See also: gitlab_group_hook_list, gitlab_group_hook_get, gitlab_group_hook_add.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -101531,7 +101778,7 @@
   },
   {
     "name": "gitlab_group_hook_delete_custom_header",
-    "description": "Delete a custom header from a GitLab group webhook. Returns: a success confirmation. See also: gitlab_group_hook_set_custom_header, gitlab_group_hook_get.",
+    "description": "Delete a custom header from a GitLab group webhook. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: a success confirmation. See also: gitlab_group_hook_set_custom_header, gitlab_group_hook_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -101597,7 +101844,7 @@
   },
   {
     "name": "gitlab_group_hook_delete_url_variable",
-    "description": "Delete a URL variable from a GitLab group webhook. Returns: a success confirmation. See also: gitlab_group_hook_set_url_variable, gitlab_group_hook_get.",
+    "description": "Delete a URL variable from a GitLab group webhook. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: a success confirmation. See also: gitlab_group_hook_set_url_variable, gitlab_group_hook_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -101663,7 +101910,7 @@
   },
   {
     "name": "gitlab_group_hook_edit",
-    "description": "Update a GitLab group webhook. Pointing it at another URL or replacing a secret requires confirmation. Returns: the updated hook with URL, enabled events, and SSL/header metadata. See also: gitlab_group_hook_list, gitlab_group_hook_get, gitlab_group_hook_delete.",
+    "description": "Update a GitLab group webhook. Pointing it at another URL or replacing a secret requires confirmation. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: the updated hook with URL, enabled events, and SSL/header metadata. See also: gitlab_group_hook_list, gitlab_group_hook_get, gitlab_group_hook_delete.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -102183,7 +102430,7 @@
   },
   {
     "name": "gitlab_group_hook_event_list",
-    "description": "List the delivered events of a GitLab group webhook (Premium/Ultimate). Returns: each event's trigger, URL, request and response headers and bodies, status, and duration, and pagination. See also: gitlab_group_hook_get, gitlab_group_hook_resend_event.",
+    "description": "List the delivered events of a GitLab group webhook. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: each event's trigger, URL, request and response headers and bodies, status, and duration, and pagination. See also: gitlab_group_hook_get, gitlab_group_hook_resend_event.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -102350,7 +102597,7 @@
   },
   {
     "name": "gitlab_group_hook_get",
-    "description": "Get a single GitLab group webhook by ID. Returns: the hook's URL, enabled events, and SSL/header metadata. See also: gitlab_group_hook_list, gitlab_group_hook_edit, gitlab_group_hook_delete.",
+    "description": "Get a single GitLab group webhook by ID. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: the hook's URL, enabled events, and SSL/header metadata. See also: gitlab_group_hook_list, gitlab_group_hook_edit, gitlab_group_hook_delete.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -102590,7 +102837,7 @@
   },
   {
     "name": "gitlab_group_hook_list",
-    "description": "List the webhooks on a GitLab group. Returns: hooks with URL, enabled events, and SSL settings. See also: gitlab_group_hook_get, gitlab_group_hook_add, gitlab_group_get.",
+    "description": "List the webhooks on a GitLab group. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: hooks with URL, enabled events, and SSL settings. See also: gitlab_group_hook_get, gitlab_group_hook_add, gitlab_group_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -102900,7 +103147,7 @@
   },
   {
     "name": "gitlab_group_hook_resend_event",
-    "description": "Resend a GitLab group hook event. Returns: a success confirmation. See also: gitlab_group_hook_test, gitlab_group_hook_get.",
+    "description": "Resend a GitLab group hook event. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: a success confirmation. See also: gitlab_group_hook_test, gitlab_group_hook_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -102961,7 +103208,7 @@
   },
   {
     "name": "gitlab_group_hook_set_custom_header",
-    "description": "Set a custom header on a GitLab group webhook. Replacing a header the webhook already has requires confirmation. Returns: a success confirmation. See also: gitlab_group_hook_delete_custom_header, gitlab_group_hook_get.",
+    "description": "Set a custom header on a GitLab group webhook. Replacing a header the webhook already has requires confirmation. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: a success confirmation. See also: gitlab_group_hook_delete_custom_header, gitlab_group_hook_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -103032,7 +103279,7 @@
   },
   {
     "name": "gitlab_group_hook_set_url_variable",
-    "description": "Set a URL variable on a GitLab group webhook. Replacing a variable the webhook already has requires confirmation. Returns: a success confirmation. See also: gitlab_group_hook_delete_url_variable, gitlab_group_hook_get.",
+    "description": "Set a URL variable on a GitLab group webhook. Replacing a variable the webhook already has requires confirmation. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: a success confirmation. See also: gitlab_group_hook_delete_url_variable, gitlab_group_hook_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -103103,7 +103350,7 @@
   },
   {
     "name": "gitlab_group_hook_test",
-    "description": "Trigger a test event for a GitLab group webhook. Returns: a success confirmation. See also: gitlab_group_hook_get, gitlab_group_hook_resend_event.",
+    "description": "Trigger a test event for a GitLab group webhook. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Elsewhere GitLab keeps a group webhook and sends it no event. Returns: a success confirmation. See also: gitlab_group_hook_get, gitlab_group_hook_resend_event.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -103615,11 +103862,11 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "groups": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "allow_personal_snippets": {
                 "type": [
@@ -104105,12 +104352,6 @@
               },
               "visibility": {
                 "type": "string"
-              },
-              "web_based_commit_signing_enabled": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
               },
               "web_url": {
                 "type": "string"
@@ -105395,7 +105636,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "member_role_id": {
           "description": "Custom member role ID the link's members get (Ultimate)",
@@ -105478,7 +105722,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "provider": {
           "description": "LDAP provider name",
@@ -105540,7 +105787,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -105598,7 +105848,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "provider": {
           "description": "LDAP provider name",
@@ -105653,7 +105906,10 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -105735,7 +105991,10 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -105844,7 +106103,7 @@
           "type": "integer"
         },
         "repository_storage": {
-          "description": "Filter by the storage shard of the group's wiki repository (administrators only)",
+          "description": "Filter by the storage shard of the group's wiki repository (administrators only). Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on, as group wikis do",
           "type": "string"
         },
         "search": {
@@ -105894,11 +106153,11 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "groups": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "allow_personal_snippets": {
                 "type": [
@@ -106384,12 +106643,6 @@
               },
               "visibility": {
                 "type": "string"
-              },
-              "web_based_commit_signing_enabled": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
               },
               "web_url": {
                 "type": "string"
@@ -117415,7 +117668,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "ai_settings": {
           "additionalProperties": false,
@@ -118298,12 +118551,6 @@
         "visibility": {
           "type": "string"
         },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "web_url": {
           "type": "string"
         },
@@ -118640,7 +118887,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "member_role_id": {
           "description": "Custom member role ID the link's members get (Ultimate)",
@@ -118715,7 +118965,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "provider": {
           "description": "Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique",
@@ -118776,7 +119029,10 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "provider": {
           "description": "Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique",
@@ -118842,7 +119098,10 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -118944,7 +119203,10 @@
         },
         "group_id": {
           "description": "Top-level group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -119371,11 +119633,11 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "groups": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "allow_personal_snippets": {
                 "type": [
@@ -119862,12 +120124,6 @@
               "visibility": {
                 "type": "string"
               },
-              "web_based_commit_signing_enabled": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
-              },
               "web_url": {
                 "type": "string"
               },
@@ -120058,7 +120314,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path (top-level only)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "name": {
           "description": "Service account name",
@@ -120138,7 +120397,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path (top-level only)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "hard_delete": {
           "description": "Hard delete the service account",
@@ -120196,7 +120458,10 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "service_account_id": {
           "description": "Service account user ID",
@@ -120269,7 +120534,10 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "order_by": {
           "description": "Order by id or username",
@@ -120445,7 +120713,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "name": {
           "description": "Token name",
@@ -120642,7 +120913,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "last_used_after": {
           "description": "Return tokens last used after this RFC3339 timestamp",
@@ -120906,7 +121180,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "service_account_id": {
           "description": "Service account user ID",
@@ -120974,7 +121251,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "service_account_id": {
           "description": "Service account user ID",
@@ -121122,7 +121402,10 @@
         },
         "group_id": {
           "description": "Group ID or URL-encoded path (top-level only)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "name": {
           "description": "New name",
@@ -121800,11 +122083,11 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "groups": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "allow_personal_snippets": {
                 "type": [
@@ -122290,12 +122573,6 @@
               },
               "visibility": {
                 "type": "string"
-              },
-              "web_based_commit_signing_enabled": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
               },
               "web_url": {
                 "type": "string"
@@ -122474,7 +122751,7 @@
           "type": "integer"
         },
         "repository_storage": {
-          "description": "Filter by the storage shard of the subgroup's wiki repository (administrators only)",
+          "description": "Filter by the storage shard of the subgroup's wiki repository (administrators only). Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on, as group wikis do",
           "type": "string"
         },
         "search": {
@@ -122527,11 +122804,11 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "groups": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "allow_personal_snippets": {
                 "type": [
@@ -123018,12 +123295,6 @@
               "visibility": {
                 "type": "string"
               },
-              "web_based_commit_signing_enabled": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
-              },
               "web_url": {
                 "type": "string"
               },
@@ -123157,7 +123428,7 @@
       "x_destructive": true
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "ai_settings": {
           "additionalProperties": false,
@@ -124044,12 +124315,6 @@
         "visibility": {
           "type": "string"
         },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "web_url": {
           "type": "string"
         },
@@ -124264,7 +124529,7 @@
       "x_destructive": true
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "ai_settings": {
           "additionalProperties": false,
@@ -125146,12 +125411,6 @@
         },
         "visibility": {
           "type": "string"
-        },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
         },
         "web_url": {
           "type": "string"
@@ -125231,7 +125490,7 @@
       "x_destructive": true
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "ai_settings": {
           "additionalProperties": false,
@@ -126113,12 +126372,6 @@
         },
         "visibility": {
           "type": "string"
-        },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
         },
         "web_url": {
           "type": "string"
@@ -126400,34 +126653,6 @@
                 "boolean"
               ]
             },
-            "allow_all_unix_sockets": {
-              "description": "Allow all Unix sockets for network access of GitLab Duo Agent Platform",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "allow_project_extension": {
-              "description": "Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "duo_agent_platform_enabled": {
-              "description": "Enable GitLab Duo Agent Platform features. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "duo_workflow_file_attachments_enabled": {
-              "description": "Allow file attachments in GitLab Duo Chat. Top-level groups on GitLab.com only",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
             "duo_workflow_mcp_enabled": {
               "description": "Enable MCP support for GitLab Duo Agent Platform. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com",
               "type": [
@@ -126435,15 +126660,8 @@
                 "boolean"
               ]
             },
-            "foundational_agents_default_enabled": {
-              "description": "Enable new foundational agents by default. GitLab.com only",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "include_recommended_allowed": {
-              "description": "Include the recommended domains in the network access allowlist of GitLab Duo Agent Platform",
+            "external_agent_audit_event_content_enabled": {
+              "description": "Keep prompts, tool arguments and other content in the AI audit events of external agent sessions that glab uploads. Pass false to keep their metadata alone. Top-level groups only. GitLab 19.7 or later",
               "type": [
                 "null",
                 "boolean"
@@ -126451,20 +126669,6 @@
             },
             "minimum_access_level_enable_on_projects": {
               "description": "Minimum access level to enable GitLab Duo Agent Platform on projects (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
-              "type": [
-                "null",
-                "integer"
-              ]
-            },
-            "minimum_access_level_execute": {
-              "description": "Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
-              "type": [
-                "null",
-                "integer"
-              ]
-            },
-            "minimum_access_level_execute_async": {
-              "description": "Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
               "type": [
                 "null",
                 "integer"
@@ -126485,20 +126689,6 @@
                 "interrupt"
               ],
               "type": "string"
-            },
-            "require_sandbox": {
-              "description": "Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
-            "web_search_enabled": {
-              "description": "Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only",
-              "type": [
-                "null",
-                "boolean"
-              ]
             }
           },
           "type": [
@@ -126846,7 +127036,7 @@
           ]
         },
         "file_template_project_id": {
-          "description": "Project ID providing file templates for this group (Premium/Ultimate)",
+          "description": "Project ID providing file templates for this group. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it",
           "type": [
             "null",
             "integer"
@@ -126888,7 +127078,7 @@
           ]
         },
         "ip_restriction_ranges": {
-          "description": "Comma-separated list of IP addresses or subnet masks allowed to access the group. Premium and Ultimate only. Pass an empty string to remove the restriction. Omit the field to leave it untouched",
+          "description": "Comma-separated list of IP addresses or subnet masks allowed to access the group. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it. Pass an empty string to remove the restriction. Omit the field to leave it untouched",
           "type": [
             "null",
             "string"
@@ -127196,15 +127386,8 @@
           ],
           "type": "string"
         },
-        "web_based_commit_signing_enabled": {
-          "description": "Sign the commits made in the GitLab UI in every project of this group. GitLab.com only: GitLab drops it elsewhere",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "wiki_access_level": {
-          "description": "Wiki access level (disabled, private, enabled)",
+          "description": "Wiki access level (disabled, private, enabled). Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on, as group wikis do",
           "enum": [
             "disabled",
             "private",
@@ -127219,7 +127402,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "ai_settings": {
           "additionalProperties": false,
@@ -128101,12 +128284,6 @@
         },
         "visibility": {
           "type": "string"
-        },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
         },
         "web_url": {
           "type": "string"
@@ -128189,7 +128366,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "ai_settings": {
           "additionalProperties": false,
@@ -129071,12 +129248,6 @@
         },
         "visibility": {
           "type": "string"
-        },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
         },
         "web_url": {
           "type": "string"
@@ -129751,7 +129922,7 @@
   },
   {
     "name": "gitlab_group_wiki_create",
-    "description": "Create a new group wiki page. Returns: the created page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_edit, gitlab_group_wiki_list.",
+    "description": "Create a new group wiki page. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: the created page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_edit, gitlab_group_wiki_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -129845,7 +130016,7 @@
   },
   {
     "name": "gitlab_group_wiki_delete",
-    "description": "Delete a group wiki page permanently. Returns: a success confirmation for the removed page. See also: gitlab_group_wiki_get, gitlab_group_wiki_list.",
+    "description": "Delete a group wiki page permanently. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: a success confirmation for the removed page. See also: gitlab_group_wiki_get, gitlab_group_wiki_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -129906,7 +130077,7 @@
   },
   {
     "name": "gitlab_group_wiki_edit",
-    "description": "Update an existing group wiki page by slug. Returns: the updated page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_delete, gitlab_group_wiki_list.",
+    "description": "Update an existing group wiki page by slug. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: the updated page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_delete, gitlab_group_wiki_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -130006,7 +130177,7 @@
   },
   {
     "name": "gitlab_group_wiki_get",
-    "description": "Get a single group wiki page by slug. Returns: the page title, slug, format, content, and encoding. See also: gitlab_group_wiki_list, gitlab_group_wiki_edit, gitlab_group_wiki_delete.",
+    "description": "Get a single group wiki page by slug. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: the page title, slug, format, content, and encoding. See also: gitlab_group_wiki_list, gitlab_group_wiki_edit, gitlab_group_wiki_delete.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -130087,7 +130258,7 @@
   },
   {
     "name": "gitlab_group_wiki_list",
-    "description": "List a group's wiki pages (GitLab Premium). Returns: each page's title, slug, and format (plus content when with_content is set), with hints to read or create pages. See also: gitlab_group_wiki_get, gitlab_group_wiki_create.",
+    "description": "List a group's wiki pages. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: each page's title, slug, and format (plus content when with_content is set), with hints to read or create pages. See also: gitlab_group_wiki_get, gitlab_group_wiki_create.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -130183,7 +130354,7 @@
   },
   {
     "name": "gitlab_group_wiki_note_create",
-    "description": "Add a comment (note) to a group wiki page. Returns: the created note with id, author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_get, gitlab_group_wiki_get.",
+    "description": "Add a comment (note) to a group wiki page. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: the created note with id, author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_get, gitlab_group_wiki_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -130558,7 +130729,7 @@
   },
   {
     "name": "gitlab_group_wiki_note_delete",
-    "description": "Delete a group wiki page note permanently. Returns: a success confirmation. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_list.",
+    "description": "Delete a group wiki page note permanently. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: a success confirmation. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -130624,7 +130795,7 @@
   },
   {
     "name": "gitlab_group_wiki_note_get",
-    "description": "Get a single note on a group wiki page by its ID. Returns: the note with author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_update, gitlab_group_wiki_note_delete.",
+    "description": "Get a single note on a group wiki page by its ID. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: the note with author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_update, gitlab_group_wiki_note_delete.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -130988,7 +131159,7 @@
   },
   {
     "name": "gitlab_group_wiki_note_list",
-    "description": "List the notes (comments) on a group wiki page. Returns: notes with author, body, system flag, and pagination metadata. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_create, gitlab_group_wiki_get.",
+    "description": "List the notes (comments) on a group wiki page. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: notes with author, body, system flag, and pagination metadata. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_create, gitlab_group_wiki_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -131447,7 +131618,7 @@
   },
   {
     "name": "gitlab_group_wiki_note_update",
-    "description": "Update a group wiki page note's body. Returns: the updated note with its new body and updated_at timestamp. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_list, gitlab_group_wiki_note_delete.",
+    "description": "Update a group wiki page note's body. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: the updated note with its new body and updated_at timestamp. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_list, gitlab_group_wiki_note_delete.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -131816,7 +131987,7 @@
   },
   {
     "name": "gitlab_group_wiki_upload_attachment",
-    "description": "Upload an attachment to a group wiki repository. Returns: the attachment file name, file path, branch, URL, and ready-to-paste Markdown link. See also: gitlab_group_wiki_edit, gitlab_group_wiki_get.",
+    "description": "Upload an attachment to a group wiki repository. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: the attachment file name, file path, branch, URL, and ready-to-paste Markdown link. See also: gitlab_group_wiki_edit, gitlab_group_wiki_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -132346,7 +132517,10 @@
         },
         "namespace": {
           "description": "Namespace to import the project into, a user or group by its ID or path. GitLab deprecates it for namespace_id and namespace_path, which it reads from 18.7. Send only one of the three, and this one to an older instance. With none, the project goes into the caller's own namespace",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "namespace_id": {
           "description": "ID of the user or group namespace to import the project into. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead",
@@ -135159,7 +135333,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -136224,12 +136398,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -143350,7 +143518,7 @@
   },
   {
     "name": "gitlab_issue_group_work_item_feature_flag_list",
-    "description": "List the feature flags linked to a group's work item, such as an epic, named by the group and its IID. Premium: only GitLab's EE codebase serves the route. Experimental, behind the work_item_rest_api feature flag. Returns: each flag's id, name, whether it is active, its path and its reference, with pagination. See also: gitlab_issue_work_item_feature_flag_list, gitlab_issue_namespace_work_item_feature_flag_list, gitlab_get_work_item.",
+    "description": "List the feature flags linked to a group's work item, such as an epic, named by the group and its IID. Experimental, behind the work_item_rest_api feature flag. Returns: each flag's id, name, whether it is active, its path and its reference, with pagination. See also: gitlab_issue_work_item_feature_flag_list, gitlab_issue_namespace_work_item_feature_flag_list, gitlab_get_work_item.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -145996,11 +146164,17 @@
         },
         "target_issue_iid": {
           "description": "Target issue IID",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "target_project_id": {
           "description": "Target project ID or path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -148312,6 +148486,13 @@
           "description": "Filter by author username",
           "type": "string"
         },
+        "closed_by_id": {
+          "description": "Filter by the user ID that closed the issue",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "confidential": {
           "description": "Filter by confidential status",
           "type": [
@@ -148340,6 +148521,24 @@
             "week",
             "month",
             "next_month_and_previous_two_weeks"
+          ],
+          "type": "string"
+        },
+        "epic_id": {
+          "description": "Filter by epic: the epic's ID (its id, not its iid), None for issues in no epic, or Any for issues in one",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "health_status": {
+          "description": "Filter by health status: on_track, needs_attention, at_risk, none for issues with no health status, or any for issues with one",
+          "enum": [
+            "on_track",
+            "needs_attention",
+            "at_risk",
+            "none",
+            "any"
           ],
           "type": "string"
         },
@@ -148375,11 +148574,15 @@
           "type": "string"
         },
         "iteration_id": {
-          "description": "Filter by iteration ID",
+          "description": "Filter by iteration ID. Refused beside iteration_title",
           "type": [
             "null",
             "integer"
           ]
+        },
+        "iteration_title": {
+          "description": "Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id",
+          "type": "string"
         },
         "labels": {
           "description": "Label names to filter by",
@@ -148393,6 +148596,16 @@
         },
         "milestone": {
           "description": "Milestone title to filter by",
+          "type": "string"
+        },
+        "milestone_id": {
+          "description": "Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
           "type": "string"
         },
         "my_reaction_emoji": {
@@ -148421,6 +148634,27 @@
           "description": "Exclude issues authored by this username",
           "type": "string"
         },
+        "not_iids": {
+          "description": "Issue internal IDs to exclude",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_iteration_id": {
+          "description": "Exclude issues in this iteration: an iteration's ID, or Current for the iterations running today, which needs the group's or the project's list. Refused beside not_iteration_title",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "not_iteration_title": {
+          "description": "Exclude issues in the iteration of this title. Refused beside not_iteration_id",
+          "type": "string"
+        },
         "not_labels": {
           "description": "Label names to exclude",
           "items": {
@@ -148434,6 +148668,23 @@
         "not_milestone": {
           "description": "Milestone title to exclude",
           "type": "string"
+        },
+        "not_milestone_id": {
+          "description": "Milestone state to exclude: None, Any, Upcoming, or Started, not a numeric ID. Refused beside not_milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
+        "not_weight": {
+          "description": "Exclude issues with this weight, 0 or higher",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "order_by": {
           "description": "Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists",
@@ -148516,6 +148767,13 @@
           "description": "Return issues updated before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)",
           "format": "date-time",
           "type": "string"
+        },
+        "weight": {
+          "description": "Filter by weight: a number (0 is a weight of its own), None for issues with no weight, or Any for issues with one",
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "with_labels_details": {
           "description": "Return label objects with full details (id, name, color, description) instead of just names",
@@ -149341,7 +149599,7 @@
   },
   {
     "name": "gitlab_issue_list_all",
-    "description": "List issues across projects that are not archived: only the ones the caller created when scope is omitted, since GitLab defaults to scope=created_by_me, and every one the caller can see with scope=all, which GitLab.com may refuse on this list (if it does, pass scope=created_by_me or scope=assigned_to_me, or list a group's or a project's issues). An archived project's issues are listed by project. Returns: the matching issues with project context and pagination metadata. See also: gitlab_issue_list, gitlab_issue_list_group, gitlab_search_issues.",
+    "description": "List issues across projects that are not archived: only the ones the caller created when scope is omitted, since GitLab defaults to scope=created_by_me, and every one the caller can see with scope=all, which GitLab.com may refuse on this list (if it does, pass scope=created_by_me or scope=assigned_to_me, or list a group's or a project's issues). Pass non_archived=false for an archived project's issues too. Returns: the matching issues with project context and pagination metadata. See also: gitlab_issue_list, gitlab_issue_list_group, gitlab_search_issues.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -149366,6 +149624,13 @@
         "author_username": {
           "description": "Filter by author username",
           "type": "string"
+        },
+        "closed_by_id": {
+          "description": "Filter by the user ID that closed the issue",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "confidential": {
           "description": "Filter by confidential status",
@@ -149395,6 +149660,24 @@
             "week",
             "month",
             "next_month_and_previous_two_weeks"
+          ],
+          "type": "string"
+        },
+        "epic_id": {
+          "description": "Filter by epic: the epic's ID (its id, not its iid), None for issues in no epic, or Any for issues in one",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "health_status": {
+          "description": "Filter by health status: on_track, needs_attention, at_risk, none for issues with no health status, or any for issues with one",
+          "enum": [
+            "on_track",
+            "needs_attention",
+            "at_risk",
+            "none",
+            "any"
           ],
           "type": "string"
         },
@@ -149430,11 +149713,15 @@
           "type": "string"
         },
         "iteration_id": {
-          "description": "Filter by iteration ID",
+          "description": "Filter by iteration ID. Refused beside iteration_title",
           "type": [
             "null",
             "integer"
           ]
+        },
+        "iteration_title": {
+          "description": "Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id",
+          "type": "string"
         },
         "labels": {
           "description": "Label names to filter by",
@@ -149450,9 +149737,26 @@
           "description": "Milestone title to filter by",
           "type": "string"
         },
+        "milestone_id": {
+          "description": "Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
         "my_reaction_emoji": {
           "description": "Filter by issues you reacted to with this emoji (or None/Any)",
           "type": "string"
+        },
+        "non_archived": {
+          "description": "Whether to leave out the issues of an archived project, which GitLab does unless it is false. Pass false to return them as well",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "not_assignee_id": {
           "description": "Exclude issues assigned to this user ID",
@@ -149476,6 +149780,27 @@
           "description": "Exclude issues authored by this username",
           "type": "string"
         },
+        "not_iids": {
+          "description": "Issue internal IDs to exclude",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_iteration_id": {
+          "description": "Exclude issues in this iteration: an iteration's ID, or Current for the iterations running today, which needs the group's or the project's list. Refused beside not_iteration_title",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "not_iteration_title": {
+          "description": "Exclude issues in the iteration of this title. Refused beside not_iteration_id",
+          "type": "string"
+        },
         "not_labels": {
           "description": "Label names to exclude",
           "items": {
@@ -149489,6 +149814,23 @@
         "not_milestone": {
           "description": "Milestone title to exclude",
           "type": "string"
+        },
+        "not_milestone_id": {
+          "description": "Milestone state to exclude: None, Any, Upcoming, or Started, not a numeric ID. Refused beside not_milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
+        "not_weight": {
+          "description": "Exclude issues with this weight, 0 or higher",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "order_by": {
           "description": "Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists",
@@ -149556,6 +149898,13 @@
           "description": "Return issues updated before date (ISO 8601)",
           "format": "date-time",
           "type": "string"
+        },
+        "weight": {
+          "description": "Filter by weight: a number (0 is a weight of its own), None for issues with no weight, or Any for issues with one",
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "with_labels_details": {
           "description": "Return label objects with full details instead of just names",
@@ -150378,7 +150727,7 @@
   },
   {
     "name": "gitlab_issue_list_group",
-    "description": "List issues across a group. Returns: matching issues from the group's projects that are not archived, with pagination metadata. See also: gitlab_issue_list, gitlab_group_get, gitlab_search_issues.",
+    "description": "List issues across a group. Returns: matching issues from the group's projects that are not archived, or from every one with non_archived=false, with pagination metadata. See also: gitlab_issue_list, gitlab_group_get, gitlab_search_issues.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -150403,6 +150752,13 @@
         "author_username": {
           "description": "Filter by author username",
           "type": "string"
+        },
+        "closed_by_id": {
+          "description": "Filter by the user ID that closed the issue",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "confidential": {
           "description": "Filter by confidential status",
@@ -150435,12 +150791,30 @@
           ],
           "type": "string"
         },
+        "epic_id": {
+          "description": "Filter by epic: the epic's ID (its id, not its iid), None for issues in no epic, or Any for issues in one",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path",
           "type": [
             "string",
             "integer"
           ]
+        },
+        "health_status": {
+          "description": "Filter by health status: on_track, needs_attention, at_risk, none for issues with no health status, or any for issues with one",
+          "enum": [
+            "on_track",
+            "needs_attention",
+            "at_risk",
+            "none",
+            "any"
+          ],
+          "type": "string"
         },
         "iids": {
           "description": "Filter by issue internal IDs",
@@ -150474,11 +150848,15 @@
           "type": "string"
         },
         "iteration_id": {
-          "description": "Filter by iteration ID",
+          "description": "Filter by iteration ID. Refused beside iteration_title",
           "type": [
             "null",
             "integer"
           ]
+        },
+        "iteration_title": {
+          "description": "Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id",
+          "type": "string"
         },
         "labels": {
           "description": "Label names to filter by",
@@ -150494,9 +150872,26 @@
           "description": "Milestone title to filter by",
           "type": "string"
         },
+        "milestone_id": {
+          "description": "Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
         "my_reaction_emoji": {
           "description": "Filter by issues you reacted to with this emoji (or None/Any)",
           "type": "string"
+        },
+        "non_archived": {
+          "description": "Whether to leave out the issues of an archived project, which GitLab does unless it is false. Pass false to return them as well",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "not_assignee_id": {
           "description": "Exclude issues assigned to this user ID",
@@ -150520,6 +150915,27 @@
           "description": "Exclude issues authored by this username",
           "type": "string"
         },
+        "not_iids": {
+          "description": "Issue internal IDs to exclude",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_iteration_id": {
+          "description": "Exclude issues in this iteration: an iteration's ID, or Current for the iterations running today, which needs the group's or the project's list. Refused beside not_iteration_title",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "not_iteration_title": {
+          "description": "Exclude issues in the iteration of this title. Refused beside not_iteration_id",
+          "type": "string"
+        },
         "not_labels": {
           "description": "Label names to exclude",
           "items": {
@@ -150533,6 +150949,23 @@
         "not_milestone": {
           "description": "Milestone title to exclude",
           "type": "string"
+        },
+        "not_milestone_id": {
+          "description": "Milestone state to exclude: None, Any, Upcoming, or Started, not a numeric ID. Refused beside not_milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
+        "not_weight": {
+          "description": "Exclude issues with this weight, 0 or higher",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "order_by": {
           "description": "Field to order by: created_at (the default), due_date, label_priority, milestone_due, popularity, priority, relative_position, title or updated_at, or another one the schema lists",
@@ -150600,6 +151033,13 @@
           "description": "Return issues updated before date (ISO 8601)",
           "format": "date-time",
           "type": "string"
+        },
+        "weight": {
+          "description": "Filter by weight: a number (0 is a weight of its own), None for issues with no weight, or Any for issues with one",
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "with_labels_details": {
           "description": "Return label objects with full details instead of just names",
@@ -160117,7 +160557,7 @@
   },
   {
     "name": "gitlab_issue_namespace_work_item_feature_flag_list",
-    "description": "List the feature flags linked to a work item of a namespace named by its ID or full path, a project's full path included. Premium: only GitLab's EE codebase serves the route. Experimental, behind the work_item_rest_api feature flag. Returns: each flag's id, name, whether it is active, its path and its reference, with pagination. See also: gitlab_issue_work_item_feature_flag_list, gitlab_issue_group_work_item_feature_flag_list, gitlab_get_work_item.",
+    "description": "List the feature flags linked to a work item of a namespace named by its ID or full path, a project's full path included. Experimental, behind the work_item_rest_api feature flag. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: each flag's id, name, whether it is active, its path and its reference, with pagination. See also: gitlab_issue_work_item_feature_flag_list, gitlab_issue_group_work_item_feature_flag_list, gitlab_get_work_item.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -175495,7 +175935,7 @@
   },
   {
     "name": "gitlab_issue_work_item_feature_flag_list",
-    "description": "List the feature flags linked to a project's work item, named by the project and the work item's IID. Premium: only GitLab's EE codebase serves the route. Experimental, behind the work_item_rest_api feature flag. Returns: each flag's id, name, whether it is active, its path and its reference, with pagination. See also: gitlab_issue_namespace_work_item_feature_flag_list, gitlab_issue_group_work_item_feature_flag_list, gitlab_get_work_item.",
+    "description": "List the feature flags linked to a project's work item, named by the project and the work item's IID. Experimental, behind the work_item_rest_api feature flag. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: each flag's id, name, whether it is active, its path and its reference, with pagination. See also: gitlab_issue_namespace_work_item_feature_flag_list, gitlab_issue_group_work_item_feature_flag_list, gitlab_get_work_item.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -247515,7 +247955,10 @@
       "properties": {
         "id": {
           "description": "Namespace ID or path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -247524,17 +247967,8 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
-        "additional_purchased_storage_ends_on": {
-          "type": "string"
-        },
-        "additional_purchased_storage_size": {
-          "type": [
-            "null",
-            "integer"
-          ]
-        },
         "avatar_url": {
           "type": "string"
         },
@@ -247566,12 +248000,6 @@
         },
         "end_date": {
           "type": "string"
-        },
-        "extra_shared_runners_minutes_limit": {
-          "type": [
-            "null",
-            "integer"
-          ]
         },
         "full_path": {
           "type": "string"
@@ -247622,12 +248050,6 @@
           "type": "integer"
         },
         "seats_in_use": {
-          "type": [
-            "null",
-            "integer"
-          ]
-        },
-        "shared_runners_minutes_limit": {
           "type": [
             "null",
             "integer"
@@ -247700,21 +248122,12 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "namespaces": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
-              "additional_purchased_storage_ends_on": {
-                "type": "string"
-              },
-              "additional_purchased_storage_size": {
-                "type": [
-                  "null",
-                  "integer"
-                ]
-              },
               "avatar_url": {
                 "type": "string"
               },
@@ -247746,12 +248159,6 @@
               },
               "end_date": {
                 "type": "string"
-              },
-              "extra_shared_runners_minutes_limit": {
-                "type": [
-                  "null",
-                  "integer"
-                ]
               },
               "full_path": {
                 "type": "string"
@@ -247802,12 +248209,6 @@
                 "type": "integer"
               },
               "seats_in_use": {
-                "type": [
-                  "null",
-                  "integer"
-                ]
-              },
-              "shared_runners_minutes_limit": {
                 "type": [
                   "null",
                   "integer"
@@ -247920,21 +248321,12 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "namespaces": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
-              "additional_purchased_storage_ends_on": {
-                "type": "string"
-              },
-              "additional_purchased_storage_size": {
-                "type": [
-                  "null",
-                  "integer"
-                ]
-              },
               "avatar_url": {
                 "type": "string"
               },
@@ -247966,12 +248358,6 @@
               },
               "end_date": {
                 "type": "string"
-              },
-              "extra_shared_runners_minutes_limit": {
-                "type": [
-                  "null",
-                  "integer"
-                ]
               },
               "full_path": {
                 "type": "string"
@@ -248022,12 +248408,6 @@
                 "type": "integer"
               },
               "seats_in_use": {
-                "type": [
-                  "null",
-                  "integer"
-                ]
-              },
-              "shared_runners_minutes_limit": {
                 "type": [
                   "null",
                   "integer"
@@ -270810,7 +271190,7 @@
       "x_destructive": true
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -271875,12 +272255,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -272344,14 +272718,14 @@
           ]
         },
         "mirror": {
-          "description": "Enable pull mirroring from import_url. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead",
+          "description": "Enable pull mirroring from import_url. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead",
           "type": [
             "null",
             "boolean"
           ]
         },
         "mirror_trigger_builds": {
-          "description": "Trigger pipelines for mirror updates. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
+          "description": "Trigger pipelines for mirror updates. Needs what mirror needs. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
           "type": [
             "null",
             "boolean"
@@ -272696,7 +273070,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -273761,12 +274135,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -274179,14 +274547,14 @@
           ]
         },
         "mirror": {
-          "description": "Enable pull mirroring from import_url. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead",
+          "description": "Enable pull mirroring from import_url. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead",
           "type": [
             "null",
             "boolean"
           ]
         },
         "mirror_trigger_builds": {
-          "description": "Trigger pipelines for mirror updates. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
+          "description": "Trigger pipelines for mirror updates. Needs what mirror needs. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
           "type": [
             "null",
             "boolean"
@@ -274539,7 +274907,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -275604,12 +275972,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -275690,7 +276052,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -276755,12 +277117,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -278293,7 +278649,10 @@
         },
         "namespace": {
           "description": "Namespace ID or path to fork into (deprecated: use namespace_id or namespace_path)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "namespace_id": {
           "description": "Namespace ID to fork into",
@@ -278330,7 +278689,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -279395,12 +279754,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -279497,7 +279850,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -280562,12 +280915,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -282924,7 +283271,10 @@
         },
         "namespace": {
           "description": "Deprecated: use namespace_id or namespace_path. ID or path of the namespace to import into",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "namespace_id": {
           "description": "ID of the namespace to import into, the caller's own namespace when none is named",
@@ -283502,7 +283852,10 @@
         },
         "namespace": {
           "description": "Deprecated: use namespace_id or namespace_path. ID or path of the namespace to import into",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "namespace_id": {
           "description": "ID of the namespace to import into, the caller's own namespace when none is named",
@@ -284930,7 +285283,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "next_steps": {
           "items": {
@@ -284982,7 +285335,7 @@
         },
         "projects": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "_links": {
                 "additionalProperties": false,
@@ -286047,12 +286400,6 @@
                 "type": "string"
               },
               "warn_about_potentially_unwanted_characters": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
-              },
-              "web_based_commit_signing_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -286553,11 +286900,11 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "forks": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "_links": {
                 "additionalProperties": false,
@@ -287622,12 +287969,6 @@
                 "type": "string"
               },
               "warn_about_potentially_unwanted_characters": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
-              },
-              "web_based_commit_signing_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -288572,7 +288913,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "next_steps": {
           "items": {
@@ -288624,7 +288965,7 @@
         },
         "projects": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "_links": {
                 "additionalProperties": false,
@@ -289689,12 +290030,6 @@
                 "type": "string"
               },
               "warn_about_potentially_unwanted_characters": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
-              },
-              "web_based_commit_signing_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -290195,7 +290530,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "next_steps": {
           "items": {
@@ -290247,7 +290582,7 @@
         },
         "projects": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "_links": {
                 "additionalProperties": false,
@@ -291312,12 +291647,6 @@
                 "type": "string"
               },
               "warn_about_potentially_unwanted_characters": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
-              },
-              "web_based_commit_signing_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -291818,7 +292147,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "next_steps": {
           "items": {
@@ -291870,7 +292199,7 @@
         },
         "projects": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "_links": {
                 "additionalProperties": false,
@@ -292935,12 +293264,6 @@
                 "type": "string"
               },
               "warn_about_potentially_unwanted_characters": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
-              },
-              "web_based_commit_signing_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -297107,7 +297430,7 @@
   },
   {
     "name": "gitlab_project_pull_mirror_configure",
-    "description": "Configure a project's pull mirror. Arming mirror_overwrites_diverged_branches replaces each diverged branch the mirror pulls with the source's version and requires confirmation. Returns: the updated mirror configuration. See also: gitlab_project_pull_mirror_get, gitlab_project_start_mirroring.",
+    "description": "Configure a project's pull mirror. Arming mirror_overwrites_diverged_branches replaces each diverged branch the mirror pulls with the source's version and requires confirmation. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: the updated mirror configuration. See also: gitlab_project_pull_mirror_get, gitlab_project_start_mirroring.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -297250,7 +297573,7 @@
   },
   {
     "name": "gitlab_project_pull_mirror_get",
-    "description": "Get a project's pull-mirror configuration. Returns: the mirror URL, enabled flag, and last sync status. See also: gitlab_project_pull_mirror_configure, gitlab_project_start_mirroring.",
+    "description": "Get a project's pull-mirror configuration. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: the mirror URL, enabled flag, and last sync status. See also: gitlab_project_pull_mirror_configure, gitlab_project_start_mirroring.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -297866,7 +298189,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -298931,12 +299254,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -300572,7 +300889,10 @@
         },
         "project_id": {
           "description": "Project ID or path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "title": {
           "description": "Snippet title",
@@ -301601,7 +301921,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -302671,12 +302991,6 @@
             "boolean"
           ]
         },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "web_url": {
           "type": "string"
         },
@@ -302788,7 +303102,7 @@
   },
   {
     "name": "gitlab_project_start_mirroring",
-    "description": "Trigger a pull-mirror sync. Returns: a success confirmation naming the project. See also: gitlab_project_pull_mirror_get, gitlab_project_pull_mirror_configure.",
+    "description": "Trigger a pull-mirror sync. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on. Returns: a success confirmation naming the project. See also: gitlab_project_pull_mirror_get, gitlab_project_pull_mirror_configure.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -302853,7 +303167,10 @@
         },
         "namespace": {
           "description": "Target namespace ID or path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
@@ -302871,7 +303188,7 @@
       "x_destructive": true
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -303945,12 +304262,6 @@
             "boolean"
           ]
         },
-        "web_based_commit_signing_enabled": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "web_url": {
           "type": "string"
         },
@@ -304156,7 +304467,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -305221,12 +305532,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -305302,7 +305607,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -306367,12 +306672,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -306860,7 +307159,7 @@
           ]
         },
         "import_url": {
-          "description": "URL to import/mirror repository from",
+          "description": "URL to import/mirror repository from. Needs what mirror needs",
           "type": "string"
         },
         "infrastructure_access_level": {
@@ -306954,7 +307253,7 @@
           "type": "string"
         },
         "merge_pipelines_enabled": {
-          "description": "Enable merged results pipelines. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free whose administrator turned registration features on: anywhere else GitLab ignores it",
+          "description": "Enable merged results pipelines. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it",
           "type": [
             "null",
             "boolean"
@@ -307021,35 +307320,35 @@
           ]
         },
         "mirror": {
-          "description": "Enable pull mirroring from import_url. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead",
+          "description": "Enable pull mirroring from import_url. Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on: anywhere else GitLab ignores it, as it does every other mirror param. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead",
           "type": [
             "null",
             "boolean"
           ]
         },
         "mirror_branch_regex": {
-          "description": "Only mirror branches matching this regex. Pass an empty string to remove it, so every branch is mirrored. GitLab before 19.6 refuses an update carrying this field alone, so send it beside another setting. Omit the field to leave it untouched. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
+          "description": "Only mirror branches matching this regex. Needs what mirror needs. Pass an empty string to remove it, so every branch is mirrored. GitLab before 19.6 refuses an update carrying this field alone, so send it beside another setting. Omit the field to leave it untouched. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
           "type": [
             "null",
             "string"
           ]
         },
         "mirror_overwrites_diverged_branches": {
-          "description": "Replace each diverged branch the mirror pulls with the source's version on every sync, discarding this project's own commits on it. Without it GitLab stops updating a diverged branch instead. Setting it true, also while turning the mirror off, needs the user's approval: confirm=true once they approve, or an elicitation prompt. Clearing it never does. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
+          "description": "Replace each diverged branch the mirror pulls with the source's version on every sync, discarding this project's own commits on it. Needs what mirror needs. Without it GitLab stops updating a diverged branch instead. Setting it true, also while turning the mirror off, needs the user's approval: confirm=true once they approve, or an elicitation prompt. Clearing it never does. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
           "type": [
             "null",
             "boolean"
           ]
         },
         "mirror_trigger_builds": {
-          "description": "Trigger pipelines for mirror updates. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
+          "description": "Trigger pipelines for mirror updates. Needs what mirror needs. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
           "type": [
             "null",
             "boolean"
           ]
         },
         "mirror_user_id": {
-          "description": "User ID used to run mirror updates (admin only). Deprecated by GitLab on this route, but project.pull_mirror_configure always runs the mirror as the caller, so this param is the only way to run it as another user",
+          "description": "User ID used to run mirror updates (admin only). Needs what mirror needs. Deprecated by GitLab on this route, but project.pull_mirror_configure always runs the mirror as the caller, so this param is the only way to run it as another user",
           "type": [
             "null",
             "integer"
@@ -307122,7 +307421,7 @@
           ]
         },
         "only_mirror_protected_branches": {
-          "description": "Only mirror protected branches. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
+          "description": "Only mirror protected branches. Needs what mirror needs. Deprecated by GitLab on this route: use project.pull_mirror_configure instead",
           "type": [
             "null",
             "boolean"
@@ -307409,13 +307708,6 @@
             "boolean"
           ]
         },
-        "web_based_commit_signing_enabled": {
-          "description": "Sign the commits made in the GitLab UI. GitLab.com only: GitLab drops it elsewhere, and where the project's group already turns it on",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "wiki_access_level": {
           "description": "Wiki access level",
           "enum": [
@@ -307439,7 +307731,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -308504,12 +308796,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -308676,7 +308962,7 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "_links": {
           "additionalProperties": false,
@@ -309741,12 +310027,6 @@
           "type": "string"
         },
         "warn_about_potentially_unwanted_characters": {
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "web_based_commit_signing_enabled": {
           "type": [
             "null",
             "boolean"
@@ -328616,9 +328896,26 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "exclude_forks": {
+          "description": "Leave forked projects out (true, which exact code search does when this is left out) or search them too (false). Honored by exact code search alone (search_type zoekt) in a group or instance search. GitLab refuses it on any other backend, false included. A project search is sent without it. GitLab reads it from 18.7",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "include_archived": {
+          "description": "Include what archived projects hold, which a group or instance search leaves out by default. A project search answers for its project, archived or not, and is sent without it. GitLab reads it from 18.7",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "num_context_lines": {
           "description": "Lines of context GitLab sends around a code match, up to this many on each side, 0 to 20. Honored by advanced and exact code search (search_type advanced or zoekt), which send 2 and 1 by default, though exact search only from GitLab 19.5. GitLab Enterprise 18.11 and later refuses it on basic search, which a project search of a ref other than the default branch always runs, unless the token carries the mcp scope. Earlier releases and Community Edition ignore it",
@@ -328642,7 +328939,10 @@
         },
         "project_id": {
           "description": "Project ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "query": {
           "description": "Search query text (param 'query' not 'search')",
@@ -328660,7 +328960,7 @@
           ]
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -328795,7 +329095,17 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "include_archived": {
+          "description": "Include what archived projects hold, which a group or instance search leaves out by default. A project search answers for its project, archived or not, and is sent without it. GitLab reads it from 18.7",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -328810,7 +329120,10 @@
         },
         "project_id": {
           "description": "Project ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "query": {
           "description": "Search query string",
@@ -328821,7 +329134,7 @@
           "type": "string"
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -329473,8 +329786,57 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "author_username": {
+          "description": "Only results this username wrote. GitLab ignores a username that matches nobody. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
+          "type": "string"
+        },
+        "confidential": {
+          "description": "Only confidential issues (true) or only the ones that are not (false). Omit it for both",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "fields": {
+          "description": "Match the query against these fields alone: title. Needs advanced search, and GitLab refuses it on basic search",
+          "items": {
+            "enum": [
+              "title"
+            ],
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path (optional)",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "include_archived": {
+          "description": "Include what archived projects hold, which a group or instance search leaves out by default. A project search answers for its project, archived or not, and is sent without it. GitLab reads it from 18.7",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "label_name": {
+          "description": "Only results that carry every one of these labels, 30 at most. GitLab ignores a name no label has. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_author_username": {
+          "description": "Leave out what this username wrote. Sent beside author_username it widens the results, since GitLab answers what either of the two matches. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
           "type": "string"
         },
         "order_by": {
@@ -329498,14 +329860,17 @@
         },
         "project_id": {
           "description": "Project ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "query": {
           "description": "Search query text (param 'query' not 'search')",
           "type": "string"
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -329518,6 +329883,15 @@
           "enum": [
             "asc",
             "desc"
+          ],
+          "type": "string"
+        },
+        "state": {
+          "description": "Only issues in this state: opened, closed or all (the default)",
+          "enum": [
+            "all",
+            "opened",
+            "closed"
           ],
           "type": "string"
         }
@@ -330004,8 +330378,58 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "author_username": {
+          "description": "Only results this username wrote. GitLab ignores a username that matches nobody. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
+          "type": "string"
+        },
+        "fields": {
+          "description": "Match the query against these fields alone: title. Needs advanced search, and GitLab refuses it on basic search",
+          "items": {
+            "enum": [
+              "title"
+            ],
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path (optional)",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "include_archived": {
+          "description": "Include what archived projects hold, which a group or instance search leaves out by default. A project search answers for its project, archived or not, and is sent without it. GitLab reads it from 18.7",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "label_name": {
+          "description": "Only results that carry every one of these labels, 30 at most. GitLab ignores a name no label has. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_author_username": {
+          "description": "Leave out what this username wrote. Sent beside author_username it widens the results, since GitLab answers what either of the two matches. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
+          "type": "string"
+        },
+        "not_source_branch": {
+          "description": "Leave out merge requests from this source branch. Sent beside source_branch it widens the results, since GitLab answers what either of the two matches. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
+          "type": "string"
+        },
+        "not_target_branch": {
+          "description": "Leave out merge requests into this target branch. Sent beside target_branch it widens the results, since GitLab answers what either of the two matches. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
           "type": "string"
         },
         "order_by": {
@@ -330029,14 +330453,17 @@
         },
         "project_id": {
           "description": "Project ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "query": {
           "description": "Search query text (param 'query' not 'search')",
           "type": "string"
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -330050,6 +330477,24 @@
             "asc",
             "desc"
           ],
+          "type": "string"
+        },
+        "source_branch": {
+          "description": "Only merge requests from this source branch. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
+          "type": "string"
+        },
+        "state": {
+          "description": "Only merge requests in this state: opened, closed, merged or all (the default)",
+          "enum": [
+            "all",
+            "opened",
+            "closed",
+            "merged"
+          ],
+          "type": "string"
+        },
+        "target_branch": {
+          "description": "Only merge requests into this target branch. Needs advanced search from GitLab 19.5 on, which refuses it on basic search. Earlier releases ignore it",
           "type": "string"
         }
       },
@@ -331095,7 +331540,17 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "include_archived": {
+          "description": "Include what archived projects hold, which a group or instance search leaves out by default. A project search answers for its project, archived or not, and is sent without it. GitLab reads it from 18.7",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -331110,14 +331565,17 @@
         },
         "project_id": {
           "description": "Project ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "query": {
           "description": "Search query string",
           "type": "string"
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -331289,14 +331747,17 @@
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "query": {
           "description": "Search query string",
           "type": "string"
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -331438,7 +331899,17 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path. Omit for a global search",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "include_archived": {
+          "description": "Include what archived projects hold, which a group or instance search leaves out by default. A project search answers for its project, archived or not, and is sent without it. GitLab reads it from 18.7",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "order_by": {
           "description": "Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order",
@@ -331463,7 +331934,7 @@
           "type": "string"
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -331917,7 +332388,7 @@
           "type": "string"
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -332061,7 +332532,10 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "order_by": {
           "description": "Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order",
@@ -332083,14 +332557,17 @@
         },
         "project_id": {
           "description": "Project ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "query": {
           "description": "Search query string",
           "type": "string"
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -332223,7 +332700,17 @@
       "properties": {
         "group_id": {
           "description": "Group ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "include_archived": {
+          "description": "Include what archived projects hold, which a group or instance search leaves out by default. A project search answers for its project, archived or not, and is sent without it. GitLab reads it from 18.7",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -332238,7 +332725,10 @@
         },
         "project_id": {
           "description": "Project ID or URL-encoded path (optional)",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "query": {
           "description": "Search query string",
@@ -332249,7 +332739,7 @@
           "type": "string"
         },
         "search_type": {
-          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or, on a self-managed Enterprise Edition without a license, with Service Ping and the paid features it opens turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
+          "description": "Search backend to request: 'basic' is GitLab's default search. 'advanced' is the Elasticsearch or OpenSearch one, with Premium or Ultimate, or on a self-managed Enterprise Edition on Free with registration features turned on. 'zoekt' is exact code search, with Premium or Ultimate. The instance must have enabled the one asked for.",
           "enum": [
             "basic",
             "advanced",
@@ -337291,7 +337781,10 @@
         },
         "organization": {
           "description": "Organization ID or path, such as 1 or default. Separate several with commas. Not with key. Needs GitLab 19.2 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "project": {
           "description": "Project path such as gitlab-org/gitlab-foss. Separate several paths with commas.",
@@ -337303,7 +337796,10 @@
         },
         "runner": {
           "description": "Runner ID. Separate several with commas. Not with key. Needs GitLab 18.9 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "user": {
           "description": "GitLab username",
@@ -337870,7 +338366,7 @@
           ]
         },
         "slug": {
-          "description": "Integration slug to configure (e.g. slack, harbor, jenkins, google-play). See doc/api/integrations.md for the full list and each integration's config fields. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or, on a self-managed Enterprise Edition without a license, Service Ping with the paid features it opens turned on",
+          "description": "Integration slug to configure (e.g. slack, harbor, jenkins, google-play). See doc/api/integrations.md for the full list and each integration's config fields. The google-cloud-platform ones are on GitLab.com alone, and github needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on",
           "type": "string"
         }
       },
@@ -343828,7 +344324,7 @@
           "type": "integer"
         },
         "repository_storage": {
-          "description": "Filter by the storage shard of the subgroup's wiki repository (administrators only)",
+          "description": "Filter by the storage shard of the subgroup's wiki repository (administrators only). Needs Premium or Ultimate, or a self-managed Enterprise Edition on Free with registration features turned on, as group wikis do",
           "type": "string"
         },
         "search": {
@@ -343881,11 +344377,11 @@
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "groups": {
           "items": {
-            "additionalProperties": false,
+            "additionalProperties": true,
             "properties": {
               "allow_personal_snippets": {
                 "type": [
@@ -344371,12 +344867,6 @@
               },
               "visibility": {
                 "type": "string"
-              },
-              "web_based_commit_signing_enabled": {
-                "type": [
-                  "null",
-                  "boolean"
-                ]
               },
               "web_url": {
                 "type": "string"
@@ -350253,7 +350743,7 @@
               "type": "integer"
             },
             "elasticsearch_client_adapter": {
-              "description": "HTTP adapter of the Elasticsearch client. The default is typhoeus. Premium license.",
+              "description": "HTTP adapter of the Elasticsearch client. The default is typhoeus. Premium license, or registration features turned on.",
               "enum": [
                 "typhoeus",
                 "net_http"
@@ -350261,7 +350751,7 @@
               "type": "string"
             },
             "elasticsearch_code_scope": {
-              "description": "Offers code in advanced search. False deletes all code from the index, which has to be built again after it is true once more. Premium license.",
+              "description": "Offers code in advanced search. False deletes all code from the index, which has to be built again after it is true once more. Premium license, or registration features turned on.",
               "type": "boolean"
             },
             "email_confirmation_setting": {
@@ -350308,7 +350798,7 @@
               "type": "integer"
             },
             "maintenance_mode": {
-              "description": "Refuses every write to the instance, over the web, the API and Git, until it is false again. This route keeps answering. Premium license.",
+              "description": "Refuses every write to the instance, over the web, the API and Git, until it is false again. This route keeps answering. Premium license, or registration features turned on.",
               "type": "boolean"
             },
             "max_personal_access_token_lifetime": {

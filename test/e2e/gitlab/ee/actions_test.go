@@ -626,6 +626,14 @@ const (
 	actionSearchSemanticCode harness.ActionID = "search.semantic_code"
 )
 
+// The issue list and the issue and merge request searches, whose filters by
+// planning attributes and of advanced search only a licensed instance has.
+const (
+	actionIssueList           harness.ActionID = "issue.list"
+	actionSearchIssues        harness.ActionID = "search.issues"
+	actionSearchMergeRequests harness.ActionID = "search.merge_requests"
+)
+
 // The container virtual registries of a top-level group, their upstreams,
 // the links that order them, their caches and the connection tests.
 const (

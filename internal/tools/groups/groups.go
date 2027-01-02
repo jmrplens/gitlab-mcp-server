@@ -520,7 +520,7 @@ func ToDetailOutput(g *gl.Group, extra toolutil.GroupDetailExtra) DetailOutput {
 	out.RequireTwoFactorAuthenticationFromAncestor = extra.RequireTwoFactorAuthenticationFromAncestor
 	out.DuoRemoteFlowsEnabled = extra.DuoRemoteFlowsEnabled
 	out.LockDuoRemoteFlowsEnabled = extra.LockDuoRemoteFlowsEnabled
-	out.DeletionScheduled = extra.DeletionScheduled
+	out.DeletionScheduled = g.MarkedForDeletion
 	return out
 }
 
@@ -1089,10 +1089,11 @@ func accessLevelOptions(levels []int) []*gl.GroupAccessLevel {
 // does not (issue 1240). The keys apply on different tiers and deployments,
 // which each description states.
 //
-// Ten carry the need of GitLab.com, where GitLab reads the value of the
+// Eleven carry the need of GitLab.com, where GitLab reads the value of the
 // top-level group. Another instance at v19.7.0-ee does nothing with them: the
-// group update drops the file attachments
-// (strip_self_managed_file_attachments_setting! in
+// group update drops the file attachments and the Auto model routing
+// (strip_self_managed_file_attachments_setting! and
+// strip_unavailable_auto_model_routing_setting! in
 // ee/app/services/ee/groups/update_service.rb), and the rest are read from the
 // setting of the instance, web search and the Agent Platform itself in
 // ee/lib/ai/duo_workflow.rb, the sandbox and its network access through
@@ -1120,6 +1121,8 @@ type AISettingsAttributesInput struct {
 	FoundationalAgentsDefaultEnabled    *bool  `json:"foundational_agents_default_enabled,omitempty"     build:"gitlab.com" jsonschema:"Enable new foundational agents by default. Top-level groups on GitLab.com only"`
 	RequireSandbox                      *bool  `json:"require_sandbox,omitempty"                         build:"gitlab.com" jsonschema:"Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only"`
 	WebSearchEnabled                    *bool  `json:"web_search_enabled,omitempty"                      build:"gitlab.com" jsonschema:"Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only"`
+	AutoModelRoutingEnabled             *bool  `json:"auto_model_routing_enabled,omitempty"              build:"gitlab.com" jsonschema:"Turn on Auto model routing for Duo Developer. Top-level groups on GitLab.com only. Needs the duo_developer_model_routing feature flag. GitLab 19.7 or later"`
+	ExternalAgentAuditContentEnabled    *bool  `json:"external_agent_audit_event_content_enabled,omitempty" jsonschema:"Keep prompts, tool arguments and other content in the AI audit events of external agent sessions that glab uploads. Pass false to keep their metadata alone. Top-level groups only. GitLab 19.7 or later"`
 	MinimumAccessLevelEnableOnProjects  *int   `json:"minimum_access_level_enable_on_projects,omitempty" jsonschema:"Minimum access level to enable GitLab Duo Agent Platform on projects (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
 	MinimumAccessLevelExecute           *int   `json:"minimum_access_level_execute,omitempty"            build:"gitlab.com" jsonschema:"Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Top-level groups on GitLab.com only. Needs the dap_group_customizable_permissions feature flag"`
 	MinimumAccessLevelExecuteAsync      *int   `json:"minimum_access_level_execute_async,omitempty"      build:"gitlab.com" jsonschema:"Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Top-level groups on GitLab.com only. Needs the dap_group_customizable_permissions feature flag"`
@@ -1134,21 +1137,23 @@ func (a *AISettingsAttributesInput) toOptions() *gl.GroupAISettingsAttributesOpt
 		return nil
 	}
 	opts := &gl.GroupAISettingsAttributesOptions{
-		AllowAllUnixSockets:                 a.AllowAllUnixSockets,
-		AllowProjectExtension:               a.AllowProjectExtension,
-		IncludeRecommendedAllowed:           a.IncludeRecommendedAllowed,
-		AICatalogRestrictedToGroupHierarchy: a.AICatalogRestrictedToGroupHierarchy,
-		DuoAgentPlatformEnabled:             a.DuoAgentPlatformEnabled,
-		DuoWorkflowMCPEnabled:               a.DuoWorkflowMCPEnabled,
-		AIUsageDataCollectionEnabled:        a.AIUsageDataCollectionEnabled,
-		DuoWorkflowFileAttachmentsEnabled:   a.DuoWorkflowFileAttachmentsEnabled,
-		FoundationalAgentsDefaultEnabled:    a.FoundationalAgentsDefaultEnabled,
-		RequireSandbox:                      a.RequireSandbox,
-		WebSearchEnabled:                    a.WebSearchEnabled,
-		MinimumAccessLevelEnableOnProjects:  accessLevelOption(a.MinimumAccessLevelEnableOnProjects),
-		MinimumAccessLevelExecute:           accessLevelOption(a.MinimumAccessLevelExecute),
-		MinimumAccessLevelExecuteAsync:      accessLevelOption(a.MinimumAccessLevelExecuteAsync),
-		MinimumAccessLevelManage:            accessLevelOption(a.MinimumAccessLevelManage),
+		AllowAllUnixSockets:                   a.AllowAllUnixSockets,
+		AllowProjectExtension:                 a.AllowProjectExtension,
+		IncludeRecommendedAllowed:             a.IncludeRecommendedAllowed,
+		AICatalogRestrictedToGroupHierarchy:   a.AICatalogRestrictedToGroupHierarchy,
+		DuoAgentPlatformEnabled:               a.DuoAgentPlatformEnabled,
+		DuoWorkflowMCPEnabled:                 a.DuoWorkflowMCPEnabled,
+		AIUsageDataCollectionEnabled:          a.AIUsageDataCollectionEnabled,
+		DuoWorkflowFileAttachmentsEnabled:     a.DuoWorkflowFileAttachmentsEnabled,
+		FoundationalAgentsDefaultEnabled:      a.FoundationalAgentsDefaultEnabled,
+		RequireSandbox:                        a.RequireSandbox,
+		WebSearchEnabled:                      a.WebSearchEnabled,
+		AutoModelRoutingEnabled:               a.AutoModelRoutingEnabled,
+		ExternalAgentAuditEventContentEnabled: a.ExternalAgentAuditContentEnabled,
+		MinimumAccessLevelEnableOnProjects:    accessLevelOption(a.MinimumAccessLevelEnableOnProjects),
+		MinimumAccessLevelExecute:             accessLevelOption(a.MinimumAccessLevelExecute),
+		MinimumAccessLevelExecuteAsync:        accessLevelOption(a.MinimumAccessLevelExecuteAsync),
+		MinimumAccessLevelManage:              accessLevelOption(a.MinimumAccessLevelManage),
 	}
 	if a.PromptInjectionProtectionLevel != "" {
 		opts.PromptInjectionProtectionLevel = new(gl.PromptInjectionProtectionLevelValue(a.PromptInjectionProtectionLevel))

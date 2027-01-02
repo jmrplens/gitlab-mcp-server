@@ -120,7 +120,7 @@ var captureCategories = map[string]captureCategory{
 
 // captureDeclarations answers every key the captures share with the
 // client-go struct beside them on the pinned SDK.
-var captureDeclarations = slices.Concat(nullCaptures, presenceCaptures, valueCaptures, siblingCaptures, objectCaptures)
+var captureDeclarations = slices.Concat(nullCaptures, presenceCaptures, memberRoleCaptures, valueCaptures, siblingCaptures, objectCaptures)
 
 // The captured types several declarations are written on, spelled with their
 // package's name as a declaration's Type is.
@@ -387,6 +387,47 @@ var presenceCaptures = []captureDeclaration{
 	projectFlagCapture("automatic_rebase_enabled", "AutomaticRebaseEnabled", projectGatedReason(projectRebaseFlag)),
 	groupSHACapture("lock_require_sha_for_merge", "LockRequireSHAForMerge"),
 	groupSHACapture("require_sha_for_merge", "RequireSHAForMerge"),
+}
+
+// memberRoleReason is why the permissions client-go's MemberRole models from
+// v3.78.0 are read off the capture.
+const memberRoleReason = "ee/lib/api/entities/member_role.rb sends every permission of the running release, GitLab adds some in most releases, and an instance older than this one sends no key for it, while client-go's MemberRole, which models it from v3.78.0, decodes the key left out as false, a value a role also carries for a denied permission"
+
+// memberRoleCapture declares a permission of the custom role a membership
+// nests kept for its presence.
+func memberRoleCapture(key, field string) captureDeclaration {
+	return captureDeclaration{
+		Type: "toolutil.MemberExtra", Key: "member_role." + key, Category: keptForPresence,
+		Predicates: []waits.Predicate{waits.FieldKind{Type: "MemberRole", Field: field, Kind: "bool"}},
+		Reason:     memberRoleReason,
+	}
+}
+
+// memberRoleCaptures are the permissions of a custom role an instance sends
+// no key for when it predates them.
+var memberRoleCaptures = []captureDeclaration{
+	memberRoleCapture("admin_ai_catalog_item", "AdminAICatalogItem"),
+	memberRoleCapture("admin_ai_catalog_item_consumer", "AdminAICatalogItemConsumer"),
+	memberRoleCapture("admin_integrations", "AdminIntegrations"),
+	memberRoleCapture("admin_protected_branch", "AdminProtectedBranch"),
+	memberRoleCapture("admin_protected_environments", "AdminProtectedEnvironments"),
+	memberRoleCapture("admin_runners", "AdminRunners"),
+	memberRoleCapture("admin_security_attributes", "AdminSecurityAttributes"),
+	memberRoleCapture("apply_security_scan_profiles", "ApplySecurityScanProfiles"),
+	memberRoleCapture("archive_subgroup", "ArchiveSubgroup"),
+	memberRoleCapture("create_security_scan_profiles", "CreateSecurityScanProfiles"),
+	memberRoleCapture("delete_security_scan_profiles", "DeleteSecurityScanProfiles"),
+	memberRoleCapture("destroy_package", "DestroyPackage"),
+	memberRoleCapture("pull_container_image", "PullContainerImage"),
+	memberRoleCapture("push_container_image", "PushContainerImage"),
+	memberRoleCapture("read_agent_artifacts", "ReadAgentArtifacts"),
+	memberRoleCapture("read_compliance_dashboard", "ReadComplianceDashboard"),
+	memberRoleCapture("read_crm_contact", "ReadCRMContact"),
+	memberRoleCapture("read_security_attribute", "ReadSecurityAttribute"),
+	memberRoleCapture("read_security_scan_profiles", "ReadSecurityScanProfiles"),
+	memberRoleCapture("read_virtual_registry", "ReadVirtualRegistry"),
+	memberRoleCapture("update_sec_ai_workflow_settings", "UpdateSecAIWorkflowSettings"),
+	memberRoleCapture("update_security_scan_profiles", "UpdateSecurityScanProfiles"),
 }
 
 // confidentialReason is why a note's confidential is read off the capture.

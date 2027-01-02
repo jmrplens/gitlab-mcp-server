@@ -38,7 +38,7 @@ func TestEnterpriseSettings_AreSettingsOfTheEnterpriseRoute(t *testing.T) {
 				t.Errorf("%s is no param of the route", name)
 			}
 			_, sent := modeled[name]
-			_, own := unmodeledSettings[name]
+			_, own := describedSettings[name]
 			if !sent && !own {
 				t.Errorf("%s is no setting an update sends", name)
 			}
@@ -204,7 +204,7 @@ func TestGet_NamesOfSettingsTheInstanceDoesNotTake_SayWhatEachNeeds(t *testing.T
 			} {
 				assertTaken(t, out, name, want)
 			}
-			if does := unmodeledSettings["duo_availability"]; !strings.HasSuffix(out.About["duo_availability"], does.describe()) {
+			if does := describedSettings["duo_availability"]; !strings.HasSuffix(out.About["duo_availability"], does.describe()) {
 				t.Errorf("About[duo_availability] = %q, want it to end with what it does", out.About["duo_availability"])
 			}
 		})

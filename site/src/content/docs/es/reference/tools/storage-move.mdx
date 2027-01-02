@@ -9,7 +9,7 @@ tableOfContents:
 
 {/*Generado por cmd/gen_tool_reference a partir del catálogo de acciones y de cmd/gen_tool_reference/domains.json. Edita esos y ejecuta make gen-tool-reference.*/}
 
-Un administrador mueve repositorios entre shards de almacenamiento de Gitaly con movimientos de almacenamiento. Para proyectos, grupos y snippets, estas acciones listan todos los movimientos, listan los de uno, leen un movimiento, programan uno y programan movimientos para todos los repositorios de un shard. Los movimientos de grupos se sirven a partir de Premium.
+Un administrador mueve repositorios entre shards de almacenamiento de Gitaly con movimientos de almacenamiento. Para proyectos, grupos y snippets, estas acciones listan todos los movimientos, listan los de uno, leen un movimiento, programan uno y programan movimientos para todos los repositorios de un shard. Los movimientos de grupos necesitan una instancia Enterprise Edition, con licencia o sin ella.
 
 ## Preguntas de ejemplo
 
@@ -27,7 +27,7 @@ Un administrador mueve repositorios entre shards de almacenamiento de Gitaly con
 
 Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 18:
 
-- **Free**: 12
+- **Free**: 12 en Community Edition, 18 en una instancia Enterprise Edition sin licencia, 18 en GitLab.com
 - **Premium**: 18
 - **Ultimate**: 18
 
@@ -39,26 +39,26 @@ Acciones de solo lectura: 12 de 18, las que conserva un despliegue en modo de so
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.
 
-| Acción                                                                         | Nivel   | Individual                                    |
-| ------------------------------------------------------------------------------ | ------- | --------------------------------------------- |
-| [`storage_move.get_group`](#storage_moveget_group)                             | Premium | `gitlab_get_group_storage_move`               |
-| [`storage_move.get_group_for_group`](#storage_moveget_group_for_group)         | Premium | `gitlab_get_group_storage_move_for_group`     |
-| [`storage_move.get_project`](#storage_moveget_project)                         | Free    | `gitlab_get_project_storage_move`             |
-| [`storage_move.get_project_for_project`](#storage_moveget_project_for_project) | Free    | `gitlab_get_project_storage_move_for_project` |
-| [`storage_move.get_snippet`](#storage_moveget_snippet)                         | Free    | `gitlab_get_snippet_storage_move`             |
-| [`storage_move.get_snippet_for_snippet`](#storage_moveget_snippet_for_snippet) | Free    | `gitlab_get_snippet_storage_move_for_snippet` |
-| [`storage_move.retrieve_all_group`](#storage_moveretrieve_all_group)           | Premium | `gitlab_retrieve_all_group_storage_moves`     |
-| [`storage_move.retrieve_all_project`](#storage_moveretrieve_all_project)       | Free    | `gitlab_retrieve_all_project_storage_moves`   |
-| [`storage_move.retrieve_all_snippet`](#storage_moveretrieve_all_snippet)       | Free    | `gitlab_retrieve_all_snippet_storage_moves`   |
-| [`storage_move.retrieve_group`](#storage_moveretrieve_group)                   | Premium | `gitlab_retrieve_group_storage_moves`         |
-| [`storage_move.retrieve_project`](#storage_moveretrieve_project)               | Free    | `gitlab_retrieve_project_storage_moves`       |
-| [`storage_move.retrieve_snippet`](#storage_moveretrieve_snippet)               | Free    | `gitlab_retrieve_snippet_storage_moves`       |
-| [`storage_move.schedule_all_group`](#storage_moveschedule_all_group)           | Premium | `gitlab_schedule_all_group_storage_moves`     |
-| [`storage_move.schedule_all_project`](#storage_moveschedule_all_project)       | Free    | `gitlab_schedule_all_project_storage_moves`   |
-| [`storage_move.schedule_all_snippet`](#storage_moveschedule_all_snippet)       | Free    | `gitlab_schedule_all_snippet_storage_moves`   |
-| [`storage_move.schedule_group`](#storage_moveschedule_group)                   | Premium | `gitlab_schedule_group_storage_move`          |
-| [`storage_move.schedule_project`](#storage_moveschedule_project)               | Free    | `gitlab_schedule_project_storage_move`        |
-| [`storage_move.schedule_snippet`](#storage_moveschedule_snippet)               | Free    | `gitlab_schedule_snippet_storage_move`        |
+| Acción                                                                         | Nivel                     | Individual                                    |
+| ------------------------------------------------------------------------------ | ------------------------- | --------------------------------------------- |
+| [`storage_move.get_group`](#storage_moveget_group)                             | Free (Enterprise Edition) | `gitlab_get_group_storage_move`               |
+| [`storage_move.get_group_for_group`](#storage_moveget_group_for_group)         | Free (Enterprise Edition) | `gitlab_get_group_storage_move_for_group`     |
+| [`storage_move.get_project`](#storage_moveget_project)                         | Free                      | `gitlab_get_project_storage_move`             |
+| [`storage_move.get_project_for_project`](#storage_moveget_project_for_project) | Free                      | `gitlab_get_project_storage_move_for_project` |
+| [`storage_move.get_snippet`](#storage_moveget_snippet)                         | Free                      | `gitlab_get_snippet_storage_move`             |
+| [`storage_move.get_snippet_for_snippet`](#storage_moveget_snippet_for_snippet) | Free                      | `gitlab_get_snippet_storage_move_for_snippet` |
+| [`storage_move.retrieve_all_group`](#storage_moveretrieve_all_group)           | Free (Enterprise Edition) | `gitlab_retrieve_all_group_storage_moves`     |
+| [`storage_move.retrieve_all_project`](#storage_moveretrieve_all_project)       | Free                      | `gitlab_retrieve_all_project_storage_moves`   |
+| [`storage_move.retrieve_all_snippet`](#storage_moveretrieve_all_snippet)       | Free                      | `gitlab_retrieve_all_snippet_storage_moves`   |
+| [`storage_move.retrieve_group`](#storage_moveretrieve_group)                   | Free (Enterprise Edition) | `gitlab_retrieve_group_storage_moves`         |
+| [`storage_move.retrieve_project`](#storage_moveretrieve_project)               | Free                      | `gitlab_retrieve_project_storage_moves`       |
+| [`storage_move.retrieve_snippet`](#storage_moveretrieve_snippet)               | Free                      | `gitlab_retrieve_snippet_storage_moves`       |
+| [`storage_move.schedule_all_group`](#storage_moveschedule_all_group)           | Free (Enterprise Edition) | `gitlab_schedule_all_group_storage_moves`     |
+| [`storage_move.schedule_all_project`](#storage_moveschedule_all_project)       | Free                      | `gitlab_schedule_all_project_storage_moves`   |
+| [`storage_move.schedule_all_snippet`](#storage_moveschedule_all_snippet)       | Free                      | `gitlab_schedule_all_snippet_storage_moves`   |
+| [`storage_move.schedule_group`](#storage_moveschedule_group)                   | Free (Enterprise Edition) | `gitlab_schedule_group_storage_move`          |
+| [`storage_move.schedule_project`](#storage_moveschedule_project)               | Free                      | `gitlab_schedule_project_storage_move`        |
+| [`storage_move.schedule_snippet`](#storage_moveschedule_snippet)               | Free                      | `gitlab_schedule_snippet_storage_move`        |
 
 ### `storage_move.get_group`
 
@@ -66,7 +66,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_storage_move`, acción `get_group`
 - **Herramienta individual**: `gitlab_get_group_storage_move`
-- **Nivel**: Premium
+- **Nivel**: Free, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Repository Storage Move: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#storage_move))
 - **Comportamiento**: solo lectura, idempotente
@@ -81,7 +81,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_storage_move`, acción `get_group_for_group`
 - **Herramienta individual**: `gitlab_get_group_storage_move_for_group`
-- **Nivel**: Premium
+- **Nivel**: Free, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Repository Storage Move: Read en grupo (ofrecido solo al administrador). Algunas llamadas también necesitan: Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#storage_move))
 - **Comportamiento**: solo lectura, idempotente
@@ -159,7 +159,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_storage_move`, acción `retrieve_all_group`
 - **Herramienta individual**: `gitlab_retrieve_all_group_storage_moves`
-- **Nivel**: Premium
+- **Nivel**: Free, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Repository Storage Move: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#storage_move))
 - **Comportamiento**: solo lectura, idempotente
@@ -207,7 +207,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_storage_move`, acción `retrieve_group`
 - **Herramienta individual**: `gitlab_retrieve_group_storage_moves`
-- **Nivel**: Premium
+- **Nivel**: Free, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Repository Storage Move: Read en grupo (ofrecido solo al administrador). Algunas llamadas también necesitan: Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#storage_move))
 - **Comportamiento**: solo lectura, idempotente
@@ -258,7 +258,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_storage_move`, acción `schedule_all_group`
 - **Herramienta individual**: `gitlab_schedule_all_group_storage_moves`
-- **Nivel**: Premium
+- **Nivel**: Free, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Repository Storage Move: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#storage_move))
 - **Comportamiento**: escribe, no idempotente
@@ -306,7 +306,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_storage_move`, acción `schedule_group`
 - **Herramienta individual**: `gitlab_schedule_group_storage_move`
-- **Nivel**: Premium
+- **Nivel**: Free, solo Enterprise Edition, con licencia o sin ella
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Repository Storage Move: Create en grupo (ofrecido solo al administrador). Algunas llamadas también necesitan: Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#storage_move))
 - **Comportamiento**: escribe, no idempotente

@@ -1051,13 +1051,15 @@ func TestList_WithContent_IsSentOnlyWhenAsked(t *testing.T) {
 
 // groupWikiRefusal names one handler's refusal path: the status its hint is
 // written for, another status that must not draw that hint, the operation the
-// error is labeled with, and the hint itself.
+// error is labeled with, the hint itself, and the one a missing permission
+// draws.
 type groupWikiRefusal struct {
 	name      string
 	hinted    int
 	other     int
 	operation string
 	hint      string
+	denied    string
 	call      func(client *gitlabclient.Client) error
 }
 
@@ -1067,23 +1069,34 @@ type groupWikiRefusal struct {
 // two handlers could have traded any of them: the list hint could name the
 // delete role requirement, on the status delete answers with, under the get
 // handler's label, and every assertion here would still have passed on
-// err != nil alone. The two subtests are what separate them, since a hint is
+// err != nil alone. The subtests are what separate them, since a hint is
 // published only on its own status and the fallback carries none.
+//
+// A 403 is the answer GitLab gives where the group has no wiki at all, on an
+// unlicensed Enterprise Edition without registration features (measured on
+// 19.7.0-ee), so it names what a group wiki needs beside the role on every
+// action, and no other status names it.
 func TestGroupWikis_RefusalsCarryTheirOwnOperationAndHint(t *testing.T) {
+	const (
+		readDenied  = "reading a group wiki requires access to the group, with its wiki enabled; " + needHint
+		writeDenied = "writing a group wiki requires the Planner role, or the Developer role or higher, with the wiki enabled; " + needHint
+	)
 	refusals := []groupWikiRefusal{
 		{
-			name: "list", hinted: http.StatusNotFound, other: http.StatusForbidden,
+			name: "list", hinted: http.StatusNotFound, other: http.StatusUnprocessableEntity,
 			operation: "listGroupWikis",
-			hint:      "verify group_id with group.get; " + needHint,
+			hint:      "verify group_id with group.get",
+			denied:    readDenied,
 			call: func(client *gitlabclient.Client) error {
 				_, err := List(context.Background(), client, ListInput{GroupID: "mygroup"})
 				return err
 			},
 		},
 		{
-			name: "get", hinted: http.StatusNotFound, other: http.StatusForbidden,
+			name: "get", hinted: http.StatusNotFound, other: http.StatusUnprocessableEntity,
 			operation: "getGroupWikiPage",
 			hint:      "verify slug with group.wiki_list; slugs are case-sensitive and use hyphens for spaces",
+			denied:    readDenied,
 			call: func(client *gitlabclient.Client) error {
 				_, err := Get(context.Background(), client, GetInput{GroupID: "mygroup", Slug: "home"})
 				return err
@@ -1092,26 +1105,28 @@ func TestGroupWikis_RefusalsCarryTheirOwnOperationAndHint(t *testing.T) {
 		{
 			name: "create", hinted: http.StatusBadRequest, other: http.StatusUnprocessableEntity,
 			operation: "createGroupWikiPage",
-			hint: "title and content are required; format must be 'markdown', 'rdoc', 'asciidoc', or 'org'; " +
-				needHint,
+			hint:      "title and content are required; format must be 'markdown', 'rdoc', 'asciidoc', or 'org'",
+			denied:    writeDenied,
 			call: func(client *gitlabclient.Client) error {
 				_, err := Create(context.Background(), client, CreateInput{GroupID: "mygroup", Title: "Home", Content: "# Welcome"})
 				return err
 			},
 		},
 		{
-			name: "edit", hinted: http.StatusNotFound, other: http.StatusForbidden,
+			name: "edit", hinted: http.StatusNotFound, other: http.StatusUnprocessableEntity,
 			operation: "editGroupWikiPage",
 			hint:      "verify slug with group.wiki_list; slugs are case-sensitive",
+			denied:    writeDenied,
 			call: func(client *gitlabclient.Client) error {
 				_, err := Edit(context.Background(), client, EditInput{GroupID: "mygroup", Slug: "home", Title: "Renamed"})
 				return err
 			},
 		},
 		{
-			name: "delete", hinted: http.StatusForbidden, other: http.StatusNotFound,
+			name: "delete", hinted: http.StatusNotFound, other: http.StatusUnprocessableEntity,
 			operation: "deleteGroupWikiPage",
-			hint:      "deleting group wiki pages requires the Planner role, or the Developer role or higher",
+			hint:      "verify slug with group.wiki_list; slugs are case-sensitive",
+			denied:    writeDenied,
 			call: func(client *gitlabclient.Client) error {
 				return Delete(context.Background(), client, DeleteInput{GroupID: "mygroup", Slug: "home"})
 			},
@@ -1126,6 +1141,13 @@ func TestGroupWikis_RefusalsCarryTheirOwnOperationAndHint(t *testing.T) {
 				// the cause, so a hint that is a prefix of a sibling's (edit's
 				// is exactly get's, shorter) cannot pass for it.
 				if want := "Suggestion: " + r.hint + ":"; !strings.Contains(got, want) {
+					t.Errorf("error %q does not carry %q", got, want)
+				}
+			})
+			t.Run("a missing permission names the role and what a wiki needs", func(t *testing.T) {
+				got := refusalMessage(t, http.StatusForbidden, r.call)
+				assertRefusalOperation(t, got, r.operation)
+				if want := "Suggestion: " + r.denied + ":"; !strings.Contains(got, want) {
 					t.Errorf("error %q does not carry %q", got, want)
 				}
 			})

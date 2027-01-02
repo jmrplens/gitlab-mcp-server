@@ -78,9 +78,9 @@ type SetInput struct {
 	Repository   string `json:"repository,omitempty"     jsonschema:"GitLab repository path"`
 	Force        bool   `json:"force,omitempty"          jsonschema:"Force the change even if the flag is read-only"`
 
-	Organization string `json:"organization,omitempty" jsonschema:"Organization ID or path, such as 1 or default. Separate several with commas. Not with key. Needs GitLab 19.2 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read"`
-	Runner       string `json:"runner,omitempty"       jsonschema:"Runner ID. Separate several with commas. Not with key. Needs GitLab 18.9 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read"`
-	Endpoint     string `json:"endpoint,omitempty"     jsonschema:"Caller ID of the code path to set the flag for, such as GET /api/v4/projects/:id or ProjectsController#show. GitLab takes any text here, so a misspelled one is accepted and matches nothing. Separate several with commas. Not with key. Needs GitLab 19.0 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read"`
+	Organization toolutil.StringOrInt `json:"organization,omitempty" jsonschema:"Organization ID or path, such as 1 or default. Separate several with commas. Not with key. Needs GitLab 19.2 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read"`
+	Runner       toolutil.StringOrInt `json:"runner,omitempty"      jsonschema:"Runner ID. Separate several with commas. Not with key. Needs GitLab 18.9 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read"`
+	Endpoint     string               `json:"endpoint,omitempty"     jsonschema:"Caller ID of the code path to set the flag for, such as GET /api/v4/projects/:id or ProjectsController#show. GitLab takes any text here, so a misspelled one is accepted and matches nothing. Separate several with commas. Not with key. Needs GitLab 19.0 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read"`
 }
 
 // SetOutput is the output for setting a feature flag.
@@ -201,9 +201,9 @@ func checkScopesAreRead(ctx context.Context, client *gitlabclient.Client, input 
 		name, value  string
 		major, minor int
 	}{ // the newest release first
-		{"organization", input.Organization, 19, 2},
+		{"organization", string(input.Organization), 19, 2},
 		{"endpoint", input.Endpoint, 19, 0},
-		{"runner", input.Runner, 18, 9},
+		{"runner", string(input.Runner), 18, 9},
 	} {
 		if scope.value == "" {
 			continue
@@ -247,8 +247,8 @@ func Set(ctx context.Context, client *gitlabclient.Client, input SetInput) (SetO
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	feature, _, err := client.GL().Features.SetFeatureFlag(input.Name, opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
-		"organization": input.Organization,
-		"runner":       input.Runner,
+		"organization": string(input.Organization),
+		"runner":       string(input.Runner),
 		"endpoint":     input.Endpoint,
 	}))
 	if err != nil {

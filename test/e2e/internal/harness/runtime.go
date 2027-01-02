@@ -376,11 +376,15 @@ func prepareInstance(inst *instance) {
 	}
 }
 
-// disableRateLimiting turns GitLab's throttles off for the run, so a suite
-// making thousands of calls is not answered 429 for doing what it was asked to
-// do. It needs an administrator; a refusal is logged and is not fatal.
+// disableRateLimiting turns GitLab's throttles and its limits on searches off
+// for the run, so a suite making thousands of calls is not answered 429 for
+// doing what it was asked to do. The search limits are counted apart from the
+// throttles, thirty a minute for a signed-in user, and 0 is how GitLab spells
+// no limit there. It needs an administrator; a refusal is logged and is not
+// fatal.
 func disableRateLimiting(client *gitlabclient.Client) {
 	off := false
+	noLimit := int64(0)
 	_, _, err := client.GL().Settings.UpdateSettings(&gl.UpdateSettingsOptions{
 		ThrottleAuthenticatedAPIEnabled:             &off,
 		ThrottleAuthenticatedWebEnabled:             &off,
@@ -392,6 +396,8 @@ func disableRateLimiting(client *gitlabclient.Client) {
 		ThrottleUnauthenticatedFilesAPIEnabled:      &off,
 		ThrottleAuthenticatedDeprecatedAPIEnabled:   &off,
 		ThrottleUnauthenticatedDeprecatedAPIEnabled: &off,
+		SearchRateLimit:                             &noLimit,
+		SearchRateLimitUnauthenticated:              &noLimit,
 	})
 	if err != nil {
 		log.Printf("e2e: could not disable rate limiting (it needs an administrator): %v", err)

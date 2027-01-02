@@ -104,7 +104,7 @@ func frameworkIDGuidance() toolutil.ParameterGuidance {
 
 func frameworkListSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := options("gitlab_compliance_framework_list", editionPremium,
-		"list compliance frameworks", "compliance frameworks of a group", "find a compliance framework by name", "which compliance framework is the default")
+		"list compliance frameworks", "compliance frameworks of a group", "compliance frameworks of a subgroup", "find a compliance framework by name", "which compliance framework is the default")
 	opts.Tags = append(opts.Tags, "frameworks", "group_compliance_frameworks")
 	opts.Usage = "List the compliance frameworks a group may use, with cursor pagination: those of its top-level group and those of the group the instance manages compliance from. Use search to match a name and read a framework's numeric ID here before any other compliance action. compliance.framework_get returns what one is made of. " + releases[opFrameworkList]
 	opts.RelatedActions = []string{actionFrameworkGet, actionFrameworkCreate, actionFrameworkListProject, actionGroupGet}

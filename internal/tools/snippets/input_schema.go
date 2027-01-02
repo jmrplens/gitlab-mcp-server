@@ -8,10 +8,12 @@ import (
 	"fmt"
 
 	"github.com/google/jsonschema-go/jsonschema"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 func snippetCreateInputSchema[T any]() *jsonschema.Schema {
-	schema, err := jsonschema.For[T](nil)
+	schema, err := toolutil.SchemaFor[T]()
 	if err != nil {
 		panic(fmt.Sprintf("snippet create input schema: %v", err))
 	}

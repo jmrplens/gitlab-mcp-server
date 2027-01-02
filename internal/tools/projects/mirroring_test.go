@@ -276,6 +276,55 @@ func TestGetPullMirror_NotMirroredNeedsBothTheStatusAndTheMessage(t *testing.T) 
 	}
 }
 
+// TestPullMirror_Refusals_NameWhatTheStatusMeans holds the three pull mirror
+// actions to the hint each refusal can be right about. GitLab answers 403 to a
+// caller below Maintainer and to every caller of a project that has no pull
+// mirroring at all, an unlicensed Enterprise Edition without registration
+// features among them (measured on 19.7.0-ee), so that status names both, and
+// a project nobody can find or a setting GitLab refuses names neither.
+func TestPullMirror_Refusals_NameWhatTheStatusMeans(t *testing.T) {
+	const denied = "pull mirroring requires the Maintainer role or higher. " + pullMirrorNeedHint
+	calls := map[string]func(*gitlabclient.Client) error{
+		"get": func(c *gitlabclient.Client) error {
+			_, err := GetPullMirror(t.Context(), c, GetPullMirrorInput{ProjectID: "42"})
+			return err
+		},
+		"configure": func(c *gitlabclient.Client) error {
+			_, err := ConfigurePullMirror(t.Context(), c, ConfigurePullMirrorInput{ProjectID: "42"})
+			return err
+		},
+		"start": func(c *gitlabclient.Client) error {
+			return StartMirroring(t.Context(), c, StartMirroringInput{ProjectID: "42"})
+		},
+	}
+	for _, tt := range []struct {
+		name, call string
+		status     int
+		body, want string
+	}{
+		{"get without the permission", "get", http.StatusForbidden, `{"message":"403 Forbidden"}`, denied},
+		{"get of an unknown project", "get", http.StatusNotFound, `{"message":"404 Project Not Found"}`, "verify project_id with project.get"},
+		{"configure without the permission", "configure", http.StatusForbidden, `{"message":"403 Forbidden"}`, denied},
+		{"configure with a url GitLab refuses", "configure", http.StatusBadRequest, `{"message":"Import url is blocked"}`, "verify url, and send only one of only_mirror_protected_branches and mirror_branch_regex"},
+		{"start without the permission", "start", http.StatusForbidden, `{"message":"403 Forbidden"}`, denied},
+		{"start of an unknown project", "start", http.StatusNotFound, `{"message":"404 Project Not Found"}`, "verify project_id with project.get"},
+		{"start of a project without a mirror", "start", http.StatusBadRequest, `{"message":"The project is not mirrored"}`, "configure pull mirroring first with project.pull_mirror_configure"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			err := calls[tt.call](client)
+			if err == nil || !strings.Contains(err.Error(), "Suggestion: "+tt.want) {
+				t.Fatalf("error = %v, want the suggestion %q", err, tt.want)
+			}
+			if named := strings.Contains(err.Error(), pullMirrorNeedHint); named != (tt.want == denied) {
+				t.Errorf("error = %v, names what pull mirroring needs: %t, want that on a missing permission alone", err, named)
+			}
+		})
+	}
+}
+
 // TestConfigurePullMirror_SendsExactlyWhatTheCallerSet holds the configure
 // body to the caller's own settings: a call naming only the project sends an
 // empty object, and one naming every setting sends each under its own key,

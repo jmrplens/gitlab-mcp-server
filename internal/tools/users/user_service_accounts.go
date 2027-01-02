@@ -224,17 +224,12 @@ func CreateCurrentUserPAT(ctx context.Context, client *gitlabclient.Client, inpu
 	if input.Description != "" {
 		opts.Description = new(input.Description)
 	}
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	token, _, err := client.GL().Users.CreatePersonalAccessTokenForCurrentUser(opts, gl.WithContext(ctx))
 	if err != nil {
 		return CurrentUserPATOutput{}, tokengrantdata.WrapCreateErr("create_personal_access_token_for_current_user", err, granular != nil, tokengrantdata.OnStatus(http.StatusBadRequest),
 			"name is required; scopes accepts only k8s_proxy and self_rotate on this route, so any other access is a granular_scopes grant; expires_at format YYYY-MM-DD")
 	}
-	extra, err := toolutil.CapturedToken(captured)
-	if err != nil {
-		return CurrentUserPATOutput{}, toolutil.WrapErr("create_personal_access_token_for_current_user", err)
-	}
-	return toCurrentUserPATOutput(token, extra), nil
+	return toCurrentUserPATOutput(token), nil
 }
 
 // --- Markdown formatters ---.
@@ -322,7 +317,7 @@ func optionalID(id int64) string {
 }
 
 // toCurrentUserPATOutput converts a gl.PersonalAccessToken into the shared
-// output shape, with the fields the capture read beside the SDK.
-func toCurrentUserPATOutput(t *gl.PersonalAccessToken, extra toolutil.TokenExtra) CurrentUserPATOutput {
-	return toolutil.NewPersonalTokenOutput(t, extra)
+// output shape.
+func toCurrentUserPATOutput(t *gl.PersonalAccessToken) CurrentUserPATOutput {
+	return toolutil.NewPersonalTokenOutput(t)
 }

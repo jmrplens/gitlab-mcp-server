@@ -386,9 +386,10 @@ func TestCatalogSurface_DeleteConfirmDeclined(t *testing.T) {
 // it still answers away from a working read.
 //
 // Whatever the scope, GET /issues leaves out the issues of archived projects,
-// since non_archived defaults to true and client-go does not model it, so each
-// text bounds scope=all to the projects that are not archived and none of them
-// reads as a complete list of what the caller can see.
+// since non_archived defaults to true, so each text bounds scope=all to the
+// projects that are not archived and none of them reads as a complete list of
+// what the caller can see, and the usage and the description name the filter
+// that returns the rest.
 func TestActionSpecs_ListAll_SaysWhatAnOmittedScopeReturns(t *testing.T) {
 	spec := issueSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))["gitlab_issue_list_all"]
 	scopeDescription, _ := servedProperty(t, spec, "scope")["description"].(string)
@@ -397,8 +398,8 @@ func TestActionSpecs_ListAll_SaysWhatAnOmittedScopeReturns(t *testing.T) {
 		text      string
 		fragments []string
 	}{
-		{"usage", spec.Usage, []string{"omitted", "scope=created_by_me", "scope=all", "GitLab.com may refuse scope=all", "When it does", "scope=assigned_to_me", actionIssueListGroup + " or " + actionIssueList + ",", "not archived", "issues of archived projects"}},
-		{"individual description", spec.IndividualTool.Description, []string{"omitted", "scope=created_by_me", "scope=all", "GitLab.com may refuse", "if it does", "scope=assigned_to_me", "a group's or a project's issues", "not archived", "archived project's issues"}},
+		{"usage", spec.Usage, []string{"omitted", "scope=created_by_me", "scope=all", "GitLab.com may refuse scope=all", "When it does", "scope=assigned_to_me", actionIssueListGroup + " or " + actionIssueList + ",", "not archived", "issues of archived projects unless non_archived is false"}},
+		{"individual description", spec.IndividualTool.Description, []string{"omitted", "scope=created_by_me", "scope=all", "GitLab.com may refuse", "if it does", "scope=assigned_to_me", "a group's or a project's issues", "not archived", "non_archived=false for an archived project's issues"}},
 		{"scope parameter", scopeDescription, []string{"omitted", "created_by_me", "all (every issue", "GitLab.com may refuse", "if it does", "a group's or a project's issues", "not archived"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -416,9 +417,9 @@ func TestActionSpecs_ListAll_SaysWhatAnOmittedScopeReturns(t *testing.T) {
 
 // TestActionSpecs_ListGroup_SaysArchivedProjectsAreLeftOut holds both
 // projections of the group issue list to the default of the route they call:
-// GET /groups/:id/issues defaults non_archived to true and client-go does not
-// model it, so the list leaves out the issues of the group's archived projects,
-// and each usage says so and names the project list that returns them.
+// GET /groups/:id/issues defaults non_archived to true, so the list leaves out
+// the issues of the group's archived projects, and each usage says so and names
+// the filter and the project list that return them.
 func TestActionSpecs_ListGroup_SaysArchivedProjectsAreLeftOut(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	specs := map[string]toolutil.ActionSpec{}
@@ -431,7 +432,7 @@ func TestActionSpecs_ListGroup_SaysArchivedProjectsAreLeftOut(t *testing.T) {
 			if !ok {
 				t.Fatalf("no spec named %q", name)
 			}
-			for _, fragment := range []string{"issues of archived projects", actionIssueList + "."} {
+			for _, fragment := range []string{"issues of archived projects unless non_archived is false", actionIssueList + "."} {
 				if !strings.Contains(spec.Usage, fragment) {
 					t.Errorf("usage = %q, want it to carry %q", spec.Usage, fragment)
 				}
@@ -491,7 +492,8 @@ func TestActionSpecs_IssueLists_OfferOnlyTheNegatedFiltersGitLabReads(t *testing
 	}
 	want := []string{
 		"not_assignee_id", "not_assignee_username", "not_author_id",
-		"not_author_username", "not_labels", "not_milestone",
+		"not_author_username", "not_iids", "not_iteration_id", "not_iteration_title",
+		"not_labels", "not_milestone", "not_milestone_id", "not_weight",
 	}
 	for _, name := range []string{specList, specListAll, specListGroup, specGroupIssues} {
 		t.Run(name, func(t *testing.T) {
