@@ -392,7 +392,9 @@ func TestTierPrunedParams_APlainValuePathGivenAnotherShape_NamesNothing(t *testi
 }
 
 // fastestOf is the shortest of as many runs of read, the one the rest of the
-// machine disturbed least.
+// machine disturbed least. It is never under a millisecond: the clock of
+// Windows can stand still for a whole run of less, and any time is many times
+// a zero.
 func fastestOf(runs int, read func()) time.Duration {
 	fastest := time.Duration(1<<63 - 1)
 	for range runs {
@@ -400,7 +402,7 @@ func fastestOf(runs int, read func()) time.Duration {
 		read()
 		fastest = min(fastest, time.Since(start))
 	}
-	return fastest
+	return max(fastest, time.Millisecond)
 }
 
 // BenchmarkTierPrunedParams_AFullBody measures the check on the most a request
