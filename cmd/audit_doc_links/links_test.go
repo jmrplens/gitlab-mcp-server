@@ -40,6 +40,7 @@ var siteTree = map[string]string{
 	"site/src/content/docs/es/configuration.mdx":  "---\ntitle: Configuración\n---\n\n## Variables de entorno\n\nTexto.\n",
 	"site/public/robots.txt":                      "User-agent: *\n",
 	"site/public/benchmarks/en/latency.light.svg": "<svg/>\n",
+	"site/public/benchmarks.data/latency.json":    "{}\n",
 	"site/scripts/gen-llms.mjs":                   "const REFERENCE_FILES = [\n\t{ name: \"llms.txt\", publishAs: \"llms-server.txt\" },\n\t{ name: \"llms-full.txt\", publishAs: \"llms-full-server.txt\" },\n];\n",
 	"docs/guide.md":                               "# Guide\n\n## Usage\n",
 	"docs/folder/README.md":                       "# Folder\n\n## Inside\n",
@@ -168,7 +169,8 @@ func TestCheck_TheFilesTheSiteServes_Pass(t *testing.T) {
 
 // TestCheck_AFileTheSiteDoesNotServe_IsRefused verifies a file nothing
 // writes, one republished under one language only, a directory of
-// site/public, and a route climbing out of it.
+// site/public whose name ends as a file's does, and a route climbing out of
+// it.
 func TestCheck_AFileTheSiteDoesNotServe_IsRefused(t *testing.T) {
 	t.Parallel()
 
@@ -178,6 +180,7 @@ func TestCheck_AFileTheSiteDoesNotServe_IsRefused(t *testing.T) {
 		pages + "/es/llms-server.txt":       "no file the site serves /es/llms-server.txt",
 		site + "/../README.md":              "no file the site serves /../README.md",
 		site + "/benchmarks.en":             "no file the site serves /benchmarks.en",
+		site + "/benchmarks.data":           "no file the site serves /benchmarks.data",
 	})
 }
 
@@ -244,8 +247,8 @@ func TestCheck_ARelativeLink_IsHeldToItsFileAndHeading(t *testing.T) {
 }
 
 // TestCheck_WhatNamesNoFileHere_IsSkipped verifies the targets the check
-// cannot answer for: a scheme, a root-relative route, a placeholder word and
-// a template.
+// cannot answer for: a scheme, a root-relative route, a placeholder word, a
+// template and a destination left empty, which names nothing.
 func TestCheck_WhatNamesNoFileHere_IsSkipped(t *testing.T) {
 	t.Parallel()
 
@@ -257,6 +260,7 @@ func TestCheck_WhatNamesNoFileHere_IsSkipped(t *testing.T) {
 		"PATH",
 		"<{template}>",
 		"{placeholder}",
+		"<>",
 	)
 }
 
