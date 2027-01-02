@@ -55,6 +55,16 @@ func TestCodeReviewAnalytics_SendsTheQueryAndDecodesThePage(t *testing.T) {
 				"not[label_name][]": {"wip"}, "not[milestone_title]": {"v0"}, "page": {"2"}, "per_page": {"5"},
 			},
 		},
+		{
+			name:  "one milestone left out",
+			input: CodeReviewAnalyticsInput{ProjectID: 42, NotMilestoneTitle: "v0"},
+			want:  url.Values{"project_id": {"42"}, "not[milestone_title]": {"v0"}},
+		},
+		{
+			name:  "one label left out",
+			input: CodeReviewAnalyticsInput{ProjectID: 42, NotLabelName: []string{"wip"}},
+			want:  url.Values{"project_id": {"42"}, "not[label_name][]": {"wip"}},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -191,5 +201,38 @@ func TestFormatCodeReviewAnalyticsMarkdown_RendersTheTable(t *testing.T) {
 	}
 	if got := FormatCodeReviewAnalyticsMarkdown(CodeReviewAnalyticsOutput{}); !strings.Contains(got, "No open merge requests") {
 		t.Errorf("empty markdown = %q", got)
+	}
+}
+
+// TestFormatCodeReviewAnalyticsMarkdown_RowWithoutAuthorOrReview_LeavesTheCells
+// asserts that a merge request with no author and no review started keeps its
+// row, with the author's cell empty and a dash for the hours and the size.
+func TestFormatCodeReviewAnalyticsMarkdown_RowWithoutAuthorOrReview_LeavesTheCells(t *testing.T) {
+	md := FormatCodeReviewAnalyticsMarkdown(CodeReviewAnalyticsOutput{MergeRequests: []CodeReviewMergeRequestOutput{{IID: 2, Title: "Parser"}}})
+	if want := "| !2 | Parser |  | 0 | 0 | - | - |"; !strings.Contains(md, want) {
+		t.Errorf("markdown does not hold the row %q:\n%s", want, md)
+	}
+}
+
+// TestCodeReviewDiffCell_SaysWhatGitLabCounted asserts that the size of a
+// change is a dash only when neither count came, and that a count that came
+// alone is written beside a zero.
+func TestCodeReviewDiffCell_SaysWhatGitLabCounted(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		stats *CodeReviewDiffStatsOutput
+		want  string
+	}{
+		{name: "no stats", want: "-"},
+		{name: "no counts", stats: &CodeReviewDiffStatsOutput{}, want: "-"},
+		{name: "additions alone", stats: &CodeReviewDiffStatsOutput{Additions: new(int64(10))}, want: "+10/-0"},
+		{name: "deletions alone", stats: &CodeReviewDiffStatsOutput{Deletions: new(int64(3))}, want: "+0/-3"},
+		{name: "both", stats: &CodeReviewDiffStatsOutput{Additions: new(int64(10)), Deletions: new(int64(3))}, want: "+10/-3"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := codeReviewDiffCell(tc.stats); got != tc.want {
+				t.Errorf("codeReviewDiffCell() = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

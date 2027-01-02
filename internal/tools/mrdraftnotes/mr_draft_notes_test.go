@@ -2098,6 +2098,25 @@ func TestDraftNoteUpdate_StoredPositionThatDoesNotDecode_SendsNoUpdate(t *testin
 	}
 }
 
+// TestDraftNoteUpdate_DraftAnswerThatIsNotOneDocument_SendsNoUpdate verifies
+// that a draft whose answer holds more than one JSON document is reported
+// rather than taken for a draft with no position, which would publish an
+// inline comment as a general one. client-go reads the first document and
+// stops, so only the captured answer shows the rest.
+func TestDraftNoteUpdate_DraftAnswerThatIsNotOneDocument_SendsNoUpdate(t *testing.T) {
+	gitlab := &draftUpdateGitLab{draft: `{"id":10,"note":"original","position":{"base_sha":"aaa","start_sha":"bbb","head_sha":"ccc",` +
+		`"old_path":"old.go","new_path":"new.go","position_type":"file"}} {"id":11}`}
+	client := testutil.NewTestClient(t, gitlab)
+
+	_, err := Update(t.Context(), client, UpdateInput{ProjectID: "42", MRIID: 1, NoteID: 10, Note: "typo fixed"})
+	if err == nil || !strings.Contains(err.Error(), "read the draft's position") {
+		t.Errorf("error = %v, want it to say the draft's position could not be read", err)
+	}
+	if slices.Contains(gitlab.requests(), http.MethodPut+" "+pathDraftNoteByID) {
+		t.Errorf("requests = %v, want no update sent", gitlab.requests())
+	}
+}
+
 // TestDraftNoteUpdate_PositionAlone_DoesNotReadTheStoredPosition verifies
 // that a position sent alone replaces the draft's position without the stored
 // one being decoded: the update reads the draft only for its body, so a
