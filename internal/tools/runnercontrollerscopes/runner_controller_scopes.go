@@ -19,6 +19,7 @@ import (
 const (
 	errRunnerIDRequired     = "runner_id is required and must be > 0"
 	errControllerIDRequired = "controller_id is required and must be > 0"
+	hintVerifyController    = "verify controller_id with runner.controller_list"
 )
 
 // ---------------------------------------------------------------------------
@@ -138,7 +139,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Sc
 	scopes, _, err := client.GL().RunnerControllerScopes.ListRunnerControllerScopes(input.ControllerID, gl.WithContext(ctx))
 	if err != nil {
 		return ScopesOutput{}, toolutil.WrapErrWithAdministratorHint("list runner controller scopes", err, http.StatusNotFound,
-			"verify controller_id with runner.controller_list")
+			hintVerifyController)
 	}
 	return toScopesOutput(scopes), nil
 }
@@ -165,7 +166,7 @@ func AddInstanceScope(ctx context.Context, client *gitlabclient.Client, input Ad
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
 			return InstanceScopeOutput{}, toolutil.WrapErrWithHint("add runner controller instance scope", err,
-				"verify controller_id with runner.controller_list")
+				hintVerifyController)
 		}
 		return InstanceScopeOutput{}, toolutil.WrapErrWithAdministratorHint("add runner controller instance scope", err, http.StatusConflict,
 			"read the controller's scopes with runner.controller_scope_list: either it has the instance scope already, or it has runner scopes, which runner.controller_scope_remove_runner removes one by one first")
@@ -196,7 +197,7 @@ func RemoveInstanceScope(ctx context.Context, client *gitlabclient.Client, input
 		// Removing a scope that is not there is a success in GitLab, so a 404
 		// is about the controller.
 		return toolutil.WrapErrWithAdministratorHint("remove instance scope", err, http.StatusNotFound,
-			"verify controller_id with runner.controller_list")
+			hintVerifyController)
 	}
 	return nil
 }

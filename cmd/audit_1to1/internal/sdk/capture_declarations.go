@@ -127,6 +127,7 @@ var captureDeclarations = slices.Concat(nullCaptures, presenceCaptures, memberRo
 const (
 	capturedMergeTrainMeasures = "mergetrains.trainMeasures"
 	capturedBridgeExtra        = "toolutil.BridgeExtra"
+	capturedGroupDetailExtra   = "toolutil.GroupDetailExtra"
 	capturedJobExtra           = "toolutil.JobExtra"
 	capturedKeyExtra           = "keys.keyExtra"
 	capturedMemberExtra        = "toolutil.MemberExtra"
@@ -320,7 +321,7 @@ const groupSHAReason = "lib/api/entities/group_detail.rb sends the setting on a 
 // its presence.
 func groupSHACapture(key, field string) captureDeclaration {
 	return captureDeclaration{
-		Type: "toolutil.GroupDetailExtra", Key: key, Category: keptForPresence,
+		Type: capturedGroupDetailExtra, Key: key, Category: keptForPresence,
 		Predicates: []waits.Predicate{waits.FieldKind{Type: "Group", Field: field, Kind: "bool"}},
 		Reason:     groupSHAReason,
 	}
@@ -417,12 +418,12 @@ var presenceCaptures = []captureDeclaration{
 	groupSHACapture("require_sha_for_merge", "RequireSHAForMerge"),
 	licensedCapture("toolutil.GroupExtra", "duo_features_enabled", "Group", "DuoFeaturesEnabled", groupDuoAdminFlag),
 	licensedCapture("toolutil.GroupExtra", "lock_duo_features_enabled", "Group", "LockDuoFeaturesEnabled", groupDuoAdminFlag),
-	licensedCapture("toolutil.GroupDetailExtra", "duo_features_enabled", "Group", "DuoFeaturesEnabled", groupDuoAdminFlag),
-	licensedCapture("toolutil.GroupDetailExtra", "lock_duo_features_enabled", "Group", "LockDuoFeaturesEnabled", groupDuoAdminFlag),
-	licensedCapture("toolutil.GroupDetailExtra", "experiment_features_enabled", "Group", "ExperimentFeaturesEnabled", groupExperimentFlag),
-	licensedCapture("toolutil.GroupDetailExtra", "only_allow_merge_if_pipeline_succeeds", "Group", "OnlyAllowMergeIfPipelineSucceeds", groupMergeCheckFlag),
-	licensedCapture("toolutil.GroupDetailExtra", "allow_merge_on_skipped_pipeline", "Group", "AllowMergeOnSkippedPipeline", groupMergeCheckFlag),
-	licensedCapture("toolutil.GroupDetailExtra", "only_allow_merge_if_all_discussions_are_resolved", "Group", "OnlyAllowMergeIfAllDiscussionsAreResolved", groupMergeCheckFlag),
+	licensedCapture(capturedGroupDetailExtra, "duo_features_enabled", "Group", "DuoFeaturesEnabled", groupDuoAdminFlag),
+	licensedCapture(capturedGroupDetailExtra, "lock_duo_features_enabled", "Group", "LockDuoFeaturesEnabled", groupDuoAdminFlag),
+	licensedCapture(capturedGroupDetailExtra, "experiment_features_enabled", "Group", "ExperimentFeaturesEnabled", groupExperimentFlag),
+	licensedCapture(capturedGroupDetailExtra, "only_allow_merge_if_pipeline_succeeds", "Group", "OnlyAllowMergeIfPipelineSucceeds", groupMergeCheckFlag),
+	licensedCapture(capturedGroupDetailExtra, "allow_merge_on_skipped_pipeline", "Group", "AllowMergeOnSkippedPipeline", groupMergeCheckFlag),
+	licensedCapture(capturedGroupDetailExtra, "only_allow_merge_if_all_discussions_are_resolved", "Group", "OnlyAllowMergeIfAllDiscussionsAreResolved", groupMergeCheckFlag),
 	licensedCapture("toolutil.InstanceUserExtra", "is_auditor", "User", "IsAuditor", userAuditorFlag),
 	licensedCapture("toolutil.InstanceUserExtra", "using_license_seat", "User", "UsingLicenseSeat", userSeatFlag),
 }
