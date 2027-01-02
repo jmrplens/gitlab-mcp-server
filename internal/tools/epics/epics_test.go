@@ -3013,6 +3013,33 @@ func TestUpdate_StaleLockVersion_SaysToReadTheEpicAgain(t *testing.T) {
 	}
 }
 
+// TestUpdate_LockVersionRefusedForAnotherReason_KeepsTheUpdatesOwnHint
+// verifies that an update that sent a version and is refused for something
+// else is not told its version is stale: reading the epic again would not
+// change the answer, and the hint of the refused value is what would be lost.
+func TestUpdate_LockVersionRefusedForAnotherReason_KeepsTheUpdatesOwnHint(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		vars, err := testutil.ParseGraphQLVariables(r)
+		if err != nil {
+			t.Errorf("ParseGraphQLVariables: %v", err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if _, isUpdate := vars["input"]; !isUpdate {
+			testutil.RespondJSON(w, http.StatusOK, deleteGIDResponseJSON)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"400 Bad Request"}`)
+	}))
+	_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 1, Title: "T", LockVersion: new(int64(2))})
+	if err == nil || !strings.Contains(err.Error(), "state_event must be 'close' or 'reopen'") {
+		t.Fatalf("error = %v, want the update's own hint", err)
+	}
+	if strings.Contains(err.Error(), actionEpicGet) {
+		t.Errorf("error = %v, want no advice to read the epic again", err)
+	}
+}
+
 // TestUpdate_ReactionBesideAField_ServerErrorSaysToSendItAlone verifies that
 // the 500 GitLab gives a thumbs up sent with a change to the epic names the
 // reaction as what to send apart, and that a 500 without a reaction, with

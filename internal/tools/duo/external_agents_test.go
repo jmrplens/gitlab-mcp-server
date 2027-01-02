@@ -86,14 +86,18 @@ func TestCreateAgentSession_SendsOnlyWhatWasGiven(t *testing.T) {
 	if !reflect.DeepEqual(out, wantSession()) {
 		t.Errorf("CreateAgentSession() = %+v, want %+v", out, wantSession())
 	}
-	for name, in := range map[string]AgentSessionCreateInput{
-		"no project":  {AgentIdentityID: 3, AgentType: "codex", SyncType: "hook"},
-		"no identity": {ProjectID: "g/p", AgentType: "codex", SyncType: "hook"},
-		"no sync":     {ProjectID: "g/p", AgentIdentityID: 3, AgentType: "codex"},
+	for name, tc := range map[string]struct {
+		in   AgentSessionCreateInput
+		want string
+	}{
+		"no project":    {in: AgentSessionCreateInput{AgentIdentityID: 3, AgentType: "codex", SyncType: "hook"}, want: "project_id"},
+		"no identity":   {in: AgentSessionCreateInput{ProjectID: "g/p", AgentType: "codex", SyncType: "hook"}, want: errSessionCreateFields},
+		"no agent type": {in: AgentSessionCreateInput{ProjectID: "g/p", AgentIdentityID: 3, SyncType: "hook"}, want: errSessionCreateFields},
+		"no sync":       {in: AgentSessionCreateInput{ProjectID: "g/p", AgentIdentityID: 3, AgentType: "codex"}, want: errSessionCreateFields},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, refused := CreateAgentSession(t.Context(), client, in); refused == nil {
-				t.Error("CreateAgentSession() error = nil, want it refused")
+			if _, refused := CreateAgentSession(t.Context(), client, tc.in); refused == nil || !strings.Contains(refused.Error(), tc.want) {
+				t.Errorf("CreateAgentSession() error = %v, want it to say %q", refused, tc.want)
 			}
 		})
 	}
@@ -233,6 +237,14 @@ func TestIngestAgentAuditEvents_SendsTheBatch(t *testing.T) {
 		"bad id": {
 			in:   AgentAuditEventCreateInput{ProjectID: "g/p", SessionID: 7, Events: []AuditEventInput{{EventName: "x", CloudEventID: "nope", OccurredAt: "2026-06-17T00:00:00Z"}}},
 			want: "UUID",
+		},
+		"no event name": {
+			in:   AgentAuditEventCreateInput{ProjectID: "g/p", SessionID: 7, Events: []AuditEventInput{{CloudEventID: cloudEventID, OccurredAt: "2026-06-17T00:00:00Z"}}},
+			want: errAuditEventShape,
+		},
+		"no time": {
+			in:   AgentAuditEventCreateInput{ProjectID: "g/p", SessionID: 7, Events: []AuditEventInput{event, {EventName: "x", CloudEventID: cloudEventID}}},
+			want: errAuditEventShape,
 		},
 	}
 	for name, tc := range cases {

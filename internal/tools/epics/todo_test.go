@@ -41,6 +41,33 @@ func TestCreateTodo_Success_DecodesTheTodo(t *testing.T) {
 	}
 }
 
+// TestCreateTodo_AnswerWithoutItsObjects_LeavesThemOut holds a to-do GitLab
+// answers without its target, group and author to an answer and a card that
+// say what there is and leave the three out.
+func TestCreateTodo_AnswerWithoutItsObjects_LeavesThemOut(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":31,"action_name":"marked","target_type":"Epic","target":null,"state":"pending"}`)
+	}))
+	out, err := CreateTodo(t.Context(), client, TodoInput{FullPath: "g", IID: 2})
+	if err != nil {
+		t.Fatalf("CreateTodo() error: %v", err)
+	}
+	if out.ID != 31 || out.TargetTitle != "" || out.Group != nil || out.Author != nil {
+		t.Fatalf("CreateTodo() = %+v, want to-do 31 with no target title, group or author", out)
+	}
+	md := FormatTodoMarkdown(out)
+	if !strings.Contains(md, "To-do 31") || !strings.Contains(md, "pending") {
+		t.Errorf("Markdown = %s, want the to-do and its state", md)
+	}
+	for _, label := range []string{"**Group**", "**Author**"} {
+		t.Run(label, func(t *testing.T) {
+			if strings.Contains(md, label) {
+				t.Errorf("Markdown = %s, want no %s row", md, label)
+			}
+		})
+	}
+}
+
 // TestCreateTodo_NotModified_AnswersAlreadyPending holds the 304 GitLab
 // answers to a caller who already has a pending to-do to an answer that says
 // so, rather than to an error.

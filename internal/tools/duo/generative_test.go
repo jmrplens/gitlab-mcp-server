@@ -88,8 +88,16 @@ func TestAskChat_Refusals(t *testing.T) {
 	}{
 		"no content":         {in: ChatCompletionInput{}, want: "content"},
 		"incomplete context": {in: ChatCompletionInput{Content: "q", AdditionalContext: []ChatContextInput{{Category: "file"}}}, want: "additional_context"},
-		"commit no project":  {in: ChatCompletionInput{Content: "q", ResourceType: "commit", ResourceID: "abc"}, want: "project_id"},
-		"flag off":           {in: ChatCompletionInput{Content: "q", ResourceType: "commit", ResourceID: "abc", ProjectID: &project}, want: "access_rest_chat"},
+		"context without a category": {
+			in:   ChatCompletionInput{Content: "q", AdditionalContext: []ChatContextInput{{ID: "a.go", Content: "package a"}}},
+			want: "additional_context",
+		},
+		"context without content": {
+			in:   ChatCompletionInput{Content: "q", AdditionalContext: []ChatContextInput{{Category: "file", ID: "a.go"}}},
+			want: "additional_context",
+		},
+		"commit no project": {in: ChatCompletionInput{Content: "q", ResourceType: "commit", ResourceID: "abc"}, want: "project_id"},
+		"flag off":          {in: ChatCompletionInput{Content: "q", ResourceType: "commit", ResourceID: "abc", ProjectID: &project}, want: "access_rest_chat"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -236,11 +244,14 @@ func TestGenerateCodeCompletion_Refusals(t *testing.T) {
 		status int
 		want   string
 	}{
-		"no file":       {in: CodeCompletionInput{}, status: http.StatusOK, want: "current_file"},
-		"short context": {in: CodeCompletionInput{CurrentFile: file, Context: []CompletionContextInput{{Type: "file"}}}, status: http.StatusOK, want: "context element"},
-		"bad request":   {in: CodeCompletionInput{CurrentFile: file}, status: http.StatusBadRequest, want: "file_name"},
-		"forbidden":     {in: CodeCompletionInput{CurrentFile: file}, status: http.StatusForbidden, want: "Duo seat"},
-		"server":        {in: CodeCompletionInput{CurrentFile: file}, status: http.StatusInternalServerError, want: "generate code completion"},
+		"no file":            {in: CodeCompletionInput{}, status: http.StatusOK, want: "current_file"},
+		"nothing above":      {in: CodeCompletionInput{CurrentFile: CompletionFileInput{FileName: "a.go", ContentBelowCursor: "x"}}, status: http.StatusOK, want: "current_file"},
+		"short context":      {in: CodeCompletionInput{CurrentFile: file, Context: []CompletionContextInput{{Type: "file"}}}, status: http.StatusOK, want: "context element"},
+		"context no type":    {in: CodeCompletionInput{CurrentFile: file, Context: []CompletionContextInput{{Name: "b.go", Content: "x"}}}, status: http.StatusOK, want: "context element"},
+		"context no content": {in: CodeCompletionInput{CurrentFile: file, Context: []CompletionContextInput{{Type: "file", Name: "b.go"}}}, status: http.StatusOK, want: "context element"},
+		"bad request":        {in: CodeCompletionInput{CurrentFile: file}, status: http.StatusBadRequest, want: "file_name"},
+		"forbidden":          {in: CodeCompletionInput{CurrentFile: file}, status: http.StatusForbidden, want: "Duo seat"},
+		"server":             {in: CodeCompletionInput{CurrentFile: file}, status: http.StatusInternalServerError, want: "generate code completion"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

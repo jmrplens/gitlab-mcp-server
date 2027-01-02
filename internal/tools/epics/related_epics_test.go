@@ -90,6 +90,36 @@ func TestCreateRelated_Success_SendsTheTargetAndLinkType(t *testing.T) {
 	}
 }
 
+// TestFormatRelatedLinkMarkdown_AnEndGitLabDidNotSend_IsLeftOut holds the card
+// of a link to the ends it has.
+func TestFormatRelatedLinkMarkdown_AnEndGitLabDidNotSend_IsLeftOut(t *testing.T) {
+	source := &LinksItem{IID: 1, Title: "From"}
+	target := &LinksItem{IID: 2, Title: "To"}
+	for _, tt := range []struct {
+		name       string
+		link       RelatedEpicLinkOutput
+		wantSource bool
+		wantTarget bool
+	}{
+		{name: "both", link: RelatedEpicLinkOutput{ID: 11, SourceEpic: source, TargetEpic: target}, wantSource: true, wantTarget: true},
+		{name: "source alone", link: RelatedEpicLinkOutput{ID: 11, SourceEpic: source}, wantSource: true},
+		{name: "target alone", link: RelatedEpicLinkOutput{ID: 11, TargetEpic: target}, wantTarget: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			md := FormatRelatedLinkMarkdown(tt.link)
+			if !strings.Contains(md, "Related Epic Link 11") {
+				t.Errorf("Markdown = %s, want the link's card", md)
+			}
+			if got := strings.Contains(md, "Source epic"); got != tt.wantSource {
+				t.Errorf("Markdown = %s, has a source epic row = %t, want %t", md, got, tt.wantSource)
+			}
+			if got := strings.Contains(md, "Target epic"); got != tt.wantTarget {
+				t.Errorf("Markdown = %s, has a target epic row = %t, want %t", md, got, tt.wantTarget)
+			}
+		})
+	}
+}
+
 // TestDeleteRelated_Success_AnswersTheRemovedLink holds the delete to its
 // route and to the link GitLab answers.
 func TestDeleteRelated_Success_AnswersTheRemovedLink(t *testing.T) {
@@ -209,34 +239,36 @@ func TestRelatedEpics_Refusals(t *testing.T) {
 }
 
 // TestRelatedEpics_GitLabRefusals holds each refusal GitLab answers to the
-// hint that names its usual cause.
+// hint that names its usual cause, and an answer that refuses nothing to no
+// hint at all.
 func TestRelatedEpics_GitLabRefusals(t *testing.T) {
+	create := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := CreateRelated(ctx, c, RelatedCreateInput{FullPath: "g", IID: 1, TargetGroupID: "g", TargetEpicIID: 2})
+		return err
+	}
+	remove := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := DeleteRelated(ctx, c, RelatedDeleteInput{FullPath: "g", IID: 1, RelatedEpicLinkID: 11})
+		return err
+	}
 	tests := []struct {
-		name   string
-		status int
-		want   string
-		call   func(context.Context, *gitlabclient.Client) error
+		name    string
+		status  int
+		want    string
+		notText string
+		call    func(context.Context, *gitlabclient.Client) error
 	}{
 		{name: "list of a missing epic", status: http.StatusNotFound, want: "group.epic_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ListRelated(ctx, c, RelatedListInput{FullPath: "g", IID: 1})
 			return err
 		}},
-		{name: "create of a link that exists", status: http.StatusConflict, want: "already exists", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := CreateRelated(ctx, c, RelatedCreateInput{FullPath: "g", IID: 1, TargetGroupID: "g", TargetEpicIID: 2})
-			return err
-		}},
-		{name: "create refused otherwise", status: http.StatusInternalServerError, want: "epic_related_create", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := CreateRelated(ctx, c, RelatedCreateInput{FullPath: "g", IID: 1, TargetGroupID: "g", TargetEpicIID: 2})
-			return err
-		}},
-		{name: "delete of a missing link", status: http.StatusNotFound, want: "group.epic_related_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := DeleteRelated(ctx, c, RelatedDeleteInput{FullPath: "g", IID: 1, RelatedEpicLinkID: 11})
-			return err
-		}},
-		{name: "delete refused otherwise", status: http.StatusInternalServerError, want: "epic_related_delete", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := DeleteRelated(ctx, c, RelatedDeleteInput{FullPath: "g", IID: 1, RelatedEpicLinkID: 11})
-			return err
-		}},
+		{name: "create of a link that exists", status: http.StatusConflict, want: "already exists", call: create},
+		{name: "create to a missing epic", status: http.StatusNotFound, want: relatedEpicCreateHint, call: create},
+		{name: "create without the role", status: http.StatusForbidden, want: relatedEpicCreateHint, call: create},
+		{name: "create of a link to itself", status: http.StatusUnprocessableEntity, want: relatedEpicCreateHint, call: create},
+		{name: "create refused otherwise", status: http.StatusInternalServerError, want: "epic_related_create", notText: relatedEpicCreateHint, call: create},
+		{name: "delete of a missing link", status: http.StatusNotFound, want: relatedEpicDeleteHint, call: remove},
+		{name: "delete without the role", status: http.StatusForbidden, want: relatedEpicDeleteHint, call: remove},
+		{name: "delete refused otherwise", status: http.StatusInternalServerError, want: "epic_related_delete", notText: relatedEpicDeleteHint, call: remove},
 		{name: "link list of a missing group", status: http.StatusNotFound, want: "group.get", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ListRelatedLinks(ctx, c, RelatedLinkListInput{FullPath: "g"})
 			return err
@@ -251,8 +283,12 @@ func TestRelatedEpics_GitLabRefusals(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
 			}))
-			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.want) {
+			err := tt.call(t.Context(), client)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+			if tt.notText != "" && strings.Contains(err.Error(), tt.notText) {
+				t.Errorf("error = %v, want none saying %q", err, tt.notText)
 			}
 		})
 	}
