@@ -152,7 +152,10 @@ func Extension(segment string) string {
 // with the extension a record placeholder carries. A bare record placeholder
 // stands for any segment, and so does a bare requested placeholder for a
 // record placeholder with an extension, since nothing says which extension
-// it took; a requested placeholder never stands for a record literal.
+// it took; a requested placeholder never stands for a record literal. Both
+// segments are ones [PathSegments] collapsed, so a requested placeholder with
+// the record's extension is the equal segment and one with another extension
+// does not end with the record's.
 func SegmentMeets(record, requested string) (literal, meets bool) {
 	switch {
 	case record == requested:
@@ -163,7 +166,7 @@ func SegmentMeets(record, requested string) (literal, meets bool) {
 		if requested == ":" {
 			return false, true
 		}
-		return true, strings.HasSuffix(requested, record[1:]) && !strings.HasPrefix(requested, ":")
+		return true, strings.HasSuffix(requested, record[1:])
 	}
 	return false, false
 }

@@ -30,7 +30,8 @@ func TestAssignmentsTo_NoBody_IsNone(t *testing.T) {
 // TestNormalizePath_SpellsARouteTheWayClientGoDoes verifies the route
 // spelling a folded path is compared in: the query and fragment dropped, the
 // API prefix and the slashes around it trimmed, every segment holding a
-// placeholder collapsed to one, and a path holding an unknown piece refused.
+// placeholder collapsed to one that keeps only an extension of letters and
+// digits, and a path holding an unknown piece refused.
 func TestNormalizePath_SpellsARouteTheWayClientGoDoes(t *testing.T) {
 	cases := []struct {
 		raw  string
@@ -44,6 +45,11 @@ func TestNormalizePath_SpellsARouteTheWayClientGoDoes(t *testing.T) {
 		{raw: "?page=1", want: "/", ok: true},
 		{raw: "projects/:/packages/go/:/@v/:.mod", want: "/projects/:/packages/go/:/@v/:.mod", ok: true},
 		{raw: "projects/:/archives/:.tar-gz", want: "/projects/:/archives/:", ok: true},
+		{raw: "projects/:/archives/:.TAR7z", want: "/projects/:/archives/:.TAR7z", ok: true},
+		{raw: "projects/:/archives/:.tar_gz", want: "/projects/:/archives/:", ok: true},
+		{raw: "projects/:/archives/:.tar;v1", want: "/projects/:/archives/:", ok: true},
+		{raw: "projects/:/archives/:.{format}", want: "/projects/:/archives/:", ok: true},
+		{raw: "projects/:/archives/:-latest", want: "/projects/:/archives/:", ok: true},
 		{raw: "projects/:/archive.:", want: "/projects/:/:", ok: true},
 		{raw: "projects/:/file:.", want: "/projects/:/:", ok: true},
 		{raw: "projects/" + unknownPiece, ok: false},

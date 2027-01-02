@@ -300,18 +300,48 @@ func TestAvailability_ClassesServeDifferentActions_CountsEachClass(t *testing.T)
 
 // TestAvailability_OneClassServesAll_CountsThatClass verifies a group only
 // one instance class serves keeps the single count sentence, over the
-// actions that class serves.
+// actions that class serves, whichever class it is, and that a group one
+// class serves whole and the other in part is counted per class.
 func TestAvailability_OneClassServesAll_CountsThatClass(t *testing.T) {
-	group := &refGroup{
-		served: [2][3]int{{0, 0, 0}, {0, 2, 2}},
-		actions: []*refAction{
-			{readOnly: true, dotcomOnly: true, classic: finegrained.ClassicReadAPI},
-			{dotcomOnly: true, classic: finegrained.ClassicAPI},
+	const single = "Read-only actions: 1 of 2, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 1 of the 2."
+	tests := []struct {
+		name    string
+		served  [2][3]int
+		actions []*refAction
+		want    string
+	}{
+		{
+			name: "GitLab.com alone", served: [2][3]int{{0, 0, 0}, {0, 2, 2}},
+			actions: []*refAction{
+				{readOnly: true, dotcomOnly: true, classic: finegrained.ClassicReadAPI},
+				{dotcomOnly: true, classic: finegrained.ClassicAPI},
+			},
+			want: single,
+		},
+		{
+			name: "self-managed alone", served: [2][3]int{{0, 2, 2}, {0, 0, 0}},
+			actions: []*refAction{
+				{readOnly: true, selfManagedOnly: true, classic: finegrained.ClassicReadAPI},
+				{selfManagedOnly: true, classic: finegrained.ClassicAPI},
+			},
+			want: single,
+		},
+		{
+			name: "self-managed whole and GitLab.com in part", served: [2][3]int{{0, 2, 2}, {0, 1, 1}},
+			actions: []*refAction{
+				{readOnly: true, classic: finegrained.ClassicReadAPI},
+				{selfManagedOnly: true, classic: finegrained.ClassicAPI},
+			},
+			want: "Read-only actions, the ones a deployment in read-only mode keeps: 1 of the 2 a self-managed instance serves, and 1 of the 1 GitLab.com serves. A token with `read_api` and not `api` is served 1 of the 2 on a self-managed instance, and 1 of the 1 on GitLab.com.",
 		},
 	}
-	blocks := availability(group, english)
-	if got, want := blocks[len(blocks)-1], "Read-only actions: 1 of 2, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 1 of the 2."; got != want {
-		t.Errorf("availability() last block = %q, want %q", got, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			blocks := availability(&refGroup{served: tt.served, actions: tt.actions}, english)
+			if got := blocks[len(blocks)-1]; got != tt.want {
+				t.Errorf("availability() last block = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 
