@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -356,8 +357,10 @@ type gqlMutationResponse struct {
 // authorize_granular_token (app/graphql/mutations/work_items/update.rb at
 // v19.4.1-ee), whose sentence names the permission. The payload used to be
 // read as a value, which decodes null as its zero, so a refused link, unlink
-// or reorder was reported as done. hint follows the one refusal that names no
-// cause ([toolutil.GraphQLRefusalWithHint]). The role it states is what
+// or reorder was reported as done. hint follows the refusals that name no
+// cause: the one of an item the caller cannot read
+// ([toolutil.GraphQLRefusalWithHint]), and the two hierarchyRefusals of a
+// caller who reads the item without the role. The role it states is what
 // update_work_item_hierarchy takes (app/policies/work_item_policy.rb at
 // v19.7.0-ee): the Guest role in the project or group that holds the item,
 // which GitLab asks for on the issue alone to add a link, and on the issue and
@@ -371,9 +374,24 @@ func workItemUpdateError(operation string, resp gqlMutationResponse, hint string
 		return errors.New(operation + ": GitLab answered with no workItemUpdate payload")
 	}
 	if len(payload.Errors) > 0 {
-		return fmt.Errorf("%s: %s", operation, payload.Errors[0])
+		said := payload.Errors[0]
+		if slices.Contains(hierarchyRefusals, said) {
+			return fmt.Errorf("%s: %s. Suggestion: %s", operation, strings.TrimSuffix(said, "."), hint)
+		}
+		return fmt.Errorf("%s: %s", operation, said)
 	}
 	return nil
+}
+
+// hierarchyRefusals are the sentences GitLab refuses a change of an item's
+// parent with when the caller lacks the role: the first to set or move one,
+// the second to end one (app/services/work_items/parent_links/base_service.rb
+// and destroy_service.rb at v19.7.0-ee). It answers them among the payload's
+// errors, and neither says the role is what is missing. GitLab writes them in
+// the language its user chose, so in another one they go without the hint.
+var hierarchyRefusals = []string{
+	"No matching work item found. Make sure that you are adding a valid work item ID.",
+	"No Work Item Link found",
 }
 
 // normalizeState maps GraphQL work item states (OPEN, CLOSED) to

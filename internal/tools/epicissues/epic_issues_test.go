@@ -1512,13 +1512,15 @@ func assertSuggestion(t *testing.T, err error, hint string, hinted bool) {
 // GitLab answers it with HTTP 200, the workItemUpdate field null and the
 // reason in the top-level errors, which client-go does not turn into an error;
 // each handler used to read the null payload as a link, an unlink or a
-// reorder that had happened. Four answers are held for each: a fine-grained
+// reorder that had happened. Seven answers are held for each: a fine-grained
 // token not granted Work Item: Update, whose sentence the errors layer then
-// describes as the missing permission it is, GitLab's generic refusal, a null
-// payload with no reason at all, which is an error rather than a success too,
-// and a status GitLab gives to nothing, as a rate limit or an outage would
-// answer. Only the generic refusal, which names no cause, is followed by the
-// role the call takes, and the others by no suggestion at all. The mutation is
+// describes as the missing permission it is, GitLab's generic refusal, the two
+// sentences GitLab puts in the payload when the role is what is missing, an
+// error of the payload that says what is wrong, a null payload with no reason
+// at all, which is an error rather than a success too, and a status GitLab
+// gives to nothing, as a rate limit or an outage would answer. Only the
+// generic refusal and the two sentences, which name no cause, are followed by
+// the role the call takes, and the others by no suggestion at all. The mutation is
 // held to having been sent once, so the error is the refusal of the request
 // that reached GitLab and not a failure before it.
 func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
@@ -1542,6 +1544,26 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 			body:   `{"data":{"workItemUpdate":null},"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`,
 			want:   toolutil.GraphQLResourceUnavailable,
 			hinted: true,
+		},
+		{
+			name:   "a link or a move the role does not allow",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":{"errors":["No matching work item found. Make sure that you are adding a valid work item ID."]}}}`,
+			want:   ": No matching work item found. Make sure that you are adding a valid work item ID. Suggestion: ",
+			hinted: true,
+		},
+		{
+			name:   "an unlink the role does not allow",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":{"errors":["No Work Item Link found"]}}}`,
+			want:   ": No Work Item Link found. Suggestion: ",
+			hinted: true,
+		},
+		{
+			name:   "an error of the payload that says what is wrong",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":{"errors":["#10 cannot be added: it belongs to a different organization"]}}}`,
+			want:   ": #10 cannot be added: it belongs to a different organization",
 		},
 		{
 			name:   "no payload and no reason",
