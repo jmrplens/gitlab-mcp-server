@@ -855,7 +855,7 @@ func TestGet_EmptyID(t *testing.T) {
 }
 
 // TestGet_NotFound verifies that retrieving a non-existent vulnerability
-// returns an error.
+// returns an error that says where its ID comes from.
 func TestGet_NotFound(t *testing.T) {
 	handler := graphqlMux(map[string]http.HandlerFunc{
 		"vulnerability(id": func(w http.ResponseWriter, _ *http.Request) {
@@ -867,8 +867,9 @@ func TestGet_NotFound(t *testing.T) {
 	_, err := Get(context.Background(), client, GetInput{
 		ID: "gid://gitlab/Vulnerability/999",
 	})
-	if err == nil {
-		t.Fatal("expected error for not-found vulnerability")
+	const want = `vulnerability "gid://gitlab/Vulnerability/999" not found. Suggestion: take the global ID, gid://gitlab/Vulnerability/<id>, from vulnerability.list`
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("Get() error = %v, want one containing %q", err, want)
 	}
 }
 
@@ -1129,8 +1130,9 @@ func TestDismiss_APIError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected API error, got nil")
 	}
-	if !contains(err.Error(), "dismissable state") {
-		t.Fatalf("error = %q, want dismiss hint", err.Error())
+	// A request GitLab rejected says nothing of the vulnerability's state.
+	if contains(err.Error(), "dismissable state") {
+		t.Fatalf("error = %q, want no dismiss hint", err.Error())
 	}
 }
 
@@ -1141,14 +1143,16 @@ func TestDismiss_APIError(t *testing.T) {
 // happened, with an empty vulnerability. Two refusals are held: a
 // fine-grained token not granted the permission, whose sentence names it and
 // which the errors layer then describes as the missing permission it is, and
-// GitLab's generic refusal. The last row is a null payload with no reason at
-// all, which is an error rather than a success too.
+// GitLab's generic refusal, the one answer a suggestion follows. The last row
+// is a null payload with no reason at all, which is an error rather than a
+// success too.
 func TestDismiss_RefusedMutation_IsAnErrorNamingGitLabsReason(t *testing.T) {
 	const fineGrained = "Access denied: This operation requires a fine-grained personal access token with the following project permissions: [Vulnerability: Update]."
 	tests := []struct {
-		name string
-		body string
-		want string
+		name   string
+		body   string
+		want   string
+		hinted bool
 	}{
 		{
 			name: "a fine-grained token without the permission",
@@ -1156,9 +1160,10 @@ func TestDismiss_RefusedMutation_IsAnErrorNamingGitLabsReason(t *testing.T) {
 			want: "dismiss_vulnerability GraphQL errors: " + fineGrained,
 		},
 		{
-			name: "GitLab's generic refusal",
-			body: `{"data":{"vulnerabilityDismiss":null},"errors":[{"message":"The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`,
-			want: "you don't have permission to perform this action",
+			name:   "GitLab's generic refusal",
+			body:   `{"data":{"vulnerabilityDismiss":null},"errors":[{"message":"The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`,
+			want:   "you don't have permission to perform this action",
+			hinted: true,
 		},
 		{
 			name: "no payload and no reason",
@@ -1180,6 +1185,9 @@ func TestDismiss_RefusedMutation_IsAnErrorNamingGitLabsReason(t *testing.T) {
 			if !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("Dismiss() error = %q, want it to contain %q", err, tt.want)
 			}
+			if hinted := strings.Contains(err.Error(), "Suggestion:"); hinted != tt.hinted {
+				t.Errorf("Dismiss() error = %q, hinted = %t, want %t", err, hinted, tt.hinted)
+			}
 		})
 	}
 	t.Run("the errors layer names the missing permission", func(t *testing.T) {
@@ -1193,6 +1201,44 @@ func TestDismiss_RefusedMutation_IsAnErrorNamingGitLabsReason(t *testing.T) {
 			t.Errorf("SanitizeError(Dismiss()) = %q, want it to lead with the missing permission", got)
 		}
 	})
+}
+
+// TestStateMutations_RefusalThatNamesNoCause_SaysWhatToVerify verifies that
+// each of the four state changes follows GitLab's generic refusal, which says
+// neither that the vulnerability is missing nor that its state is the trouble,
+// with the two things to verify.
+func TestStateMutations_RefusalThatNamesNoCause_SaysWhatToVerify(t *testing.T) {
+	const id = "gid://gitlab/Vulnerability/42"
+	tests := []struct {
+		name, key, state string
+		call             func(*gitlabclient.Client) (MutationOutput, error)
+	}{
+		{name: "dismiss", key: "vulnerabilityDismiss", state: "a dismissable state", call: func(c *gitlabclient.Client) (MutationOutput, error) {
+			return Dismiss(t.Context(), c, DismissInput{ID: id})
+		}},
+		{name: "confirm", key: "vulnerabilityConfirm", state: "a confirmable state", call: func(c *gitlabclient.Client) (MutationOutput, error) {
+			return Confirm(t.Context(), c, ConfirmInput{ID: id})
+		}},
+		{name: "resolve", key: "vulnerabilityResolve", state: "a resolvable state", call: func(c *gitlabclient.Client) (MutationOutput, error) {
+			return Resolve(t.Context(), c, ResolveInput{ID: id})
+		}},
+		{name: "revert", key: "vulnerabilityRevertToDetected", state: "resolved or dismissed state", call: func(c *gitlabclient.Client) (MutationOutput, error) {
+			return Revert(t.Context(), c, RevertInput{ID: id})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+				tt.key: func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusOK, `{"data":{"`+tt.key+`":null},"errors":[{"message":"`+toolutil.GraphQLResourceUnavailable+`"}]}`)
+				},
+			}))
+			want := toolutil.GraphQLResourceUnavailable + ". Suggestion: verify the vulnerability GID is valid and the vulnerability is in " + tt.state
+			if _, err := tt.call(client); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %v, want one containing %q", err, want)
+			}
+		})
+	}
 }
 
 // TestStateMutations_VulnerabilityNulled_FineGrainedSessionIsToldTheWriteProbablyCommitted

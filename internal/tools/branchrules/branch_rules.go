@@ -1093,7 +1093,7 @@ func doGraphQLList[N branchRuleConverter](ctx context.Context, client *gitlabcli
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint("list_branch_rules", err, "verify the project fullPath is correct and your token has read_api scope")
+		return ListOutput{}, toolutil.WrapErrWithMessage("list_branch_rules", err)
 	}
 
 	// GitLab answers a rejected document with HTTP 200 and a top-level errors
@@ -1103,7 +1103,7 @@ func doGraphQLList[N branchRuleConverter](ctx context.Context, client *gitlabcli
 		if graphQLErr := toolutil.GraphQLTopLevelError("list_branch_rules", resp.Errors); graphQLErr != nil {
 			return ListOutput{}, graphQLErr
 		}
-		return ListOutput{}, fmt.Errorf("list_branch_rules: project %q not found", projectPath)
+		return ListOutput{}, fmt.Errorf("list_branch_rules: project %q not found. Suggestion: verify project_path with project.get", projectPath)
 	}
 
 	// A list GitLab answered null, read as a page, would say that the project

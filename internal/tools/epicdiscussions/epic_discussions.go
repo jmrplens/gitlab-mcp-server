@@ -241,10 +241,10 @@ type gqlDiscussionsResponse struct {
 }
 
 // discussionsRead is how a read of the epic's notes widget reports a failure:
-// under op, a request that failed with hint naming what to verify, and an
-// answer carrying no work item with the epic the caller named by fullPath and
-// iid. said gathers the errors GitLab put beside the answers that did carry
-// it, each about a thread, a note or a field it could not resolve.
+// under op, and an answer carrying no work item with the epic the caller named
+// by fullPath and iid and with hint naming what to verify. said gathers the
+// errors GitLab put beside the answers that did carry it, each about a thread,
+// a note or a field it could not resolve.
 type discussionsRead struct {
 	op, hint string
 	fullPath string
@@ -260,10 +260,10 @@ type discussionsRead struct {
 func queryDiscussions(ctx context.Context, client *gitlabclient.Client, query string, vars map[string]any, read *discussionsRead) (*gqlDiscWorkItem, error) {
 	var resp gqlDiscussionsResponse
 	if _, err := client.GL().GraphQL.Do(gl.GraphQLQuery{Query: query, Variables: vars}, &resp, gl.WithContext(ctx)); err != nil {
-		return nil, toolutil.WrapErrWithHint(read.op, err, read.hint)
+		return nil, toolutil.WrapErrWithMessage(read.op, err)
 	}
 	if resp.Data.Namespace == nil || resp.Data.Namespace.WorkItem == nil {
-		return nil, epicworkitems.EpicNotAnswered(read.op, resp.Errors, read.fullPath, read.iid)
+		return nil, epicworkitems.EpicNotAnswered(read.op, resp.Errors, read.fullPath, read.iid, read.hint)
 	}
 	read.said = append(read.said, resp.Errors...)
 	return resp.Data.Namespace.WorkItem, nil
@@ -395,11 +395,6 @@ func (r *discussionsRead) output(thread *gqlDiscussionNode) Output {
 		out.partial = said.Error()
 	}
 	return out
-}
-
-// resolveWorkItemGID resolves the GraphQL GID for a work item by namespace path and IID.
-func resolveWorkItemGID(ctx context.Context, client *gitlabclient.Client, fullPath string, iid int64) (string, error) {
-	return epicworkitems.ResolveEpicGID(ctx, client, fullPath, iid)
 }
 
 // Input types.
@@ -684,7 +679,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return Output{}, err
 	}
 	workItemGID, err := epicworkitems.ResolveEpicForNote(ctx, client, "epicDiscussionCreate", input.FullPath, input.IID, input.Body,
-		"failed to resolve epic GID; verify full_path + iid with group.epic_list; requires Reporter role on the group")
+		"failed to resolve epic GID; verify full_path + iid with group.epic_list")
 	if err != nil {
 		return Output{}, err
 	}
@@ -698,7 +693,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	created, err := toolutil.ExecGraphQLNoteMutation[gqlCreatedNoteNode](ctx, client.GL().GraphQL, toolutil.GraphQLNoteMutation{
 		Op:         "epicDiscussionCreate",
-		Hint:       "body is rendered as GitLab Flavored Markdown; max 1MB; check Premium/Ultimate license; createNote mutation may fail if the work item is locked or confidential without permission",
+		Hint:       "the epic may be locked, or the token's user may lack the role to comment on it; epics require GitLab Premium or Ultimate",
 		PayloadKey: "createNote",
 		Query:      mutationCreateNote,
 		Variables:  vars,
@@ -744,15 +739,15 @@ func AddNote(ctx context.Context, client *gitlabclient.Client, input AddNoteInpu
 		return NoteOutput{}, err
 	}
 
-	workItemGID, err := resolveWorkItemGID(ctx, client, input.FullPath, input.IID)
+	workItemGID, err := epicworkitems.ResolveEpicGID(ctx, client, "epicDiscussionAddNote", input.FullPath, input.IID,
+		"failed to resolve epic GID; verify full_path + iid with group.epic_list")
 	if err != nil {
-		return NoteOutput{}, toolutil.WrapErrWithHint("epicDiscussionAddNote", err,
-			"failed to resolve epic GID; verify full_path + iid with group.epic_list; requires Reporter role")
+		return NoteOutput{}, err
 	}
 
 	result, err := toolutil.ExecGraphQLNoteMutation[gqlNoteNode](ctx, client.GL().GraphQL, toolutil.GraphQLNoteMutation{
 		Op:         "epicDiscussionAddNote",
-		Hint:       "verify discussion_id with group.epic_discussion_list; cannot reply to a system-generated discussion; body is GFM with 1MB max",
+		Hint:       "verify discussion_id with group.epic_discussion_list; cannot reply to a system-generated discussion, nor to any on a locked epic without the role",
 		PayloadKey: "createNote",
 		Query:      mutationCreateNoteReply,
 		Variables: map[string]any{
@@ -790,7 +785,7 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 
 	result, err := toolutil.ExecGraphQLNoteMutation[gqlNoteNode](ctx, client.GL().GraphQL, toolutil.GraphQLNoteMutation{
 		Op:         "epicDiscussionUpdateNote",
-		Hint:       "only the note author or a Maintainer/Owner can edit; verify note_id with group.epic_discussion_list; body is GFM with 1MB max",
+		Hint:       "only the note author or a Maintainer/Owner can edit; verify note_id with group.epic_discussion_list",
 		PayloadKey: "updateNote",
 		Query:      mutationUpdateNote,
 		Variables: map[string]any{

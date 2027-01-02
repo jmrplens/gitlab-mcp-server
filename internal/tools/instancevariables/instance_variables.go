@@ -128,7 +128,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	vars, resp, err := client.GL().InstanceVariables.ListVariables(opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(opListInstanceVariables, err, http.StatusForbidden,
-			"instance-level CI/CD variables are admin-only. Verify your token has admin scope")
+			toolutil.HintAdministrator)
 	}
 	extras, err := toolutil.CapturedCIVariables(captured, len(vars))
 	if err != nil {
@@ -155,8 +155,8 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	v, _, err := client.GL().InstanceVariables.GetVariable(input.Key, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint(opGetInstanceVariable, err, http.StatusNotFound,
-			"verify the variable key exists with ci_variable.instance_list; admin-only API")
+		return Output{}, toolutil.WrapErrWithAdministratorHint(opGetInstanceVariable, err, http.StatusNotFound,
+			"verify the variable key exists with ci_variable.instance_list")
 	}
 	extra, err := toolutil.CapturedCIVariable(captured)
 	if err != nil {
@@ -201,11 +201,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	v, _, err := client.GL().InstanceVariables.CreateVariable(opts, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return Output{}, toolutil.WrapErrWithHint(opCreateInstanceVariable, err,
-				"creating instance variables requires admin privileges")
-		}
-		return Output{}, toolutil.WrapErrWithStatusHint(opCreateInstanceVariable, err, http.StatusBadRequest,
+		return Output{}, toolutil.WrapErrWithAdministratorHint(opCreateInstanceVariable, err, http.StatusBadRequest,
 			"key must match /^[A-Za-z0-9_]{1,255}$/; valid variable_type: env_var (default) or file; the key may already exist")
 	}
 	extra, err := toolutil.CapturedCIVariable(captured)
@@ -250,11 +246,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	v, _, err := client.GL().InstanceVariables.UpdateVariable(input.Key, opts, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return Output{}, toolutil.WrapErrWithHint(opUpdateInstanceVariable, err,
-				"updating instance variables requires admin privileges")
-		}
-		return Output{}, toolutil.WrapErrWithStatusHint(opUpdateInstanceVariable, err, http.StatusNotFound,
+		return Output{}, toolutil.WrapErrWithAdministratorHint(opUpdateInstanceVariable, err, http.StatusNotFound,
 			"verify the variable key exists with ci_variable.instance_list")
 	}
 	extra, err := toolutil.CapturedCIVariable(captured)
@@ -275,11 +267,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 
 	_, err := client.GL().InstanceVariables.RemoveVariable(input.Key, gl.WithContext(ctx))
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return toolutil.WrapErrWithHint(opDeleteInstanceVariable, err,
-				"deleting instance variables requires admin privileges")
-		}
-		return toolutil.WrapErrWithStatusHint(opDeleteInstanceVariable, err, http.StatusNotFound,
+		return toolutil.WrapErrWithAdministratorHint(opDeleteInstanceVariable, err, http.StatusNotFound,
 			"the variable may already be deleted. Verify with ci_variable.instance_list")
 	}
 	return nil

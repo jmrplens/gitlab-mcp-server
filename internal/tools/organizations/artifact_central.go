@@ -43,12 +43,19 @@ func GetArtifactCentral(ctx context.Context, client *gitlabclient.Client, input 
 	if err := requireOrganization(ctx, opArtifactCentralGet, input.OrganizationID); err != nil {
 		return ArtifactCentralOutput{}, err
 	}
-	central, _, err := client.GL().ArtifactCentral.GetArtifactCentral(input.OrganizationID, gl.WithContext(ctx))
+	central, resp, err := client.GL().ArtifactCentral.GetArtifactCentral(input.OrganizationID, gl.WithContext(ctx))
 	if errors.Is(err, gl.ErrArtifactCentralNotAvailable) {
 		return ArtifactCentralOutput{}, toolutil.WrapErrWithHint(opArtifactCentralGet, err, hintArtifactCentralUnavailable)
 	}
-	if err != nil {
+	// The request names the organization in a header too, and GitLab answers
+	// one that is not there with a 404 before it reads the document
+	// (UnknownOrganizationError in app/controllers/graphql_controller.rb at
+	// v19.7.0-ee), so the answer is not the 200 a GraphQL refusal has.
+	if errors.Is(err, gl.ErrNotFound) {
 		return ArtifactCentralOutput{}, toolutil.WrapErrWithHint(opArtifactCentralGet, err, hintArtifactCentralOrganization)
+	}
+	if err != nil {
+		return ArtifactCentralOutput{}, toolutil.WrapAnsweredErrWithHint(opArtifactCentralGet, resp, err, hintArtifactCentralOrganization)
 	}
 	out := ArtifactCentralOutput{
 		OrganizationID: input.OrganizationID,

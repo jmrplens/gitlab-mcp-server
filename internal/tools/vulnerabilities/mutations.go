@@ -103,12 +103,12 @@ func runVulnerabilityMutation(ctx context.Context, client *gitlabclient.Client, 
 	var resp vulnerabilityMutationResponse
 	_, err := client.GL().GraphQL.Do(gl.GraphQLQuery{Query: query, Variables: vars}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return MutationOutput{}, toolutil.WrapErrWithHint(operation, err, hint)
+		return MutationOutput{}, toolutil.WrapErrWithMessage(operation, err)
 	}
 
 	result := resp.Data[payloadKey]
 	if result == nil {
-		if graphQLErr := toolutil.GraphQLTopLevelError(operation, resp.Errors); graphQLErr != nil {
+		if graphQLErr := toolutil.GraphQLRefusalWithHint(operation, resp.Errors, hint); graphQLErr != nil {
 			return MutationOutput{}, graphQLErr
 		}
 		return MutationOutput{}, fmt.Errorf("%s: GitLab answered with no %s payload", operation, payloadKey)

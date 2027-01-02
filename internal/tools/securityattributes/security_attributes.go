@@ -12,7 +12,6 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -279,11 +278,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 
 	opts := &gl.CreateSecurityAttributesOptions{Attributes: attributeInputs(input.Attributes)}
 	attributes, err := createSecurityAttributes(ctx, client, input.NamespaceID, input.CategoryID, opts)
-	if errors.Is(err, finegrained.ErrUnconfirmedWrite) {
-		return CreateOutput{}, err
-	}
 	if err != nil {
-		return CreateOutput{}, toolutil.WrapErrWithHint(opCreateAttributes, err, "verify namespace_id and category_id; requires permission on a Premium or Ultimate namespace")
+		return CreateOutput{}, err
 	}
 	return attributesOutput(attributes), nil
 }
@@ -317,11 +313,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		opts.Name = &name
 	}
 	attribute, err := updateSecurityAttribute(ctx, client, input.AttributeID, opts)
-	if errors.Is(err, finegrained.ErrUnconfirmedWrite) {
-		return Output{}, err
-	}
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint(opUpdateAttribute, err, "verify attribute_id; only editable custom attributes can be updated")
+		return Output{}, err
 	}
 	return attributeOutput(attribute), nil
 }
@@ -334,8 +327,8 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	if err := validatePositiveID(input.AttributeID, "attribute_id"); err != nil {
 		return toolutil.DeleteOutput{}, err
 	}
-	if err := destroySecurityAttribute(ctx, client, input.AttributeID); err != nil {
-		return toolutil.DeleteOutput{}, toolutil.WrapErrWithHint("delete security attribute", err, "verify attribute_id; only editable custom attributes can be deleted")
+	if resp, err := client.GL().SecurityAttributes.DestroySecurityAttribute(input.AttributeID, gl.WithContext(ctx)); err != nil {
+		return toolutil.DeleteOutput{}, toolutil.WrapAnsweredErrWithHint("delete security attribute", resp, err, "verify attribute_id; only editable custom attributes can be deleted")
 	}
 	return toolutil.DeleteOutput{
 		Status:  "success",
@@ -372,11 +365,11 @@ func ProjectUpdate(ctx context.Context, client *gitlabclient.Client, input Proje
 	if len(input.RemoveAttributeIDs) > 0 {
 		opts.RemoveAttributeIDs = &input.RemoveAttributeIDs
 	}
-	result, err := projectUpdateSecurityAttribute(ctx, client, input.ProjectID, opts)
+	result, resp, err := client.GL().SecurityAttributes.ProjectUpdateSecurityAttribute(input.ProjectID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return ProjectUpdateOutput{}, toolutil.WrapErrWithHint("update project security attributes", err, "verify project_id and attribute IDs; requires permission on the project and Premium or Ultimate")
+		return ProjectUpdateOutput{}, toolutil.WrapAnsweredErrWithHint("update project security attributes", resp, err, "verify project_id and attribute IDs; requires permission on the project and Premium or Ultimate")
 	}
-	return result, nil
+	return ProjectUpdateOutput{AddedCount: result.AddedCount, RemovedCount: result.RemovedCount}, nil
 }
 
 // BulkUpdate adds, removes, or replaces security attributes on groups and projects.
@@ -420,7 +413,7 @@ func BulkUpdate(ctx context.Context, client *gitlabclient.Client, input BulkUpda
 		Mode:         &mode,
 	}
 	if err := bulkUpdateSecurityAttributes(ctx, client, opts); err != nil {
-		return BulkUpdateOutput{}, toolutil.WrapErrWithHint("bulk update security attributes", err, "verify group_ids, project_ids, attribute_ids, and mode; requires Premium or Ultimate")
+		return BulkUpdateOutput{}, err
 	}
 	// GitLab's BulkUpdateService enqueues a worker and answers before any
 	// attribute is assigned, so what the answer confirms is that the update
@@ -452,11 +445,14 @@ func BulkUpdate(ctx context.Context, client *gitlabclient.Client, input BulkUpda
 // fine-grained session is told (issue 1103).
 func createSecurityAttributes(ctx context.Context, client *gitlabclient.Client, namespaceID, categoryID int64, opts *gl.CreateSecurityAttributesOptions) ([]*gl.SecurityAttribute, error) {
 	attributes, resp, err := client.GL().SecurityAttributes.CreateSecurityAttributes(namespaceID, categoryID, opts, gl.WithContext(ctx))
+	const hint = "verify namespace_id and category_id; requires permission on a Premium or Ultimate namespace"
 	if err != nil {
-		return nil, toolutil.UnconfirmedWrite(client, resp, opCreateAttributes, objectAttributes, err, err)
+		return nil, toolutil.UnconfirmedWrite(client, resp, opCreateAttributes, objectAttributes, err,
+			toolutil.WrapAnsweredErrWithHint(opCreateAttributes, resp, err, hint))
 	}
 	if len(attributes) == 0 {
-		return nil, client.Authority().UnconfirmedWrite(opCreateAttributes, objectAttributes, gl.ErrNotFound)
+		return nil, client.Authority().UnconfirmedWrite(opCreateAttributes, objectAttributes,
+			toolutil.WrapErrWithHint(opCreateAttributes, gl.ErrNotFound, hint))
 	}
 	return attributes, nil
 }
@@ -470,22 +466,10 @@ func createSecurityAttributes(ctx context.Context, client *gitlabclient.Client, 
 func updateSecurityAttribute(ctx context.Context, client *gitlabclient.Client, attributeID int64, opts *gl.UpdateSecurityAttributeOptions) (*gl.SecurityAttribute, error) {
 	attribute, resp, err := client.GL().SecurityAttributes.UpdateSecurityAttribute(attributeID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return nil, toolutil.UnconfirmedWrite(client, resp, opUpdateAttribute, objectAttribute, err, err)
+		return nil, toolutil.UnconfirmedWrite(client, resp, opUpdateAttribute, objectAttribute, err,
+			toolutil.WrapAnsweredErrWithHint(opUpdateAttribute, resp, err, "verify attribute_id; only editable custom attributes can be updated"))
 	}
 	return attribute, nil
-}
-
-func destroySecurityAttribute(ctx context.Context, client *gitlabclient.Client, attributeID int64) error {
-	_, err := client.GL().SecurityAttributes.DestroySecurityAttribute(attributeID, gl.WithContext(ctx))
-	return err
-}
-
-func projectUpdateSecurityAttribute(ctx context.Context, client *gitlabclient.Client, projectID int64, opts *gl.ProjectUpdateSecurityAttributeOptions) (ProjectUpdateOutput, error) {
-	result, _, err := client.GL().SecurityAttributes.ProjectUpdateSecurityAttribute(projectID, opts, gl.WithContext(ctx))
-	if err != nil {
-		return ProjectUpdateOutput{}, err
-	}
-	return ProjectUpdateOutput{AddedCount: result.AddedCount, RemovedCount: result.RemovedCount}, nil
 }
 
 func bulkUpdateSecurityAttributes(ctx context.Context, client *gitlabclient.Client, opts *gl.BulkUpdateSecurityAttributesOptions) error {
@@ -497,6 +481,8 @@ func bulkUpdateSecurityAttributes(ctx context.Context, client *gitlabclient.Clie
 	}
 	// The two checks above stay because client-go's method dereferences both
 	// options without asking, and a nil one would panic in the handler.
-	_, err := client.GL().SecurityAttributes.BulkUpdateSecurityAttributes(opts, gl.WithContext(ctx))
-	return err
+	if resp, err := client.GL().SecurityAttributes.BulkUpdateSecurityAttributes(opts, gl.WithContext(ctx)); err != nil {
+		return toolutil.WrapAnsweredErrWithHint("bulk update security attributes", resp, err, "verify group_ids, project_ids, attribute_ids, and mode; requires Premium or Ultimate")
+	}
+	return nil
 }

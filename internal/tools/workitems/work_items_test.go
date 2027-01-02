@@ -511,7 +511,8 @@ func TestList_MissingFullPath(t *testing.T) {
 	}
 }
 
-// TestList_GraphQLErrors verifies List surfaces GraphQL errors from 200 responses.
+// TestList_GraphQLErrors verifies List surfaces GraphQL errors from 200
+// responses, and says how to verify the path they may be about.
 func TestList_GraphQLErrors(t *testing.T) {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `{"errors":[{"message":"field error"}]}`)
@@ -523,6 +524,9 @@ func TestList_GraphQLErrors(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "field error") {
 		t.Fatalf("expected GraphQL error detail, got %v", err)
+	}
+	if want := "Suggestion: verify full_path with project.list or group.list"; !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %q, want it to contain %q", err, want)
 	}
 }
 

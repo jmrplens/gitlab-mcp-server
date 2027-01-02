@@ -101,7 +101,12 @@ func ListIdentities(ctx context.Context, client *gitlabclient.Client, input Iden
 	}
 	var found []identityResponse
 	if _, err = client.GL().Do(req, &found); err != nil {
-		return IdentityListOutput{}, toolutil.WrapErrWithHint(opIdentityList, err, samlIdentityHint)
+		// GitLab answers the listing of a group with no SAML provider with a
+		// 400 that says no more.
+		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
+			return IdentityListOutput{}, toolutil.WrapErrWithHint(opIdentityList, err, samlIdentityHint)
+		}
+		return IdentityListOutput{}, identityRefusedErr(opIdentityList, err)
 	}
 	out := IdentityListOutput{Identities: make([]IdentityOutput, len(found))}
 	for i, identity := range found {
@@ -150,9 +155,19 @@ func DeleteIdentity(ctx context.Context, client *gitlabclient.Client, input Iden
 		return toolutil.WrapErrWithMessage(opIdentityDelete, err)
 	}
 	if _, err = client.GL().Do(req, nil); err != nil {
-		return toolutil.WrapErrWithHint(opIdentityDelete, err, samlIdentityHint)
+		return identityRefusedErr(opIdentityDelete, err)
 	}
 	return nil
+}
+
+// identityRefusedErr wraps what GitLab refused an identity request with:
+// samlIdentityHint for a missing permission and for a group or an identity it
+// does not find, and GitLab's own message alone for any other answer.
+func identityRefusedErr(operation string, err error) error {
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(operation, err, samlIdentityHint)
+	}
+	return toolutil.WrapErrWithStatusHint(operation, err, http.StatusNotFound, samlIdentityHint)
 }
 
 // sendIdentity sends one request that answers an identity: the read and
@@ -164,7 +179,7 @@ func sendIdentity(ctx context.Context, client *gitlabclient.Client, op, method, 
 	}
 	var found identityResponse
 	if _, err = client.GL().Do(req, &found); err != nil {
-		return IdentityOutput{}, toolutil.WrapErrWithHint(op, err, samlIdentityHint)
+		return IdentityOutput{}, identityRefusedErr(op, err)
 	}
 	return toIdentityOutput(found), nil
 }

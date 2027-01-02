@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -2243,6 +2244,63 @@ func statedPaths(document any, prefix string, paths map[string]bool) {
 	}
 }
 
+// publishedPaths returns every path the answer of action states when GitLab
+// sent none of what it holds, each object and list at any depth aside, which
+// [sampleOutput] fills in.
+func publishedPaths(t *testing.T, action actioncatalog.Action) map[string]bool {
+	t.Helper()
+	formatted := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "done"}}}
+	route := action.Route
+	route.EmbeddedResource = ""
+	_, structured := toolutil.FinishToolResult(formatted, sampleOutput(route.OutputType, 8).Interface(), route, nil)
+	encoded, err := json.Marshal(structured)
+	if err != nil {
+		t.Fatalf("encoding the output of %s: %v", action.ID, err)
+	}
+	var document any
+	if err = json.Unmarshal(encoded, &document); err != nil {
+		t.Fatalf("decoding the output of %s: %v", action.ID, err)
+	}
+	paths := map[string]bool{}
+	statedPaths(document, "", paths)
+	return paths
+}
+
+// TestActionCatalog_EnterpriseEdition_StatesNoFieldItsLicenseLacks holds the
+// answer of every action an Enterprise Edition serves to what its license has
+// GitLab send. A field tagged for a higher tier is one GitLab leaves out there,
+// and the answer of an edition that may send it says nothing about which it
+// was, so the field itself has to tell a key nobody sent from a zero GitLab
+// answered: a pointer read off the captured response (ADR-0021), or an
+// omission where the zero says nothing. A field that writes its zero states a
+// fact about the group or the user nobody gave.
+func TestActionCatalog_EnterpriseEdition_StatesNoFieldItsLicenseLacks(t *testing.T) {
+	for _, tier := range []edition.Tier{edition.Free, edition.Premium} {
+		t.Run(tier.String(), func(t *testing.T) {
+			judged := 0
+			for _, action := range mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: tier, Build: edition.BuildEnterprise}).Actions() {
+				lacks := toolutil.TierPrunedFields(action.Route.OutputType, tier, edition.BuildEnterprise)
+				if len(lacks) == 0 {
+					continue
+				}
+				judged += len(lacks)
+				t.Run(string(action.ID), func(t *testing.T) {
+					stated := publishedPaths(t, action)
+					for path := range lacks {
+						if stated[path] {
+							t.Errorf("%s states %s although this license has GitLab send no such key: make the field a pointer "+
+								"read off the captured response, with omitempty", action.ID, path)
+						}
+					}
+				})
+			}
+			if judged == 0 {
+				t.Error("no output has a field of a higher tier, so this test holds nothing")
+			}
+		})
+	}
+}
+
 // TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSends
 // holds the answer of every action a Community Edition serves to what its
 // GitLab can send: an output whose Enterprise Edition fields hold nothing, which
@@ -2250,24 +2308,6 @@ func statedPaths(document any, prefix string, paths map[string]bool) {
 // any depth. An Enterprise Edition keeps them, since GitLab may have sent the
 // zero, so the same output is published whole there.
 func TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSends(t *testing.T) {
-	publish := func(t *testing.T, action actioncatalog.Action) map[string]bool {
-		t.Helper()
-		formatted := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "done"}}}
-		route := action.Route
-		route.EmbeddedResource = ""
-		_, structured := toolutil.FinishToolResult(formatted, sampleOutput(route.OutputType, 8).Interface(), route, nil)
-		encoded, err := json.Marshal(structured)
-		if err != nil {
-			t.Fatalf("encoding the output of %s: %v", action.ID, err)
-		}
-		var document any
-		if err = json.Unmarshal(encoded, &document); err != nil {
-			t.Fatalf("decoding the output of %s: %v", action.ID, err)
-		}
-		paths := map[string]bool{}
-		statedPaths(document, "", paths)
-		return paths
-	}
 	community := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildCommunity})
 	enterprise := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Free, Build: edition.BuildEnterprise})
 	held := 0
@@ -2277,7 +2317,7 @@ func TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSend
 			continue
 		}
 		t.Run(string(action.ID), func(t *testing.T) {
-			stated := publish(t, action)
+			stated := publishedPaths(t, action)
 			for path := range lacks {
 				if stated[path] {
 					t.Errorf("%s states %s, which a Community Edition never sends", action.ID, path)
@@ -2287,7 +2327,7 @@ func TestActionCatalog_CommunityEdition_StatesNoFieldOnlyAnEnterpriseEditionSend
 			if !ok {
 				return
 			}
-			whole := publish(t, there)
+			whole := publishedPaths(t, there)
 			for path := range action.Route.UnsentOutput {
 				if !whole[path] {
 					t.Errorf("%s leaves out %s on an Enterprise Edition, where GitLab may have sent its zero", action.ID, path)
@@ -4036,22 +4076,150 @@ var credentialHintActions = []string{
 	"access.token_project_rotate_self",
 }
 
-// TestEveryAction_CredentialRefused_CarriesNoSuggestion drives every action of
-// the Ultimate catalog, with a placeholder in every required input, against a
-// GitLab that refuses the token's scope, one that refuses the account and one
-// that refuses the token, and requires an answer with no suggestion: what a
-// handler suggests is a role, a license, an owner or an argument to check, and
-// none of the three refusals is about one. [roleHintRoutes] holds the hint
-// itself for the actions it lists; this holds that no other action gives one
-// where it cannot be right, [credentialHintActions] aside.
-func TestEveryAction_CredentialRefused_CarriesNoSuggestion(t *testing.T) {
+// refusedRequestParams returns, per canonical action ID, the inputs an action
+// has to be given beside its placeholders before it sends a request: one of
+// several optional inputs it needs, or a value it checks itself. An action
+// [TestEveryAction_AnswerNoHintIsAbout_CarriesNoSuggestion] reports as never
+// refused by GitLab belongs here.
+func refusedRequestParams(t *testing.T) map[string]map[string]any {
+	t.Helper()
+	// GOTMPDIR moves the test's directory out of the ones read by default.
+	files := t.TempDir()
+	t.Setenv(toolutil.ImportArchiveAllowlistEnv, files)
+	t.Setenv(toolutil.UploadDirAllowlistEnv, files)
+	archive := filepath.Join(files, "export.tar.gz")
+	if err := os.WriteFile(archive, []byte("archive"), 0o600); err != nil {
+		t.Fatalf("write the archive to import: %v", err)
+	}
+	const (
+		uuid   = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+		sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+	)
+	content := map[string]any{"content_base64": "AA=="}
+	deployers := map[string]any{"deploy_access_levels": []any{map[string]any{"access_level": 40}}}
+	destination := map[string]any{"url": "https://example.com/events"}
+	rules := map[string]any{"rules": []any{map[string]any{"type": "custom"}}}
+	reorder := map[string]any{"move_after_id": 8}
+	bucket := map[string]any{"google_project": "project"}
+	return map[string]map[string]any{
+		"access.invite_group":                         {"user_id": 7},
+		"access.invite_project":                       {"user_id": 7},
+		"admin.active_context_collection_update":      {"queue_shard_count": 1},
+		"admin.alert_metric_image_upload":             content,
+		"admin.credit_card_validation_update":         {"credit_card_mask_number": "1234"},
+		"admin.namespace_compute_minutes_create":      {"packs": []any{map[string]any{"number_of_minutes": 10, "expires_at": "2030-01-01", "purchase_xid": "A-1"}}},
+		"admin.offline_export_create":                 {"gcs_adc_configuration": bucket, "entities": []any{map[string]any{"full_path": "group"}}},
+		"admin.offline_import_create":                 {"gcs_adc_configuration": bucket, "entities": []any{map[string]any{"source_type": "group_entity", "source_full_path": "group", "destination_namespace": "other"}}},
+		"admin.secure_file_create":                    content,
+		"admin.sidekiq_queue_delete":                  {"user": "root"},
+		"admin.terraform_state_write":                 {"state": map[string]any{"version": 4}},
+		"attestation.list":                            {"subject_digest": sha256},
+		"audit_event.stream_create_group":             destination,
+		"audit_event.stream_create_instance":          destination,
+		"ci_catalog.get":                              {"full_path": "group/project"},
+		"compliance.framework_update":                 {"name": "SOC 2"},
+		"compliance.project_framework_set":            {"framework_ids": []any{7}},
+		"compliance.requirement_update":               {"name": "Reviews"},
+		"compliance_policy.store_group_create":        rules,
+		"compliance_policy.store_organization_create": rules,
+		"duo.agent_audit_event_create":                {"events": []any{map[string]any{"event_name": "started", "cloud_event_id": uuid, "occurred_at": "2026-01-01T00:00:00Z"}}},
+		"duo.agent_identity_register":                 {"machine_fingerprint": sha256},
+		"duo.code_completion":                         {"current_file": map[string]any{"file_name": "main.go", "content_above_cursor": "package main"}},
+		"duo.workflow_session_file_upload":            {"file_path": "", "content_base64": "AA=="},
+		"environment.protected_protect":               deployers,
+		"group.application_update":                    {"name": "app"},
+		"group.approval_rule_update":                  {"name": "rule"},
+		"group.epic_issue_update":                     {"adjacent_id": "8", "relative_position": "AFTER"},
+		"group.group_board_create_list":               {"label_id": 7},
+		"group.group_import_file":                     {"file": archive},
+		"group.group_upload":                          content,
+		"group.placeholder_reassignment_upload":       content,
+		"group.protected_env_protect":                 deployers,
+		"group.push_rule_add":                         {"prevent_secrets": true},
+		"group.upload_avatar":                         content,
+		"group.wiki_upload_attachment":                content,
+		"issue.metric_image_upload":                   content,
+		"issue.namespace_work_item_child_reorder":     reorder,
+		"issue.work_item_child_reorder":               reorder,
+		"merge_request.dependency_create":             {"blocking_merge_request_id": 8},
+		"package.publish":                             content,
+		"package.publish_and_link":                    content,
+		"package.publish_directory":                   {"directory_path": files},
+		"project.dependency_firewall_evaluate_cache":  {"packages": []any{map[string]any{"ecosystem": "npm", "name": "left-pad", "version": "1.0.0"}}},
+		"project.import_from_file":                    content,
+		"project.pull_mirror_configure":               {"enabled": true},
+		"project.push_rule_add":                       {"prevent_secrets": true},
+		"project.relation_import":                     content,
+		"project.upload":                              content,
+		"project.upload_avatar":                       content,
+		"release.link_create_batch":                   {"links": []any{map[string]any{"name": "notes", "url": "https://example.com/notes"}}},
+		"repository.blob_batch":                       {"files": []any{map[string]any{"path": "README.md"}}},
+		"repository.merge_base":                       {"refs": []any{"main", "next"}},
+		"security_attribute.bulk_update":              {"mode": "ADD", "group_ids": []any{7}},
+		"security_attribute.create":                   {"attributes": []any{map[string]any{"name": "Tier", "description": "Tier 1", "color": "#FF0000"}}},
+		"security_finding.remediation_schedule":       {"updates": []any{map[string]any{"finding_uuid": uuid, "due_date": "2030-01-01"}}},
+		"user.application_update":                     {"name": "app"},
+		"user.preferences_update":                     {"view_diffs_file_by_file": true},
+		"user.upload_avatar":                          content,
+		"wiki.upload_attachment":                      content,
+	}
+}
+
+// unreportedRefusalActions are the actions whose error never is the refusal of
+// a request, so [TestEveryAction_AnswerNoHintIsAbout_CarriesNoSuggestion]
+// judges nothing of them: the address of an archive is built without asking
+// GitLab, and a directory of packages and a batch of release links report each
+// refused entry in their output and go on to the next.
+var unreportedRefusalActions = []string{
+	"package.publish_directory",
+	"release.link_create_batch",
+	"repository.archive",
+}
+
+// rewordedForbiddenActions are the actions whose 403 client-go replaces with a
+// sentence of its own. They are judged like the rest, and named because that
+// sentence does not show the status it came from.
+var rewordedForbiddenActions = []string{
+	"user.activate",
+	"user.approve",
+	"user.deactivate",
+	"user.disable_two_factor",
+	"user.reject",
+	"user.unblock",
+}
+
+// TestEveryAction_AnswerNoHintIsAbout_CarriesNoSuggestion drives every action
+// of the self-managed Ultimate catalog against a GitLab that refuses the
+// token's scope, one that refuses the account and one that refuses the token,
+// and requires an answer with no suggestion: what a handler suggests is a role,
+// a license, an owner or an argument to check, and none of the three refusals
+// is about one. [roleHintRoutes] holds the hint itself for the actions it
+// lists; this holds that no other action gives one where it cannot be right,
+// [credentialHintActions] aside.
+//
+// The fourth answer carries a status GitLab gives to nothing, so no handler
+// can have written a hint for it: a suggestion there is keyed on no cause, and
+// follows a rate limit and an instance that is down as well.
+//
+// Every action has a placeholder in each required input and what
+// [refusedRequestParams] adds, and one whose error is not the refusal fails
+// unless it is named in [unreportedRefusalActions] or
+// [rewordedForbiddenActions], so an action this cannot judge is never passed
+// over in silence. Every request is refused, so what is judged is the first
+// one an action does not go on without. What it is told of a later one is for
+// the tests of the package that sends it and the review: nothing here fails
+// when there is no such test.
+func TestEveryAction_AnswerNoHintIsAbout_CarriesNoSuggestion(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
 	for name, refusal := range map[string]struct {
-		status int
-		body   string
-		hinted []string
+		status   int
+		body     string
+		hinted   []string
+		reworded []string
 	}{
-		"a scope the token lacks": {status: http.StatusForbidden, body: `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`},
-		"a blocked account":       {status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked"}`},
+		"a status no hint is for": {status: http.StatusTeapot, body: `{"message":"418 I'm a teapot"}`},
+		"a scope the token lacks": {status: http.StatusForbidden, body: `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api"}`, reworded: rewordedForbiddenActions},
+		"a blocked account":       {status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked"}`, reworded: rewordedForbiddenActions},
 		"a revoked token":         {status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`, hinted: credentialHintActions},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -4066,26 +4234,68 @@ func TestEveryAction_CredentialRefused_CarriesNoSuggestion(t *testing.T) {
 			if err != nil {
 				t.Fatalf("create the refused GitLab client: %v", err)
 			}
-			refused := 0
+			params := refusedRequestParams(t)
+			named := slices.Concat(unreportedRefusalActions, refusal.reworded)
 			for _, action := range mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Actions() {
-				answer := errorWithPlaceholders(action)
-				if !strings.Contains(answer, strconv.Itoa(refusal.status)) && !strings.Contains(answer, "GitLab rejected the token") {
-					continue
+				id := string(action.ID)
+				answer := errorWithPlaceholdersAnd(action, params[id])
+				delete(params, id)
+				reported := strings.Contains(answer, strconv.Itoa(refusal.status)) || strings.Contains(answer, "GitLab rejected the token")
+				if reported == slices.Contains(named, id) {
+					t.Errorf("%s answers %q, which is GitLab's refusal: %t, want %t: give it what it needs to send a request in refusedRequestParams, or correct the list that names it", id, answer, reported, !reported)
 				}
-				refused++
 				// The answer to a HEAD has no body, so nothing there tells a
 				// refused credential from a missing role.
-				want := slices.Contains(refusal.hinted, string(action.ID))
-				if action.ID != "branch.exists" && strings.Contains(answer, "Suggestion:") != want {
-					t.Errorf("%s answers %q, carries a suggestion: %t, want %t", action.ID, answer, !want, want)
+				want := slices.Contains(refusal.hinted, id)
+				if id != "branch.exists" && strings.Contains(answer, "Suggestion:") != want {
+					t.Errorf("%s answers %q, carries a suggestion: %t, want %t", id, answer, !want, want)
 				}
 			}
-			// The rest stop before a request over a rule of their own, or
-			// answer a refusal of an optional read in their output.
-			if refused < 1000 {
-				t.Errorf("%d actions reached GitLab and reported its refusal, too few for the rule to have judged the catalog", refused)
+			for id := range params {
+				t.Errorf("refusedRequestParams names %s, which the catalog does not serve", id)
 			}
 		})
+	}
+}
+
+// administratorPrefixes open the IDs of the actions whose routes run
+// authenticated_as_admin! before anything else, and answer anybody else with a
+// plain 403.
+var administratorPrefixes = []string{"admin.sidekiq_", "ci_variable.instance_", "runner.controller_"}
+
+// TestAdministratorActions_Refused_SayWhatGitLabAsksFor holds the suggestion a
+// plain 403 brings on each action of [administratorPrefixes] to what GitLab
+// checks: the user is an administrator, and the token carries admin_mode where
+// the instance has Admin Mode on. GitLab has no scope called admin.
+func TestAdministratorActions_Refused_SayWhatGitLabAsksFor(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+	}))
+	t.Cleanup(srv.Close)
+	client, err := gitlabclient.NewClient(&config.Config{GitLabURL: srv.URL, GitLabToken: "test-token", DisableRetries: true})
+	if err != nil {
+		t.Fatalf("create the refused GitLab client: %v", err)
+	}
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	judged := 0
+	for _, action := range mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Actions() {
+		if !slices.ContainsFunc(administratorPrefixes, func(prefix string) bool { return strings.HasPrefix(string(action.ID), prefix) }) {
+			continue
+		}
+		judged++
+		t.Run(string(action.ID), func(t *testing.T) {
+			extra := map[string]any{}
+			if action.ID == "admin.sidekiq_queue_delete" {
+				extra["user"] = "root"
+			}
+			answer := errorWithPlaceholdersAnd(action, extra)
+			if _, suggestion, _ := strings.Cut(answer, "Suggestion: "); !strings.HasPrefix(suggestion, toolutil.HintAdministrator) {
+				t.Errorf("%s answers %q, want the suggestion %q", action.ID, answer, toolutil.HintAdministrator)
+			}
+		})
+	}
+	if judged < 20 {
+		t.Errorf("%d actions judged, want every Sidekiq, instance variable and runner controller action", judged)
 	}
 }
 
@@ -4143,15 +4353,9 @@ func TestTokenOnlyActions_PlainUnauthorized_SayTheTokenWasRefused(t *testing.T) 
 	}
 }
 
-// errorWithPlaceholders runs action with a placeholder in every required input,
-// and in one group of a rule over several, and returns the text of its error,
-// or "" for none.
-func errorWithPlaceholders(action actioncatalog.Action) string {
-	return errorWithPlaceholdersAnd(action, nil)
-}
-
-// errorWithPlaceholdersAnd is [errorWithPlaceholders] with the inputs of extra
-// added over the placeholders.
+// errorWithPlaceholdersAnd runs action with a placeholder in every required
+// input, and in one group of a rule over several, and the inputs of extra over
+// them, and returns the text of its error, or "" for none.
 func errorWithPlaceholdersAnd(action actioncatalog.Action, extra map[string]any) string {
 	props, _ := action.Route.InputSchema["properties"].(map[string]any)
 	names := requiredInputs(action.Route.InputSchema)

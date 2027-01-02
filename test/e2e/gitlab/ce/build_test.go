@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/mergerequests"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/settings"
@@ -100,11 +102,20 @@ func TestBuild_KeysOnlyEnterpriseEditionSends_AreNotStated(t *testing.T) {
 		group   fixture.Group
 		project fixture.Project
 	}
+	// The rule is one of its own: whether GitLab protects the default branch of
+	// a new project is a setting of the instance, and the Docker stacks turn it
+	// off.
+	const protected = "buildkeys-release"
 	harness.SurfacesWith(e, func(e *harness.Env) subject {
-		return subject{
+		on := subject{
 			group:   fixture.NewGroup(e, fixture.WithGroupNamePrefix("buildkeys")),
 			project: fixture.NewProject(e, fixture.WithNamePrefix("buildkeys")),
 		}
+		rule := &gl.ProtectRepositoryBranchesOptions{Name: new(protected)}
+		if _, _, err := e.Client().GL().ProtectedBranches.ProtectRepositoryBranches(on.project.ID, rule, gl.WithContext(e.Ctx)); err != nil {
+			e.T.Fatalf("protecting %s of project %d: %v", protected, on.project.ID, err)
+		}
+		return on
 	}, func(e *harness.Env, surface harness.Surface, on subject) {
 		s := e.On(surface)
 		sends := e.Runtime().Build != edition.BuildCommunity
@@ -116,7 +127,7 @@ func TestBuild_KeysOnlyEnterpriseEditionSends_AreNotStated(t *testing.T) {
 			{actionGroupGet, map[string]any{"group_id": on.group.IDParam()}, []string{"membership_lock", "prevent_forking_outside_group"}},
 			{
 				actionBranchGetProtected,
-				map[string]any{"project_id": on.project.IDParam(), "branch_name": on.project.DefaultBranch},
+				map[string]any{"project_id": on.project.IDParam(), "branch_name": protected},
 				[]string{"code_owner_approval_required", "inherited"},
 			},
 		} {

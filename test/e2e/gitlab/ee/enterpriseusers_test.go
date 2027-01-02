@@ -58,6 +58,6 @@ func TestEnterpriseUsers_UnmanagedGroup_ListsNothingAndRefusesAMissingUser(t *te
 		assertMentions(e, "the 2FA reset of an unmanaged user", refused, hint...)
 
 		refused = harness.Refused(s, actionEnterpriseUserDelete, map[string]any{"group_id": group.IDParam(), "user_id": missingID, "hard_delete": false}, harness.FailureNotFound)
-		assertMentions(e, "the delete of an unmanaged user", refused, "user_id", "enterprise_user.list", "irreversible")
+		assertMentions(e, "the delete of an unmanaged user", refused, hint...)
 	})
 }

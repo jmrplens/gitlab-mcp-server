@@ -5,6 +5,7 @@ package placeholderreassignments
 
 import (
 	"context"
+	"net/http"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -22,9 +23,7 @@ const (
 // none: GitLab reads the content, and the name only labels the file.
 const defaultCSVName = "placeholder_reassignments.csv"
 
-// The hints a refusal carries. The Owner role is added only where GitLab's
-// answer leaves a missing permission open (withOwnerHint), so a group with
-// nothing to reassign or a file GitLab refused is not sent to look for one.
+// The hints a refusal carries, one per cause ([refusedErr]).
 const (
 	hintGroup         = "placeholder reassignment works on a top-level group that received a direct transfer import; verify group_id with group.get"
 	hintDownloadLarge = "the CSV file is too large to return in one MCP response; download it from GitLab directly (GET /groups/:id/placeholder_reassignments)"
@@ -32,13 +31,19 @@ const (
 	hintOwnerRole     = "placeholder reassignment requires the Owner role in the group"
 )
 
-// withOwnerHint adds the Owner role to hint when GitLab's answer leaves a
-// missing permission open.
-func withOwnerHint(err error, hint string) string {
-	if toolutil.IsPermissionRefusal(err) {
-		return hint + "; " + hintOwnerRole
+// refusedErr wraps what GitLab refused a request with: the Owner role when its
+// answer leaves a missing permission open, and hint when it found no such
+// group, or answered with a 422 that it cannot build the file or does not take
+// the one sent. A rate limit, which GitLab puts on the upload, and a failure
+// of its own go without one.
+func refusedErr(operation string, err error, hint string) error {
+	switch {
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(operation, err, hintOwnerRole)
+	case toolutil.IsHTTPStatus(err, http.StatusNotFound), toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
+		return toolutil.WrapErrWithHint(operation, err, hint)
 	}
-	return hint
+	return toolutil.WrapErrWithMessage(operation, err)
 }
 
 // GroupInput names the top-level group whose placeholders are read.
@@ -83,7 +88,7 @@ func Download(ctx context.Context, client *gitlabclient.Client, input GroupInput
 	limited := gitlabclient.WithResponseLimit(ctx, toolutil.MaxDownloadBytes)
 	body, _, err := client.GL().GroupPlaceholderReassignments.DownloadPendingReassignments(input.GroupID.String(), gl.WithContext(limited))
 	if err != nil {
-		return DownloadOutput{}, toolutil.WrapErrWithHint(opDownload, err, withOwnerHint(err, hintGroup))
+		return DownloadOutput{}, refusedErr(opDownload, err, hintGroup)
 	}
 	defer body.Close()
 	// client-go hands the body over unread, so a file above the ceiling is met
@@ -120,7 +125,7 @@ func Upload(ctx context.Context, client *gitlabclient.Client, input UploadInput)
 	}
 	result, _, err := client.GL().GroupPlaceholderReassignments.ReassignPlaceholders(input.GroupID.String(), reader, filename, gl.WithContext(ctx))
 	if err != nil {
-		return UploadOutput{}, toolutil.WrapErrWithHint(opUpload, err, withOwnerHint(err, hintUpload))
+		return UploadOutput{}, refusedErr(opUpload, err, hintUpload)
 	}
 	out := UploadOutput{GroupID: input.GroupID.String()}
 	if result != nil {

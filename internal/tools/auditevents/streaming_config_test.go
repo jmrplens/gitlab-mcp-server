@@ -81,8 +81,8 @@ func TestStreamSettings_Check_HoldsEachValueToGitLabsRule(t *testing.T) {
 			refused:  []string{"", long("", "e", 255)},
 		},
 		"log_id": {
-			accepted: []string{"audit-events", "a/b_c.d", long("", "l", 511)},
-			refused:  []string{"", "a b", long("", "l", 512)},
+			accepted: []string{"", "audit-events", "a/b_c.d", long("", "l", 511)},
+			refused:  []string{" ", "a b", long("", "l", 512)},
 		},
 	}
 	if len(cases) != len(streamSettings) {

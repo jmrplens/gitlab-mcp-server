@@ -507,7 +507,7 @@ type userFlags struct {
 func flagsOf(out Output) userFlags {
 	return userFlags{
 		IsAdmin:          out.IsAdmin,
-		IsAuditor:        out.IsAuditor,
+		IsAuditor:        out.IsAuditor != nil && *out.IsAuditor,
 		Bot:              out.Bot,
 		TwoFactorEnabled: out.TwoFactorEnabled,
 		External:         out.External,
@@ -515,7 +515,52 @@ func flagsOf(out Output) userFlags {
 		PrivateProfile:   out.PrivateProfile,
 		CanCreateProject: out.CanCreateProject,
 		CanCreateGroup:   out.CanCreateGroup,
-		UsingLicenseSeat: out.UsingLicenseSeat,
+		UsingLicenseSeat: out.UsingLicenseSeat != nil && *out.UsingLicenseSeat,
+	}
+}
+
+// TestGet_UserKeysOnlyAnEnterpriseEditionSends_AreAbsentUnlessSent verifies
+// the auditor flag, which GitLab sends where the license carries auditor users,
+// and the license seat flag, which it sends on an Enterprise Edition, both to an
+// administrator alone: each says what GitLab answered, a false one included,
+// and an answer without it states nothing, since false would claim a fact about
+// the user nobody gave.
+func TestGet_UserKeysOnlyAnEnterpriseEditionSends_AreAbsentUnlessSent(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want map[string]any
+	}{
+		{name: "neither sent", body: `{"id":42}`, want: map[string]any{}},
+		{name: "both sent false", body: `{"id":42,"is_auditor":false,"using_license_seat":false}`, want: map[string]any{"is_auditor": false, "using_license_seat": false}},
+		{name: "no license, administrator", body: `{"id":42,"using_license_seat":true}`, want: map[string]any{"using_license_seat": true}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, testCase.body)
+			}))
+
+			out, err := Get(context.Background(), client, GetInput{UserID: 42})
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			encoded, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("encoding the output: %v", err)
+			}
+			var published map[string]any
+			if err = json.Unmarshal(encoded, &published); err != nil {
+				t.Fatalf("decoding the output: %v", err)
+			}
+			for _, key := range []string{"is_auditor", "using_license_seat"} {
+				got, present := published[key]
+				want, sent := testCase.want[key]
+				if present != sent || got != want {
+					t.Errorf("published %s = %v (present: %t), want %v (present: %t)", key, got, present, want, sent)
+				}
+			}
+		})
 	}
 }
 
@@ -1231,7 +1276,7 @@ func assertCurrentUserAccessFields(t *testing.T, out Output) {
 	if !out.CanCreateGroup {
 		t.Error("expected CanCreateGroup = true")
 	}
-	if !out.UsingLicenseSeat {
+	if out.UsingLicenseSeat == nil || !*out.UsingLicenseSeat {
 		t.Error("expected UsingLicenseSeat = true")
 	}
 }
@@ -2501,7 +2546,7 @@ func TestGet_PublishesNoKeyAUserEntityNeverSends(t *testing.T) {
 // assertFullUserScalars verifies the additive scalar fields toOutput maps.
 func assertFullUserScalars(t *testing.T, out Output) {
 	t.Helper()
-	if !out.IsAuditor {
+	if out.IsAuditor == nil || !*out.IsAuditor {
 		t.Errorf("auditor not mapped: %+v", out)
 	}
 	if out.CurrentSignInIP != "10.0.0.1" || out.LastSignInIP != "10.0.0.2" {

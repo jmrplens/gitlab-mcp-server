@@ -260,16 +260,17 @@ func assertSelectsQuickActionsStatus(t *testing.T, r *http.Request) {
 	}
 }
 
-// TestCreate_EpicNotResolved_ReturnsTheReasonWithTheHint verifies that a
-// note whose epic cannot be resolved is refused under the create operation
-// with the resolution hint, both when GitLab refuses the lookup and when it
-// answers with no epic. Epics are work items, so the lookup is a GraphQL POST
+// TestCreate_EpicNotResolved_ReturnsTheReason verifies that a note whose epic
+// cannot be resolved is refused under the create operation, with the
+// resolution hint when GitLab answers with no epic and without it when it
+// rejects the lookup. Epics are work items, so the lookup is a GraphQL POST
 // rather than a REST GET, and nothing is created when it fails.
-func TestCreate_EpicNotResolved_ReturnsTheReasonWithTheHint(t *testing.T) {
+func TestCreate_EpicNotResolved_ReturnsTheReason(t *testing.T) {
 	tests := []struct {
 		name    string
 		handler http.Handler
 		wantErr string
+		hinted  bool
 	}{
 		{
 			name: "graphql error",
@@ -284,6 +285,7 @@ func TestCreate_EpicNotResolved_ReturnsTheReasonWithTheHint(t *testing.T) {
 				testutil.RespondGraphQL(w, http.StatusOK, gqlNamespaceNull)
 			}}),
 			wantErr: `epic not found in group "my-group" with IID 1`,
+			hinted:  true,
 		},
 	}
 
@@ -291,13 +293,80 @@ func TestCreate_EpicNotResolved_ReturnsTheReasonWithTheHint(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, tt.handler)
 			_, err := Create(t.Context(), client, CreateInput{FullPath: testFullPath, IID: 1, Body: "note"})
-			if err == nil {
-				t.Fatalf("Create() error = nil, want one containing %q", tt.wantErr)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("Create() error = %v, want one containing %q", err, tt.wantErr)
 			}
-			for _, want := range []string{tt.wantErr, "failed to resolve epic GID; verify full_path + iid with group.epic_list"} {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("Create() error = %q, want it to contain %q", err.Error(), want)
-				}
+			if hinted := strings.Contains(err.Error(), "failed to resolve epic GID; verify full_path + iid with group.epic_list"); hinted != tt.hinted {
+				t.Errorf("Create() error = %q, hinted = %t, want %t", err.Error(), hinted, tt.hinted)
+			}
+		})
+	}
+}
+
+// TestHandlers_Refused_CarryTheWholeHint holds every hint a call of this
+// package gives to its whole text, where GitLab answers with no epic or
+// refuses without naming a cause. A note names no role to comment on an epic,
+// since anybody who can read one may, unless it is locked.
+func TestHandlers_Refused_CarryTheWholeHint(t *testing.T) {
+	const refused = `{"data":null,"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`
+	const noEpic = `{"data":` + gqlNamespaceNull + `}`
+	const epic = `{"data":` + gqlWorkItemGIDData + `}`
+	tests := []struct {
+		name    string
+		answers map[string]string
+		call    func(context.Context, *gitlabclient.Client) error
+		want    string
+	}{
+		{
+			name: "list, no epic", answers: map[string]string{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := List(ctx, c, ListInput{FullPath: testFullPath, IID: 1})
+				return err
+			},
+			want: "verify full_path (group path) and iid (epic IID) with group.epic_list; epics are migrated to Work Items. Premium/Ultimate license required",
+		},
+		{
+			name: "get, no epic", answers: map[string]string{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := Get(ctx, c, GetInput{FullPath: testFullPath, IID: 1, NoteID: 100})
+				return err
+			},
+			want: "verify full_path + iid with group.epic_list; verify note_id (numeric) with group.epic_note_list; system-generated notes may have restricted access",
+		},
+		{
+			name: "create, no epic", answers: map[string]string{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := Create(ctx, c, CreateInput{FullPath: testFullPath, IID: 1, Body: "note"})
+				return err
+			},
+			want: "failed to resolve epic GID; verify full_path + iid with group.epic_list",
+		},
+		{
+			name: "create, refused", answers: map[string]string{"workItem(iid": epic, "createNote": refused},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := Create(ctx, c, CreateInput{FullPath: testFullPath, IID: 1, Body: "note"})
+				return err
+			},
+			want: "the epic may be locked, or the token's user may lack the role to comment on it; epics require GitLab Premium or Ultimate",
+		},
+		{
+			name: "update, refused", answers: map[string]string{"updateNote": refused},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := Update(ctx, c, UpdateInput{FullPath: testFullPath, IID: 1, NoteID: 100, Body: "note"})
+				return err
+			},
+			want: "only the note author or a Maintainer/Owner can edit; verify note_id with group.epic_note_list; system notes cannot be edited",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handlers := map[string]http.HandlerFunc{}
+			for key, body := range tt.answers {
+				handlers[key] = func(w http.ResponseWriter, _ *http.Request) { testutil.RespondJSON(w, http.StatusOK, body) }
+			}
+			err := tt.call(t.Context(), testutil.NewTestClient(t, graphqlMux(handlers)))
+			if err == nil || !strings.HasSuffix(err.Error(), ". Suggestion: "+tt.want) {
+				t.Errorf("error = %v, want it to end with the suggestion %q", err, tt.want)
 			}
 		})
 	}

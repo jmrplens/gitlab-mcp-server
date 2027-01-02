@@ -682,7 +682,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return GetOutput{}, toolutil.WrapErrWithHint("get_vulnerability", err, "verify the vulnerability GID format: gid://gitlab/Vulnerability/<id>")
+		return GetOutput{}, toolutil.WrapErrWithMessage("get_vulnerability", err)
 	}
 
 	// A field named in include can be one this GitLab does not have, or one it
@@ -692,7 +692,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 		if refusal := toolutil.GraphQLTopLevelError("get_vulnerability", resp.Errors); refusal != nil {
 			return GetOutput{}, refusal
 		}
-		return GetOutput{}, fmt.Errorf("get_vulnerability: vulnerability %q not found", input.ID)
+		return GetOutput{}, fmt.Errorf("get_vulnerability: vulnerability %q not found. Suggestion: take the global ID, gid://gitlab/Vulnerability/<id>, from vulnerability.list", input.ID)
 	}
 
 	return GetOutput{

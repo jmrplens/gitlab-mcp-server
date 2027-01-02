@@ -292,7 +292,7 @@ Audit commit message quality between two refs. Scores Conventional Commit usage,
 
 ### audit_project_full
 
-Audit a GitLab project in one report: a quick scorecard, then settings, branch protection, access management, labels, active milestones, templates, webhooks, and push rules, up to 100 per list. Use this for a complete project health assessment with actionable recommendations.
+Audit a GitLab project in one report: a quick scorecard, then settings, branch protection, access management, labels, active milestones, templates, webhooks, and what the instance's license adds to them, up to 100 per list. Use this for a complete project health assessment with actionable recommendations.
 
 **Arguments:**
 

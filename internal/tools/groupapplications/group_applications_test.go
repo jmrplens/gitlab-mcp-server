@@ -223,16 +223,17 @@ func TestApplications_Refusals_CarryTheHint(t *testing.T) {
 		wantOwner bool
 	}{
 		{name: "get missing", status: http.StatusNotFound, body: notFound, call: get, want: "group.application_list"},
-		{name: "get forbidden", status: http.StatusForbidden, body: forbidden, call: get, want: "group.application_list", wantOwner: true},
+		{name: "get forbidden", status: http.StatusForbidden, body: forbidden, call: get, want: "Owner role", wantOwner: true},
+		{name: "get rate limited", status: http.StatusTooManyRequests, body: `{"message":"Retry later"}`, call: get, want: "before retrying ({message: Retry later}): GET"},
 		{name: "get rejected token", status: http.StatusUnauthorized, body: invalidToken, call: get, want: "GitLab rejected the token"},
 		{name: "list forbidden", status: http.StatusForbidden, body: forbidden, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := List(ctx, c, ListInput{GroupID: "7"})
 			return err
-		}, want: "group.application_list", wantOwner: true},
+		}, want: "Owner role", wantOwner: true},
 		{name: "update forbidden", status: http.StatusForbidden, body: forbidden, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := Update(ctx, c, UpdateInput{GroupID: "7", ApplicationID: 3, Name: "CI"})
 			return err
-		}, want: "group.application_list", wantOwner: true},
+		}, want: "Owner role", wantOwner: true},
 		{name: "delete missing", status: http.StatusNotFound, body: notFound, call: func(ctx context.Context, c *gitlab.Client) error {
 			return Delete(ctx, c, GetInput{GroupID: "7", ApplicationID: 3})
 		}, want: "group.application_list"},

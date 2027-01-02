@@ -279,7 +279,8 @@ func promptRequest(name string) *mcp.GetPromptRequest {
 }
 
 // answeringGitLab answers every request with an object and a list at once, and
-// counts what it was asked.
+// counts what it was asked. It is served at Ultimate, so a prompt that reads
+// something only for a licensed instance reads it here too.
 func answeringGitLab(t *testing.T) (*gitlabclient.Client, *atomic.Int64) {
 	t.Helper()
 	var hits atomic.Int64
@@ -292,6 +293,7 @@ func answeringGitLab(t *testing.T) (*gitlabclient.Client, *atomic.Int64) {
 		}
 		_, _ = w.Write([]byte(`{"id":42,"iid":1,"title":"t","name":"n","path_with_namespace":"g/p","web_url":"https://example.invalid"}`))
 	}))
+	client.SetTier(edition.Ultimate)
 	return client, &hits
 }
 

@@ -18,6 +18,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // limitBody is one API::Entities::SidekiqConcurrencyLimit with an override.
@@ -91,7 +92,7 @@ func TestConcurrencyLimit_Refusals(t *testing.T) {
 	if sent.Load() != 0 {
 		t.Fatal("a refused input reached GitLab")
 	}
-	for _, want := range []string{"registered class name", "paused worker", "administrator access"} {
+	for _, want := range []string{"registered class name", "paused worker", toolutil.HintAdministrator} {
 		t.Run(want, func(t *testing.T) {
 			_, err := SetConcurrencyLimit(t.Context(), client, ConcurrencyLimitSetInput{WorkerClass: "W", Limit: 1})
 			if err == nil || !strings.Contains(err.Error(), want) {
@@ -101,16 +102,17 @@ func TestConcurrencyLimit_Refusals(t *testing.T) {
 	}
 }
 
-// TestConcurrencyLimit_PermissionRefusals holds the administrator hint to a
-// refusal of the caller's permission, a 401 included, and away from the API
-// guard's 403 for a blocked account, which no administrator access answers.
+// TestConcurrencyLimit_PermissionRefusals holds the administrator hint to the
+// 403 of a caller who is none, away from the API guard's 403 for a blocked
+// account and from a 401, which the route answers only for the token itself.
 func TestConcurrencyLimit_PermissionRefusals(t *testing.T) {
 	tests := []struct {
 		name, body   string
 		status       int
 		wantAdminTip bool
 	}{
-		{name: "not admin through a 401", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, wantAdminTip: true},
+		{name: "not an administrator", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantAdminTip: true},
+		{name: "the token refused", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`},
 		{name: "blocked account", status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked."}`},
 	}
 	for _, tt := range tests {
@@ -122,7 +124,7 @@ func TestConcurrencyLimit_PermissionRefusals(t *testing.T) {
 			if err == nil {
 				t.Fatal("error = nil, want the refusal")
 			}
-			if strings.Contains(err.Error(), "administrator access") != tt.wantAdminTip {
+			if strings.Contains(err.Error(), toolutil.HintAdministrator) != tt.wantAdminTip {
 				t.Errorf("error = %v, want the administrator hint %t", err, tt.wantAdminTip)
 			}
 		})

@@ -177,6 +177,16 @@ func TestLDAPGroups_Refusals_CarryTheHint(t *testing.T) {
 	}
 }
 
+// TestLDAPGroups_RateLimited_CarriesNoHint verifies that an answer that says
+// nothing of the LDAP configuration or of the caller's role says neither.
+func TestLDAPGroups_RateLimited_CarriesNoHint(t *testing.T) {
+	var got atomic.Value
+	_, err := ListLDAPGroups(t.Context(), ldapClient(t, http.StatusTooManyRequests, `{"message":"Retry later"}`, &got), LDAPGroupsInput{})
+	if err == nil || !strings.Contains(err.Error(), "Retry later") || strings.Contains(err.Error(), "Suggestion") {
+		t.Errorf("error = %v, want GitLab's message and no hint", err)
+	}
+}
+
 // TestLDAPGroups_CarryTheCallersContext holds each request to the
 // handler's context.
 func TestLDAPGroups_CarryTheCallersContext(t *testing.T) {

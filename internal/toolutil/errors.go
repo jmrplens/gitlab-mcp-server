@@ -1640,6 +1640,23 @@ func WrapErrWithHint(operation string, err error, hint string) error {
 // scope is no cause either, since GitLab answers it with 403.
 const HintTokenRefused = "GitLab answers this request with 401 only when it refused the token itself, not for a missing permission: check that the token is valid, has not expired and has not been revoked" //nolint:gosec // Prose about a token, not one.
 
+// HintAdministrator is the hint for the plain 403 of a route that runs
+// authenticated_as_admin!. GitLab asks for two things there and answers both
+// with the same words: the user administers the instance, and the token
+// carries the admin_mode scope when the instance has Admin Mode on. An
+// administrator without that scope is refused like anybody else.
+const HintAdministrator = "GitLab lets only an administrator of the instance do this, and where Admin Mode is on it also needs the admin_mode scope on the administrator's token"
+
+// WrapErrWithAdministratorHint is [WrapErrWithStatusHint] for a route only an
+// administrator may use: a 403 carries [HintAdministrator], code carries hint,
+// and any other answer carries neither.
+func WrapErrWithAdministratorHint(operation string, err error, code int, hint string) error {
+	if IsHTTPStatus(err, http.StatusForbidden) {
+		return WrapErrWithHint(operation, err, HintAdministrator)
+	}
+	return WrapErrWithStatusHint(operation, err, code, hint)
+}
+
 // WrapErrWithCredentialHint is [WrapErrWithHint] for a hint that is about the
 // credential the call was made with: which kind the route accepts, or what a
 // rotation did to it. Such a hint is right where GitLab says it refused that

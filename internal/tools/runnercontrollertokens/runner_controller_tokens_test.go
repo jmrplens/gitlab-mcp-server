@@ -454,7 +454,7 @@ func TestRotate_Refusals_CarryTheHintOfTheirStatus(t *testing.T) {
 		want   string
 	}{
 		{name: "revoked or unknown token", status: http.StatusNotFound, body: `{"message":"404 Runner Controller Token Not Found"}`, want: revoked},
-		{name: "not an administrator", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, want: "requires admin privileges"},
+		{name: "not an administrator", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, want: toolutil.HintAdministrator},
 		{name: "the calling token refused", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`},
 	}
 	for _, tt := range tests {

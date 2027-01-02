@@ -208,6 +208,9 @@ func TestGet_APIError(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpAPIErr)
 	}
+	if want := "Suggestion: verify controller_id with runner.controller_list"; !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want it to carry %q", err, want)
+	}
 }
 
 // TestGet_EveryFieldReadFromItsOwnKey drives the converter through the handler
@@ -323,8 +326,8 @@ func TestCreate_BadRequest(t *testing.T) {
 	if err == nil {
 		t.Fatal(errExpAPIErr)
 	}
-	if !strings.Contains(err.Error(), "experimental admin-only API") {
-		t.Fatalf("error = %v, want admin-only hint", err)
+	if !strings.Contains(err.Error(), "runner controllers are an experimental API") || strings.Contains(err.Error(), toolutil.HintAdministrator) {
+		t.Fatalf("error = %v, want the hint about the fields and not the administrator's", err)
 	}
 }
 

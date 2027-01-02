@@ -35,14 +35,16 @@ type unsentOutput struct {
 	Agent   *unsentInner  `json:"agent"`
 	Agents  []unsentInner `json:"agents"`
 	Name    string        `json:"name"`
+	Minutes *int64        `json:"minutes" build:"gitlab.com"`
 }
 
-// TestUnsentOutputFields_OnlyACommunityBuildHasThem verifies the fields an
+// TestUnsentOutputFields_EachBuild_ListsWhatItNeverSends verifies the fields an
 // answer must not state: on a Community Edition, the ones the build lacks and
 // the output writes whatever they hold, at every depth, and none of the ones it
-// leaves out when they are empty; on any other build, and on one nobody read,
-// none, since GitLab may have sent the zero.
-func TestUnsentOutputFields_OnlyACommunityBuildHasThem(t *testing.T) {
+// leaves out when they are empty; on an Enterprise Edition that is not
+// GitLab.com, the ones GitLab.com alone sends; and on GitLab.com, and on a
+// build nobody read, none, since GitLab may have sent the zero.
+func TestUnsentOutputFields_EachBuild_ListsWhatItNeverSends(t *testing.T) {
 	cases := []struct {
 		name  string
 		rt    reflect.Type
@@ -51,13 +53,13 @@ func TestUnsentOutputFields_OnlyACommunityBuildHasThem(t *testing.T) {
 	}{
 		{
 			name: "Community Edition", rt: reflect.TypeFor[unsentOutput](), build: edition.BuildCommunity,
-			want: []string{"agent.receptive", "agents[].receptive", "auditor", "lock", "pending"},
+			want: []string{"agent.receptive", "agents[].receptive", "auditor", "lock", "minutes", "pending"},
 		},
 		{name: "a pointer to the output", rt: reflect.TypeFor[*unsentInner](), build: edition.BuildCommunity, want: []string{"receptive"}},
 		{name: "an output every build sends whole", rt: reflect.TypeFor[struct {
 			ID int64 `json:"id"`
 		}](), build: edition.BuildCommunity},
-		{name: "an Enterprise Edition", rt: reflect.TypeFor[unsentOutput](), build: edition.BuildEnterprise},
+		{name: "an Enterprise Edition", rt: reflect.TypeFor[unsentOutput](), build: edition.BuildEnterprise, want: []string{"minutes"}},
 		{name: "GitLab.com", rt: reflect.TypeFor[unsentOutput](), build: edition.BuildGitLabDotCom},
 		{name: "a build nobody read", rt: reflect.TypeFor[unsentOutput](), build: edition.BuildUnknown},
 	}
@@ -91,14 +93,19 @@ func TestFinishToolResult_UnsentFields_AreLeftOutWhereTheyHoldNothing(t *testing
 			want:   `{"id":7,"admin":false,"sent":false,"agent":{"id":1},"agents":[{"id":2},{"id":3,"receptive":true}],"name":"<a>"}`,
 		},
 		{
-			name: "values a GitLab of that build sent", unsent: map[string]bool{"lock": true, "pending": true},
+			name: "values a GitLab of that build sent", unsent: map[string]bool{"lock": true, "pending": true, "minutes": true},
 			output: unsentOutput{Lock: true, Pending: 4},
 			want:   `{"lock":true,"id":0,"admin":false,"auditor":false,"pending":4,"agent":null,"agents":null,"name":""}`,
 		},
 		{
-			name:   "an Enterprise Edition",
+			name: "an Enterprise Edition", unsent: UnsentOutputFields(reflect.TypeFor[unsentOutput](), edition.BuildEnterprise),
 			output: unsentOutput{ID: 7},
 			want:   `{"lock":false,"id":7,"admin":false,"auditor":false,"pending":0,"agent":null,"agents":null,"name":""}`,
+		},
+		{
+			name:   "GitLab.com",
+			output: unsentOutput{ID: 7},
+			want:   `{"lock":false,"id":7,"admin":false,"auditor":false,"pending":0,"agent":null,"agents":null,"name":"","minutes":null}`,
 		},
 	}
 	for _, testCase := range cases {

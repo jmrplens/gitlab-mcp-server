@@ -144,26 +144,36 @@ func TestList_FieldMapping(t *testing.T) {
 	}
 }
 
-// TestAPIErrorIncludesActionableHint verifies LDAP API failures include the
-// provider and cn/filter guidance needed to repair model-generated requests.
-func TestAPIErrorIncludesActionableHint(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.RespondJSON(w, http.StatusUnprocessableEntity, `{"message":"provider is invalid"}`)
-	}))
-
-	_, err := Add(context.Background(), client, AddInput{
-		GroupID:     "mygroup",
-		CN:          "cn1",
-		GroupAccess: 30,
-		Provider:    "missing-provider",
-	})
-	if err == nil {
-		t.Fatal("expected error, got nil")
+// TestAdd_HintsOnlyWhereTheHintCanBeRight verifies that a link GitLab refuses
+// over the role or the group carries the hint, and that the answers that name
+// their own cause, or no cause of the caller's, do not: the parameter it found
+// invalid, the link that exists already, the rate limit and a failure of its
+// own.
+func TestAdd_HintsOnlyWhereTheHintCanBeRight(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		message string
+		hinted  bool
+	}{
+		{name: "forbidden", status: http.StatusForbidden, message: "403 Forbidden", hinted: true},
+		{name: "not found", status: http.StatusNotFound, message: "404 Not Found", hinted: true},
+		{name: "an invalid parameter", status: http.StatusBadRequest, message: "provider does not have a valid value"},
+		{name: "a link that exists", status: http.StatusConflict, message: "Cn has already been taken"},
+		{name: "the rate limit", status: http.StatusTooManyRequests, message: "Retry later"},
+		{name: "a failure", status: http.StatusInternalServerError, message: "500 Internal Server Error"},
 	}
-	for _, want := range []string{"LDAP provider name", "cn or filter", "Premium/Ultimate", "Owner access"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(err.Error(), want) {
-				t.Fatalf("error %q does not contain %q", err.Error(), want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"`+tt.message+`"}`)
+			}))
+			_, err := Add(t.Context(), client, AddInput{GroupID: "mygroup", CN: "cn1", GroupAccess: 30, Provider: "main"})
+			if err == nil || !strings.Contains(err.Error(), tt.message) {
+				t.Fatalf("error = %v, want GitLab's message %q", err, tt.message)
+			}
+			if hinted := strings.Contains(err.Error(), groupLDAPLinkHint); hinted != tt.hinted {
+				t.Errorf("error = %q, hinted = %t, want %t", err, hinted, tt.hinted)
 			}
 		})
 	}
@@ -178,7 +188,7 @@ func TestAPIErrorIncludesActionableHint(t *testing.T) {
 // which the delete for a provider does not even accept.
 func TestLinkHints_NameOnlyWhatEachActionTakes(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"refused"}`)
+		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
 	}))
 	ctx := context.Background()
 	_, listErr := List(ctx, client, ListInput{GroupID: "mygroup"})

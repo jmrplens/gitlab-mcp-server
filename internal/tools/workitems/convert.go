@@ -106,10 +106,10 @@ func Convert(ctx context.Context, client *gitlabclient.Client, input ConvertInpu
 	if input.WorkItemTypeID == "" {
 		return ConvertOutput{}, errors.New(opConvert + ": work_item_type_id is required. " + hintConvert)
 	}
-	gid, err := epicworkitems.ResolveWorkItemGID(ctx, client, input.FullPath, input.IID)
+	gid, err := epicworkitems.ResolveWorkItemGID(ctx, client, opConvert, input.FullPath, input.IID,
+		"verify full_path and work_item_iid with issue.work_item_list")
 	if err != nil {
-		return ConvertOutput{}, toolutil.WrapErrWithHint(opConvert, err,
-			"verify full_path and work_item_iid with issue.work_item_list")
+		return ConvertOutput{}, err
 	}
 	var resp gqlConvertResponse
 	//gitlab:request mandatory: the conversion is the action itself, sent on every call that resolved its work item
@@ -118,7 +118,7 @@ func Convert(ctx context.Context, client *gitlabclient.Client, input ConvertInpu
 		Variables: map[string]any{"id": gid, "workItemTypeId": input.WorkItemTypeID},
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ConvertOutput{}, toolutil.WrapErrWithHint(opConvert, err, hintConvert)
+		return ConvertOutput{}, toolutil.WrapErrWithMessage(opConvert, err)
 	}
 	item, err := convertedItem(client, resp)
 	if err != nil {

@@ -679,12 +679,12 @@ func TestDisable2FA_CancelledContext(t *testing.T) {
 }
 
 // TestDisable2FA_APIError verifies that Disable2FA returns a wrapped error when the GitLab API responds with an error status.
-// The mock GitLab API at /api/v4/groups/42/enterprise_users/10/disable_two_factor (GET) responds with HTTP Forbidden.
+// The mock GitLab API at /api/v4/groups/42/enterprise_users/10/disable_two_factor (PATCH) responds with HTTP NotFound.
 // It asserts that the returned error is wrapped and contains a useful hint.
 func TestDisable2FA_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/42/enterprise_users/10/disable_two_factor" {
-			testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+			testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 User Not Found"}`)
 			return
 		}
 		http.NotFound(w, r)
@@ -790,12 +790,12 @@ func TestDelete_CancelledContext(t *testing.T) {
 }
 
 // TestDelete_APIError verifies that Delete returns a wrapped error when the GitLab API responds with an error status.
-// The mock GitLab API at /api/v4/groups/42/enterprise_users/10 (GET) responds with HTTP Forbidden.
+// The mock GitLab API at /api/v4/groups/42/enterprise_users/10 (DELETE) responds with HTTP NotFound.
 // It asserts that the returned error is wrapped and contains a useful hint.
 func TestDelete_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/42/enterprise_users/10" {
-			testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+			testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 User Not Found"}`)
 			return
 		}
 		http.NotFound(w, r)
@@ -806,6 +806,40 @@ func TestDelete_APIError(t *testing.T) {
 		UserID:  10,
 	})
 	assertEnterpriseUserHint(t, err)
+}
+
+// TestRefusals_OfOneUser_HintOnlyAtTheirCause verifies that a missing
+// permission names the Owner role and not the user, and that the answers that
+// name their own cause, or none of the caller's, go without a hint: a user who
+// is the only owner of a group, and the rate limit.
+func TestRefusals_OfOneUser_HintOnlyAtTheirCause(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		message string
+		owner   bool
+	}{
+		{name: "forbidden", status: http.StatusForbidden, message: "403 Forbidden", owner: true},
+		{name: "a sole owner", status: http.StatusConflict, message: "User cannot be removed while is the sole-owner of a group"},
+		{name: "the rate limit", status: http.StatusTooManyRequests, message: "Retry later"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"`+tt.message+`"}`)
+			}))
+			err := Delete(t.Context(), client, DeleteInput{GroupID: "42", UserID: 10})
+			if err == nil || !strings.Contains(err.Error(), tt.message) {
+				t.Fatalf("error = %v, want GitLab's message %q", err, tt.message)
+			}
+			if got := strings.Contains(err.Error(), hintOwnerRole); got != tt.owner {
+				t.Errorf("error = %q, names the Owner role: %t, want %t", err, got, tt.owner)
+			}
+			if strings.Contains(err.Error(), hintVerifyEnterpriseUser) {
+				t.Errorf("error = %q, want no advice about the user", err)
+			}
+		})
+	}
 }
 
 // TestGet_ReadsTheCapturedUserPublicKeys verifies the ten keys

@@ -401,9 +401,9 @@ func TestList_EmptyProject(t *testing.T) {
 	}
 }
 
-// TestList_ProjectNotFound verifies that List_ProjectNotFound returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
+// TestList_ProjectNotFound verifies that a project GitLab answers null, as it
+// does for one that does not exist or the token cannot read, is an error that
+// names the project and says how to verify its path.
 func TestList_ProjectNotFound(t *testing.T) {
 	handler := graphqlMux(map[string]http.HandlerFunc{
 		"branchRules": func(w http.ResponseWriter, _ *http.Request) {
@@ -416,8 +416,9 @@ func TestList_ProjectNotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for nil project, got nil")
 	}
-	if !strings.Contains(err.Error(), "not found") {
-		t.Errorf("error = %q, want it to contain %q", err.Error(), "not found")
+	const want = `project "does/not-exist" not found. Suggestion: verify project_path with project.get`
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %q, want it to contain %q", err.Error(), want)
 	}
 }
 

@@ -166,6 +166,39 @@ func assertCurrentRefused(t *testing.T, err error, field string, requests int) {
 	}
 }
 
+// TestStatistics_IterationRefused_OffersCurrentOnlyWhereItIsTaken holds what a
+// value that is no iteration is told it could have been, for the filter and
+// for the one that excludes: the statistics of a group and of a project offer
+// Current, and the global ones, which refuse it, do not.
+func TestStatistics_IterationRefused_OffersCurrentOnlyWhereItIsTaken(t *testing.T) {
+	const instead = "; to count the issues in an iteration or in none, pass iteration_id Any or None"
+	cases := []struct {
+		field, value   string
+		scoped, global string
+	}{
+		{"iteration_id", "Sprint 1", `must be 1 or higher, None, Any or Current, got "Sprint 1"`, `must be 1 or higher, None or Any, got "Sprint 1"`},
+		{"not_iteration_id", "None", `must be 1 or higher or Current, got "None"` + instead, `must be 1 or higher, got "None"` + instead},
+	}
+	for _, action := range statisticsActions() {
+		for _, c := range cases {
+			t.Run(action.name+"/"+c.field, func(t *testing.T) {
+				client, recorder := testutil.RecordQueries(t, commonStatsJSON)
+				err := action.call(t.Context(), client, action.with(map[string]any{c.field: c.value}))
+				want := c.scoped
+				if action.scope == nil {
+					want = c.global
+				}
+				if err == nil || err.Error() != c.field+" "+want {
+					t.Errorf("error = %v, want %q", err, c.field+" "+want)
+				}
+				if n := recorder.Requests(); n != 0 {
+					t.Errorf("a refused call sent %d requests", n)
+				}
+			})
+		}
+	}
+}
+
 // TestStatistics_PlanningFilters_RefusedBeforeAnyRequest holds the calls GitLab
 // answers with 400, and the values it takes and does not apply, to being
 // refused by the handler in words that name the filter, with nothing sent.
@@ -184,8 +217,6 @@ func TestStatistics_PlanningFilters_RefusedBeforeAnyRequest(t *testing.T) {
 		{name: "weight below zero", filters: map[string]any{"weight": -1}, want: []string{"weight must be 0 or higher, None or Any", `"-1"`}},
 		{name: "weight in words", filters: map[string]any{"weight": "heavy"}, want: []string{"weight must be 0 or higher, None or Any", `"heavy"`}},
 		{name: "epic zero", filters: map[string]any{"epic_id": 0}, want: []string{"epic_id must be 1 or higher, None or Any", `"0"`}},
-		{name: "iteration by a name", filters: map[string]any{"iteration_id": "Sprint 1"}, want: []string{"iteration_id must be 1 or higher, None, Any or Current"}},
-		{name: "not iteration none", filters: map[string]any{"not_iteration_id": "None"}, want: []string{"not_iteration_id must be 1 or higher or Current", "iteration_id"}},
 		{name: "not weight below zero", filters: map[string]any{"not_weight": -2}, want: []string{"not_weight must be 0 or higher"}},
 	}
 	for _, action := range statisticsActions() {

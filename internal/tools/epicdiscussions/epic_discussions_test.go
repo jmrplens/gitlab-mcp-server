@@ -246,48 +246,81 @@ func TestDiscussionIDHelpers(t *testing.T) {
 	}
 }
 
-// TestResolveWorkItemGID_ErrorPaths verifies that ResolveWorkItemGIDPaths returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
-func TestResolveWorkItemGID_ErrorPaths(t *testing.T) {
+// --------------------------------------------------------------------------
+// List
+// --------------------------------------------------------------------------
+
+// TestHandlers_Refused_CarryTheWholeHint holds every hint a call of this
+// package gives to its whole text, where GitLab answers with no epic or
+// refuses without naming a cause. A thread names no role to comment on an
+// epic, since anybody who can read one may, unless it is locked.
+func TestHandlers_Refused_CarryTheWholeHint(t *testing.T) {
+	const refused = `{"data":null,"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`
+	const noEpic = `{"data":{"namespace":null}}`
+	const epic = `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1"}}}}`
+	const notResolved = "failed to resolve epic GID; verify full_path + iid with group.epic_list"
+	create := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := Create(ctx, c, CreateInput{FullPath: testFullPath, IID: 5, Body: "note"})
+		return err
+	}
+	addNote := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := AddNote(ctx, c, AddNoteInput{FullPath: testFullPath, IID: 5, DiscussionID: "abc123", Body: "note"})
+		return err
+	}
 	tests := []struct {
 		name    string
-		handler http.Handler
-		wantErr string
+		answers map[string]string
+		call    func(context.Context, *gitlabclient.Client) error
+		want    string
 	}{
 		{
-			name: "graphql error",
-			handler: graphqlMux(map[string]http.HandlerFunc{"workItem(iid": func(w http.ResponseWriter, _ *http.Request) {
-				http.Error(w, "forbidden", http.StatusForbidden)
-			}}),
-			wantErr: "forbidden",
+			name: "list, no epic", answers: map[string]string{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := List(ctx, c, ListInput{FullPath: testFullPath, IID: 5})
+				return err
+			},
+			want: "verify full_path (group path) and iid (project-scoped epic IID) with group.epic_list; epics are migrated to Work Items. Premium/Ultimate license required",
 		},
 		{
-			name: "missing epic",
-			handler: graphqlMux(map[string]http.HandlerFunc{"workItem(iid": func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondGraphQL(w, http.StatusOK, gqlNamespaceNull)
-			}}),
-			wantErr: "epic not found",
+			name: "get, no epic", answers: map[string]string{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := Get(ctx, c, GetInput{FullPath: testFullPath, IID: 5, DiscussionID: "abc123"})
+				return err
+			},
+			want: "verify full_path + iid with group.epic_list; discussion_id may be hex (e.g. abc123) or full GID; use group.epic_discussion_list to enumerate existing discussions",
+		},
+		{name: "create, no epic", answers: map[string]string{"workItem(iid": noEpic}, call: create, want: notResolved},
+		{
+			name: "create, refused", answers: map[string]string{"workItem(iid": epic, "createNote": refused}, call: create,
+			want: "the epic may be locked, or the token's user may lack the role to comment on it; epics require GitLab Premium or Ultimate",
+		},
+		{name: "reply, no epic", answers: map[string]string{"workItem(iid": noEpic}, call: addNote, want: notResolved},
+		{
+			name: "reply, refused", answers: map[string]string{"workItem(iid": epic, "createNote": refused}, call: addNote,
+			want: "verify discussion_id with group.epic_discussion_list; cannot reply to a system-generated discussion, nor to any on a locked epic without the role",
+		},
+		{
+			name: "update, refused", answers: map[string]string{"updateNote": refused},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := UpdateNote(ctx, c, UpdateNoteInput{FullPath: testFullPath, IID: 5, NoteID: 100, Body: "note"})
+				return err
+			},
+			want: "only the note author or a Maintainer/Owner can edit; verify note_id with group.epic_discussion_list",
 		},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, tt.handler)
-			_, err := resolveWorkItemGID(t.Context(), client, testFullPath, 5)
-			if err == nil {
-				t.Fatalf("expected error containing %q", tt.wantErr)
+			handlers := map[string]http.HandlerFunc{}
+			for key, body := range tt.answers {
+				handlers[key] = func(w http.ResponseWriter, _ *http.Request) { testutil.RespondJSON(w, http.StatusOK, body) }
 			}
-			if !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("error %q does not contain %q", err.Error(), tt.wantErr)
+			err := tt.call(t.Context(), testutil.NewTestClient(t, graphqlMux(handlers)))
+			if err == nil || !strings.HasSuffix(err.Error(), ". Suggestion: "+tt.want) {
+				t.Errorf("error = %v, want it to end with the suggestion %q", err, tt.want)
 			}
 		})
 	}
 }
-
-// --------------------------------------------------------------------------
-// List
-// --------------------------------------------------------------------------
 
 // TestListWith_UndeclaredPaginationVariable verifies that the list handler
 // refuses to run an operation that declares fewer variables than its input can

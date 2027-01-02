@@ -1169,6 +1169,18 @@ var witnessDeclared = map[string]string{
 	"mrapprovals.enterpriseApprovalCapture.approver_groups":                   "kept-with-its-object 11",
 	"mrapprovals.enterpriseApprovalCapture.approvers":                         "kept-with-its-object 6",
 	"mrapprovals.enterpriseApprovalCapture.suggested_approvers":               "kept-with-its-object 6",
+
+	// The group and user flags a license decides.
+	"toolutil.GroupExtra.duo_features_enabled":                                   "kept-for-presence 1",
+	"toolutil.GroupExtra.lock_duo_features_enabled":                              "kept-for-presence 1",
+	"toolutil.GroupDetailExtra.duo_features_enabled":                             "kept-for-presence 1",
+	"toolutil.GroupDetailExtra.lock_duo_features_enabled":                        "kept-for-presence 1",
+	"toolutil.GroupDetailExtra.experiment_features_enabled":                      "kept-for-presence 1",
+	"toolutil.GroupDetailExtra.only_allow_merge_if_pipeline_succeeds":            "kept-for-presence 1",
+	"toolutil.GroupDetailExtra.allow_merge_on_skipped_pipeline":                  "kept-for-presence 1",
+	"toolutil.GroupDetailExtra.only_allow_merge_if_all_discussions_are_resolved": "kept-for-presence 1",
+	"toolutil.InstanceUserExtra.is_auditor":                                      "kept-for-presence 1",
+	"toolutil.InstanceUserExtra.using_license_seat":                              "kept-for-presence 1",
 }
 
 // TestRun_Repository_DeclaresEveryKeyACaptureSharesWithClientGoV3440 is the

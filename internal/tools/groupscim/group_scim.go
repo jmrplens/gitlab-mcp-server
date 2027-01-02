@@ -13,8 +13,23 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// hintVerifyUID is the error hint shared by SCIM identity tools.
-const hintVerifyUID = "verify uid with group_scim.list; SCIM identities exist only after group SAML SSO SCIM provisioning has synchronized users"
+// The hints the three routes that name one identity share: for a group or an
+// identity GitLab does not find, and for the permission all of them check,
+// admin_group.
+const (
+	hintVerifyUID = "verify uid with group_scim.list; SCIM identities exist only after group SAML SSO SCIM provisioning has synchronized users"
+	hintOwnerRole = "reading and changing a group's SCIM identities requires the Owner role in the group"
+)
+
+// refusedErr wraps what GitLab refused one of those requests with, by the hint
+// of its cause. Any other answer, the validation of an update among them, is
+// GitLab's own message alone.
+func refusedErr(operation string, err error) error {
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(operation, err, hintOwnerRole)
+	}
+	return toolutil.WrapErrWithStatusHint(operation, err, http.StatusNotFound, hintVerifyUID)
+}
 
 // ListInput holds parameters for listing SCIM identities for a group.
 type ListInput struct {
@@ -109,7 +124,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, in GetInput) (Output,
 	}
 	id, _, err := client.GL().GroupSCIM.GetSCIMIdentity(in.GroupID.String(), in.UID, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint("get SCIM identity", err, hintVerifyUID)
+		return Output{}, refusedErr("get SCIM identity", err)
 	}
 	return toOutput(id), nil
 }
@@ -133,7 +148,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, in UpdateInput) er
 	}
 	_, err := client.GL().GroupSCIM.UpdateSCIMIdentity(in.GroupID.String(), in.UID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithHint("update SCIM identity", err, hintVerifyUID)
+		return refusedErr("update SCIM identity", err)
 	}
 	return nil
 }
@@ -151,7 +166,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, in DeleteInput) er
 	}
 	_, err := client.GL().GroupSCIM.DeleteSCIMIdentity(in.GroupID.String(), in.UID, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithHint("delete SCIM identity", err, hintVerifyUID)
+		return refusedErr("delete SCIM identity", err)
 	}
 	return nil
 }

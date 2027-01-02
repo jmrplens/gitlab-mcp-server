@@ -10,7 +10,6 @@ package issuestatistics
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -74,30 +73,36 @@ func (f PlanningFilters) read(milestone string, scoped bool) (planningParams, er
 	if f.NotWeight != nil && *f.NotWeight < 0 {
 		return planningParams{}, fmt.Errorf("not_weight must be 0 or higher, got %d", *f.NotWeight)
 	}
+	// A call that names neither a group nor a project reads Current only to
+	// refuse it below, so what it refuses first does not offer the word.
+	iterationTakes, notIterationTakes := "1 or higher, None, Any or Current", "1 or higher or Current"
+	if !scoped {
+		iterationTakes, notIterationTakes = "1 or higher, None or Any", "1 or higher"
+	}
 	for _, filter := range []struct {
 		field  string
 		value  toolutil.StringOrInt
 		lowest int64
 		words  []string
+		takes  string
 		hint   string
 		dest   *string
 	}{
-		{"weight", f.Weight, 0, []string{toolutil.ApproverNone, toolutil.ApproverAny}, "", &params.weight},
-		{"epic_id", f.EpicID, 1, []string{toolutil.ApproverNone, toolutil.ApproverAny}, "", &params.epicID},
-		{"iteration_id", f.IterationID, 1, []string{toolutil.ApproverNone, toolutil.ApproverAny, iterationCurrent}, "", &params.iterationID},
+		{"weight", f.Weight, 0, []string{toolutil.ApproverNone, toolutil.ApproverAny}, "0 or higher, None or Any", "", &params.weight},
+		{"epic_id", f.EpicID, 1, []string{toolutil.ApproverNone, toolutil.ApproverAny}, "1 or higher, None or Any", "", &params.epicID},
+		{"iteration_id", f.IterationID, 1, []string{toolutil.ApproverNone, toolutil.ApproverAny, iterationCurrent}, iterationTakes, "", &params.iterationID},
 		// GitLab takes None and Any here and matches them as an iteration's
 		// ID, so they are refused with the filter that does what they say.
 		{
 			"not_iteration_id", f.NotIterationID, 1,
 			[]string{iterationCurrent},
+			notIterationTakes,
 			"; to count the issues in an iteration or in none, pass iteration_id Any or None", &params.notIterationID,
 		},
 	} {
 		read, ok := toolutil.NumberOrWord(filter.value, filter.lowest, filter.words)
 		if !ok {
-			last := len(filter.words) - 1
-			accepted := strings.Join(append([]string{fmt.Sprintf("%d or higher", filter.lowest)}, filter.words[:last]...), ", ")
-			return planningParams{}, fmt.Errorf("%s must be %s or %s, got %q%s", filter.field, accepted, filter.words[last], filter.value, filter.hint)
+			return planningParams{}, fmt.Errorf("%s must be %s, got %q%s", filter.field, filter.takes, filter.value, filter.hint)
 		}
 		if read == iterationCurrent && !scoped {
 			return planningParams{}, fmt.Errorf("%s Current is read against the cadences of a group or a project, and these statistics name neither: use issue.statistics_get_group or issue.statistics_get_project, or pass an iteration's ID", filter.field)

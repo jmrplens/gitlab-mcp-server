@@ -221,10 +221,10 @@ type gqlNotesResponse struct {
 }
 
 // notesRead is how a read of the epic's notes widget reports a failure: under
-// op, a request that failed with hint naming what to verify, and an answer
-// carrying no work item with the epic the caller named by fullPath and iid.
-// said gathers the errors GitLab put beside the answers that did carry it,
-// each about a thread, a note or a field it could not resolve.
+// op, and an answer carrying no work item with the epic the caller named by
+// fullPath and iid and with hint naming what to verify. said gathers the
+// errors GitLab put beside the answers that did carry it, each about a thread,
+// a note or a field it could not resolve.
 type notesRead struct {
 	op, hint string
 	fullPath string
@@ -240,10 +240,10 @@ type notesRead struct {
 func queryNotes(ctx context.Context, client *gitlabclient.Client, query string, vars map[string]any, read *notesRead) (*gqlNotesWorkItem, error) {
 	var resp gqlNotesResponse
 	if _, err := client.GL().GraphQL.Do(gl.GraphQLQuery{Query: query, Variables: vars}, &resp, gl.WithContext(ctx)); err != nil {
-		return nil, toolutil.WrapErrWithHint(read.op, err, read.hint)
+		return nil, toolutil.WrapErrWithMessage(read.op, err)
 	}
 	if resp.Data.Namespace == nil || resp.Data.Namespace.WorkItem == nil {
-		return nil, epicworkitems.EpicNotAnswered(read.op, resp.Errors, read.fullPath, read.iid)
+		return nil, epicworkitems.EpicNotAnswered(read.op, resp.Errors, read.fullPath, read.iid, read.hint)
 	}
 	read.said = append(read.said, resp.Errors...)
 	return resp.Data.Namespace.WorkItem, nil
@@ -607,7 +607,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return Output{}, err
 	}
 	workItemGID, err := epicworkitems.ResolveEpicForNote(ctx, client, "epicNoteCreate", input.FullPath, input.IID, input.Body,
-		"failed to resolve epic GID; verify full_path + iid with group.epic_list; requires Reporter role on the group")
+		"failed to resolve epic GID; verify full_path + iid with group.epic_list")
 	if err != nil {
 		return Output{}, err
 	}
@@ -621,7 +621,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	result, err := toolutil.ExecGraphQLNoteMutation[gqlNoteNode](ctx, client.GL().GraphQL, toolutil.GraphQLNoteMutation{
 		Op:         "epicNoteCreate",
-		Hint:       "body is rendered as GitLab Flavored Markdown; max 1MB; check Premium/Ultimate license; createNote mutation may fail if work item is locked or confidential",
+		Hint:       "the epic may be locked, or the token's user may lack the role to comment on it; epics require GitLab Premium or Ultimate",
 		PayloadKey: "createNote",
 		Query:      mutationCreateNote,
 		Variables:  vars,
@@ -655,7 +655,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 
 	result, err := toolutil.ExecGraphQLNoteMutation[gqlNoteNode](ctx, client.GL().GraphQL, toolutil.GraphQLNoteMutation{
 		Op:         "epicNoteUpdate",
-		Hint:       "only the note author or a Maintainer/Owner can edit; verify note_id with group.epic_note_list; body is GFM with 1MB max; system notes cannot be edited",
+		Hint:       "only the note author or a Maintainer/Owner can edit; verify note_id with group.epic_note_list; system notes cannot be edited",
 		PayloadKey: "updateNote",
 		Query:      mutationUpdateNote,
 		Variables: map[string]any{

@@ -64,6 +64,11 @@ func streamGuardCases() []streamGuardCase {
 			want: "sets its log_id to `audit`",
 		},
 		{
+			name: "a log emptied", fields: StreamUpdateFields{StreamSettings: StreamSettings{LogID: new("")}},
+			stored: map[string]any{"category": "gcp", "config": map[string]any{"googleProjectIdName": "old-project", "clientEmail": "a@b", "logIdName": "own"}},
+			want:   "changes its log_id from `own` to `audit-events`",
+		},
+		{
 			name: "another category", stored: aws,
 			fields: StreamUpdateFields{Category: new("http"), SecretToken: new(streamTestSent), StreamSettings: StreamSettings{URL: new("https://new.example/x")}},
 			want: "changes its category from `aws` to `http` and points it at `https[:]//new.example/...`" +

@@ -18,6 +18,7 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // TestGetArtifactCentral_Answers_PublishTheObject verifies the read names the
@@ -66,14 +67,23 @@ func TestGetArtifactCentral_Answers_PublishTheObject(t *testing.T) {
 
 // TestGetArtifactCentral_Refusals_SayWhichCauseItIs verifies an organization
 // GitLab does not hold and one without Artifact Central are told apart, and
-// that a missing organization_id is refused before any request.
+// that a missing organization_id is refused before any request. GitLab answers
+// 404 for an organization that is not there, since the request names it in a
+// header too, and a null or a refused one when the token cannot read it. A
+// request GitLab failed is about neither, so it carries no hint.
 func TestGetArtifactCentral_Refusals_SayWhichCauseItIs(t *testing.T) {
+	const verify = "verify organization_id"
 	tests := []struct {
 		name, body, want string
+		status           int
 		organization     int64
+		noHint           bool
 	}{
-		{name: "no such organization", organization: 9, body: `{"data":{"organization":null}}`, want: "verify organization_id"},
-		{name: "not activated", organization: 9, body: `{"data":{"organization":{"id":"gid://gitlab/Organizations::Organization/9","artifactCentral":null}}}`, want: "not activated"},
+		{name: "no such organization", organization: 9, status: http.StatusNotFound, body: `{"errors":[{"message":"X-GitLab-Organization-ID matches no organization"}]}`, want: verify},
+		{name: "a null organization", organization: 9, status: http.StatusOK, body: `{"data":{"organization":null}}`, want: verify},
+		{name: "an organization the token cannot read", organization: 9, status: http.StatusOK, body: `{"data":{"organization":null},"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`, want: verify},
+		{name: "not activated", organization: 9, status: http.StatusOK, body: `{"data":{"organization":{"id":"gid://gitlab/Organizations::Organization/9","artifactCentral":null}}}`, want: "not activated"},
+		{name: "a request GitLab limited", organization: 9, status: http.StatusTooManyRequests, body: `{"message":"Too many requests"}`, want: "429", noHint: true},
 		{name: "no organization named", want: "organization_id"},
 	}
 	for _, tt := range tests {
@@ -82,11 +92,14 @@ func TestGetArtifactCentral_Refusals_SayWhichCauseItIs(t *testing.T) {
 				if tt.body == "" {
 					t.Error("a request was sent for an input the handler refuses")
 				}
-				testutil.RespondJSON(w, http.StatusOK, tt.body)
+				testutil.RespondJSON(w, tt.status, tt.body)
 			}))
 			_, err := GetArtifactCentral(t.Context(), client, OrganizationInput{OrganizationID: tt.organization})
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Errorf("GetArtifactCentral() error = %v, want one naming %q", err, tt.want)
+				t.Fatalf("GetArtifactCentral() error = %v, want one naming %q", err, tt.want)
+			}
+			if tt.noHint && strings.Contains(err.Error(), "Suggestion:") {
+				t.Errorf("GetArtifactCentral() error = %v, want no suggestion", err)
 			}
 		})
 	}

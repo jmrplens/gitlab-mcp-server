@@ -14579,7 +14579,7 @@
           ]
         },
         "log_id": {
-          "description": "gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted",
+          "description": "gcp: ID of the log the events are written to, up to 511 characters. A new destination without one gets audit-events, GitLab's default. On an update, omit it to keep the log the destination has, or send an empty string to go back to audit-events",
           "type": [
             "null",
             "string"
@@ -14890,7 +14890,7 @@
           ]
         },
         "log_id": {
-          "description": "gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted",
+          "description": "gcp: ID of the log the events are written to, up to 511 characters. A new destination without one gets audit-events, GitLab's default. On an update, omit it to keep the log the destination has, or send an empty string to go back to audit-events",
           "type": [
             "null",
             "string"
@@ -16721,7 +16721,7 @@
           ]
         },
         "log_id": {
-          "description": "gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted",
+          "description": "gcp: ID of the log the events are written to, up to 511 characters. A new destination without one gets audit-events, GitLab's default. On an update, omit it to keep the log the destination has, or send an empty string to go back to audit-events",
           "type": [
             "null",
             "string"
@@ -17054,7 +17054,7 @@
           ]
         },
         "log_id": {
-          "description": "gcp: ID of the log the events are written to, up to 511 characters. GitLab uses audit-events when omitted",
+          "description": "gcp: ID of the log the events are written to, up to 511 characters. A new destination without one gets audit-events, GitLab's default. On an update, omit it to keep the log the destination has, or send an empty string to go back to audit-events",
           "type": [
             "null",
             "string"
@@ -42378,6 +42378,12 @@
         "github": {
           "type": "string"
         },
+        "highest_role": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "id": {
           "type": "integer"
         },
@@ -42413,7 +42419,10 @@
           "type": "boolean"
         },
         "is_auditor": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "is_followed": {
           "type": [
@@ -42464,6 +42473,9 @@
           "type": "string"
         },
         "organization": {
+          "type": "string"
+        },
+        "plan": {
           "type": "string"
         },
         "preferred_language": {
@@ -42522,11 +42534,23 @@
         "shared_runners_minutes_limit": {
           "type": "integer"
         },
+        "sign_in_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "state": {
           "type": "string"
         },
         "theme_id": {
           "type": "integer"
+        },
+        "trial": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "twitter": {
           "type": "string"
@@ -42541,7 +42565,10 @@
           "type": "string"
         },
         "using_license_seat": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "web_url": {
           "type": "string"
@@ -42562,7 +42589,6 @@
         "web_url",
         "avatar_url",
         "is_admin",
-        "is_auditor",
         "bot",
         "two_factor_enabled",
         "external",
@@ -42570,8 +42596,7 @@
         "private_profile",
         "projects_limit",
         "can_create_project",
-        "can_create_group",
-        "using_license_seat"
+        "can_create_group"
       ],
       "type": "object"
     },
@@ -43515,6 +43540,12 @@
         "github": {
           "type": "string"
         },
+        "highest_role": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "id": {
           "type": "integer"
         },
@@ -43550,7 +43581,10 @@
           "type": "boolean"
         },
         "is_auditor": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "is_followed": {
           "type": [
@@ -43601,6 +43635,9 @@
           "type": "string"
         },
         "organization": {
+          "type": "string"
+        },
+        "plan": {
           "type": "string"
         },
         "preferred_language": {
@@ -43659,11 +43696,23 @@
         "shared_runners_minutes_limit": {
           "type": "integer"
         },
+        "sign_in_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "state": {
           "type": "string"
         },
         "theme_id": {
           "type": "integer"
+        },
+        "trial": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "twitter": {
           "type": "string"
@@ -43678,7 +43727,10 @@
           "type": "string"
         },
         "using_license_seat": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "web_url": {
           "type": "string"
@@ -43699,7 +43751,6 @@
         "web_url",
         "avatar_url",
         "is_admin",
-        "is_auditor",
         "bot",
         "two_factor_enabled",
         "external",
@@ -43707,8 +43758,7 @@
         "private_profile",
         "projects_limit",
         "can_create_project",
-        "can_create_group",
-        "using_license_seat"
+        "can_create_group"
       ],
       "type": "object"
     },
@@ -78679,7 +78729,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -80344,7 +80394,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -82957,7 +83007,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -87362,6 +87412,12 @@
         "github": {
           "type": "string"
         },
+        "highest_role": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "id": {
           "type": "integer"
         },
@@ -87397,7 +87453,10 @@
           "type": "boolean"
         },
         "is_auditor": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "is_followed": {
           "type": [
@@ -87448,6 +87507,9 @@
           "type": "string"
         },
         "organization": {
+          "type": "string"
+        },
+        "plan": {
           "type": "string"
         },
         "preferred_language": {
@@ -87506,11 +87568,23 @@
         "shared_runners_minutes_limit": {
           "type": "integer"
         },
+        "sign_in_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "state": {
           "type": "string"
         },
         "theme_id": {
           "type": "integer"
+        },
+        "trial": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "twitter": {
           "type": "string"
@@ -87525,7 +87599,10 @@
           "type": "string"
         },
         "using_license_seat": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "web_url": {
           "type": "string"
@@ -87546,7 +87623,6 @@
         "web_url",
         "avatar_url",
         "is_admin",
-        "is_auditor",
         "bot",
         "two_factor_enabled",
         "external",
@@ -87554,8 +87630,7 @@
         "private_profile",
         "projects_limit",
         "can_create_project",
-        "can_create_group",
-        "using_license_seat"
+        "can_create_group"
       ],
       "type": "object"
     },
@@ -98247,7 +98322,10 @@
           ]
         },
         "allow_merge_on_skipped_pipeline": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "allow_personal_snippets": {
           "type": [
@@ -98402,7 +98480,10 @@
           ]
         },
         "duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "duo_namespace_access_rules": {
           "items": {
@@ -98468,7 +98549,10 @@
           "type": "string"
         },
         "experiment_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "extra_shared_runners_minutes_limit": {
           "type": "integer"
@@ -98542,7 +98626,10 @@
           ]
         },
         "lock_duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "lock_duo_remote_flows_enabled": {
           "type": [
@@ -98596,10 +98683,16 @@
           ]
         },
         "only_allow_merge_if_all_discussions_are_resolved": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "only_allow_merge_if_pipeline_succeeds": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "organization_id": {
           "type": "integer"
@@ -99064,8 +99157,6 @@
         "archived",
         "math_rendering_limits_enabled",
         "lock_math_rendering_limits_enabled",
-        "duo_features_enabled",
-        "lock_duo_features_enabled",
         "share_with_group_lock",
         "require_two_factor_authentication",
         "auto_devops_enabled",
@@ -99077,12 +99168,8 @@
         "resource_access_token_notify_inherited",
         "lock_resource_access_token_notify_inherited",
         "prevent_sharing_groups_outside_hierarchy",
-        "experiment_features_enabled",
         "membership_lock",
-        "prevent_forking_outside_group",
-        "only_allow_merge_if_pipeline_succeeds",
-        "allow_merge_on_skipped_pipeline",
-        "only_allow_merge_if_all_discussions_are_resolved"
+        "prevent_forking_outside_group"
       ],
       "type": "object"
     },
@@ -100255,7 +100342,10 @@
           ]
         },
         "allow_merge_on_skipped_pipeline": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "allow_personal_snippets": {
           "type": [
@@ -100410,7 +100500,10 @@
           ]
         },
         "duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "duo_namespace_access_rules": {
           "items": {
@@ -100476,7 +100569,10 @@
           "type": "string"
         },
         "experiment_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "extra_shared_runners_minutes_limit": {
           "type": "integer"
@@ -100550,7 +100646,10 @@
           ]
         },
         "lock_duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "lock_duo_remote_flows_enabled": {
           "type": [
@@ -100604,10 +100703,16 @@
           ]
         },
         "only_allow_merge_if_all_discussions_are_resolved": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "only_allow_merge_if_pipeline_succeeds": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "organization_id": {
           "type": "integer"
@@ -101072,8 +101177,6 @@
         "archived",
         "math_rendering_limits_enabled",
         "lock_math_rendering_limits_enabled",
-        "duo_features_enabled",
-        "lock_duo_features_enabled",
         "share_with_group_lock",
         "require_two_factor_authentication",
         "auto_devops_enabled",
@@ -101085,12 +101188,8 @@
         "resource_access_token_notify_inherited",
         "lock_resource_access_token_notify_inherited",
         "prevent_sharing_groups_outside_hierarchy",
-        "experiment_features_enabled",
         "membership_lock",
-        "prevent_forking_outside_group",
-        "only_allow_merge_if_pipeline_succeeds",
-        "allow_merge_on_skipped_pipeline",
-        "only_allow_merge_if_all_discussions_are_resolved"
+        "prevent_forking_outside_group"
       ],
       "type": "object"
     },
@@ -104012,7 +104111,10 @@
                 ]
               },
               "duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "duo_namespace_access_rules": {
                 "items": {
@@ -104134,7 +104236,10 @@
                 ]
               },
               "lock_duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "lock_math_rendering_limits_enabled": {
                 "type": "boolean"
@@ -104372,8 +104477,6 @@
               "archived",
               "math_rendering_limits_enabled",
               "lock_math_rendering_limits_enabled",
-              "duo_features_enabled",
-              "lock_duo_features_enabled",
               "share_with_group_lock",
               "require_two_factor_authentication",
               "auto_devops_enabled",
@@ -106303,7 +106406,10 @@
                 ]
               },
               "duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "duo_namespace_access_rules": {
                 "items": {
@@ -106425,7 +106531,10 @@
                 ]
               },
               "lock_duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "lock_math_rendering_limits_enabled": {
                 "type": "boolean"
@@ -106663,8 +106772,6 @@
               "archived",
               "math_rendering_limits_enabled",
               "lock_math_rendering_limits_enabled",
-              "duo_features_enabled",
-              "lock_duo_features_enabled",
               "share_with_group_lock",
               "require_two_factor_authentication",
               "auto_devops_enabled",
@@ -117753,7 +117860,10 @@
           ]
         },
         "allow_merge_on_skipped_pipeline": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "allow_personal_snippets": {
           "type": [
@@ -117908,7 +118018,10 @@
           ]
         },
         "duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "duo_namespace_access_rules": {
           "items": {
@@ -117974,7 +118087,10 @@
           "type": "string"
         },
         "experiment_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "extra_shared_runners_minutes_limit": {
           "type": "integer"
@@ -118048,7 +118164,10 @@
           ]
         },
         "lock_duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "lock_duo_remote_flows_enabled": {
           "type": [
@@ -118102,10 +118221,16 @@
           ]
         },
         "only_allow_merge_if_all_discussions_are_resolved": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "only_allow_merge_if_pipeline_succeeds": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "organization_id": {
           "type": "integer"
@@ -118570,8 +118695,6 @@
         "archived",
         "math_rendering_limits_enabled",
         "lock_math_rendering_limits_enabled",
-        "duo_features_enabled",
-        "lock_duo_features_enabled",
         "share_with_group_lock",
         "require_two_factor_authentication",
         "auto_devops_enabled",
@@ -118583,12 +118706,8 @@
         "resource_access_token_notify_inherited",
         "lock_resource_access_token_notify_inherited",
         "prevent_sharing_groups_outside_hierarchy",
-        "experiment_features_enabled",
         "membership_lock",
-        "prevent_forking_outside_group",
-        "only_allow_merge_if_pipeline_succeeds",
-        "allow_merge_on_skipped_pipeline",
-        "only_allow_merge_if_all_discussions_are_resolved"
+        "prevent_forking_outside_group"
       ],
       "type": "object"
     },
@@ -118955,7 +119074,7 @@
   },
   {
     "name": "gitlab_group_saml_link_delete",
-    "description": "Delete a SAML group link from a GitLab group by SAML group name. Returns: a confirmation that the SAML group mapping was removed (members are not deleted). See also: gitlab_group_saml_link_list, gitlab_group_saml_link_get, gitlab_group_saml_link_add.",
+    "description": "Delete a SAML group link from a GitLab group by SAML group name. Requires the Owner role, and SAML SSO on the top-level group or a SAML provider on the instance. Returns: a confirmation that the SAML group mapping was removed (members are not deleted). See also: gitlab_group_saml_link_list, gitlab_group_saml_link_get, gitlab_group_saml_link_add.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -119023,7 +119142,7 @@
   },
   {
     "name": "gitlab_group_saml_link_get",
-    "description": "Get one SAML group link of a GitLab group by SAML group name. Returns: the link's SAML group name, access level, and provider. See also: gitlab_group_saml_link_list, gitlab_group_saml_link_add, gitlab_group_saml_link_delete.",
+    "description": "Get one SAML group link of a GitLab group by SAML group name. Requires the Owner role, and SAML SSO on the top-level group or a SAML provider on the instance. Returns: the link's SAML group name, access level, and provider. See also: gitlab_group_saml_link_list, gitlab_group_saml_link_add, gitlab_group_saml_link_delete.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -119092,7 +119211,7 @@
   },
   {
     "name": "gitlab_group_saml_link_list",
-    "description": "List a GitLab group's SAML group links. Returns: each link's SAML group name, access level, and provider. See also: gitlab_group_saml_users_list, gitlab_group_saml_link_add, gitlab_group_get.",
+    "description": "List a GitLab group's SAML group links. Requires the Owner role, and SAML SSO on the top-level group or a SAML provider on the instance. Returns: each link's SAML group name, access level, and provider. See also: gitlab_group_saml_users_list, gitlab_group_saml_link_add, gitlab_group_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -119783,7 +119902,10 @@
                 ]
               },
               "duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "duo_namespace_access_rules": {
                 "items": {
@@ -119905,7 +120027,10 @@
                 ]
               },
               "lock_duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "lock_math_rendering_limits_enabled": {
                 "type": "boolean"
@@ -120143,8 +120268,6 @@
               "archived",
               "math_rendering_limits_enabled",
               "lock_math_rendering_limits_enabled",
-              "duo_features_enabled",
-              "lock_duo_features_enabled",
               "share_with_group_lock",
               "require_two_factor_authentication",
               "auto_devops_enabled",
@@ -122233,7 +122356,10 @@
                 ]
               },
               "duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "duo_namespace_access_rules": {
                 "items": {
@@ -122355,7 +122481,10 @@
                 ]
               },
               "lock_duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "lock_math_rendering_limits_enabled": {
                 "type": "boolean"
@@ -122593,8 +122722,6 @@
               "archived",
               "math_rendering_limits_enabled",
               "lock_math_rendering_limits_enabled",
-              "duo_features_enabled",
-              "lock_duo_features_enabled",
               "share_with_group_lock",
               "require_two_factor_authentication",
               "auto_devops_enabled",
@@ -122954,7 +123081,10 @@
                 ]
               },
               "duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "duo_namespace_access_rules": {
                 "items": {
@@ -123076,7 +123206,10 @@
                 ]
               },
               "lock_duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "lock_math_rendering_limits_enabled": {
                 "type": "boolean"
@@ -123314,8 +123447,6 @@
               "archived",
               "math_rendering_limits_enabled",
               "lock_math_rendering_limits_enabled",
-              "duo_features_enabled",
-              "lock_duo_features_enabled",
               "share_with_group_lock",
               "require_two_factor_authentication",
               "auto_devops_enabled",
@@ -123513,7 +123644,10 @@
           ]
         },
         "allow_merge_on_skipped_pipeline": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "allow_personal_snippets": {
           "type": [
@@ -123668,7 +123802,10 @@
           ]
         },
         "duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "duo_namespace_access_rules": {
           "items": {
@@ -123734,7 +123871,10 @@
           "type": "string"
         },
         "experiment_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "extra_shared_runners_minutes_limit": {
           "type": "integer"
@@ -123808,7 +123948,10 @@
           ]
         },
         "lock_duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "lock_duo_remote_flows_enabled": {
           "type": [
@@ -123862,10 +124005,16 @@
           ]
         },
         "only_allow_merge_if_all_discussions_are_resolved": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "only_allow_merge_if_pipeline_succeeds": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "organization_id": {
           "type": "integer"
@@ -124334,8 +124483,6 @@
         "archived",
         "math_rendering_limits_enabled",
         "lock_math_rendering_limits_enabled",
-        "duo_features_enabled",
-        "lock_duo_features_enabled",
         "share_with_group_lock",
         "require_two_factor_authentication",
         "auto_devops_enabled",
@@ -124347,12 +124494,8 @@
         "resource_access_token_notify_inherited",
         "lock_resource_access_token_notify_inherited",
         "prevent_sharing_groups_outside_hierarchy",
-        "experiment_features_enabled",
         "membership_lock",
-        "prevent_forking_outside_group",
-        "only_allow_merge_if_pipeline_succeeds",
-        "allow_merge_on_skipped_pipeline",
-        "only_allow_merge_if_all_discussions_are_resolved"
+        "prevent_forking_outside_group"
       ],
       "type": "object"
     },
@@ -124614,7 +124757,10 @@
           ]
         },
         "allow_merge_on_skipped_pipeline": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "allow_personal_snippets": {
           "type": [
@@ -124769,7 +124915,10 @@
           ]
         },
         "duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "duo_namespace_access_rules": {
           "items": {
@@ -124835,7 +124984,10 @@
           "type": "string"
         },
         "experiment_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "extra_shared_runners_minutes_limit": {
           "type": "integer"
@@ -124909,7 +125061,10 @@
           ]
         },
         "lock_duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "lock_duo_remote_flows_enabled": {
           "type": [
@@ -124963,10 +125118,16 @@
           ]
         },
         "only_allow_merge_if_all_discussions_are_resolved": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "only_allow_merge_if_pipeline_succeeds": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "organization_id": {
           "type": "integer"
@@ -125431,8 +125592,6 @@
         "archived",
         "math_rendering_limits_enabled",
         "lock_math_rendering_limits_enabled",
-        "duo_features_enabled",
-        "lock_duo_features_enabled",
         "share_with_group_lock",
         "require_two_factor_authentication",
         "auto_devops_enabled",
@@ -125444,12 +125603,8 @@
         "resource_access_token_notify_inherited",
         "lock_resource_access_token_notify_inherited",
         "prevent_sharing_groups_outside_hierarchy",
-        "experiment_features_enabled",
         "membership_lock",
-        "prevent_forking_outside_group",
-        "only_allow_merge_if_pipeline_succeeds",
-        "allow_merge_on_skipped_pipeline",
-        "only_allow_merge_if_all_discussions_are_resolved"
+        "prevent_forking_outside_group"
       ],
       "type": "object"
     },
@@ -125575,7 +125730,10 @@
           ]
         },
         "allow_merge_on_skipped_pipeline": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "allow_personal_snippets": {
           "type": [
@@ -125730,7 +125888,10 @@
           ]
         },
         "duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "duo_namespace_access_rules": {
           "items": {
@@ -125796,7 +125957,10 @@
           "type": "string"
         },
         "experiment_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "extra_shared_runners_minutes_limit": {
           "type": "integer"
@@ -125870,7 +126034,10 @@
           ]
         },
         "lock_duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "lock_duo_remote_flows_enabled": {
           "type": [
@@ -125924,10 +126091,16 @@
           ]
         },
         "only_allow_merge_if_all_discussions_are_resolved": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "only_allow_merge_if_pipeline_succeeds": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "organization_id": {
           "type": "integer"
@@ -126392,8 +126565,6 @@
         "archived",
         "math_rendering_limits_enabled",
         "lock_math_rendering_limits_enabled",
-        "duo_features_enabled",
-        "lock_duo_features_enabled",
         "share_with_group_lock",
         "require_two_factor_authentication",
         "auto_devops_enabled",
@@ -126405,12 +126576,8 @@
         "resource_access_token_notify_inherited",
         "lock_resource_access_token_notify_inherited",
         "prevent_sharing_groups_outside_hierarchy",
-        "experiment_features_enabled",
         "membership_lock",
-        "prevent_forking_outside_group",
-        "only_allow_merge_if_pipeline_succeeds",
-        "allow_merge_on_skipped_pipeline",
-        "only_allow_merge_if_all_discussions_are_resolved"
+        "prevent_forking_outside_group"
       ],
       "type": "object"
     },
@@ -127487,7 +127654,10 @@
           ]
         },
         "allow_merge_on_skipped_pipeline": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "allow_personal_snippets": {
           "type": [
@@ -127642,7 +127812,10 @@
           ]
         },
         "duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "duo_namespace_access_rules": {
           "items": {
@@ -127708,7 +127881,10 @@
           "type": "string"
         },
         "experiment_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "extra_shared_runners_minutes_limit": {
           "type": "integer"
@@ -127782,7 +127958,10 @@
           ]
         },
         "lock_duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "lock_duo_remote_flows_enabled": {
           "type": [
@@ -127836,10 +128015,16 @@
           ]
         },
         "only_allow_merge_if_all_discussions_are_resolved": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "only_allow_merge_if_pipeline_succeeds": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "organization_id": {
           "type": "integer"
@@ -128304,8 +128489,6 @@
         "archived",
         "math_rendering_limits_enabled",
         "lock_math_rendering_limits_enabled",
-        "duo_features_enabled",
-        "lock_duo_features_enabled",
         "share_with_group_lock",
         "require_two_factor_authentication",
         "auto_devops_enabled",
@@ -128317,12 +128500,8 @@
         "resource_access_token_notify_inherited",
         "lock_resource_access_token_notify_inherited",
         "prevent_sharing_groups_outside_hierarchy",
-        "experiment_features_enabled",
         "membership_lock",
-        "prevent_forking_outside_group",
-        "only_allow_merge_if_pipeline_succeeds",
-        "allow_merge_on_skipped_pipeline",
-        "only_allow_merge_if_all_discussions_are_resolved"
+        "prevent_forking_outside_group"
       ],
       "type": "object"
     },
@@ -128451,7 +128630,10 @@
           ]
         },
         "allow_merge_on_skipped_pipeline": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "allow_personal_snippets": {
           "type": [
@@ -128606,7 +128788,10 @@
           ]
         },
         "duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "duo_namespace_access_rules": {
           "items": {
@@ -128672,7 +128857,10 @@
           "type": "string"
         },
         "experiment_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "extra_shared_runners_minutes_limit": {
           "type": "integer"
@@ -128746,7 +128934,10 @@
           ]
         },
         "lock_duo_features_enabled": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "lock_duo_remote_flows_enabled": {
           "type": [
@@ -128800,10 +128991,16 @@
           ]
         },
         "only_allow_merge_if_all_discussions_are_resolved": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "only_allow_merge_if_pipeline_succeeds": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "organization_id": {
           "type": "integer"
@@ -129268,8 +129465,6 @@
         "archived",
         "math_rendering_limits_enabled",
         "lock_math_rendering_limits_enabled",
-        "duo_features_enabled",
-        "lock_duo_features_enabled",
         "share_with_group_lock",
         "require_two_factor_authentication",
         "auto_devops_enabled",
@@ -129281,12 +129476,8 @@
         "resource_access_token_notify_inherited",
         "lock_resource_access_token_notify_inherited",
         "prevent_sharing_groups_outside_hierarchy",
-        "experiment_features_enabled",
         "membership_lock",
-        "prevent_forking_outside_group",
-        "only_allow_merge_if_pipeline_succeeds",
-        "allow_merge_on_skipped_pipeline",
-        "only_allow_merge_if_all_discussions_are_resolved"
+        "prevent_forking_outside_group"
       ],
       "type": "object"
     },
@@ -148574,9 +148765,9 @@
           "type": "string"
         },
         "iteration_id": {
-          "description": "Filter by iteration ID. Refused beside iteration_title",
+          "description": "Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group's or the project's list. Refused beside iteration_title",
           "type": [
-            "null",
+            "string",
             "integer"
           ]
         },
@@ -148585,7 +148776,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -149713,9 +149904,9 @@
           "type": "string"
         },
         "iteration_id": {
-          "description": "Filter by iteration ID. Refused beside iteration_title",
+          "description": "Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group's or the project's list. Refused beside iteration_title",
           "type": [
-            "null",
+            "string",
             "integer"
           ]
         },
@@ -149724,7 +149915,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -150848,9 +151039,9 @@
           "type": "string"
         },
         "iteration_id": {
-          "description": "Filter by iteration ID. Refused beside iteration_title",
+          "description": "Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group's or the project's list. Refused beside iteration_title",
           "type": [
-            "null",
+            "string",
             "integer"
           ]
         },
@@ -150859,7 +151050,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -190712,7 +190903,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -190738,11 +190929,11 @@
           "type": "string"
         },
         "milestone": {
-          "description": "Milestone title to filter by",
+          "description": "Milestone title to filter by (or None/Any)",
           "type": "string"
         },
         "my_reaction_emoji": {
-          "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)",
+          "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)",
           "type": "string"
         },
         "not_assignee_id": {
@@ -206731,6 +206922,12 @@
               "github": {
                 "type": "string"
               },
+              "highest_role": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "id": {
                 "type": "integer"
               },
@@ -206766,7 +206963,10 @@
                 "type": "boolean"
               },
               "is_auditor": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "is_followed": {
                 "type": [
@@ -206817,6 +207017,9 @@
                 "type": "string"
               },
               "organization": {
+                "type": "string"
+              },
+              "plan": {
                 "type": "string"
               },
               "preferred_language": {
@@ -206875,11 +207078,23 @@
               "shared_runners_minutes_limit": {
                 "type": "integer"
               },
+              "sign_in_count": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "state": {
                 "type": "string"
               },
               "theme_id": {
                 "type": "integer"
+              },
+              "trial": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "twitter": {
                 "type": "string"
@@ -206894,7 +207109,10 @@
                 "type": "string"
               },
               "using_license_seat": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "web_url": {
                 "type": "string"
@@ -206915,7 +207133,6 @@
               "web_url",
               "avatar_url",
               "is_admin",
-              "is_auditor",
               "bot",
               "two_factor_enabled",
               "external",
@@ -206923,8 +207140,7 @@
               "private_profile",
               "projects_limit",
               "can_create_project",
-              "can_create_group",
-              "using_license_seat"
+              "can_create_group"
             ],
             "type": "object"
           },
@@ -212852,6 +213068,12 @@
         "github": {
           "type": "string"
         },
+        "highest_role": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "id": {
           "type": "integer"
         },
@@ -212887,7 +213109,10 @@
           "type": "boolean"
         },
         "is_auditor": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "is_followed": {
           "type": [
@@ -212938,6 +213163,9 @@
           "type": "string"
         },
         "organization": {
+          "type": "string"
+        },
+        "plan": {
           "type": "string"
         },
         "preferred_language": {
@@ -212996,11 +213224,23 @@
         "shared_runners_minutes_limit": {
           "type": "integer"
         },
+        "sign_in_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "state": {
           "type": "string"
         },
         "theme_id": {
           "type": "integer"
+        },
+        "trial": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "twitter": {
           "type": "string"
@@ -213015,7 +213255,10 @@
           "type": "string"
         },
         "using_license_seat": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "web_url": {
           "type": "string"
@@ -213036,7 +213279,6 @@
         "web_url",
         "avatar_url",
         "is_admin",
-        "is_auditor",
         "bot",
         "two_factor_enabled",
         "external",
@@ -213044,8 +213286,7 @@
         "private_profile",
         "projects_limit",
         "can_create_project",
-        "can_create_group",
-        "using_license_seat"
+        "can_create_group"
       ],
       "type": "object"
     },
@@ -234673,7 +234914,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -234699,11 +234940,11 @@
           "type": "string"
         },
         "milestone": {
-          "description": "Milestone title to filter by",
+          "description": "Milestone title to filter by (or None/Any)",
           "type": "string"
         },
         "my_reaction_emoji": {
-          "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)",
+          "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)",
           "type": "string"
         },
         "not_assignee_id": {
@@ -236019,7 +236260,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -236045,11 +236286,11 @@
           "type": "string"
         },
         "milestone": {
-          "description": "Milestone title to filter by",
+          "description": "Milestone title to filter by (or None/Any)",
           "type": "string"
         },
         "my_reaction_emoji": {
-          "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)",
+          "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)",
           "type": "string"
         },
         "non_archived": {
@@ -237369,7 +237610,7 @@
           "type": "string"
         },
         "labels": {
-          "description": "Label names to filter by",
+          "description": "Label names to filter by (or None/Any)",
           "items": {
             "type": "string"
           },
@@ -237395,11 +237636,11 @@
           "type": "string"
         },
         "milestone": {
-          "description": "Milestone title to filter by",
+          "description": "Milestone title to filter by (or None/Any)",
           "type": "string"
         },
         "my_reaction_emoji": {
-          "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)",
+          "description": "Filter by MRs the caller reacted to with this emoji (e.g. thumbsup, or None/Any)",
           "type": "string"
         },
         "non_archived": {
@@ -344527,7 +344768,10 @@
                 ]
               },
               "duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "duo_namespace_access_rules": {
                 "items": {
@@ -344649,7 +344893,10 @@
                 ]
               },
               "lock_duo_features_enabled": {
-                "type": "boolean"
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "lock_math_rendering_limits_enabled": {
                 "type": "boolean"
@@ -344887,8 +345134,6 @@
               "archived",
               "math_rendering_limits_enabled",
               "lock_math_rendering_limits_enabled",
-              "duo_features_enabled",
-              "lock_duo_features_enabled",
               "share_with_group_lock",
               "require_two_factor_authentication",
               "auto_devops_enabled",
@@ -352466,6 +352711,12 @@
         "github": {
           "type": "string"
         },
+        "highest_role": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "id": {
           "type": "integer"
         },
@@ -352501,7 +352752,10 @@
           "type": "boolean"
         },
         "is_auditor": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "is_followed": {
           "type": [
@@ -352552,6 +352806,9 @@
           "type": "string"
         },
         "organization": {
+          "type": "string"
+        },
+        "plan": {
           "type": "string"
         },
         "preferred_language": {
@@ -352610,11 +352867,23 @@
         "shared_runners_minutes_limit": {
           "type": "integer"
         },
+        "sign_in_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "state": {
           "type": "string"
         },
         "theme_id": {
           "type": "integer"
+        },
+        "trial": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "twitter": {
           "type": "string"
@@ -352629,7 +352898,10 @@
           "type": "string"
         },
         "using_license_seat": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "web_url": {
           "type": "string"
@@ -352650,7 +352922,6 @@
         "web_url",
         "avatar_url",
         "is_admin",
-        "is_auditor",
         "bot",
         "two_factor_enabled",
         "external",
@@ -352658,8 +352929,7 @@
         "private_profile",
         "projects_limit",
         "can_create_project",
-        "can_create_group",
-        "using_license_seat"
+        "can_create_group"
       ],
       "type": "object"
     },
@@ -354177,6 +354447,12 @@
         "github": {
           "type": "string"
         },
+        "highest_role": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "id": {
           "type": "integer"
         },
@@ -354212,7 +354488,10 @@
           "type": "boolean"
         },
         "is_auditor": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "is_followed": {
           "type": [
@@ -354263,6 +354542,9 @@
           "type": "string"
         },
         "organization": {
+          "type": "string"
+        },
+        "plan": {
           "type": "string"
         },
         "preferred_language": {
@@ -354321,11 +354603,23 @@
         "shared_runners_minutes_limit": {
           "type": "integer"
         },
+        "sign_in_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "state": {
           "type": "string"
         },
         "theme_id": {
           "type": "integer"
+        },
+        "trial": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "twitter": {
           "type": "string"
@@ -354340,7 +354634,10 @@
           "type": "string"
         },
         "using_license_seat": {
-          "type": "boolean"
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "web_url": {
           "type": "string"
@@ -354361,7 +354658,6 @@
         "web_url",
         "avatar_url",
         "is_admin",
-        "is_auditor",
         "bot",
         "two_factor_enabled",
         "external",
@@ -354369,8 +354665,7 @@
         "private_profile",
         "projects_limit",
         "can_create_project",
-        "can_create_group",
-        "using_license_seat"
+        "can_create_group"
       ],
       "type": "object"
     },

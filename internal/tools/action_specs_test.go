@@ -1354,6 +1354,14 @@ const (
 	reasonEmptyEstimate     = "GitLab refuses an empty estimate as badly formatted (app/services/issuable/callbacks/time_tracking.rb) and removes the estimate on 0, which is what an empty one is sent as; TestSendWorkItemInput_EachInput_ReachesItsWidget in toolutil holds it"
 	reasonHookSigningToken  = "WebHooks::Hook holds a signing token to its format and allows only nil besides (app/models/concerns/web_hooks/hook.rb), so GitLab refuses an empty one"
 	reasonHookURLVariables  = "each entry sets one URL variable, which lib/api/helpers/web_hooks_helpers.rb merges into the hook's own and skips when the list is empty, so an empty list changes nothing and is not a clear; hook_delete_url_variable removes one"
+	reasonLabelSelector     = "names the label the update changes, not a value stored on it; new_name is what renames it"
+	reasonSecurityOperation = "the attributes to put on the project or to take from it, an operation rather than a stored list, so an empty one changes nothing"
+	reasonSecurityTargets   = "the groups or the projects the update reaches, not a value stored on them"
+	reasonStreamHeaders     = "each entry adds, changes or removes one header, so an empty list changes nothing, and the handler says so; remove_headers is what removes one"
+	reasonStreamLogID       = "the update reads the destination before it writes, which the probe's stand-in does not have; an empty one goes back to GitLab's default log, which TestStreamUpdate_SendsOnlyWhatChanges in auditevents holds"
+	reasonStreamName        = "the update reads the destination before it writes, which the probe's stand-in does not have; GitLab stores an empty name, which TestStreamUpdate_SendsOnlyWhatChanges in auditevents holds"
+	reasonStreamSecret      = "GitLab refuses an empty secret of an aws or a gcp destination, and one of an http destination outside 16 to 24 characters (AuditEvents::ExternallyStreamable, AuditEvents::HttpDestinationValidator)"
+	reasonStreamSetting     = "the config schema of the destination's category requires it with at least one character (ee/app/validators/json_schemas/audit_events_*_external_streaming_destination_config.json)"
 	reasonLabelOperation    = "labels to add or remove, an operation rather than a stored list"
 	reasonReactionChange    = "a reaction to add, remove or toggle, an operation rather than a stored value; GitLab requires its action and its name (app/graphql/types/work_items/widgets/award_emoji_update_input_type.rb)"
 	reasonTimeSpent         = "an entry added to the time already logged, not a stored value; GitLab requires the time of one (app/graphql/types/work_items/widgets/time_tracking/timelog_input_type.rb)"
@@ -1449,6 +1457,28 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"admin.topic_update.name":                                  clearRequired("a topic has a name"),
 	"admin.topic_update.title":                                 clearRequired("a topic has a title"),
 	"admin.zoekt_namespace_update.number_of_replicas_override": clearRequired("GitLab holds the override to values: 1.. (ee/lib/api/admin/search/zoekt.rb), so 0 is refused; leaving the field out sends null, which is how GitLab removes the override"),
+	"audit_event.stream_update_group.access_key_id":            clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_group.aws_region":               clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_group.bucket_name":              clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_group.client_email":             clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_group.google_project_id":        clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_group.headers":                  clearNotStored(reasonStreamHeaders),
+	"audit_event.stream_update_group.log_id":                   clearUnseen(reasonStreamLogID),
+	"audit_event.stream_update_group.name":                     clearUnseen(reasonStreamName),
+	"audit_event.stream_update_group.remove_headers":           clearNotStored(reasonStreamHeaders),
+	"audit_event.stream_update_group.secret_token":             clearRequired(reasonStreamSecret),
+	"audit_event.stream_update_group.url":                      clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_instance.access_key_id":         clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_instance.aws_region":            clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_instance.bucket_name":           clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_instance.client_email":          clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_instance.google_project_id":     clearRequired(reasonStreamSetting),
+	"audit_event.stream_update_instance.headers":               clearNotStored(reasonStreamHeaders),
+	"audit_event.stream_update_instance.log_id":                clearUnseen(reasonStreamLogID),
+	"audit_event.stream_update_instance.name":                  clearUnseen(reasonStreamName),
+	"audit_event.stream_update_instance.remove_headers":        clearNotStored(reasonStreamHeaders),
+	"audit_event.stream_update_instance.secret_token":          clearRequired(reasonStreamSecret),
+	"audit_event.stream_update_instance.url":                   clearRequired(reasonStreamSetting),
 	"branch.update_protected.allowed_to_merge":                 clearNotStored(reasonAccessRuleEntries),
 	"branch.update_protected.allowed_to_push":                  clearNotStored(reasonAccessRuleEntries),
 	"branch.update_protected.allowed_to_unprotect":             clearNotStored(reasonAccessRuleEntries),
@@ -1491,6 +1521,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"group.group_label_update.color":                           clearRequired("a label has a color"),
 	"group.group_label_update.new_name":                        clearRequired("a label has a name"),
 	"group.group_label_update_by_body.color":                   clearRequired("a label has a color"),
+	"group.group_label_update_by_body.name":                    clearNotStored(reasonLabelSelector),
 	"group.group_label_update_by_body.new_name":                clearRequired("a label has a name"),
 	"group.group_milestone_update.title":                       clearRequired("a milestone has a title"),
 	"group.hook_edit.custom_headers":                           clearNotStored(reasonHookHeaders),
@@ -1509,6 +1540,9 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"group.update.name":                                        clearRequired("a group has a name"),
 	"group.update.path":                                        clearRequired("a group has a path"),
 	"group.wiki_edit.title":                                    clearRequired("a wiki page has a title"),
+	"issue.discussion_update_note.body":                        clearRequired("a note has a body"),
+	"issue.namespace_work_item_discussion_note_update.body":    clearRequired("a note has a body"),
+	"issue.work_item_discussion_note_update.body":              clearRequired("a note has a body"),
 	"issue.update.add_labels":                                  clearNotStored(reasonLabelOperation),
 	"issue.update.milestone":                                   clearNotStored(reasonMilestoneTitle),
 	"issue.update.remove_labels":                               clearNotStored(reasonLabelOperation),
@@ -1538,6 +1572,8 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"merge_request.update.target_branch":                       clearRequired("a merge request targets a branch"),
 	"merge_request.update.title":                               clearRequired("a merge request has a title"),
 	"mr_review.discussion_note_update.body":                    clearRequired("a note has a body"),
+	"mr_review.draft_note_update.note":                         clearRequired("GitLab refuses an update of a draft whose note is blank (lib/api/draft_notes.rb)"),
+	"mr_review.draft_note_update.position":                     clearRequired("a position names the commits and the file it is on, and GitLab keeps the draft's own when it is sent none (lib/api/draft_notes.rb), so a comment on a line is never turned into a general one"),
 	"mr_review.suggestion_apply.commit_message":                clearNotStored("describes the commit the apply makes, not a value stored on the suggestion: an empty one leaves GitLab its default message"),
 	"mr_review.suggestion_batch_apply.commit_message":          clearNotStored("describes the commit the apply makes, not a value stored on the suggestions: an empty one leaves GitLab its default message"),
 	"package.protection_rule_update.package_name_pattern":      clearRequired("a package protection rule matches a package name pattern (app/models/packages/protection/rule.rb validates its presence)"),
@@ -1560,6 +1596,8 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"project.integration_set.config":                           clearNotStored(reasonIntegrationConfig),
 	"project.integration_set_group.config":                     clearNotStored(reasonIntegrationConfig),
 	"project.label_update.color":                               clearRequired("a label has a color"),
+	"project.label_update.label_id":                            clearNotStored(reasonLabelSelector),
+	"project.label_update.name":                                clearNotStored(reasonLabelSelector),
 	"project.label_update.new_name":                            clearRequired("a label has a name"),
 	"project.milestone_update.title":                           clearRequired("a milestone has a title"),
 	"project.pull_mirror_configure.url":                        clearRequired("a pull mirror pulls from its URL: EE::Project validates the presence of import_url while the mirror is on (ee/app/models/ee/project.rb)"),
@@ -1573,12 +1611,21 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"project.update.name":                                      clearRequired("a project has a name"),
 	"project.update.path":                                      clearRequired("a project has a path"),
 	"project.update.repository_storage":                        clearNotStored("moves the repository to another storage, not a value an update empties"),
+	"release.link_update.name":                                 clearRequired("Releases::Link validates the presence of its name (app/models/releases/link.rb)"),
+	"release.link_update.url":                                  clearRequired("Releases::Link validates the presence of its URL (app/models/releases/link.rb)"),
 	"release.update.released_at":                               clearRequired(reasonReleasedAt),
 	"repository.file_update.author_email":                      clearNotStored(reasonCommitMetadata),
 	"repository.file_update.author_name":                       clearNotStored(reasonCommitMetadata),
 	"repository.file_update.last_commit_id":                    clearNotStored(reasonCommitMetadata),
 	"repository.file_update.start_branch":                      clearNotStored(reasonCommitMetadata),
 	"repository.update_submodule.commit_message":               clearNotStored(reasonCommitMetadata),
+	"security_attribute.bulk_update.group_ids":                 clearNotStored(reasonSecurityTargets),
+	"security_attribute.bulk_update.project_ids":               clearNotStored(reasonSecurityTargets),
+	"security_attribute.project_update.add_attribute_ids":      clearNotStored(reasonSecurityOperation),
+	"security_attribute.project_update.remove_attribute_ids":   clearNotStored(reasonSecurityOperation),
+	"security_attribute.update.color":                          clearRequired("Security::Attribute validates the presence of its color (ee/app/models/security/attribute.rb)"),
+	"security_attribute.update.name":                           clearRequired("Security::Attribute validates the presence of its name (ee/app/models/security/attribute.rb)"),
+	"security_category.update.name":                            clearRequired("Security::Category validates the presence of its name (ee/app/models/security/category.rb)"),
 	"snippet.project_update.content":                           clearRequired(reasonSnippetContent),
 	"snippet.project_update.file_name":                         clearRequired(reasonSnippetFileName),
 	"snippet.project_update.files":                             clearNotStored("each entry is a file action (create, update, delete or move), so an empty list changes nothing"),
@@ -1601,6 +1648,8 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"user.vscode_settings_update.settings_context_hash":        clearNotStored("an optional path segment that scopes the extensions resource to a context, not a stored value: an empty one sends the route without a context"),
 	"vulnerability.ai_detection_update.origin":                 clearNotStored("names which flag the result is recorded on, one per origin, rather than a value stored on it: an empty one leaves GitLab its ai_sast_fp_detection origin, and GitLab refuses an empty origin (regexp \\A.{1,255}\\z)"),
 	"wiki.update.title":                                        clearRequired("a wiki page has a title"),
+
+	"virtual_registry.cleanup_policy_update.keep_n_days_after_download": clearRequired("GitLab takes 1 to 365 days and refuses a blank one (ee/lib/api/virtual_registries/cleanup/policies.rb); enabled is what stops the policy"),
 }
 
 // reasonActiveContextConnection is why an ActiveContext write's connection_id
@@ -1633,9 +1682,13 @@ var graphQLMutation = regexp.MustCompile(`\bmutation\b`)
 // ID reference, and the one value a guard reading "set" as "positive" drops. A
 // field whose type is toolutil.Nullable is probed with null instead, since
 // its zero is a value of its own and null is how the caller removes it. A
-// field passes when some write carries it with that empty value or null, as a
-// member at the top of a REST body, anywhere in a GraphQL request's variables
-// (in camel case there), or as a query parameter
+// field of a root anyOf or oneOf is probed like any other, without the filled
+// copy of itself the other probes carry and, where that sends no clear,
+// beside the first alternative that lacks it: what an update asks for at least
+// one of is what it changes, and one more name for the object it changes is
+// declared as that. A field passes when some write carries it with that empty
+// value or null, as a member at the top of a REST body, anywhere in a GraphQL
+// request's variables (in camel case there), or as a query parameter
 // ([probedRequest.carriesEmpty]). Any other field must be answered in
 // [clearingDeclarations], a field GitLab clears only beside another is probed
 // with that companion emptied too ([clearingCompanions]), and an entry the
@@ -1761,10 +1814,14 @@ func TestClearingWrite_CarriesEmpty_HoldsTheValueAndThePlace(t *testing.T) {
 	}
 }
 
-// clearingField is one optional field the gate empties.
+// clearingField is one optional field the gate empties. beside is set for a
+// field of a root anyOf or oneOf alone: the parameters to send it with, in the
+// order they are tried, since the base every other probe carries would hold
+// the field filled or beside an alternative it excludes.
 type clearingField struct {
-	name  string
-	empty any
+	name   string
+	empty  any
+	beside []map[string]any
 }
 
 // clearingOutcome is what one probe call did with the empty value.
@@ -1787,10 +1844,10 @@ func (o clearingOutcome) String() string {
 }
 
 // clearingProbeInput reads an input schema into the parameters every probe of
-// the action carries (its required fields and the first set of any
-// alternative identifiers, filled) and the optional fields to empty one at a
-// time: the text and integer fields with no enumeration, the lists and the
-// objects.
+// the action carries (its required fields and the first set of any root
+// alternative, filled) and the optional fields to empty one at a time: the
+// text and integer fields with no enumeration, the lists and the objects. A
+// field of a root alternative comes with parameters of its own.
 //
 // A field whose Go type is a toolutil.Nullable is probed with null rather
 // than 0: the type is the per-field marker that the field's zero is a value
@@ -1800,24 +1857,11 @@ func (o clearingOutcome) String() string {
 func clearingProbeInput(schema map[string]any, input reflect.Type) (map[string]any, []clearingField) {
 	nullable := nullableFieldNames(input)
 	properties := asMap(schema["properties"])
-	required := schemaNames(schema["required"])
-	identifiers := map[string]bool{}
-	for _, keyword := range []string{"anyOf", "oneOf"} {
-		branches, _ := schema[keyword].([]any)
-		for index, branch := range branches {
-			names := schemaNames(asMap(branch)["required"])
-			for _, name := range names {
-				identifiers[name] = true
-			}
-			if index == 0 {
-				required = append(required, names...)
-			}
-		}
-	}
-	base := make(map[string]any, len(required))
-	for _, name := range required {
-		base[name] = clearingFill(asMap(properties[name]), "1")
-		identifiers[name] = true
+	alternatives := schemaAlternatives(schema)
+	required := clearingFilled(properties, schemaNames(schema["required"]))
+	base := maps.Clone(required)
+	if len(alternatives) > 0 {
+		maps.Copy(base, clearingFilled(properties, alternatives[0]))
 	}
 	names := make([]string, 0, len(properties))
 	for name := range properties {
@@ -1826,29 +1870,82 @@ func clearingProbeInput(schema map[string]any, input reflect.Type) (map[string]a
 	sort.Strings(names)
 	var fields []clearingField
 	for _, name := range names {
-		if identifiers[name] {
+		if _, isRequired := required[name]; isRequired {
 			continue
 		}
+		field := clearingField{name: name, beside: clearingBeside(properties, required, alternatives, name)}
 		property := asMap(properties[name])
 		switch schemaTypeName(property) {
 		case "string":
-			if property["enum"] == nil {
-				fields = append(fields, clearingField{name: name, empty: ""})
+			if property["enum"] != nil {
+				continue
 			}
+			field.empty = ""
 		case "array":
-			fields = append(fields, clearingField{name: name, empty: []any{}})
+			field.empty = []any{}
 		case "object":
-			fields = append(fields, clearingField{name: name, empty: map[string]any{}})
+			field.empty = map[string]any{}
 		case "integer":
-			switch {
-			case nullable[name]:
-				fields = append(fields, clearingField{name: name, empty: nil})
-			case property["enum"] == nil:
-				fields = append(fields, clearingField{name: name, empty: 0})
+			if !nullable[name] {
+				if property["enum"] != nil {
+					continue
+				}
+				field.empty = 0
+			}
+		default:
+			continue
+		}
+		fields = append(fields, field)
+	}
+	return base, fields
+}
+
+// clearingFilled gives each named parameter a value of its type.
+func clearingFilled(properties map[string]any, names []string) map[string]any {
+	filled := make(map[string]any, len(names))
+	for _, name := range names {
+		filled[name] = clearingFill(asMap(properties[name]), "1")
+	}
+	return filled
+}
+
+// clearingBeside returns what a field of a root alternative is probed with:
+// the set it belongs to, then the first set that lacks it, each beside the
+// required parameters and without the field itself. It returns nil for a field
+// no alternative lists.
+func clearingBeside(properties, required map[string]any, alternatives [][]string, name string) []map[string]any {
+	own := slices.IndexFunc(alternatives, func(set []string) bool { return slices.Contains(set, name) })
+	if own < 0 {
+		return nil
+	}
+	sets := [][]string{alternatives[own]}
+	if other := slices.IndexFunc(alternatives, func(set []string) bool { return !slices.Contains(set, name) }); other >= 0 {
+		sets = append(sets, alternatives[other])
+	}
+	bases := make([]map[string]any, 0, len(sets))
+	for _, set := range sets {
+		each := maps.Clone(required)
+		maps.Copy(each, clearingFilled(properties, set))
+		delete(each, name)
+		bases = append(bases, each)
+	}
+	return bases
+}
+
+// schemaAlternatives returns the sets of parameters a root anyOf or oneOf
+// lists, in order: the identifiers a call picks between, or the values an
+// update asks for at least one of.
+func schemaAlternatives(schema map[string]any) [][]string {
+	var alternatives [][]string
+	for _, keyword := range []string{"anyOf", "oneOf"} {
+		branches, _ := schema[keyword].([]any)
+		for _, branch := range branches {
+			if names := schemaNames(asMap(branch)["required"]); len(names) > 0 {
+				alternatives = append(alternatives, names)
 			}
 		}
 	}
-	return base, fields
+	return alternatives
 }
 
 // nullableFieldNames returns the JSON names of the fields of an input struct,
@@ -2210,8 +2307,24 @@ func (p *clearingProbe) changesAnObject(t *testing.T, handler toolutil.ActionFun
 
 // send calls the handler with field emptied, beside the companions GitLab
 // clears it with when it clears it only beside another, and reports whether a
-// write carried it.
+// write carried it. A field of a root alternative is tried beside each of the
+// parameter sets it names until a write carries it.
 func (p *clearingProbe) send(t *testing.T, handler toolutil.ActionFunc, base map[string]any, field clearingField, companions map[string]any) clearingOutcome {
+	t.Helper()
+	if len(field.beside) == 0 {
+		return p.sendBeside(t, handler, base, field, companions)
+	}
+	var outcome clearingOutcome
+	for _, beside := range field.beside {
+		if outcome = p.sendBeside(t, handler, beside, field, companions); outcome.reached {
+			break
+		}
+	}
+	return outcome
+}
+
+// sendBeside makes one call of [clearingProbe.send].
+func (p *clearingProbe) sendBeside(t *testing.T, handler toolutil.ActionFunc, base map[string]any, field clearingField, companions map[string]any) clearingOutcome {
 	t.Helper()
 	params := make(map[string]any, len(base)+len(companions)+1)
 	maps.Copy(params, base)

@@ -591,6 +591,81 @@ func TestList_GraphQLErrorsAreReported(t *testing.T) {
 	}
 }
 
+// TestHandlers_EpicOrItemNotThere_CarryTheWholeHint holds what each handler
+// suggests to its whole text when GitLab answers with no epic, or with no item
+// for the guard that reads where an item sits.
+func TestHandlers_EpicOrItemNotThere_CarryTheWholeHint(t *testing.T) {
+	const epicHint = "could not resolve epic GID; verify full_path with group.get and iid with group.epic_list"
+	noEpic := func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondGraphQL(w, http.StatusOK, gqlNamespaceNull)
+	}
+	remove := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := Remove(ctx, c, RemoveInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
+		return err
+	}
+	tests := []struct {
+		name     string
+		handlers map[string]http.HandlerFunc
+		call     func(context.Context, *gitlabclient.Client) error
+		want     string
+	}{
+		{
+			name: "list", handlers: map[string]http.HandlerFunc{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := List(ctx, c, ListInput{FullPath: testFullPath, IID: 1})
+				return err
+			},
+			want: "verify full_path (group path) with group.get and iid with group.epic_list; epics require GitLab Premium or Ultimate",
+		},
+		{
+			name: "assign", handlers: map[string]http.HandlerFunc{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := Assign(ctx, c, AssignInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
+				return err
+			},
+			want: epicHint,
+		},
+		{name: "remove", handlers: map[string]http.HandlerFunc{"workItem(iid": noEpic}, call: remove, want: epicHint},
+		{
+			name: "update order", handlers: map[string]http.HandlerFunc{"workItem(iid": noEpic},
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				_, err := UpdateOrder(ctx, c, UpdateInput{FullPath: testFullPath, IID: 1, ChildID: "gid://gitlab/WorkItem/10", AdjacentID: "gid://gitlab/WorkItem/20", RelativePosition: "BEFORE"})
+				return err
+			},
+			want: epicHint,
+		},
+		{
+			name: "remove, no child",
+			handlers: map[string]http.HandlerFunc{"workItem(iid": func(w http.ResponseWriter, r *http.Request) {
+				if vars, _ := testutil.ParseGraphQLVariables(r); vars["fullPath"] == testChildProject {
+					noEpic(w, r)
+					return
+				}
+				testutil.RespondGraphQL(w, http.StatusOK, gqlWorkItemGIDData)
+			}},
+			call: remove, want: "could not resolve child issue GID; verify child_project_path with project.get and child_iid with issue.list",
+		},
+		{
+			name: "remove, no item",
+			handlers: map[string]http.HandlerFunc{
+				"workItem(iid": resolveHandler(testChildProject),
+				"workItem(id:": func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondGraphQL(w, http.StatusOK, `{"workItem": null}`)
+				},
+			},
+			call: remove, want: "verify the item with group.epic_issue_list",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.call(t.Context(), testutil.NewTestClient(t, testutil.GraphQLHandler(tt.handlers)))
+			if err == nil || !strings.HasSuffix(err.Error(), ". Suggestion: "+tt.want) {
+				t.Errorf("error = %v, want it to end with the suggestion %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // TestList_CancelledContext verifies the List_CancelledContext handler.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that a canceled context aborts the call without contacting GitLab.
@@ -1420,48 +1495,99 @@ func TestUpdateOrder_MutationAPIError(t *testing.T) {
 	}
 }
 
+// assertSuggestion requires err to carry hint when it is hinted, and no
+// suggestion of any kind when it is not.
+func assertSuggestion(t *testing.T, err error, hint string, hinted bool) {
+	t.Helper()
+	if hinted && !strings.Contains(err.Error(), hint) {
+		t.Errorf("error = %q, want it to contain %q", err, hint)
+	}
+	if !hinted && strings.Contains(err.Error(), "Suggestion:") {
+		t.Errorf("error = %q, want no suggestion", err)
+	}
+}
+
 // TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason verifies the
 // three handlers that send workItemUpdate against a mutation GitLab refused.
 // GitLab answers it with HTTP 200, the workItemUpdate field null and the
 // reason in the top-level errors, which client-go does not turn into an error;
 // each handler used to read the null payload as a link, an unlink or a
-// reorder that had happened. Three answers are held for each: a fine-grained
+// reorder that had happened. Seven answers are held for each: a fine-grained
 // token not granted Work Item: Update, whose sentence the errors layer then
-// describes as the missing permission it is, GitLab's generic refusal, and a
-// null payload with no reason at all, which is an error rather than a success
-// too. The mutation is held to having been sent once, so the error is the
-// refusal of the request that reached GitLab and not a failure before it.
+// describes as the missing permission it is, GitLab's generic refusal, the two
+// sentences GitLab puts in the payload when the role is what is missing, an
+// error of the payload that says what is wrong, a null payload with no reason
+// at all, which is an error rather than a success too, and a status GitLab
+// gives to nothing, as a rate limit or an outage would answer. Only the
+// generic refusal and the two sentences, which name no cause, are followed by
+// the role the call takes, and the others by no suggestion at all. The mutation is
+// held to having been sent once, so the error is the refusal of the request
+// that reached GitLab and not a failure before it.
 func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 	const fineGrained = "Access denied: This operation requires a fine-grained personal access token with the following project permissions: [Work Item: Update]."
 	answers := []struct {
-		name string
-		body string
-		want string
+		name   string
+		status int
+		body   string
+		want   string
+		hinted bool
 	}{
 		{
-			name: "a fine-grained token without the permission",
-			body: `{"data":{"workItemUpdate":null},"errors":[{"message":"` + fineGrained + `","path":["workItemUpdate"]}]}`,
-			want: "GraphQL errors: " + fineGrained,
+			name:   "a fine-grained token without the permission",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":null},"errors":[{"message":"` + fineGrained + `","path":["workItemUpdate"]}]}`,
+			want:   "GraphQL errors: " + fineGrained,
 		},
 		{
-			name: "GitLab's generic refusal",
-			body: `{"data":{"workItemUpdate":null},"errors":[{"message":"The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`,
-			want: "you don't have permission to perform this action",
+			name:   "GitLab's generic refusal",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":null},"errors":[{"message":"` + toolutil.GraphQLResourceUnavailable + `"}]}`,
+			want:   toolutil.GraphQLResourceUnavailable,
+			hinted: true,
 		},
 		{
-			name: "no payload and no reason",
-			body: `{"data":{"workItemUpdate":null}}`,
-			want: ": GitLab answered with no workItemUpdate payload",
+			name:   "a link or a move the role does not allow",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":{"errors":["No matching work item found. Make sure that you are adding a valid work item ID."]}}}`,
+			want:   ": No matching work item found. Make sure that you are adding a valid work item ID. Suggestion: ",
+			hinted: true,
+		},
+		{
+			name:   "an unlink the role does not allow",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":{"errors":["No Work Item Link found"]}}}`,
+			want:   ": No Work Item Link found. Suggestion: ",
+			hinted: true,
+		},
+		{
+			name:   "an error of the payload that says what is wrong",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":{"errors":["#10 cannot be added: it belongs to a different organization"]}}}`,
+			want:   ": #10 cannot be added: it belongs to a different organization",
+		},
+		{
+			name:   "no payload and no reason",
+			status: http.StatusOK,
+			body:   `{"data":{"workItemUpdate":null}}`,
+			want:   ": GitLab answered with no workItemUpdate payload",
+		},
+		{
+			name:   "a status no hint is for",
+			status: http.StatusTeapot,
+			body:   `{"message":"418 I'm a teapot"}`,
+			want:   "418",
 		},
 	}
 	handlers := []struct {
 		name string
 		op   string
+		hint string
 		call func(ctx context.Context, client *gitlabclient.Client) error
 	}{
 		{
 			name: "Assign",
 			op:   "epicIssueAssign",
+			hint: ". Suggestion: linking takes at least the Guest role in the issue's project, and an epic you can read",
 			call: func(ctx context.Context, client *gitlabclient.Client) error {
 				_, err := Assign(ctx, client, AssignInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
 				return err
@@ -1470,6 +1596,7 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 		{
 			name: "Remove",
 			op:   "epicIssueRemove",
+			hint: ". Suggestion: removing takes at least the Guest role in both the issue's project and the epic's group",
 			call: func(ctx context.Context, client *gitlabclient.Client) error {
 				_, err := Remove(ctx, client, RemoveInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
 				return err
@@ -1478,6 +1605,7 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 		{
 			name: "UpdateOrder",
 			op:   "epicIssueUpdate",
+			hint: ". Suggestion: reordering takes at least the Guest role in both the issue's project and the epic's group",
 			call: func(ctx context.Context, client *gitlabclient.Client) error {
 				_, err := UpdateOrder(ctx, client, UpdateInput{
 					FullPath: testFullPath, IID: 1,
@@ -1496,7 +1624,7 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 					"workItem(iid": resolveHandler(testChildProject),
 					"workItemUpdate(": func(w http.ResponseWriter, _ *http.Request) {
 						mutations.Add(1)
-						testutil.RespondJSON(w, http.StatusOK, answer.body)
+						testutil.RespondJSON(w, answer.status, answer.body)
 					},
 				}))
 				err := h.call(context.Background(), client)
@@ -1506,6 +1634,7 @@ func TestEpicIssueMutations_Refused_IsAnErrorNamingGitLabsReason(t *testing.T) {
 				if !strings.HasPrefix(err.Error(), h.op) || !strings.Contains(err.Error(), answer.want) {
 					t.Errorf("%s() error = %q, want it to begin %q and contain %q", h.name, err, h.op, answer.want)
 				}
+				assertSuggestion(t, err, h.hint, answer.hinted)
 				if got := mutations.Load(); got != 1 {
 					t.Errorf("workItemUpdate sent %d times, want once", got)
 				}
@@ -1703,17 +1832,28 @@ func TestRemoveAndReorder_ChildOfAnotherEpic_IsRefusedBeforeAnyWrite(t *testing.
 // read to the same rule as the ownership it checks: an item GitLab will not
 // describe (the read refused, answered null with a reason, or answered null
 // with none) is not shown to belong to the epic, so the removal is refused
-// and the mutation never sent.
+// and the mutation never sent. Only an item GitLab gives no reason about is
+// followed by where to look it up.
 func TestRemove_ItemTheGuardCannotRead_IsRefusedBeforeAnyWrite(t *testing.T) {
+	const hint = ". Suggestion: verify the item with group.epic_issue_list"
 	tests := []struct {
 		name    string
 		guard   http.HandlerFunc
 		wantErr string
+		hinted  bool
 	}{
 		{
-			name:    "the read is refused",
+			name:    "the read fails",
 			guard:   func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "boom", http.StatusInternalServerError) },
-			wantErr: "verify the item with group.epic_issue_list",
+			wantErr: "the server encountered an unexpected condition: failed",
+		},
+		{
+			name: "a refusal that names no cause",
+			guard: func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{"data": {"workItem": null}, "errors": [{"message": "`+toolutil.GraphQLResourceUnavailable+`"}]}`)
+			},
+			wantErr: toolutil.GraphQLResourceUnavailable,
+			hinted:  true,
 		},
 		{
 			name: "null with a reason",
@@ -1728,6 +1868,7 @@ func TestRemove_ItemTheGuardCannotRead_IsRefusedBeforeAnyWrite(t *testing.T) {
 				testutil.RespondGraphQL(w, http.StatusOK, `{"workItem": null}`)
 			},
 			wantErr: "the issue gid://gitlab/WorkItem/10 not found, or not one this token can read",
+			hinted:  true,
 		},
 	}
 	for _, tt := range tests {
@@ -1743,8 +1884,9 @@ func TestRemove_ItemTheGuardCannotRead_IsRefusedBeforeAnyWrite(t *testing.T) {
 			}))
 			_, err := Remove(context.Background(), client, RemoveInput{FullPath: testFullPath, IID: 1, ChildProjectPath: testChildProject, ChildIID: 10})
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("Remove() error = %v, want containing %q", err, tt.wantErr)
+				t.Fatalf("Remove() error = %v, want containing %q", err, tt.wantErr)
 			}
+			assertSuggestion(t, err, hint, tt.hinted)
 			if writes.Load() != 0 {
 				t.Errorf("the mutation was sent %d time(s) for an item the guard could not read", writes.Load())
 			}

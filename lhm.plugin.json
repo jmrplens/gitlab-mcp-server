@@ -118,7 +118,7 @@
     {
       "name": "audit_project_full",
       "title": "Audit Project Full",
-      "description": "Audit a GitLab project in one report: a quick scorecard, then settings, branch protection, access management, labels, active milestones, templates, webhooks, and push rules, up to 100 per list. Use this for a complete project health assessment with actionable recommendations.",
+      "description": "Audit a GitLab project in one report: a quick scorecard, then settings, branch protection, access management, labels, active milestones, templates, webhooks, and what the instance's license adds to them, up to 100 per list. Use this for a complete project health assessment with actionable recommendations.",
       "arguments": [
         {
           "name": "project_id",

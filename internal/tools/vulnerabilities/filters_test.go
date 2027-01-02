@@ -391,20 +391,28 @@ func TestFilters_WhatGitLabRefuses_IsRefusedBeforeAnyRequest(t *testing.T) {
 
 // TestSecurityAttributeVariable_AsManyAsGitLabTakes_AreSent verifies that the
 // two ceilings are the counts GitLab takes and not one less: twenty filters,
-// each of twenty attributes, are all read, every one with all it names.
+// each of twenty attributes, are all read, every one with all it names. The
+// two operators take turns, since one read as the other turns its filter
+// inside out.
 func TestSecurityAttributeVariable_AsManyAsGitLabTakes_AreSent(t *testing.T) {
-	filter := SecurityAttributeFilterInput{
-		Operator:   "IS_ONE_OF",
-		Attributes: slices.Repeat([]toolutil.StringOrInt{"9"}, maxSecurityAttributeFilters),
+	operators := []string{"IS_ONE_OF", "IS_NOT_ONE_OF"}
+	filters := make([]SecurityAttributeFilterInput, 0, maxSecurityAttributeFilters)
+	want := make([]map[string]any, 0, maxSecurityAttributeFilters)
+	for i := range maxSecurityAttributeFilters {
+		operator := operators[i%len(operators)]
+		filters = append(filters, SecurityAttributeFilterInput{
+			Operator:   operator,
+			Attributes: slices.Repeat([]toolutil.StringOrInt{"9"}, maxSecurityAttributeFilters),
+		})
+		want = append(want, map[string]any{
+			"operator":   operator,
+			"attributes": slices.Repeat([]string{"gid://gitlab/Security::Attribute/9"}, maxSecurityAttributeFilters),
+		})
 	}
-	sent, err := securityAttributeVariable(slices.Repeat([]SecurityAttributeFilterInput{filter}, maxSecurityAttributeFilters))
+	sent, err := securityAttributeVariable(filters)
 	if err != nil {
 		t.Fatalf("securityAttributeVariable() error = %v, want every filter sent", err)
 	}
-	want := slices.Repeat([]map[string]any{{
-		"operator":   "IS_ONE_OF",
-		"attributes": slices.Repeat([]string{"gid://gitlab/Security::Attribute/9"}, maxSecurityAttributeFilters),
-	}}, maxSecurityAttributeFilters)
 	if !reflect.DeepEqual(sent, want) {
 		t.Errorf("securityAttributeVariable() = %v, want %v", sent, want)
 	}

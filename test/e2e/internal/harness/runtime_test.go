@@ -18,6 +18,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/signal"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -468,6 +469,9 @@ type rateLimitsStub struct {
 	writes   int
 	// refuseRead and refuseWrite answer 403 instead.
 	refuseRead, refuseWrite bool
+	// beforeWrite, when a test sets it, runs as each write arrives, before the
+	// stub stores it.
+	beforeWrite func()
 }
 
 // ownersRateLimits is what the owner of the stub instance had set: every
@@ -489,6 +493,9 @@ func (s *rateLimitsStub) instance(t *testing.T) *instance {
 	t.Helper()
 	s.settings = ownersRateLimits()
 	stub := startStubGitLab(t, stubRoute{pattern: "/api/v4/application/settings", handler: func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut && s.beforeWrite != nil {
+			s.beforeWrite()
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if refused := (r.Method == http.MethodGet && s.refuseRead) || (r.Method == http.MethodPut && s.refuseWrite); refused {
@@ -629,14 +636,65 @@ func TestRateLimits_AnInterruptedRun_ArePutBackBeforeItExits(t *testing.T) {
 	exitProcess = func(code int) { exits = append(exits, code) }
 	signals := make(chan os.Signal, 1)
 	signals <- os.Interrupt
+	written := make(chan struct{})
+	close(written)
 
-	restoreOnSignal(inst, signals)
+	restoreOnSignal(inst, signals, written)
 
 	if after, _ := gitlab.stored(); !maps.Equal(after, ownersRateLimits()) {
 		t.Errorf("an interrupted run left %v, want what the owner had set: %v", after, ownersRateLimits())
 	}
 	if !slices.Equal(exits, []int{interruptedExitCode}) {
 		t.Errorf("the process exited with %v, want %d once", exits, interruptedExitCode)
+	}
+}
+
+// TestRateLimits_AnInterruptWhileTheyAreTurnedOff_StillPutsThemBack sends this
+// process the interrupt as GitLab receives the write that turns the limits
+// off, and has GitLab store it a moment later: a run that read the settings in
+// between would find the owner's own, put nothing back and exit, and the
+// write would land after it.
+func TestRateLimits_AnInterruptWhileTheyAreTurnedOff_StillPutsThemBack(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a process cannot send itself an interrupt on Windows")
+	}
+	self, err := os.FindProcess(os.Getpid())
+	if err != nil {
+		t.Fatalf("finding this process: %v", err)
+	}
+	captureLog(t)
+	previous := exitProcess
+	t.Cleanup(func() { exitProcess = previous })
+	exited := make(chan int, 1)
+	exitProcess = func(code int) { exited <- code }
+	var gitlab rateLimitsStub
+	var interrupt sync.Once
+	gitlab.beforeWrite = func() {
+		interrupt.Do(func() {
+			if signalErr := self.Signal(os.Interrupt); signalErr != nil {
+				t.Errorf("interrupting this process: %v", signalErr)
+			}
+			select {
+			case code := <-exited:
+				t.Errorf("the run exited with %d before GitLab stored the limits it was turning off", code)
+				exited <- code
+			case <-time.After(300 * time.Millisecond):
+			}
+		})
+	}
+
+	disableRateLimiting(gitlab.instance(t))
+
+	select {
+	case code := <-exited:
+		if code != interruptedExitCode {
+			t.Errorf("the run exited with %d, want %d", code, interruptedExitCode)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the interrupted run never exited")
+	}
+	if after, _ := gitlab.stored(); !maps.Equal(after, ownersRateLimits()) {
+		t.Errorf("the interrupted run left %v, want what the owner had set: %v", after, ownersRateLimits())
 	}
 }
 

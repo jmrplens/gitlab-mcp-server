@@ -9,12 +9,14 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // Test paths for mirroring operations.
@@ -135,14 +137,24 @@ func TestConfigurePullMirror_EmptyProjectID(t *testing.T) {
 	}
 }
 
-// TestConfigurePullMirror_APIError verifies ConfigurePullMirror returns an error when the GitLab API responds with HTTP 400.
+// TestConfigurePullMirror_APIError verifies ConfigurePullMirror returns the
+// HTTP 400 GitLab answers its write with. The setting it sends is one that asks
+// for no confirmation: with enabled, the call would end at the question, before
+// the write.
 func TestConfigurePullMirror_APIError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	var writes atomic.Int32
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			writes.Add(1)
+		}
 		w.WriteHeader(http.StatusBadRequest)
 	}))
-	_, err := ConfigurePullMirror(context.Background(), client, ConfigurePullMirrorInput{ProjectID: "42", Enabled: new(true)})
-	if err == nil {
-		t.Fatal(errExpectedAPI)
+	_, err := ConfigurePullMirror(t.Context(), client, ConfigurePullMirrorInput{ProjectID: "42", MirrorTriggerBuilds: new(true)})
+	if !toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
+		t.Errorf("error = %v, want the 400 of the write", err)
+	}
+	if got := writes.Load(); got != 1 {
+		t.Errorf("%d writes were sent, want 1", got)
 	}
 }
 

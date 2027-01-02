@@ -33,7 +33,7 @@ type Output struct {
 	WebURL                         string                  `json:"web_url"`
 	AvatarURL                      string                  `json:"avatar_url"`
 	IsAdmin                        bool                    `json:"is_admin"`
-	IsAuditor                      bool                    `json:"is_auditor" tier:"premium"`
+	IsAuditor                      *bool                   `json:"is_auditor,omitempty" tier:"premium"`
 	Bot                            bool                    `json:"bot"`
 	Bio                            string                  `json:"bio,omitempty"`
 	Location                       string                  `json:"location,omitempty"`
@@ -58,7 +58,7 @@ type Output struct {
 	CanCreateProject               bool                    `json:"can_create_project"`
 	CanCreateGroup                 bool                    `json:"can_create_group"`
 	Note                           string                  `json:"note,omitempty"`
-	UsingLicenseSeat               bool                    `json:"using_license_seat" build:"ee"`
+	UsingLicenseSeat               *bool                   `json:"using_license_seat,omitempty" build:"ee"`
 	ThemeID                        int64                   `json:"theme_id,omitempty"`
 	ColorSchemeID                  int64                   `json:"color_scheme_id,omitempty"`
 	SharedRunnersMinutesLimit      int64                   `json:"shared_runners_minutes_limit,omitempty" build:"ee"`
@@ -604,8 +604,10 @@ func toBasicUserOutput(u *gl.BasicUser) *BasicUserOutput {
 }
 
 // toOutput converts a GitLab User to our Output type, filling from extra the
-// keys client-go's User declares on no field of its own (ADR-0021). A key the
-// route did not send stays zero and its omitempty keeps it off the wire.
+// keys client-go's User declares on no field of its own, and the two it
+// declares on a plain boolean that cannot say a key was not sent (ADR-0021). A
+// key the route did not send stays zero and its omitempty keeps it off the
+// wire.
 func toOutput(u *gl.User, extra toolutil.InstanceUserExtra) Output {
 	if u == nil {
 		return Output{}
@@ -619,7 +621,7 @@ func toOutput(u *gl.User, extra toolutil.InstanceUserExtra) Output {
 		WebURL:                         u.WebURL,
 		AvatarURL:                      u.AvatarURL,
 		IsAdmin:                        u.IsAdmin,
-		IsAuditor:                      u.IsAuditor,
+		IsAuditor:                      extra.IsAuditor,
 		Bot:                            u.Bot,
 		Bio:                            u.Bio,
 		Location:                       u.Location,
@@ -637,7 +639,7 @@ func toOutput(u *gl.User, extra toolutil.InstanceUserExtra) Output {
 		CanCreateProject:               u.CanCreateProject,
 		CanCreateGroup:                 u.CanCreateGroup,
 		Note:                           u.Note,
-		UsingLicenseSeat:               u.UsingLicenseSeat,
+		UsingLicenseSeat:               extra.UsingLicenseSeat,
 		ThemeID:                        u.ThemeID,
 		ColorSchemeID:                  u.ColorSchemeID,
 		SharedRunnersMinutesLimit:      u.SharedRunnersMinutesLimit,

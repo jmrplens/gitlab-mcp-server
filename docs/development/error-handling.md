@@ -202,9 +202,34 @@ other codes), and either status from the GraphQL endpoint, which refuses a
 field with a 200. So neither a hint keyed on the status nor one given for every
 error sends a caller after a role or an argument there. A hint that is about
 the calling credential goes through `WrapErrWithCredentialHint`, which keeps it
-on a 401. `TestEveryAction_CredentialRefused_CarriesNoSuggestion` drives every
-action of the catalog against three such refusals, and
-`credentialHintActions` beside it names the actions that keep theirs.
+on a 401.
+
+Every other hint is keyed on the answers it can explain, never given for all of
+them: a missing permission (`IsPermissionRefusal`), the 404 of a group or an
+identifier, the 400 or 409 a route documents. What is left, a 429, a 5xx, a
+status no branch expects, goes through `WrapErrWithMessage`, since the advice
+to verify an ID or to look for a role sends a rate-limited caller after
+something that was right. A handler keys a hint on a 500 only where GitLab's
+code is known to fail that way, and says so.
+`TestEveryAction_AnswerNoHintIsAbout_CarriesNoSuggestion` drives every action
+of the self-managed Ultimate catalog against three refusals of the credential
+and against a status no hint is for, and `credentialHintActions` beside it
+names the actions that keep theirs. The Orbit actions only GitLab.com serves
+are not in that catalog. An action whose placeholder inputs are refused before
+any request is given what it needs in `refusedRequestParams`, and one the test
+still cannot judge fails it until a list beside it names it. Every request is
+refused there, so the test judges the first one an action does not go on
+without. A hint on a later one is for a test in the package that sends it to
+hold, and for the review to ask for.
+
+A GraphQL request follows the same rule with its own statuses. An error of
+`GraphQL.Do` itself is an endpoint that did not answer the document, whatever
+the status, and carries no hint. A refusal is a 200 with the object null and a
+top-level error: `toolutil.GraphQLRefusalWithHint` adds the hint to the one
+sentence GitLab gives for a missing object and a missing permission alike
+(`GraphQLResourceUnavailable`) and passes any other reason on alone. A
+client-go GraphQL service returns both as its error, and
+`toolutil.WrapAnsweredErrWithHint` tells them apart by the response beside it.
 
 A GraphQL mutation's refusal reaches the errors layer only when the handler
 reads the top-level `errors[]` it arrives in. The payload of a refused

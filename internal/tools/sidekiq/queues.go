@@ -120,14 +120,10 @@ func DeleteQueueJobs(ctx context.Context, client *gitlabclient.Client, input Que
 	}
 	var out QueueDeleteOutput
 	if _, err = client.GL().Do(req, &out); err != nil {
-		switch {
-		case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return QueueDeleteOutput{}, toolutil.WrapErrWithHint(opQueueDelete, err, hintQueueMetadata)
-		case toolutil.IsPermissionRefusal(err):
-			return QueueDeleteOutput{}, toolutil.WrapErrWithHint(opQueueDelete, err, hintSidekiqAdminRequired)
-		default:
-			return QueueDeleteOutput{}, toolutil.WrapErrWithStatusHint(opQueueDelete, err, http.StatusNotFound, hintQueueNotFound)
 		}
+		return QueueDeleteOutput{}, toolutil.WrapErrWithAdministratorHint(opQueueDelete, err, http.StatusNotFound, hintQueueNotFound)
 	}
 	return out, nil
 }

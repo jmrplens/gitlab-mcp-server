@@ -408,7 +408,9 @@ func disableRateLimiting(inst *instance) {
 		log.Printf("e2e: this run turns these limits off and puts them back at its end: %s", rateLimitsBody(before))
 		signals := make(chan os.Signal, 1)
 		signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
-		go restoreOnSignal(inst, signals)
+		written := make(chan struct{})
+		defer close(written)
+		go restoreOnSignal(inst, signals, written)
 	}
 	off := false
 	noLimit := int64(0)
@@ -511,10 +513,15 @@ var exitProcess = os.Exit
 // restoreOnSignal waits for one signal, puts the rate limits back and ends
 // the process. Without it a Ctrl-C would end the binary on the spot, before
 // [runState.finish]. Another signal while it works ends the process at once.
-func restoreOnSignal(inst *instance, signals chan os.Signal) {
+//
+// It reads nothing before written is closed, which [disableRateLimiting] does
+// once its own write was answered: until then the instance can still hold what
+// its owner had set, which reads as nothing to put back, and lose it after.
+func restoreOnSignal(inst *instance, signals chan os.Signal, written <-chan struct{}) {
 	received := <-signals
 	signal.Stop(signals)
 	log.Printf("e2e: %v: putting the instance's rate limits back before this run exits", received)
+	<-written
 	reportRateLimits(inst)
 	exitProcess(interruptedExitCode)
 }
