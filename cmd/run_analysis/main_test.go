@@ -218,6 +218,7 @@ func TestRunMain_CommandLine_RefusesWhatItCannotUse(t *testing.T) {
 		{"no make", []string{"-tags", "e2e", "-make", ""}, "needs -tags"},
 		{"steps without a report", append(slices.Clone(baseArgs), "-steps", "1"), "-report is not given"},
 		{"a step out of range", append(slices.Clone(baseArgs), "-report", "r", "-steps", "41"), "from 1 to 40"},
+		{"a step below the first", append(slices.Clone(baseArgs), "-report", "r", "-steps", "0"), "from 1 to 40"},
 		{"a step twice", append(slices.Clone(baseArgs), "-report", "r", "-steps", "2,2"), "distinct"},
 		{"a step that is not a number", append(slices.Clone(baseArgs), "-report", "r", "-steps", "one"), "distinct"},
 	}

@@ -449,6 +449,19 @@ func TestProblems_EachDefect_IsNamed(t *testing.T) {
 	}
 }
 
+// TestProblems_ARecordWithNoDay_BlamesNoCarriedCall verifies that a record
+// whose own day is not a date is the one problem named: a call carried from a
+// good day is not said to be later than a day nobody can read.
+func TestProblems_ARecordWithNoDay_BlamesNoCarriedCall(t *testing.T) {
+	doc := wholeRecord()
+	doc.Source.RetrievedAt = "yesterday"
+	doc.Calls[0].RetrievedAt = recordDay
+	problems := Problems(doc, judgedOn)
+	if len(problems) != 1 || !strings.Contains(problems[0], `taken on "yesterday", which is not a date`) {
+		t.Errorf("Problems() = %q, want the record's own day alone", problems)
+	}
+}
+
 // TestProblems_AWellFormedFreeze_HasNone verifies that a freeze naming both a
 // reason and a tracking issue adds no problem: a frozen record is whole.
 func TestProblems_AWellFormedFreeze_HasNone(t *testing.T) {

@@ -114,11 +114,12 @@ func TestLayerFile_AFileOrNone_LayersItOrAddsNothing(t *testing.T) {
 
 // TestLayer_TheEnvironmentFirst_ThenTheFile verifies the precedence the make
 // recipes had: a value the environment holds wins, an empty one falls through
-// to the file, and a name neither sets is empty.
+// to the file, a name neither sets is empty, and an entry that is a name with
+// no value, which sets nothing, leaves what an earlier one set.
 func TestLayer_TheEnvironmentFirst_ThenTheFile(t *testing.T) {
 	t.Parallel()
 	env := map[string]string{"FROM_ENV": "env", "EMPTY": ""}
-	getenv := Layer(func(name string) string { return env[name] }, []string{"EMPTY=file", "FROM_ENV=file", "ONLY_FILE=one", "ONLY_FILE=two"})
+	getenv := Layer(func(name string) string { return env[name] }, []string{"EMPTY=file", "FROM_ENV=file", "ONLY_FILE=one", "ONLY_FILE=two", "ONLY_FILE"})
 	for name, want := range map[string]string{"FROM_ENV": "env", "EMPTY": "file", "ONLY_FILE": "two", "NOWHERE": ""} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
