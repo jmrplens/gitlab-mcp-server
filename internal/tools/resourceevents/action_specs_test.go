@@ -5,6 +5,7 @@ package resourceevents
 
 import (
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -332,12 +333,41 @@ func TestDecorateEventMeta_EverySpec_CarriesItsTableMetadata(t *testing.T) {
 	}
 }
 
-// TestEventActionMeta_EveryEntry_FillsEveryField pins what makes the two length
-// guards in decorateEventMeta unreachable: every row fills all four fields, so
-// len(...) > 0 is never false and nothing can tell it from len(...) >= 0. The
-// guards stay, because a row that omitted a field would otherwise have its
-// generic default overwritten with nothing; the property behind them is held
-// here instead.
+// TestDecorateEventMeta_RowWithAFieldLeftOut_KeepsTheDefault verifies that a
+// table row that leaves a field out keeps what the options already hold for
+// it, rather than overwriting the generic default with nothing. No row leaves
+// one out today, so the test adds its own.
+func TestDecorateEventMeta_RowWithAFieldLeftOut_KeepsTheDefault(t *testing.T) {
+	const tool = "gitlab_row_added_by_a_test"
+	full := eventActionMetaEntry{usage: "row usage", aliases: []string{"row alias"}, description: "row description", related: []string{"row.related"}}
+	t.Cleanup(func() { delete(eventActionMeta, tool) })
+	for _, tt := range []struct {
+		name string
+		drop func(*eventActionMetaEntry, *eventActionMetaEntry)
+	}{
+		{"usage", func(row, want *eventActionMetaEntry) { row.usage, want.usage = "", usageDefault }},
+		{"aliases", func(row, want *eventActionMetaEntry) { row.aliases, want.aliases = nil, []string{tool} }},
+		{"description", func(row, want *eventActionMetaEntry) { row.description, want.description = "", "default description" }},
+		{"related", func(row, want *eventActionMetaEntry) { row.related, want.related = nil, []string{"default.related"} }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			row, want := full, full
+			tt.drop(&row, &want)
+			eventActionMeta[tool] = row
+			options := issueEventOptions(tool)
+			options.IndividualTool.Description, options.RelatedActions = "default description", []string{"default.related"}
+			decorateEventMeta(&options, tool)
+			got := eventActionMetaEntry{usage: options.Usage, aliases: options.Aliases, description: options.IndividualTool.Description, related: options.RelatedActions}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("decorated metadata = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestEventActionMeta_EveryEntry_FillsEveryField holds every row to all four
+// fields, since a row that leaves one out serves the generic default in its
+// place.
 func TestEventActionMeta_EveryEntry_FillsEveryField(t *testing.T) {
 	if len(eventActionMeta) == 0 {
 		t.Fatal("eventActionMeta is empty, so this test asserts nothing")

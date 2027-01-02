@@ -3550,12 +3550,14 @@ func TestUpdate_NoLockVersion_SendsNone(t *testing.T) {
 // TestUpdate_RefusedLockVersion_SaysWhatToReadAgain verifies an update GitLab
 // refused is answered by what was sent: with a lock_version, the refusal of a
 // stale one, which GitLab answers with HTTP 200 and no code of its own, names
-// the read to repeat and the field of a release that has none; without one,
-// the same answer says nothing about versions.
+// the read to repeat and the field of a release that has none; a failure of
+// another kind, and the same answer without a version, say nothing about
+// versions.
 func TestUpdate_RefusedLockVersion_SaysWhatToReadAgain(t *testing.T) {
 	const (
 		stale   = `{"data":{"workItemUpdate":{"workItem":null,"errors":["Someone edited this work item at the same time you did."]}}}`
 		unknown = `{"errors":[{"message":"Variable $input of type WorkItemUpdateInput! was provided invalid value for lockVersion (Field is not defined on WorkItemUpdateInput)"}]}`
+		failed  = `{"errors":[{"message":"Internal server error"}]}`
 	)
 	for _, tc := range []struct {
 		name    string
@@ -3566,6 +3568,7 @@ func TestUpdate_RefusedLockVersion_SaysWhatToReadAgain(t *testing.T) {
 	}{
 		{"stale", stale, new(int64(3)), actionWorkItemGet, "nothing was changed"},
 		{"a release without the field", unknown, new(int64(3)), "Retry without lock_version", actionWorkItemGet},
+		{"a failure the version is no part of", failed, new(int64(3)), "Internal server error", "lock_version"},
 		{"no version sent", stale, nil, "Someone edited", "lock_version"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
